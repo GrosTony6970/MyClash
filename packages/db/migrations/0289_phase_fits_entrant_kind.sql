@@ -1,5 +1,5 @@
 -- 0289: a team Tournament takes no double elimination and no Swiss phase, even in a race (team
--- Tournaments, slice 1c-1; rulings 996 and 1007).
+-- Tournaments, slice 1c-1; rulings 1108 and 1117).
 --
 -- A team Tournament runs its Pools and a single elimination bracket; double elimination and Swiss
 -- have no team path (ADR-022). The API refuses both before the write, but it reads the Tournament's
@@ -7,8 +7,8 @@
 -- of an old bracket). An organiser could generate a double elimination bracket for an empty
 -- individual Tournament while another switched it to team: the switch committed first, the API's
 -- check had already passed, and the bracket landed on a team Tournament. 0288's phase trigger took
--- the lock that orders the two writes but refused nothing. The operator's ruling 996: the database
--- refuses it. Ruling 1007: only double elimination and Swiss; a single elimination bracket seeded
+-- the lock that orders the two writes but refused nothing. The operator's ruling 1108: the database
+-- refuses it. Ruling 1117: only double elimination and Swiss; a single elimination bracket seeded
 -- by rating is not refused here (slice 1c-2b gives a team a rating).
 --
 -- WHAT CHANGES.
@@ -73,7 +73,7 @@ end;
 $$;
 
 comment on function public.phase_fits_entrant_kind() is
-  'Holds a phase''s Tournament FOR SHARE and refuses a double elimination or Swiss phase on a team Tournament (0289, rulings 996 and 1007).';
+  'Holds a phase''s Tournament FOR SHARE and refuses a double elimination or Swiss phase on a team Tournament (0289, rulings 1108 and 1117).';
 
 revoke execute on function public.phase_fits_entrant_kind() from public, anon, authenticated;
 grant execute on function public.phase_fits_entrant_kind() to service_role;

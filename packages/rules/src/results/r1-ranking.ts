@@ -39,7 +39,7 @@ function ascNullLast(a: number | null, b: number | null): number {
   return a - b;
 }
 
-/** Ruling 991's order: lowest seed first, the unseeded after; then bib, a missing bib last; then id. */
+/** Ruling 1103's order: lowest seed first, the unseeded after; then bib, a missing bib last; then id. */
 function bySeedOrder(a: SeedableEntrant, b: SeedableEntrant): number {
   return (
     ascNullLast(a.seed, b.seed) || ascNullLast(a.bibNumber, b.bibNumber) || byCodepoint(a.id, b.id)
@@ -47,7 +47,7 @@ function bySeedOrder(a: SeedableEntrant, b: SeedableEntrant): number {
 }
 
 /**
- * Registration-seed order (ruling 991): a Fighter's seed sets the ORDER only,
+ * Registration-seed order (ruling 1103): a Fighter's seed sets the ORDER only,
  * like a team's (ruling 982, `rankTeamsBySeed`).
  *
  * The seeded Fighters come first, lowest seed first, then the unseeded. A bib
@@ -69,7 +69,7 @@ export function rankBySeed(regs: SeedableEntrant[]): RankedEntrant[] {
  *
  * Unrated fighters sort LAST — a missing rating means "we don't know", not
  * "weak", but putting them first would hand them the protected top seeds.
- * A rating tie breaks in ruling 991's seed order (ruling 1009): the seeded
+ * A rating tie breaks in ruling 1103's seed order (ruling 1119): the seeded
  * first, lowest seed first, then the unseeded; a bib only breaks a seed tie, a
  * missing bib last; the id breaks the rest. So a bib never beats a real seed,
  * and the same inputs always produce the same draw (two fighters on an

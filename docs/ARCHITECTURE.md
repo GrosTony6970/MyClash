@@ -403,14 +403,14 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A side of a Match is a Registration or a Team** (ADR-022). `tournaments.entrant_kind` is
   `individual` (the default) or `team`, and `tournaments.team_default_size` pre-fills the size of a
   new team. The kind changes only while the Tournament holds no entrant (its read's
-  `entrant_count`) and has no phase (ruling 989, migration 0288; the settings page reads no phase,
+  `entrant_count`) and has no phase (ruling 1101, migration 0288; the settings page reads no phase,
   so the save's refusal says it). The database refuses the rest and the API answers 409
   `entrant_kind_settled`, `kind_locked_by_phase` or `entrant_kind_mismatch`
   (`common/entrant-kind-refusal.ts`). A phase's insert holds its Tournament FOR SHARE, so a change
   of kind running beside it waits and then sees it (0288's race). The same insert refuses a double
   elimination or Swiss phase on a team Tournament, so a switch to team that lands after the API's
   own check still keeps one out; the API answers 409 `team_tournament_not_supported` (0289,
-  `phase_fits_entrant_kind`, rulings 996 and 1007). A team Tournament has no
+  `phase_fits_entrant_kind`, rulings 1108 and 1117). A team Tournament has no
   waitlist and takes no forfeit rules (ruling 972); a save checks both against the kind in force
   (`events/tournament-kind.ts`). `teams` holds the team of one team Tournament, and its `size` (1 to 10) bounds the
   team's numbered Slots. A team's optional `logo_url` (0283) is stored as a Tournament's logo; an
@@ -467,7 +467,7 @@ What is **not** derivable from the DDL, and so belongs here:
   keys every entrant by its side key, so a team bracket ranks its teams
   (`packages/types/src/final-ranking-core.ts`). A team's seed sets the bracket order only (ruling
   982, `apps/api/src/modules/phases/team-bracket-ranking.ts`). A Fighter's seed does the same since
-  ruling 991: seeded first by seed, then the unseeded, bib then id breaking ties, ranked 1..N
+  ruling 1103: seeded first by seed, then the unseeded, bib then id breaking ties, ranked 1..N
   (`rankBySeed`, `packages/rules/src/results/r1-ranking.ts`). A team Tournament refuses three
   things when its bracket is generated, each with a named 409. Seeding `by-rating` answers
   `rating_needs_named_members`, because a rating needs named members (slice 1c-2). Seeding

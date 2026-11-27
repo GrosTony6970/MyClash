@@ -24,13 +24,13 @@
  *   - a switch to 'team' while a link is requested: A requests the link and holds its FOR SHARE;
  *     B's switch waits on it, then its AFTER check sees A's link and is refused
  *     (`league_link_blocks_team:`);
- *   - a switch to 'team' while a phase is added (0288, ruling 989): A adds a bracket phase and holds
+ *   - a switch to 'team' while a phase is added (0288, ruling 1101): A adds a bracket phase and holds
  *     its FOR SHARE (`phase_fits_entrant_kind`, 0289); B's switch waits on it, then its AFTER
  *     check sees A's phase and is refused (`entrant_kind_set_before_phases:`). The phase's foreign
  *     key alone takes FOR KEY SHARE, which a switch does not block: without the lock B would not
  *     wait, would not see the phase, and would be taken;
- *   - a double elimination phase added while the Tournament switches to 'team' (0289, rulings 996
- *     and 1007): A switches it to 'team'; B's insert waits in its trigger's FOR SHARE read
+ *   - a double elimination phase added while the Tournament switches to 'team' (0289, rulings 1108
+ *     and 1117): A switches it to 'team'; B's insert waits in its trigger's FOR SHARE read
  *     (`phase_fits_entrant_kind`), then reads 'team' and is refused (`phase_fits_entrant_kind:`).
  *     The API checks the type several reads before the insert: without the trigger's check B would
  *     be taken, and the team Tournament would hold a double elimination bracket.

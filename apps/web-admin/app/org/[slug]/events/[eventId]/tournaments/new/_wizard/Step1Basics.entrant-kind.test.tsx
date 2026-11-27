@@ -272,7 +272,7 @@ describe('the kind of entrant in Step 1 of the wizard', () => {
       validationErrors: null,
     }) as Awaited<ReturnType<typeof apiRequest>>;
 
-  it('a draft whose Pools were drawn elsewhere says to delete them first (ruling 989)', async () => {
+  it('a draft whose Pools were drawn elsewhere says to delete them first (ruling 1101)', async () => {
     refusal = refusedWith('kind_locked_by_phase');
     await openStep('t1');
     await pick('individual');

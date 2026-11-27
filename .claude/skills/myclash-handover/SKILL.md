@@ -65,7 +65,7 @@ what is open.
   **what surprised us** — the hook a fresh session would fall into, not a summary of the diff.
 - `MEMORY.md`: one line per slice under "Shipped slices — newest first", about five inline; the
   oldest moves to `project_shipped_slices_archive.md`. Measure the file: it stays under 18,000 bytes
-  (raised from 17,100 by ruling 1010, 2026-11-27).
+  (raised from 17,100 by ruling 1120, 2026-11-27).
 - `project_state.md` only when a fact of the environment changed: a login such as `gh`, a tool, a
   cadence.
 - A lesson that binds every future session becomes its own `feedback_*` or `reference_*` note,

@@ -103,7 +103,7 @@ describe('buildR1SeedingPlan', () => {
   });
 });
 
-describe('registration seed → Round 1 plan (ruling 991)', () => {
+describe('registration seed → Round 1 plan (ruling 1103)', () => {
   it('gives every Fighter exactly one bracket place, whatever the seeds and bibs', () => {
     // Two Fighters seeded 3, an unseeded Fighter with bib 42 in a bracket of 8, and two with
     // neither: the plan keeps one entrant per rank, so each needs a rank of its own in 1..8.

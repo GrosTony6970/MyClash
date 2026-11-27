@@ -51,7 +51,7 @@ describe('the kind of a Tournament that holds an entrant', () => {
   });
 });
 
-describe('the kind of a Tournament with a phase (ruling 989)', () => {
+describe('the kind of a Tournament with a phase (ruling 1101)', () => {
   it('a change of kind once the Tournament has Pools or a bracket says to delete them first', () => {
     expect(kindRefusal(conflict('kind_locked_by_phase'), en)).toBe(
       'Delete the Pools and the bracket first: a tournament keeps its kind once it has Pools or a bracket.',

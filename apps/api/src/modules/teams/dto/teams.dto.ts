@@ -38,7 +38,7 @@ export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
 /**
  * The whole roster of a team, saved at once (0290 `replace_team_members`): its size, the Persons on
  * its numbered Slots ("seats" on screen), its Reserves, and its Captain, any named member (ruling
- * 1011). A Slot not sent is empty.
+ * 1121). A Slot not sent is empty.
  *
  * Only the body's own shape is checked here: each seat number once, each Person once over the seats
  * and the Reserves, the Captain among them. What depends on the size or on other rows (a seat above

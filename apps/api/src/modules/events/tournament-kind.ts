@@ -14,7 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * - A switch to team clears `max_waitlist`; a switch to individual clears `team_default_size`.
  *
  * Whether the kind may change at all is the database's (`entrant_kind_is_settled`, and
- * `entrant_kind_set_before_phases` since ruling 989): the save is refused 409 once the Tournament
+ * `entrant_kind_set_before_phases` since ruling 1101): the save is refused 409 once the Tournament
  * holds an entrant or has a phase (`entrantKindRefusal`).
  *
  * THE RACE, accepted: save A sends `maxWaitlist: 6` and is judged against the stored `individual`;
@@ -28,7 +28,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * damage is a number no write acts on, and any save that sends `maxWaitlist: null` clears it;
  * closing it would need a write conditional on `entrant_kind`, or a trigger over two more columns.
  *
- * A Side's kind is another word on purpose (ruling 1006): `registration` or `team` (`NamedSide`,
+ * A Side's kind is another word on purpose (ruling 1116): `registration` or `team` (`NamedSide`,
  * `matches/named-side.ts`), because a Side IS a Registration or a Team (`docs/HIERARCHY.md`) and a
  * Tournament IS individual or team (ADR-022). That word is for a side a request body names. The
  * side shapes the wire sends (`BracketSideWire.kind`, `PoolStandingsRow.kind`, `SideSeat.kind`)

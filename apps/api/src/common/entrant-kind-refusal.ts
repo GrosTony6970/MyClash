@@ -6,8 +6,8 @@ import { ConflictException } from '@nestjs/common';
  * A Tournament holds one kind of entrant: Registrations when it is individual, teams when it is a
  * team Tournament. The database refuses the other kind (`entrant_kind_holds`), and refuses a change
  * of kind once the Tournament holds any entrant (`entrant_kind_is_settled`) or has a phase
- * (`entrant_kind_set_before_phases`, ruling 989). It refuses a double elimination or Swiss phase on
- * a team Tournament (`phase_fits_entrant_kind`, ruling 996), which a phase door checks first but
+ * (`entrant_kind_set_before_phases`, ruling 1101). It refuses a double elimination or Swiss phase on
+ * a team Tournament (`phase_fits_entrant_kind`, ruling 1108), which a phase door checks first but
  * reads several reads before its insert. A League takes
  * individual Tournaments only (rulings 729, 981): the database refuses a live League link to a team
  * Tournament (`league_link_individual_only`), and a switch to team while a live link exists

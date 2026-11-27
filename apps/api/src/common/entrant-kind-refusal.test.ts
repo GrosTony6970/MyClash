@@ -22,13 +22,13 @@ const SETTLED = {
   code: '23514',
   message: 'entrant_kind_is_settled: Tournament 0b8f… has entrants, so its kind stays individual',
 };
-// 0288's refusal (ruling 989), as its `raise exception` writes it.
+// 0288's refusal (ruling 1101), as its `raise exception` writes it.
 const PHASED = {
   code: '23514',
   message:
     'entrant_kind_set_before_phases: Tournament 0b8f… has a phase, so its kind stays individual',
 };
-// 0289's refusal (rulings 996 and 1007), as its `raise exception` writes it.
+// 0289's refusal (rulings 1108 and 1117), as its `raise exception` writes it.
 const PHASE_FITS = {
   code: '23514',
   message:
@@ -65,7 +65,7 @@ describe('entrantKindRefusal', () => {
     });
   });
 
-  it('names a change of kind of a Tournament with a phase locked by it (ruling 989)', () => {
+  it('names a change of kind of a Tournament with a phase locked by it (ruling 1101)', () => {
     const refusal = entrantKindRefusal(PHASED);
     expect(refusal?.getStatus()).toBe(409);
     expect(refusal?.getResponse()).toEqual({
@@ -75,7 +75,7 @@ describe('entrantKindRefusal', () => {
     });
   });
 
-  it('names a double elimination or Swiss phase on a team Tournament as the phase doors do (ruling 996)', () => {
+  it('names a double elimination or Swiss phase on a team Tournament as the phase doors do (ruling 1108)', () => {
     const refusal = entrantKindRefusal(PHASE_FITS);
     expect(refusal?.getStatus()).toBe(409);
     expect(refusal?.getResponse()).toEqual({

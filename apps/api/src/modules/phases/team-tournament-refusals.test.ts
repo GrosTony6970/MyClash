@@ -205,7 +205,7 @@ describe('generateSwiss — a team Tournament', () => {
 });
 
 /**
- * The race (rulings 996 and 1007). Paul asks for a double elimination bracket, or a Swiss phase,
+ * The race (rulings 1108 and 1117). Paul asks for a double elimination bracket, or a Swiss phase,
  * for the empty Open Longsword. The door reads "individual", so its own check passes. Marie
  * switches the Open to team before the phase's insert, and the database refuses the insert
  * (`phase_fits_entrant_kind`, 0289). Paul is told what his own check would have said: the named

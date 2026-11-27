@@ -2970,7 +2970,7 @@ describe('PhasesService', () => {
     });
   });
 
-  // ── populateBracket — registration seed places every Fighter (ruling 991) ──
+  // ── populateBracket — registration seed places every Fighter (ruling 1103) ──
 
   describe('populateBracket — registration seed places every Fighter', () => {
     it('writes both Fighters on a repeated seed into Round 1', async () => {

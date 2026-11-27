@@ -10,7 +10,7 @@ function reg(
   return { id, seed, bibNumber, hemaRatingsId };
 }
 
-describe('rankBySeed (ruling 991)', () => {
+describe('rankBySeed (ruling 1103)', () => {
   it('ranks by seed ORDER: seeds 1, 5, 8 are ranks 1, 2, 3', () => {
     expect(rankBySeed([reg('a', 1), reg('b', 5), reg('c', 8)])).toEqual([
       { rank: 1, entrantId: 'a' },
@@ -126,7 +126,7 @@ describe('rankByRating', () => {
     expect(out.map((r) => r.entrantId)).toEqual(['a', 'b', 'c']);
   });
 
-  it('puts a seeded Fighter before an unseeded one on a rating tie, whatever the bib (ruling 1009)', () => {
+  it('puts a seeded Fighter before an unseeded one on a rating tie, whatever the bib (ruling 1119)', () => {
     // Anna has no seed and bib 2, Ben has seed 3: the bib does not beat a real seed.
     const tied = new Map<string, number>([
       ['h-anna', 1500],

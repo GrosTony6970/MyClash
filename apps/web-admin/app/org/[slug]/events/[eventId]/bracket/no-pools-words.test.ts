@@ -3,7 +3,7 @@ import { createTranslator, getMessages } from '@myclash/i18n';
 import { bracketWords } from './bracket-kind';
 
 /**
- * An individual bracket with no Pools is seeded in seed order (ruling 991): the seeded Fighters
+ * An individual bracket with no Pools is seeded in seed order (ruling 1103): the seeded Fighters
  * first, lowest seed first, then the others by bib. The confirm before the fill and its button say
  * so, not "registration order". A team bracket says its teams' seed order (`page.team.test.tsx`).
  */
