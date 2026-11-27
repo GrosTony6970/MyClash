@@ -3,12 +3,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { teamTournamentOf, type Team, type TeamTournament } from './team-form';
+import {
+  membersBody,
+  membersChanged,
+  teamTournamentOf,
+  updateBody,
+  type Team,
+  type TeamForm,
+  type TeamTournament,
+} from './team-form';
 
 const apiUrl = getPublicApiUrl();
 
 /** A write's answer: done, or the refusal for the screen to word. */
 export type TeamWrite = { ok: true } | { ok: false; failure: ApiFailure };
+
+/**
+ * A save's answer. A save refused after its members write was taken carries the team as that write
+ * left it: the dialog compares its next save with it.
+ */
+export type TeamSave = TeamWrite | { ok: false; failure: ApiFailure; membersSaved: Team };
 
 /** The Event's team Tournaments, in list order; null until the list lands. */
 export function useTeamTournaments(eventId: string) {
@@ -55,22 +69,47 @@ function useTeamList(tournamentId: string) {
   return { teams, loading, loadFailure, reload };
 }
 
-/** The teams of one team Tournament, and the writes on them (`tournaments/:id/teams`, T3). */
+/**
+ * The teams of one team Tournament, and the writes on them (`tournaments/:id/teams`, T3). The list
+ * is read again after every write, taken or refused: a refused write after a taken one must not
+ * leave the screen showing what is not saved.
+ */
 export function useTeams(tournamentId: string) {
   const list = useTeamList(tournamentId);
   const base = `/api/v1/tournaments/${tournamentId}/teams`;
   type Init = Parameters<typeof apiRequest>[2];
-  const write = async (path: string, init: Init): Promise<TeamWrite> => {
-    const r = await apiRequest(apiUrl, `${base}${path}`, init);
-    if (!r.ok) return { ok: false, failure: r };
+  const send = async (path: string, init: Init) => {
+    const r = await apiRequest<Team>(apiUrl, `${base}${path}`, init);
     await list.reload();
-    return { ok: true };
+    return r;
   };
+  const write = async (path: string, init: Init): Promise<TeamWrite> => {
+    const r = await send(path, init);
+    return r.ok ? { ok: true } : { ok: false, failure: r };
+  };
+
+  /**
+   * An existing team's save (slice 1c-2a, call 19): its members first, only when they changed
+   * against `loaded` (the team as the dialog loaded it), then its other fields, only once the
+   * members write was taken. Two writes, each whole: a refused second one leaves the members saved,
+   * and its answer carries the team as that first write left it.
+   */
+  async function save(loaded: Team, form: TeamForm): Promise<TeamSave> {
+    let membersSaved: Team | undefined;
+    if (membersChanged(loaded, form)) {
+      const body = membersBody(loaded, form);
+      const r = await send(`/${loaded.id}/members`, { method: 'PUT', body });
+      if (!r.ok) return { ok: false, failure: r };
+      membersSaved = r.data;
+    }
+    const done = await write(`/${loaded.id}`, { method: 'PATCH', body: updateBody(form) });
+    return done.ok || !membersSaved ? done : { ...done, membersSaved };
+  }
+
   return {
     ...list,
     create: (body: Record<string, unknown>) => write('', { method: 'POST', body }),
-    update: (teamId: string, body: Record<string, unknown>) =>
-      write(`/${teamId}`, { method: 'PATCH', body }),
+    save,
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
     /** A team's logo: an upload (multipart, as the Tournament logo), or a removal (null). */
     logoOf: (teamId: string) => ({

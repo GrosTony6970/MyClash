@@ -14,7 +14,7 @@ import { BLOCK_ON_COMPLETED_EVENT_KEY } from '../../common/event-readonly/block-
 import { NO_UPLOAD } from '../../common/read-upload';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { CreateTeamDto, UpdateTeamDto } from './dto/teams.dto';
+import { CreateTeamDto, ReplaceTeamMembersDto, UpdateTeamDto } from './dto/teams.dto';
 import { TeamsController } from './teams.controller';
 
 const EVENT_A = '11111111-1111-4111-8111-111111111111';
@@ -55,6 +55,7 @@ beforeEach(() => {
     list: vi.fn(async () => []),
     create: vi.fn(async () => ({})),
     update: vi.fn(async () => ({})),
+    replaceMembers: vi.fn(async () => ({})),
     remove: vi.fn(async () => undefined),
     uploadLogo: vi.fn(async () => ({ url: 'u' })),
   };
@@ -80,7 +81,13 @@ function req(userId?: string) {
 }
 
 const CREATE = { name: 'Lyon Blades' } as CreateTeamDto;
-const SAVE = { size: 4 } as UpdateTeamDto;
+const SAVE = { name: 'Lyon Blades II' } as UpdateTeamDto;
+const MEMBERS = {
+  size: 4,
+  seats: [],
+  reserves: [],
+  captainPersonId: null,
+} as ReplaceTeamMembersDto;
 
 interface Route {
   name: string;
@@ -107,6 +114,12 @@ const ROUTES: Route[] = [
     bar: 'change',
     call: (r, t = TOURNAMENT_A) => controller.update(t, LYON, SAVE, r),
     handed: [TOURNAMENT_A, LYON, SAVE],
+  },
+  {
+    name: 'replaceMembers',
+    bar: 'change',
+    call: (r, t = TOURNAMENT_A) => controller.replaceMembers(t, LYON, MEMBERS, r),
+    handed: [TOURNAMENT_A, LYON, MEMBERS],
   },
   {
     name: 'remove',
@@ -203,5 +216,62 @@ describe('the team bodies', () => {
     expect(ok({ logoUrl: null })).toBe(true);
     expect(ok({ logoUrl: 'https://elsewhere/logo.png' })).toBe(false);
     expect(ok({ seed: null, color: null })).toBe(true);
+  });
+
+  // The size changes with the members, through one write (slice 1c-2a, call 3).
+  it('take no size on save', () => {
+    expect(UpdateTeamDto.schema.safeParse({ size: 4 }).success).toBe(false);
+  });
+});
+
+describe('the members body', () => {
+  const ANNA = '77777777-7777-4777-8777-777777777777';
+  const BEN = '88888888-8888-4888-8888-888888888888';
+  const body = (over: Record<string, unknown> = {}) => ({
+    size: 3,
+    seats: [{ position: 1, personId: ANNA }],
+    reserves: [BEN],
+    captainPersonId: BEN,
+    ...over,
+  });
+  const issues = (sent: unknown) => {
+    const parsed = ReplaceTeamMembersDto.schema.safeParse(sent);
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'));
+  };
+
+  it('takes seats, Reserves and a Captain among them, or no Captain', () => {
+    expect(issues(body())).toEqual([]);
+    expect(issues(body({ captainPersonId: null, seats: [], reserves: [] }))).toEqual([]);
+  });
+
+  it('refuses a seat number twice, a Person twice, and a Captain not named', () => {
+    const twice = [
+      { position: 1, personId: ANNA },
+      { position: 1, personId: BEN },
+    ];
+    expect(issues(body({ seats: twice, reserves: [] }))).toEqual(['seats']);
+    expect(issues(body({ reserves: [ANNA] }))).toEqual(['reserves', 'captainPersonId']);
+    expect(issues(body({ captainPersonId: '99999999-9999-4999-8999-999999999999' }))).toEqual([
+      'captainPersonId',
+    ]);
+  });
+
+  it('refuses what is out of its own range, a field unknown, a field missing', () => {
+    expect(issues(body({ size: 11 }))).toEqual(['size']);
+    expect(issues(body({ seats: [{ position: 0, personId: ANNA }] }))).toEqual([
+      'seats.0.position',
+    ]);
+    expect(issues(body({ reserves: ['not-a-uuid'], captainPersonId: null }))).toEqual([
+      'reserves.0',
+    ]);
+    expect(issues(body({ logoUrl: null }))).toEqual(['']);
+    expect(issues({ size: 3, seats: [], reserves: [] })).toEqual(['captainPersonId']);
+  });
+
+  // The database judges what depends on the size, so each of its refusals can fire (call 4).
+  it('leaves a seat above the size, and seats with Reserves over 10, to the database', () => {
+    expect(issues(body({ size: 1, seats: [{ position: 4, personId: ANNA }] }))).toEqual([]);
+    const ten = Array.from({ length: 10 }, (_, i) => `${i}0000000-0000-4000-8000-000000000000`);
+    expect(issues(body({ size: 10, seats: [], reserves: ten, captainPersonId: null }))).toEqual([]);
   });
 });

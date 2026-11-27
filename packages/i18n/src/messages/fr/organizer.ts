@@ -321,6 +321,7 @@ export const organizer = {
     logoAlt: 'Logo de {name}',
     created: 'Équipe créée.',
     saved: 'Équipe enregistrée.',
+    membersSaved: 'Les places sont enregistrées, le reste non :',
     deleted: 'Équipe supprimée.',
     saveError: "Impossible d'enregistrer l'équipe.",
     deleteError: "Impossible de supprimer l'équipe.",

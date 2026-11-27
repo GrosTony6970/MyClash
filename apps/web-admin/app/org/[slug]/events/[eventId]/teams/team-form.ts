@@ -1,16 +1,8 @@
+import type { TeamWire } from '@myclash/types/team-view';
 import { numberOrNull, textOf } from '../tournaments/_shared/entrant-kind';
 
-/** A team as `GET /tournaments/:id/teams` answers it (`TeamView`, `teams.service.ts`). */
-export interface Team {
-  id: string;
-  tournamentId: string;
-  name: string;
-  slug: string;
-  size: number;
-  seed: number | null;
-  color: string | null;
-  logoUrl: string | null;
-}
+/** A team as `GET /tournaments/:id/teams` answers it, with its members. */
+export type Team = TeamWire;
 
 /** A team Tournament as the page picks among them. */
 export interface TeamTournament {
@@ -55,15 +47,39 @@ export function createBody(form: TeamForm): Record<string, unknown> {
   };
 }
 
-/** A save's body: every field, a blank colour or seed sent as null, which clears it. */
+/**
+ * A save's body: every field but the size, a blank colour or seed sent as null, which clears it.
+ * An existing team's size changes with its members (`membersBody`).
+ */
 export function updateBody(form: TeamForm): Record<string, unknown> {
-  const size = numberOrNull(form.size);
   return {
     name: form.name.trim(),
-    // A team always has a size: a blank one is not sent, and the stored one stays.
-    ...(size != null ? { size } : {}),
     color: form.color || null,
     seed: numberOrNull(form.seed),
+  };
+}
+
+/**
+ * Whether the save must send the members write: what the dialog edits of the roster differs from
+ * the roster as the dialog loaded it. Never compared with the list as it is now: the list is read
+ * again while the dialog is open, and an untouched roster must not overwrite another organiser's.
+ * The dialog edits only the size today; a blank size keeps the stored one.
+ */
+export function membersChanged(loaded: Team, form: TeamForm): boolean {
+  const size = numberOrNull(form.size);
+  return size != null && size !== loaded.size;
+}
+
+/** The members write's body: the size typed, and the seats, Reserves and Captain as loaded. */
+export function membersBody(loaded: Team, form: TeamForm): Record<string, unknown> {
+  const seats = loaded.members.filter((member) => member.position !== null);
+  return {
+    size: numberOrNull(form.size) ?? loaded.size,
+    seats: seats.map((member) => ({ position: member.position, personId: member.personId })),
+    reserves: loaded.members
+      .filter((member) => member.position === null)
+      .map((member) => member.personId),
+    captainPersonId: loaded.members.find((member) => member.captain)?.personId ?? null,
   };
 }
 

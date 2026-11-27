@@ -4,15 +4,9 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { Button, EmptyState, useConfirm } from '@myclash/ui';
 import { useState } from 'react';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
-import {
-  createBody,
-  updateBody,
-  type Team,
-  type TeamForm,
-  type TeamTournament,
-} from '../team-form';
+import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
 import { teamRefusal } from '../team-refusal';
-import { useTeams, type TeamWrite } from '../useTeams';
+import { useTeams, type TeamSave } from '../useTeams';
 import { TeamDialog } from './TeamDialog';
 import { TeamsTable } from './TeamsTable';
 
@@ -26,13 +20,20 @@ function useTeamActions(tournamentId: string) {
   const { confirm, confirmDialog } = useConfirm();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  async function submit(edited: Team | null, form: TeamForm): Promise<TeamWrite> {
-    const done = edited
-      ? await teams.update(edited.id, updateBody(form))
-      : await teams.create(createBody(form));
-    const saved = edited ? t('organizer.teams.saved') : t('organizer.teams.created');
+  /** `loaded`: the team as the dialog loaded it; null for a new one. */
+  async function submit(loaded: Team | null, form: TeamForm): Promise<TeamSave> {
+    const done = loaded ? await teams.save(loaded, form) : await teams.create(createBody(form));
+    const saved = loaded ? t('organizer.teams.saved') : t('organizer.teams.created');
     if (done.ok) setOutcome(successOutcome(saved));
     return done;
+  }
+
+  /** A refused save in words; a members write taken before it is said, or it is typed again. */
+  function refusalOf(write: TeamSave): string | null {
+    if (write.ok) return null;
+    const refused = teamRefusal(write.failure, t, t('organizer.teams.saveError'));
+    if (!refused || !('membersSaved' in write)) return refused;
+    return `${t('organizer.teams.membersSaved')} ${refused}`;
   }
 
   async function remove(team: Team) {
@@ -55,6 +56,7 @@ function useTeamActions(tournamentId: string) {
   return {
     teams,
     submit,
+    refusalOf,
     remove,
     confirmDialog,
     outcome: loadError ? errorOutcome(loadError) : outcome,
@@ -70,8 +72,6 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
   // The dialog open: a new team (id null), or the team edited, read from the list each render.
   const [editing, setEditing] = useState<{ teamId: string | null } | null>(null);
   const edited = teams.teams.find((team) => team.id === editing?.teamId) ?? null;
-  const refusalOf = (write: TeamWrite) =>
-    write.ok ? null : teamRefusal(write.failure, t, t('organizer.teams.saveError'));
   const empty = !teams.loading && teams.teams.length === 0 && !teams.loadFailure;
   return (
     <section className="space-y-4">
@@ -100,9 +100,9 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
           team={edited}
           defaultSize={tournament.teamDefaultSize}
           onClose={() => setEditing(null)}
-          onSubmit={(form) => actions.submit(edited, form)}
+          onSubmit={(form, loaded) => actions.submit(loaded, form)}
           onLogo={edited ? teams.logoOf(edited.id) : undefined}
-          refusalOf={refusalOf}
+          refusalOf={actions.refusalOf}
         />
       )}
       {actions.confirmDialog}

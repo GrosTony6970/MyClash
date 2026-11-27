@@ -103,8 +103,10 @@ function one(value: unknown): Record<string, unknown> | null {
  *
  * An empty NAME is fine — the caller can fall back to the other side of the
  * conflict. An empty ID is not, which is why the two are handled separately.
+ *
+ * Exported for the teams' roster reader (`teams/team-roster-read.ts`): a member's name.
  */
-function personName(person: PersonNameColumns): string {
+export function personName(person: PersonNameColumns): string {
   const display = person.display_name?.trim();
   if (display) return display;
   return `${person.given_name ?? ''} ${person.family_name ?? ''}`.trim();

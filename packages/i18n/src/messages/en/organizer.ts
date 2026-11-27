@@ -324,6 +324,7 @@ export const organizer = {
     logoAlt: 'Logo of {name}',
     created: 'Team created.',
     saved: 'Team saved.',
+    membersSaved: 'The seats are saved, the rest is not:',
     deleted: 'Team deleted.',
     saveError: 'Could not save the team.',
     deleteError: 'Could not delete the team.',

@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import {
@@ -28,7 +29,7 @@ import { NO_UPLOAD, readUpload } from '../../common/read-upload';
 import { EVENT_LOGO_UPLOAD } from '../events/event-assets';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { CreateTeamDto, UpdateTeamDto } from './dto/teams.dto';
+import { CreateTeamDto, ReplaceTeamMembersDto, UpdateTeamDto } from './dto/teams.dto';
 import { TeamsService } from './teams.service';
 
 /**
@@ -89,7 +90,7 @@ export class TeamsController {
   /** PATCH /api/v1/tournaments/:tournamentId/teams/:teamId */
   @BlockOnCompletedEvent()
   @Patch('tournaments/:tournamentId/teams/:teamId')
-  @ApiOperation({ summary: 'Save a team (size fixed once a bout of the team has started)' })
+  @ApiOperation({ summary: "Save a team's name, colour, seed, or remove its logo" })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
   async update(
@@ -100,6 +101,25 @@ export class TeamsController {
   ) {
     await this.assertEditor(req, tournamentId);
     return this.teams.update(tournamentId, teamId, dto);
+  }
+
+  /** PUT /api/v1/tournaments/:tournamentId/teams/:teamId/members */
+  @BlockOnCompletedEvent()
+  @Put('tournaments/:tournamentId/teams/:teamId/members')
+  @ApiOperation({
+    summary:
+      "Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs)",
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
+  async replaceMembers(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Param('teamId', ParseUUIDPipe) teamId: string,
+    @Body() dto: ReplaceTeamMembersDto,
+    @Req() req: FastifyRequest,
+  ) {
+    await this.assertEditor(req, tournamentId);
+    return this.teams.replaceMembers(tournamentId, teamId, dto);
   }
 
   /** DELETE /api/v1/tournaments/:tournamentId/teams/:teamId */

@@ -4,8 +4,8 @@ import { z } from 'zod';
 /**
  * A team of a team Tournament (0281 `teams`, 0283 `logo_url`). The bounds are the table's checks:
  * a name of 1 to 120 characters once trimmed (`teams_name_filled`), a size of 1 to 10
- * (`teams_size_range`). The colour is a token, as a Tournament's (`events.dto.ts`). In slice 1b a
- * team has no named members (ruling 973): its seats are numbered by its size.
+ * (`teams_size_range`). The colour is a token, as a Tournament's (`events.dto.ts`). An existing
+ * team's size changes through the members write only (slice 1c-2a, call 3).
  */
 const name = z.string().trim().min(1).max(120);
 const size = z.number().int().min(1).max(10);
@@ -25,7 +25,6 @@ export class CreateTeamDto extends createZodDto(createTeamSchema) {}
 const updateTeamSchema = z
   .object({
     name: name.optional(),
-    size: size.optional(),
     /** Null clears it. */
     color: z.string().max(32).nullish(),
     /** Null clears it. */
@@ -35,3 +34,56 @@ const updateTeamSchema = z
   })
   .strict();
 export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
+
+/**
+ * The whole roster of a team, saved at once (0290 `replace_team_members`): its size, the Persons on
+ * its numbered Slots ("seats" on screen), its Reserves, and its Captain, any named member (ruling
+ * 1011). A Slot not sent is empty.
+ *
+ * Only the body's own shape is checked here: each seat number once, each Person once over the seats
+ * and the Reserves, the Captain among them. What depends on the size or on other rows (a seat above
+ * the size, more than 10 seats and Reserves, a Person of another Event or of another team) is the
+ * database's to refuse, by name (call 4).
+ */
+const replaceTeamMembersSchema = z
+  .object({
+    size,
+    seats: z
+      .array(z.object({ position: z.number().int().min(1).max(10), personId: z.uuid() }).strict())
+      .max(10),
+    reserves: z.array(z.uuid()).max(10),
+    /** Null for no Captain. */
+    captainPersonId: z.uuid().nullable(),
+  })
+  .strict()
+  .superRefine((body, ctx) => {
+    const positions = body.seats.map((seat) => seat.position);
+    if (new Set(positions).size !== positions.length) {
+      ctx.addIssue({ code: 'custom', path: ['seats'], message: 'A seat number is sent twice' });
+    }
+    const persons = [...body.seats.map((seat) => seat.personId), ...body.reserves];
+    if (new Set(persons).size !== persons.length) {
+      ctx.addIssue({ code: 'custom', path: ['reserves'], message: 'A Person is sent twice' });
+    }
+    if (body.captainPersonId !== null && !persons.includes(body.captainPersonId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['captainPersonId'],
+        message: 'The Captain is not a named member',
+      });
+    }
+  });
+export class ReplaceTeamMembersDto extends createZodDto(replaceTeamMembersSchema) {}
+
+/** The body as 0290's `p_members` takes it: one row per named member, a Reserve with no position. */
+export function memberRows(body: ReplaceTeamMembersDto) {
+  const row = (personId: string, position: number | null) => ({
+    person_id: personId,
+    position,
+    is_captain: personId === body.captainPersonId,
+  });
+  return [
+    ...body.seats.map((seat) => row(seat.personId, seat.position)),
+    ...body.reserves.map((personId) => row(personId, null)),
+  ];
+}

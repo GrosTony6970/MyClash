@@ -1,0 +1,159 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TeamWire } from '@myclash/types/team-view';
+import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
+import { readEveryRowById } from '../../common/read-every-row-by-id';
+import { personName } from '../referees/referee-match-assignments';
+
+/**
+ * The one reader of the teams' rosters (slice 1c-2a, call 8). Every reader of a team's members
+ * goes through it: the Teams list, the referee board, the drafts' notice, the schedule board.
+ *
+ * It reads `teams`, one row per team, so a team with no member is there too, with its live
+ * members embedded. A live member is a `team_slots` row with no `retired_at`. The filter runs here,
+ * on the column the read selects, so the select string pins it. PostgREST cuts a read at 1000 rows
+ * and says nothing, so the read is paged by id (`readEveryRowById`), and a long id list is split
+ * (`inListChunks`): rule 8 must never miss a team.
+ */
+const TEAM_ROSTER_SELECT =
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+
+/** One named member, as the roster holds it. */
+export interface RosterMember {
+  personId: string;
+  /** The Slot number; null for a Reserve. */
+  position: number | null;
+  captain: boolean;
+  name: string;
+  /** Null when the Person has no Global Person: referee rule 8 cannot see them. */
+  globalPersonId: string | null;
+}
+
+/** One team and its live members: the Slot holders by Slot number, then the Reserves by name. */
+export interface TeamRoster {
+  teamId: string;
+  tournamentId: string;
+  name: string;
+  slug: string;
+  size: number;
+  seed: number | null;
+  color: string | null;
+  logoUrl: string | null;
+  members: RosterMember[];
+}
+
+interface PersonColumns {
+  given_name: string | null;
+  family_name: string | null;
+  global_person_id: string | null;
+}
+
+interface SlotRow {
+  position: number | null;
+  person_id: string | null;
+  is_captain: boolean;
+  retired_at: string | null;
+  /** A to-one embed: PostgREST nests an object; the client's types say an array. Both are read. */
+  persons: PersonColumns | PersonColumns[] | null;
+}
+
+interface TeamRow extends Record<string, unknown> {
+  id: string;
+  tournament_id: string;
+  name: string;
+  slug: string;
+  size: number;
+  seed: number | null;
+  color: string | null;
+  logo_url: string | null;
+  team_slots: SlotRow[] | null;
+}
+
+/** Which teams: every team of these Tournaments, or these teams. */
+export type RosterScope = { tournamentIds: readonly string[] } | { teamIds: readonly string[] };
+
+/**
+ * The rosters of the teams in `scope`, in no promised order. A refused page throws
+ * `PageReadFailed`: the caller decides what its reader sees.
+ */
+export async function teamRostersOf(db: SupabaseClient, scope: RosterScope): Promise<TeamRoster[]> {
+  const column = 'tournamentIds' in scope ? 'tournament_id' : 'id';
+  const ids = 'tournamentIds' in scope ? scope.tournamentIds : scope.teamIds;
+  const rosters: TeamRoster[] = [];
+  for (const piece of inListChunks([...new Set(ids)])) {
+    const { rows } = await readEveryRowById<TeamRow>((after) => {
+      const query = db.from('teams').select(TEAM_ROSTER_SELECT).in(column, piece).order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
+    rosters.push(...rows.map(rosterOf));
+  }
+  return rosters;
+}
+
+function rosterOf(row: TeamRow): TeamRoster {
+  const members = (row.team_slots ?? []).flatMap((slot): RosterMember[] => {
+    // A retired row is history (slice 2); a row with no Person names nobody.
+    if (slot.retired_at !== null || slot.person_id === null) return [];
+    const person = Array.isArray(slot.persons) ? (slot.persons[0] ?? null) : slot.persons;
+    return [
+      {
+        personId: slot.person_id,
+        position: slot.position,
+        captain: slot.is_captain,
+        name: person ? personName(person) : '',
+        globalPersonId: person?.global_person_id ?? null,
+      },
+    ];
+  });
+  return {
+    teamId: row.id,
+    tournamentId: row.tournament_id,
+    name: row.name,
+    slug: row.slug,
+    size: row.size,
+    seed: row.seed,
+    color: row.color,
+    logoUrl: row.logo_url,
+    members: members.sort(bySlotThenName),
+  };
+}
+
+function bySlotThenName(a: RosterMember, b: RosterMember): number {
+  if (a.position !== null && b.position !== null) return a.position - b.position;
+  if (a.position !== null) return -1;
+  if (b.position !== null) return 1;
+  return a.name.localeCompare(b.name);
+}
+
+/**
+ * Whether referee rule 8 cannot see every Fighter of the team (call 9; ADR-016): a Slot with no
+ * name (fewer named Slots than the size), or a named member, Slot holder or Reserve, with no Global
+ * Person. The one owner of this answer: every notice and mark follows it.
+ */
+export function uncheckedTeam(roster: Pick<TeamRoster, 'size' | 'members'>): boolean {
+  const namedSlots = roster.members.filter((member) => member.position !== null).length;
+  return (
+    namedSlots < roster.size || roster.members.some((member) => member.globalPersonId === null)
+  );
+}
+
+/** A roster as the API answers it. */
+export function teamWireOf(roster: TeamRoster): TeamWire {
+  return {
+    id: roster.teamId,
+    tournamentId: roster.tournamentId,
+    name: roster.name,
+    slug: roster.slug,
+    size: roster.size,
+    seed: roster.seed,
+    color: roster.color,
+    logoUrl: roster.logoUrl,
+    members: roster.members.map((member) => ({
+      personId: member.personId,
+      name: member.name,
+      position: member.position,
+      captain: member.captain,
+      checked: member.globalPersonId !== null,
+    })),
+    unchecked: uncheckedTeam(roster),
+  };
+}

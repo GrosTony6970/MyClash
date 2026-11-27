@@ -8120,8 +8120,25 @@ export interface paths {
     delete: operations['TeamsController_remove'];
     options?: never;
     head?: never;
-    /** Save a team (size fixed once a bout of the team has started) */
+    /** Save a team's name, colour, seed, or remove its logo */
     patch: operations['TeamsController_update'];
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/members': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs) */
+    put: operations['TeamsController_replaceMembers'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/v1/tournaments/{tournamentId}/teams/{teamId}/logo': {
@@ -13180,10 +13197,20 @@ export interface components {
     };
     UpdateTeamDto: {
       name?: string;
-      size?: number;
       color?: string | null;
       seed?: number | null;
       logoUrl?: null;
+    };
+    ReplaceTeamMembersDto: {
+      size: number;
+      seats: {
+        position: number;
+        /** Format: uuid */
+        personId: string;
+      }[];
+      reserves: string[];
+      /** Format: uuid */
+      captainPersonId: string | null;
     };
     SubscribeDto: {
       /** Format: uri */
@@ -25842,6 +25869,30 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['UpdateTeamDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_replaceMembers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceTeamMembersDto'];
       };
     };
     responses: {

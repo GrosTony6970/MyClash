@@ -1,16 +1,27 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { TeamWire } from '@myclash/types/team-view';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import type { Upload } from '../../common/read-upload';
 import { storedKind } from '../events/tournament-kind';
 import { storeEventImage } from '../events/event-assets';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
 import { SupabaseService } from '../supabase/supabase.service';
-import type { CreateTeamDto, UpdateTeamDto } from './dto/teams.dto';
+import {
+  memberRows,
+  type CreateTeamDto,
+  type ReplaceTeamMembersDto,
+  type UpdateTeamDto,
+} from './dto/teams.dto';
+import { teamBoutRunning } from './team-bout-running';
+import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
 import { pickTeamSlug } from './team-slug';
 import {
   isSlugTaken,
+  teamBoutRunningRefusal,
   teamDeleteRefusal,
   teamInBouts,
+  teamMembersRefusal,
   teamSizeLocked,
   teamWriteRefusal,
   tournamentFull,
@@ -29,17 +40,8 @@ interface TeamRow {
   logo_url: string | null;
 }
 
-/** A team as the Teams screen reads it. */
-export interface TeamView {
-  id: string;
-  tournamentId: string;
-  name: string;
-  slug: string;
-  size: number;
-  seed: number | null;
-  color: string | null;
-  logoUrl: string | null;
-}
+/** A team as a create or a save answers it: the list's team without its members. */
+export type TeamView = Omit<TeamWire, 'members' | 'unchecked'>;
 
 /** The Tournament columns a team create reads. */
 interface TournamentRow {
@@ -59,27 +61,33 @@ const toView = (row: TeamRow): TeamView => ({
   logoUrl: row.logo_url,
 });
 
+/** The Teams list's order: by seed, the unseeded last, then by name. */
+function bySeedThenName(a: TeamRoster, b: TeamRoster): number {
+  if (a.seed !== b.seed) {
+    if (a.seed === null) return 1;
+    if (b.seed === null) return -1;
+    return a.seed - b.seed;
+  }
+  return a.name.localeCompare(b.name);
+}
+
 /**
  * The teams of a team Tournament: list, create, save, delete, logo. The caller's role is checked
  * on the Tournament of the URL by the controller. That check says nothing about a team id, so
  * every read and write by team id here is scoped to that Tournament too, and answers 404 when the
  * team is not one of its own: an editor of club A must not touch club B's team by its id.
  *
- * In slice 1b a team has no slot rows and no status (rulings 973, plan): its size is the truth.
+ * A team has no status. Its size is its number of Slots; a member is a named Person on a Slot or a
+ * Reserve (slice 1c-2a), written whole by `replaceMembers`.
  */
 @Injectable()
 export class TeamsService {
   constructor(private readonly supabase: SupabaseService) {}
 
-  async list(tournamentId: string): Promise<TeamView[]> {
-    const { data, error } = await this.supabase.service
-      .from('teams')
-      .select(TEAM_COLUMNS)
-      .eq('tournament_id', tournamentId)
-      .order('seed', { ascending: true, nullsFirst: false })
-      .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
-    return ((data ?? []) as TeamRow[]).map(toView);
+  /** The Tournament's teams with their members, seeded first by seed, then by name. */
+  async list(tournamentId: string): Promise<TeamWire[]> {
+    const rosters = await this.rosters({ tournamentIds: [tournamentId] });
+    return rosters.sort(bySeedThenName).map(teamWireOf);
   }
 
   /**
@@ -131,20 +139,13 @@ export class TeamsService {
   }
 
   /**
-   * The slug is kept on a rename: it was the team's address when it was made.
-   *
-   * The size lock reads the bouts, then writes: a bout started between the two keeps the new
-   * size. Accepted: no team bout can start before slice 1b-2 (the pad), and the window is one
-   * organiser's save.
+   * The slug is kept on a rename: it was the team's address when it was made. The size is not
+   * here: it changes with the members (`replaceMembers`).
    */
   async update(tournamentId: string, teamId: string, dto: UpdateTeamDto): Promise<TeamView> {
-    const team = await this.teamOf(tournamentId, teamId);
-    if (dto.size !== undefined && dto.size !== team.size && (await this.hasStartedBout(teamId))) {
-      throw teamSizeLocked();
-    }
+    await this.teamOf(tournamentId, teamId);
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.name !== undefined) patch['name'] = dto.name;
-    if (dto.size !== undefined) patch['size'] = dto.size;
     if (dto.color !== undefined) patch['color'] = dto.color;
     if (dto.seed !== undefined) patch['seed'] = dto.seed;
     if (dto.logoUrl !== undefined) patch['logo_url'] = dto.logoUrl;
@@ -159,6 +160,40 @@ export class TeamsService {
     if (error) throw teamWriteRefusal(error);
     if (!data) throw new NotFoundException(`Team ${teamId} not found`);
     return toView(data as TeamRow);
+  }
+
+  /**
+   * The team's whole roster and size, in one database call (0290 `replace_team_members`, slice
+   * 1c-2a calls 2 to 5): it locks the team, refuses by name, then replaces the live members.
+   *
+   * Refused here first: a size change once a bout of the team has started (`team_size_locked`),
+   * and any change while one runs (`team_bout_running`). Both read the bouts, then write: a bout
+   * started between the two keeps the change. Named, not locked: Start does not lock the team, and
+   * in this slice only referee rule 8 reads the members, afresh at each assignment.
+   */
+  async replaceMembers(
+    tournamentId: string,
+    teamId: string,
+    dto: ReplaceTeamMembersDto,
+  ): Promise<TeamWire> {
+    const team = await this.teamOf(tournamentId, teamId);
+    if (dto.size !== team.size && (await this.hasStartedBout(teamId))) throw teamSizeLocked();
+    const db = this.supabase.service;
+    if (await teamBoutRunning(db, [teamId])) throw teamBoutRunningRefusal();
+
+    const members = memberRows(dto);
+    const { error } = await db.rpc('replace_team_members', {
+      p_team_id: teamId,
+      p_size: dto.size,
+      p_members: members,
+    });
+    if (error) {
+      const personIds = members.map((member) => member.person_id);
+      throw await teamMembersRefusal({ db, tournamentId, teamId, personIds }, error);
+    }
+    const [saved] = await this.rosters({ teamIds: [teamId] });
+    if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
+    return teamWireOf(saved);
   }
 
   /** A team in a Pool with no bout leaves its Pool by cascade (`pool_members`, 0282). */
@@ -194,6 +229,16 @@ export class TeamsService {
   }
 
   // ── Reads ──────────────────────────────────────────────────────────────────
+
+  /** The rosters (`teamRostersOf`); a refused page is a 400 with the database's text. */
+  private async rosters(scope: RosterScope) {
+    try {
+      return await teamRostersOf(this.supabase.service, scope);
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      throw err;
+    }
+  }
 
   private async tournamentOf(tournamentId: string): Promise<TournamentRow> {
     const { data, error } = await this.supabase.service

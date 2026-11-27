@@ -45,6 +45,8 @@ const LYON = {
   seed: 1,
   color: 'blue',
   logoUrl: 'http://img.test/lyon.png',
+  members: [],
+  unchecked: true,
 };
 const READS = {
   [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open 2026', status: 'published' },
@@ -68,17 +70,24 @@ afterEach(() => page.unmount());
 /** Every write the page sent: method, path and body. */
 let sent: Array<{ method: string; path: string; body: unknown }> = [];
 
-/** Opens the page; every write answers `answer` (taken, by default). */
-async function open(reads: Record<string, unknown> = READS, answer: Answer = taken) {
+/** Opens the page; every write answers `answer` (taken, by default), or its answer by method. */
+async function open(
+  reads: Record<string, unknown> = READS,
+  answer: Answer | ((method: string) => Answer) = taken,
+) {
   page = await openEventPage(<EventTeamsPage />, reads);
   sent = [];
   const read = vi.mocked(apiRequest).getMockImplementation()!;
   vi.mocked(apiRequest).mockImplementation(async (base, path, init) => {
     if (!init?.method || init.method === 'GET') return read(base, path, init);
     sent.push({ method: init.method, path, body: init.body });
-    return answer;
+    return typeof answer === 'function' ? answer(init.method) : answer;
   });
 }
+/** How many times the page read the team list. */
+const listReads = () =>
+  vi.mocked(apiRequest).mock.calls.filter(([, path, init]) => path === TEAMS && !init?.method)
+    .length;
 const taken = { ok: true, data: {} } as Answer;
 const refused = (status: number, code: string | null, details: Record<string, unknown> | null) =>
   ({
@@ -166,6 +175,7 @@ describe('the Teams page', () => {
     expect(sent[0]!.body).toEqual({ name: 'Paris Steel' });
   });
 
+  // The size unchanged, the members write is not sent: a rename during a bout is taken (call 19).
   it('saves a team: every field, a cleared colour and seed sent as null', async () => {
     await open();
     await press('Edit');
@@ -180,10 +190,70 @@ describe('the Teams page', () => {
       {
         method: 'PATCH',
         path: `${TEAMS}/team-1`,
-        body: { name: 'Lyon Blades II', size: 3, color: null, seed: null },
+        body: { name: 'Lyon Blades II', color: null, seed: null },
       },
     ]);
     expect(body().textContent).toContain('Team saved.');
+  });
+
+  it('saves a new size through the members write first, then the other fields', async () => {
+    await open();
+    await press('Edit');
+    await fill('team-size', '4');
+    await press('Save', dialog()!);
+
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: `${TEAMS}/team-1/members`,
+        body: { size: 4, seats: [], reserves: [], captainPersonId: null },
+      },
+      {
+        method: 'PATCH',
+        path: `${TEAMS}/team-1`,
+        body: { name: 'Lyon Blades', color: 'blue', seed: 1 },
+      },
+    ]);
+    expect(body().textContent).toContain('Team saved.');
+  });
+
+  it('says team_size_locked in words, sends nothing more, and reads the list again', async () => {
+    await open(READS, refused(409, 'CONFLICT', { reason: 'team_size_locked' }));
+    await press('Edit');
+    await fill('team-size', '4');
+    const before = listReads();
+    await press('Save', dialog()!);
+
+    expect(sent.map((write) => write.method)).toEqual(['PUT']);
+    expect(dialog()?.textContent).toContain(
+      'A bout of this team has started, so its size cannot change.',
+    );
+    expect(listReads()).toBe(before + 1);
+  });
+
+  // The members write taken, the save refused: the dialog says the seats are saved, and its next
+  // save compares with the team that write answered, so it sends no members write again.
+  it('says the seats are saved when the rest is refused, and then saves the rest alone', async () => {
+    const lyon4 = { ok: true, data: { ...LYON, size: 4 } } as Answer;
+    const nameTaken = refused(409, 'CONFLICT', { reason: 'team_name_taken' });
+    await open(READS, (method) => (method === 'PUT' ? lyon4 : nameTaken));
+    await press('Edit');
+    await fill('team-size', '4');
+    await fill('team-name', 'Paris Steel');
+    const before = listReads();
+    await press('Save', dialog()!);
+
+    expect(dialog()?.textContent).toContain(
+      'The seats are saved, the rest is not: Another team of this tournament has this name.',
+    );
+    expect(listReads()).toBe(before + 2);
+    await fill('team-name', 'Lyon Steel');
+    await press('Save', dialog()!);
+    expect(sent.map((write) => `${write.method} ${write.path}`)).toEqual([
+      `PUT ${TEAMS}/team-1/members`,
+      `PATCH ${TEAMS}/team-1`,
+      `PATCH ${TEAMS}/team-1`,
+    ]);
   });
 
   it('deletes a team once the organiser says yes, and not on Cancel', async () => {
@@ -229,7 +299,6 @@ describe('the Teams page', () => {
   it.each([
     ['tournament_full', 'This tournament has its maximum number of teams.'],
     ['team_name_taken', 'Another team of this tournament has this name.'],
-    ['team_size_locked', 'A bout of this team has started, so its size cannot change.'],
     [
       'team_in_bouts',
       'A bout or the bracket names this team. Remove the team from its Pool and the bracket first.',

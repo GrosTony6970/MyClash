@@ -1,5 +1,7 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
+import { personName } from '../referees/referee-match-assignments';
 
 /**
  * The refusals of a team write, as the 409 a screen can name. Each carries a stable `reason` a
@@ -73,4 +75,183 @@ export function teamDeleteRefusal(error: NonNullable<DbError>): Error {
   return error.code === FOREIGN_KEY_VIOLATION
     ? teamInBouts()
     : new BadRequestException(error.message);
+}
+
+// ── The members write (0290 `replace_team_members`, slice 1c-2a call 4) ─────────
+
+/** A bout of the team is running or paused, so its members do not change now (call 5). */
+export function teamBoutRunningRefusal(): ConflictException {
+  return new ConflictException({
+    reason: 'team_bout_running',
+    message: 'A bout of this team is running, so its members cannot change now.',
+  });
+}
+
+/**
+ * 0290's refusals, each raised as `check_violation` with the reason first in the message and its
+ * names in `details` (a JSON object). `team_not_found:` is not here: it is a 404.
+ */
+const MEMBER_REFUSALS = {
+  team_member_gone: 'A Person you named was deleted: reload the team.',
+  team_member_of_event: 'A Person you named is not a Person of this Event.',
+  team_seat_above_size: 'A named seat is above the size: empty it first.',
+  team_members_cap: 'A team has at most 10 seats and reserves together.',
+  team_member_elsewhere: 'A Person you named is on another team of this Tournament.',
+} as const;
+type MemberReason = keyof typeof MEMBER_REFUSALS;
+
+/** 0281's unique index: one live team per Person in a Tournament. */
+const ONE_TEAM_PER_PERSON = 'team_slots_one_team_per_person';
+/** 0281's key from a row to its Person (the default name of the inline key), checked at commit. */
+const PERSON_KEY = 'team_slots_person_id_fkey';
+const CHECK_VIOLATION = '23514';
+const TEAM_NOT_FOUND = 'team_not_found:';
+
+/** The names a refusal carries, for a client to word in its language. */
+type Params = Record<string, string | number>;
+
+function memberRefusal(reason: MemberReason, params: Params): ConflictException {
+  return new ConflictException({ reason, message: MEMBER_REFUSALS[reason], params });
+}
+
+/** The save the database refused: which team, of which Tournament, naming which Persons. */
+export interface MembersSave {
+  db: SupabaseClient;
+  tournamentId: string;
+  teamId: string;
+  personIds: readonly string[];
+}
+
+const logger = new Logger('TeamRefusals');
+
+/**
+ * What a refused members write answers: a 409 with its `reason` and `params` (the seat, the
+ * Person's name, the other team's name), never a sentence in English with the names in it.
+ *
+ * - The function's own refusals, by their prefix; the names come from its `details`.
+ * - Two saves of two teams that name the same Person at once both pass the function's check: the
+ *   unique index refuses the second (23505). One read finds the clash, for the names; when it finds
+ *   none (the other team changed since), the refusal names nobody.
+ * - A Person deleted after the checks fails the deferred key at commit (23503).
+ * - The team deleted during the save: 404, as a read of it would answer.
+ *
+ * A Person's name is read only within the Event of the Tournament of the URL:
+ * `team_member_of_event` names nobody, so a Person of another Event is never named.
+ */
+export async function teamMembersRefusal(
+  save: MembersSave,
+  error: NonNullable<DbError> & { details?: string | null },
+): Promise<Error> {
+  if (error.code === CHECK_VIOLATION && error.message?.startsWith(TEAM_NOT_FOUND)) {
+    return new NotFoundException(`Team ${save.teamId} not found`);
+  }
+  if (error.code === FOREIGN_KEY_VIOLATION && error.message?.includes(PERSON_KEY)) {
+    return memberRefusal('team_member_gone', {});
+  }
+  if (error.code === UNIQUE_VIOLATION && error.message?.includes(ONE_TEAM_PER_PERSON)) {
+    return memberRefusal('team_member_elsewhere', await clashOf(save));
+  }
+  const reason = reasonOf(error);
+  if (!reason) return new BadRequestException(error.message);
+  return memberRefusal(reason, await paramsOf(save, reason, detailOf(error.details)));
+}
+
+function reasonOf(error: NonNullable<DbError>): MemberReason | null {
+  if (error.code !== CHECK_VIOLATION) return null;
+  const reasons = Object.keys(MEMBER_REFUSALS) as MemberReason[];
+  return reasons.find((reason) => error.message?.startsWith(`${reason}:`)) ?? null;
+}
+
+/** The function's `detail`: a JSON object; anything else names nothing. */
+function detailOf(details: string | null | undefined): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(details ?? '');
+    return parsed !== null && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function paramsOf(
+  save: MembersSave,
+  reason: MemberReason,
+  detail: Record<string, unknown>,
+): Promise<Params> {
+  const params: Params = {};
+  const copy = (from: string, to = from) => {
+    const value = detail[from];
+    if (typeof value === 'number' || typeof value === 'string') params[to] = value;
+  };
+  if (reason === 'team_members_cap') {
+    copy('size');
+    copy('reserves');
+  }
+  if (reason === 'team_seat_above_size') {
+    copy('position', 'seat');
+    copy('size');
+  }
+  if (reason === 'team_member_elsewhere') copy('teamName');
+  // A Person deleted, or of another Event, is named by nobody.
+  if (reason === 'team_seat_above_size' || reason === 'team_member_elsewhere') {
+    Object.assign(params, await nameOf(save, detail['personId']));
+  }
+  return params;
+}
+
+/** The clash under the race: a live row of another team of the Tournament naming a Person sent. */
+async function clashOf(save: MembersSave): Promise<Params> {
+  if (save.personIds.length === 0) return {};
+  const { data, error } = await save.db
+    .from('team_slots')
+    .select('person_id, teams(name)')
+    .eq('tournament_id', save.tournamentId)
+    .in('person_id', [...save.personIds])
+    .neq('team_id', save.teamId)
+    .is('retired_at', null)
+    .limit(1);
+  if (error) {
+    logger.warn(`team clash read failed, the refusal names nobody: ${error.message}`);
+    return {};
+  }
+  type TeamName = { name: string };
+  const row = (data ?? [])[0] as
+    { person_id: string; teams: TeamName | TeamName[] | null } | undefined;
+  if (!row) return {};
+  const params: Params = await nameOf(save, row.person_id);
+  // A to-one embed: PostgREST nests an object; the client's types say an array. Both are read.
+  const team = Array.isArray(row.teams) ? row.teams[0] : row.teams;
+  if (team) params['teamName'] = team.name;
+  return params;
+}
+
+/** `{ personName }` for a Person of the Tournament's Event; nothing for anyone else. */
+async function nameOf(save: MembersSave, personId: unknown): Promise<Params> {
+  if (typeof personId !== 'string') return {};
+  const tournament = await save.db
+    .from('tournaments')
+    .select('event_id')
+    .eq('id', save.tournamentId)
+    .maybeSingle();
+  const eventId = (tournament.data as { event_id?: string } | null)?.event_id;
+  if (tournament.error || !eventId) {
+    logger.warn(`tournament read failed, the refusal names nobody: ${tournament.error?.message}`);
+    return {};
+  }
+  const person = await save.db
+    .from('persons')
+    .select('given_name, family_name')
+    .eq('id', personId)
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (person.error) {
+    logger.warn(`person read failed, the refusal names nobody: ${person.error.message}`);
+    return {};
+  }
+  const name = person.data ? personName(person.data as PersonName) : '';
+  return name ? { personName: name } : {};
+}
+
+interface PersonName {
+  given_name: string | null;
+  family_name: string | null;
 }

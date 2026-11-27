@@ -41,6 +41,10 @@
     "./side-key": {
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"
+    },
+    "./team-view": {
+      "types": "./dist/team-view.d.ts",
+      "default": "./dist/team-view.js"
     }
   },
   "scripts": {

@@ -24,6 +24,10 @@ const T_B = '66666666-6666-4666-8666-666666666666';
 const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
+/** The roster reader's read (`team-roster-read.ts`), spelled out: the double ignores it. */
+const TEAM_ROSTER_SELECT =
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
 
 const lyon = {
   id: LYON,
@@ -102,9 +106,12 @@ describe('list', () => {
         seed: 1,
         color: 'red',
         logoUrl: null,
+        members: [],
+        unchecked: true,
       },
     ]);
-    expect(selectsFor(db.from, 'teams')).toEqual([TEAM_COLUMNS]);
+    // One paged read through the roster reader: a page, then the empty one that ends it.
+    expect(selectsFor(db.from, 'teams')).toEqual([TEAM_ROSTER_SELECT, TEAM_ROSTER_SELECT]);
   });
 
   it('puts the seeded teams first, then the rest by name', async () => {
@@ -259,39 +266,16 @@ describe('update', () => {
     expect(writesTo(db, 'teams')).toEqual([]);
   });
 
-  it('refuses 409 team_size_locked when a bout of the team has started', async () => {
-    for (const status of ['running', 'paused', 'completed']) {
-      const { db, teams } = setup({ matches: { rows: [bout(LYON, status)] } });
-      expect(
-        await refusalOf(teams.update(T_A, LYON, { size: 4 }), ConflictException),
-        status,
-      ).toMatchObject({ reason: 'team_size_locked' });
-      expect(writesTo(db, 'teams')).toEqual([]);
-      expect(selectsFor(db.from, 'matches')).toEqual(['id']);
-    }
-  });
-
-  it('reads the team as blue too', async () => {
-    const blue = { ...bout('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'running'), blue_team_id: LYON };
-    const { teams } = setup({ matches: { rows: [blue] } });
-    await refusalOf(teams.update(T_A, LYON, { size: 4 }), ConflictException);
-  });
-
-  it('changes the size while its bouts are scheduled or voided, or another team has started', async () => {
-    const { db, teams } = setup({
-      matches: {
-        rows: [bout(LYON, 'scheduled'), bout(LYON, 'voided'), bout(PARIS, 'running')],
-      },
-    });
-    await teams.update(T_A, LYON, { size: 4 });
-    expect(writesTo(db, 'teams')[0]?.row).toMatchObject({ size: 4 });
-  });
-
-  it('reads no bout when the size sent is the size it has', async () => {
-    const { db, teams } = setup({ matches: { rows: [bout(LYON, 'running')] } });
-    await teams.update(T_A, LYON, { size: 3, color: null });
+  // A rename while Lyon's bout is paused is a save alone, read no bout, and is taken (call 19).
+  it('saves a rename while a bout of the team runs: only the size is locked', async () => {
+    const { db, teams } = setup({ matches: { rows: [bout(LYON, 'paused')] } });
+    await teams.update(T_A, LYON, { name: 'Lyon Blades II', color: null });
     expect(selectsFor(db.from, 'matches')).toEqual([]);
-    expect(writesTo(db, 'teams')[0]?.row).toMatchObject({ size: 3, color: null });
+    expect(writesTo(db, 'teams')[0]?.row).toEqual({
+      name: 'Lyon Blades II',
+      color: null,
+      updated_at: expect.any(String),
+    });
   });
 
   it('answers a rename onto a name taken as 409 team_name_taken', async () => {

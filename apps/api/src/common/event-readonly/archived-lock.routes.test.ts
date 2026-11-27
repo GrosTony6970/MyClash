@@ -178,7 +178,8 @@ describe('the archived-Event lock, API-wide', () => {
     // placed by their bout and opted out as a card's are: the count reads the path, not the mark.
     // 207: a team's `POST`, `PATCH`, `DELETE` and logo `POST` under
     // `tournaments/:tournamentId/teams` (team Tournaments 1b-1), placed by their Tournament.
-    expect(placed).toHaveLength(207);
+    // 208: a team's members `PUT …/teams/:teamId/members` (1c-2a), placed by its Tournament.
+    expect(placed).toHaveLength(208);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

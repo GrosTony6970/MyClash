@@ -1,10 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { createBody, formOf, teamTournamentOf, updateBody } from './team-form';
+import {
+  createBody,
+  formOf,
+  membersBody,
+  membersChanged,
+  teamTournamentOf,
+  updateBody,
+  type Team,
+} from './team-form';
 
-/** The team dialog's bodies, as `CreateTeamDto` and `UpdateTeamDto` take them. */
+const lyon: Team = {
+  id: 'team-1',
+  tournamentId: 'tt-1',
+  name: 'Lyon',
+  slug: 'lyon',
+  size: 3,
+  seed: null,
+  color: null,
+  logoUrl: null,
+  members: [
+    { personId: 'p-ben', name: 'Ben', position: 2, captain: false, checked: true },
+    { personId: 'p-chloe', name: 'Chloé', position: null, captain: true, checked: false },
+  ],
+  unchecked: true,
+};
+const form = (size: string) => ({ name: 'Lyon', size, color: '', seed: '' });
+
+/** The team dialog's bodies, as `CreateTeamDto`, `UpdateTeamDto` and the members write take them. */
 describe('the team bodies', () => {
-  it('a save with the size cleared keeps the stored size: a team always has one', () => {
-    expect(updateBody({ name: 'Lyon', size: '', color: 'red', seed: '3' })).toEqual({
+  // The size changes with the members, through their own write (slice 1c-2a, call 3).
+  it('a save sends no size', () => {
+    expect(updateBody({ name: 'Lyon', size: '4', color: 'red', seed: '3' })).toEqual({
       name: 'Lyon',
       color: 'red',
       seed: 3,
@@ -23,5 +49,32 @@ describe('the team bodies', () => {
     expect(
       teamTournamentOf({ id: 'tt-1', name: 'Team', entrant_kind: 'team', team_default_size: 3 }),
     ).toEqual({ id: 'tt-1', name: 'Team', color: null, teamDefaultSize: 3 });
+  });
+});
+
+describe('the members write', () => {
+  it('is sent when the size typed differs from the size loaded', () => {
+    expect(membersChanged(lyon, form('4'))).toBe(true);
+  });
+
+  // A rename, or a size cleared (the stored one stays), is a save alone.
+  it('is not sent for the same size, or a blank one', () => {
+    expect(membersChanged(lyon, form('3'))).toBe(false);
+    expect(membersChanged(lyon, form(''))).toBe(false);
+  });
+
+  it('sends the new size with the seats, Reserves and Captain as loaded', () => {
+    expect(membersBody(lyon, form('4'))).toEqual({
+      size: 4,
+      seats: [{ position: 2, personId: 'p-ben' }],
+      reserves: ['p-chloe'],
+      captainPersonId: 'p-chloe',
+    });
+    expect(membersBody({ ...lyon, members: [] }, form('2'))).toEqual({
+      size: 2,
+      seats: [],
+      reserves: [],
+      captainPersonId: null,
+    });
   });
 });
