@@ -123,7 +123,7 @@ A person registers once per **event**, then holds a registration per **tournamen
 | **Slot**             | One numbered place in a Team. Holds a Person of the Event, or nobody.                                                                                     | "Fighter 2" of Lyon A               |
 | **Side**             | One of the two parties of a Match: a Registration or a Team.                                                                                              | Red side, blue side                 |
 | **Line-up**          | Which slot of each team is on the piste at a given moment.                                                                                                | Slot 1 of red, slot 3 of blue       |
-| **Captain**          | The one named slot of a Team marked as its captain. A mark, not a role with powers.                                                                       | Slot 1 of Lyon A                    |
+| **Captain**          | The one named member of a Team (a Slot holder or a Reserve) marked as its captain. A mark, not a role with powers.                                        | Slot 1 of Lyon A                    |
 | **Reserve**          | A named Person attached to a Team with no slot number, who can take a number during a Match.                                                              | A 4th Fighter of a team of 3        |
 | **Leg**              | A stretch of a relay Match between two line-up changes.                                                                                                   | "Leg 2: 0:30 to 1:00"               |
 

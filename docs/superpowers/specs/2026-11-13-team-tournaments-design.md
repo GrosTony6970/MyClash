@@ -102,6 +102,9 @@ as a general option, used rarely.
 | 36  | **A team cannot lose a seat that holds a name** (ruling 1003): the cut is refused with a message that says why. A team has at most 10 seats and reserves together. Slice 1c-2a.                                                                                                                                                                                                                                                      |
 | 37  | **The code keeps two words for a kind** (ruling 1006): a side is `registration` or `team`, a Tournament is `individual` or `team`. Organisers see neither. One comment in the code says why.                                                                                                                                                                                                                                         |
 | 38  | **A single elimination bracket seeded by rating on a team Tournament is left alone** (ruling 1007): the database refuses only a double elimination or Swiss phase.                                                                                                                                                                                                                                                                   |
+| 39  | **A rating tie breaks in seed order, seeded first** (ruling 1009). A bracket is seeded by rating. Anna and Ben both have 1500. Anna has no seed and bib 2. Ben has seed 3. The tie used to break on seed or else bib, so a bib beat a seed. Now a tie uses the order of ruling 991: seeded first, lowest seed first, then unseeded. A bib breaks a seed tie. The id breaks the rest. Built in `b667cd161`.                           |
+| 40  | **Any named member can be captain** (ruling 1011): a Slot holder or a Reserve. The captain is still only a mark. Slice 1c-2a.                                                                                                                                                                                                                                                                                                        |
+| 41  | **The web-admin page budget rises from 470 KiB to 475 KiB** (ruling 1012). It had 651 B left, and slice 1c-2a adds about 20 sentences in English and French. The task that goes over raises the budget and a comment names the ruling. No behaviour is trimmed. Slice 1c-2a.                                                                                                                                                         |
 
 ```text
 Decision 4, drawn:
@@ -201,7 +204,7 @@ The behaviour below is my proposal for each; the operator chose the feature, not
 
 | Extra                       | What it does                                                                                                                                                                   | My calls                                                                                                                                                                                                                                                                                                                                                                                                                              | Slice          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| **Captain**                 | One slot of a team is marked captain. Shown on the Teams screen, the team page and the TV.                                                                                     | No powers yet. At most one per team. Only a named slot can be captain.                                                                                                                                                                                                                                                                                                                                                                | 1c             |
+| **Captain**                 | One named member of a team is marked captain. Shown on the Teams screen, the team page and the TV.                                                                             | No powers yet. At most one per team. Any named member can be captain, a seat-holder or a reserve (ruling 1011).                                                                                                                                                                                                                                                                                                                       | 1c             |
 | **Reserves**                | A team of 3 can bring a 4th Fighter.                                                                                                                                           | A reserve is always a named Person, attached to the team with no slot number. The team size stays 3. At a halt, "Change fighter" also lists the reserves; a reserve who comes on **takes the number of the Fighter who leaves**, for the rest of that Match. Survivor counts per slot number, so a reserve inherits the points already taken on that number and adds no life.                                                         | data 1c, use 2 |
 | **Public team page**        | A page for a team inside its Tournament: colour, logo, captain, named members, its Matches and results. Linked from standings, bracket and schedule.                           | Lives at `/e/<event>/t/<tournament>/team/<team-slug>`, so a team gets a slug (no raw id in a URL or on screen). Hidden while the Tournament is a draft, by the same rule as the roster. A member with a public profile links to it.                                                                                                                                                                                                   | 4              |
 | **Who scored for the team** | Inside a team: points scored and points taken per member, and the top scorer. On the team page and at the end of each Match.                                                   | Teams with names only. Worked out on read from the slot stamps on Exchanges; nothing stored. It stays inside the team: a person's own profile and career statistics are still a non-goal.                                                                                                                                                                                                                                             | 4              |
@@ -253,15 +256,15 @@ deviating from HIERARCHY):
 
 Seven words are new:
 
-| Word        | Meaning                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| **Team**    | A named group entered in one team Tournament. Has a size and numbered slots.                 |
-| **Slot**    | One numbered place in a Team. Holds a Person of the Event, or nobody.                        |
-| **Side**    | One of the two parties of a Match: a Registration or a Team.                                 |
-| **Line-up** | Which slot of each team is on the piste at a given moment.                                   |
-| **Captain** | The one named slot of a Team marked as its captain. A mark, not a role with powers.          |
-| **Reserve** | A named Person attached to a Team with no slot number, who can take a number during a Match. |
-| **Leg**     | A stretch of a relay Match between two line-up changes.                                      |
+| Word        | Meaning                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Team**    | A named group entered in one team Tournament. Has a size and numbered slots.                                       |
+| **Slot**    | One numbered place in a Team. Holds a Person of the Event, or nobody.                                              |
+| **Side**    | One of the two parties of a Match: a Registration or a Team.                                                       |
+| **Line-up** | Which slot of each team is on the piste at a given moment.                                                         |
+| **Captain** | The one named member of a Team (a Slot holder or a Reserve) marked as its captain. A mark, not a role with powers. |
+| **Reserve** | A named Person attached to a Team with no slot number, who can take a number during a Match.                       |
+| **Leg**     | A stretch of a relay Match between two line-up changes.                                                            |
 
 An ADR (`docs/decisions/ADR-022-team-is-a-second-kind-of-side.md`) records decision 6, the side
 key, and why.
@@ -621,6 +624,21 @@ Each slice is usable alone and lands as several single-concern commits.
        again, because card 1's forfeit is older than card 2. The case is rare and the re-forfeit is
        silent.
      - The 13 other `not-yet` lines of `scripts/side-readers-ledger.json`.
+
+     Ruling 992 splits 1c-2 into 1c-2a and 1c-2b (decision 25). **1c-2a, names safely, is planned,
+     not built.** Its items, in order:
+     - The roster write: migration 0290, one atomic write of a team's members.
+     - The members route and the Team wire.
+     - Rule 8 by member on the referee board.
+     - The "cannot check" notice everywhere, from one owner: Pools, bracket, assistant and chat
+       drafts, the Pools page and the bracket page.
+     - The schedule board's copy of rule 8.
+     - Hidden draft entrants.
+     - Person delete and force delete.
+     - The personal data export.
+     - The Teams dialog names the members.
+     - The archive test and an end-to-end case.
+     - Close.
 2. **Who is on, for teams with names.** "Who starts?", "Change fighter", slot stamps on Exchanges,
    `match_lineups`, the new offline queue kind, the kept line-up, Fighter on piste on TV and public
    pages. A team with no names is untouched by this slice.
