@@ -46,16 +46,16 @@ const WAIT_MS = 500;
 const REQUESTER = '11111111-1111-4111-8111-111111111111';
 
 /** A call's outcome: its value, or the message and SQLSTATE it raised. */
-const settle = (promise) =>
+export const settle = (promise) =>
   promise.then(
     (value) => ({ value }),
-    (error) => ({ refused: error.message, code: error.code }),
+    (error) => ({ refused: error.message, code: error.code, constraint: error.constraint_name }),
   );
 
-const pidOf = async (q) => (await q`SELECT pg_backend_pid() AS pid`)[0].pid;
+export const pidOf = async (q) => (await q`SELECT pg_backend_pid() AS pid`)[0].pid;
 
 /** Polls until B's backend is blocked by A's, for up to 5 s; true when it was. */
-async function blockedBy(watch, bPid, aPid) {
+export async function blockedBy(watch, bPid, aPid) {
   for (let waited = 0; waited < 5_000; waited += 25) {
     const [row] = await watch`SELECT ${aPid}::int = ANY(pg_blocking_pids(${bPid}::int)) AS blocked`;
     if (row.blocked) return true;
@@ -67,8 +67,9 @@ async function blockedBy(watch, bPid, aPid) {
 /**
  * A makes `first` in a transaction it keeps open until B, making `second`, is seen waiting on it
  * and still unanswered WAIT_MS after it started; then A commits. B's outcome, and whether it waited.
+ * The roster probe (`team-roster-probe.mjs`) races with it too.
  */
-async function race({ watch, connA, connB }, first, second) {
+export async function race({ watch, connA, connB }, first, second) {
   const bPid = await pidOf(connB);
   let b;
   let waited = false;

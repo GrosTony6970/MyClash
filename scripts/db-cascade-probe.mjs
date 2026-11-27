@@ -48,6 +48,10 @@
  *     phase added while a Tournament switches to team, the same way: the phase waits and is
  *     refused by the phase trigger (0289); its Tournaments stay
  *     committed until the club delete, its League is deleted at the end of the races;
+ *   - the roster write (0290, `lib/team-roster-probe.mjs`): each named refusal by its prefix and
+ *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
+ *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
+ *     deadlock), and no web role executes it; its rows go with the club delete;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -65,6 +69,7 @@ import {
 } from './lib/photo-tombstone-probe.mjs';
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
+import { teamRosterCases } from './lib/team-roster-probe.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -84,7 +89,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 107;
+const EXPECTED_CHECKS = 136;
 const ROLLBACK = new Error('rollback');
 
 const CLUB = 'ca5c0000-0000-4000-8000-000000000001';
@@ -363,6 +368,7 @@ try {
     await photoTombstoneCases({ tryAndRollBack, check });
     await photoAccountCases({ tryAndRollBack, check });
     await teamKindRaces({ databaseUrl, watch: sql, check, event: EVENT });
+    await teamRosterCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);
@@ -377,7 +383,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock.`,
     );
   }
 } catch (error) {
