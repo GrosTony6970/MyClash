@@ -126,6 +126,35 @@ describe('rankByRating', () => {
     expect(out.map((r) => r.entrantId)).toEqual(['a', 'b', 'c']);
   });
 
+  it('puts a seeded Fighter before an unseeded one on a rating tie, whatever the bib (ruling 1009)', () => {
+    // Anna has no seed and bib 2, Ben has seed 3: the bib does not beat a real seed.
+    const tied = new Map<string, number>([
+      ['h-anna', 1500],
+      ['h-ben', 1500],
+    ]);
+    const out = rankByRating([reg('anna', null, 2, 'h-anna'), reg('ben', 3, null, 'h-ben')], tied);
+    expect(out.map((r) => r.entrantId)).toEqual(['ben', 'anna']);
+  });
+
+  it('breaks a seed tie on bib, and ranks two unseeded by bib with a missing bib last', () => {
+    const tied = new Map<string, number>([
+      ['h1', 1000],
+      ['h2', 1000],
+      ['h3', 1000],
+      ['h4', 1000],
+    ]);
+    const out = rankByRating(
+      [
+        reg('a', null, null, 'h1'),
+        reg('b', null, 5, 'h2'),
+        reg('c', 4, 9, 'h3'),
+        reg('d', 4, 1, 'h4'),
+      ],
+      tied,
+    );
+    expect(out.map((r) => r.entrantId)).toEqual(['d', 'c', 'b', 'a']);
+  });
+
   it('does not mutate the input array', () => {
     const input = [reg('a', 1, null, 'h1'), reg('b', 2, null, 'h2')];
     rankByRating(input, ratings);

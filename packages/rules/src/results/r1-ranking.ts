@@ -39,6 +39,13 @@ function ascNullLast(a: number | null, b: number | null): number {
   return a - b;
 }
 
+/** Ruling 991's order: lowest seed first, the unseeded after; then bib, a missing bib last; then id. */
+function bySeedOrder(a: SeedableEntrant, b: SeedableEntrant): number {
+  return (
+    ascNullLast(a.seed, b.seed) || ascNullLast(a.bibNumber, b.bibNumber) || byCodepoint(a.id, b.id)
+  );
+}
+
 /**
  * Registration-seed order (ruling 991): a Fighter's seed sets the ORDER only,
  * like a team's (ruling 982, `rankTeamsBySeed`).
@@ -53,12 +60,7 @@ function ascNullLast(a: number | null, b: number | null): number {
  * Fighter and a seed (or bib) above the bracket size would place none.
  */
 export function rankBySeed(regs: SeedableEntrant[]): RankedEntrant[] {
-  const ordered = [...regs].sort(
-    (a, b) =>
-      ascNullLast(a.seed, b.seed) ||
-      ascNullLast(a.bibNumber, b.bibNumber) ||
-      byCodepoint(a.id, b.id),
-  );
+  const ordered = [...regs].sort(bySeedOrder);
   return ordered.map((reg, idx) => ({ rank: idx + 1, entrantId: reg.id }));
 }
 
@@ -67,9 +69,12 @@ export function rankBySeed(regs: SeedableEntrant[]): RankedEntrant[] {
  *
  * Unrated fighters sort LAST — a missing rating means "we don't know", not
  * "weak", but putting them first would hand them the protected top seeds.
- * Ties break on seed then id so the same inputs always produce the same draw
- * (two fighters on an identical rating is common at the low end, and a bracket
- * that reshuffles on every re-run is not defensible).
+ * A rating tie breaks in ruling 991's seed order (ruling 1009): the seeded
+ * first, lowest seed first, then the unseeded; a bib only breaks a seed tie, a
+ * missing bib last; the id breaks the rest. So a bib never beats a real seed,
+ * and the same inputs always produce the same draw (two fighters on an
+ * identical rating is common at the low end, and a bracket that reshuffles on
+ * every re-run is not defensible).
  */
 export function rankByRating(
   regs: SeedableEntrant[],
@@ -86,14 +91,7 @@ export function rankByRating(
       if (rb == null) return -1;
       return rb - ra;
     }
-    const sa = a.seed ?? a.bibNumber;
-    const sb = b.seed ?? b.bibNumber;
-    if (sa !== sb) {
-      if (sa == null) return 1;
-      if (sb == null) return -1;
-      return sa - sb;
-    }
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return bySeedOrder(a, b);
   });
 
   return ordered.map((reg, idx) => ({ rank: idx + 1, entrantId: reg.id }));
