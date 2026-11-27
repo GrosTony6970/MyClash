@@ -72,6 +72,8 @@ import {
   type SwissUnitRound,
 } from './swiss-board-units';
 import { finishBoardUnits, lengthInputsOf, type DraftBoardUnit } from './board-unit-ends';
+import { flagUncheckedUnits, teamFightersOf, teamIdsOf } from './team-fighters';
+import { teamRostersOf } from '../teams/team-roster-read';
 
 /**
  * The three legacy skill IDs. R3 made the engine accept any skill_id, so
@@ -155,9 +157,10 @@ export interface AssignmentBoardPool {
   /** Swiss-only: `swiss_rounds.id`, so the frontend can target the round's clear path. */
   swissRoundId?: string;
   /**
-   * True on a team Pool. A team's slots have no names in slice 1b-1, so rule 8 cannot check its
-   * Fighters (ADR-016, 2026-11-13; design decision 11): the screens that assign referees say so.
-   * Absent on every other unit; bracket and Swiss refuse a team Tournament in 1b-1.
+   * True on a unit that holds a team rule 8 cannot fully see (`uncheckedTeam`, ADR-016
+   * 2026-11-13): a Pool with such a team on a seat, a bracket bout with one on a side. Such a
+   * team has a Slot with no name, or a member with no Global Person. The screens that assign
+   * referees say so. Absent on every other unit, a fully named and linked team's included.
    */
   uncheckedFighters?: true;
   /**
@@ -175,11 +178,18 @@ export interface AssignmentBoardPool {
     redRegistrationId: string | null;
     blueRegistrationId: string | null;
     /**
+     * A team bout's two teams (ADR-022): each named member fights the whole bout (ruling 1106,
+     * the board's team map). Absent on a Swiss bout: Swiss takes no team (ruling 1108).
+     */
+    redTeamId?: string | null;
+    blueTeamId?: string | null;
+    /**
      * A bracket bout's status and recorded winner, so the checker knows who is out of the
      * bracket (`event-commitments.ts`, operator 2026-11-23). Absent on Pool and Swiss bouts.
      */
     status?: string;
     winnerRegistrationId?: string | null;
+    winnerTeamId?: string | null;
   }>;
   /**
    * One entry per slot in the tournament's resolved `pool` config.
@@ -456,6 +466,8 @@ interface MatchRow {
   lice_id: string | null;
   red_registration_id: string | null;
   blue_registration_id: string | null;
+  red_team_id: string | null;
+  blue_team_id: string | null;
 }
 
 interface PoolRow {
@@ -1138,6 +1150,7 @@ export class AssignmentBoardService {
         declaredAvailability: new Map<string, DeclaredAvailability>(),
         assignments: [] as RefereeAssignmentRow[],
         fighterRegistrationIdsByPerson: new Map<string, string[]>(),
+        personIdsByTeam: new Map<string, string[]>(),
         slotConfigByTournament: new Map<string, ResolvedConfig>(),
         locked: false,
       };
@@ -1192,9 +1205,18 @@ export class AssignmentBoardService {
     // Every bout's planned length in ONE resolution for the whole board
     // (ADR-018), then each unit's end from its bouts (`board-unit-ends.ts`).
     const drafts = [...pools, ...swissPools, ...bracketPools];
-    const allPools = finishBoardUnits(
-      drafts,
-      await resolveMatchLengths(this.supabase.service, eventId, lengthInputsOf(drafts)),
+    // The members of every team on the board, read once (call 10): each named member fights the
+    // whole team Match; a unit holding a team rule 8 cannot fully see is marked (call 9).
+    const teamIds = [...new Set(drafts.flatMap(teamIdsOf))];
+    const { personIdsByTeam, uncheckedTeamIds } = teamFightersOf(
+      teamIds.length === 0 ? [] : await teamRostersOf(this.supabase.service, { teamIds }),
+    );
+    const allPools = flagUncheckedUnits(
+      finishBoardUnits(
+        drafts,
+        await resolveMatchLengths(this.supabase.service, eventId, lengthInputsOf(drafts)),
+      ),
+      uncheckedTeamIds,
     );
 
     // Fighter source-of-truth: pool_members. listRegistrations above is
@@ -1206,9 +1228,9 @@ export class AssignmentBoardService {
     // pool membership wins regardless of registration status.
     for (const pool of allPools) {
       for (const member of pool.members) {
-        // A team's seat names no Person: rule 8 cannot check a team's Fighters in 1b-1, and the
-        // unit says so instead (`uncheckedFighters`, the notice of the screens that assign).
-        if (member.registrationId === null) continue;
+        // A team's seat is not a person (its members are in `personIdsByTeam`), and rule 8 cannot
+        // see a Fighter with no Global Person: neither is keyed here.
+        if (member.registrationId === null || member.personId === null) continue;
         const existing = fighterRegistrationIdsByPerson.get(member.personId) ?? [];
         if (!existing.includes(member.registrationId)) {
           existing.push(member.registrationId);
@@ -1228,6 +1250,7 @@ export class AssignmentBoardService {
       declaredAvailability,
       assignments,
       fighterRegistrationIdsByPerson,
+      personIdsByTeam,
       slotConfigByTournament,
       locked: assignments.some((a) => a.status === 'confirmed'),
     };
@@ -1254,6 +1277,7 @@ export class AssignmentBoardService {
       units: rows.pools,
       clock,
       personIdByRegistration,
+      personIdsByTeam: rows.personIdsByTeam,
       assignments: rows.assignments,
       sessions,
     });
@@ -1305,7 +1329,7 @@ export class AssignmentBoardService {
     const { data: matches, error: mErr } = await this.supabase.service
       .from('matches')
       .select(
-        'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id',
+        'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id',
       )
       .in(
         'phase_id',
@@ -1325,6 +1349,9 @@ export class AssignmentBoardService {
       match_number_label: string | null;
       status: string;
       winner_registration_id: string | null;
+      red_team_id: string | null;
+      blue_team_id: string | null;
+      winner_team_id: string | null;
     }>;
     if (matchRows.length === 0) return [];
 
@@ -1406,6 +1433,9 @@ export class AssignmentBoardService {
             blueRegistrationId: m.blue_registration_id,
             status: m.status,
             winnerRegistrationId: m.winner_registration_id,
+            redTeamId: m.red_team_id,
+            blueTeamId: m.blue_team_id,
+            winnerTeamId: m.winner_team_id,
           },
         ],
         roleSlots: [],
@@ -1561,7 +1591,7 @@ export class AssignmentBoardService {
         sideId: row.id,
         kind: 'individual',
         registrationId: row.id,
-        personId: person?.global_person_id ?? '',
+        personId: person?.global_person_id ?? null,
         personName: this.formatName(person),
         clubLabel: club?.name ?? null,
         colour: null,
@@ -1620,7 +1650,7 @@ export class AssignmentBoardService {
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id)',
+        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id)',
       )
       .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
@@ -1639,7 +1669,6 @@ export class AssignmentBoardService {
         tournamentId: tournament?.id ?? '',
         tournamentName: tournament?.name ?? '',
         liceId,
-        ...(members.some((m) => m.registrationId === null) ? { uncheckedFighters: true } : {}),
         members,
         matches: matches.map((match) => ({
           id: match.id,
@@ -1649,6 +1678,8 @@ export class AssignmentBoardService {
           liceId: match.lice_id,
           redRegistrationId: match.red_registration_id,
           blueRegistrationId: match.blue_registration_id,
+          redTeamId: match.red_team_id,
+          blueTeamId: match.blue_team_id,
         })),
         roleSlots: [],
       };
@@ -1672,16 +1703,12 @@ export class AssignmentBoardService {
       sideId: label.id,
       kind: label.kind,
       registrationId: member.registration_id,
-      // The fighter-as-own-referee guards (engine filter,
-      // applyManual, and the persistAssignments chokepoint) all
-      // compare `member.personId` against the referee
-      // candidate's `personId`, which is sourced from
-      // `event_referees.person_id` — a `global_persons.id`.
-      // Projecting the event-scoped `persons.id` here would
-      // mean the comparison crosses two unrelated UUID spaces
-      // and silently never matches (the Denis-Allaume bug).
-      // A team's seat has no Person.
-      personId: person?.global_person_id ?? '',
+      // Rule 8 reads a seat's person through the one checker (`event-commitments.ts`), which
+      // compares it with the referee candidate's `personId`, sourced from
+      // `event_referees.person_id` — a `global_persons.id`. Projecting the event-scoped
+      // `persons.id` here would cross two unrelated UUID spaces and silently never match (the
+      // Denis-Allaume bug). A team's seat is not a person: its members come from the team map.
+      personId: person?.global_person_id ?? null,
       personName: label.name,
       clubLabel: label.club?.name ?? null,
       colour: label.colour,
@@ -1891,6 +1918,7 @@ export class AssignmentBoardService {
       units: context.pools,
       clock: context.clock,
       personIdByRegistration: context.personIdByRegistration,
+      personIdsByTeam: context.personIdsByTeam,
       assignments: context.assignments.filter((row) => !row.auto_assigned),
       sessions: context.sessions,
     });
@@ -2116,7 +2144,7 @@ export class AssignmentBoardService {
       ? detectConcurrencyShortage(
           slatePools(
             context.pools,
-            context.personIdByRegistration,
+            context,
             (unit) =>
               slotsForKind(
                 context.slotConfigByTournament.get(unit.tournamentId),

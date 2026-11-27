@@ -4,9 +4,10 @@
  * `@myclash/rulesets/scheduling/referee-checker` answers "may this person referee this
  * unit?" from a person's commitments, each already windowed (ADR-016, ADR-017). This file
  * is the one place the API builds them, from what the board already loaded:
- *   - a fight is one bout's window, for each of its two fighters;
+ *   - a fight is one bout's window, for each person on its two sides: a Fighter, or each named
+ *     member of a team, Slot holder or Reserve (ruling 1106; `personIdsByTeam`);
  *   - a fight-pool is the span of a block a person fights in (operator, 2026-11-23): a Pool
- *     (its members and its bouts' fighters) or a Swiss phase across its rounds and pistes —
+ *     (its seats and its bouts' sides) or a Swiss phase across its rounds and pistes —
  *     the hull of its bouts, whoever fights them; or a bracket, from its first bout until the
  *     person is out (`eliminationEnd`), to its last while they are still in;
  *   - a referee duty is a Pool's hull for a Pool-scoped row, one bout's window for a
@@ -31,9 +32,11 @@ import type {
   RefereeTarget,
 } from '@myclash/rulesets/scheduling/referee-checker';
 import type { RefereeCommitmentPool } from '@myclash/types';
+import { sideKey } from '@myclash/types/side-key';
 import { sessionWindowMs } from '@myclash/schedule-core';
 import { eliminationEnd } from '../persons/elimination-end';
 import { boutWindowMs, unitWindowMs } from './board-unit-ends';
+import { fightersOf, sidesOf, type SideFighters } from './team-fighters';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import type { PoolAssignmentSettings } from './settings.service';
 import type { WorkshopSessionCommitments } from './workshop-sessions';
@@ -80,11 +83,9 @@ export function boardClock(
   return { dayOf, slotOf: (unit) => slotById.get(unit.id) ?? null };
 }
 
-export interface CommitmentInputs {
+export interface CommitmentInputs extends SideFighters {
   units: readonly AssignmentBoardPool[];
   clock: BoardClock;
-  /** Registration id → `global_persons.id` of its fighter. */
-  personIdByRegistration: ReadonlyMap<string, string>;
   assignments: readonly BoardAssignmentRow[];
   sessions: readonly WorkshopSessionCommitments[];
 }
@@ -142,28 +143,14 @@ function poolIdOf(unit: AssignmentBoardPool): string | null {
   return (unit.kind ?? 'pool') === 'pool' ? unit.id : null;
 }
 
-/** Everyone who fights in a unit: its roster and its bouts' two fighters. */
-function fightersOf(
-  unit: AssignmentBoardPool,
-  personIdByRegistration: ReadonlyMap<string, string>,
-): Set<string> {
-  const people = new Set(unit.members.map((m) => m.personId).filter((id) => id !== ''));
-  for (const bout of unit.matches) {
-    for (const reg of [bout.redRegistrationId, bout.blueRegistrationId]) {
-      const person = reg ? personIdByRegistration.get(reg) : undefined;
-      if (person) people.add(person);
-    }
-  }
-  return people;
-}
+type BoardBout = AssignmentBoardPool['matches'][number];
 
+/** One fight per person per bout: a Fighter, or each named member of a team side. */
 function fightCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
   const out: RefereeCommitment[] = [];
   for (const unit of inputs.units) {
     for (const bout of unit.matches) {
-      for (const reg of [bout.redRegistrationId, bout.blueRegistrationId]) {
-        const personId = reg ? inputs.personIdByRegistration.get(reg) : undefined;
-        if (!personId) continue;
+      for (const personId of sidesOf(bout, inputs).flatMap((side) => side.people)) {
         out.push({
           kind: 'fight',
           personId,
@@ -179,25 +166,22 @@ function fightCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
   return out;
 }
 
-type BoardBout = AssignmentBoardPool['matches'][number];
-
 /**
  * When a bracket ends for one fighter: the end of the bout that put them out, or null while
  * they are still in. A bout the board read no result for is still to fight; a completed bout
- * they did not win put them out, one with no winner (both out) too.
+ * their side did not win put them out, one with no winner (both out) too. A team's member is
+ * out with their team.
  */
 function outOfBracketMs(
   bouts: readonly BoardBout[],
   personId: string,
-  personIdByRegistration: ReadonlyMap<string, string>,
+  fighters: SideFighters,
 ): number | null {
   const own = bouts.flatMap((bout) => {
-    const reg = [bout.redRegistrationId, bout.blueRegistrationId].find(
-      (r) => r !== null && personIdByRegistration.get(r) === personId,
-    );
-    if (!reg) return [];
+    const side = sidesOf(bout, fighters).find((s) => s.people.includes(personId));
+    if (!side) return [];
     const status = bout.status ?? 'scheduled';
-    const won = bout.winnerRegistrationId === reg;
+    const won = sideKey(bout.winnerRegistrationId, bout.winnerTeamId) === side.key;
     return [
       {
         status,
@@ -223,7 +207,7 @@ function groupCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
     if (groupId === null) continue;
     const group = groups.get(groupId) ?? { units: [], people: new Set<string>() };
     group.units.push(unit);
-    for (const person of fightersOf(unit, inputs.personIdByRegistration)) group.people.add(person);
+    for (const person of fightersOf(unit, inputs)) group.people.add(person);
     groups.set(groupId, group);
   }
   const out: RefereeCommitment[] = [];
@@ -235,8 +219,7 @@ function groupCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
     const label = (first.kind ?? 'pool') === 'pool' ? unitLabel(first) : first.tournamentName;
     const bracket = groupId.startsWith('elim:');
     for (const personId of group.people) {
-      const outMs =
-        bracket && hull ? outOfBracketMs(bouts, personId, inputs.personIdByRegistration) : null;
+      const outMs = bracket && hull ? outOfBracketMs(bouts, personId, inputs) : null;
       const window = hull && outMs !== null ? { startMs: hull.startMs, endMs: outMs } : hull;
       out.push({ kind: 'fight-pool', personId, groupId, window, label });
     }
@@ -380,7 +363,7 @@ export function dutyOn(
 /** The slate the capacity warning sweeps, from the same units and fighters. */
 export function slatePools(
   units: readonly AssignmentBoardPool[],
-  personIdByRegistration: ReadonlyMap<string, string>,
+  fighters: SideFighters,
   roleSlotCountOf: (unit: AssignmentBoardPool) => number,
 ): RefereeCommitmentPool[] {
   return units.map((unit) => ({
@@ -389,6 +372,6 @@ export function slatePools(
     scheduledStart: unit.scheduledStart,
     scheduledEnd: unit.scheduledEnd,
     roleSlotCount: roleSlotCountOf(unit),
-    fighterPersonIds: [...fightersOf(unit, personIdByRegistration)],
+    fighterPersonIds: [...fightersOf(unit, fighters)],
   }));
 }

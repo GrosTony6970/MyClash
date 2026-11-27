@@ -6,7 +6,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { teamRostersOf, teamWireOf, uncheckedTeam, type RosterMember } from './team-roster-read';
+import {
+  teamRostersOf,
+  teamWireOf,
+  uncheckedTeam,
+  uncheckedTeamIdsOf,
+  type RosterMember,
+  type TeamRoster,
+} from './team-roster-read';
 
 const T_A = '55555555-5555-4555-8555-555555555555';
 const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -146,6 +153,35 @@ describe('uncheckedTeam', () => {
 
   it('is true for a team with nobody named', () => {
     expect(uncheckedTeam({ size: 3, members: [] })).toBe(true);
+  });
+});
+
+describe('uncheckedTeamIdsOf', () => {
+  const roster = (teamId: string, members: RosterMember[]): TeamRoster => ({
+    teamId,
+    tournamentId: T_A,
+    name: teamId,
+    slug: teamId,
+    size: 1,
+    seed: null,
+    color: null,
+    logoUrl: null,
+    members,
+  });
+  const linked: RosterMember = {
+    personId: 'p-anna',
+    position: 1,
+    captain: false,
+    name: 'Anna',
+    globalPersonId: 'g-anna',
+  };
+
+  // Paris was deleted after the board read its bouts: the roster read does not return it.
+  it('counts a team the roster read did not return as unchecked, never as checked', () => {
+    const rosters = [roster(LYON, [linked]), roster('team-oslo', [])];
+    expect(uncheckedTeamIdsOf([LYON, PARIS, 'team-oslo'], rosters)).toEqual(
+      new Set([PARIS, 'team-oslo']),
+    );
   });
 });
 

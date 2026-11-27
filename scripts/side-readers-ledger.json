@@ -343,19 +343,24 @@
       "why": "the protest door judges its side with `named-side.ts` against the bout's side keys and teams from `sideKindsOf` (`:173`), so a side still null on the bout is refused (`:146`-`:156`), and writes it in the column of its kind (`:95`); the two hits are the Registration columns of the bout's read (`:24`)"
     },
     "apps/api/src/modules/referees/assignment-board.service.ts": {
-      "verdict": "not-yet",
+      "verdict": "side-key",
       "hits": 48,
-      "why": "1c: (1c-2) the referee rule reads bout sides by Registration (`:173`-`:341`)"
+      "why": "the referee board reads both kinds of each side: a Pool's seats (a Registration or a team), the team columns of its bouts and of the bracket bouts beside the Registration ones, and both winner columns of a bracket bout; it hands them to `event-commitments.ts`, which keys each side with `sideKey`, and reads each team's named members once (`teamRostersOf`, ruling 1106). The Swiss reads stay by Registration: Swiss takes no team (ruling 1108)"
     },
     "apps/api/src/modules/referees/board-unit-ends.ts": {
-      "verdict": "not-yet",
+      "verdict": "side-key",
       "hits": 7,
-      "why": "1c: (1c-2) the referee board passes sides by Registration (`:83`-`:89`)"
+      "why": "carries each bout's two kinds of side and a bracket bout's two winner columns from the loaders to the units, and reads none of them; `event-commitments.ts` keys them with `sideKey`"
     },
     "apps/api/src/modules/referees/event-commitments.ts": {
-      "verdict": "not-yet",
-      "hits": 7,
-      "why": "1c: (1c-2) the referee rule (`fightersOf`) reads bout sides by Registration (`:152`-`:200`)"
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "referee rule 8 takes each bout's sides from `team-fighters.ts` (`sidesOf`, keyed with `sideKey`) and keys a bracket bout's winner with `sideKey` from both winner columns (`outOfBracketMs`), so a team's members are out with their team"
+    },
+    "apps/api/src/modules/referees/team-fighters.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "referee rule 8's people of a side: each bout side keyed with `sideKey` (`sidesOf`), a Registration's Fighter or every named member of a team with a Global Person (`personIdsByTeam`, ruling 1106); the two hits are the bout's Registration columns beside its team columns"
     },
     "apps/api/src/modules/referees/swiss-board-units.ts": {
       "verdict": "individual-only",

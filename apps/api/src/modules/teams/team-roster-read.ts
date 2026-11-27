@@ -136,6 +136,25 @@ export function uncheckedTeam(roster: Pick<TeamRoster, 'size' | 'members'>): boo
   );
 }
 
+/**
+ * The teams among `teamIds` that rule 8 cannot fully see: each whose roster is `uncheckedTeam`, and
+ * each the roster read did not return (deleted meanwhile). A missing roster counts as unchecked,
+ * never as checked: a notice that goes quiet because MyClash found no roster is the bug. The web
+ * reads a team missing from its list the same way (`boutTeamsUnchecked`).
+ */
+export function uncheckedTeamIdsOf(
+  teamIds: Iterable<string>,
+  rosters: readonly TeamRoster[],
+): Set<string> {
+  const read = new Map(rosters.map((roster) => [roster.teamId, roster]));
+  const unchecked = new Set<string>();
+  for (const id of teamIds) {
+    const roster = read.get(id);
+    if (roster === undefined || uncheckedTeam(roster)) unchecked.add(id);
+  }
+  return unchecked;
+}
+
 /** A roster as the API answers it. */
 export function teamWireOf(roster: TeamRoster): TeamWire {
   return {

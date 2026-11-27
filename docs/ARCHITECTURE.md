@@ -2544,10 +2544,15 @@ every reader works the duty's window out from the Matches it covers (migration 0
 
 - Manual override is always available — the admin can drag any qualified user into any cell; the system recomputes warnings live.
 
-**A team Pool's Fighters are not checked** (CLAUDE.md rule 8; ADR-016, 2026-11-13; design
-decision 11). In slice 1b-1 a team's slots have no names, so the checker cannot see who fights
-for the team. The board marks such a unit with `uncheckedFighters: true`: a Pool with a seat
-that has no Registration (`assignment-board.service.ts`). The screens that assign referees then
+**A team's named members are checked; the rest are not** (CLAUDE.md rule 8; ADR-016, 2026-11-13;
+ruling 1106). Every named member of a team, a Slot holder or a Reserve, fights the whole team Match,
+in a Pool and in the bracket. The board reads the members of every team on it once
+(`teamRostersOf`) into a map of team → Global Persons (`referees/team-fighters.ts`), and the
+checker's commitments give each member each bout of their team, the team's Pool, and its bracket
+until the team is out (`event-commitments.ts`, sides keyed with `sideKey`). A member with no Global
+Person is left out of the map, so the checker cannot see them, nor a Slot with no name. The board
+marks a unit that holds such a team with `uncheckedFighters: true`: a Pool with it on a seat, a
+bracket bout with it on a side (`uncheckedTeam`, one owner). The screens that assign referees then
 show the notice "MyClash cannot check these Fighters" (`UncheckedFightersNotice`, one owner of its
 words): the referee board's card of that Pool, the Pools page of a team Tournament (once, above
 its tabs, not on Standings), and the AI assistant's referee draft that names a team Pool or a

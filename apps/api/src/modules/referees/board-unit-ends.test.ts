@@ -93,6 +93,33 @@ describe('finishBoardUnits', () => {
     });
   });
 
+  it("carries a team bout's two teams and its winning team, for rule 8 by member", () => {
+    const teamBout = bout('t1', null, {
+      redRegistrationId: null,
+      blueRegistrationId: null,
+      redTeamId: 'team-lyon',
+      blueTeamId: 'team-paris',
+      status: 'completed',
+      winnerRegistrationId: null,
+      winnerTeamId: 'team-paris',
+    });
+    const [finished] = finishBoardUnits([unit('match-t1', [teamBout])], new Map([['t1', 5]]));
+
+    expect(finished!.matches[0]).toEqual({
+      id: 't1',
+      scheduledAt: null,
+      liceId: 'lice-1',
+      redRegistrationId: null,
+      blueRegistrationId: null,
+      redTeamId: 'team-lyon',
+      blueTeamId: 'team-paris',
+      durationMinutes: 5,
+      status: 'completed',
+      winnerRegistrationId: null,
+      winnerTeamId: 'team-paris',
+    });
+  });
+
   it('throws for a bout whose length was not resolved', () => {
     expect(() =>
       finishBoardUnits([unit('pool-1', [bout('m1', '2026-08-01T09:00:00.000Z')])], new Map()),

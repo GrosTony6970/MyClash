@@ -58,9 +58,10 @@ export interface PoolSeat extends SideSeat {
 export interface AssignmentBoardMember extends SideSeat {
   /**
    * The Fighter's `global_persons.id`, the id the referee candidates carry, so rule 8 can tell a
-   * Fighter from a referee; blank for a team's seat, which has no Person.
+   * Fighter from a referee. Null for a team's seat, which is not a person (its members are the
+   * board's team map), and for a Fighter with no Global Person, whom rule 8 cannot see.
    */
-  personId: string;
+  personId: string | null;
   /** The Fighter's name, or the team's. */
   personName: string;
 }
