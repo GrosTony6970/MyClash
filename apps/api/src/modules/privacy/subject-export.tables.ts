@@ -153,7 +153,7 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
       { column: 'locked_by_user_id', reach: 'uid' },
     ],
     file: 'matches.csv',
-    note: 'Matches the subject FOUGHT are reached via registrations → red/blue_registration_id, and the ones they REFEREED via their referee_assignments, not by these columns.',
+    note: 'Matches the subject FOUGHT are reached via registrations → red/blue_registration_id, or via any team_slots row naming them → red/blue_team_id (a team Match, whole), and the ones they REFEREED via their referee_assignments, not by these columns.',
   },
   match_events: {
     reaches: [{ column: 'by_user_id', reach: 'uid' }],

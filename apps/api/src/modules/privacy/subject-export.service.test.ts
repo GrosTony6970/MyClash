@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { SubjectExportService, rowsToCsv, scrubRows } from './subject-export.service';
 import { HEADER_ROW } from '../exports/hema-ratings-format';
 import { SUBJECT_EXPORT_TABLES, SUBJECT_EXPORT_EXCLUDED_TABLES } from './subject-export.tables';
@@ -114,6 +114,7 @@ describe('subject table census', () => {
       global_persons: { rows: [{ id: 'gp-1', claimed_by_user_id: 'u-1' }] },
       persons: { rows: [{ id: 'p-1', claimed_by_user_id: 'u-1', global_person_id: 'gp-1' }] },
       registrations: { rows: [] },
+      team_slots: { rows: [] },
       referee_assignments: {
         rows: [
           { id: 'ra-1', person_id: 'gp-1', match_id: 'm-bout', pool_id: null },
@@ -135,6 +136,42 @@ describe('subject table census', () => {
       service as unknown as { resolveAnchors: (uid: string) => Promise<{ matchIds: string[] }> }
     ).resolveAnchors('u-1');
     expect([...anchors.matchIds].sort()).toEqual(['m-bout', 'm-p1', 'm-p2']);
+  });
+
+  it('exports every bout of a team whose row names the subject, live or retired (call 14)', async () => {
+    const supabase = mockSupabase({
+      global_persons: { rows: [{ id: 'gp-1', claimed_by_user_id: 'u-1' }] },
+      persons: { rows: [{ id: 'p-1', claimed_by_user_id: 'u-1', global_person_id: 'gp-1' }] },
+      registrations: { rows: [] },
+      referee_assignments: { rows: [] },
+      team_slots: {
+        rows: [
+          { id: 's-1', team_id: 't-red', person_id: 'p-1', retired_at: null },
+          { id: 's-2', team_id: 't-blue', person_id: 'p-1', retired_at: '2026-11-01T00:00:00Z' },
+          { id: 's-3', team_id: 't-other', person_id: 'p-other', retired_at: null },
+        ],
+      },
+      matches: {
+        rows: [
+          { id: 'm-red', red_team_id: 't-red', blue_team_id: 't-x', scorekeeper_user_id: null },
+          { id: 'm-blue', red_team_id: 't-y', blue_team_id: 't-blue', scorekeeper_user_id: null },
+          { id: 'm-other', red_team_id: 't-other', blue_team_id: 't-z', scorekeeper_user_id: null },
+        ],
+      },
+    });
+    const service = new SubjectExportService(supabase as never);
+    const anchors = await (
+      service as unknown as { resolveAnchors: (uid: string) => Promise<{ matchIds: string[] }> }
+    ).resolveAnchors('u-1');
+    expect([...anchors.matchIds].sort()).toEqual(['m-blue', 'm-red']);
+    expect(selectsFor(supabase.from, 'team_slots')).toEqual(['team_id']);
+    expect(filtersFor(supabase.from, 'team_slots', 'in')).toEqual([['person_id', ['p-1']]]);
+    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(
+      expect.arrayContaining([
+        ['red_team_id', ['t-red', 't-blue']],
+        ['blue_team_id', ['t-red', 't-blue']],
+      ]),
+    );
   });
 
   it('exports when the subject was ticked present in a Workshop session (rulings 548, 549)', async () => {

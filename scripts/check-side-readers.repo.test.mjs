@@ -18,8 +18,6 @@ const NOT_YET = [
   'apps/api/src/modules/me/me-events.service.ts',
   'apps/api/src/modules/people-context/people-context.service.ts',
   'apps/api/src/modules/persons/public-schedule.service.ts',
-  'apps/api/src/modules/privacy/subject-export.service.ts',
-  'apps/api/src/modules/privacy/subject-export.tables.ts',
   'apps/api/src/modules/tournament-query/tournament-query.tools.service.ts',
 ];
 

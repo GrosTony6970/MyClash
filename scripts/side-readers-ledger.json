@@ -318,14 +318,14 @@
       "why": "hands the ruleset each entrant and each side and winner by side key (`seatKey`, `boutSideKeys`, `sideKey`)"
     },
     "apps/api/src/modules/privacy/subject-export.service.ts": {
-      "verdict": "not-yet",
+      "verdict": "side-key",
       "hits": 2,
-      "why": "1c: (1c-2) the personal data export reaches fought bouts through Registrations (`:127`)"
+      "why": "the personal data export reaches fought bouts through Registrations (`red_registration_id`, `blue_registration_id`) and through every team a slot row names the subject on (`red_team_id`, `blue_team_id`); it keys no side, it collects bout ids"
     },
     "apps/api/src/modules/privacy/subject-export.tables.ts": {
-      "verdict": "not-yet",
+      "verdict": "side-key",
       "hits": 2,
-      "why": "1c: (1c-2) the personal data export's reach map (`:147`, `:156`)"
+      "why": "the personal data export's reach map: the note on `matches` says a fought bout is reached through Registrations or through a team's slot rows"
     },
     "apps/api/src/modules/programme/programme.service.ts": {
       "verdict": "side-key",
