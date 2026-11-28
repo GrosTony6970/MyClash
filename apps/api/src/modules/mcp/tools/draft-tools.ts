@@ -4,14 +4,17 @@
  * (call X), and answers through `saveDraft`. `force` is never exposed: a draft never replaces
  * Pools or a bracket. `draft_match_schedule` is `draft-match-schedule.ts`'s.
  */
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { createTournamentSchema, rulesetCodeSchema } from '../../events/dto/events.dto';
+import { storedKind, type EntrantKind } from '../../events/tournament-kind';
 import { catalogWeaponName } from '../../fighters/weapon-catalog.util';
 import { generateBracketSchema, generatePoolsSchema } from '../../phases/dto/phases.dto';
 import { buildBracketShape } from '../../phases/bracket-shape';
 import { existingPhase } from '../../phases/existing-phase';
+import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
+import { teamDrawOf } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
   DRAFT_ANNOTATIONS,
@@ -92,6 +95,42 @@ export interface DraftPoolsArgs {
   targetSize?: number;
   schoolSeparation?: boolean;
   skillBalance?: boolean;
+  /** A team Tournament's spread of its teams over the Pools (ruling 971); required there. */
+  teamSpread?: 'seed' | 'random';
+}
+
+/** The Tournament's kind, as Apply reads it (`storedKind` throws when it was not read). */
+async function tournamentKind(deps: McpToolDeps, tournamentId: string): Promise<EntrantKind> {
+  const { data, error } = await deps.supabase.service
+    .from('tournaments')
+    .select('entrant_kind')
+    .eq('id', tournamentId)
+    .maybeSingle();
+  if (error) throw new Error(`tournament kind read failed: ${error.message}`);
+  return storedKind((data as { entrant_kind?: unknown } | null)?.entrant_kind);
+}
+
+/**
+ * The Pools a Tournament of `kind` refuses, in Generate Pools' words (`teamDrawOf`, the one
+ * judge): a team Tournament needs a spread and takes no club or skill spread; an individual one
+ * takes no team spread. The draw itself is Apply's: only the refusal is read here.
+ */
+function poolsKindRefusal(kind: EntrantKind, args: DraftPoolsArgs): McpRefusal | null {
+  try {
+    teamDrawOf(
+      kind,
+      {
+        teamSpread: args.teamSpread,
+        enforceSchoolSeparation: args.schoolSeparation,
+        enforceSkillBalance: args.skillBalance,
+      },
+      () => 0,
+    );
+    return null;
+  } catch (refused) {
+    if (!(refused instanceof BadRequestException)) throw refused;
+    return { refusal: `MyClash cannot draft these Pools: ${refused.message}` };
+  }
 }
 
 /** `draft_pools`: Pools for a Tournament that has none yet. */
@@ -109,6 +148,8 @@ export async function draftPools(
       refusal: `The Tournament "${args.tournament}" already has Pools. Change them in MyClash.`,
     };
   }
+  const kindRefused = poolsKindRefusal(await tournamentKind(deps, found.tournamentId), args);
+  if (kindRefused) return kindRefused;
   const action = {
     kind: 'generate_pools',
     tournamentId: found.tournamentId,
@@ -118,6 +159,7 @@ export async function draftPools(
       ? {}
       : { enforceSchoolSeparation: args.schoolSeparation }),
     ...(args.skillBalance === undefined ? {} : { enforceSkillBalance: args.skillBalance }),
+    ...(args.teamSpread === undefined ? {} : { teamSpread: args.teamSpread }),
   };
   return saveDraft(gate, [action], caller, deps);
 }
@@ -146,6 +188,21 @@ function bracketShapeRefusal(args: DraftBracketArgs): McpRefusal | null {
   }
 }
 
+/**
+ * A bracket a team Tournament refuses, in Generate Bracket's words (`assertTeamBracketType`, the
+ * check Apply runs): double elimination. Generate Bracket's default type is single elimination.
+ */
+function bracketKindRefusal(kind: EntrantKind, args: DraftBracketArgs): McpRefusal | null {
+  if (kind !== 'team') return null;
+  try {
+    assertTeamBracketType(args.phaseType ?? 'single_elim');
+    return null;
+  } catch (refused) {
+    if (!(refused instanceof ConflictException)) throw refused;
+    return { refusal: `MyClash cannot draft this bracket: ${refused.message}` };
+  }
+}
+
 /** `draft_bracket`: the bracket of a Tournament that has none yet. */
 export async function draftBracket(
   args: DraftBracketArgs,
@@ -163,6 +220,8 @@ export async function draftBracket(
       refusal: `The Tournament "${args.tournament}" already has a bracket. Change it in MyClash.`,
     };
   }
+  const kindRefused = bracketKindRefusal(await tournamentKind(deps, found.tournamentId), args);
+  if (kindRefused) return kindRefused;
   const shape = bracketShapeRefusal(args);
   if (shape) return shape;
   const action = {
@@ -183,6 +242,7 @@ const poolsInput = z
     targetSize: generatePoolsSchema.shape.targetSize,
     schoolSeparation: generatePoolsSchema.shape.enforceSchoolSeparation,
     skillBalance: generatePoolsSchema.shape.enforceSkillBalance,
+    teamSpread: generatePoolsSchema.shape.teamSpread,
   })
   // Exactly one: given both, Generate Pools uses poolCount and ignores the size the draft shows.
   .refine((a) => (a.poolCount === undefined) !== (a.targetSize === undefined), {
@@ -221,8 +281,9 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
       description:
         "Draft a Tournament's Pools: the Event slug (`event`), the Tournament slug " +
         '(`tournament`), and one of `poolCount` or `targetSize` (fighters per Pool, 2 to 20); ' +
-        '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. Refuses a ' +
-        'Tournament that already has Pools.' +
+        '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. A team ' +
+        'Tournament instead needs `teamSpread`: seed or random, and takes neither of those two. ' +
+        'Refuses a Tournament that already has Pools.' +
         DRAFT_NEXT,
       inputSchema: poolsInput,
       annotations: DRAFT_ANNOTATIONS,
@@ -241,8 +302,8 @@ function registerDraftBracket(server: McpServer, caller: McpCaller, deps: McpToo
         "Draft a Tournament's bracket: the Event slug (`event`), the Tournament slug " +
         '(`tournament`), `phaseType` single_elim (the default) or double_elim, `qualifyCount` ' +
         '(the top fighters who go through, 2 or more; default every registered fighter) and ' +
-        '`bracketSize` (a power of 2, up to 128). Refuses a Tournament that already has a ' +
-        'bracket.' +
+        '`bracketSize` (a power of 2, up to 128). A team Tournament takes single_elim only. ' +
+        'Refuses a Tournament that already has a bracket.' +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,

@@ -31,6 +31,8 @@ export const world = {
   readOnly: false,
   eventStatus: 'published',
   timezone: 'Europe/Paris',
+  /** Longsword Open's `entrant_kind`; the other Event's Tournament is individual. */
+  entrantKind: 'individual' as unknown,
   phases: [] as SupabaseRow[],
   decoys: [] as SupabaseRow[],
   matches: [] as SupabaseRow[],
@@ -51,6 +53,7 @@ const eventRow = (over: SupabaseRow): SupabaseRow => ({
 const tournamentRow = (over: SupabaseRow): SupabaseRow => ({
   name: 'Longsword Open',
   status: 'published',
+  entrant_kind: 'individual',
   events: { id: EVENT, status: 'published', organization_id: ORG, event_kind: 'real' },
   ...over,
 });
@@ -142,6 +145,7 @@ export function resetWorld(): void {
     readOnly: false,
     eventStatus: 'published',
     timezone: 'Europe/Paris',
+    entrantKind: 'individual',
     phases: [],
     decoys: DECOY_PHASES,
     matches: [...BOUTS],
@@ -179,7 +183,11 @@ export function harness(domain: string | null = 'myclash.fr') {
         }),
       ],
     },
-    tournaments: { rows: TOURNAMENTS },
+    tournaments: {
+      rows: TOURNAMENTS.map((t) =>
+        t['id'] === TOURNAMENT ? { ...t, entrant_kind: world.entrantKind } : t,
+      ),
+    },
     phases: { rows: [...world.decoys, ...world.phases] },
     matches: { rows: world.matches },
     lices: { rows: world.lices },
