@@ -87,6 +87,8 @@ describe('apply_referee_assignment writes', () => {
       role: 'Déclarant',
       from: 'Jean Dupont',
       to: 'Paul Martin',
+      uncheckedFighters: false,
+      notice: null,
     });
     expect(setRefereeRoleAssignment).toHaveBeenCalledTimes(1);
     expect(setRefereeRoleAssignment).toHaveBeenCalledWith(MATCH, DECLARANT, PAUL, false);
@@ -137,6 +139,8 @@ describe('apply_referee_assignment writes', () => {
       role: 'Déclarant',
       from: 'Jean Dupont',
       to: 'Marc Blanc',
+      uncheckedFighters: false,
+      notice: null,
     });
     expect(setRefereeRoleAssignment).toHaveBeenCalledWith(MATCH, DECLARANT, null, false);
     expect(insert).toHaveBeenCalledWith(

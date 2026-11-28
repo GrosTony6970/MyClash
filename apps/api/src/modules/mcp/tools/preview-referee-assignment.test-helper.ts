@@ -114,6 +114,7 @@ export const fine = {
   verdict: { level: 'fine', reasons: [] },
   matchIds: [MATCH],
   skippedMatchIds: [],
+  uncheckedFighters: false,
 };
 
 export const roster = [

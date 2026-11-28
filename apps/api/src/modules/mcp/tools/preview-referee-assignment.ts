@@ -16,6 +16,7 @@ import {
   readCrewRows,
   refereeWriteRefusal,
   rowsAfterWrite,
+  uncheckedFightersNotice,
   type CrewRow,
   type WriteMatch,
 } from './referee-write-gate';
@@ -50,14 +51,18 @@ export interface PreviewRefereeAnswer {
   crewAfter: { role: string; name: string }[];
   level: 'fine' | 'discouraged';
   warnings: string[];
+  /** The bout's unit holds a team MyClash cannot fully check (ruling 1126); false on a removal. */
+  uncheckedFighters: boolean;
+  /** The cannot-check sentence when `uncheckedFighters`, else null. It blocks nothing. */
+  notice: string | null;
   confirmation: string;
   expiresAt: string;
   next: string;
 }
 
 const NEXT =
-  'Show the person this change, the crew after it and every warning; call ' +
-  'apply_referee_assignment only after they say yes.';
+  'Show the person this change, the crew after it, every warning and the notice when there ' +
+  'is one; call apply_referee_assignment only after they say yes.';
 
 /** The role by its name or id (call P), case- and accent-blind. */
 function findSkill(
@@ -127,7 +132,12 @@ function removalRefusal(holder: CrewRow | null, skill: RefereeSkill, match: Writ
   return null;
 }
 
-type Judged = { level: 'fine' | 'discouraged'; warnings: string[]; codes: string[] };
+type Judged = {
+  level: 'fine' | 'discouraged';
+  warnings: string[];
+  codes: string[];
+  uncheckedFighters: boolean;
+};
 
 /** The checker's verdict on the swap (Impossible refuses), with the codes the token seals. */
 async function judge(
@@ -143,6 +153,7 @@ async function judge(
     level: verdict.level,
     warnings: verdict.warnings.map((w) => w.text),
     codes: [...new Set(verdict.warnings.map((w) => w.code))].sort(),
+    uncheckedFighters: verdict.uncheckedFighters,
   };
 }
 
@@ -226,8 +237,10 @@ async function decide(
   person: RosterPerson | null,
   holder: CrewRow | null,
 ): Promise<Judged | McpRefusal> {
-  if (!person)
-    return removalRefusal(holder, skill, match) ?? { level: 'fine', warnings: [], codes: [] };
+  if (!person) {
+    const removal = { level: 'fine' as const, warnings: [], codes: [], uncheckedFighters: false };
+    return removalRefusal(holder, skill, match) ?? removal;
+  }
   if (holder?.personId === person.personId) {
     return { refusal: `${person.displayName} already holds ${skill.name} on ${match.code}.` };
   }
@@ -288,6 +301,8 @@ async function answerOf(
     crewAfter,
     level: judged.level,
     warnings: judged.warnings,
+    uncheckedFighters: judged.uncheckedFighters,
+    notice: person && judged.uncheckedFighters ? uncheckedFightersNotice(match, person) : null,
     confirmation: token,
     expiresAt,
     next: NEXT,

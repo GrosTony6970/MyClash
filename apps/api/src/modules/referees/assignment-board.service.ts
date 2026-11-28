@@ -404,6 +404,8 @@ export interface JudgedVerdict {
   matchIds: string[];
   /** The bouts left out because the person fights them (`skipOwnBouts`). */
   skippedMatchIds: string[];
+  /** A judged unit holds a team rule 8 cannot fully see: the unit's own `uncheckedFighters`. */
+  uncheckedFighters: boolean;
 }
 
 interface TournamentRow {
@@ -631,9 +633,10 @@ export class AssignmentBoardService {
         unitTarget(pool, write.role, context.clock),
         personId,
       );
-      return { verdict, matchIds: [], skippedMatchIds: [] };
+      const uncheckedFighters = pool.uncheckedFighters === true;
+      return { verdict, matchIds: [], skippedMatchIds: [], uncheckedFighters };
     }
-    const { judged, written, skippedMatchIds } = this.boutsOfWrite(
+    const { judged, written, skippedMatchIds, uncheckedFighters } = this.boutsOfWrite(
       context,
       eventId,
       write,
@@ -646,12 +649,14 @@ export class AssignmentBoardService {
         mergeVerdicts(merged, this.verdictFor(context, target, personId, written)),
       FINE,
     );
-    return { verdict, matchIds: judged.flatMap((t) => t.matchIds), skippedMatchIds };
+    const matchIds = judged.flatMap((t) => t.matchIds);
+    return { verdict, matchIds, skippedMatchIds, uncheckedFighters };
   }
 
   /**
    * A bout write's bouts as targets, and as the duties it would write; the person's own
-   * bouts left out when the write asks (`skipOwnBouts`).
+   * bouts left out when the write asks (`skipOwnBouts`). `uncheckedFighters`: the unit of a
+   * judged bout carries the board's flag.
    */
   private boutsOfWrite(
     context: BoardContext,
@@ -668,6 +673,7 @@ export class AssignmentBoardService {
     const judged: RefereeTarget[] = [];
     const written: RefereeCommitment[] = [];
     const skippedMatchIds: string[] = [];
+    let uncheckedFighters = false;
     for (const matchId of write.matchIds) {
       const unit = unitOf({ pool_id: null, match_id: matchId });
       const target = unit ? boutTarget(unit, matchId, write.role, context.clock) : null;
@@ -680,8 +686,9 @@ export class AssignmentBoardService {
       }
       judged.push(target);
       written.push(dutyOn(target, personId, unitLabel(unit), matchId));
+      if (unit.uncheckedFighters) uncheckedFighters = true;
     }
-    return { judged, written, skippedMatchIds };
+    return { judged, written, skippedMatchIds, uncheckedFighters };
   }
 
   /**

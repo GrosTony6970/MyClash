@@ -374,3 +374,25 @@ describe('the referee board — the members of a team (rule 8 by member, ruling 
     });
   });
 });
+
+// The MCP door's notice (ruling 1126) reads the flag of the judged unit; the level is not looked at.
+describe('the referee board — a judged write carries the unit flag (ruling 1126)', () => {
+  type Write = { matchIds: string[] } | { poolId: string };
+  const chloe = { personId: 'g-chloe', role: 'arbitre_declarant', confirm: false };
+  const judged = (seed: Record<string, TableSeed>, write: Write) =>
+    makeService(seed).service.judgeVerdict('event-1', { ...chloe, ...write });
+  const LINKED = seedWith(PARIS_LINKED);
+  it.each([
+    ['a bracket bout of a team it cannot see', SEED, { matchIds: ['tb-1'] }, true],
+    ['a bout of that team Pool', SEED, { matchIds: ['tm-1'] }, true],
+    ['that team Pool as a whole', SEED, { poolId: 'pool-team' }, true],
+    ['the bout once every team is named and linked', LINKED, { matchIds: ['tb-1'] }, false],
+    ['a bout of two Fighters', SEED, { matchIds: ['m-a1'] }, false],
+  ])('%s: uncheckedFighters %s', async (_label, seed, write, flag) => {
+    expect((await judged(seed, write)).uncheckedFighters).toBe(flag);
+  });
+  it('throws when the roster read fails: never judged as checked', async () => {
+    const teams = { data: null, error: { message: 'connection reset' } };
+    await expect(judged({ ...SEED, teams }, { matchIds: ['tb-1'] })).rejects.toThrow();
+  });
+});

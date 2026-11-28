@@ -228,4 +228,5 @@ notice above.
 treats them the same (ruling 1106; no setting). The referee board sees a member through their
 Global Person, in Pools and in the bracket. A bracket bout carries the same notice as a Pool bout
 when its team has an empty Slot or a member with no Global Person. One owner shows the notice on
-every screen that assigns referees.
+every screen that assigns referees. The MCP referee tools (preview and apply) say it too, from the
+board's same flag (ruling 1126, 2026-11-28). The notice blocks nothing there either.

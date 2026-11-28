@@ -2707,8 +2707,10 @@ its tabs, not on Standings), and the AI assistant's referee draft that names a t
 bout of a team Tournament, on the assistant page and on the chat's proposal card, whose Confirm
 applies it. The draft carries the same flag (`organizer-ai-assistant/unchecked-fighters.ts`). The
 model writes the draft's ids, so that read is scoped to the drafts' Event: another Event's Pool or
-bout finds no row and gives no flag. The notice blocks nothing and is not a fourth level beside
-Impossible, Discouraged and Fine.
+bout finds no row and gives no flag. The MCP referee tools say it too (ruling 1126, §28.5c): the
+board's `judgeVerdict` answers `uncheckedFighters` from the flag of each unit it judges, and the
+preview and the apply of a swap answer it with a `notice` sentence. The notice blocks nothing and
+is not a fourth level beside Impossible, Discouraged and Fine.
 
 ### 11quater.3 Iteration loop
 
@@ -5850,13 +5852,18 @@ each rule has one owner. The calls G–Q below were made when slice 4a was plann
 deleted, so this section is their record, corrected to the code. Adding the two tools raised
 `MCP_SERVER_VERSION` to `1.2.0`; slice 4b raised it to `1.3.0` (`mcp-server.ts:63`).
 
-| Tool                         | Input                                                                                                                                  | Annotations                                                                                     | Answer                                                                                                                                                                             |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preview_referee_assignment` | `event` (slug), `tournament` (slug), `match` (round code, `LSW-P2-M04`), `role` (name or id), `referee` (full name, or `null`: remove) | `readOnlyHint: true`                                                                            | `match` (code, Tournament, `start`, `timezone`, `piste`, `red`, `blue`), `role`, `from`, `to`, `crewBefore`, `crewAfter`, `level`, `warnings`, `confirmation`, `expiresAt`, `next` |
-| `apply_referee_assignment`   | `confirmation` only (1 to 4096 characters, `mcp-server.ts:96`)                                                                         | `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: false` | `result: 'Done'`, `match` (code), `role`, `from`, `to`                                                                                                                             |
+| Tool                         | Input                                                                                                                                  | Annotations                                                                                     | Answer                                                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview_referee_assignment` | `event` (slug), `tournament` (slug), `match` (round code, `LSW-P2-M04`), `role` (name or id), `referee` (full name, or `null`: remove) | `readOnlyHint: true`                                                                            | `match` (code, Tournament, `start`, `timezone`, `piste`, `red`, `blue`), `role`, `from`, `to`, `crewBefore`, `crewAfter`, `level`, `warnings`, `uncheckedFighters`, `notice`, `confirmation`, `expiresAt`, `next` |
+| `apply_referee_assignment`   | `confirmation` only (1 to 4096 characters, `mcp-server.ts:96`)                                                                         | `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: false` | `result: 'Done'`, `match` (code), `role`, `from`, `to`, `uncheckedFighters`, `notice`                                                                                                                             |
 
-`level` is `fine` or `discouraged`. `warnings` are sentences. `next` tells Claude to show the
-person the change, the crew after it and every warning, and to call apply only after they say yes.
+`level` is `fine` or `discouraged`. `warnings` are sentences. `uncheckedFighters` is true when the
+unit the checker judged holds a team MyClash cannot fully check, the referee board's own flag
+(§11quater; ruling 1126); `notice` then says it in one sentence (`uncheckedFightersNotice`,
+`referee-write-gate.ts`), else it is null. A removal is not judged, so it gives no notice. The
+notice blocks nothing: the token seals no code for it, and apply never refuses on it. `next`
+tells Claude to show the person the change, the crew after it, every warning and the notice, and
+to call apply only after they say yes.
 `destructiveHint` makes Claude ask before it calls apply. Neither tool answers an id: the
 confirmation is sealed, and everything else is a name or a code.
 
