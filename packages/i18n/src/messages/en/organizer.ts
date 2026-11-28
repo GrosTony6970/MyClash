@@ -3006,6 +3006,7 @@ export const organizer = {
       teamsCountPlural: '{count} teams',
       deletePoolTitle: 'Delete this pool',
       hemaRatingTitle: 'HEMA weighted rating',
+      hemaRatingTitleTeam: 'Average HEMA rating of the named seat-holders',
       moveToUnassignedTitle: 'Move to unassigned',
       dropFightersHere: 'Drop fighters here.',
       dropTeamsHere: 'Drop teams here.',
@@ -3053,13 +3054,14 @@ export const organizer = {
       teamSpread: 'Spread teams',
       teamSpreadSeed: 'By seed',
       teamSpreadRandom: 'Random draw',
+      teamSpreadRating: 'By rating',
       help: {
         schoolSeparation:
           'Fighters from the same school or club are placed in different pools where possible.',
         skillBalance:
           'Pools are seeded so that rating levels are distributed evenly across all pools.',
         teamSpread:
-          'By seed: the teams are dealt over the pools in seed order, back and forth. Random draw: the teams are drawn at random.',
+          'By seed: the teams are dealt over the pools in seed order, back and forth. By rating: the same, in order of each team’s average HEMA rating; a team with no rated member goes last. Random draw: the teams are drawn at random.',
       },
     },
     matches: {

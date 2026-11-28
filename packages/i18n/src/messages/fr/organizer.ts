@@ -2974,6 +2974,7 @@ export const organizer = {
       teamsCountPlural: '{count} équipes',
       deletePoolTitle: 'Supprimer cette poule',
       hemaRatingTitle: 'Note pondérée HEMA',
+      hemaRatingTitleTeam: 'Note HEMA moyenne des titulaires nommés',
       moveToUnassignedTitle: 'Déplacer vers les non-assignés',
       dropFightersHere: 'Déposez des combattants ici.',
       dropTeamsHere: 'Déposez des équipes ici.',
@@ -3024,9 +3025,10 @@ export const organizer = {
       teamSpread: 'Répartir les équipes',
       teamSpreadSeed: 'Par tête de série',
       teamSpreadRandom: 'Tirage au sort',
+      teamSpreadRating: 'Par note',
       help: {
         teamSpread:
-          'Par tête de série : les équipes sont distribuées dans les poules dans l’ordre des têtes de série, en aller-retour. Tirage au sort : les équipes sont tirées au hasard.',
+          'Par tête de série : les équipes sont distribuées dans les poules dans l’ordre des têtes de série, en aller-retour. Par note : de même, dans l’ordre de la note HEMA moyenne de chaque équipe ; une équipe sans membre noté passe en dernier. Tirage au sort : les équipes sont tirées au hasard.',
         schoolSeparation:
           'Les combattants du même club sont placés dans des poules différentes autant que possible.',
         skillBalance:

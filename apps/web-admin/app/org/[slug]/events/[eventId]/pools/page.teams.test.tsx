@@ -10,8 +10,8 @@ import type { PoolSeat } from '@myclash/types/pool-standings';
 import type { PoolMemberSeat } from './pool-seats';
 
 /**
- * Pools of teams (ruling 971). A team has no club and no rating: the generation spreads teams by
- * seed or by random draw, and sends neither the club nor the skill switch, which the API refuses
+ * Pools of teams (rulings 971, 1134). A team has no club: the generation spreads teams by seed, by
+ * rating or by random draw, and sends neither the club nor the skill switch, which the API refuses
  * on a team Tournament. A team is seated by `teamId` and leaves its Pool by its side key; its row
  * names the team (`personName` is null for a team).
  */
@@ -187,6 +187,36 @@ describe('Pools page: a team Tournament', () => {
     await act(async () => random!.querySelector('input')!.click());
     await tap('Generate pools');
     expect(generateBodies()).toEqual([{ teamSpread: 'random', targetSize: 8 }]);
+  });
+
+  it('sends the rating spread when the organiser picks it', async () => {
+    serve('team', [], [teamSeat('team-lyon', 'Lyon Blades')]);
+    await openPage();
+
+    const rating = [...container.querySelectorAll('label')].find(
+      (label) => label.textContent?.trim() === 'By rating',
+    );
+    await act(async () => rating!.querySelector('input')!.click());
+    await tap('Generate pools');
+    expect(generateBodies()).toEqual([{ teamSpread: 'rating', targetSize: 8 }]);
+  });
+
+  it("shows a team seat's average rating with the team title, and none for an unrated team", async () => {
+    serve(
+      'team',
+      [
+        { ...teamSeat('team-lyon', 'Lyon Blades'), hemaWeightedRating: 1400, seed: 1 },
+        { ...teamSeat('team-paris', 'Paris Rapiers'), seed: 2 },
+      ],
+      [{ ...teamSeat('team-rome', 'Rome Foils'), hemaWeightedRating: 1650.5 }],
+    );
+    await openPage();
+
+    const badges = [...container.querySelectorAll('[title]')].filter(
+      (el) => el.getAttribute('title') === 'Average HEMA rating of the named seat-holders',
+    );
+    expect(badges.map((el) => el.textContent)).toEqual(['1400.0', '1650.5']);
+    expect(chip('Paris Rapiers').textContent).not.toMatch(/\d{4}\.\d/);
   });
 
   it('lists the waiting teams by name, and seats one by its team id', async () => {

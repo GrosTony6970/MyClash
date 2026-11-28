@@ -1537,10 +1537,12 @@ export class PhasesService {
     if (error) throw new BadRequestException(error.message);
 
     const weightedRatings = await this.weightedRatingsForTournament(tournamentId);
+    const rows = (data ?? []) as Array<Record<string, unknown>>;
+    const teamRatings = await this.poolTeamRatings(tournamentId, rows);
 
     return {
       phaseId,
-      pools: ((data ?? []) as Array<Record<string, unknown>>).map((pool) => ({
+      pools: rows.map((pool) => ({
         id: pool['id'],
         name: pool['name'],
         members: ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>).map((member) => ({
@@ -1548,6 +1550,7 @@ export class PhasesService {
             member['registrations'] as PoolSeatRegistration | null,
             member['teams'] as TeamEmbed | null,
             weightedRatings,
+            teamRatings,
           ),
           seed: member['seed'] ?? 0,
         })),
@@ -1766,6 +1769,20 @@ export class PhasesService {
     // A failed read is not "no weapon": that would seed by seed and still say "by rating".
     if (error) throw new BadRequestException(error.message);
     return (tournament as { weapon?: string | null } | null)?.weapon ?? null;
+  }
+
+  /** The ratings of the teams seated in these Pools. A Pool of Fighters reads no roster. */
+  private async poolTeamRatings(
+    tournamentId: string,
+    pools: Array<Record<string, unknown>>,
+  ): Promise<Map<string, number>> {
+    const seatsATeam = pools.some((pool) =>
+      ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>).some(
+        (member) => member['teams'] != null,
+      ),
+    );
+    if (!seatsATeam) return new Map<string, number>();
+    return this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId));
   }
 
   private async weightedRatingsForTournament(tournamentId: string): Promise<Map<string, number>> {
@@ -2972,7 +2989,7 @@ export class PhasesService {
 
     return ((regs ?? []) as unknown as PoolSeatRegistration[])
       .filter((reg) => !assignedIds.has(reg.id))
-      .map((reg) => poolSeatOf(reg, null, weightedRatings));
+      .map((reg) => poolSeatOf(reg, null, weightedRatings, new Map()));
   }
 
   /**
@@ -3015,9 +3032,13 @@ export class PhasesService {
       ((pooled ?? []) as Array<{ team_id: string | null }>).map((row) => row.team_id),
     );
 
-    return ((teams ?? []) as TeamEmbed[])
-      .filter((team) => !seated.has(team.id))
-      .map((team) => poolSeatOf(null, team, new Map()));
+    const waiting = ((teams ?? []) as TeamEmbed[]).filter((team) => !seated.has(team.id));
+    const ratings =
+      waiting.length > 0
+        ? await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId))
+        : new Map<string, number>();
+
+    return waiting.map((team) => poolSeatOf(null, team, new Map(), ratings));
   }
 
   // ── Pool lifecycle (delete one / delete all / add empty) ─────────────────

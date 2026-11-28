@@ -52,6 +52,7 @@ describe('listTournamentPools — a Pool of teams', () => {
       },
       tournaments: { rows: [{ id: 'tournament-1', weapon: 'longsword', ...TF }] },
       registrations: { rows: [] },
+      teams: { rows: [] },
     });
 
     const result = await service.listTournamentPools('tournament-1');

@@ -64,7 +64,7 @@ const NO_RATINGS: ReadonlyMap<string, number> = new Map();
  * mark, null for a team. A seat with no name reads '—', as the page has always shown.
  */
 export function publicPoolMember(member: PublicPoolMemberRow) {
-  const seat = poolSeatOf(member.registrations, member.teams, NO_RATINGS);
+  const seat = poolSeatOf(member.registrations, member.teams, NO_RATINGS, NO_RATINGS);
   return {
     registrationId: member.registration_id,
     sideId: seat.sideId,

@@ -44,6 +44,7 @@ import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { teamListUnchecked, useTeamList } from '../teams/useTeams';
 import {
   generateBody,
+  ratingTitleKey,
   seatBody,
   seatKindOf,
   seatWords,
@@ -829,7 +830,7 @@ export default function PoolsPage() {
                           {m.hemaWeightedRating !== null && (
                             <span
                               className="rounded-full bg-gold/10 px-2 py-0.5 text-[11px] font-bold text-gold-text"
-                              title={t('organizer.pools.page.hemaRatingTitle')}
+                              title={t(ratingTitleKey(m.kind))}
                             >
                               {m.hemaWeightedRating.toFixed(1)}
                             </span>
@@ -970,7 +971,7 @@ export default function PoolsPage() {
                 {t('organizer.pools.configure.constraints')}
               </h3>
 
-              {/* A team has no club and no rating: its Pools are spread by seed or drawn. */}
+              {/* A team has no club: its Pools are spread by seed, by rating or drawn. */}
               {seatKind === 'team' ? (
                 <TeamSpreadChoice value={teamSpread} onChange={setTeamSpread} />
               ) : (
@@ -1090,7 +1091,7 @@ export default function PoolsPage() {
                         {u.hemaWeightedRating !== null && (
                           <span
                             className="ml-1 rounded-full bg-gold/10 px-1.5 py-0.5 text-[11px] font-bold text-gold-text shrink-0"
-                            title={t('organizer.pools.page.hemaRatingTitle')}
+                            title={t(ratingTitleKey(u.kind))}
                           >
                             {u.hemaWeightedRating.toFixed(1)}
                           </span>

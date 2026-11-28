@@ -50,7 +50,10 @@ export interface PoolSeat extends SideSeat {
   name: string;
   /** The Fighter's name; null for a team, which is not a person: read `name`. */
   personName: string | null;
-  /** A Fighter's weighted HEMA rating; null for a team, which has no rating (decision 13). */
+  /**
+   * A Fighter's weighted HEMA rating, or a team's: the average of its rated Slot holders (rulings
+   * 1109, 1134). Null for a team with no rated Slot holder.
+   */
   hemaWeightedRating: number | null;
 }
 

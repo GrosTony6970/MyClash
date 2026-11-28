@@ -13,8 +13,15 @@ export interface PoolMemberSeat extends PoolSeat {
   seed: number;
 }
 
-/** How a team Tournament spreads its teams over the Pools (ruling 971). */
-export type TeamSpread = 'seed' | 'random';
+/** How a team Tournament spreads its teams over the Pools (rulings 971, 1109). */
+export type TeamSpread = 'seed' | 'rating' | 'random';
+
+/** The title of a seat's rating badge: a team's is an average (ruling 1134), a Fighter's is not. */
+export function ratingTitleKey(kind: PoolSeat['kind']): string {
+  return kind === 'team'
+    ? 'organizer.pools.page.hemaRatingTitleTeam'
+    : 'organizer.pools.page.hemaRatingTitle';
+}
 
 /** The Tournament's kind as the Tournaments list sends it. An unread list reads individual. */
 export function seatKindOf(tournament: { entrant_kind?: string | null } | null): SeatKind {
@@ -41,8 +48,9 @@ export interface GenerateSettings {
 }
 
 /**
- * The generate-pools body for the kind. A team has no club and no rating, so a team body carries
- * the spread and not the club and skill switches, which the API refuses on a team Tournament
+ * The generate-pools body for the kind. A team has no club, so a team body carries the spread
+ * (its rating is the spread's own) and not the club and skill switches, which the API refuses on
+ * a team Tournament
  * (`teamDrawOf`). A hidden field is not sent.
  */
 export function generateBody(kind: SeatKind, s: GenerateSettings): Record<string, unknown> {
