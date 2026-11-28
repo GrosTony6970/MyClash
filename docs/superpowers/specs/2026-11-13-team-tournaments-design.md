@@ -105,6 +105,20 @@ as a general option, used rarely.
 | 39  | **A rating tie breaks in seed order, seeded first** (ruling 1119). A bracket is seeded by rating. Anna and Ben both have 1500. Anna has no seed and bib 2. Ben has seed 3. The tie used to break on seed or else bib, so a bib beat a seed. Now a tie uses the order of ruling 1103: seeded first, lowest seed first, then unseeded. A bib breaks a seed tie. The id breaks the rest. Built in `b667cd161`.                           |
 | 40  | **Any named member can be captain** (ruling 1121): a Slot holder or a Reserve. The captain is still only a mark. Slice 1c-2a.                                                                                                                                                                                                                                                                                                         |
 | 41  | **The web-admin page budget rises from 470 KiB to 475 KiB** (ruling 1122). It had 651 B left, and slice 1c-2a adds about 20 sentences in English and French. The task that goes over raises the budget and a comment names the ruling. No behaviour is trimmed. Slice 1c-2a.                                                                                                                                                          |
+| 42  | **The web-admin page budget rises to 500 KiB** (ruling 1130). It has 1,097 B left, and slice 1c-2b adds more words in English and French. The task that goes over raises the budget and a comment names the ruling. Slice 1c-2b.                                                                                                                                                                                                      |
+| 43  | **The schedule board counts a whole Pool, Swiss phase or bracket as one busy block** (ruling 1131), as the person page does. Anna's Pool runs 13:30 to 15:00 on piste 1. Lyon's bout runs 14:10 to 14:25 on piste 3. The board warns that Anna is booked twice. Slice 1c-2b.                                                                                                                                                          |
+| 44  | **Taking back any forfeit of a bout, after the card was saved, stops the resend of the card** (ruling 1132). It holds for either team and for any reason. Slice 1c-2b.                                                                                                                                                                                                                                                                |
+| 45  | **The assistant panel hides a draft Tournament, as MCP does** (ruling 1133). Slice 1c-2b.                                                                                                                                                                                                                                                                                                                                             |
+| 46  | **A team seat shows its average rating** (ruling 1134), to one decimal. The tooltip reads "average of the named seat-holders". Slice 1c-2b.                                                                                                                                                                                                                                                                                           |
+| 47  | **A team roster stays as it is now until slice 2** (ruling 1135). When Chloé replaces David after two bouts, the replacement is not tracked per bout yet. Slice 1c-2b.                                                                                                                                                                                                                                                                |
+| 48  | **The pad panel lists Slots in order, then Reserves, and marks the Reserves** (ruling 1136). A team with no names shows a "no names yet" chip. Slice 1c-2b.                                                                                                                                                                                                                                                                           |
+| 49  | **A member's Team Tournament page rings the team's Pool** (ruling 1137), not the Pool of her own Registration. Slice 1c-2b.                                                                                                                                                                                                                                                                                                           |
+| 50  | **Older faults in the code this slice touches are fixed in the same slice** (ruling 1138): the board's person list is read again when it is stale, reads cut at 1,000 rows are paged, a failed read fails, and the panel's words exist in English and French. Slice 1c-2b.                                                                                                                                                            |
+| 51  | **Rule 8 and the instructor card move onto the one shared owner of "when is a person busy" now** (ruling 1139). Two API owners disagreed. Slice 1c-2b.                                                                                                                                                                                                                                                                                |
+| 52  | **The screen's language rules the whole answer of the assistant panel** (ruling 1140). Marie has a French screen and asks in English: the answer is French. The language guesser goes. Slice 1c-2b.                                                                                                                                                                                                                                   |
+| 53  | **The two word maps move to `@myclash/types`** (ruling 1141): the status codes and the stat headers, so the panel stops showing raw codes and English headers. Slice 1c-2b.                                                                                                                                                                                                                                                           |
+| 54  | **The panel's refusals are in French as well as English, and its times use the Event's wall clock** (ruling 1142). Refusals get codes and EN/FR words. Times no longer use `en-US` in the server's zone. Slice 1c-2b.                                                                                                                                                                                                                 |
+| 55  | **A partial read shows what it has and says what is missing** (ruling 1143). Anna's "Next up" reads Events A and B, and B's read fails. It shows A and says B is missing. The answer is `{ items, partial }` with one EN and FR sentence. Slice 1c-2b.                                                                                                                                                                                |
 
 ```text
 Decision 4, drawn:
@@ -640,6 +654,32 @@ Each slice is usable alone and lands as several single-concern commits.
      - The Teams dialog names the members.
      - The archive test and an end-to-end case.
      - Close.
+
+     1c-2b, names in use, is planned (rulings 1130 to 1143). Its tasks, in order:
+     - T0: the rulings and this list.
+     - T1: taking back a forfeit after the card was saved stops the card's resend.
+     - T2: a team's rating spreads the Pools and seeds the bracket.
+     - T3: "By rating" for teams on the Pools page, and the average on the team seat.
+     - T4: the assistant, chat and MCP take the rating spread, and the readable draft names it.
+     - T5: a failed read fails the schedule and "my events".
+     - T6: "my events" bout counts, and the desk and gear reads, go past 1,000 rows.
+     - T7: a member's schedule shows her team's Matches.
+     - T8: "my events" flags a member's team Tournament, Pool and bouts, and her page rings her
+       team's Pool.
+     - T9: the desk's next bout and the gear table's weapons work for members.
+     - T10: the pad's gear panel names every member of both teams.
+     - T11: one owner of a person's busy blocks, and the person page uses it.
+     - T12: rule 8 and the instructor card read the shared busy blocks.
+     - T13: the schedule board's reads page past 1,000 rows.
+     - T14: the board's person list names every side and is read again when stale.
+     - T15: the board warns when one person is booked in two places.
+     - T16: the assistant panel hides a draft Tournament, as MCP does.
+     - T17: the status and stat-header word maps move to `@myclash/types`.
+     - T18: the panel answers in the screen's language.
+     - T19: the panel's times use the Event's clock.
+     - T20: the panel's refusals are in French as well.
+     - T21: in a team Tournament the team is the entrant.
+     - T22: close.
 2. **Who is on, for teams with names.** "Who starts?", "Change fighter", slot stamps on Exchanges,
    `match_lineups`, the new offline queue kind, the kept line-up, Fighter on piste on TV and public
    pages. A team with no names is untouched by this slice.
