@@ -238,10 +238,27 @@ export function impossibleRefusal(
   return { refusal: `${person.displayName} cannot take ${skill.name} on ${match.code}: ${why}.` };
 }
 
-/** A swap the checker allows: its level and each Discouraged reason with its words. */
+/**
+ * A swap the checker allows: its level, each Discouraged reason with its words, and whether the
+ * bout's unit holds a team rule 8 cannot fully see (the board's `uncheckedFighters`, ruling 1126).
+ */
 export interface SwapVerdict {
   level: 'fine' | 'discouraged';
   warnings: { code: string; text: string }[];
+  uncheckedFighters: boolean;
+}
+
+/**
+ * The cannot-check notice of a swap (ruling 1126; ADR-016): the referee screens' notice, said to
+ * the model. It blocks nothing, and it is not a warning to confirm: apply never refuses on it.
+ */
+export function uncheckedFightersNotice(match: WriteMatch, person: WritePerson): string {
+  const where = match.poolNumber === null ? `on ${match.code}` : `in Pool ${match.poolNumber}`;
+  return (
+    `${english('organizer.refereesPage.uncheckedFighters')} (teams ${where}). If ` +
+    `${person.displayName} fights for one of them, MyClash cannot see it. This notice blocks ` +
+    'nothing.'
+  );
 }
 
 /** The one referee checker, through the board (`judgeVerdict`): Impossible refuses. */
@@ -252,7 +269,7 @@ export async function judgeSwap(
   skill: RefereeSkill,
   person: WritePerson,
 ): Promise<SwapVerdict | McpRefusal> {
-  const { verdict } = await deps.refereeBoard.judgeVerdict(eventId, {
+  const { verdict, uncheckedFighters } = await deps.refereeBoard.judgeVerdict(eventId, {
     matchIds: [match.seat.matchId],
     role: skill.id,
     personId: person.personId,
@@ -269,5 +286,6 @@ export async function judgeSwap(
         code: r.code,
         text: `${person.displayName} ${refereeReasonText(english, r.code, r.against?.label ?? '')}.`,
       })),
+    uncheckedFighters,
   };
 }

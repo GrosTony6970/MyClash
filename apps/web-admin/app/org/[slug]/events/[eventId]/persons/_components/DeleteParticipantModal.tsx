@@ -24,40 +24,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { Modal, boutName, statusLabel, type BoutNameParts } from '@myclash/ui';
+import type { AssignmentReport, TeamSeat } from '@myclash/types/person-assignments';
+import { Modal, boutName, statusLabel } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { personInTeamMessage } from './person-in-team';
 import { TournamentAfter } from './TournamentAfter';
-
-interface BlockingMatch extends BoutNameParts {
-  matchId: string;
-  label: string;
-  status: string;
-  reason: 'fighter' | 'referee';
-}
-
-interface AssignmentEntry extends BoutNameParts {
-  poolId?: string;
-  slotId?: string;
-  round?: number;
-  position?: number;
-  matchId?: string;
-  label?: string;
-  status?: string;
-  role?: string;
-  tournamentId: string;
-  tournamentName: string;
-}
-
-interface AssignmentReport {
-  personId: string;
-  pools: AssignmentEntry[];
-  bracketSlots: AssignmentEntry[];
-  matchesAsFighter: AssignmentEntry[];
-  matchesAsReferee: AssignmentEntry[];
-  blockingMatches: BlockingMatch[];
-  hasBlockingMatch: boolean;
-}
 
 export interface PersonSummary {
   id: string;
@@ -223,13 +195,13 @@ export function DeleteParticipantModal({
 
   const buttonLabel =
     counts.total === 1
-      ? 'Force delete and remove from everywhere'
-      : `Force delete ${counts.clean} of ${counts.total}`;
+      ? t('admin.orgPersons.forceDeleteOne')
+      : t('admin.orgPersons.forceDeleteSome', { clean: counts.clean, total: counts.total });
   const headerLabel = tournamentId
-    ? 'Remove participants from this tournament'
+    ? t('admin.orgPersons.deleteTitleTournament')
     : counts.total === 1
-      ? 'Delete participant'
-      : `Delete ${counts.total} participants`;
+      ? t('admin.orgPersons.deleteTitleOne')
+      : t('admin.orgPersons.deleteTitleMany', { count: counts.total });
 
   return (
     <Modal
@@ -291,10 +263,31 @@ export function DeleteParticipantModal({
  * language. The page greys its delete buttons from a status read when it
  * opened, and an Event archives itself, so this modal can meet that refusal.
  */
-function backendReason(failure: ApiFailure, t: (key: string) => string): string {
+function backendReason(
+  failure: ApiFailure,
+  t: (key: string, vars?: Record<string, string>) => string,
+): string {
   // The empty string for an aborted request, which has no message: the caller
   // falls back to its own localized sentence when the message is blank.
-  return failureMessage(failure, t, t('admin.common.serverRejectedDeletion')) ?? '';
+  return (
+    personInTeamMessage(failure, t) ??
+    failureMessage(failure, t, t('admin.common.serverRejectedDeletion')) ??
+    ''
+  );
+}
+
+/** "Seat 2 of Lyon Blades — emptied (captain) — Team Open", or her Reserve place. */
+function TeamSeatLine({ seat }: { seat: TeamSeat }) {
+  const { t } = useI18n();
+  return (
+    <li>
+      {seat.position === null
+        ? t('admin.orgPersons.teamReserve', { team: seat.teamName })
+        : t('admin.orgPersons.teamSeat', { n: String(seat.position), team: seat.teamName })}
+      {seat.captain && ` (${t('admin.orgPersons.teamCaptain')})`} {t('admin.orgPersons.separator')}{' '}
+      <span className="italic">{seat.tournamentName}</span>
+    </li>
+  );
 }
 
 function PersonAssignmentCard({ row }: { row: Row }) {
@@ -347,9 +340,13 @@ function PersonAssignmentCard({ row }: { row: Row }) {
 
       {(r.pools.length > 0 ||
         r.bracketSlots.length > 0 ||
+        r.teamSeats.length > 0 ||
         r.matchesAsFighter.length > 0 ||
         r.matchesAsReferee.length > 0) && (
         <ul className="mt-2 list-disc pl-5 text-xs text-foreground-secondary">
+          {r.teamSeats.map((seat) => (
+            <TeamSeatLine key={`team-${seat.tournamentId}`} seat={seat} />
+          ))}
           {r.pools.map((p) => (
             <li key={`pool-${p.poolId}`}>
               {p.poolName} {t('admin.orgPersons.poolTag')}{' '}
@@ -388,6 +385,7 @@ function PersonAssignmentCard({ row }: { row: Row }) {
       {!blocked &&
         r.pools.length === 0 &&
         r.bracketSlots.length === 0 &&
+        r.teamSeats.length === 0 &&
         r.matchesAsFighter.length === 0 &&
         r.matchesAsReferee.length === 0 && (
           <p className="mt-1 text-xs text-muted italic">

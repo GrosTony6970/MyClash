@@ -37,9 +37,9 @@ const hit = (seq: number, over: Partial<Exchange>): Exchange => ({
 /** Red hit once, then four doubles reached the limit, set to "draw"; a card took 1 from blue. */
 const CARD_AFTER_DRAW: ScoredMatch = {
   id: 'm1',
-  redRegistrationId: 'R',
-  blueRegistrationId: 'B',
-  winnerRegistrationId: null,
+  redSideId: 'R',
+  blueSideId: 'B',
+  winnerSideId: null,
   endReason: 'max_doubles_draw',
   redScore: 0,
   blueScore: -1,
@@ -63,7 +63,7 @@ const VICTORIES = createFormulaRuleset(
 
 const pool = (ruleset: typeof TF_v1) =>
   ruleset.scorePoolFighters!({
-    registrationIds: ['R', 'B'],
+    entrantIds: ['R', 'B'],
     completedMatches: [CARD_AFTER_DRAW],
     afterblowMode: 'full',
     config: {},

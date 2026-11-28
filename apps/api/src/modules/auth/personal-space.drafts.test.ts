@@ -109,6 +109,7 @@ function baseTables(): Tables {
       ],
     },
     persons: { rows: CLAIMED },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         entry('p-spring', 't-sabre'),

@@ -48,7 +48,18 @@ function unit(
 const poolA = unit({
   id: 'pool-a',
   name: 'A',
-  members: [{ registrationId: 'reg-lea', personId: 'lea', personName: 'Léa', clubLabel: null }],
+  members: [
+    {
+      sideId: 'reg-lea',
+      registrationId: 'reg-lea',
+      personId: 'lea',
+      personName: 'Léa',
+      clubLabel: null,
+      kind: 'individual',
+      colour: null,
+      logoUrl: null,
+    },
+  ],
   matches: [
     bout('a1', '10:00', 'reg-lea', 'reg-paul'),
     bout('a2', '10:10', 'reg-paul', 'reg-marc'),
@@ -99,6 +110,7 @@ const inputs = (over: Partial<CommitmentInputs> = {}): CommitmentInputs => ({
   units: [poolA, swissP1, swissP2, final],
   clock,
   personIdByRegistration: people,
+  personIdsByTeam: new Map(),
   assignments: [],
   sessions: [],
   ...over,
@@ -248,7 +260,18 @@ describe('buildCommitments', () => {
   it('counts a roster member with no bout wired yet as in the Pool', () => {
     const early = unit({
       id: 'pool-z',
-      members: [{ registrationId: 'reg-zoe', personId: 'zoe', personName: 'Zoé', clubLabel: null }],
+      members: [
+        {
+          sideId: 'reg-zoe',
+          registrationId: 'reg-zoe',
+          personId: 'zoe',
+          personName: 'Zoé',
+          clubLabel: null,
+          kind: 'individual',
+          colour: null,
+          logoUrl: null,
+        },
+      ],
       matches: [bout('z1', '12:00', 'reg-x', 'reg-y')],
     });
     const groups = buildCommitments(inputs({ units: [early] })).filter(
@@ -349,6 +372,111 @@ describe('buildCommitments', () => {
       },
       { kind: 'teach', personId: 'paul', sessionId: 's-tbd', window: null, label: 'Later' },
     ]);
+  });
+});
+
+/**
+ * Team Longsword (ruling 1106): Lyon Blades are Anna and Bruno on the Slots and Chloé the Reserve;
+ * Paris Fers are Dan. Every named member fights the whole team Match.
+ */
+describe('a team side: every named member fights the whole team Match', () => {
+  const teams = new Map([
+    ['team-lyon', ['anna', 'bruno', 'chloe']],
+    ['team-paris', ['dan']],
+  ]);
+  const teamBout = (
+    id: string,
+    start: string,
+    red: string | null,
+    blue: string | null,
+    result: { status?: string; winnerTeamId?: string | null } = {},
+  ) => ({
+    id,
+    scheduledAt: at(start),
+    durationMinutes: 10,
+    liceId: 'l1',
+    redRegistrationId: null,
+    blueRegistrationId: null,
+    redTeamId: red,
+    blueTeamId: blue,
+    ...result,
+  });
+  const teamSeat = (id: string, name: string) => ({
+    sideId: id,
+    registrationId: null,
+    personId: null,
+    personName: name,
+    clubLabel: null,
+    kind: 'team' as const,
+    colour: null,
+    logoUrl: null,
+  });
+  const teamPool = unit({
+    id: 'pool-t',
+    name: 'Pool 1',
+    tournamentName: 'Team Longsword',
+    members: [teamSeat('team-lyon', 'Lyon Blades'), teamSeat('team-paris', 'Paris Fers')],
+    matches: [teamBout('t1', '10:00', 'team-lyon', 'team-paris')],
+  });
+  const withTeams = (units: AssignmentBoardPool[]) =>
+    buildCommitments(inputs({ units, personIdsByTeam: teams }));
+
+  it("gives each member of both teams the bout, a Reserve's included", () => {
+    const fights = withTeams([teamPool]).filter((c) => c.kind === 'fight');
+    expect(fights.map((c) => c.personId).sort()).toEqual(['anna', 'bruno', 'chloe', 'dan']);
+    expect(fights.find((c) => c.personId === 'chloe')).toEqual({
+      kind: 'fight',
+      personId: 'chloe',
+      matchId: 't1',
+      groupId: 'pool-t',
+      window: { startMs: ms('10:00'), endMs: ms('10:10') },
+      label: 'Team Longsword · Pool 1',
+    });
+  });
+
+  it('counts the members of a team seat in the Pool before any bout is drawn', () => {
+    const drawn = { ...teamPool, matches: [] };
+    const groups = withTeams([drawn]).filter((c) => c.kind === 'fight-pool');
+    expect(groups.map((c) => c.personId).sort()).toEqual(['anna', 'bruno', 'chloe', 'dan']);
+    expect(groups.every((c) => c.kind === 'fight-pool' && c.groupId === 'pool-t')).toBe(true);
+  });
+
+  it('gives nobody for a team the map does not hold, never a blank person', () => {
+    const unknown = buildCommitments(inputs({ units: [teamPool] })).filter(
+      (c) => c.kind === 'fight' || c.kind === 'fight-pool',
+    );
+    expect(unknown).toEqual([]);
+  });
+
+  it('frees the members of a team at the end of the bracket bout it lost, by the team', () => {
+    const lost = { status: 'completed', winnerTeamId: 'team-paris' };
+    const bracketUnit = (id: string, b: ReturnType<typeof teamBout>) =>
+      unit({
+        id,
+        tournamentName: 'Team Longsword',
+        kind: 'bracket',
+        matchIds: [b.id],
+        matches: [b],
+      });
+    const units = [
+      bracketUnit('r1', teamBout('r1', '14:00', 'team-oslo', 'team-rome')),
+      bracketUnit('qf', teamBout('qf', '14:30', 'team-lyon', 'team-paris', lost)),
+      bracketUnit('f', teamBout('f', '17:00', null, null)),
+    ];
+    const spanOf = (personId: string) =>
+      withTeams(units).find((c) => c.kind === 'fight-pool' && c.personId === personId)?.window;
+    // Chloé is out with Lyon at 14:40; Dan is still in, to the end of the Final.
+    expect(spanOf('chloe')).toEqual({ startMs: ms('14:00'), endMs: ms('14:40') });
+    expect(spanOf('dan')).toEqual({ startMs: ms('14:00'), endMs: ms('17:10') });
+  });
+
+  it("puts a team's members on the slate", () => {
+    const [slate] = slatePools(
+      [teamPool],
+      { personIdByRegistration: people, personIdsByTeam: teams },
+      () => 3,
+    );
+    expect(slate?.fighterPersonIds.sort()).toEqual(['anna', 'bruno', 'chloe', 'dan']);
   });
 });
 
@@ -473,7 +601,11 @@ describe('the rest of what the board hands the checker', () => {
   });
 
   it('builds the slate from the same units and fighters', () => {
-    const [a] = slatePools([{ ...poolA, scheduledEnd: at('10:20') }], people, () => 3);
+    const [a] = slatePools(
+      [{ ...poolA, scheduledEnd: at('10:20') }],
+      { personIdByRegistration: people, personIdsByTeam: new Map() },
+      () => 3,
+    );
     expect(a).toEqual({
       id: 'pool-a',
       tournamentId: 't-ls',

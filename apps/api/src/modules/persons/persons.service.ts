@@ -23,6 +23,7 @@ import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claim
 import { GlobalPersonResolverService } from '../identity/global-person-resolver.service';
 import type { ResolveGlobalPersonResult } from '../identity/global-person-resolver.service';
 import { replaceFighterWeaponsFromCell } from '../fighters/weapon-import.util';
+import { personDeleteRefusal, personInTeamRefusal } from '../teams/person-team-seats';
 import { CsvImportService } from './csv-import.service';
 import { EVENT_IMPORT_COLUMNS } from './csv-columns';
 import type { CsvRow } from './csv-import.service';
@@ -264,12 +265,16 @@ export class PersonsService {
 
   // ── Delete ──────────────────────────────────────────────────────────────────
 
-  async deletePerson(personId: string): Promise<void> {
-    const { data: regs } = await this.supabase.service
+  /** `eventId` is the Person's own Event: a refusal names teams of that Event only. */
+  async deletePerson(personId: string, eventId: string): Promise<void> {
+    const db = this.supabase.service;
+    const { data: regs, error: regsError } = await db
       .from('registrations')
       .select('id')
       .eq('person_id', personId)
       .limit(1);
+    // A failed read is no answer: deleting on it could take a Person who has Registrations.
+    if (regsError) throw new BadRequestException(regsError.message);
 
     if (regs && regs.length > 0) {
       throw new BadRequestException(
@@ -277,8 +282,12 @@ export class PersonsService {
       );
     }
 
-    const { error } = await this.supabase.service.from('persons').delete().eq('id', personId);
-    if (error) throw new BadRequestException(error.message);
+    // On a team: refused by name (ruling 1107). A force delete empties the seat.
+    const inTeam = await personInTeamRefusal(db, personId, eventId);
+    if (inTeam) throw inTeam;
+
+    const { error } = await db.from('persons').delete().eq('id', personId);
+    if (error) throw await personDeleteRefusal(db, personId, eventId, error);
   }
 
   // ── Import preview (dry run) ─────────────────────────────────────────────────

@@ -30,6 +30,7 @@ function makeService(globalPersonId: string | null) {
     registrations: { data: [], error: null },
     matches: { data: [], error: null },
     persons: { rows: [{ id: 'person-1', global_person_id: globalPersonId }] },
+    team_slots: { rows: [] },
     referee_assignments: {
       rows: [
         duty('here', { event_id: 'event-1', person_id: 'gp-1' }),

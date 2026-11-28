@@ -66,6 +66,7 @@ function baseTables(): Tables {
         { id: 't-winter-secret', event_id: 'e-winter', status: 'draft' },
       ],
     },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         { person_id: 'p-spring', tournament_id: 't-spring', status: 'registered' },

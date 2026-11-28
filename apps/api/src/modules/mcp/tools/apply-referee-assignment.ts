@@ -40,6 +40,7 @@ import {
   refereeWriteRefusal,
   rowsAfterWrite,
   toWriteMatch,
+  uncheckedFightersNotice,
   type GateEvent,
   type RosterReferee,
   type WriteMatch,
@@ -56,6 +57,10 @@ export interface ApplyRefereeAnswer {
   role: string;
   from: string | null;
   to: string | null;
+  /** The bout's unit holds a team MyClash cannot fully check (ruling 1126); false on a removal. */
+  uncheckedFighters: boolean;
+  /** The cannot-check sentence when `uncheckedFighters`, else null. It blocked nothing. */
+  notice: string | null;
 }
 
 const STALE: McpRefusal = {
@@ -106,7 +111,13 @@ async function rosterPerson(
   return roster.find((r) => r.personId === personId) ?? null;
 }
 
-type Checked = { from: string | null; to: string | null; person: WritePerson | null };
+type Checked = {
+  from: string | null;
+  to: string | null;
+  person: WritePerson | null;
+  /** The recheck's verdict says a team of the bout's unit cannot be fully checked. */
+  uncheckedFighters: boolean;
+};
 
 /**
  * The preview's questions again, on the crew as it is now: the holder is still `prev` (call H);
@@ -127,6 +138,7 @@ async function recheck(
   const holder = holderOf(rows, match.seat, skill.id);
   if ((holder?.personId ?? null) !== token.prev) return changed(match);
   let person: WritePerson | null = null;
+  let uncheckedFighters = false;
   if (token.personId === null) {
     if (holder?.scopeType !== 'match') return changed(match);
   } else {
@@ -143,13 +155,15 @@ async function recheck(
       const words = unseen.map((w) => w.text).join(' ');
       return { refusal: `Something changed since the preview: ${words} Preview the change again.` };
     }
+    // The notice blocks nothing (ADR-016): one born since the preview is said, never refused.
+    uncheckedFighters = verdict.uncheckedFighters;
   }
   const after = rowsAfterWrite(rows, match.seat, skill.id, person);
   // Who takes the role is what the person agreed to: after a removal, the Pool's or Lice's
   // holder must still be the one the preview named (for a swap it is the new person).
   const next = holderOf(after, match.seat, skill.id);
   if ((next?.personId ?? null) !== token.next) return changed(match);
-  return { from: holder?.name ?? null, to: next?.name ?? null, person };
+  return { from: holder?.name ?? null, to: next?.name ?? null, person, uncheckedFighters };
 }
 
 /**
@@ -230,12 +244,15 @@ export async function applyRefereeAssignment(
   const done = await runOnePerEvent(event.id, () => gateRecheckWrite(deps, caller, token, skill));
   if (isRefusal(done)) return done;
   await audit(deps, caller, token, { clientName, roleName: skill.name });
+  const { from, to, person, uncheckedFighters } = done.checked;
   return {
     result: 'Done',
     match: done.match.code,
     role: skill.name,
-    from: done.checked.from,
-    to: done.checked.to,
+    from,
+    to,
+    uncheckedFighters,
+    notice: person && uncheckedFighters ? uncheckedFightersNotice(done.match, person) : null,
   };
 }
 

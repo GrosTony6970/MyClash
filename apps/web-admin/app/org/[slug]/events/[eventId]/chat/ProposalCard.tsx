@@ -1,12 +1,20 @@
 'use client';
 
+import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { DraftActionsView } from '@/components/ai/DraftActionsView';
 import { partlyApplied, type AssistantDraft } from '@/components/ai/assistant-draft';
 
 /** A chat proposal is the assistant's draft answer (call U): the card reads these of it. */
 export type ChatProposal = Pick<
   AssistantDraft,
-  'id' | 'draftType' | 'status' | 'summary' | 'readable' | 'validationState' | 'applyStarted'
+  | 'id'
+  | 'draftType'
+  | 'status'
+  | 'summary'
+  | 'readable'
+  | 'validationState'
+  | 'applyStarted'
+  | 'uncheckedFighters'
 >;
 
 interface Props {
@@ -34,6 +42,12 @@ export function ProposalCard({ proposal, busy, onConfirm, onReject, t }: Props) 
       </div>
 
       {proposal.summary && <p className="mt-2 text-sm text-foreground">{proposal.summary}</p>}
+
+      {proposal.uncheckedFighters && (
+        <div className="mt-2">
+          <UncheckedFightersNotice compact />
+        </div>
+      )}
 
       <div className="mt-2">
         <DraftActionsView actions={proposal.readable} />

@@ -252,9 +252,9 @@ export function buildFighterCareer(input: BuildFighterCareerInput) {
     // below. A bout with no winner is a draw (or a loss for both), never in
     // NEITHER column: that once inflated the denominator of every win rate.
     const outcome = boutOutcomes({
-      winnerRegistrationId: match.winnerRegistrationId,
-      redRegistrationId: match.redRegistrationId,
-      blueRegistrationId: match.blueRegistrationId,
+      winnerSideId: match.winnerRegistrationId,
+      redSideId: match.redRegistrationId,
+      blueSideId: match.blueRegistrationId,
       endReason: match.endReason,
     })[match.redRegistrationId === registrationId ? 'red' : 'blue'];
 
@@ -335,9 +335,9 @@ export function buildFighterCareer(input: BuildFighterCareerInput) {
       // neither and the match-history strip read it as a win — three answers to
       // one bout, on one profile.
       const outcome = boutOutcomes({
-        winnerRegistrationId: match.winnerRegistrationId,
-        redRegistrationId: match.redRegistrationId,
-        blueRegistrationId: match.blueRegistrationId,
+        winnerSideId: match.winnerRegistrationId,
+        redSideId: match.redRegistrationId,
+        blueSideId: match.blueRegistrationId,
         endReason: match.endReason,
       })[match.redRegistrationId === registrationId ? 'red' : 'blue'];
       return [

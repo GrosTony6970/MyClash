@@ -43,14 +43,14 @@ describe('deriveFighterStats', () => {
     exchanges: Exchange[],
     redScore: number,
     blueScore: number,
-    winnerRegistrationId: string | null = null,
+    winnerSideId: string | null = null,
   ): ScoredMatch {
     return {
       id,
-      redRegistrationId: red,
-      blueRegistrationId: blue,
+      redSideId: red,
+      blueSideId: blue,
       endReason: null,
-      winnerRegistrationId,
+      winnerSideId,
       redScore,
       blueScore,
       exchanges,
@@ -149,9 +149,9 @@ describe('deriveFighterStats at the doubles ceiling', () => {
   // Red is one clean hit ahead when the second double reaches the ceiling.
   const ceilingBout = (endReason: string | null): ScoredMatch => ({
     id: 'm-md',
-    redRegistrationId: 'A',
-    blueRegistrationId: 'B',
-    winnerRegistrationId: null,
+    redSideId: 'A',
+    blueSideId: 'B',
+    winnerSideId: null,
     endReason,
     // Only the two ZEROING reasons wipe the board. Under `result_stands` — and
     // on an ordinary bout — red's hit stands, which is the difference the test
@@ -177,7 +177,7 @@ describe('deriveFighterStats at the doubles ceiling', () => {
   it('leaves the other ceiling reasons to the stored winner, never the board', () => {
     // 'max_doubles_result_stands' keeps the board, and the server stores its
     // leader as the winner: that is what counts.
-    const stands = { ...ceilingBout('max_doubles_result_stands'), winnerRegistrationId: 'A' };
+    const stands = { ...ceilingBout('max_doubles_result_stands'), winnerSideId: 'A' };
     expect(deriveFighterStats('A', [stands], 'full')).toMatchObject({ victories: 1, losses: 0 });
     // No winner stored is a draw, though red is one hit ahead (spec
     // 2026-11-27-bout-result-is-stored): the board decides nothing on its own.
@@ -214,9 +214,9 @@ describe('deriveFighterStats scores the bout that was fought', () => {
   // the board at 2-0 and names B the winner.
   const forfeited: ScoredMatch = {
     id: 'm-ff',
-    redRegistrationId: 'A',
-    blueRegistrationId: 'B',
-    winnerRegistrationId: 'B',
+    redSideId: 'A',
+    blueSideId: 'B',
+    winnerSideId: 'B',
     endReason: 'forfeit',
     redScore: 2,
     blueScore: 0,
@@ -241,9 +241,9 @@ describe('deriveFighterStats scores the bout that was fought', () => {
     // exchanges still say red landed one. Re-summing them calls it a victory.
     const wiped: ScoredMatch = {
       id: 'm-wiped',
-      redRegistrationId: 'A',
-      blueRegistrationId: 'B',
-      winnerRegistrationId: null,
+      redSideId: 'A',
+      blueSideId: 'B',
+      winnerSideId: null,
       endReason: 'max_doubles_draw',
       redScore: 0,
       blueScore: 0,
@@ -270,9 +270,9 @@ describe('deriveFighterStats scores the bout that was fought', () => {
 describe('deriveFighterStats afterblow netting', () => {
   const afterblowBout = {
     id: 'm1',
-    redRegistrationId: 'A',
-    blueRegistrationId: 'B',
-    winnerRegistrationId: null,
+    redSideId: 'A',
+    blueSideId: 'B',
+    winnerSideId: null,
     endReason: null,
     redScore: 2,
     blueScore: 1,
@@ -320,9 +320,9 @@ describe('deriveFighterStats: hits received is a count, points received is point
   it('counts a deep hit worth 2 once in hitsReceived and twice in pointsReceived', () => {
     const deep: ScoredMatch = {
       id: 'm1',
-      redRegistrationId: 'A',
-      blueRegistrationId: 'B',
-      winnerRegistrationId: 'B',
+      redSideId: 'A',
+      blueSideId: 'B',
+      winnerSideId: 'B',
       endReason: null,
       redScore: 0,
       blueScore: 2,

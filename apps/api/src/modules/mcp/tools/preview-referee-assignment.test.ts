@@ -36,8 +36,8 @@ import { MATCH_SELECT } from './referee-write-gate';
 import { openConfirmation } from './write-confirmation';
 
 const NEXT =
-  'Show the person this change, the crew after it and every warning; call ' +
-  'apply_referee_assignment only after they say yes.';
+  'Show the person this change, the crew after it, every warning and the notice when there ' +
+  'is one; call apply_referee_assignment only after they say yes.';
 
 async function answered(over: Parameters<typeof preview>[0] = {}): Promise<PreviewRefereeAnswer> {
   const result = await preview(over);
@@ -73,6 +73,8 @@ describe('preview_referee_assignment answers', () => {
       crewAfter: [{ role: 'Déclarant', name: 'Paul Martin' }],
       level: 'fine',
       warnings: [],
+      uncheckedFighters: false,
+      notice: null,
       confirmation: expect.any(String),
       expiresAt: expect.any(String),
       next: NEXT,

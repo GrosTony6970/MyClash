@@ -228,7 +228,11 @@ export class PersonsController {
     status: 400,
     description: "Has registrations — cannot delete; or eventId is not the person's event",
   })
-  @ApiResponse({ status: 409, description: 'Has blocking matches; force-purge refused' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Has blocking matches, force-purge refused; or holds a team seat, plain delete refused (person_in_team)',
+  })
   async delete(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: FastifyRequest,
@@ -250,6 +254,6 @@ export class PersonsController {
       await this.assignments.forceDeletePersonInEvent(id, eventId);
       return;
     }
-    await this.persons.deletePerson(id);
+    await this.persons.deletePerson(id, personEventId);
   }
 }

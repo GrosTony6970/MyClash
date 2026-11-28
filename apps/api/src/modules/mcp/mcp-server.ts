@@ -105,8 +105,9 @@ function registerRefereeWriteTools(server: McpServer, caller: McpCaller, deps: M
         'taking the holder off (`referee`: null). Names the Match by the Event slug (`event`), ' +
         'the Tournament slug (`tournament`) and its round code (`match`, e.g. LSW-P2-M04, as ' +
         'event_schedule shows it); the role by its name; the referee by full name. Changes ' +
-        'nothing: it answers the change, the crew before and after, every warning and a ' +
-        "`confirmation` for apply_referee_assignment. For the Event's organisers (editor or above).",
+        'nothing: it answers the change, the crew before and after, every warning, a `notice` ' +
+        'when MyClash cannot check every Fighter of a team there, and a `confirmation` for ' +
+        "apply_referee_assignment. For the Event's organisers (editor or above).",
       inputSchema: {
         event: slug,
         tournament: slug,

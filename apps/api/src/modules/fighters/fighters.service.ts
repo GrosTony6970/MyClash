@@ -1066,9 +1066,9 @@ export class FightersService {
         match['status'] === 'completed'
           ? deriveMatchOutcome(
               {
-                winnerRegistrationId: winnerRegId,
-                redRegistrationId: redId,
-                blueRegistrationId: blueId,
+                winnerSideId: winnerRegId,
+                redSideId: redId,
+                blueSideId: blueId,
                 endReason: (match['end_reason'] as string | null) ?? null,
               },
               myRegId === redId ? 'red' : 'blue',
@@ -1181,7 +1181,7 @@ export class FightersService {
       if (!byRegistrationId) {
         try {
           const result = await this.placement.getTournamentPlacements(registration.tournamentId);
-          byRegistrationId = result.byRegistrationId;
+          byRegistrationId = result.byEntrantId;
         } catch {
           // A single tournament's bracket/standings failing must never break the
           // whole career dashboard — skip and move on.
@@ -1189,6 +1189,8 @@ export class FightersService {
         }
         byTournament.set(registration.tournamentId, byRegistrationId);
       }
+      // Keyed by side: a Registration id is the side key of a Fighter. No Registration is ever in
+      // a team Tournament (0281 `entrant_kind_holds`), so a career never meets a team placement.
       const placement = byRegistrationId.get(registration.id);
       if (placement) placements.set(registration.id, placement);
     }

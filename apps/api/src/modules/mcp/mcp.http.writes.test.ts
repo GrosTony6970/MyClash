@@ -127,6 +127,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'schoolSeparation',
       'skillBalance',
       'targetSize',
+      'teamSpread',
       'tournament',
     ]);
     expect([...(pools.required ?? [])].sort()).toEqual(['event', 'tournament']);

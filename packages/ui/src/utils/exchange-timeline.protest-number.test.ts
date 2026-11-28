@@ -28,6 +28,7 @@ describe("a protest is numbered among its Fighter's protests", () => {
     client_uuid: `uuid-${over.id}`,
     match_id: 'match-1',
     registration_id: 'reg-red',
+    team_id: null,
     round_number: 1,
     clock_time_ms: 12_000,
     voided: false,
@@ -41,8 +42,8 @@ describe("a protest is numbered among its Fighter's protests", () => {
       protests,
       redName: 'Red Fighter',
       blueName: 'Blue Fighter',
-      redRegId: 'reg-red',
-      blueRegId: 'reg-blue',
+      redSideId: 'reg-red',
+      blueSideId: 'reg-blue',
       t,
       config: DEFAULT_SCORING_CONFIG,
     });

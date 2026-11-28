@@ -6,10 +6,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type {
+  AssignmentReport,
+  AssignmentSummary,
+  BlockingMatchEntry,
+  BoutRound,
+} from '@myclash/types/person-assignments';
 import { matchSummaries } from '../matches/match-summaries';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { isRefereeBoardLocked, refereeBoardLocked } from '../referees/referee-lock';
+import { deletePersonSlots, personDeleteRefusal, reportTeamPart } from '../teams/person-team-seats';
 
 /**
  * Operational blocking set for force-delete: a match in any of these
@@ -32,42 +39,6 @@ export type BlockingMatchStatus = (typeof BLOCKING_MATCH_STATUSES)[number];
 
 function isBlocking(status: string | null | undefined): boolean {
   return (BLOCKING_MATCH_STATUSES as readonly string[]).includes(status ?? '');
-}
-
-/** `poolName` names a Pool entry, and the Pool of a bout with no number. */
-export interface AssignmentSummary extends Partial<BoutRound> {
-  poolId?: string;
-  slotId?: string;
-  round?: number;
-  position?: number;
-  matchId?: string;
-  label?: string;
-  status?: string;
-  role?: string;
-  assignmentId?: string;
-  scopeType?: string;
-  scopeId?: string | null;
-  tournamentId: string;
-  tournamentName: string;
-}
-
-/**
- * What names a bout that has no number (one made by hand): its round, for the window to say
- * "Longsword Open · Quarter Final" (ruled 2026-10-15). Only such a bout carries it.
- */
-export interface BoutRound {
-  roundToken: string | null;
-  poolName: string | null;
-  phaseType: string | null;
-}
-
-export interface BlockingMatchEntry extends Partial<BoutRound> {
-  matchId: string;
-  label: string;
-  status: string;
-  reason: 'fighter' | 'referee';
-  /** With the round, on a bout with no number only. */
-  tournamentName?: string;
 }
 
 const roundLogger = new Logger('AssignmentsService');
@@ -108,17 +79,6 @@ async function namesOfBouts(
     });
   }
   return names;
-}
-
-export interface AssignmentReport {
-  personId: string;
-  pools: AssignmentSummary[];
-  bracketSlots: AssignmentSummary[];
-  matchesAsFighter: AssignmentSummary[];
-  matchesAsReferee: AssignmentSummary[];
-  refereeAssignments: AssignmentSummary[];
-  blockingMatches: BlockingMatchEntry[];
-  hasBlockingMatch: boolean;
 }
 
 /** PostgREST embeds resolve as either a single row or an array depending on
@@ -388,11 +348,16 @@ export class AssignmentsService {
       }
     }
 
+    // 7. Her team seats and their running bouts (ruling 1107), scoped like the rest. Never
+    //    in matchesAsFighter: a force delete deletes those, and a team's bouts stay.
+    const team = await reportTeamPart(this.supabase.service, personId, eventId, tournamentId);
+
     // A bout with a number reads by its code; one with none carries its round, so the
     // window can name it.
     const names = await namesOfBouts(this.supabase.service, [
       ...matchesAsFighter,
       ...matchesAsRefereeMap.values(),
+      ...team.runningBouts,
     ]);
     const named = (m: AssignmentSummary): AssignmentSummary => {
       const name = names.get(m.matchId!);
@@ -402,7 +367,8 @@ export class AssignmentsService {
     matchesAsFighter = matchesAsFighter.map(named);
     const matchesAsReferee = Array.from(matchesAsRefereeMap.values(), named);
 
-    // 7. Compute blocking set across both fighter + referee surfaces.
+    // 8. Compute blocking set across both fighter + referee surfaces. A team bout blocks
+    //    while it runs only: a completed one does not (ruling 1107).
     const blockingMatches: BlockingMatchEntry[] = [];
     const blocking = (m: AssignmentSummary, reason: BlockingMatchEntry['reason']) => ({
       matchId: m.matchId!,
@@ -417,6 +383,7 @@ export class AssignmentsService {
     for (const m of matchesAsReferee) {
       if (isBlocking(m.status)) blockingMatches.push(blocking(m, 'referee'));
     }
+    for (const m of team.runningBouts) blockingMatches.push(blocking(named(m), 'fighter'));
 
     return {
       personId,
@@ -425,6 +392,7 @@ export class AssignmentsService {
       matchesAsFighter,
       matchesAsReferee,
       refereeAssignments,
+      teamSeats: team.teamSeats,
       blockingMatches,
       hasBlockingMatch: blockingMatches.length > 0,
     };
@@ -529,8 +497,9 @@ export class AssignmentsService {
    * Force-delete a person from a specific event:
    *
    *   1. Probe the event-scoped assignment graph; refuse with 409 if
-   *      any blocking match exists (fighter or referee).
-   *   2. Force-delete each of the person's registrations in the event
+   *      any blocking match exists (fighter, team member or referee).
+   *   2. Delete the person's rows on teams: their seats empty (ruling 1107).
+   *      Then force-delete each of the person's registrations in the event
    *      (Slice B logic — deletes their unplayed matches, then the
    *      registration; pool_members cascade, bracket_slots null out).
    *   3. Remove the person's referee assignments scoped to this event
@@ -570,6 +539,9 @@ export class AssignmentsService {
       .map((r) => (r as { id: string }).id)
       .filter((id) => typeof id === 'string');
 
+    // Her seats empty and her Reserve places go, after every check (ruling 1107). Her
+    // teams' bouts stay: none of them is in matchesAsFighter.
+    await deletePersonSlots(this.supabase.service, personId);
     await this.deleteUnplayedBouts(unplayedMatchIds);
 
     if (regIds.length > 0) {
@@ -599,6 +571,8 @@ export class AssignmentsService {
       .from('persons')
       .delete()
       .eq('id', personId);
-    if (delPersonErr) throw new BadRequestException(delPersonErr.message);
+    if (delPersonErr) {
+      throw await personDeleteRefusal(this.supabase.service, personId, eventId, delPersonErr);
+    }
   }
 }

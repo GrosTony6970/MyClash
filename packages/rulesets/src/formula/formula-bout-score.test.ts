@@ -25,8 +25,8 @@ describe('createFormulaRuleset — the bout score counts button values', () => {
   );
   const poolMatch = {
     id: 'm1',
-    redRegistrationId: 'reg-red',
-    blueRegistrationId: 'reg-blue',
+    redSideId: 'reg-red',
+    blueSideId: 'reg-blue',
     rulesetCode: 'org_custom',
     rulesetVersion: '1.0.0',
     status: 'running' as const,

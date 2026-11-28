@@ -14,7 +14,10 @@ import {
   timeIsFinished,
 } from '@myclash/rulesets';
 import type { LevelStep, Match, MatchFormatConfig } from '@myclash/rulesets';
+import { sideKey } from '@myclash/types/side-key';
 import { asRow, boutRulesOf } from './bout-rules';
+import { sidesOf } from './bout-sides';
+import { winnerColumns, type SideColumns } from './winner-columns';
 
 /** The match format a bout is being fought under, plus what dispatches it. */
 export interface MatchFormatContext {
@@ -61,9 +64,15 @@ function boardLeader(match: Record<string, unknown>): 'red' | 'blue' | null {
  *
  * The winner is checked on its own, never through the score: 0-0 with a recorded winner is a
  * forfeit under a zeroing score policy, decided though it looks level (the level steps refuse it).
+ * The recorded winner is read by its side key (`sideKey`): a team wins into `winner_team_id`
+ * (0282), so a team bout's forfeit is decided too.
  */
 export function isLevelBout(match: Record<string, unknown>): boolean {
-  return !match['winner_registration_id'] && boardLeader(match) === null;
+  const recordedWinner = sideKey(
+    match['winner_registration_id'] as string | null,
+    match['winner_team_id'] as string | null,
+  );
+  return recordedWinner === null && boardLeader(match) === null;
 }
 
 /**
@@ -155,10 +164,11 @@ export function timeLimitResult(
 
   const leader = boardLeader(match);
   if (leader !== null) {
+    // The leader by side: a team wins into `winner_team_id`, a Fighter into its Registration's.
+    const sides = sidesOf(match);
     return {
       complete: {
-        winner_registration_id:
-          leader === 'red' ? match['red_registration_id'] : match['blue_registration_id'],
+        ...winnerColumns(match as SideColumns, leader === 'red' ? sides.red : sides.blue),
         end_reason: 'time_limit',
       },
     };

@@ -1,5 +1,6 @@
 import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import type { ProgrammeBlock, ProgrammePlannerSheet } from '@myclash/types';
+import type { TeamMemberPerson } from '@myclash/types/team-view';
 import type {
   RefereeReason,
   RefereeSwitches,
@@ -109,6 +110,8 @@ export async function loadBootstrap(
 export type RefereeConflictInputs = {
   assignments: RefereeConflictAssignment[];
   registrations: RefereeConflictRegistration[];
+  /** The named members of the Event's teams, by Global Person. */
+  teamMembers: TeamMemberPerson[];
   /** The Event's amber switches, so the board grades a clash as the server does. */
   rules: RefereeSwitches;
 };
@@ -157,12 +160,24 @@ export async function loadRefereeConflictInputs(
     { signal },
   );
   if (!r.ok) return { ok: false, failure: r };
-  if (!isSwitches(r.data.rules)) return { ok: false, failure: null };
+  // A missing list is no answer either (ruling 1127): read as empty, the duties, the Fighters or
+  // the team members it left out would look all clear. Each field is returned as the narrowed
+  // payload type, so a check dropped here is a compile error.
+  const body = r.data;
+  if (
+    !isSwitches(body.rules) ||
+    !Array.isArray(body.assignments) ||
+    !Array.isArray(body.registrations) ||
+    !Array.isArray(body.teamMembers)
+  ) {
+    return { ok: false, failure: null };
+  }
   return {
     ok: true,
-    assignments: r.data.assignments ?? [],
-    registrations: r.data.registrations ?? [],
-    rules: r.data.rules,
+    assignments: body.assignments,
+    registrations: body.registrations,
+    teamMembers: body.teamMembers,
+    rules: body.rules,
   };
 }
 

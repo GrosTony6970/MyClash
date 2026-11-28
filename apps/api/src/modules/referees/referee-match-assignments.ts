@@ -35,6 +35,7 @@ import {
   type RefereeSwitches,
   type StoredRefereeReason,
 } from '@myclash/rulesets/scheduling/referee-checker';
+import type { TeamMemberPerson } from '@myclash/types/team-view';
 
 /** One referee duty: a whole Pool (`scopeType: 'pool'`) or one bout (`'match'`). */
 export interface RefereeMatchAssignment {
@@ -62,6 +63,8 @@ export interface RegistrationPerson {
 export interface RefereeMatchAssignmentsPayload {
   assignments: RefereeMatchAssignment[];
   registrations: RegistrationPerson[];
+  /** Every named member of the Event's teams, a Reserve too, by Global Person (ruling 1106). */
+  teamMembers: TeamMemberPerson[];
   /** The Event's Discouraged switches, so the board grades amber as the server does. */
   rules: RefereeSwitches;
 }
@@ -103,8 +106,10 @@ function one(value: unknown): Record<string, unknown> | null {
  *
  * An empty NAME is fine — the caller can fall back to the other side of the
  * conflict. An empty ID is not, which is why the two are handled separately.
+ *
+ * Exported for the teams' roster reader (`teams/team-roster-read.ts`): a member's name.
  */
-function personName(person: PersonNameColumns): string {
+export function personName(person: PersonNameColumns): string {
   const display = person.display_name?.trim();
   if (display) return display;
   return `${person.given_name ?? ''} ${person.family_name ?? ''}`.trim();

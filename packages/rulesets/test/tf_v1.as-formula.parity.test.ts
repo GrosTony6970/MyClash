@@ -88,9 +88,9 @@ const bout = (
   exchanges: Exchange[],
 ): ScoredMatch => ({
   id,
-  redRegistrationId: red,
-  blueRegistrationId: blue,
-  winnerRegistrationId: winner,
+  redSideId: red,
+  blueSideId: blue,
+  winnerSideId: winner,
   endReason: null,
   redScore: winner === red ? 1 : 0,
   blueScore: winner === blue ? 1 : 0,
@@ -119,9 +119,9 @@ const POOL = [
 const UNBEATEN = [bout('u1', 'A', 'B', 'A', [clean('red', 2), clean('red', 1)])];
 
 function scores(ruleset: Ruleset, matches: ScoredMatch[], mode: AfterblowMode, config?: unknown) {
-  const ids = [...new Set(matches.flatMap((m) => [m.redRegistrationId, m.blueRegistrationId]))];
+  const ids = [...new Set(matches.flatMap((m) => [m.redSideId, m.blueSideId]))];
   return ruleset.scorePoolFighters!({
-    registrationIds: ids,
+    entrantIds: ids,
     completedMatches: matches,
     afterblowMode: mode,
     config,

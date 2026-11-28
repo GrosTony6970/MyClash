@@ -113,6 +113,21 @@ describe('a bracket bout card', () => {
   });
 });
 
+/** Slice 1c-2a, call 9: the board marks a bout whose team rule 8 cannot check; the card says so. */
+describe('a bracket bout card of a team that cannot be checked', () => {
+  const NOTICE =
+    'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
+
+  it('shows the notice on the bout the board flags, and on no other', async () => {
+    await render([
+      { ...bout('LSW-B-R16-M7', null), uncheckedFighters: true },
+      bout('LSW-B-R16-M5', null),
+    ]);
+    expect(card('LSW-B-R16-M7')?.querySelector('[role="note"]')?.textContent).toBe(NOTICE);
+    expect(card('LSW-B-R16-M5')?.querySelector('[role="note"]')).toBeNull();
+  });
+});
+
 /**
  * A French organiser read "ROUND OF 16" over the bouts: the round headings came from an
  * English label. They are named in the reader's language, like the bracket's columns.

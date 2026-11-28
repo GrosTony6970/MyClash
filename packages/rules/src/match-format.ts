@@ -416,9 +416,10 @@ export function isDoubleLossBout(endReason: string | null | undefined): boolean 
 /**
  * Which side won a finished bout: its stored winner, and nothing else.
  *
- * A recorded `winner_registration_id` decides, never the scores: a forfeit, a
- * walkover or a referee override can award a bout to the fighter BEHIND on
- * points, which is the canonical reason explicit scores exist at all.
+ * A recorded `winner_registration_id` (`winner_team_id` for a team bout)
+ * decides, never the scores: a forfeit, a walkover or a referee override can
+ * award a bout to the fighter BEHIND on points, which is the canonical reason
+ * explicit scores exist at all.
  *
  * No stored winner is no winner: a draw, or a loss for both (the caller reads
  * `isDoubleLossBout`). There used to be a score fallback here, for bouts the
@@ -432,18 +433,18 @@ export function isDoubleLossBout(endReason: string | null | undefined): boolean 
  * mismatched pairing, and the answer is "nobody".
  *
  * Extracted from `resolveMatchWinner`, which keeps the status guard and its
- * eight display call sites and delegates the rule here — so the crown on a
+ * nine display call sites and now delegates the rule here — so the crown on a
  * scoreboard and the W in a standings table cannot drift apart.
  */
 export function winnerColorFrom(bout: {
-  winnerRegistrationId?: string | null;
-  redRegistrationId?: string | null;
-  blueRegistrationId?: string | null;
+  winnerSideId?: string | null;
+  redSideId?: string | null;
+  blueSideId?: string | null;
 }): 'red' | 'blue' | null {
-  const winner = bout.winnerRegistrationId ?? null;
+  const winner = bout.winnerSideId ?? null;
   if (winner === null) return null;
-  if (winner === bout.redRegistrationId) return 'red';
-  if (winner === bout.blueRegistrationId) return 'blue';
+  if (winner === bout.redSideId) return 'red';
+  if (winner === bout.blueSideId) return 'blue';
   return null;
 }
 
@@ -465,9 +466,9 @@ export type BoutOutcome = 'win' | 'loss' | 'draw';
  * has to say `null` out loud.
  */
 export function boutOutcomes(bout: {
-  winnerRegistrationId?: string | null;
-  redRegistrationId?: string | null;
-  blueRegistrationId?: string | null;
+  winnerSideId?: string | null;
+  redSideId?: string | null;
+  blueSideId?: string | null;
   endReason: string | null;
 }): { red: BoutOutcome; blue: BoutOutcome } {
   // First: a ceiling double loss has no winner, so the test below reads it as a draw.
@@ -584,7 +585,7 @@ export function capLeader(
 
 /**
  * Which side reached the point cap, as a colour (mirrors
- * {@link getPointCapWinnerRegistrationId} without needing the registration ids).
+ * {@link getPointCapWinnerSideId} without needing the side ids).
  */
 export function pointCapWinnerColor(
   score: CapScore,
@@ -872,18 +873,18 @@ export function isPointCapReached(score: CapScore, config: MatchFormatConfig): b
   return score.redScore >= config.pointCap || score.blueScore >= config.pointCap;
 }
 
-export function getPointCapWinnerRegistrationId(
+export function getPointCapWinnerSideId(
   match: Match,
   score: CapScore,
   config: MatchFormatConfig,
   edition: DecisionEdition,
 ): string | null {
-  // The registration-id shape of {@link pointCapWinnerColor}, delegating so the
+  // The side-id shape of {@link pointCapWinnerColor}, delegating so the
   // two cannot answer differently — which they would have done the moment both
   // fighters could sit over the cap at once.
   const color = pointCapWinnerColor(score, config, edition);
   if (color === null) return null;
-  return color === 'red' ? match.redRegistrationId : match.blueRegistrationId;
+  return color === 'red' ? match.redSideId : match.blueSideId;
 }
 
 /** A round's automatic end condition, evaluated from that round's exchanges. */

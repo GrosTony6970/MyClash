@@ -15,6 +15,8 @@ const COMPLETED = {
   status: 'completed',
   red_registration_id: 'red',
   blue_registration_id: 'blue',
+  red_team_id: null,
+  blue_team_id: null,
   winner_registration_id: 'red',
   end_reason: 'forfeit',
   ended_at: '2026-04-25T09:01:00.000Z',
@@ -24,6 +26,8 @@ const SCHEDULED = {
   status: 'scheduled',
   red_registration_id: 'red',
   blue_registration_id: 'blue',
+  red_team_id: null,
+  blue_team_id: null,
   winner_registration_id: null,
   end_reason: null,
   ended_at: null,
@@ -53,7 +57,7 @@ describe('MatchesService.updateStatus: completed is the one status it writes (S9
   it('completed on a completed bout is still written, with no such filter', async () => {
     const { db, service } = setup();
 
-    await service.updateStatus(BOUT, { status: 'completed', winnerRegistrationId: 'red' });
+    await service.updateStatus(BOUT, { status: 'completed', winnerSideId: 'red' });
 
     const [write] = writesTo(db, 'matches');
     expect(Object.keys(write?.row as Record<string, unknown>).sort()).toEqual([
@@ -62,6 +66,7 @@ describe('MatchesService.updateStatus: completed is the one status it writes (S9
       'status',
       'updated_at',
       'winner_registration_id',
+      'winner_team_id',
     ]);
     expect(write?.filters).not.toContainEqual(NOT_COMPLETED);
   });
@@ -71,7 +76,7 @@ describe('MatchesService.updateStatus: completed is the one status it writes (S9
   it('clears the reason the bout ended before, so the named winner is the result', async () => {
     const { db, service } = setup({ ...COMPLETED, end_reason: 'max_doubles' });
 
-    await service.updateStatus(BOUT, { status: 'completed', winnerRegistrationId: 'blue' });
+    await service.updateStatus(BOUT, { status: 'completed', winnerSideId: 'blue' });
 
     expect(writesTo(db, 'matches')[0]?.row).toMatchObject({
       winner_registration_id: 'blue',
@@ -79,37 +84,37 @@ describe('MatchesService.updateStatus: completed is the one status it writes (S9
     });
   });
 
-  // Ruling 1010: the winner is one of the bout's two fighters, or nothing is written.
+  // Ruling 1010: the winner is one of the bout's two sides, or nothing is written.
   it('refuses a winner who is not in the bout, and writes nothing', async () => {
     const { db, completion, service } = setup(SCHEDULED);
 
     await expect(
-      service.updateStatus(BOUT, { status: 'completed', winnerRegistrationId: 'someone-else' }),
+      service.updateStatus(BOUT, { status: 'completed', winnerSideId: 'someone-else' }),
     ).rejects.toMatchObject({ response: { code: 'winner_not_in_bout' } });
 
     expect(writesTo(db, 'matches')).toEqual([]);
     expect(completion.onMatchCompleted).not.toHaveBeenCalled();
   });
 
-  it('reads the two fighters it checks the winner against', async () => {
+  it('reads the two sides it checks the winner against', async () => {
     const { db, service } = setup(SCHEDULED);
 
-    await service.updateStatus(BOUT, { status: 'completed', winnerRegistrationId: 'blue' });
+    await service.updateStatus(BOUT, { status: 'completed', winnerSideId: 'blue' });
 
-    expect(selectsFor(db.from, 'matches')[0]).toBe('red_registration_id, blue_registration_id');
+    expect(selectsFor(db.from, 'matches')[0]).toBe(
+      'red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+    );
   });
 
   it('completed with a winner writes the winner, then hands off', async () => {
     const { db, completion, service } = setup(SCHEDULED);
 
-    await service.updateStatus(BOUT, {
-      status: 'completed',
-      winnerRegistrationId: 'blue',
-    } as never);
+    await service.updateStatus(BOUT, { status: 'completed', winnerSideId: 'blue' });
 
     expect(writesTo(db, 'matches')[0]?.row).toMatchObject({
       status: 'completed',
       winner_registration_id: 'blue',
+      winner_team_id: null,
     });
     expect(completion.onMatchCompleted.mock.calls).toEqual([[BOUT]]);
   });

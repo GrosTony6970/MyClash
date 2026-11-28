@@ -1,45 +1,15 @@
 import { useState } from 'react';
 import { apiRequest, failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
-import { fuzzyMatch } from '@myclash/ui';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
+import { personName, type EventPerson } from '@/lib/event-person-search';
 
 /**
  * The organiser adds a person to one session from its roster (operator ruling 535): one of the
  * Event's people, through the server's one booking door for the organiser
  * (`POST workshop-sessions/:id/enrollments/:personId`). A full session puts the person on the
  * waiting list, and the roster says so (536) — unless the Workshop keeps none (0280): the add is
- * then refused, and the roster says that.
+ * then refused, and the roster says that. The people offered: `@/lib/event-person-search`.
  */
-
-/** One of the Event's people, as `GET events/:eventId/persons` lists them. */
-export interface EventPerson {
-  id: string;
-  givenName: string;
-  familyName: string;
-  clubLabel: string | null;
-}
-
-/** At most this many people are offered under the search field. */
-export const MAX_CANDIDATES = 8;
-
-export const personName = (p: Pick<EventPerson, 'givenName' | 'familyName'>) =>
-  `${p.givenName} ${p.familyName}`;
-
-/**
- * The people offered for `query`: case and accents ignored, given and family name in any order.
- * Nobody for an empty query. `onRoster` holds the roster rows already booked on this session, in
- * any state (a refused person is refused by the server anyway): never a linked profile's id.
- */
-export function rosterAddCandidates(
-  people: readonly EventPerson[],
-  onRoster: ReadonlySet<string>,
-  query: string,
-): EventPerson[] {
-  if (!query.trim()) return [];
-  return people
-    .filter((p) => !onRoster.has(p.id) && fuzzyMatch(query, personName(p)))
-    .slice(0, MAX_CANDIDATES);
-}
 
 /** A refused add, in the reader's language: the server's own sentences are English. */
 export function rosterAddRefusal(failure: ApiFailure, t: Translator): string | null {

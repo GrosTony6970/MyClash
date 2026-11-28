@@ -172,7 +172,7 @@ const ROUTES: Route[] = [
     byPerson: true,
     call: (r, person = ANNA) => controller.delete(person, r as never),
     reached: () => persons.deletePerson!,
-    handed: [ANNA],
+    handed: [ANNA, EVENT_A],
   },
   {
     name: 'delete ?force=true',

@@ -87,6 +87,9 @@ export const budgets = [
   // Raised on 2026-11-27 (operator, "Venues budget"): 482,705 measured against 470 KiB
   // (1,425 bytes over) when the match-format screens gained the venues scoring fields and
   // their EN+FR words. 475 KiB keeps the same guard against a library on every page.
+  // Raised on 2026-11-28 (operator, ruling 1122, 2026-11-27: "web-admin has 651 B left; 1c-2a adds
+  // ~20 EN/FR sentences; raise to 475 KiB in the task that goes over; no behaviour trimmed"): the
+  // Teams dialog's member words measured 481,478 against 470 KiB (481,280).
   {
     name: 'web-admin every page load',
     type: 'page-load',

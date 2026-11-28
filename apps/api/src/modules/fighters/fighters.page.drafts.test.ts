@@ -105,6 +105,7 @@ function baseTables(): Record<string, TableSeed> {
         global_person_id: name === 'hal' ? HAL : `gp-${name}`,
       })),
     },
+    team_slots: { rows: [] },
     registrations: { rows: REGISTRATIONS },
     event_referees: { rows: REFEREES },
     event_instructors: { rows: [] },

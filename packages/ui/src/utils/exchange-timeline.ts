@@ -176,8 +176,9 @@ export interface BuildTimelineArgs {
   protests: MatchProtest[];
   redName: string;
   blueName: string;
-  redRegId: string;
-  blueRegId: string;
+  /** Each side's key: its Registration id or its team id, null while not known. */
+  redSideId: string | null;
+  blueSideId: string | null;
   t: (k: string, p?: Record<string, string>) => string;
   config: TournamentScoringConfig;
 }
@@ -188,8 +189,8 @@ export function buildUnifiedTimeline({
   protests,
   redName,
   blueName,
-  redRegId,
-  blueRegId,
+  redSideId,
+  blueSideId,
   t,
   config,
 }: BuildTimelineArgs): UnifiedEvent[] {
@@ -249,8 +250,7 @@ export function buildUnifiedTimeline({
   const penaltyRows: UnifiedEventDraft[] = penalties
     .filter((p) => !p.voided)
     .map((p) => {
-      const side: 'red' | 'blue' | null =
-        p.registration_id === redRegId ? 'red' : p.registration_id === blueRegId ? 'blue' : null;
+      const side = rowSide(p, redSideId, blueSideId);
       const sideName = side === 'red' ? redName : side === 'blue' ? blueName : '—';
       // A direct card carries no ruleset entry, so it has neither short_name
       // nor reason — name it rather than rendering a blank cell.
@@ -278,19 +278,55 @@ export function buildUnifiedTimeline({
   // Hits and cards are numbered alone, exactly as before; a protest then takes
   // its place by the same order, with no number of its own.
   const numbered: UnifiedEvent[] = ascendingWithNumbers([...exchangeRows, ...penaltyRows]);
-  // Each Fighter's protests are counted apart, in the list's own order: "Protest 2" is the
-  // Fighter's second, as the chip's count says.
-  const perFighter = new Map<string, number>();
+  // Each side's protests are counted apart, in the list's own order: "Protest 2" is the
+  // Fighter's (or the team's) second, as the chip's count says. The count is keyed by the row's
+  // side key (`registration_id ?? team_id`, exactly one is set, 0282); a row naming neither is
+  // counted alone, under its own id, never under a shared empty key.
+  const perSide = new Map<string, number>();
   const protestRows = protests
     .filter((p) => !p.voided)
     .map((p) => ({ p, occurredAt: p.occurred_at, seq: p.sequence }))
     .sort(byTimeThenSeq)
     .map(({ p }) => {
-      const n = (perFighter.get(p.registration_id) ?? 0) + 1;
-      perFighter.set(p.registration_id, n);
-      return protestRow(p, n, { redName, blueName, redRegId, blueRegId, t, config });
+      const key = p.registration_id ?? p.team_id ?? p.id;
+      const n = (perSide.get(key) ?? 0) + 1;
+      perSide.set(key, n);
+      return protestRow(p, n, { redName, blueName, redSideId, blueSideId, t, config });
     });
   return [...numbered, ...protestRows].sort(byTimeThenSeq).reverse();
+}
+
+/** A card or a protest row: it names its side by its Fighter's Registration or by its team. */
+export interface SideRow {
+  registration_id?: string | null;
+  team_id?: string | null;
+}
+
+/**
+ * Is this row (a card, a protest) of this side? A row's side key is its Fighter's Registration,
+ * or its team: it names exactly one (0282). A side key is null while the side waits for a
+ * Fighter: null is nobody, so it matches no row, and a row that names no side is nobody's. A
+ * bare `===` read `null === null` as "this side", and put every team card under both Fighters.
+ *
+ * The rule of `sideKey` (`@myclash/types/side-key`), written here and not imported: this file
+ * ships on every page of the public site, and the import cost that page load more than its budget
+ * had left.
+ */
+export function isRowOfSide(row: SideRow, sideId: string | null): boolean {
+  return sideId !== null && (row.registration_id ?? row.team_id ?? null) === sideId;
+}
+
+/**
+ * Whose row this is (a card, a protest): red's, blue's, or neither. `redSideId` and `blueSideId`
+ * are the bout's side keys (a Registration id or a team id), as `isRowOfSide` reads them.
+ */
+export function rowSide(
+  row: SideRow,
+  redSideId: string | null,
+  blueSideId: string | null,
+): 'red' | 'blue' | null {
+  if (isRowOfSide(row, redSideId)) return 'red';
+  return isRowOfSide(row, blueSideId) ? 'blue' : null;
 }
 
 /**
@@ -302,8 +338,7 @@ function protestRow(
   n: number,
   a: Omit<BuildTimelineArgs, 'exchanges' | 'penalties' | 'protests'>,
 ): UnifiedEvent {
-  const side: 'red' | 'blue' | null =
-    p.registration_id === a.redRegId ? 'red' : p.registration_id === a.blueRegId ? 'blue' : null;
+  const side = rowSide(p, a.redSideId, a.blueSideId);
   return {
     id: `pro-${p.id}`,
     kind: 'protest',

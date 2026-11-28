@@ -48,11 +48,14 @@ const needsAction = (entry: { level: RefereeVerdict['level'] }) => entry.level !
 
 export function RefereeConflictBanner({
   live,
+  liveUnavailable,
   crew,
   eventTz,
 }: {
   /** Derived from the bouts on screen — see ./referee-conflict-rows. */
   live: RefereeConflictRow[];
+  /** The read the live group is built from was refused: an empty `live` is then no all-clear. */
+  liveUnavailable: boolean;
   /** Null while the first read is still out. */
   crew: RefereeCrewConflictsResult | null;
   /** Every time below is read on the event's clock, never the viewer's. */
@@ -64,7 +67,7 @@ export function RefereeConflictBanner({
   const crewIsClean = crew?.ok === true && !crewConflicts.some(needsAction) && off.length === 0;
   // Nothing to act on: the first read is still out, or everything is clean or confirmed.
   // A banner then would flash on every page load and cry wolf.
-  if (!live.some(needsAction) && (crew === null || crewIsClean)) return null;
+  if (!liveUnavailable && !live.some(needsAction) && (crew === null || crewIsClean)) return null;
 
   const red =
     live.some((r) => r.level === 'impossible') ||
@@ -81,6 +84,11 @@ export function RefereeConflictBanner({
         {t('organizer.schedulePage.grid.refereeTitle')}
       </p>
 
+      {liveUnavailable && (
+        <p className="text-xs text-warning mb-2">
+          {t('organizer.schedulePage.grid.refereeLiveUnavailable')}
+        </p>
+      )}
       {live.length > 0 && <LiveGroup live={live} />}
 
       <CrewGroup crew={crew} conflicts={crewConflicts} off={off} asOf={asOf} eventTz={eventTz} />

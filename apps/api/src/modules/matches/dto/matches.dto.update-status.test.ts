@@ -14,9 +14,7 @@ const WINNER = '0d4c7a52-3e1b-4f6a-9c2d-8b5e1f0a7c39';
 
 describe('UpdateMatchStatusDto', () => {
   it('accepts completed with its winner', () => {
-    expect(schema.safeParse({ status: 'completed', winnerRegistrationId: WINNER }).success).toBe(
-      true,
-    );
+    expect(schema.safeParse({ status: 'completed', winnerSideId: WINNER }).success).toBe(true);
   });
 
   // Ruling 1010: a bout completed by hand names its winner; a draw comes from the clock.
@@ -24,23 +22,28 @@ describe('UpdateMatchStatusDto', () => {
     const result = schema.safeParse({ status: 'completed' });
 
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([['winnerRegistrationId']]);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([['winnerSideId']]);
   });
 
   // S9: set here, a bout ran with no clock row and no count; the clock puts a bout in play.
   it.each(['running', 'paused'])('refuses %s', (status) => {
-    expect(schema.safeParse({ status, winnerRegistrationId: WINNER }).success).toBe(false);
+    expect(schema.safeParse({ status, winnerSideId: WINNER }).success).toBe(false);
   });
 
   it('refuses scheduled', () => {
-    const result = schema.safeParse({ status: 'scheduled', winnerRegistrationId: WINNER });
+    const result = schema.safeParse({ status: 'scheduled', winnerSideId: WINNER });
 
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([['status']]);
   });
 
   it('refuses voided, which has its own route', () => {
-    expect(schema.safeParse({ status: 'voided', winnerRegistrationId: WINNER }).success).toBe(
+    expect(schema.safeParse({ status: 'voided', winnerSideId: WINNER }).success).toBe(false);
+  });
+
+  // Call 8: the winner is a side key, a Registration id or a team id; the old name is refused.
+  it('refuses the winner under its old name, winnerRegistrationId', () => {
+    expect(schema.safeParse({ status: 'completed', winnerRegistrationId: WINNER }).success).toBe(
       false,
     );
   });
@@ -49,7 +52,7 @@ describe('UpdateMatchStatusDto', () => {
   it('takes no discard acknowledgement', () => {
     const result = schema.safeParse({
       status: 'completed',
-      winnerRegistrationId: WINNER,
+      winnerSideId: WINNER,
       discardDependentResults: true,
     });
 

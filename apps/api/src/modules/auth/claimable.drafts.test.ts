@@ -79,6 +79,7 @@ function baseTables(): Tables {
       ],
     },
     persons: { rows: ROSTER },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         entry('p-spring', 't-sabre'),

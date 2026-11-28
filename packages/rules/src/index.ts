@@ -49,7 +49,7 @@ export {
   getEffectiveMatchTimeLimitSeconds,
   getEffectiveMaxDoubles,
   getEffectiveVenuesPerRound,
-  getPointCapWinnerRegistrationId,
+  getPointCapWinnerSideId,
   isDecisionEdition,
   isMedalMatchLabel,
   isPointCapReached,

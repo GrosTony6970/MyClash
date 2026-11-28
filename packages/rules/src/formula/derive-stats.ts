@@ -39,7 +39,7 @@ import type { DerivedFighterStats } from './types';
  * different ways.
  */
 export function deriveFighterStats(
-  registrationId: string,
+  entrantId: string,
   completedMatches: ScoredMatch[],
   afterblowMode: AfterblowMode,
 ): DerivedFighterStats {
@@ -54,14 +54,14 @@ export function deriveFighterStats(
   };
 
   for (const match of completedMatches) {
-    const isRed = match.redRegistrationId === registrationId;
-    const isBlue = match.blueRegistrationId === registrationId;
+    const isRed = match.redSideId === entrantId;
+    const isBlue = match.blueSideId === entrantId;
     if (!isRed && !isBlue) continue;
 
     // TF_v1's own counter, once per side. Its win flag is not read: W/D/L comes
     // from `boutOutcomes` below.
-    const opponentId = isRed ? match.blueRegistrationId : match.redRegistrationId;
-    const mine = computeAggregates(registrationId, match, match.exchanges, false, afterblowMode);
+    const opponentId = isRed ? match.blueSideId : match.redSideId;
+    const mine = computeAggregates(entrantId, match, match.exchanges, false, afterblowMode);
     const theirs = computeAggregates(opponentId, match, match.exchanges, false, afterblowMode);
     stats.hitsGiven += mine.targetPoints;
     stats.hitsReceived += mine.timesHit;
@@ -70,9 +70,9 @@ export function deriveFighterStats(
 
     // W / D / L, from the bout that was actually fought — see the docblock.
     const outcome = boutOutcomes({
-      winnerRegistrationId: match.winnerRegistrationId,
-      redRegistrationId: match.redRegistrationId,
-      blueRegistrationId: match.blueRegistrationId,
+      winnerSideId: match.winnerSideId,
+      redSideId: match.redSideId,
+      blueSideId: match.blueSideId,
       endReason: match.endReason,
     })[isRed ? 'red' : 'blue'];
     if (outcome === 'win') stats.victories += 1;

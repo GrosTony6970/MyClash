@@ -10,8 +10,8 @@ function chart(unit: 'points' | 'venues') {
   const series = buildBoutFlow({
     exchanges: [],
     penalties: [],
-    redRegId: 'r',
-    blueRegId: 'b',
+    redSideId: 'r',
+    blueSideId: 'b',
     phaseType: 'pool',
     matchFormat: { ...DEFAULT_MATCH_FORMAT_CONFIG, scoringUnit: unit },
   });

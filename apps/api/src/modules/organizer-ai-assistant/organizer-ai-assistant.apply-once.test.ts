@@ -57,7 +57,7 @@ function oneDraft({
     return matches;
   };
   const tournaments = mockSupabase({
-    tournaments: { rows: [{ id: TOURNAMENT_1, event_id: 'event-1' }] },
+    tournaments: { rows: [{ id: TOURNAMENT_1, event_id: 'event-1', entrant_kind: 'individual' }] },
   });
   mockSupabaseFrom.mockImplementation((table: string) => {
     if (table === 'tournaments') return tournaments.from(table);

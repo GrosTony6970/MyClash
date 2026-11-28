@@ -107,6 +107,7 @@ export class SubjectExportService {
       uid,
       [...new Set(globalPersonIds)],
       registrationIds,
+      uniquePersonIds,
     );
 
     return {
@@ -122,10 +123,16 @@ export class SubjectExportService {
     uid: string,
     globalPersonIds: string[],
     registrationIds: string[],
+    personIds: string[],
   ): Promise<string[]> {
     const ids = new Set<string>();
     for (const column of ['red_registration_id', 'blue_registration_id'] as const) {
       for (const id of await this.idsIn('matches', column, registrationIds)) ids.add(id);
+    }
+    // A team's bouts: every team a slot row names the subject on, live or retired (call 14).
+    const teamIds = await this.idsIn('team_slots', 'person_id', personIds, 'team_id');
+    for (const column of ['red_team_id', 'blue_team_id'] as const) {
+      for (const id of await this.idsIn('matches', column, teamIds)) ids.add(id);
     }
     for (const id of await this.refereedMatchIds(globalPersonIds)) ids.add(id);
     for (const id of await this.idsWhere('matches', 'scorekeeper_user_id', uid)) ids.add(id);
@@ -212,15 +219,21 @@ export class SubjectExportService {
     return ((data ?? []) as { id: string }[]).map((row) => row.id);
   }
 
-  private async idsIn(table: string, column: string, values: string[]): Promise<string[]> {
+  /** The `pick` column (the row id by default) of the rows whose `column` is one of `values`. */
+  private async idsIn(
+    table: string,
+    column: string,
+    values: string[],
+    pick = 'id',
+  ): Promise<string[]> {
     const ids: string[] = [];
     for (const chunk of chunked(values)) {
       const { data, error } = await this.supabase.service
         .from(table)
-        .select('id')
+        .select(pick)
         .in(column, chunk);
       if (error) throw new Error(`${table}.${column}: ${error.message}`);
-      ids.push(...((data ?? []) as { id: string }[]).map((row) => row.id));
+      ids.push(...((data ?? []) as unknown as Record<string, string>[]).map((row) => row[pick]!));
     }
     return [...new Set(ids)];
   }

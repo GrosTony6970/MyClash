@@ -117,6 +117,35 @@ describe('schedule board banner against the 30 s re-read', () => {
   });
 });
 
+describe('the live referee check on the board', () => {
+  it('is unavailable when its read was refused, so the banner can say so', async () => {
+    vi.mocked(loadBootstrap).mockResolvedValue(BOOTSTRAP_OK as never);
+    vi.mocked(loadRefereeConflictInputs).mockResolvedValue({ ok: false, failure: null });
+    await openBoard();
+    expect(board.refereeConflictsUnavailable).toBe(true);
+  });
+
+  it('is available when its read loaded', async () => {
+    vi.mocked(loadBootstrap).mockResolvedValue(BOOTSTRAP_OK as never);
+    vi.mocked(loadRefereeConflictInputs).mockResolvedValue({
+      ok: true,
+      assignments: [],
+      registrations: [],
+      teamMembers: [],
+      rules: {
+        ownPool: true,
+        ownPoolSpan: true,
+        twoRoles: true,
+        attendWorkshop: true,
+        restSlots: 1,
+        maxBoutsPerDay: 0,
+      },
+    });
+    await openBoard();
+    expect(board.refereeConflictsUnavailable).toBe(false);
+  });
+});
+
 describe('the day the schedule board opens on (O6)', () => {
   const twoDays = (timezone: string) => ({
     ok: true,

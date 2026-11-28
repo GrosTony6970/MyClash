@@ -212,6 +212,7 @@ export function useScheduleData(args: {
       matches,
       assignments: refereeInputs.assignments,
       registrations: refereeInputs.registrations,
+      teamMembers: refereeInputs.teamMembers,
       rules: refereeInputs.rules,
       tz: eventTz,
       unknownPersonLabel: unknownRefereeLabel,

@@ -141,7 +141,16 @@ describe('MatchesService.createExchange — what a venues hit stores', () => {
         { data: { id: 'ex-1' }, error: null },
       ],
       matches: {
-        rows: [{ id: 'm1', current_round: 1, awaiting_round_advance: false, match_rules: rules }],
+        rows: [
+          {
+            id: 'm1',
+            red_registration_id: 'red',
+            blue_registration_id: 'blue',
+            current_round: 1,
+            awaiting_round_advance: false,
+            match_rules: rules,
+          },
+        ],
       },
     });
     const scoring = {
@@ -305,10 +314,10 @@ describe('a voided venue', () => {
     const outcome = correctionOutcome({
       bout: {
         status: 'completed',
-        winnerRegistrationId: 'red',
+        winnerSideId: 'red',
         endReason: 'venue_limit',
-        redRegistrationId: 'red',
-        blueRegistrationId: 'blue',
+        redSideId: 'red',
+        blueSideId: 'blue',
         redScore: 2,
         blueScore: 1,
       },

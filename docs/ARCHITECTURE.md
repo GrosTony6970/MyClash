@@ -400,6 +400,118 @@ What is **not** derivable from the DDL, and so belongs here:
   sequence that `postgres` or `supabase_admin` makes in `public` starts closed. For the functions
   those two make, PUBLIC's default stays only in `realtime`, for Realtime's own functions (ruling
   838). A read rule that calls a NEW helper grants it to `anon` by name.
+- **A side of a Match is a Registration or a Team** (ADR-022). `tournaments.entrant_kind` is
+  `individual` (the default) or `team`, and `tournaments.team_default_size` pre-fills the size of a
+  new team. The kind changes only while the Tournament holds no entrant (its read's
+  `entrant_count`) and has no phase (ruling 1101, migration 0289; the settings page reads no phase,
+  so the save's refusal says it). The database refuses the rest and the API answers 409
+  `entrant_kind_settled`, `kind_locked_by_phase` or `entrant_kind_mismatch`
+  (`common/entrant-kind-refusal.ts`). A phase's insert holds its Tournament FOR SHARE, so a change
+  of kind running beside it waits and then sees it (0289's race). The same insert refuses a double
+  elimination or Swiss phase on a team Tournament, so a switch to team that lands after the API's
+  own check still keeps one out; the API answers 409 `team_tournament_not_supported` (0290,
+  `phase_fits_entrant_kind`, rulings 1108 and 1117). A team Tournament has no
+  waitlist and takes no forfeit rules (ruling 972); a save checks both against the kind in force
+  (`events/tournament-kind.ts`). `teams` holds the team of one team Tournament, and its `size` (1 to 10) bounds the
+  team's numbered Slots. A team's optional `logo_url` (0283) is stored as a Tournament's logo; an
+  Event archive carries the file, a Tournament archive keeps the link (ruling 975). The teams
+  module (`modules/teams/`, routes `tournaments/:tournamentId/teams/…`) lists, creates, saves,
+  deletes and gives a logo to a team; it holds every team id to the Tournament of the URL (404
+  otherwise), slugs the name (`-2` on a collision, `team-N` for a name too short), counts teams
+  against `max_participants`, and answers 409 `tournament_full`, `team_name_taken`,
+  `team_size_locked` (a bout of the team has started) and `team_in_bouts` (a delete while a bout
+  names the team). `team_slots` holds both its numbered Slots, each with an optional Person
+  of the Event, and its Reserves, each with a Person and no number. The database bounds `size`
+  only; the API checks a team's Slots against it in slice 1b. Ten columns beside the
+  Registration links give each its team twin: the Pool seat, the two bracket slots, the two sides
+  and the winner of a Match, a card, the forfeiting side and the winning side of a forfeit, and a protest, with a check "a
+  Registration or a Team, never both". The Registration links keep their names, because they hold
+  Registrations. Code that compares sides compares one side key that is never empty, not the two
+  columns; the readers that do not yet are listed in `scripts/side-readers-ledger.json` (gate
+  `quality:side-readers`).
+- **A team Match runs as one unit** (slice 1b-2). A card, a protest and a forfeit name exactly
+  one side, a Registration or a team. On the wire they send one of `registrationId` / `teamId`,
+  and a forfeit one of `forfeitingRegistrationId` / `forfeitingTeamId`. The DTOs refuse both and
+  neither (`apps/api/src/modules/penalties/dto/penalties.dto.ts`,
+  `apps/api/src/modules/protests/dto/protests.dto.ts`,
+  `apps/api/src/modules/matches/dto/matches.dto.ts`). Each door reads the side its body names,
+  and judges it a side of this bout by key and kind, through one owner
+  (`apps/api/src/modules/matches/named-side.ts`). The row keeps the side in the column of
+  its kind (`apps/api/src/modules/penalties/card-side.ts`,
+  `apps/api/src/modules/matches/forfeit-side.ts`). A team black card ends this Match only
+  (ruling 972). It runs the team forfeit (`apps/api/src/modules/penalties/team-black-card.ts`)
+  under the penalty ruleset's own forfeit rules (`teamForfeitRules`,
+  `apps/api/src/modules/penalties/forfeit-rules-in-force.ts`). It adds to no Tournament count,
+  opens no review and sets no Fighter status. A team's card count starts fresh every Match
+  (ruling 976, `ladderScopeOf` in `card-side.ts`). A team has no status to settle, so a team
+  forfeit hands its bout to the completion owner itself, and its take-back puts the bout back
+  (`apps/api/src/modules/matches/match-forfeits.service.ts`). Every winner the engine or a forfeit
+  decides is written on the bout through `winnerColumns`
+  (`apps/api/src/modules/matches/winner-columns.ts`): a Fighter wins into
+  `winner_registration_id`, a team into `winner_team_id`. A take-back restores the snapshot's two
+  winner columns as they were (`restoreMatchState`, `apps/api/src/modules/matches/fighter-bouts.ts`).
+  The status reconcile's automatic forfeit record names its winner Registration itself, as it only
+  forfeits a Fighter (`apps/api/src/modules/matches/fighter-reconcile.ts`). The pad queues a card
+  or a protest by side (`QueuedSide`, `apps/web-staff/src/offline/queued-side.ts`). The queued row
+  gains a `teamId` that is not indexed, so the Dexie version does not change. The TV (its
+  scoreboard and its card between bouts), the public bout page, the pad's header and its tiles,
+  the pad's result headline and piste cards, and the live board line put a team's colour chip
+  before its name (`TeamChip`, `packages/ui/src/components/team-chip.tsx`); tight lists (Pool
+  lists, standings) draw the chip (`TournamentColorDot`) themselves. The TV and the
+  public bout page show a team's logo where a Fighter's photo sits.
+- **A team Tournament finishes in a bracket** (slice 1c-1). It runs its Pools, then a single
+  elimination bracket, and ends with a champion, a podium and a final ranking of teams. A bracket
+  writer names both columns of a side and puts the entrant in the column of the Tournament's kind
+  (`seatColumns`, `apps/api/src/modules/phases/seat-columns.ts`). The bracket reads send each side
+  as a typed wire side (`apps/api/src/modules/matches/bracket-slot-sides.ts`). The final ranking
+  keys every entrant by its side key, so a team bracket ranks its teams
+  (`packages/types/src/final-ranking-core.ts`). A team's seed sets the bracket order only (ruling
+  982, `apps/api/src/modules/phases/team-bracket-ranking.ts`). A Fighter's seed does the same since
+  ruling 1103: seeded first by seed, then the unseeded, bib then id breaking ties, ranked 1..N
+  (`rankBySeed`, `packages/rules/src/results/r1-ranking.ts`). A team Tournament refuses three
+  things when its bracket is generated, each with a named 409. Seeding `by-rating` answers
+  `rating_needs_named_members`, because a rating needs named members (slice 1c-2). Seeding
+  `by-swiss-rank` answers `team_tournament_not_supported`. A double elimination bracket answers
+  `team_tournament_not_supported` too (`apps/api/src/common/entrant-kind-refusal.ts`). A League
+  takes individual Tournaments only (rulings 729, 981). Migration `0288` refuses a live League
+  link to a team Tournament (`league_link_individual_only`). It also refuses the switch to team
+  while a live link exists (`league_link_blocks_team`). The League doors refuse first, with the
+  same named 409 (`team_tournament_league`). The HEMA Ratings export leaves a team Tournament out
+  and names it in its answer (`apps/api/src/modules/exports/exports.service.ts`).
+- **A team names its members** (slice 1c-2a). A Slot holds a Person of the Event, and a Reserve is a
+  row with a Person and no number. One Captain may be any named member (ruling 1121). One write
+  replaces the whole roster: `PUT tournaments/:tournamentId/teams/:teamId/members` calls the
+  function `replace_team_members` (migration 0291). It deletes the team's live rows, sets `size`
+  and inserts the new rows in one transaction. It refuses in named 409s: `team_member_gone`,
+  `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
+  `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
+  on another team of the Tournament). The API adds `team_bout_running`
+  (`apps/api/src/modules/teams/team-bout-running.ts`). A Person on two teams of one Tournament at
+  once is caught by a unique index, so two saves that race cannot both win. The index is per
+  Tournament: a Person may hold a place in two team Tournaments (ruling 1112). The Team wire is
+  the type in `@myclash/types/team-view`. One reader builds every roster, `teamRostersOf`, and one
+  function, `uncheckedTeam`, says that rule 8 cannot see a team: a Slot has no name, or a named
+  member has no Global Person. A team the roster read does not return counts as unchecked too
+  (`uncheckedTeamIdsOf`, `apps/api/src/modules/teams/team-roster-read.ts`).
+- **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
+  fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
+  through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
+  the bracket. A member with no Global Person is left out of the check, never put under an empty
+  id. The notice "rule 8 cannot check this team" has one owner on the web
+  (`apps/web-admin/src/components/UncheckedFightersNotice.tsx`). It shows on the Pools page, on the
+  bracket's Referees tab and crew editor, and in the assistant and chat drafts. The schedule
+  board has its own copy of the rule, and it too sees a team's named members
+  (`referee-conflict-rows.ts` in the schedule page folder of web-admin).
+- **A named member is private data** (slice 1c-2a). A Person who is on a team of a draft
+  Tournament stays hidden from the public (`enteredOnlyIn` in
+  `apps/api/src/common/auth/hidden-entrants.ts` reads `team_slots`). A plain delete of a Person who
+  holds a seat is refused and names the team. A force delete empties the seat, which stays, and
+  refuses only while a bout of that team runs (ruling 1107). A person's data export includes the
+  bouts of their teams (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
+  archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
+  dialog names the members, the Reserves and the Captain
+  (`TeamMembers.tsx` in the Teams page folder of web-admin). The
+  web-admin page budget is 475 KiB (ruling 1122).
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -743,7 +855,7 @@ export interface Ruleset {
 
   /** This ruleset's `score` for each fighter, over a set of finished bouts */
   scorePoolFighters(input: {
-    registrationIds: string[];
+    entrantIds: string[];
     completedMatches: ScoredMatch[];
     afterblowMode: AfterblowMode;
     config: unknown;
@@ -1300,7 +1412,15 @@ separate from `status` and means the season is **frozen**.
 ### 8bis.2 How a result becomes a standing
 
 1. A Tournament is **linked** to a League. The link starts `requested`, and only
-   an `approved` link counts.
+   an `approved` link counts. A League takes individual Tournaments only: League
+   points belong to persons (rulings 729, 981). The request, the direct link and
+   the approval refuse a team Tournament with 409 `team_tournament_league` before
+   they write; the bulk link of an Event skips its team Tournaments and answers
+   them as `skipped`, and one that turns team while the loop runs (the 409
+   `team_tournament_league`, the door's or 0288's) is skipped, and the rest are
+   linked. The database refuses a live link to a team Tournament, and a
+   switch to team under a live link (409 `league_link_blocks_team`), in migration
+   0288 (`common/entrant-kind-refusal.ts` names both).
 2. When the Tournament is decided, its final ranking produces one
    **contribution** per Fighter: a place, a `resultKind`, and the double-hit
    count. `resultKind` is what separates a real bronze from a semi-final loss
@@ -2473,6 +2593,22 @@ balances skill by HEMA Ratings; the request can turn either off. The search make
 The cost report is stored on the phase and returned with the Pools; no screen shows it. There is
 no `/pool-populator` page and no live cost recomputation on drag.
 
+**Pools of teams** (team Tournaments, ruling 971; `apps/api/src/modules/phases/team-pool-draw.ts`).
+A team has no club and no rating, so there is no local search. The request names a
+`teamSpread`. By `seed`, the teams are dealt in a snake in seed order. By `random`, they are
+shuffled with `mulberry32(drawSeed)` and then dealt in a snake. The request may send the draw seed
+as `seed`. When it sends none, the server draws one (`crypto.randomInt`). The phase's
+`config_json` stores the spread and the draw seed, so the same seed gives the same draw again.
+A field the Tournament's kind refuses is a 400 with `code` `entrant_kind_field` and the `field`:
+`teamSpread` on an individual Tournament; on a team Tournament no `teamSpread`, a club or skill
+switch (`enforceSchoolSeparation`, `enforceSkillBalance`), or a `seed` with a spread by seed.
+
+**Seating by hand.** `POST pools/:poolId/members` takes exactly one of `{ registrationId }` (an
+individual Tournament's Pool) or `{ teamId }` (a team Tournament's Pool). The other kind is a 409
+with `details.reason` `entrant_kind_mismatch`. `DELETE pools/:poolId/members/:entrantId` takes the
+seat back by its side key: the Registration id, or the team id. The screens say each refusal in
+the reader's language (`apps/web-admin/src/lib/named-refusal.ts`).
+
 Generate Pools refuses a Tournament that already has a Pool phase, unless `?force=true`. Generate
 Bracket does the same for an elimination phase of either type, and Add Pool adds to the Pool phase
 it finds, or makes one. The question "does this Tournament have its Pools (or its bracket) yet" has
@@ -2556,6 +2692,26 @@ every reader works the duty's window out from the Matches it covers (migration 0
 
 - Manual override is always available — the admin can drag any qualified user into any cell; the system recomputes warnings live.
 
+**A team's named members are checked; the rest are not** (CLAUDE.md rule 8; ADR-016, 2026-11-13;
+ruling 1106). Every named member of a team, a Slot holder or a Reserve, fights the whole team Match,
+in a Pool and in the bracket. The board reads the members of every team on it once
+(`teamRostersOf`) into a map of team → Global Persons (`referees/team-fighters.ts`), and the
+checker's commitments give each member each bout of their team, the team's Pool, and its bracket
+until the team is out (`event-commitments.ts`, sides keyed with `sideKey`). A member with no Global
+Person is left out of the map, so the checker cannot see them, nor a Slot with no name. The board
+marks a unit that holds such a team with `uncheckedFighters: true`: a Pool with it on a seat, a
+bracket bout with it on a side (`uncheckedTeam`, one owner). The screens that assign referees then
+show the notice "MyClash cannot check these Fighters" (`UncheckedFightersNotice`, one owner of its
+words): the referee board's card of that Pool, the Pools page of a team Tournament (once, above
+its tabs, not on Standings), and the AI assistant's referee draft that names a team Pool or a
+bout of a team Tournament, on the assistant page and on the chat's proposal card, whose Confirm
+applies it. The draft carries the same flag (`organizer-ai-assistant/unchecked-fighters.ts`). The
+model writes the draft's ids, so that read is scoped to the drafts' Event: another Event's Pool or
+bout finds no row and gives no flag. The MCP referee tools say it too (ruling 1126, §28.5c): the
+board's `judgeVerdict` answers `uncheckedFighters` from the flag of each unit it judges, and the
+preview and the apply of a swap answer it with a `notice` sentence. The notice blocks nothing and
+is not a fourth level beside Impossible, Discouraged and Fine.
+
 ### 11quater.3 Iteration loop
 
 The auto-assign is **one-click + always overridable**. The expected workflow:
@@ -2616,17 +2772,32 @@ Slot references stored in `bracket_slots.source_a_ref` / `source_b_ref`:
 
 ```
 PATCH /api/v1/bracket-slots/:slotId   [org admin+, on the slot's own Event]
-Body: { registrationAId?: string | null, registrationBId?: string | null }
+Body: { registrationAId?, teamAId?, registrationBId?, teamBId? }   (each string | null)
 ```
 
-A registration named in the body must be entered in the slot's own tournament; one from another
-tournament and an unknown id get the same 400.
+Each side (`a`, `b`) is named by at most one field: a Registration on an individual Tournament, a
+team on a team Tournament (call 4 of slice 1c-1). Both fields of one side → 400. Per side:
 
-Setting a value to `null` cancels the assignment and voids the downstream match if it hasn't started. This gives organisers full control on top of automatic advancement.
+- **left out**: the side is unchanged;
+- **an id**: the entrant goes into the column of its kind and the other column is cleared
+  (`seatColumns`), so a side never holds both kinds (`*_one_kind`, 0282);
+- **`null`**: both columns of the side are cleared.
+
+A side of the other kind than the Tournament's is refused 409 `entrant_kind_mismatch`. A
+Registration must be entered in the slot's own Tournament and a team must be one of its teams; an
+entrant of another Tournament and an unknown id get the same 400. The database does not tie a
+slot's team to its Tournament, so this API check is the guard.
+
+The slot's own bout follows the slot (`syncMatchToSlot`): its sides are rewritten, a cleared side
+written as null, and the row is never deleted or voided (it may carry a piste and a time). A bout
+already under way refuses the edit 409 before the slot is written. Nothing downstream changes.
+
+A team Tournament takes single elimination only: double elimination is refused 409
+`team_tournament_not_supported` at generation, fill and reseed, whoever the actor (call 2).
 
 ### 11sexies.6 Bye handling
 
-Bye slots (`source_b_type = 'bye'`) get their `registration_a_id` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty). `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It propagates seeded fighters into their downstream slots so round-2 matches can form as soon as the other seed completes.
+Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty): `registration_a_id` on an individual Tournament, `team_a_id` on a team Tournament. `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It reads the seeded side as one key (`sideKey`) and propagates it into its downstream slots, in the columns of the Tournament's kind, so round-2 matches can form as soon as the other seed completes. A team on a bye advances as a Fighter does. A bye slot has no bout.
 
 ---
 
@@ -3851,6 +4022,21 @@ the only coded refusals that function maps. A Tournament restored from an archiv
 refused into an archived Event by the restore itself. web-admin offers the roster edit
 and the League panel on an archived Event (222d).
 
+A bout waiting for a Fighter (a bracket placeholder, or a side still to come) takes no Start,
+hit, card or colour swap (operator, 2026-11-24, `matches/bout-sides.ts`): each door judges the
+sides of the row it read through `sideKey`, so a team's side is a known side, and refuses with
+the code `bout_side_missing`, a 409 the pad holds with its Retry. A hit, a card (a direct one
+too) and a Start sent late meet it after their replay probe. `assertBoutTakes` takes the sides
+or `'not-judged'`, never nothing: protests say `'not-judged'`, as they are outside the ruling. A
+card void and the side swap are not judged. The pad asks the same of the bout on its screen
+(`lib/bout-sides.ts`): Start, the scoring buttons, the colour swap and the direct card are
+greyed, a protest tap on the empty corner is refused, and the bout says why. The pad derives
+each corner's side, a Registration or a team, with `sideOf` (`lib/bout-sides.ts`): a card, a
+protest and a forfeit go to that side, and a side still to come is null, which matches no card or
+protest row (`isRowOfSide`). The shared timelines and protest chip of `@myclash/ui` hold the
+same rule inline (`rowSide`, `liveProtestsOf`): they ship on every public page, whose page-load
+budget had no room for an import.
+
 A correction moves a finished bout's RESULT with its score (rulings 225 to 230;
 `matches/correction-outcome.ts` is the one owner, asked by the recompute). On an over Event
 nobody can end the bout again, so it stays completed and names its result as the End button
@@ -3871,7 +4057,7 @@ in play carries no result (ruling 331, `noResultColumns`): the clock's reopen an
 bout a forfeit ended before it began clear the winner and the end reason, so the next End names
 who leads on the board. `PATCH /status` takes no bout out of completed (ruling 338): it read no
 sheet and put no score back. A voided bout keeps its own. A bout completed through it names its
-winner, one of its two fighters (ruling 1010, `winner_not_in_bout`), and clears the end reason: a
+winner, `winnerSideId`, one of its two sides, a Fighter or a team (ruling 1010, `winner_not_in_bout`), and clears the end reason: a
 result by hand is its winner alone. A level bout the clock ends as a draw stores `time_limit` with
 no winner; a clock End on a best-of bout still in play is refused (`series_not_decided`), since
 its rounds end it.
@@ -4807,11 +4993,11 @@ build record.
 
 ### 20.1 The gate harness
 
-CI's Lint job runs `pnpm turbo run lint` plus twenty-eight further steps, each its own verdict.
+CI's Lint job runs `pnpm turbo run lint` plus twenty-nine further steps, each its own verdict.
 `.claude/skills/myclash-gates/SKILL.md` holds the ordered chain; `.github/workflows/ci.yml` is the
 source of truth when they disagree.
 
-Twenty-one of the twenty-six `scripts/check-*.mjs` gates run through **`defineGate`**
+Twenty-two of the twenty-seven `scripts/check-*.mjs` gates run through **`defineGate`**
 (`scripts/lib/gate.mjs`), which owns reporting, exit codes and anti-vacuity. Two invariants there
 are not obvious and are easy to break:
 
@@ -5020,6 +5206,8 @@ and the batch's own rows — go out 200 ids at a time, and the alert refresh tak
 **Suggest algorithm:** places admin blocks (Registration+GearCheck, Referee Meeting) at Day 1 start, then competition pool blocks (in tournament `sort_order`), breaks between each, midday break at configured window, bracket blocks, then workshops. Returns `BlockWarning[]` for blocks whose time window is shorter than needed.
 
 **Generate:** for each competition block, fetches matches ordered `match_number_label ASC` (Berger sequence) and calls `scheduleMatches()` constrained to the block's time window. It does **not** touch `workshop_sessions` — workshops moved to their own board, and `generate` returns a hard-coded `workshopSessionsCreated: 0`. The route's own OpenAPI summary still promises workshop sessions.
+
+**Nobody fights twice at once.** `scheduleMatches()` holds a bout back while one of its sides is still in an earlier bout. It keys each side by its side key (`schedulerSides`, `apps/api/src/modules/schedule/match-scheduler.ts`): the Registration id, or the team id of a team side. A side not known yet (a bracket placeholder that waits for a winner) takes the one shared key `UNKNOWN_SIDE`. So two such bouts never run at once, which is what the old shared `"null"` key did.
 
 ### 24.4 Frontend
 
@@ -5664,13 +5852,18 @@ each rule has one owner. The calls G–Q below were made when slice 4a was plann
 deleted, so this section is their record, corrected to the code. Adding the two tools raised
 `MCP_SERVER_VERSION` to `1.2.0`; slice 4b raised it to `1.3.0` (`mcp-server.ts:63`).
 
-| Tool                         | Input                                                                                                                                  | Annotations                                                                                     | Answer                                                                                                                                                                             |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preview_referee_assignment` | `event` (slug), `tournament` (slug), `match` (round code, `LSW-P2-M04`), `role` (name or id), `referee` (full name, or `null`: remove) | `readOnlyHint: true`                                                                            | `match` (code, Tournament, `start`, `timezone`, `piste`, `red`, `blue`), `role`, `from`, `to`, `crewBefore`, `crewAfter`, `level`, `warnings`, `confirmation`, `expiresAt`, `next` |
-| `apply_referee_assignment`   | `confirmation` only (1 to 4096 characters, `mcp-server.ts:96`)                                                                         | `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: false` | `result: 'Done'`, `match` (code), `role`, `from`, `to`                                                                                                                             |
+| Tool                         | Input                                                                                                                                  | Annotations                                                                                     | Answer                                                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview_referee_assignment` | `event` (slug), `tournament` (slug), `match` (round code, `LSW-P2-M04`), `role` (name or id), `referee` (full name, or `null`: remove) | `readOnlyHint: true`                                                                            | `match` (code, Tournament, `start`, `timezone`, `piste`, `red`, `blue`), `role`, `from`, `to`, `crewBefore`, `crewAfter`, `level`, `warnings`, `uncheckedFighters`, `notice`, `confirmation`, `expiresAt`, `next` |
+| `apply_referee_assignment`   | `confirmation` only (1 to 4096 characters, `mcp-server.ts:96`)                                                                         | `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: false` | `result: 'Done'`, `match` (code), `role`, `from`, `to`, `uncheckedFighters`, `notice`                                                                                                                             |
 
-`level` is `fine` or `discouraged`. `warnings` are sentences. `next` tells Claude to show the
-person the change, the crew after it and every warning, and to call apply only after they say yes.
+`level` is `fine` or `discouraged`. `warnings` are sentences. `uncheckedFighters` is true when the
+unit the checker judged holds a team MyClash cannot fully check, the referee board's own flag
+(§11quater; ruling 1126); `notice` then says it in one sentence (`uncheckedFightersNotice`,
+`referee-write-gate.ts`), else it is null. A removal is not judged, so it gives no notice. The
+notice blocks nothing: the token seals no code for it, and apply never refuses on it. `next`
+tells Claude to show the person the change, the crew after it, every warning and the notice, and
+to call apply only after they say yes.
 `destructiveHint` makes Claude ask before it calls apply. Neither tool answers an id: the
 confirmation is sealed, and everything else is a name or a code.
 
@@ -5880,12 +6073,12 @@ answer), `draft-tools.ts` (three tools) and `draft-match-schedule.ts`. The tools
 assistant's own `createDraftFromAction`, and Apply is the assistant's. Adding the four tools
 raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
 
-| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                    | The draft holds                    |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`) | one `create_tournament`            |
-| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`                                                                   | one `generate_pools`               |
-| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128)                                                                     | one `generate_bracket`             |
-| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                     | one `schedule_match` per placement |
+| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                            | The draft holds                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`)                         | one `create_tournament`            |
+| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed` or `random`; a team Tournament's, required there)                   | one `generate_pools`               |
+| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128); a team Tournament takes `single_elim` only (`double_elim` is refused, as Apply refuses it) | one `generate_bracket`             |
+| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                                             | one `schedule_match` per placement |
 
 The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
 `generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
@@ -5952,6 +6145,13 @@ The calls made (the operator may overrule):
     either type (`existingPhase`, §11quater.1): 'The Tournament "(slug)" already has Pools.
     Change them in MyClash.' (or "a bracket", "Change it"). `force` is never exposed: a draft never
     replaces Pools or a bracket, and the fought-bout guard (ruling 284) stays the app's.
+  - `draft_pools` and `draft_bracket`: what the Tournament's kind refuses, read as Apply reads it
+    (`entrant_kind`, `storedKind`: a read with no kind throws). `draft_pools` asks `teamDrawOf`,
+    Generate Pools' judge: a team Tournament needs `teamSpread` (`seed` or `random`, which the
+    draft stores and Apply hands on); `schoolSeparation` or `skillBalance` on it the tool
+    refuses, though Apply would drop them; an individual one takes no `teamSpread`. `draft_bracket` asks `assertTeamBracketType`: a team
+    Tournament takes no `double_elim`. Each refuses in Apply's words, "MyClash cannot draft these
+    Pools: …" or "MyClash cannot draft this bracket: …".
   - `draft_bracket` with a `qualifyCount`: a shape Generate Bracket cannot build (16 fighters in a
     bracket of 8, a size that is not a power of 2). `buildBracketShape`
     (`phases/bracket-shape.ts`) is the builder Generate Bracket calls, and its 400 becomes

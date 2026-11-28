@@ -81,13 +81,13 @@ describe('createFormulaRuleset', () => {
     // winner, as the server does when it ends one: the board alone decides nothing.
     const redScore = exchanges.filter((e) => e.firstStrikerColor === 'red').length;
     const blueScore = exchanges.filter((e) => e.firstStrikerColor === 'blue').length;
-    const winnerRegistrationId = redScore > blueScore ? red : blueScore > redScore ? blue : null;
+    const winnerSideId = redScore > blueScore ? red : blueScore > redScore ? blue : null;
     return {
       id,
-      redRegistrationId: red,
-      blueRegistrationId: blue,
+      redSideId: red,
+      blueSideId: blue,
       endReason: null,
-      winnerRegistrationId,
+      winnerSideId,
       redScore,
       blueScore,
       exchanges,
@@ -102,20 +102,20 @@ describe('createFormulaRuleset', () => {
    */
   function rankedIds(ruleset: Ruleset, ids: string[], matches: ScoredMatch[]): string[] {
     const scores = ruleset.scorePoolFighters({
-      registrationIds: ids,
+      entrantIds: ids,
       completedMatches: matches,
       afterblowMode: 'full',
       config: {},
     });
     const rows = ids.map((id) => ({
       rank: 0,
-      registrationId: id,
+      entrantId: id,
       displayName: id,
       club: null,
       status: 'completed' as const,
       stats: { score: scores.get(id) ?? 0 },
     }));
-    return applyRanking(rows, ruleset.rankingChain).map((r) => r.registrationId);
+    return applyRanking(rows, ruleset.rankingChain).map((r) => r.entrantId);
   }
 
   function ex(
@@ -161,7 +161,7 @@ describe('createFormulaRuleset', () => {
     ];
 
     const scores = ruleset.scorePoolFighters({
-      registrationIds: ['A', 'B', 'C'],
+      entrantIds: ['A', 'B', 'C'],
       completedMatches: matches,
       afterblowMode: 'full',
       config: {},
@@ -208,7 +208,7 @@ describe('createFormulaRuleset', () => {
     // the ONLY sorter now. The ruleset's own sort used to shadow this and then
     // be thrown away.
     const scores = ruleset.scorePoolFighters({
-      registrationIds: ['A', 'B', 'C'],
+      entrantIds: ['A', 'B', 'C'],
       completedMatches: matches,
       afterblowMode: 'full',
       config: {},
@@ -221,14 +221,14 @@ describe('createFormulaRuleset', () => {
       { id: 'C', doubles: 0 },
     ].map((r) => ({
       rank: 0,
-      registrationId: r.id,
+      entrantId: r.id,
       displayName: r.id,
       club: null,
       status: 'completed' as const,
       stats: { score: scores.get(r.id) ?? 0, doubles: r.doubles },
     }));
 
-    expect(applyRanking(rows, ruleset.rankingChain).map((r) => r.registrationId)).toEqual([
+    expect(applyRanking(rows, ruleset.rankingChain).map((r) => r.entrantId)).toEqual([
       'A',
       'B',
       'C',
@@ -257,9 +257,9 @@ describe('named double-penalty sub-formula (FormulaRuleset scoring)', () => {
     }));
     return {
       id: 'm1',
-      redRegistrationId: 'A',
-      blueRegistrationId: 'B',
-      winnerRegistrationId: null,
+      redSideId: 'A',
+      blueSideId: 'B',
+      winnerSideId: null,
       endReason: null,
       redScore: 0, // doubles only, so the board is level and nobody won it
       blueScore: 0,
@@ -279,7 +279,7 @@ describe('named double-penalty sub-formula (FormulaRuleset scoring)', () => {
   function scoreForDoubles(config: FormulaConfig, doubles: number): number {
     const ruleset = createFormulaRuleset('custom_dp', '1.0.0', 'DP', config, EDITION_2026_10);
     const scores = ruleset.scorePoolFighters({
-      registrationIds: ['A', 'B'],
+      entrantIds: ['A', 'B'],
       completedMatches: [matchWithDoubles(doubles)],
       afterblowMode: 'full',
       config: {},

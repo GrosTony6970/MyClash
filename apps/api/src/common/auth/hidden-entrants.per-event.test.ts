@@ -25,6 +25,7 @@ function build(count = 2) {
     tournaments: {
       rows: ids.map((id, index) => ({ id: `t-${index + 1}`, event_id: id, status: 'draft' })),
     },
+    team_slots: { rows: [] },
     registrations: { rows: [] },
     persons: { rows: [] },
     event_referees: { rows: [] },

@@ -21,6 +21,8 @@ export interface AssistantDraft {
   applyStarted: boolean;
   error: string | null;
   createdAt?: string;
+  /** A referee draft of a team Pool or bout, whose Fighters rule 8 cannot check. */
+  uncheckedFighters?: true;
 }
 
 /** A `failed` draft whose Apply started: part of it may have run, and it stays as it is. */

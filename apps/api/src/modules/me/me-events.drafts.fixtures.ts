@@ -93,6 +93,7 @@ export function baseTables(): Tables {
     tournaments: { rows: [SABRE, LONGSWORD, AUTUMN_OPEN, WINTER_RAPIER, WINTER_SECRET] },
     persons: { rows: [lea('p-pub', SPRING), lea('p-draft', AUTUMN), lea('p-only', WINTER)] },
     global_persons: { rows: [{ id: 'gp-lea', claimed_by_user_id: 'u-lea' }] },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         entry('r-sabre', 'p-pub', 't-sabre', 3),

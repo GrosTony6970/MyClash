@@ -1,0 +1,200 @@
+/**
+ * The one reader of the teams' rosters, and the one owner of "rule 8 cannot see this team".
+ *
+ * The story: Lyon Blades (3 seats) has Anna on seat 2, Ben on seat 1, Chloé as a Reserve and the
+ * Captain, and Dan, who left: his row is retired. Paris Sabres has nobody yet.
+ */
+import { describe, expect, it } from 'vitest';
+import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  teamRostersOf,
+  teamWireOf,
+  uncheckedTeam,
+  uncheckedTeamIdsOf,
+  type RosterMember,
+  type TeamRoster,
+} from './team-roster-read';
+
+const T_A = '55555555-5555-4555-8555-555555555555';
+const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const ROSTER_SELECT =
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+
+const person = (given: string, family: string, globalPersonId: string | null) => ({
+  given_name: given,
+  family_name: family,
+  global_person_id: globalPersonId,
+});
+const slot = (
+  personId: string,
+  position: number | null,
+  persons: ReturnType<typeof person>,
+  extra: { is_captain?: boolean; retired_at?: string | null } = {},
+) => ({ position, person_id: personId, is_captain: false, retired_at: null, persons, ...extra });
+
+const team = (id: string, name: string, slots: unknown[] = []) => ({
+  id,
+  tournament_id: T_A,
+  name,
+  slug: name.toLowerCase().replace(/ /g, '-'),
+  size: 3,
+  seed: null,
+  color: null,
+  logo_url: null,
+  team_slots: slots,
+});
+
+const lyon = team(LYON, 'Lyon Blades', [
+  slot('p-anna', 2, person('Anna', 'Martin', 'g-anna')),
+  slot('p-dan', 3, person('Dan', 'Roux', 'g-dan'), { retired_at: '2026-11-01T10:00:00Z' }),
+  slot('p-chloe', null, person('Chloé', 'Durand', 'g-chloe'), { is_captain: true }),
+  slot('p-ben', 1, person('Ben', 'Petit', null)),
+]);
+
+describe('teamRostersOf', () => {
+  it("reads a Tournament's teams with their live members, Slots by number, then the Reserves", async () => {
+    const db = mockSupabase({ teams: { rows: [lyon, team(PARIS, 'Paris Sabres')] } });
+    const rosters = await teamRostersOf(db.service as never, { tournamentIds: [T_A] });
+
+    expect(rosters.map((roster) => [roster.name, roster.members.map((m) => m.name)])).toEqual([
+      ['Lyon Blades', ['Ben Petit', 'Anna Martin', 'Chloé Durand']],
+      ['Paris Sabres', []],
+    ]);
+    expect(rosters[0]!.members).toEqual([
+      { personId: 'p-ben', position: 1, captain: false, name: 'Ben Petit', globalPersonId: null },
+      {
+        personId: 'p-anna',
+        position: 2,
+        captain: false,
+        name: 'Anna Martin',
+        globalPersonId: 'g-anna',
+      },
+      {
+        personId: 'p-chloe',
+        position: null,
+        captain: true,
+        name: 'Chloé Durand',
+        globalPersonId: 'g-chloe',
+      },
+    ]);
+    // Paged by id: the first page, then the empty one after the last id.
+    expect(selectsFor(db.from, 'teams')).toEqual([ROSTER_SELECT, ROSTER_SELECT]);
+    expect(filtersFor(db.from, 'teams', 'in')).toEqual([
+      ['tournament_id', [T_A]],
+      ['tournament_id', [T_A]],
+    ]);
+    expect(filtersFor(db.from, 'teams', 'order')).toEqual([['id'], ['id']]);
+    expect(filtersFor(db.from, 'teams', 'gt')).toEqual([['id', PARIS]]);
+    expect(filtersFor(db.from, 'teams', 'limit')).toEqual([[1000], [1000]]);
+  });
+
+  it('reads these teams only, by id', async () => {
+    const db = mockSupabase({ teams: { rows: [lyon, team(PARIS, 'Paris Sabres')] } });
+    const rosters = await teamRostersOf(db.service as never, { teamIds: [PARIS] });
+    expect(rosters.map((roster) => roster.teamId)).toEqual([PARIS]);
+    expect(filtersFor(db.from, 'teams', 'in')[0]).toEqual(['id', [PARIS]]);
+  });
+
+  // PostgREST answers 1000 rows at most and says nothing: the 1001st team must still be read.
+  it('reads every team past the server cut of 1000 rows', async () => {
+    const many = Array.from({ length: 1001 }, (_, i) =>
+      team(`t-${String(i).padStart(4, '0')}`, `Team ${i}`),
+    );
+    const db = mockSupabase({ teams: { rows: many, maxRows: 1000 } });
+    const rosters = await teamRostersOf(db.service as never, { tournamentIds: [T_A] });
+    expect(rosters).toHaveLength(1001);
+  });
+
+  it('splits a long id list into pieces of 200', async () => {
+    const ids = Array.from({ length: 201 }, (_, i) => `t-${i}`);
+    const db = mockSupabase({ teams: { rows: [] } });
+    await teamRostersOf(db.service as never, { teamIds: ids });
+    expect(
+      filtersFor(db.from, 'teams', 'in').map(([, piece]) => (piece as string[]).length),
+    ).toEqual([200, 1]);
+  });
+
+  it('throws on a refused page, for the caller to answer', async () => {
+    const db = mockSupabase({ teams: { data: null, error: { message: 'boom' } as never } });
+    await expect(teamRostersOf(db.service as never, { tournamentIds: [T_A] })).rejects.toThrow(
+      'boom',
+    );
+  });
+});
+
+describe('uncheckedTeam', () => {
+  const member = (position: number | null, globalPersonId: string | null): RosterMember => ({
+    personId: `p-${position}`,
+    position,
+    captain: false,
+    name: 'X',
+    globalPersonId,
+  });
+  const full = [member(1, 'g1'), member(2, 'g2'), member(3, 'g3')];
+
+  it('is false when every seat is named and every member has a Global Person', () => {
+    expect(uncheckedTeam({ size: 3, members: full })).toBe(false);
+    expect(uncheckedTeam({ size: 3, members: [...full, member(null, 'g4')] })).toBe(false);
+  });
+
+  it('is true for a seat with no name', () => {
+    expect(uncheckedTeam({ size: 3, members: full.slice(0, 2) })).toBe(true);
+  });
+
+  it('is true for a seat holder with no Global Person', () => {
+    expect(uncheckedTeam({ size: 3, members: [...full.slice(0, 2), member(3, null)] })).toBe(true);
+  });
+
+  it('is true for a Reserve with no Global Person: a Reserve fights the whole team Match', () => {
+    expect(uncheckedTeam({ size: 3, members: [...full, member(null, null)] })).toBe(true);
+  });
+
+  it('is true for a team with nobody named', () => {
+    expect(uncheckedTeam({ size: 3, members: [] })).toBe(true);
+  });
+});
+
+describe('uncheckedTeamIdsOf', () => {
+  const roster = (teamId: string, members: RosterMember[]): TeamRoster => ({
+    teamId,
+    tournamentId: T_A,
+    name: teamId,
+    slug: teamId,
+    size: 1,
+    seed: null,
+    color: null,
+    logoUrl: null,
+    members,
+  });
+  const linked: RosterMember = {
+    personId: 'p-anna',
+    position: 1,
+    captain: false,
+    name: 'Anna',
+    globalPersonId: 'g-anna',
+  };
+
+  // Paris was deleted after the board read its bouts: the roster read does not return it.
+  it('counts a team the roster read did not return as unchecked, never as checked', () => {
+    const rosters = [roster(LYON, [linked]), roster('team-oslo', [])];
+    expect(uncheckedTeamIdsOf([LYON, PARIS, 'team-oslo'], rosters)).toEqual(
+      new Set([PARIS, 'team-oslo']),
+    );
+  });
+});
+
+describe('teamWireOf', () => {
+  it('answers each member checked or not, never their Global Person', async () => {
+    const db = mockSupabase({ teams: { rows: [lyon] } });
+    const [roster] = await teamRostersOf(db.service as never, { teamIds: [LYON] });
+    const wire = teamWireOf(roster!);
+    expect(wire).toMatchObject({ id: LYON, tournamentId: T_A, size: 3, unchecked: true });
+    expect(wire.members).toEqual([
+      { personId: 'p-ben', name: 'Ben Petit', position: 1, captain: false, checked: false },
+      { personId: 'p-anna', name: 'Anna Martin', position: 2, captain: false, checked: true },
+      { personId: 'p-chloe', name: 'Chloé Durand', position: null, captain: true, checked: true },
+    ]);
+  });
+});
