@@ -41,11 +41,19 @@ import {
   poolEntrantColumns,
   type PoolSeatColumns,
 } from './pool-entrant';
-import { teamDrawOf, teamPoolMap, type DrawTeam } from './team-pool-draw';
+import { teamDrawOf, teamPoolMap, type TeamOrder } from './team-pool-draw';
+import {
+  readPoolRegistrations,
+  readRatedRegistrations,
+  readTeamsForDraw,
+  readTournamentRosters,
+} from './entrant-reads';
+import { slotHolderHemaIds, teamRatings } from '../teams/team-rating';
 import {
   assertTeamBracket,
   assertTeamBracketType,
   assertTeamSeeding,
+  rankTeamsByRating,
   rankTeamsBySeed,
   rankTeamsRandom,
 } from './team-bracket-ranking';
@@ -257,7 +265,8 @@ export class PhasesService {
       .maybeSingle();
     if (tournamentError) throw new BadRequestException(tournamentError.message);
     const kind = storedKind((tournament as { entrant_kind?: unknown } | null)?.entrant_kind);
-    // A team Tournament's Pools are drawn by seed or at random (ruling 971); refused fields first.
+    // A team Tournament's Pools are drawn by seed, by rating or at random (rulings 971, 1109);
+    // refused fields first.
     const teamDraw = teamDrawOf(kind, dto, () => randomInt(2 ** 31));
     const tournamentWeapon = (tournament as { weapon?: string | null } | null)?.weapon ?? null;
     const eventId = (tournament as { event_id?: string | null } | null)?.event_id ?? null;
@@ -276,23 +285,10 @@ export class PhasesService {
 
     // Fetch the entrants: the teams of a team Tournament (a team has no status: every one), else
     // the active registrations.
-    const teams = teamDraw ? await this.readTeamsForDraw(tournamentId) : [];
-    let allRegs: unknown[] = [];
-    if (!teamDraw) {
-      const { data: regs, error: regsError } = await this.supabase.service
-        .from('registrations')
-        .select(
-          // Walk persons.global_person_id to reach global_persons —
-          // registrations.fighter_id was retired in 0083. The rating is the
-          // roster row's, else the profile's (eventHemaRatingsId).
-          'id, seed, bib_number, persons(club_id, hema_ratings_id, global_persons(hema_ratings_id))',
-        )
-        .eq('tournament_id', tournamentId)
-        .in('status', ['registered', 'checked_in']);
-
-      if (regsError) throw new BadRequestException(regsError.message);
-      allRegs = regs ?? [];
-    }
+    const teams = teamDraw ? await readTeamsForDraw(this.supabase.service, tournamentId) : [];
+    const allRegs: unknown[] = teamDraw
+      ? []
+      : await readPoolRegistrations(this.supabase.service, tournamentId);
     const fighterCount = teamDraw ? teams.length : allRegs.length;
 
     // Resolve pool count. When there are zero fighters we still need a sensible
@@ -333,7 +329,14 @@ export class PhasesService {
     let costReport: unknown = null;
 
     if (fighterCount > 0 && teamDraw) {
-      for (const [poolIndex, ids] of teamPoolMap(teams, poolCount, teamDraw)) {
+      const order: TeamOrder =
+        teamDraw.teamSpread === 'rating'
+          ? {
+              teamSpread: 'rating',
+              ratings: await this.teamRatingsOf(tournamentId, tournamentWeapon),
+            }
+          : teamDraw;
+      for (const [poolIndex, ids] of teamPoolMap(teams, poolCount, order)) {
         poolMap.set(poolIndex, ids);
       }
     } else if (fighterCount > 0) {
@@ -731,7 +734,7 @@ export class PhasesService {
    */
   private async countBracketEntrants(tournamentId: string, kind: EntrantKind): Promise<number> {
     if (kind === 'team') {
-      return (await this.readTeamsForDraw(tournamentId)).length;
+      return (await readTeamsForDraw(this.supabase.service, tournamentId)).length;
     }
     const { data: regs } = await this.supabase.service
       .from('registrations')
@@ -1650,8 +1653,8 @@ export class PhasesService {
 
   /**
    * The Round-1 order of a team Tournament's teams (ruling 982, call 3): by seed, ranked 1..N in
-   * that order, or a draw its seed replays. A strategy a team does not take is refused before the
-   * read.
+   * that order; by the teams' rating (ruling 1109), the unrated last; or a draw its seed replays.
+   * A strategy a team does not take is refused before the read.
    */
   private async resolveTeamRanking(
     tournamentId: string,
@@ -1659,7 +1662,11 @@ export class PhasesService {
     opts: { randomSeed?: number },
   ): Promise<EntrantRanking> {
     assertTeamSeeding(strategy);
-    const teams = await this.readTeamsForDraw(tournamentId);
+    const teams = await readTeamsForDraw(this.supabase.service, tournamentId);
+    if (strategy === 'by-rating') {
+      const ratings = await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId));
+      return { rankings: rankTeamsByRating(teams, ratings), source: 'rating', warnings: [] };
+    }
     if (strategy !== 'random') {
       return { rankings: rankTeamsBySeed(teams), source: 'registration-seed', warnings: [] };
     }
@@ -1748,28 +1755,50 @@ export class PhasesService {
     ];
   }
 
-  private async weightedRatingsForTournament(tournamentId: string): Promise<Map<string, number>> {
-    if (!this.hemaRatings) return new Map<string, number>();
-    const { data: tournament } = await this.supabase.service
+  /** The Tournament's weapon, to rate by; null with no ratings service or no weapon. */
+  private async ratingWeapon(tournamentId: string): Promise<string | null> {
+    if (!this.hemaRatings) return null;
+    const { data: tournament, error } = await this.supabase.service
       .from('tournaments')
       .select('weapon')
       .eq('id', tournamentId)
       .maybeSingle();
-    const weapon = (tournament as { weapon?: string | null } | null)?.weapon ?? null;
-    if (!weapon) return new Map<string, number>();
-    const { data: regs } = await this.supabase.service
-      .from('registrations')
-      .select('persons(hema_ratings_id, global_persons(hema_ratings_id))')
-      .eq('tournament_id', tournamentId);
+    // A failed read is not "no weapon": that would seed by seed and still say "by rating".
+    if (error) throw new BadRequestException(error.message);
+    return (tournament as { weapon?: string | null } | null)?.weapon ?? null;
+  }
+
+  private async weightedRatingsForTournament(tournamentId: string): Promise<Map<string, number>> {
+    const weapon = await this.ratingWeapon(tournamentId);
+    if (!this.hemaRatings || !weapon) return new Map<string, number>();
+    const regs = await readRatedRegistrations(this.supabase.service, tournamentId);
     const hemaIds = Array.from(
       new Set(
-        ((regs ?? []) as Array<Record<string, unknown>>)
+        regs
           .map((reg) => eventHemaRatingsId(reg['persons'] as RatedPerson | null))
           .filter((id): id is string => Boolean(id)),
       ),
     );
     if (hemaIds.length === 0) return new Map<string, number>();
     return this.hemaRatings.resolveWeightedRatings(hemaIds, weapon);
+  }
+
+  /**
+   * Each rated team's rating, by team id (`teamRatings`, ruling 1109). No ratings service or no
+   * weapon rates nobody, so every order falls back to seed order, as a Fighter's does. A team the
+   * roster read does not return is unrated, never dropped: the draw keeps its own team read.
+   */
+  private async teamRatingsOf(
+    tournamentId: string,
+    weapon: string | null,
+  ): Promise<Map<string, number>> {
+    if (!this.hemaRatings || !weapon) return new Map<string, number>();
+    const rosters = await readTournamentRosters(this.supabase.service, tournamentId);
+    const ratings = await this.hemaRatings.resolveWeightedRatings(
+      slotHolderHemaIds(rosters),
+      weapon,
+    );
+    return teamRatings(rosters, ratings);
   }
 
   /**
@@ -2989,17 +3018,6 @@ export class PhasesService {
     return ((teams ?? []) as TeamEmbed[])
       .filter((team) => !seated.has(team.id))
       .map((team) => poolSeatOf(null, team, new Map()));
-  }
-
-  /** A team Tournament's teams as the draw reads them, in id order (`orderTeams`). */
-  private async readTeamsForDraw(tournamentId: string): Promise<DrawTeam[]> {
-    const { data, error } = await this.supabase.service
-      .from('teams')
-      .select('id, seed, created_at')
-      .eq('tournament_id', tournamentId)
-      .order('id', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
-    return (data ?? []) as DrawTeam[];
   }
 
   // ── Pool lifecycle (delete one / delete all / add empty) ─────────────────

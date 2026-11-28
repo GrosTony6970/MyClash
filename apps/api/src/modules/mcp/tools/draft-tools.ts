@@ -14,7 +14,7 @@ import { generateBracketSchema, generatePoolsSchema } from '../../phases/dto/pha
 import { buildBracketShape } from '../../phases/bracket-shape';
 import { existingPhase } from '../../phases/existing-phase';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
-import { teamDrawOf } from '../../phases/team-pool-draw';
+import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
   DRAFT_ANNOTATIONS,
@@ -96,7 +96,7 @@ export interface DraftPoolsArgs {
   schoolSeparation?: boolean;
   skillBalance?: boolean;
   /** A team Tournament's spread of its teams over the Pools (ruling 971); required there. */
-  teamSpread?: 'seed' | 'random';
+  teamSpread?: TeamSpread;
 }
 
 /** The Tournament's kind, as Apply reads it (`storedKind` throws when it was not read). */
@@ -282,7 +282,8 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
         "Draft a Tournament's Pools: the Event slug (`event`), the Tournament slug " +
         '(`tournament`), and one of `poolCount` or `targetSize` (fighters per Pool, 2 to 20); ' +
         '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. A team ' +
-        'Tournament instead needs `teamSpread`: seed or random, and takes neither of those two. ' +
+        'Tournament instead needs `teamSpread`: seed, rating (the average rating of its named ' +
+        'seat-holders) or random, and takes neither of those two. ' +
         'Refuses a Tournament that already has Pools.' +
         DRAFT_NEXT,
       inputSchema: poolsInput,

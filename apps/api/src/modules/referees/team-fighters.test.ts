@@ -18,6 +18,7 @@ const member = (name: string, position: number | null, globalPersonId: string | 
   captain: false,
   name,
   globalPersonId,
+  hemaRatingsId: null,
 });
 const roster = (teamId: string, size: number, members: TeamRoster['members']): TeamRoster => ({
   teamId,

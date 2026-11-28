@@ -2,11 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TeamWire } from '@myclash/types/team-view';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowById } from '../../common/read-every-row-by-id';
+import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
 import { personName } from '../referees/referee-match-assignments';
 
 /**
  * The one reader of the teams' rosters (slice 1c-2a, call 8). Every reader of a team's members
- * goes through it: the Teams list, the referee board, the drafts' notice, the schedule board.
+ * goes through it: the Teams list, the referee board, the drafts' notice, the schedule board, the
+ * team's rating (`teamRatings`).
  *
  * It reads `teams`, one row per team, so a team with no member is there too, with its live
  * members embedded. A live member is a `team_slots` row with no `retired_at`. The filter runs here,
@@ -15,7 +17,7 @@ import { personName } from '../referees/referee-match-assignments';
  * (`inListChunks`): rule 8 must never miss a team.
  */
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 /** One named member, as the roster holds it. */
 export interface RosterMember {
@@ -26,6 +28,11 @@ export interface RosterMember {
   name: string;
   /** Null when the Person has no Global Person: referee rule 8 cannot see them. */
   globalPersonId: string | null;
+  /**
+   * The HEMA Ratings id the Event uses for the member (`eventHemaRatingsId`); null for none. The
+   * team's rating reads it (`teamRatings`). Never sent on the Teams wire.
+   */
+  hemaRatingsId: string | null;
 }
 
 /** One team and its live members: the Slot holders by Slot number, then the Reserves by name. */
@@ -41,10 +48,15 @@ export interface TeamRoster {
   members: RosterMember[];
 }
 
+type ProfileColumns = NonNullable<RatedPerson['global_persons']>;
+
 interface PersonColumns {
   given_name: string | null;
   family_name: string | null;
   global_person_id: string | null;
+  hema_ratings_id?: string | null;
+  /** A to-one embed, like `persons` below: an object, or an array in the client's types. */
+  global_persons?: ProfileColumns | ProfileColumns[] | null;
 }
 
 interface SlotRow {
@@ -94,6 +106,9 @@ function rosterOf(row: TeamRow): TeamRoster {
     // A retired row is history (slice 2); a row with no Person names nobody.
     if (slot.retired_at !== null || slot.person_id === null) return [];
     const person = Array.isArray(slot.persons) ? (slot.persons[0] ?? null) : slot.persons;
+    const profile = Array.isArray(person?.global_persons)
+      ? (person.global_persons[0] ?? null)
+      : (person?.global_persons ?? null);
     return [
       {
         personId: slot.person_id,
@@ -101,6 +116,9 @@ function rosterOf(row: TeamRow): TeamRoster {
         captain: slot.is_captain,
         name: person ? personName(person) : '',
         globalPersonId: person?.global_person_id ?? null,
+        hemaRatingsId: eventHemaRatingsId(
+          person && { hema_ratings_id: person.hema_ratings_id, global_persons: profile },
+        ),
       },
     ];
   });

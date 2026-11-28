@@ -14,6 +14,7 @@
  * differ — the roster row's wins. Pool generation and bracket seeding use A
  * alone; the rest use all three.
  */
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   mockSupabase,
@@ -107,8 +108,11 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
       },
       tournaments: { rows: [LONGSWORD] },
       registrations: {
-        data: [{ persons: PERSON_A }, { persons: PERSON_B }, { persons: PERSON_C }],
-        error: null,
+        rows: [
+          { id: 'rA', tournament_id: 'tournament-1', persons: PERSON_A },
+          { id: 'rB', tournament_id: 'tournament-1', persons: PERSON_B },
+          { id: 'rC', tournament_id: 'tournament-1', persons: PERSON_C },
+        ],
       },
     });
 
@@ -117,19 +121,23 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
     expect(result.pools[0]?.members.map((m) => m.hemaWeightedRating)).toEqual([1500, 1400, 1300]);
     expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA', 'hB', 'hC'], 'longsword');
     expect(selectsFor(supabase.from, 'pools')[0]).toContain(`clubs(name), ${RATED_EMBED}`);
-    expect(selectsFor(supabase.from, 'registrations')).toEqual([`persons(${RATED_EMBED})`]);
+    // Paged by id (`readRatedRegistrations`): the page, then the empty one after it.
+    expect(selectsFor(supabase.from, 'registrations')).toEqual([
+      `id, persons(${RATED_EMBED})`,
+      `id, persons(${RATED_EMBED})`,
+    ]);
   });
 
   it('the fighters not yet in a Pool', async () => {
     const { service, supabase } = makeService({
-      // Canned: the panel's own read and the ratings read both get these rows.
+      // The panel's own read and the ratings read both read these rows.
       registrations: {
-        data: [
-          { id: 'rA', persons: { ...NAMED, ...PERSON_A } },
-          { id: 'rB', persons: { ...NAMED, ...PERSON_B } },
-          { id: 'rC', persons: { ...NAMED, ...PERSON_C } },
-        ],
-        error: null,
+        rows: ['rA', 'rB', 'rC'].map((id, i) => ({
+          id,
+          tournament_id: 'tournament-1',
+          status: 'registered',
+          persons: { ...NAMED, ...[PERSON_A, PERSON_B, PERSON_C][i] },
+        })),
       },
       pool_members: { data: [], error: null },
       tournaments: { rows: [LONGSWORD] },
@@ -140,7 +148,8 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
     expect(fighters.map((f) => f.hemaWeightedRating)).toEqual([1500, 1400, 1300]);
     expect(selectsFor(supabase.from, 'registrations')).toEqual([
       `id, persons(given_name, family_name, clubs(name), ${RATED_EMBED})`,
-      `persons(${RATED_EMBED})`,
+      `id, persons(${RATED_EMBED})`,
+      `id, persons(${RATED_EMBED})`,
     ]);
   });
 
@@ -178,52 +187,53 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
 });
 
 describe("bracket seeding by rating rates a fighter by the roster row's id first", () => {
+  const bracketOf = (tournaments: TableSeed): Record<string, TableSeed> => ({
+    phases: {
+      rows: [
+        {
+          id: 'phase-1',
+          type: 'single_elim',
+          tournament_id: 'tournament-1',
+          tournaments: {
+            event_id: 'event-1',
+            entrant_kind: 'individual',
+            events: { organization_id: 'org-1' },
+            ruleset_code: 'TF_v1',
+            ruleset_version: '1.1.0',
+          },
+          config_json: {},
+        },
+      ],
+    },
+    bracket_slots: {
+      rows: [
+        {
+          id: 'slot-1',
+          phase_id: 'phase-1',
+          round: 1,
+          position: 1,
+          source_a_ref: 'seed 1',
+          source_b_ref: 'seed 2',
+          registration_a_id: null,
+          registration_b_id: null,
+        },
+      ],
+    },
+    // The seedable read and the ratings read both read these rows.
+    // Seed order alone would put r1 first.
+    registrations: {
+      rows: [
+        { id: 'r1', seed: 1, bib_number: null, persons: UNRATED },
+        { id: 'r2', seed: 2, bib_number: null, persons: PERSON_A },
+      ].map((row) => ({ ...row, tournament_id: 'tournament-1', status: 'registered' })),
+    },
+    tournaments,
+    matches: { data: [], error: null },
+    audit_log: { rows: [] },
+  });
+
   it('puts the fighter rated only on the roster row in seed 1', async () => {
-    const { service, supabase } = makeService({
-      phases: {
-        rows: [
-          {
-            id: 'phase-1',
-            type: 'single_elim',
-            tournament_id: 'tournament-1',
-            tournaments: {
-              event_id: 'event-1',
-              entrant_kind: 'individual',
-              events: { organization_id: 'org-1' },
-              ruleset_code: 'TF_v1',
-              ruleset_version: '1.1.0',
-            },
-            config_json: {},
-          },
-        ],
-      },
-      bracket_slots: {
-        rows: [
-          {
-            id: 'slot-1',
-            phase_id: 'phase-1',
-            round: 1,
-            position: 1,
-            source_a_ref: 'seed 1',
-            source_b_ref: 'seed 2',
-            registration_a_id: null,
-            registration_b_id: null,
-          },
-        ],
-      },
-      // Canned: the seedable read and the ratings read both get these rows.
-      // Seed order alone would put r1 first.
-      registrations: {
-        data: [
-          { id: 'r1', seed: 1, bib_number: null, persons: UNRATED },
-          { id: 'r2', seed: 2, bib_number: null, persons: PERSON_A },
-        ],
-        error: null,
-      },
-      tournaments: { rows: [LONGSWORD] },
-      matches: { data: [], error: null },
-      audit_log: { rows: [] },
-    });
+    const { service, supabase } = makeService(bracketOf({ rows: [LONGSWORD] }));
 
     await service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'by-rating' });
 
@@ -234,6 +244,17 @@ describe("bracket seeding by rating rates a fighter by the roster row's id first
       registration_b_id: 'r1',
       team_b_id: null,
     });
+  });
+
+  it('answers a 400 when the weapon read is refused: never seed order as "by rating"', async () => {
+    const refused = { data: null, error: { message: 'weapon read refused' } as never };
+    const { service, supabase } = makeService(bracketOf(refused));
+    const reseed = service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'by-rating' });
+    await expect(reseed).rejects.toThrow(BadRequestException);
+    await expect(reseed).rejects.toThrow('weapon read refused');
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['weapon']);
+    expect(resolveWeightedRatings).not.toHaveBeenCalled();
+    expect(supabase.writes).toEqual([]);
   });
 });
 

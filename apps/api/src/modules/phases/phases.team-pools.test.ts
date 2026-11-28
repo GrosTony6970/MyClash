@@ -99,9 +99,16 @@ describe('generatePools — a team Tournament', () => {
       costReport: null,
       teamSpread: 'seed',
     });
-    // The teams of this Tournament only, every one (a team has no status), in id order.
-    expect(selectsFor(supabase.from, 'teams')).toEqual(['id, seed, created_at']);
-    expect(filtersFor(supabase.from, 'teams', 'eq')).toEqual([['tournament_id', TEAM_T]]);
+    // The teams of this Tournament only, every one (a team has no status), paged in id order:
+    // the page, then the empty one after it. A spread by seed reads no roster.
+    expect(selectsFor(supabase.from, 'teams')).toEqual([
+      'id, seed, created_at',
+      'id, seed, created_at',
+    ]);
+    expect(filtersFor(supabase.from, 'teams', 'eq')).toEqual([
+      ['tournament_id', TEAM_T],
+      ['tournament_id', TEAM_T],
+    ]);
     expect(selectsFor(supabase.from, 'tournaments')).toContain(
       'weapon, event_id, entrant_kind, events(organization_id)',
     );

@@ -787,8 +787,6 @@ export const organizer = {
       badge: 'Équipe',
       teamNotSupported:
         "La double élimination et la phase suisse ne prennent pas encore d'équipes.",
-      ratingNeedsNamedMembers:
-        'Une équipe est classée par ses membres nommés : un tableau par équipes ne peut pas encore être tiré au classement.',
       mismatch:
         "Ce tournoi accueille l'autre type de participant : un tournoi par équipes accueille des équipes, un tournoi individuel des combattants.",
       fieldRefused:

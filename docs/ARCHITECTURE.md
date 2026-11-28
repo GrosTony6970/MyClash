@@ -468,10 +468,11 @@ What is **not** derivable from the DDL, and so belongs here:
   (`packages/types/src/final-ranking-core.ts`). A team's seed sets the bracket order only (ruling
   982, `apps/api/src/modules/phases/team-bracket-ranking.ts`). A Fighter's seed does the same since
   ruling 1103: seeded first by seed, then the unseeded, bib then id breaking ties, ranked 1..N
-  (`rankBySeed`, `packages/rules/src/results/r1-ranking.ts`). A team Tournament refuses three
-  things when its bracket is generated, each with a named 409. Seeding `by-rating` answers
-  `rating_needs_named_members`, because a rating needs named members (slice 1c-2). Seeding
-  `by-swiss-rank` answers `team_tournament_not_supported`. A double elimination bracket answers
+  (`rankBySeed`, `packages/rules/src/results/r1-ranking.ts`). Seeding `by-rating` ranks the teams
+  by their rating, the unrated last, ties in seed order (`rankTeamsByRating`, ruling 1109; the
+  rating is under "Pools of teams"). A team Tournament refuses two things when its bracket is
+  generated, each with a named 409. Seeding `by-swiss-rank` answers
+  `team_tournament_not_supported`. A double elimination bracket answers
   `team_tournament_not_supported` too (`apps/api/src/common/entrant-kind-refusal.ts`). A League
   takes individual Tournaments only (rulings 729, 981). Migration `0288` refuses a live League
   link to a team Tournament (`league_link_individual_only`). It also refuses the switch to team
@@ -2593,15 +2594,27 @@ balances skill by HEMA Ratings; the request can turn either off. The search make
 The cost report is stored on the phase and returned with the Pools; no screen shows it. There is
 no `/pool-populator` page and no live cost recomputation on drag.
 
-**Pools of teams** (team Tournaments, ruling 971; `apps/api/src/modules/phases/team-pool-draw.ts`).
-A team has no club and no rating, so there is no local search. The request names a
-`teamSpread`. By `seed`, the teams are dealt in a snake in seed order. By `random`, they are
-shuffled with `mulberry32(drawSeed)` and then dealt in a snake. The request may send the draw seed
-as `seed`. When it sends none, the server draws one (`crypto.randomInt`). The phase's
-`config_json` stores the spread and the draw seed, so the same seed gives the same draw again.
-A field the Tournament's kind refuses is a 400 with `code` `entrant_kind_field` and the `field`:
-`teamSpread` on an individual Tournament; on a team Tournament no `teamSpread`, a club or skill
-switch (`enforceSchoolSeparation`, `enforceSkillBalance`), or a `seed` with a spread by seed.
+**Pools of teams** (team Tournaments, rulings 971 and 1109;
+`apps/api/src/modules/phases/team-pool-draw.ts`). A team has no club, so there is no local search.
+The request names a `teamSpread`. By `seed`, the teams are dealt in a snake in seed order. By
+`rating`, they are dealt in a snake in rating order: the highest first, a team with no rating
+last, ties and the unrated in seed order (`byRatingThenSeed`). By `random`, they are shuffled with
+`mulberry32(drawSeed)` and then dealt in a snake. The request may send the draw seed as `seed`.
+When it sends none, the server draws one (`crypto.randomInt`). The phase's `config_json` stores
+the spread and the draw seed, so the same seed gives the same draw again. A draw by rating stores
+no rating: the ratings change with each sync. A field the Tournament's kind refuses is a 400 with
+`code` `entrant_kind_field` and the `field`: `teamSpread` on an individual Tournament; on a team
+Tournament no `teamSpread`, a club or skill switch (`enforceSchoolSeparation`,
+`enforceSkillBalance`), or a `seed` with a spread by seed or by rating.
+
+A team's rating (ruling 1109, `apps/api/src/modules/teams/team-rating.ts`) is the average weighted
+HEMA rating of its rated Slot holders, read through the one roster reader (`teamRostersOf`) and
+`resolveWeightedRatings` by the Tournament's weapon. A Reserve, a seat with nobody named and a
+Slot holder with no rating do not count. A team with no rated Slot holder has no rating. No weapon
+rates nobody, so the order is seed order, as for Fighters. The draw keeps its own team read: a team
+the roster read does not return is unrated, never dropped. Both reads, and the Fighter path's
+Registration reads, are paged by id (`apps/api/src/modules/phases/entrant-reads.ts`); a refused
+page is a 400.
 
 **Seating by hand.** `POST pools/:poolId/members` takes exactly one of `{ registrationId }` (an
 individual Tournament's Pool) or `{ teamId }` (a team Tournament's Pool). The other kind is a 409
@@ -6076,7 +6089,7 @@ raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
 | Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                            | The draft holds                    |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`)                         | one `create_tournament`            |
-| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed` or `random`; a team Tournament's, required there)                   | one `generate_pools`               |
+| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed`, `rating` or `random`; a team Tournament's, required there)         | one `generate_pools`               |
 | `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128); a team Tournament takes `single_elim` only (`double_elim` is refused, as Apply refuses it) | one `generate_bracket`             |
 | `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                                             | one `schedule_match` per placement |
 
@@ -6147,7 +6160,7 @@ The calls made (the operator may overrule):
     replaces Pools or a bracket, and the fought-bout guard (ruling 284) stays the app's.
   - `draft_pools` and `draft_bracket`: what the Tournament's kind refuses, read as Apply reads it
     (`entrant_kind`, `storedKind`: a read with no kind throws). `draft_pools` asks `teamDrawOf`,
-    Generate Pools' judge: a team Tournament needs `teamSpread` (`seed` or `random`, which the
+    Generate Pools' judge: a team Tournament needs `teamSpread` (`seed`, `rating` or `random`, which the
     draft stores and Apply hands on); `schoolSeparation` or `skillBalance` on it the tool
     refuses, though Apply would drop them; an individual one takes no `teamSpread`. `draft_bracket` asks `assertTeamBracketType`: a team
     Tournament takes no `double_elim`. Each refuses in Apply's words, "MyClash cannot draft these

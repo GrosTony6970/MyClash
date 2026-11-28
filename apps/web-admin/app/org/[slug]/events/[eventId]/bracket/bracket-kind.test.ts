@@ -12,12 +12,13 @@ describe('what the bracket dialogs send for the kind', () => {
   it('sends a hidden pick as the first offered value', () => {
     // A double elimination read from another Tournament's bracket stays in the page's state.
     expect(offeredValue('double_elim', offeredPhaseTypes('team'))).toBe('single_elim');
-    expect(offeredValue('by-rating', offeredStrategies('team'))).toBe('snake');
   });
 
   it('keeps an offered pick', () => {
     expect(offeredValue('double_elim', offeredPhaseTypes('individual'))).toBe('double_elim');
     expect(offeredValue('random', offeredStrategies('team'))).toBe('random');
+    // A team is rated by its named seat-holders (ruling 1109).
+    expect(offeredValue('by-rating', offeredStrategies('team'))).toBe('by-rating');
   });
 });
 

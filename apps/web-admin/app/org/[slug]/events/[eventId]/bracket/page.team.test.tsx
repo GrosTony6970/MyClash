@@ -7,15 +7,14 @@ import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import BracketPage from './page';
-import { BRACKET, PLAYED, RATING_REFUSED, RATING_SENTENCE } from './page.team.fixtures';
+import { BRACKET, PLAYED } from './page.team.fixtures';
 
 /**
  * The bracket page of a team Tournament (slice 1c-1). A team side is no Registration: the forfeit
  * names the team (`forfeitingTeamId`), the slot override picks among the Tournament's teams and
  * sends `teamAId` (call 4), and the dialogs do not offer what a team Tournament refuses — double
- * elimination, a seed by rating (call 3). With no Pools the page speaks of the teams' seed order
- * (ruling 982). And a seed by rating that the API refuses is said in the reader's language, not as
- * "Round 1 has started" or as "a bracket exists".
+ * elimination (call 3). A seed by rating is offered: a team is rated by its named seat-holders
+ * (ruling 1109). With no Pools the page speaks of the teams' seed order (ruling 982).
  */
 
 const captured = vi.hoisted(() => ({
@@ -63,22 +62,20 @@ interface Sent {
 let sent: Sent[];
 
 interface Serve {
-  /** The kind the Event's Tournament list says; null leaves the field out. */
-  kind?: 'team' | 'individual' | null;
   bracket?: unknown;
-  /** The answer to a write; ok by default. */
+  /** A write's own answer, by path; null lets the write succeed. */
   write?: (path: string) => unknown;
 }
 
-function serve({ kind = 'team', bracket = BRACKET, write }: Serve = {}) {
+function serve({ bracket = BRACKET, write = () => null }: Serve = {}) {
   sent = [];
   vi.mocked(apiRequest).mockImplementation(
     async (_base: string, path: string, init?: { method?: string; body?: unknown }) => {
       const method = init?.method ?? 'GET';
       if (method !== 'GET') {
         sent.push({ method, path, body: init?.body });
-        const refused = write?.(path);
-        if (refused) return refused as never;
+        const answer = write(path);
+        if (answer) return answer as never;
         if (path.endsWith('/populate-bracket')) {
           return { ok: true, data: { source: 'registration-seed', warnings: [] } } as never;
         }
@@ -87,7 +84,7 @@ function serve({ kind = 'team', bracket = BRACKET, write }: Serve = {}) {
       }
       const answers: Record<string, unknown> = {
         '/api/v1/events/ev1/tournaments': [
-          { id: 't1', name: 'Team Longsword', ...(kind ? { entrant_kind: kind } : {}) },
+          { id: 't1', name: 'Team Longsword', entrant_kind: 'team' },
         ],
         '/api/v1/tournaments/t1': { weapon: 'longsword' },
         '/api/v1/tournaments/t1/bracket': bracket,
@@ -217,14 +214,14 @@ describe('Bracket page of a team Tournament', () => {
     ]);
   });
 
-  it('offers no double elimination and no seed by rating when generating', async () => {
+  it('offers no double elimination, and a seed by rating, when generating', async () => {
     await openPage({ bracket: null });
 
     const options = selects().flat();
     expect(options).toContain('single_elim');
     expect(options).not.toContain('double_elim');
     expect(options).toContain('snake');
-    expect(options).not.toContain('by-rating');
+    expect(options).toContain('by-rating');
     expect(options).not.toContain('by-swiss-rank');
 
     await tap('Generate bracket');
@@ -236,12 +233,44 @@ describe('Bracket page of a team Tournament', () => {
     ]);
   });
 
-  it('offers no seed by rating when reseeding', async () => {
+  it('offers a seed by rating when reseeding, and sends it', async () => {
     await openPage();
     await tap('Re-seed Round 1');
 
     const reseed = selects().find((values) => values.includes('random'));
-    expect(reseed).toEqual(['snake', 'random', 'by-pool-rank']);
+    expect(reseed).toEqual(['snake', 'by-rating', 'random', 'by-pool-rank']);
+    const select = [...document.body.querySelectorAll('select')].find((candidate) =>
+      [...candidate.options].some((option) => option.value === 'random'),
+    )!;
+    await act(async () => {
+      select.value = 'by-rating';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await tap('Apply');
+
+    expect(sent).toEqual([
+      { method: 'POST', path: '/api/v1/phases/ph1/reseed', body: { strategy: 'by-rating' } },
+    ]);
+  });
+
+  it('names a refusal of the kind on a reseed, not "Round 1 has started"', async () => {
+    // The page offers no strategy a team refuses on a reseed today; the API still may refuse one.
+    const NOT_SUPPORTED = {
+      ok: false,
+      kind: 'http',
+      status: 409,
+      detail: 'A team Tournament takes no double elimination and no Swiss phase yet.',
+      code: 'CONFLICT',
+      details: { reason: 'team_tournament_not_supported' },
+      validationErrors: null,
+    };
+    await openPage({ write: (path) => (path.endsWith('/reseed') ? NOT_SUPPORTED : null) });
+    await tap('Re-seed Round 1');
+    await tap('Apply');
+
+    expect(sent.map((s) => s.path)).toEqual(['/api/v1/phases/ph1/reseed']);
+    expect(page()).toContain('Double elimination and Swiss do not take teams yet.');
+    expect(page()).not.toContain('Some Round 1 matches have already started');
   });
 
   it('speaks of the teams’ seed order when there are no Pools', async () => {
@@ -316,77 +345,5 @@ describe('Bracket page of a team Tournament', () => {
       bronze: { fighterName: 'Delta', colour: 'blue' },
       fourth: { fighterName: 'Charlie', colour: 'red' },
     });
-  });
-});
-
-/**
- * The page can offer "By HEMA rating" on a team Tournament, and the API refuses it with
- * `rating_needs_named_members`. On a generation the page is stale: it was opened while the
- * Tournament was individual, and the organiser switched it to team in another tab since (it had
- * no Pools and no bracket yet, so ruling 1101 let the switch through). On a reseed the bracket
- * exists, so the kind is locked (ruling 1101): the page reads it as individual only when the list
- * leaves the field out.
- */
-describe('Bracket page: a team bracket seeded by rating', () => {
-  const refuseRating = (path: string) =>
-    path.endsWith('/reseed') || path.includes('/generate-bracket') ? RATING_REFUSED : null;
-
-  /** Picks "By HEMA rating" in the generation form, which the stale page still offers. */
-  async function pickRating() {
-    const seeding = [...document.body.querySelectorAll('select')].find((select) =>
-      [...select.options].some((option) => option.value === 'by-rating'),
-    );
-    expect(seeding, 'the page offers no seed by rating').toBeDefined();
-    await act(async () => {
-      seeding!.value = 'by-rating';
-      seeding!.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  }
-
-  it('names the refusal on a reseed, not "Round 1 has started"', async () => {
-    await openPage({ kind: null, write: refuseRating });
-    await tap('Re-seed Round 1');
-    const reseed = [...document.body.querySelectorAll('select')].find((select) =>
-      [...select.options].some((option) => option.value === 'random'),
-    )!;
-    await act(async () => {
-      reseed.value = 'by-rating';
-      reseed.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await tap('Apply');
-
-    expect(sent).toEqual([
-      { method: 'POST', path: '/api/v1/phases/ph1/reseed', body: { strategy: 'by-rating' } },
-    ]);
-    expect(page()).toContain(RATING_SENTENCE);
-    expect(page()).not.toContain('Some Round 1 matches have already started');
-  });
-
-  it('names the refusal on a generation from a stale page, and asks no overwrite', async () => {
-    await openPage({ kind: 'individual', bracket: null, write: refuseRating });
-    await pickRating();
-
-    await tap('Generate bracket');
-
-    expect(sent).toEqual([
-      expect.objectContaining({
-        path: '/api/v1/tournaments/t1/generate-bracket',
-        body: expect.objectContaining({ seedingStrategy: 'by-rating' }),
-      }),
-    ]);
-    expect(page()).toContain(RATING_SENTENCE);
-    expect(page()).not.toContain('Regenerate bracket?');
-  });
-
-  it('names the refusal in French', async () => {
-    await openPage({ kind: 'individual', bracket: null, write: refuseRating }, 'fr');
-    await pickRating();
-
-    await tap('Générer le tableau');
-
-    expect(page()).toContain(
-      'Une équipe est classée par ses membres nommés : un tableau par équipes ne peut pas encore être tiré au classement.',
-    );
-    expect(page()).not.toContain(RATING_SENTENCE);
   });
 });

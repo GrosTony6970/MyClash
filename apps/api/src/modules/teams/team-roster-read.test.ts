@@ -20,12 +20,18 @@ const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
-  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
-const person = (given: string, family: string, globalPersonId: string | null) => ({
+const person = (
+  given: string,
+  family: string,
+  globalPersonId: string | null,
+  rating: { hema_ratings_id?: string | null; global_persons?: { hema_ratings_id: string } } = {},
+) => ({
   given_name: given,
   family_name: family,
   global_person_id: globalPersonId,
+  ...rating,
 });
 const slot = (
   personId: string,
@@ -46,10 +52,26 @@ const team = (id: string, name: string, slots: unknown[] = []) => ({
   team_slots: slots,
 });
 
+// Anna's HEMA Ratings id is her row's; Chloé's row has none, so it is her profile's.
 const lyon = team(LYON, 'Lyon Blades', [
-  slot('p-anna', 2, person('Anna', 'Martin', 'g-anna')),
+  slot(
+    'p-anna',
+    2,
+    person('Anna', 'Martin', 'g-anna', {
+      hema_ratings_id: ' 101 ',
+      global_persons: { hema_ratings_id: '999' },
+    }),
+  ),
   slot('p-dan', 3, person('Dan', 'Roux', 'g-dan'), { retired_at: '2026-11-01T10:00:00Z' }),
-  slot('p-chloe', null, person('Chloé', 'Durand', 'g-chloe'), { is_captain: true }),
+  slot(
+    'p-chloe',
+    null,
+    person('Chloé', 'Durand', 'g-chloe', {
+      hema_ratings_id: null,
+      global_persons: { hema_ratings_id: '303' },
+    }),
+    { is_captain: true },
+  ),
   slot('p-ben', 1, person('Ben', 'Petit', null)),
 ]);
 
@@ -63,13 +85,21 @@ describe('teamRostersOf', () => {
       ['Paris Sabres', []],
     ]);
     expect(rosters[0]!.members).toEqual([
-      { personId: 'p-ben', position: 1, captain: false, name: 'Ben Petit', globalPersonId: null },
+      {
+        personId: 'p-ben',
+        position: 1,
+        captain: false,
+        name: 'Ben Petit',
+        globalPersonId: null,
+        hemaRatingsId: null,
+      },
       {
         personId: 'p-anna',
         position: 2,
         captain: false,
         name: 'Anna Martin',
         globalPersonId: 'g-anna',
+        hemaRatingsId: '101',
       },
       {
         personId: 'p-chloe',
@@ -77,6 +107,7 @@ describe('teamRostersOf', () => {
         captain: true,
         name: 'Chloé Durand',
         globalPersonId: 'g-chloe',
+        hemaRatingsId: '303',
       },
     ]);
     // Paged by id: the first page, then the empty one after the last id.
@@ -131,6 +162,7 @@ describe('uncheckedTeam', () => {
     captain: false,
     name: 'X',
     globalPersonId,
+    hemaRatingsId: null,
   });
   const full = [member(1, 'g1'), member(2, 'g2'), member(3, 'g3')];
 
@@ -174,6 +206,7 @@ describe('uncheckedTeamIdsOf', () => {
     captain: false,
     name: 'Anna',
     globalPersonId: 'g-anna',
+    hemaRatingsId: null,
   };
 
   // Paris was deleted after the board read its bouts: the roster read does not return it.

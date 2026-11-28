@@ -788,8 +788,6 @@ export const organizer = {
       maxTeams: 'Max teams',
       badge: 'Team',
       teamNotSupported: 'Double elimination and Swiss do not take teams yet.',
-      ratingNeedsNamedMembers:
-        'A team is rated by its named members, so a team bracket cannot be seeded by rating yet.',
       mismatch:
         'This tournament takes the other kind of entrant: a team tournament takes teams, an individual one takes fighters.',
       fieldRefused:

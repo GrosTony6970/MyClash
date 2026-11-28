@@ -68,18 +68,6 @@ export function teamTournamentNotSupported(message?: string): ConflictException 
 }
 
 /**
- * The 409 for a team bracket seeded by rating: a team's rating is its named members' (ruling 971),
- * and the teams have no names until slice 1c-2.
- */
-export function ratingNeedsNamedMembers(): ConflictException {
-  return new ConflictException({
-    reason: 'rating_needs_named_members',
-    message:
-      'A team is rated by its named members, so a team bracket cannot be seeded by rating yet.',
-  });
-}
-
-/**
  * The 409 of a trigger's refusal, found by its reason, never by its place in the list: a refusal
  * added before it must not change what a door says. The reason's type holds only the list's own.
  */

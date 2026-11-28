@@ -4,9 +4,10 @@ import type { SeatKind } from '../pools/pool-seats';
 
 /**
  * What the bracket page offers and says for the Tournament's kind of entrant (ADR-022). A team
- * Tournament runs single elimination only (call 2 of slice 1c-1); a team has no rating until its
- * members are named (ruling 971), and no Swiss phase to seed from. Its seeds set the order only
- * (ruling 982). Pure, so the page stays a shell.
+ * Tournament runs single elimination only (call 2 of slice 1c-1), and has no Swiss phase to seed
+ * from. A team is seeded by rating like a Fighter: its rating is the average of its rated named
+ * seat-holders (ruling 1109). Its seeds set the order only (ruling 982). Pure, so the page stays a
+ * shell.
  */
 
 export type SeedingStrategy = 'snake' | 'by-rating' | 'random' | 'by-pool-rank';
@@ -14,7 +15,7 @@ export type BracketPhaseType = 'single_elim' | 'double_elim';
 
 const STRATEGIES: Record<SeatKind, readonly SeedingStrategy[]> = {
   individual: ['snake', 'by-rating', 'random', 'by-pool-rank'],
-  team: ['snake', 'random', 'by-pool-rank'],
+  team: ['snake', 'by-rating', 'random', 'by-pool-rank'],
 };
 
 const PHASE_TYPES: Record<SeatKind, readonly BracketPhaseType[]> = {

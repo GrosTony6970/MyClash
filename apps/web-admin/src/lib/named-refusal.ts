@@ -32,15 +32,13 @@ export function refusalKey(r: ApiFailure, keys: RefusalKeys): string | undefined
  * `events/tournament-kind.ts`, `phases/team-pool-draw.ts`): double elimination or a Swiss phase asked
  * of a team Tournament, an entrant of the other kind seated in a Pool, a field the kind refuses. A
  * League takes individual Tournaments only (rulings 729, 981): a League link to a team Tournament,
- * and a switch to team under a live League link. A team bracket is not seeded by rating: a team's
- * rating is its named members' (ruling 971). A Tournament keeps its kind once it holds an entrant,
+ * and a switch to team under a live League link. A Tournament keeps its kind once it holds an entrant,
  * or once it has Pools or a bracket (ruling 1101). The one list: the creator's Step 1 and the
  * settings Basics tab name a refused change of kind through it.
  */
 const KIND_REFUSALS: RefusalKeys = {
   conflict: {
     team_tournament_not_supported: 'organizer.tournaments.kind.teamNotSupported',
-    rating_needs_named_members: 'organizer.tournaments.kind.ratingNeedsNamedMembers',
     entrant_kind_mismatch: 'organizer.tournaments.kind.mismatch',
     team_tournament_league: 'organizer.tournaments.kind.leagueIndividualOnly',
     league_link_blocks_team: 'organizer.tournaments.kind.leagueBlocksTeam',

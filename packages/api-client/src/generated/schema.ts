@@ -11954,7 +11954,7 @@ export interface components {
       enforceSkillBalance?: boolean;
       seed?: number;
       /** @enum {string} */
-      teamSpread?: 'seed' | 'random';
+      teamSpread?: 'seed' | 'rating' | 'random';
       /** Format: uuid */
       liceId?: string;
       discardScoredResults?: number;

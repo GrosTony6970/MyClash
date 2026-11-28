@@ -292,7 +292,7 @@ describe('the referee board — the members of a team (rule 8 by member, ruling 
     );
     // One read of the board's teams, paged by id: the first page, then the empty one after it.
     const ROSTER =
-      'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+      'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
     expect(selectsFor(supabase.from, 'teams')).toEqual([ROSTER, ROSTER]);
     expect(filtersFor(supabase.from, 'teams', 'in')).toEqual([
       ['id', ['team-lyon', 'team-paris']],

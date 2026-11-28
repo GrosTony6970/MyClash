@@ -32,7 +32,7 @@ const ZOE = '99999999-9999-4999-8999-999999999999';
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
 const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
-  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const lyon = {
   id: LYON,

@@ -49,7 +49,7 @@ describe('draft_pools on a team Tournament', () => {
     const { h, result } = pools();
     expect(await result).toEqual({
       refusal:
-        'MyClash cannot draft these Pools: A team Tournament spreads its teams by seed or by random draw.',
+        'MyClash cannot draft these Pools: A team Tournament spreads its teams by seed, by rating or by random draw.',
     });
     expect(createDraftFromAction).not.toHaveBeenCalled();
     // After the slug and the Tournament gate, the kind is read by the Tournament's id.
@@ -66,19 +66,23 @@ describe('draft_pools on a team Tournament', () => {
     async (over) => {
       const { result } = pools({ teamSpread: 'seed', ...over });
       expect(await result).toEqual({
-        refusal: 'MyClash cannot draft these Pools: A team has no club and no rating to spread by.',
+        refusal:
+          'MyClash cannot draft these Pools: A team Tournament takes no club or skill switch: to spread by rating, use the rating spread.',
       });
       expect(createDraftFromAction).not.toHaveBeenCalled();
     },
   );
 
-  it('saves Pools with a team spread, which Apply hands to Generate Pools', async () => {
-    const { result } = pools({ teamSpread: 'random' });
-    await result;
-    expect(savedActions()).toEqual([
-      { kind: 'generate_pools', tournamentId: TOURNAMENT, poolCount: 4, teamSpread: 'random' },
-    ]);
-  });
+  it.each(['random', 'rating'] as const)(
+    'saves Pools with the %s spread, which Apply hands to Generate Pools',
+    async (teamSpread) => {
+      const { result } = pools({ teamSpread });
+      await result;
+      expect(savedActions()).toEqual([
+        { kind: 'generate_pools', tournamentId: TOURNAMENT, poolCount: 4, teamSpread },
+      ]);
+    },
+  );
 
   it('throws when the kind was not read: never a draft for an individual Tournament', async () => {
     world.entrantKind = null;
