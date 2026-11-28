@@ -34,6 +34,8 @@ const REPORT = {
   bracketSlots: [],
   matchesAsFighter: [bout],
   matchesAsReferee: [{ ...bout, matchId: 'b-2', status: 'scheduled', roundToken: 'QF' }],
+  refereeAssignments: [],
+  teamSeats: [],
   blockingMatches: [{ ...bout, reason: 'fighter' }],
   hasBlockingMatch: true,
 };

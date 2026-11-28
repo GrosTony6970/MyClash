@@ -23791,7 +23791,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Has blocking matches; force-purge refused */
+      /** @description Has blocking matches, force-purge refused; or holds a team seat, plain delete refused (person_in_team) */
       409: {
         headers: {
           [name: string]: unknown;

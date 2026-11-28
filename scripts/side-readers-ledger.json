@@ -368,9 +368,9 @@
       "why": "Swiss is a non-goal: team Tournaments run Pools and single elimination only"
     },
     "apps/api/src/modules/registrations/assignments.service.ts": {
-      "verdict": "not-yet",
+      "verdict": "side-key",
       "hits": 23,
-      "why": "1c: (1c-2) deleting a Person checks bouts and slots by Registration (`:222`-`:261`)"
+      "why": "deleting a Person reads a Fighter's bouts and bracket slots by Registration, and their team seats and running team bouts through `teams/person-team-seats.ts`, which keys a team bout's sides with `sideKey`; team bouts never enter `matchesAsFighter`, the bouts a force delete deletes (ruling 1107)"
     },
     "apps/api/src/modules/schedule/live-state.service.ts": {
       "verdict": "side-key",

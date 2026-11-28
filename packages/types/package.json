@@ -26,6 +26,10 @@
       "types": "./dist/match-winner.d.ts",
       "default": "./dist/match-winner.js"
     },
+    "./person-assignments": {
+      "types": "./dist/person-assignments.d.ts",
+      "default": "./dist/person-assignments.js"
+    },
     "./pool-standings": {
       "types": "./dist/pool-standings.d.ts",
       "default": "./dist/pool-standings.js"

@@ -13,7 +13,7 @@ import {
   type ReplaceTeamMembersDto,
   type UpdateTeamDto,
 } from './dto/teams.dto';
-import { teamBoutRunning } from './team-bout-running';
+import { runningTeamBouts } from './team-bout-running';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
 import { pickTeamSlug } from './team-slug';
 import {
@@ -179,7 +179,7 @@ export class TeamsService {
     const team = await this.teamOf(tournamentId, teamId);
     if (dto.size !== team.size && (await this.hasStartedBout(teamId))) throw teamSizeLocked();
     const db = this.supabase.service;
-    if (await teamBoutRunning(db, [teamId])) throw teamBoutRunningRefusal();
+    if ((await runningTeamBouts(db, [teamId])).length > 0) throw teamBoutRunningRefusal();
 
     const members = memberRows(dto);
     const { error } = await db.rpc('replace_team_members', {

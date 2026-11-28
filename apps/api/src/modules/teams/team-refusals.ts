@@ -107,6 +107,15 @@ const PERSON_KEY = 'team_slots_person_id_fkey';
 const CHECK_VIOLATION = '23514';
 const TEAM_NOT_FOUND = 'team_not_found:';
 
+/**
+ * A row of `team_slots` and its Person disagree at commit (23503 on the deferred key): a Person
+ * deleted under a members write, or a members write naming a Person under their delete. PostgREST
+ * names the key only in the text.
+ */
+export function isTeamPersonKeyViolation(error: NonNullable<DbError>): boolean {
+  return error.code === FOREIGN_KEY_VIOLATION && Boolean(error.message?.includes(PERSON_KEY));
+}
+
 /** The names a refusal carries, for a client to word in its language. */
 type Params = Record<string, string | number>;
 
@@ -145,7 +154,7 @@ export async function teamMembersRefusal(
   if (error.code === CHECK_VIOLATION && error.message?.startsWith(TEAM_NOT_FOUND)) {
     return new NotFoundException(`Team ${save.teamId} not found`);
   }
-  if (error.code === FOREIGN_KEY_VIOLATION && error.message?.includes(PERSON_KEY)) {
+  if (isTeamPersonKeyViolation(error)) {
     return memberRefusal('team_member_gone', {});
   }
   if (error.code === UNIQUE_VIOLATION && error.message?.includes(ONE_TEAM_PER_PERSON)) {

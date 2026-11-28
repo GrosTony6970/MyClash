@@ -194,7 +194,9 @@ describe('replaceMembers', () => {
         message: 'A bout of this team is running, so its members cannot change now.',
       });
       expect(db.rpc).not.toHaveBeenCalled();
-      expect(selectsFor(db.from, 'matches')).toEqual(['id']);
+      expect(selectsFor(db.from, 'matches')).toEqual([
+        'id, match_number_label, status, red_team_id, blue_team_id',
+      ]);
       expect(filtersFor(db.from, 'matches', 'or')).toEqual([
         [`red_team_id.in.(${LYON}),blue_team_id.in.(${LYON})`],
       ]);

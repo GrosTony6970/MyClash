@@ -37,6 +37,7 @@ function makeService(boutsThatGo: string[], matches: TableSeed = BOUTS) {
     },
     matches,
     persons: { data: null, error: null },
+    team_slots: { rows: [] },
   });
   /** The writes of bouts that had landed when the seam was asked. */
   const boutWritesWhenAsked: string[][] = [];
