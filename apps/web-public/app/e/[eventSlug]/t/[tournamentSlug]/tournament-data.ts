@@ -141,8 +141,6 @@ function winnerSide(s: BracketSlot | null): 'red' | 'blue' | null {
     winnerSideId: s.winnerSideId,
     redSideId: s.redSideId,
     blueSideId: s.blueSideId,
-    redScore: s.redScore,
-    blueScore: s.blueScore,
   });
 }
 

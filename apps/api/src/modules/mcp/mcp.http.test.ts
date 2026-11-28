@@ -1,137 +1,25 @@
 /**
- * The MCP door through the real HTTP stack (`configureHttpApp`: the global filter, the prefix)
- * with the real AuthGuard in front of it, as in production, and real signed logins. What it
- * proves: Claude's three first calls answer, the 401 challenge survives the exception filter, a
- * GET is a 405, and the real read-only interceptor lets the door's reads answer (ruling 985).
+ * The MCP door through the real HTTP stack (`mcp.http.test-helper.ts`): the global filter, the
+ * prefix, the real AuthGuard and real signed logins. What it proves: Claude's three first calls
+ * answer, the 401 challenge survives the exception filter, a GET is a 405, and the real read-only
+ * interceptor lets the door's reads answer (ruling 985). The tools that write, and their own
+ * maintenance refusal, are `mcp.http.writes.test.ts`'s.
  */
-import 'reflect-metadata';
 import { NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
-import * as jwt from 'jsonwebtoken';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthGuard } from '../../common/auth/auth.guard';
-import { API_GLOBAL_PREFIX } from '../../common/global-prefix';
-import { configureHttpApp } from '../../common/http-bootstrap';
-import { ReadOnlyInterceptor } from '../../common/interceptors/read-only.interceptor';
-import { AdminFeatureFlagsService } from '../admin/admin-feature-flags.service';
-import { GuestJwtService } from '../auth/guest-jwt.service';
-import { EventsService } from '../events/events.service';
-import { FightersService } from '../fighters/fighters.service';
-import { MeEventsService } from '../me/me-events.service';
-import { PublicScheduleService } from '../persons/public-schedule.service';
-import { OrganizationsService } from '../organizations/organizations.service';
-import { PoolStandingsService } from '../pool-standings/pool-standings.service';
-import { ScheduleGridService } from '../schedule/schedule-grid.service';
-import { StaffJwtService } from '../staff/staff-jwt.service';
-import { verifyAccessTokenLocally } from '../supabase/access-token';
-import { SupabaseService } from '../supabase/supabase.service';
-import { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { MCP_INTERNAL_ERROR, McpController } from './mcp.controller';
+import { describe, expect, it, vi } from 'vitest';
+import { MCP_INTERNAL_ERROR } from './mcp.controller';
+import {
+  connector,
+  door,
+  getMyDashboard,
+  getUpcoming,
+  listMyEvents,
+  rpc,
+  useMcpDoor,
+} from './mcp.http.test-helper';
 
-const SECRET = 'test-supabase-jwt-secret-at-least-32-characters-long';
-const env: Record<string, string> = {
-  AUTH_GUARD_MODE: 'enforce',
-  DOMAIN: 'myclash.fr',
-  SUPABASE_URL: 'https://app.myclash.fr',
-};
-const refuse = {
-  verify: () => {
-    throw new Error('no such cookie');
-  },
-};
-const listMyEvents = vi.fn();
-const getUpcoming = vi.fn();
-const getMyDashboard = vi.fn();
-/** The read-only (maintenance) switch the real interceptor reads. */
-let readOnly = false;
-const connector = jwt.sign({ sub: 'user-1', email: 'a@b.c', client_id: 'claude-client' }, SECRET, {
-  expiresIn: 3600,
-});
-
-let app: NestFastifyApplication;
-let url: string;
-
-beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({
-    controllers: [McpController],
-    providers: [
-      { provide: APP_GUARD, useClass: AuthGuard },
-      { provide: APP_INTERCEPTOR, useClass: ReadOnlyInterceptor },
-      {
-        provide: AdminFeatureFlagsService,
-        useValue: { isEnabled: async (flag: string) => flag === 'read_only_mode' && readOnly },
-      },
-      {
-        provide: ConfigService,
-        useValue: {
-          get: (key: string) => env[key],
-          getOrThrow: (key: string) => {
-            if (env[key] === undefined) throw new Error(`missing ${key}`);
-            return env[key];
-          },
-        },
-      },
-      {
-        provide: SupabaseService,
-        useValue: { verifyAccessTokenLocal: (t: string) => verifyAccessTokenLocally(t, SECRET) },
-      },
-      { provide: GuestJwtService, useValue: refuse },
-      { provide: StaffJwtService, useValue: refuse },
-      { provide: OrganizationsService, useValue: {} },
-      { provide: PublicScheduleService, useValue: {} },
-      { provide: EventsService, useValue: {} },
-      { provide: ScheduleGridService, useValue: {} },
-      { provide: PoolStandingsService, useValue: {} },
-      { provide: TournamentQueryToolsService, useValue: {} },
-      { provide: FightersService, useValue: { getMyDashboard } },
-      { provide: MeEventsService, useValue: { listMyEvents, getUpcoming } },
-    ],
-  }).compile();
-  app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
-    logger: false,
-  });
-  await configureHttpApp(app, { reportException: () => undefined, requestLog: false });
-  await app.listen(0, '127.0.0.1');
-  const { port } = app.getHttpServer().address() as { port: number };
-  url = `http://127.0.0.1:${port}/${API_GLOBAL_PREFIX}/mcp`;
-});
-
-afterAll(async () => {
-  await app.close();
-});
-
-beforeEach(() => {
-  readOnly = false;
-  getUpcoming.mockReset().mockResolvedValue([]);
-  getMyDashboard.mockReset();
-  listMyEvents.mockReset().mockResolvedValue([
-    {
-      event: { id: 'event-uuid', name: 'FAL 2026', slug: 'fal-2026', startDate: '2026-03-14' },
-      roles: {
-        isCompetitor: true,
-        isReferee: false,
-        isWorkshopParticipant: false,
-        isInstructor: false,
-      },
-    },
-  ]);
-});
-
-function rpc(method: string, params: object = {}, token: string | null = connector) {
-  return fetch(url, {
-    method: 'POST',
-    headers: {
-      accept: 'application/json, text/event-stream',
-      'content-type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-}
+useMcpDoor();
 
 describe('the MCP door, over HTTP', () => {
   it('answers initialize as myclash', async () => {
@@ -141,8 +29,11 @@ describe('the MCP door, over HTTP', () => {
       clientInfo: { name: 'test-client', version: '0' },
     });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { result: { serverInfo: { name: string } } };
+    const body = (await res.json()) as {
+      result: { serverInfo: { name: string; version: string } };
+    };
     expect(body.result.serverInfo.name).toBe('myclash');
+    expect(body.result.serverInfo.version).toBe('1.3.0');
   });
 
   it('lists every tool, sorted', async () => {
@@ -150,7 +41,12 @@ describe('the MCP door, over HTTP', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { result: { tools: { name: string }[] } };
     expect(body.result.tools.map((t) => t.name).sort()).toEqual([
+      'apply_referee_assignment',
       'compare_clubs',
+      'draft_bracket',
+      'draft_match_schedule',
+      'draft_pools',
+      'draft_tournament',
       'estimate_pool_completion',
       'event_info',
       'event_schedule',
@@ -169,6 +65,7 @@ describe('the MCP door, over HTTP', () => {
       'my_stats',
       'my_upcoming',
       'my_workshops',
+      'preview_referee_assignment',
       'rank_fighters',
       'tournament_standings',
       'whoami',
@@ -218,23 +115,12 @@ describe('the MCP door, over HTTP', () => {
   // Ruling 985: a referee asks "when is my next bout?" while MyClash is in maintenance. Every MCP
   // call is a POST, so the read-only switch refused the question with the writes.
   it('answers a read tool while MyClash is read-only', async () => {
-    readOnly = true;
+    door.readOnly = true;
     const res = await rpc('tools/call', { name: 'whoami', arguments: {} });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { result: { isError?: boolean } };
     expect(body.result.isError).toBeUndefined();
     expect(listMyEvents).toHaveBeenCalledWith({ userId: 'user-1', staff: null });
-  });
-
-  // The door passes read-only mode whole only because no tool writes. A write tool (slice 4)
-  // calls `assertNotReadOnly` itself, and is marked so here, before this list may change.
-  it('marks every tool read-only: the door passes maintenance on that alone', async () => {
-    const res = await rpc('tools/list');
-    const body = (await res.json()) as {
-      result: { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] };
-    };
-    const notReadOnly = body.result.tools.filter((t) => t.annotations?.readOnlyHint !== true);
-    expect(notReadOnly.map((t) => t.name)).toEqual([]);
   });
 
   it('answers a failed tool with a plain error, never its cause', async () => {
@@ -289,7 +175,7 @@ describe('the MCP door, over HTTP', () => {
   });
 
   it('answers a GET 405, naming POST', async () => {
-    const res = await fetch(url, {
+    const res = await fetch(door.url, {
       headers: { accept: 'text/event-stream', authorization: `Bearer ${connector}` },
     });
     expect(res.status).toBe(405);

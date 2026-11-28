@@ -9,7 +9,7 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
  * rating rule. The arguments reaching the Pool door are asserted themselves: the door is doubled.
  */
 
-const T = 't-1';
+const T = 'c0000000-0000-4000-8000-0000000000a1';
 
 const draft = (action: Record<string, unknown>) => ({
   id: 'draft-1',

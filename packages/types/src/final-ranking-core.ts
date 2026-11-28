@@ -55,7 +55,11 @@ export interface PoolEntry {
  * its own copy of each.
  */
 export type { FinalRankingResultKind, SecondChanceTarget } from '@myclash/rules/pad';
-import type { FinalRankingResultKind, SecondChanceTarget } from '@myclash/rules/pad';
+import {
+  winnerColorFrom,
+  type FinalRankingResultKind,
+  type SecondChanceTarget,
+} from '@myclash/rules/pad';
 
 /**
  * Bracket shape, needed to read a double-elim bracket's round numbering.
@@ -136,16 +140,14 @@ export function winnerLoser(slot: RankingSlot): { winner: Side; loser: Side } | 
   const red = rankedSide(slot.red);
   const blue = rankedSide(slot.blue);
   if (!red || !blue) return null;
-  // Recorded winner first: a keep-current forfeit stores the pre-forfeit score
-  // (possibly favouring the forfeiter, or 0-0) with the OPPONENT as winner.
-  if (slot.winnerSideId === red.entrantId) return { winner: red, loser: blue };
-  if (slot.winnerSideId === blue.entrantId) return { winner: blue, loser: red };
-  if (slot.redScore === null || slot.blueScore === null || slot.redScore === slot.blueScore) {
-    return null;
-  }
-  return slot.redScore > slot.blueScore
-    ? { winner: red, loser: blue }
-    : { winner: blue, loser: red };
+  // The recorded winner, never the scores (`winnerColorFrom`, the one owner): a keep-current
+  // forfeit stores the pre-forfeit score (possibly favouring the forfeiter, or 0-0) with the
+  // OPPONENT as winner. No winner, no winner and loser: the score fallback that stood here named
+  // the leader of a bout the doubles limit called a draw (spec 2026-11-27-bout-result-is-stored).
+  const side = winnerColorFrom(slot);
+  if (side === 'red') return { winner: red, loser: blue };
+  if (side === 'blue') return { winner: blue, loser: red };
+  return null;
 }
 
 /** Shared accumulator: assigns place numbers and dedupes by side key. */

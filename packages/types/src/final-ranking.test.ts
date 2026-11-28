@@ -151,6 +151,18 @@ describe('computeFinalRanking — a team bracket', () => {
     expect(ranking[4]).toMatchObject({ entrantId: 'nice', kind: 'team', colour: 'blue' });
     expect(ranking[4]?.resultKind).toBe('pool');
   });
+
+  it('crowns nobody from a Final with no recorded winner, whoever leads on points', () => {
+    // A finished bout's result is its stored winner only (spec
+    // 2026-11-27-bout-result-is-stored): the 5-2 board of a Final with no winner
+    // names no champion. The score fallback that stood in `winnerLoser` did.
+    const { slots, bronzeId } = buildSlots();
+    const noWinner = slots.map((s) =>
+      s.round === 3 && s.position === 1 ? { ...s, winnerSideId: null } : s,
+    );
+    const ranking = computeFinalRanking(noWinner, POOL, bronzeId);
+    expect(ranking.some((entry) => entry.resultKind === 'champion')).toBe(false);
+  });
 });
 
 // ── Double elimination ───────────────────────────────────────────────────────

@@ -357,8 +357,6 @@ export function PoolMatchesView({
                       winnerSideId: m.winnerSideId,
                       redSideId: m.redSideId,
                       blueSideId: m.blueSideId,
-                      redScore: m.redScore,
-                      blueScore: m.blueScore,
                     });
                     const redIsYou =
                       !!highlightRegistrationId && m.redRegistrationId === highlightRegistrationId;

@@ -66,24 +66,10 @@ describe('MatchesService.updateStatus: the winner by side (call 8)', () => {
       );
 
     expect(thrown?.getStatus()).toBe(400);
-    expect(thrown?.message).toMatch(/neither side/);
+    // Ruling 1010: the refusal's code, as for a Fighter of another bout.
+    expect(thrown?.getResponse()).toMatchObject({ code: 'winner_not_in_bout' });
     expect(db.writes).toEqual([]);
     expect(completion.onMatchCompleted).not.toHaveBeenCalled();
-  });
-
-  it('leaves the stored winner when no winner is sent', async () => {
-    const { db, service } = setup({ ...TEAM_BOUT, winner_team_id: 'team-red' });
-
-    await service.updateStatus(BOUT, { status: 'completed' });
-
-    const [write] = writesTo(db, 'matches');
-    expect(Object.keys(write?.row as Record<string, unknown>).sort()).toEqual([
-      'ended_at',
-      'status',
-      'updated_at',
-    ]);
-    // No side read: the write's own answer only.
-    expect(selectsFor(db.from, 'matches')).toEqual(['*']);
   });
 
   it('answers 404 when the bout is not found, and writes nothing', async () => {

@@ -1291,23 +1291,6 @@ export interface paths {
     patch: operations['OrgCustomRulesetsController_update'];
     trace?: never;
   };
-  '/api/v1/organizations/{orgId}/custom-rulesets/fork': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Fork a built-in coded scoring ruleset into an org-owned copy that reuses its engine (org-level "Customise this format"). */
-    post: operations['OrgCustomRulesetsController_fork'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/organizations/{orgId}/custom-rulesets/validate': {
     parameters: {
       query?: never;
@@ -7136,6 +7119,59 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/ai-assistant/drafts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List organizer AI setup drafts */
+    get: operations['OrganizerAIAssistantController_list'];
+    put?: never;
+    /** Create an organizer AI setup draft */
+    post: operations['OrganizerAIAssistantController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventId}/ai-assistant/drafts/{draftId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get one organizer AI setup draft */
+    get: operations['OrganizerAIAssistantController_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update or reject an organizer AI setup draft */
+    patch: operations['OrganizerAIAssistantController_update'];
+    trace?: never;
+  };
+  '/api/v1/events/{eventId}/ai-assistant/drafts/{draftId}/apply': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Apply a reviewed organizer AI setup draft */
+    post: operations['OrganizerAIAssistantController_apply'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/events/{eventId}/my-schedule': {
     parameters: {
       query?: never;
@@ -8544,59 +8580,6 @@ export interface paths {
     get: operations['SwissStandingsController_getRounds'];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/{eventId}/ai-assistant/drafts': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List organizer AI setup drafts */
-    get: operations['OrganizerAIAssistantController_list'];
-    put?: never;
-    /** Create an organizer AI setup draft */
-    post: operations['OrganizerAIAssistantController_create'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/{eventId}/ai-assistant/drafts/{draftId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get one organizer AI setup draft */
-    get: operations['OrganizerAIAssistantController_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /** Update or reject an organizer AI setup draft */
-    patch: operations['OrganizerAIAssistantController_update'];
-    trace?: never;
-  };
-  '/api/v1/events/{eventId}/ai-assistant/drafts/{draftId}/apply': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Apply a reviewed organizer AI setup draft */
-    post: operations['OrganizerAIAssistantController_apply'];
     delete?: never;
     options?: never;
     head?: never;
@@ -11506,6 +11489,7 @@ export interface components {
                       | 'doubleHits'
                       | 'hitsGiven'
                       | 'hitsReceived'
+                      | 'pointsReceived'
                       | 'pointsPerVictory'
                       | 'pointsPerTie'
                       | 'pointsPerLoss'
@@ -11583,6 +11567,7 @@ export interface components {
                       | 'doubleHits'
                       | 'hitsGiven'
                       | 'hitsReceived'
+                      | 'pointsReceived'
                       | 'pointsPerVictory'
                       | 'pointsPerTie'
                       | 'pointsPerLoss'
@@ -11618,26 +11603,6 @@ export interface components {
     };
     RejectSubmissionDto: {
       reason: string;
-    };
-    ForkCustomRulesetDto: {
-      baseCode: string;
-      baseVersion?: string;
-      name: string;
-      description?: string;
-      version?: string;
-      tfConfig?: {
-        [key: string]: unknown;
-      };
-      targets?: {
-        name: string;
-        value: number;
-      }[];
-      hasAfterblow?: boolean;
-      /** @enum {string} */
-      afterblowMode?: 'full' | 'deductive';
-      /** @enum {string} */
-      afterblowValuation?: 'fixed' | 'weighted';
-      afterblowFixedValue?: number;
     };
     RulesetImportDto: {
       /** @enum {string} */
@@ -11783,7 +11748,7 @@ export interface components {
       /** @enum {string} */
       status: 'completed';
       /** Format: uuid */
-      winnerSideId?: string;
+      winnerSideId: string;
     };
     ScheduleMatchDto: {
       /** Format: uuid */
@@ -12426,6 +12391,15 @@ export interface components {
                 }
             )[];
           };
+          /** @enum {string} */
+          scoringUnit?: 'points' | 'venues';
+          venuesPerRound?: {
+            pool?: number;
+            swiss?: number;
+            bracket?: number;
+            finals?: number;
+          };
+          stopWhenDecided?: boolean;
         };
       };
       lockConfig?: {
@@ -12563,6 +12537,15 @@ export interface components {
                 }
             )[];
           };
+          /** @enum {string} */
+          scoringUnit?: 'points' | 'venues';
+          venuesPerRound?: {
+            pool?: number;
+            swiss?: number;
+            bracket?: number;
+            finals?: number;
+          };
+          stopWhenDecided?: boolean;
         };
       };
       lockConfig?: {
@@ -12901,6 +12884,29 @@ export interface components {
     UpdateRegistrationStatusDto: {
       /** @enum {string} */
       status: 'registered' | 'checked_in' | 'done' | 'withdrawn' | 'disqualified';
+    };
+    CreateOrganizerAIDraftDto: {
+      /** @enum {string} */
+      draftType:
+        | 'tournament_config'
+        | 'pool_plan'
+        | 'bracket_plan'
+        | 'schedule_grid'
+        | 'referee_assignments';
+      prompt: string;
+      /** Format: uuid */
+      tournamentId?: string;
+    };
+    UpdateOrganizerAIDraftDto: {
+      summary?: string;
+      proposedActions?: {
+        [key: string]: unknown;
+      }[];
+      validationState?: {
+        [key: string]: unknown;
+      };
+      /** @enum {string} */
+      status?: 'ready' | 'rejected';
     };
     SchedulePlacementsDto: {
       placements: {
@@ -13351,29 +13357,6 @@ export interface components {
       /** Format: uuid */
       blueRegistrationId: string | null;
       confirm?: boolean;
-    };
-    CreateOrganizerAIDraftDto: {
-      /** @enum {string} */
-      draftType:
-        | 'tournament_config'
-        | 'pool_plan'
-        | 'bracket_plan'
-        | 'schedule_grid'
-        | 'referee_assignments';
-      prompt: string;
-      /** Format: uuid */
-      tournamentId?: string;
-    };
-    UpdateOrganizerAIDraftDto: {
-      summary?: string;
-      proposedActions?: {
-        [key: string]: unknown;
-      }[];
-      validationState?: {
-        [key: string]: unknown;
-      };
-      /** @enum {string} */
-      status?: 'ready' | 'rejected';
     };
     CreateConversationDto: {
       /** Format: uuid */
@@ -15824,29 +15807,6 @@ export interface operations {
     };
     responses: {
       200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrgCustomRulesetsController_fork: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        orgId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ForkCustomRulesetDto'];
-      };
-    };
-    responses: {
-      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -24288,6 +24248,112 @@ export interface operations {
       };
     };
   };
+  OrganizerAIAssistantController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OrganizerAIAssistantController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateOrganizerAIDraftDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OrganizerAIAssistantController_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+        draftId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OrganizerAIAssistantController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+        draftId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateOrganizerAIDraftDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OrganizerAIAssistantController_apply: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+        draftId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   MyScheduleController_getMySchedule: {
     parameters: {
       query?: never;
@@ -26394,112 +26460,6 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizerAIAssistantController_list: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizerAIAssistantController_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateOrganizerAIDraftDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizerAIAssistantController_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-        draftId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizerAIAssistantController_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-        draftId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateOrganizerAIDraftDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizerAIAssistantController_apply: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-        draftId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      201: {
         headers: {
           [name: string]: unknown;
         };

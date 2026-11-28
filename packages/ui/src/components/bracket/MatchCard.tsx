@@ -422,8 +422,6 @@ function winsThisRow(side: 'red' | 'blue', slot: BracketSlotData): boolean {
       winnerSideId: slot.winnerSideId,
       redSideId: slot.redSideId,
       blueSideId: slot.blueSideId,
-      redScore: slot.redScore,
-      blueScore: slot.blueScore,
     }) === side
   );
 }

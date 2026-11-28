@@ -36,10 +36,12 @@ const updateMatchStatusSchema = z
      */
     status: z.enum(['completed']),
     /**
-     * The winner's side key (`sideKey`): a Fighter's Registration id, or a team's id (call 8). A
-     * key that is neither side of the bout is refused 400. None sent: the stored winner stays.
+     * The winner's side key (`sideKey`): a Fighter's Registration id, or a team's id (call 8).
+     * Required (ruling 1010): a bout marked completed by hand names its winner, and the service
+     * checks it is one of the bout's two sides (400 `winner_not_in_bout`). A draw comes from the
+     * clock.
      */
-    winnerSideId: z.uuid().optional(),
+    winnerSideId: z.uuid(),
   })
   .strict();
 export class UpdateMatchStatusDto extends createZodDto(updateMatchStatusSchema) {}

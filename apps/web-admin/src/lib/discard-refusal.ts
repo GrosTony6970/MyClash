@@ -28,7 +28,9 @@ export function discardFailureMessage(
 /**
  * What the assistant says when a draft is not applied. A draft never deletes
  * fought bouts, whoever applies it (ruling 284): the API refuses it with the
- * count, and the assistant sends the reader to the page that shows it.
+ * count, and the assistant sends the reader to the page that shows it. A
+ * schedule draft whose bout overlaps another on its piste is refused with
+ * `schedule_collision`: the placement owner's own sentence names a bout by id.
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -38,6 +40,24 @@ export function applyFailureMessage(
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }
+  if (failureCode(failure) === 'schedule_collision') {
+    return t('organizer.aiAssistant.scheduleCollision');
+  }
+  return rejectFailureMessage(failure, t, fallback);
+}
+
+/**
+ * What the assistant says when a draft is not rejected, and the last word of an Apply too. A
+ * draft already applied, partly applied or rejected is closed (rulings 994, 997): another tab
+ * closed it, or a second Apply came after the first. The API refuses with the code
+ * `draft_closed`; its own sentence is English.
+ */
+export function rejectFailureMessage(
+  failure: ApiFailure,
+  t: (key: string) => string,
+  fallback: string,
+): string | null {
+  if (failureCode(failure) === 'draft_closed') return t('organizer.aiAssistant.draftClosed');
   return failureMessage(failure, t, fallback);
 }
 

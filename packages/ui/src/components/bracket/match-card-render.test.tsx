@@ -45,6 +45,7 @@ function slot(over: Partial<BracketSlotData> = {}): BracketSlotData {
     blueRegistrationId: 'reg-jean',
     redSideId: 'reg-marie',
     blueSideId: 'reg-jean',
+    // The card crowns the stored winner, never the higher score.
     winnerSideId: 'reg-marie',
     red: fighter('reg-marie', 'Marie Dubois'),
     blue: fighter('reg-jean', 'Jean Biras'),

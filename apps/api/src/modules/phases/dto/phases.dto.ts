@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { doubleElimPodiumFields, refineDoubleElimPodium } from './double-elim-podium';
 import { SEEDING_STRATEGIES } from './reseed-bracket.dto';
 
-const generatePoolsSchema = z
+export const generatePoolsSchema = z
   .object({
     /**
      * Explicit number of pools. Mutually exclusive with targetSize.
@@ -63,7 +63,7 @@ const addPoolMemberSchema = z
   });
 export class AddPoolMemberDto extends createZodDto(addPoolMemberSchema) {}
 
-const generateBracketSchema = z
+export const generateBracketSchema = z
   .object({
     /**
      * Bracket format. `single_elim` (default) generates a single-elimination

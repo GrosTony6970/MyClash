@@ -142,13 +142,12 @@ function ResultHeadline({
   | 'scoringConfig'
 >) {
   const { t } = useI18n();
+  // The stored winner, or the tablet's own while the result is not confirmed (`tabletWinner`).
   const winner = resultWinner({
     resultReason,
     winnerSideId,
     redSideId,
     blueSideId,
-    redScore,
-    blueScore,
   });
   const winnerName = winner === 'red' ? redName : winner === 'blue' ? blueName : null;
   const winnerColour = winner === 'red' ? redColour : winner === 'blue' ? blueColour : null;

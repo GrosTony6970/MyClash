@@ -357,7 +357,8 @@ describe('PeopleContextService.enrich', () => {
             blueRegistrationId: 'r-4',
             redSideId: 'r-3',
             blueSideId: 'r-4',
-            winnerSideId: null,
+            // The ranking reads the stored winner, never the score.
+            winnerSideId: 'r-3',
             red: { sideId: 'r-3', kind: 'individual', name: 'Cara Vega', clubAbbrev: null },
             blue: { sideId: 'r-4', kind: 'individual', name: 'Dan Roe', clubAbbrev: null },
             redFighterName: 'Cara Vega',

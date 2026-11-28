@@ -3,14 +3,22 @@ import { z } from 'zod';
 import type { EventAuthzDeps } from '../../common/auth/event-authz';
 import type { EventsService } from '../events/events.service';
 import type { FightersService } from '../fighters/fighters.service';
+import type { MatchPlacementService } from '../matches/match-placement.service';
+import type { MatchesService } from '../matches/matches.service';
 import type { MeEventsService } from '../me/me-events.service';
+import type { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer-ai-assistant.service';
 import type { PublicScheduleService } from '../persons/public-schedule.service';
 import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
+import type { AssignmentBoardService } from '../referees/assignment-board.service';
+import type { QualificationsService } from '../referees/qualifications.service';
 import type { ScheduleGridService } from '../schedule/schedule-grid.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
+import { applyRefereeAssignment } from './tools/apply-referee-assignment';
+import { registerDraftTools } from './tools/draft-tools';
 import { eventInfo } from './tools/event-info';
 import { eventSchedule } from './tools/event-schedule';
 import { answer, slug } from './tools/mcp-answer';
+import { previewRefereeAssignment } from './tools/preview-referee-assignment';
 import { registerOrganiserTools } from './tools/tournament-query';
 import { tournamentStandings } from './tools/tournament-standings';
 import { myEvents } from './tools/my-events';
@@ -38,10 +46,21 @@ export interface McpToolDeps extends EventAuthzDeps {
   scheduleGrid: ScheduleGridService;
   poolStandings: PoolStandingsService;
   queryTools: TournamentQueryToolsService;
+  matches: MatchesService;
+  refereeBoard: AssignmentBoardService;
+  qualifications: QualificationsService;
+  /** Seals a write preview's confirmation; null when the server has no secret (writes fail). */
+  confirmKey: Buffer | null;
+  /** The drafts Claude saves for the person to apply in MyClash (slice 4b). */
+  assistant: OrganizerAIAssistantService;
+  /** The one placement owner: a schedule draft's placements are checked by it, never written. */
+  placement: MatchPlacementService;
+  /** `DOMAIN`, for a draft's admin link; null when unset (a draft tool then fails). */
+  domain: string | null;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.1.0';
+const MCP_SERVER_VERSION = '1.3.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -63,7 +82,65 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerMyRecordTools(server, caller, deps);
   registerEventTools(server, caller, deps);
   registerOrganiserTools(server, caller, deps);
+  registerRefereeWriteTools(server, caller, deps);
+  registerDraftTools(server, caller, deps);
   return server;
+}
+
+/**
+ * A sealed confirmation's cap. The token is base64url of a 12-byte IV, a 16-byte tag and the
+ * payload's JSON: five UUIDs, a skill id, at most eleven reason codes and an epoch — under 1 KB
+ * of JSON, so about 1.4 KB of text. 4096 leaves room for a long custom skill id and still
+ * refuses a bulk paste before the tool runs.
+ */
+const confirmation = z.string().min(1).max(4096);
+
+/** Preview → yes → apply for one referee on one Match (slice 4a). */
+function registerRefereeWriteTools(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {
+  server.registerTool(
+    'preview_referee_assignment',
+    {
+      description:
+        'Preview putting a referee on one Match in a role, in place of whoever holds it, or ' +
+        'taking the holder off (`referee`: null). Names the Match by the Event slug (`event`), ' +
+        'the Tournament slug (`tournament`) and its round code (`match`, e.g. LSW-P2-M04, as ' +
+        'event_schedule shows it); the role by its name; the referee by full name. Changes ' +
+        'nothing: it answers the change, the crew before and after, every warning and a ' +
+        "`confirmation` for apply_referee_assignment. For the Event's organisers (editor or above).",
+      inputSchema: {
+        event: slug,
+        tournament: slug,
+        match: z.string().min(1).max(100),
+        role: z.string().min(1).max(200),
+        referee: z.string().min(1).max(200).nullable(),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) =>
+      answer('preview_referee_assignment', () => previewRefereeAssignment(input, caller, deps)),
+  );
+  server.registerTool(
+    'apply_referee_assignment',
+    {
+      description:
+        'Apply exactly the change preview_referee_assignment showed, and nothing else. Call it ' +
+        'only after the person saw that preview and said yes. Takes nothing but its ' +
+        '`confirmation` (good for ten minutes, for the same person and app). It checks ' +
+        'everything again, and refuses when the referees of the Match changed since the ' +
+        'preview: then preview again.',
+      inputSchema: { confirmation },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    (input) =>
+      answer('apply_referee_assignment', () =>
+        applyRefereeAssignment(input.confirmation, caller, deps),
+      ),
+  );
 }
 
 /**
@@ -102,7 +179,8 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
     {
       description:
         "The signed-in person's own bouts, referee duties and Workshops at one Event, named by " +
-        'its slug (`event`, from my_events). Times are UTC ISO; `event.timezone` is the ' +
+        'its slug (`event`, from my_events). Each Workshop says whether they teach or attend it ' +
+        '(`role`). Times are UTC ISO; `event.timezone` is the ' +
         "Event's own zone. Refuses an Event the person is not on the roster of.",
       inputSchema: { event: z.string().min(1).max(200) },
       annotations: { readOnlyHint: true, openWorldHint: false },

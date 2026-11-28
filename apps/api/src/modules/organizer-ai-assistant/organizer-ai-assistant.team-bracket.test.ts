@@ -18,7 +18,7 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
  * that answered for it would prove nothing about the guard.
  */
 
-const TEAM_T = 't-team';
+const TEAM_T = 'c0000000-0000-4000-8000-0000000000b1';
 const team = (id: string, seed: number, hour: string, tournamentId = TEAM_T) => ({
   id,
   seed,
@@ -111,9 +111,9 @@ describe('the assistant generates a team bracket', () => {
       response: { reason: 'team_tournament_not_supported' },
     });
     expect(writesTo(supabase, 'phases')).toEqual([]);
-    expect(writesTo(supabase, 'organizer_ai_assistant_drafts')[0]?.row).toMatchObject({
-      status: 'failed',
-    });
+    // The claim (`applied`, ruling 996), then the failure mark (ruling 997).
+    const drafts = writesTo(supabase, 'organizer_ai_assistant_drafts').map((w) => w.row);
+    expect(drafts).toMatchObject([{ status: 'applied' }, { status: 'failed' }]);
   });
 });
 

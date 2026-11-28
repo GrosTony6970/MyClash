@@ -114,17 +114,28 @@ slate, with its own switch, and it never blocks.
 
 - **The picker and the Assign button give the same answer**, because they make the same call.
 - **Every door that creates an assignment asks the checker.** That covers manual assign,
-  auto-assign, the per-Match crew, the per-Pool crew and AI assistant apply.
+  auto-assign, the per-Match crew, the per-Pool crew, AI assistant apply and the MCP connector's
+  apply (`apply_referee_assignment`, Claude; ARCHITECTURE §28.5c). The MCP door writes through the
+  per-Match crew's own write, so the checker judges it there too.
   - An Impossible assignment is refused.
   - A Discouraged assignment returns 409 with the reasons, unless the request confirms. This follows
     `apps/api/src/modules/swiss/swiss-override.service.ts`.
-  - The overridden reasons are stored on the assignment, in `conflicts_jsonb`. No audit row is
-    written. They are stored as a code and the data name it was against (a Pool name, a round
-    code, a Workshop title), never an id and never a sentence. A reason stored there shows
-    grey, "confirmed", and is no longer a warning; a new reason shows amber again (ruling 135).
-    The column is not public (migration 0205): "attends a Workshop" names a private enrolment.
+  - The overridden reasons are stored on the assignment, in `conflicts_jsonb`. They are stored
+    as a code and the data name it was against (a Pool name, a round code, a Workshop title),
+    never an id and never a sentence. A reason stored there shows grey, "confirmed", and is no
+    longer a warning; a new reason shows amber again (ruling 135). The column is not public
+    (migration 0205): "attends a Workshop" names a private enrolment.
+  - At the app's doors, no audit row records the overridden reasons. The MCP door writes one
+    audit row per write. Its payload carries the codes of the reasons the person confirmed
+    (`confirmedReasons`).
   - An Impossible refusal and a Discouraged one both answer 409, with `level` and the reasons
     in the body (ruling 22). A missing skill is not a scheduling rule and stays a 400.
+  - Every door judges, then writes, and holds no lock between the two. So two writes at once, at
+    two doors or twice at one door, can each pass the checker before the other lands: one
+    referee on two Matches that overlap. The MCP door runs its own applies one at a time per
+    Event, inside the API process (ARCHITECTURE §28.5c, "Two applies of one Event at once"). The
+    app's doors do not. Named, not fixed: the full fix is the judge inside the write's
+    transaction, under a Postgres advisory lock on the Event.
 - **Locked** = any confirmed Pool or bout assignment in the Event; every door that writes an assignment
   answers 409 while it is locked (ADR-019). The lock itself refuses while a duty is
   Impossible, unless the organiser sends anyway over exactly the duties it listed (ruling 138). Deleting a bout or a Pool is not a referee

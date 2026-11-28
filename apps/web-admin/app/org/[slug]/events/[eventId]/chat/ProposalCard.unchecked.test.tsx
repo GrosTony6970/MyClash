@@ -18,8 +18,9 @@ const refereeProposal = (uncheckedFighters?: true): ChatProposal => ({
   draftType: 'referee_assignments',
   status: 'ready',
   summary: 'Anna referees Pool A',
-  proposedActions: [{ kind: 'assign_referee', userId: 'p-1', role: 'referee', poolId: 'pool-1' }],
+  readable: [],
   validationState: { ok: true },
+  applyStarted: false,
   ...(uncheckedFighters ? { uncheckedFighters } : {}),
 });
 

@@ -33,8 +33,9 @@ describe('poolBoutWinner', () => {
     expect(poolBoutWinner(individual({ winner_registration_id: 'reg-ben' }))).toBe('blue');
   });
 
-  it('falls back to the scores for a team bout with no recorded winner (time limit)', () => {
-    expect(poolBoutWinner(team({}))).toBe('red');
+  // A finished bout's result is its stored winner only (spec 2026-11-27-bout-result-is-stored).
+  it('names no winner of a team bout with no recorded winner, whoever leads on points', () => {
+    expect(poolBoutWinner(team({}))).toBeNull();
   });
 
   it('names no winner before the bout is completed', () => {

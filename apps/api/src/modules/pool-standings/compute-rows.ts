@@ -114,8 +114,6 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
       winnerSideId,
       redSideId: sides.redSideId,
       blueSideId: sides.blueSideId,
-      redScore: rs,
-      blueScore: bs,
       endReason: m.end_reason,
     });
     red[COLUMN_FOR[outcome.red]] = (red[COLUMN_FOR[outcome.red]] ?? 0) + 1;

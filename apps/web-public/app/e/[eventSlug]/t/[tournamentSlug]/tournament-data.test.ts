@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { BracketSideWire } from '@myclash/types/bracket-side';
 import { derivePodium, type BracketSlot } from './tournament-data';
 
-/** A completed bout the red fighter won on points. Positions start at 1, as generated. */
+/**
+ * A completed bout the red fighter won on points, with the winner the server stores: the podium
+ * reads the stored winner, never the score. Positions start at 1, as generated.
+ */
 function bout(round: number, position: number, red: string, blue: string): BracketSlot {
   return {
     id: `r${round}-p${position}`,
@@ -14,10 +17,10 @@ function bout(round: number, position: number, red: string, blue: string): Brack
     blueClubAbbrev: null,
     redScore: 5,
     blueScore: 2,
-    winnerRegistrationId: null,
+    winnerRegistrationId: `reg-${red}`,
     redSideId: `reg-${red}`,
     blueSideId: `reg-${blue}`,
-    winnerSideId: null,
+    winnerSideId: `reg-${red}`,
     red: fighter(`reg-${red}`, red),
     blue: fighter(`reg-${blue}`, blue),
     status: 'completed',

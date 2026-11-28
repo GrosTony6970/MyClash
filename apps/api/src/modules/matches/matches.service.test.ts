@@ -719,7 +719,13 @@ describe('MatchesService', () => {
         exchanges: [NEW_EXCHANGE, { data: { id: 'ex-1' }, error: null }],
         matches: {
           rows: [
-            { id: 'match-1', ...BOTH_FIGHTERS, current_round: 1, awaiting_round_advance: false },
+            {
+              id: 'match-1',
+              ...BOTH_FIGHTERS,
+              current_round: 1,
+              awaiting_round_advance: false,
+              match_rules: { ruleset_config: {} },
+            },
           ],
         },
       });
@@ -745,7 +751,13 @@ describe('MatchesService', () => {
         exchanges: [NEW_EXCHANGE, { data: { id: 'ex-1' }, error: null }],
         matches: {
           rows: [
-            { id: 'match-1', ...BOTH_FIGHTERS, current_round: 1, awaiting_round_advance: false },
+            {
+              id: 'match-1',
+              ...BOTH_FIGHTERS,
+              current_round: 1,
+              awaiting_round_advance: false,
+              match_rules: { ruleset_config: {} },
+            },
           ],
         },
       });
@@ -772,7 +784,13 @@ describe('MatchesService', () => {
         exchanges: [NEW_EXCHANGE, { data: { id: 'ex-r3' }, error: null }],
         matches: {
           rows: [
-            { id: 'match-1', ...BOTH_FIGHTERS, current_round: 3, awaiting_round_advance: false },
+            {
+              id: 'match-1',
+              ...BOTH_FIGHTERS,
+              current_round: 3,
+              awaiting_round_advance: false,
+              match_rules: { ruleset_config: {} },
+            },
           ],
         },
       });
@@ -1014,7 +1032,10 @@ describe('MatchesService', () => {
       // can no longer be confused for one another.
       const { service: exchangeService } = makeService({
         exchanges: { data: null, error: null },
-        matches: { data: null, error: null },
+        matches: {
+          data: { id: 'match-1', ...BOTH_FIGHTERS, match_rules: { ruleset_config: {} } },
+          error: null,
+        },
       });
 
       const start = Date.now();

@@ -6,6 +6,7 @@ import {
   selectsFor,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer-ai-assistant.service';
 import { OrganizerChatService } from './organizer-chat.service';
 
 /**
@@ -54,6 +55,7 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
   const SOLO_POOL = '44444444-4444-4444-8444-444444444444';
   const referee = (id: string, poolId: string) => ({
     id,
+    event_id: EVENT,
     draft_type: 'referee_assignments',
     status: 'ready',
     summary: null,
@@ -126,15 +128,29 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
       },
       matches: { rows: [] },
       teams: { rows: [team(LYON, true), team(PARIS, false)] },
+      // What the draft's actions are named by (call U): nothing here names a referee.
+      event_referees: { rows: [] },
+      referee_skills: { rows: [] },
     });
     const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
+    const none = {} as never;
+    // The assistant owns a proposal's answer (call U), the rule-8 flag included.
+    const assistant = new OrganizerAIAssistantService(
+      supabase as never,
+      none,
+      organizations as never,
+      none,
+      none,
+      none,
+      none,
+    );
     const service = new OrganizerChatService(
       supabase as never,
-      {} as never,
+      none,
       organizations as never,
-      {} as never,
-      {} as never,
-      {} as never,
+      assistant,
+      none,
+      none,
     );
 
     const view = await service.getConversation(EVENT, 'chat-1', 'user-1');
@@ -143,10 +159,13 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
     expect(proposals[0]).toHaveProperty('uncheckedFighters', true);
     expect(proposals[1]).not.toHaveProperty('uncheckedFighters');
     expect(proposals[2]).not.toHaveProperty('uncheckedFighters');
-    expect(selectsFor(supabase.from, 'organizer_ai_assistant_drafts')).toEqual([
-      'id, draft_type, status, summary, proposed_actions_json, validation_state',
+    expect(selectsFor(supabase.from, 'organizer_ai_assistant_drafts')).toEqual(['*']);
+    expect(filtersFor(supabase.from, 'organizer_ai_assistant_drafts', 'eq')).toEqual([
+      ['event_id', EVENT],
     ]);
+    // The names of the actions' Pools (call U), then the rule-8 read of the team Pools.
     expect(selectsFor(supabase.from, 'pools')).toEqual([
+      'id, sort_order, phases(tournaments(name, event_id))',
       'id, pool_members(team_id), phases!inner(tournaments!inner(event_id, entrant_kind))',
     ]);
     expect(filtersFor(supabase.from, 'pools', 'eq')).toEqual([[EVENT_FILTER, EVENT]]);
@@ -183,5 +202,155 @@ describe('OrganizerChatService.createConversation', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ event_id: EVENT, tournament_id: OWN_TOURNAMENT });
     expect(created.tournamentId).toBe(OWN_TOURNAMENT);
+  });
+});
+
+/**
+ * Ruling 994. The chat dismisses a proposal through the assistant's own `updateDraft`, so a
+ * proposal already applied stays applied: the dismissal refuses and the chat says nothing.
+ */
+describe('OrganizerChatService.rejectProposal', () => {
+  it('refuses to dismiss an applied proposal, and writes nothing', async () => {
+    const supabase = mockSupabase({
+      events: { rows: [{ id: EVENT, organization_id: 'org-1', name: 'Spring Open' }] },
+      organizer_chat_conversations: { rows: [{ id: 'chat-1', event_id: EVENT }] },
+      organizer_ai_assistant_drafts: {
+        rows: [
+          {
+            id: 'draft-1',
+            event_id: EVENT,
+            conversation_id: 'chat-1',
+            draft_type: 'pool_plan',
+            status: 'applied',
+            events: { organization_id: 'org-1' },
+          },
+        ],
+      },
+    });
+    const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
+    const none = {} as never;
+    const assistant = new OrganizerAIAssistantService(
+      supabase as never,
+      none,
+      organizations as never,
+      none,
+      none,
+      none,
+      none,
+    );
+    const service = new OrganizerChatService(
+      supabase as never,
+      none,
+      organizations as never,
+      assistant,
+      none,
+      none,
+    );
+
+    await expect(
+      service.rejectProposal(EVENT, 'chat-1', 'draft-1', 'user-1'),
+    ).rejects.toMatchObject({
+      response: { code: 'draft_closed', message: 'This draft is already applied.' },
+    });
+    expect(supabase.writes).toEqual([]);
+  });
+});
+
+/**
+ * Call U and ruling 995: a chat proposal is the assistant's own answer for its draft, so the chat
+ * card reads the same names as the assistant page ("Longsword Open", never its id).
+ */
+describe('OrganizerChatService.getConversation', () => {
+  it("answers each proposal as the assistant answers its draft, by name, at the chat's Event", async () => {
+    const supabase = mockSupabase({
+      events: { rows: [{ id: EVENT, organization_id: 'org-1', name: 'Spring Open' }] },
+      organizer_chat_conversations: { rows: [{ id: 'chat-1', event_id: EVENT }] },
+      organizer_chat_messages: {
+        rows: [
+          {
+            id: 'msg-1',
+            conversation_id: 'chat-1',
+            role: 'assistant',
+            content: 'Four pools.',
+            proposed_draft_id: 'draft-1',
+          },
+        ],
+      },
+      organizer_ai_assistant_drafts: {
+        rows: [
+          {
+            id: 'draft-1',
+            event_id: EVENT,
+            draft_type: 'pool_plan',
+            status: 'ready',
+            proposed_actions_json: [
+              { kind: 'generate_pools', tournamentId: OWN_TOURNAMENT, poolCount: 4 },
+            ],
+          },
+        ],
+      },
+      tournaments: { rows: [{ id: OWN_TOURNAMENT, event_id: EVENT, name: 'Longsword Open' }] },
+    });
+    const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
+    const none = {} as never;
+    const assistant = new OrganizerAIAssistantService(
+      supabase as never,
+      none,
+      none,
+      none,
+      none,
+      none,
+      none,
+    );
+    const service = new OrganizerChatService(
+      supabase as never,
+      none,
+      organizations as never,
+      assistant,
+      none,
+      none,
+    );
+
+    const conversation = await service.getConversation(EVENT, 'chat-1', 'user-1');
+
+    expect(conversation.messages[0]?.proposal).toMatchObject({
+      id: 'draft-1',
+      status: 'ready',
+      readable: [{ kind: 'generate_pools', tournament: { name: 'Longsword Open' }, poolCount: 4 }],
+    });
+    const drafts = 'organizer_ai_assistant_drafts';
+    expect(selectsFor(supabase.from, drafts)).toEqual(['*']);
+    expect(filtersFor(supabase.from, drafts, 'eq')).toEqual([['event_id', EVENT]]);
+    expect(filtersFor(supabase.from, drafts, 'in')).toEqual([['id', ['draft-1']]]);
+  });
+});
+
+/** Call S: the chat's write tool call becomes a draft of that one action, `source = 'chat'`. */
+describe('OrganizerChatService proposes a write', () => {
+  it('hands the assistant the one action, named as the chat', async () => {
+    const assistant = { createDraftFromAction: vi.fn().mockResolvedValue({ id: 'draft-1' }) };
+    const none = {} as never;
+    const service = new OrganizerChatService(none, none, none, assistant as never, none, none);
+    const call = {
+      id: 'call-1',
+      name: 'generate_pools',
+      arguments: { tournamentId: OWN_TOURNAMENT, poolCount: 4 },
+    };
+
+    await service['proposeWrite'](EVENT, 'user-1', 'chat-1', call, 'Four pools.');
+
+    expect(assistant.createDraftFromAction.mock.calls).toEqual([
+      [
+        EVENT,
+        'user-1',
+        [{ kind: 'generate_pools', tournamentId: OWN_TOURNAMENT, poolCount: 4 }],
+        {
+          source: 'chat',
+          conversationId: 'chat-1',
+          summary: 'Four pools.',
+          tournamentId: OWN_TOURNAMENT,
+        },
+      ],
+    ]);
   });
 });

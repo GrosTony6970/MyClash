@@ -25,7 +25,5 @@ export function poolBoutWinner(m: PoolBoutResult): 'red' | 'blue' | null {
     winnerSideId: sideKey(m.winner_registration_id, m.winner_team_id),
     redSideId: sideKey(m.red_registration_id, m.red_team_id),
     blueSideId: sideKey(m.blue_registration_id, m.blue_team_id),
-    redScore: m.red_score,
-    blueScore: m.blue_score,
   });
 }

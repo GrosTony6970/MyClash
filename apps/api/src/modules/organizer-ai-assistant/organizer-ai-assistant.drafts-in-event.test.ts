@@ -11,6 +11,7 @@ import {
   mockSupabaseFrom,
   resetHarness,
   service,
+  TOURNAMENT_1,
 } from './organizer-ai-assistant.harness';
 
 /**
@@ -61,6 +62,19 @@ function expectOneTournamentRead(supabase: ReturnType<typeof seeded>, tournament
   expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([['id', [tournamentId]]]);
 }
 
+/** A stored draft: the membership check, then the answer's read of its name (call U). */
+function expectCheckThenNameRead(supabase: ReturnType<typeof seeded>, tournamentId: string) {
+  expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id', 'id, name']);
+  expect(filtersFor(supabase.from, 'tournaments', 'eq')).toEqual([
+    ['event_id', EVENT],
+    ['event_id', EVENT],
+  ]);
+  expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([
+    ['id', [tournamentId]],
+    ['id', [tournamentId]],
+  ]);
+}
+
 describe('createDraft', () => {
   beforeEach(resetHarness);
 
@@ -90,7 +104,13 @@ describe('createDraft', () => {
       tournamentId: OWN_TOURNAMENT,
     });
 
-    expectOneTournamentRead(supabase, OWN_TOURNAMENT);
+    // The form flow checks only the Tournament the organiser picked. The answer then reads the
+    // name of the one the model's action names (the harness's answer), at this Event.
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id', 'id, name']);
+    expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([
+      ['id', [OWN_TOURNAMENT]],
+      ['id', [TOURNAMENT_1]],
+    ]);
     expect(storedTournaments(supabase)).toEqual([OWN_TOURNAMENT]);
   });
 });
@@ -102,7 +122,9 @@ describe('createDraftFromAction', () => {
     const supabase = seeded();
 
     await expect(
-      service().createDraftFromAction(EVENT, 'user-1', poolsAction(FOREIGN_TOURNAMENT)),
+      service().createDraftFromAction(EVENT, 'user-1', [poolsAction(FOREIGN_TOURNAMENT)], {
+        source: 'chat',
+      }),
     ).rejects.toThrow('Every Tournament must belong to this event');
 
     expect(storedTournaments(supabase)).toEqual([]);
@@ -112,26 +134,50 @@ describe('createDraftFromAction', () => {
   it("stores a chat draft about the Event's own Tournament", async () => {
     const supabase = seeded();
 
-    await service().createDraftFromAction(EVENT, 'user-1', poolsAction(OWN_TOURNAMENT), {
+    await service().createDraftFromAction(EVENT, 'user-1', [poolsAction(OWN_TOURNAMENT)], {
+      source: 'chat',
       conversationId: 'chat-1',
       tournamentId: OWN_TOURNAMENT,
     });
 
-    expectOneTournamentRead(supabase, OWN_TOURNAMENT);
+    expectCheckThenNameRead(supabase, OWN_TOURNAMENT);
     expect(storedTournaments(supabase)).toEqual([OWN_TOURNAMENT]);
   });
 
-  it('checks the Tournament the draft stores, not the one its action names', async () => {
+  it('checks the Tournament the draft stores as well as the one its action names', async () => {
     const supabase = seeded();
 
     await expect(
-      service().createDraftFromAction(EVENT, 'user-1', poolsAction(OWN_TOURNAMENT), {
+      service().createDraftFromAction(EVENT, 'user-1', [poolsAction(OWN_TOURNAMENT)], {
+        source: 'chat',
         conversationId: 'chat-1',
         tournamentId: FOREIGN_TOURNAMENT,
       }),
     ).rejects.toThrow('Every Tournament must belong to this event');
 
     expect(storedTournaments(supabase)).toEqual([]);
-    expectOneTournamentRead(supabase, FOREIGN_TOURNAMENT);
+    expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([
+      ['id', [FOREIGN_TOURNAMENT, OWN_TOURNAMENT]],
+    ]);
+  });
+
+  it("refuses another Event's Tournament named by the SECOND action, as by the first", async () => {
+    const supabase = seeded();
+
+    await expect(
+      service().createDraftFromAction(
+        EVENT,
+        'user-1',
+        [poolsAction(OWN_TOURNAMENT), poolsAction(FOREIGN_TOURNAMENT)],
+        { source: 'mcp' },
+      ),
+    ).rejects.toThrow('Every Tournament must belong to this event');
+
+    expect(storedTournaments(supabase)).toEqual([]);
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id']);
+    expect(filtersFor(supabase.from, 'tournaments', 'eq')).toEqual([['event_id', EVENT]]);
+    expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([
+      ['id', [OWN_TOURNAMENT, FOREIGN_TOURNAMENT]],
+    ]);
   });
 });

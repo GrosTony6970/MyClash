@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { EventsService } from '../events/events.service';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -9,6 +15,7 @@ import { assertRefereeBoardUnlocked } from '../referees/referee-lock';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { parseModelJson } from '../../common/model-json';
+import { isUuidShape } from '../../common/uuid-shape';
 import type {
   CreateOrganizerAIDraftDto,
   OrganizerAIDraftType,
@@ -18,8 +25,102 @@ import { assertMatchesBelongToEvent, assertTournamentsBelongToEvent } from '../e
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
 import { teamSpreadFields } from './team-spread-fields';
+import { readableDraftActions } from './readable-draft';
 
 type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
+
+/**
+ * The statuses a draft may still change from. An applied draft's actions ran and a rejected
+ * one was refused: both are closed (ruling 994). Marie applies a draft that generates 4 Pools;
+ * an edit that made it `ready` again would let a second Apply generate them again.
+ */
+const OPEN_STATUSES: DraftStatus[] = ['draft', 'ready', 'failed'];
+
+/** The refusal of a change to a closed draft, with a code the page can read. */
+function draftClosed(message: string): ConflictException {
+  return new ConflictException({ code: 'draft_closed', message });
+}
+
+/**
+ * Why a draft is closed, or null while it is open. A draft whose Apply started is closed too,
+ * even when an action then failed: the claim set `applied_at`, the failure keeps it, and the
+ * row reads `failed` ("Partially applied 1/2…"). Part of it may have run, the first action's own
+ * writes too (Generate Pools inserts the phase, then fails), so an edit back to `ready` and a
+ * second Apply could run that again (the Tournament created twice). It cannot be rejected
+ * either (ruling 997): it stays `failed`, and the page says Apply stopped before it finished. A
+ * draft that failed the shape check never ran: it has no `applied_at` and stays open.
+ */
+function closedReason(draft: Pick<DraftRow, 'status' | 'applied_at'>): string | null {
+  if (!OPEN_STATUSES.includes(draft.status)) return `This draft is already ${draft.status}.`;
+  if (applyStarted(draft)) {
+    return 'An Apply of this draft stopped before it finished. It cannot be changed, applied again or rejected.';
+  }
+  return null;
+}
+
+/**
+ * Did an Apply of this draft start? The claim sets `applied_at` and nothing clears it, so an
+ * applied draft and one whose Apply stopped both answer yes. The page reads it on a `failed`
+ * draft to say Apply stopped before it finished, and to hide Apply and Reject (ruling 997).
+ */
+function applyStarted(draft: Pick<DraftRow, 'applied_at'>): boolean {
+  return Boolean(draft.applied_at);
+}
+
+/**
+ * A bout of a schedule draft that overlaps another on its piste, at Apply: a code the page words
+ * in EN and FR, and a sentence with no id.
+ */
+function scheduleCollision(): ConflictException {
+  return new ConflictException({
+    code: 'schedule_collision',
+    message: 'A bout of this draft overlaps another on its piste.',
+  });
+}
+
+/**
+ * The id fields of each action kind. A referee's `role` is a skill id, text, so it is not here.
+ */
+const ID_FIELDS: Record<string, readonly string[]> = {
+  generate_pools: ['tournamentId'],
+  generate_bracket: ['tournamentId', 'poolPhaseId'],
+  schedule_match: ['matchId', 'liceId'],
+  assign_referee: ['userId', 'poolId', 'matchId'],
+};
+
+/**
+ * Refuse an id field that is not uuid-shaped, and lower-case, in place, each one it keeps.
+ *
+ * Marie tells the chat "put LSW-P2-M04 on Piste 2 at 14:30", and the model sends
+ * `"matchId": "LSW-P2-M04"`. That is a round code, not an id. A uuid column refuses the whole
+ * read for it (22P02), so Confirm showed Postgres's sentence. Refused here, the draft is `failed`
+ * and the value never reaches a read. The database answers ids in lower case: an upper-case uuid
+ * matched no row in Apply's checks (`assertMatchesBelongToEvent`), so the kept ids are lower-cased.
+ * A field that is absent or not text is left to the required checks.
+ */
+function checkIds(action: Record<string, unknown>, errors: string[]) {
+  const kind = String(action['kind']);
+  const fields = Object.hasOwn(ID_FIELDS, kind) ? (ID_FIELDS[kind] ?? []) : [];
+  for (const field of fields) {
+    const value = action[field];
+    if (typeof value !== 'string') continue;
+    if (isUuidShape(value)) action[field] = value.toLowerCase();
+    else errors.push(`${field} must be an id, not a name or a code`);
+  }
+}
+
+/** An id the caller passed, lower-cased, or null when it is not uuid-shaped. */
+const uuidOrNull = (value: unknown): string | null =>
+  isUuidShape(value) ? value.toLowerCase() : null;
+
+/** A `schedule_match` action as the placement owner takes it: the bout, its piste, its time. */
+function schedulePlacement(action: Record<string, unknown>) {
+  return {
+    matchId: String(action['matchId']),
+    liceId: String(action['liceId']),
+    scheduledAt: String(action['scheduledAt']),
+  };
+}
 
 interface EventRow {
   id: string;
@@ -41,8 +142,10 @@ interface DraftRow {
   error?: string | null;
   conversation_id?: string | null;
   source?: string | null;
+  applied_at?: string | null;
   created_at?: string;
-  updated_at?: string;
+  /** NOT NULL (0031), and every write to the row sets it: the claim matches on it. */
+  updated_at: string;
   events?: { organization_id?: string | null } | null;
 }
 
@@ -55,6 +158,38 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, OrganizerAIDraftType> = {
   assign_referee: 'referee_assignments',
 };
 
+/** How a caller of `createDraftFromAction` names the draft it saves. */
+export interface ActionDraftOptions {
+  /** Who proposed it: the in-app chat, or Claude through the MCP server (call S). */
+  source: 'chat' | 'mcp';
+  conversationId?: string;
+  summary?: string;
+  tournamentId?: string | null;
+  /** The row's prompt (NOT NULL). Default: the summary, else "<who> proposed: <kind>". */
+  prompt?: string;
+  /** Merged into the create audit row's payload (MCP: `via`, `clientId`, `clientName`). */
+  auditExtra?: Record<string, unknown>;
+}
+
+/**
+ * The one draft type a list of actions makes (call T): at least one action, all of one
+ * kind. A draft type allows one kind, so a mixed list is refused before anything is saved.
+ */
+function draftTypeOf(actions: Array<Record<string, unknown>>) {
+  const kinds = [...new Set(actions.map((action) => String(action['kind'])))];
+  if (kinds.length === 0) throw new BadRequestException('A draft needs at least one action');
+  if (kinds.length > 1) {
+    throw new BadRequestException(`A draft holds actions of one kind, not ${kinds.join(', ')}`);
+  }
+  const kind = kinds[0] as string;
+  // An own key only: `constructor` or `toString` would find Object.prototype's (the kind comes
+  // from a model's tool call, through the chat or the MCP server).
+  if (!Object.hasOwn(ACTION_KIND_TO_DRAFT_TYPE, kind)) {
+    throw new BadRequestException(`Unsupported action: ${kind}`);
+  }
+  return { kind, draftType: ACTION_KIND_TO_DRAFT_TYPE[kind] as OrganizerAIDraftType };
+}
+
 interface ParsedAIDraft {
   summary: string;
   actions: Array<Record<string, unknown>>;
@@ -65,6 +200,8 @@ const FEATURE = 'organizer_tournament_assistant';
 
 @Injectable()
 export class OrganizerAIAssistantService {
+  private readonly logger = new Logger(OrganizerAIAssistantService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     private readonly aiUsage: AIUsageService,
@@ -126,54 +263,46 @@ export class OrganizerAIAssistantService {
       tournamentId: dto.tournamentId ?? null,
     });
 
-    return this.present(eventId, data as DraftRow);
+    return this.draftView(eventId, data as DraftRow);
   }
 
   /**
-   * Create a pending draft from a single, already-structured write action.
-   * Used by the organizer chatbot: one write tool call → one draft, reusing the
-   * same validation + confirm/apply lifecycle as the form flow. The draft is
-   * `ready` when it validates and `failed` otherwise; the caller surfaces it as
-   * a proposal card and confirms via `applyDraft`.
+   * Create a pending draft from already-structured write actions, all of one kind.
+   * Used by the organizer chatbot (one write tool call → one draft) and by Claude
+   * through the MCP server (one draft tool call → one draft of one or several
+   * actions), reusing the same validation + confirm/apply lifecycle as the form
+   * flow. The draft is `ready` when it validates and `failed` otherwise; the
+   * organiser confirms it via `applyDraft`.
    */
   async createDraftFromAction(
     eventId: string,
     actorUserId: string,
-    action: Record<string, unknown>,
-    opts: { conversationId?: string; summary?: string; tournamentId?: string | null } = {},
+    actions: Array<Record<string, unknown>>,
+    opts: ActionDraftOptions,
   ) {
     const event = await this.getEvent(eventId);
     await this.organizations.assertOrgRole(event.organization_id, actorUserId, 'admin');
 
-    const kind = String(action['kind']);
-    const draftType = ACTION_KIND_TO_DRAFT_TYPE[kind];
-    if (!draftType) throw new BadRequestException(`Unsupported chat action: ${kind}`);
-
-    const validation = this.validateActions(draftType, [action]);
+    const { kind, draftType } = draftTypeOf(actions);
+    const validation = this.validateActions(draftType, actions);
     const status: DraftStatus = validation.ok ? 'ready' : 'failed';
-    const tournamentId =
-      opts.tournamentId ??
-      (typeof action['tournamentId'] === 'string' ? (action['tournamentId'] as string) : null);
-    // The id may be the model's own tool argument: it is checked like any caller's.
-    await assertTournamentsBelongToEvent(this.supabase.service, eventId, [tournamentId]);
+    const tournamentId = await this.draftTournament(eventId, actions, opts.tournamentId);
 
+    const chat = opts.source === 'chat';
     const row = {
       event_id: eventId,
       tournament_id: tournamentId,
       actor_user_id: actorUserId,
       draft_type: draftType,
-      prompt: opts.summary ?? `Chatbot proposed: ${kind}`,
+      prompt: opts.prompt ?? opts.summary ?? `${chat ? 'Chatbot' : 'Claude'} proposed: ${kind}`,
       summary: opts.summary ?? null,
-      proposed_actions_json: [action],
-      validation_state: {
-        ok: validation.ok,
-        warnings: validation.warnings,
-        errors: validation.errors,
-      },
+      proposed_actions_json: actions,
+      validation_state: validation,
       status,
       error: status === 'failed' ? validation.errors.join('; ') : null,
-      ai_usage_feature: 'organizer_chat',
-      source: 'chat',
+      // Call D: a draft from Claude spends no AI usage of ours; the column keeps its default.
+      ...(chat ? { ai_usage_feature: 'organizer_chat' } : {}),
+      source: opts.source,
       conversation_id: opts.conversationId ?? null,
     };
 
@@ -182,17 +311,34 @@ export class OrganizerAIAssistantService {
       .insert(row)
       .select('*')
       .single();
-    if (error || !data)
-      throw new BadRequestException(error?.message ?? 'Failed to save chat draft');
+    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to save draft');
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data['id'], {
+      ...opts.auditExtra,
       draftType,
       status,
-      source: 'chat',
+      source: opts.source,
       conversationId: opts.conversationId ?? null,
     });
 
-    return this.present(eventId, data as DraftRow);
+    return this.draftView(eventId, data as DraftRow);
+  }
+
+  /**
+   * The Tournament a draft from actions is about: the caller's, else its first action's. Every
+   * action's own Tournament is checked as well: the ids may be the model's own tool arguments,
+   * and each is checked like any caller's. An id that is not uuid-shaped is left out: the draft
+   * check refused it already (`checkIds`), and a uuid column refuses the whole read for it.
+   */
+  private async draftTournament(
+    eventId: string,
+    actions: Array<Record<string, unknown>>,
+    stored: string | null | undefined,
+  ): Promise<string | null> {
+    const named = actions.map((action) => uuidOrNull(action['tournamentId']));
+    const tournamentId = uuidOrNull(stored) ?? named[0] ?? null;
+    await assertTournamentsBelongToEvent(this.supabase.service, eventId, [tournamentId, ...named]);
+    return tournamentId;
   }
 
   async listDrafts(eventId: string, actorUserId: string) {
@@ -205,15 +351,28 @@ export class OrganizerAIAssistantService {
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) throw new BadRequestException(error.message);
-    const rows = (data ?? []) as DraftRow[];
-    const unchecked = await draftsOfTeamFighters(this.supabase.service, eventId, rows);
-    return rows.map((row) => this.mapDraft(row, unchecked));
+    return this.draftViews(eventId, (data ?? []) as DraftRow[]);
   }
 
   async getDraft(eventId: string, draftId: string, actorUserId: string) {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
-    return this.present(eventId, draft);
+    return this.draftView(eventId, draft);
+  }
+
+  /**
+   * The Event's drafts of `ids`, by id, as `getDraft` answers each: the chat's proposals. The
+   * caller has checked the actor (the chat asks org admin first, as `assertDraftAccess`).
+   */
+  async draftsById(eventId: string, ids: string[]) {
+    const { data, error } = await this.supabase.service
+      .from('organizer_ai_assistant_drafts')
+      .select('*')
+      .eq('event_id', eventId)
+      .in('id', ids);
+    if (error) throw new BadRequestException(error.message);
+    const views = await this.draftViews(eventId, (data ?? []) as DraftRow[]);
+    return new Map(views.map((view) => [view.id as string, view]));
   }
 
   async updateDraft(
@@ -224,6 +383,8 @@ export class OrganizerAIAssistantService {
   ) {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
+    const closed = closedReason(draft);
+    if (closed) throw draftClosed(closed);
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.summary !== undefined) updates['summary'] = dto.summary;
@@ -246,67 +407,57 @@ export class OrganizerAIAssistantService {
       .update(updates)
       .eq('id', draftId)
       .eq('event_id', eventId)
+      // The read above and this write are two requests: an Apply or a Reject in another tab
+      // may close the draft between them. The write then matches no row and refuses.
+      .in('status', OPEN_STATUSES)
+      .is('applied_at', null)
       .select('*')
-      .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to update draft');
+      .maybeSingle();
+    if (error) throw new BadRequestException(error.message);
+    if (!data) throw draftClosed('This draft is already applied or rejected.');
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_updated', draftId, {
       status: updates['status'] ?? draft.status,
       draftType: draft.draft_type,
     });
 
-    return this.present(eventId, data as DraftRow);
+    return this.draftView(eventId, data as DraftRow);
   }
 
   async applyDraft(eventId: string, draftId: string, actorUserId: string) {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
+    const closed = closedReason(draft);
+    if (closed) throw draftClosed(closed);
     if (draft.status !== 'ready') throw new BadRequestException('Only ready drafts can be applied');
 
+    // A draft saved before an id check existed is refused here, before any read with its ids. The
+    // check also lower-cases the ids in place, so every read below names them as the rows do.
     const validation = this.validateActions(draft.draft_type, draft.proposed_actions_json);
     if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
+    await this.assertPlacementsFit(eventId, draft);
+    await this.claimDraft(draft, actorUserId);
 
     // NOTE: applyAction dispatches to separate services (createTournament,
     // generatePools, …) that each write via stateless PostgREST calls, so a
     // single DB transaction can't span them. Instead of leaving a mid-loop
-    // failure silently 'ready' (a retry would re-apply the already-applied
-    // actions and duplicate them), we mark the draft 'failed' with how far it
-    // got — an explicit, non-retryable state the organizer can inspect.
-    const total = draft.proposed_actions_json.length;
+    // failure reading 'applied' (the claim's status) or 'ready' (a retry would
+    // re-apply the already-applied actions and duplicate them), we mark the
+    // draft 'failed' with how far it got — an explicit state the organizer can
+    // inspect (`markApplyFailed`).
     const appliedResults = [];
     try {
-      for (const action of draft.proposed_actions_json) {
-        appliedResults.push(await this.applyAction(eventId, actorUserId, action));
+      if (draft.draft_type === 'schedule_grid') {
+        appliedResults.push(...(await this.applySchedule(eventId, draft)));
+      } else {
+        for (const action of draft.proposed_actions_json) {
+          appliedResults.push(await this.applyAction(eventId, actorUserId, action));
+        }
       }
     } catch (err) {
-      const applied = appliedResults.length;
-      const message = err instanceof Error ? err.message : 'unknown error';
-      await this.supabase.service
-        .from('organizer_ai_assistant_drafts')
-        .update({
-          status: 'failed',
-          error: `Partially applied ${applied}/${total} action(s) before failing: ${message}`,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', draftId);
-      await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_apply_failed', draftId, {
-        draftType: draft.draft_type,
-        appliedCount: applied,
-        totalActions: total,
-        error: message,
-      });
+      await this.markApplyFailed(draft, actorUserId, appliedResults.length, err);
       throw err;
     }
-
-    await this.supabase.service
-      .from('organizer_ai_assistant_drafts')
-      .update({
-        status: 'applied',
-        applied_at: new Date().toISOString(),
-        applied_by_user_id: actorUserId,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', draftId);
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_applied', draftId, {
       draftType: draft.draft_type,
@@ -327,6 +478,134 @@ export class OrganizerAIAssistantService {
       .in('id', [tournamentId]);
     if (error) throw new BadRequestException(error.message);
     return storedKind((data as Array<{ entrant_kind?: unknown }> | null)?.[0]?.entrant_kind);
+  }
+
+  /**
+   * The failure mark of an Apply whose claim landed, after `applied` of its actions completed.
+   * The claim's `applied_at` and `applied_by_user_id` stay, so the draft stays closed (ruling
+   * 997, `closedReason`), even when `applied` is 0: an action that did not complete may still
+   * have written part of its work (a schedule batch writes row by row; Generate Pools inserts the
+   * phase, then fails), and a second Apply would run that again.
+   *
+   * The race: the claim wrote `applied`, and no other path writes an `applied` row. The write
+   * matches that status too, with the id and the Event, so it cannot touch a row another path
+   * changed since the claim.
+   */
+  private async markApplyFailed(
+    draft: DraftRow,
+    actorUserId: string,
+    applied: number,
+    err: unknown,
+  ) {
+    const total = draft.proposed_actions_json.length;
+    const message = err instanceof Error ? err.message : 'unknown error';
+    const { error: markError } = await this.supabase.service
+      .from('organizer_ai_assistant_drafts')
+      .update({
+        status: 'failed',
+        error: `Partially applied ${applied}/${total} action(s) before failing: ${message}`,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', draft.id)
+      .eq('event_id', draft.event_id)
+      .eq('status', 'applied');
+    // Logged, never thrown: the action's own error is the one the organiser needs.
+    if (markError) this.logger.error(`Draft ${draft.id} not marked failed: ${markError.message}`);
+    await this.audit(
+      actorUserId,
+      draft.event_id,
+      'event.ai_assistant_draft_apply_failed',
+      draft.id,
+      { draftType: draft.draft_type, appliedCount: applied, totalActions: total, error: message },
+    );
+  }
+
+  /**
+   * A schedule draft's placements, checked together before the claim and any write. Two bouts of
+   * one draft on one piste at one time, or a bout on a piste the board has filled since the
+   * draft, used to move the first bouts for real and fail on the next: the draft ended `failed`,
+   * partly applied, and could not be applied again. Checked first, by the placement owner with
+   * `checkOnly` (it writes nothing), a collision or another Event's Match refuses the Apply and
+   * the draft stays `ready`, nothing moved.
+   *
+   * The window: the board can still change between this check and the write. The write's own
+   * check (`applySchedule`) then refuses before any bout moves, and the draft is marked failed.
+   */
+  private async assertPlacementsFit(eventId: string, draft: DraftRow) {
+    if (draft.draft_type !== 'schedule_grid') return;
+    const placements = draft.proposed_actions_json.map(schedulePlacement);
+    const matchIds = placements.map((placement) => placement.matchId);
+    await assertMatchesBelongToEvent(this.supabase.service, eventId, matchIds);
+    await this.placeSchedule(eventId, placements, { checkOnly: true });
+  }
+
+  /**
+   * The placement owner, called for a schedule draft. Its collision 409 names a Match by its id
+   * (`liceCollisionMessage`), and the page would show it: Apply refuses a collision in its own
+   * words instead (`scheduleCollision`). Any other refusal stays as the owner threw it.
+   */
+  private async placeSchedule(...args: Parameters<MatchPlacementService['placeMatches']>) {
+    try {
+      await this.placement.placeMatches(...args);
+    } catch (err) {
+      if (err instanceof ConflictException) throw scheduleCollision();
+      throw err;
+    }
+  }
+
+  /**
+   * A schedule draft's placements, written in ONE call to the placement owner, as the schedule
+   * board writes a batch. Marie is 30 minutes late on Piste 2 and moves M01 14:00→14:30, M02
+   * 14:30→15:00 and M03 15:00→15:30. The batch check leaves every bout of the batch out by its
+   * old place, so it passes; written one action at a time, M01 alone met M02, still at 14:30,
+   * and the Apply failed. One call checks the batch again and then writes it whole.
+   *
+   * Not atomic: the owner writes row by row (`allSettled`). After its check passes, a row fails
+   * only on a database error, and the owner's refusal then says "k/N placements applied" itself.
+   */
+  private async applySchedule(eventId: string, draft: DraftRow) {
+    const placements = draft.proposed_actions_json.map(schedulePlacement);
+    await this.placeSchedule(eventId, placements);
+    return placements.map(({ matchId }) => ({ kind: 'schedule_match', result: { id: matchId } }));
+  }
+
+  /**
+   * Ruling 996: a draft applies once. Marie has the page open in two tabs and presses Apply in
+   * both a second apart. Both reads find the draft `ready`, so the `ready` check alone let the
+   * actions run twice. The claim is one conditional write: only one Apply still finds the row
+   * `ready`, and the other refuses before it runs any action.
+   *
+   * The claim also matches the `updated_at` the Apply read. Every edit writes `updated_at`, so
+   * an edit in another tab between the read and the claim (4 Pools made 6) empties the claim:
+   * the Apply refuses rather than run the 4 Pools it read under a row that says 6 ran.
+   *
+   * The window: the status CHECK (0031) has no in-between value, so the claim writes `applied`
+   * at once. From the claim until the last action ends, the row reads `applied` while its
+   * actions still run. A failed action turns it `failed` (`markApplyFailed`). A crash leaves the
+   * row `applied` with no error: a process killed between the claim and the end, or a failure
+   * write that itself fails (logged). The draft stays closed either way.
+   */
+  private async claimDraft(draft: DraftRow, actorUserId: string) {
+    const now = new Date().toISOString();
+    const { data, error } = await this.supabase.service
+      .from('organizer_ai_assistant_drafts')
+      .update({
+        status: 'applied',
+        applied_at: now,
+        applied_by_user_id: actorUserId,
+        updated_at: now,
+      })
+      .eq('id', draft.id)
+      .eq('event_id', draft.event_id)
+      .eq('status', 'ready')
+      .eq('updated_at', draft.updated_at)
+      .select('id')
+      .maybeSingle();
+    if (error) throw new BadRequestException(error.message);
+    if (!data)
+      throw draftClosed(
+        'This draft changed since it was opened. Reload it to see where it stands.',
+      );
   }
 
   private async applyAction(eventId: string, actorUserId: string, action: Record<string, unknown>) {
@@ -405,22 +684,7 @@ export class OrganizerAIAssistantService {
       );
       return { kind, result };
     }
-    if (kind === 'schedule_match') {
-      const matchId = String(action['matchId']);
-      await assertMatchesBelongToEvent(this.supabase.service, eventId, [matchId]);
-      // Through the one placement owner, which checks the Lice, refuses a time
-      // it cannot read and refuses a double-booked piste. This door used to
-      // write both columns with no occupancy check at all, so the assistant
-      // could drop a bout onto a busy strip and report success.
-      await this.placement.placeMatches(eventId, [
-        {
-          matchId,
-          liceId: String(action['liceId']),
-          scheduledAt: String(action['scheduledAt']),
-        },
-      ]);
-      return { kind, result: { id: matchId } };
-    }
+    // `schedule_match` is not here: a schedule draft is written whole (`applySchedule`).
     if (kind === 'assign_referee')
       return { kind, result: await this.assignReferee(eventId, action) };
     throw new BadRequestException(`Unsupported draft action: ${String(kind)}`);
@@ -579,6 +843,7 @@ export class OrganizerAIAssistantService {
     } else {
       errors.push(`Unsupported draft action: ${String(kind)}`);
     }
+    checkIds(action, errors);
   }
 
   private parseAIResult(
@@ -687,16 +952,34 @@ export class OrganizerAIAssistantService {
     });
   }
 
-  /** One draft of `eventId` as the screens read it. */
-  private async present(eventId: string, row: DraftRow) {
-    return this.mapDraft(row, await draftsOfTeamFighters(this.supabase.service, eventId, [row]));
+  /**
+   * The drafts as the API answers them: each row's fields, and its actions by name beside the
+   * raw ones (call U). One batched read per kind of id for all the drafts, not one per draft.
+   * A draft that assigns a referee to a team Pool or bout also carries `uncheckedFighters`
+   * (`draftsOfTeamFighters`, one read for all the drafts): the screen shows the rule-8 notice.
+   */
+  private async draftViews(eventId: string, rows: DraftRow[]) {
+    const readable = await readableDraftActions(
+      this.supabase.service,
+      eventId,
+      rows.map((row) => row.proposed_actions_json),
+    );
+    const unchecked = await draftsOfTeamFighters(this.supabase.service, eventId, rows);
+    return rows.map((row, index) => ({
+      ...this.mapDraft(row, unchecked),
+      readable: readable[index]!,
+    }));
+  }
+
+  private async draftView(eventId: string, row: DraftRow) {
+    return (await this.draftViews(eventId, [row]))[0]!;
   }
 
   /**
    * `unchecked` holds the drafts that assign a referee to a team Pool or bout. Those carry
    * `uncheckedFighters`, the flag the referee board uses: the screen shows the rule-8 notice.
    */
-  private mapDraft(row: DraftRow | Record<string, unknown>, unchecked: ReadonlySet<string>) {
+  private mapDraft(row: DraftRow, unchecked: ReadonlySet<string>) {
     return {
       ...(unchecked.has(String(row['id'])) ? { uncheckedFighters: true as const } : {}),
       id: row['id'],
@@ -708,6 +991,7 @@ export class OrganizerAIAssistantService {
       proposedActions: row['proposed_actions_json'] ?? [],
       validationState: row['validation_state'] ?? { ok: false, warnings: [] },
       status: row['status'],
+      applyStarted: applyStarted(row),
       error: row['error'] ?? null,
       createdAt: row['created_at'],
       updatedAt: row['updated_at'],

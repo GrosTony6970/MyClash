@@ -19,8 +19,9 @@ const TEAM_BOUT = {
   winnerTeamId: 'team-lyon',
 };
 
-const crowned = (sides: ReturnType<typeof resultSides>, red: number, blue: number) =>
-  resultWinner({ resultReason: 'forfeit', ...sides, redScore: red, blueScore: blue });
+// The score is not an input: a finished bout's result is its stored winner, or the tablet's own.
+const crowned = (sides: ReturnType<typeof resultSides>) =>
+  resultWinner({ resultReason: 'forfeit', ...sides });
 
 describe('the result screen of a team Match', () => {
   it('crowns the team that won by forfeit on the lower score', () => {
@@ -30,20 +31,18 @@ describe('the result screen of a team Match', () => {
       blueSideId: 'team-paris',
       winnerSideId: 'team-lyon',
     });
-    expect(crowned(sides, 2, 5)).toBe('red');
+    expect(crowned(sides)).toBe('red');
   });
 
   it('crowns the tablet’s own leader while its End is not confirmed', () => {
     const sides = resultSides(TEAM_BOUT, { unconfirmed: true, winner: 'blue' });
     expect(sides.winnerSideId).toBe('team-paris');
-    expect(crowned(sides, 2, 5)).toBe('blue');
+    expect(crowned(sides)).toBe('blue');
   });
 
   it('crowns nobody on a loss for both', () => {
     const sides = resultSides(TEAM_BOUT, { unconfirmed: false, winner: null });
-    expect(
-      resultWinner({ ...sides, resultReason: 'max_doubles', redScore: 0, blueScore: -1 }),
-    ).toBeNull();
+    expect(resultWinner({ ...sides, resultReason: 'max_doubles' })).toBeNull();
   });
 });
 
@@ -61,7 +60,7 @@ describe('the result screen of a Fighters’ bout', () => {
       blueSideId: 'reg-ben',
       winnerSideId: 'reg-anna',
     });
-    expect(crowned(sides, 1, 4)).toBe('red');
+    expect(crowned(sides)).toBe('red');
   });
 
   it('names no winner of its own when the tablet’s End names none', () => {

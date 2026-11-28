@@ -101,9 +101,9 @@ describe('the End of a team bout, through the clock', () => {
       end_reason: 'time_limit',
     });
     expect(selectsFor(db.service.from, 'matches')[0]).toBe(
-      'id, status, locked_at, started_at, match_rules_id, earlier_rules_ids, rounds_json, ' +
+      'id, status, locked_at, match_rules_id, earlier_rules_ids, rounds_json, ' +
         'current_round, red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
-        'winner_registration_id, winner_team_id, red_score, blue_score, match_number_label, ' +
+        'red_score, blue_score, match_number_label, ' +
         'awaiting_round_advance, back_in_play_at, phases(type, tournaments(events(status))), ' +
         'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json)',
     );

@@ -75,8 +75,6 @@ function ScoreBoard({ match, summary }: { match: MatchRow; summary: MatchSummary
     winnerSideId: match.winnerSideId,
     redSideId: match.redSideId,
     blueSideId: match.blueSideId,
-    redScore: match.redScore,
-    blueScore: match.blueScore,
   });
   const winnerName = winner === 'red' ? summary.redName : winner === 'blue' ? summary.blueName : '';
   const winnerColour =

@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
 import { EventsModule } from '../events/events.module';
 import { FightersModule } from '../fighters/fighters.module';
+import { MatchPlacementModule } from '../matches/match-placement.module';
+import { MatchesModule } from '../matches/matches.module';
 import { MeModule } from '../me/me.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { OrganizerAIAssistantModule } from '../organizer-ai-assistant/organizer-ai-assistant.module';
 import { PersonsModule } from '../persons/persons.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
+import { RefereesModule } from '../referees/referees.module';
 import { ScheduleModule } from '../schedule/schedule.module';
 import { TournamentQueryModule } from '../tournament-query/tournament-query.module';
 import { ConnectedAppsController } from './connected-apps.controller';
@@ -20,10 +24,14 @@ import { ProtectedResourceController } from './protected-resource.controller';
   imports: [
     EventsModule,
     FightersModule,
+    MatchesModule,
+    MatchPlacementModule,
     MeModule,
     OrganizationsModule,
+    OrganizerAIAssistantModule,
     PersonsModule,
     PoolStandingsModule,
+    RefereesModule,
     ScheduleModule,
     TournamentQueryModule,
   ],

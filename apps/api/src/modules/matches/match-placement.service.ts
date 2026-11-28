@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { inListChunks } from '../../common/postgrest-in-list';
+import { readInstant } from '../../common/read-instant';
 import { SupabaseService } from '../supabase/supabase.service';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
@@ -131,8 +132,13 @@ export class MatchPlacementService {
   ): Promise<void> {
     if (placements.length === 0) return;
 
+    // One Match twice in a batch: the batch check judges it at two places, and `write` runs both
+    // updates of its one row at once. Refused here, before any read, so every door gets it.
+    const ids = placements.flatMap((placement) => placement.matchId ?? []);
+    if (new Set(ids).size < ids.length) throw new BadRequestException('Name each Match once');
+
     for (const placement of placements) {
-      if (placement.scheduledAt != null && !Number.isFinite(Date.parse(placement.scheduledAt))) {
+      if (placement.scheduledAt != null && readInstant(placement.scheduledAt) === null) {
         // Before `matchWindowMs`, which throws a RangeError — a scrubbed 500.
         // The AI door hands us `String(action['scheduledAt'])` unvalidated.
         throw new BadRequestException(`Cannot read the time "${placement.scheduledAt}"`);

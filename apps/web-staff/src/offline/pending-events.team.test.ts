@@ -74,6 +74,7 @@ const pending = (
   pendingRowsForMatch({
     entries,
     config: DEFAULT_SCORING_CONFIG,
+    scoringUnit: 'points',
     serverExchanges: [],
     serverPenalties: [],
     serverProtests: [],

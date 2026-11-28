@@ -3,7 +3,8 @@
  *
  * The recorded winner is a Fighter's Registration or a team (`winner_registration_id`,
  * `winner_team_id`), and a forfeit or a `referee_decision` override can put it on the lower
- * score. While the tablet's own End is not confirmed, the winner is the leader it was pressed on.
+ * score. While the tablet's own End is not confirmed, the winner is the tablet's own
+ * (`tabletWinner`): the cap's winner, else the leader it was pressed on.
  *
  * Pure, out of the component: web-staff has no React test setup.
  */
@@ -36,17 +37,13 @@ export function resultWinner(args: {
   winnerSideId: string | null;
   redSideId: string | null;
   blueSideId: string | null;
-  redScore: number;
-  blueScore: number;
 }): 'red' | 'blue' | null {
   if (isDoubleLoss('completed', args.resultReason)) return null;
-  const { winnerSideId, redSideId, blueSideId, redScore, blueScore } = args;
+  const { winnerSideId, redSideId, blueSideId } = args;
   return resolveMatchWinner({
     status: 'completed', // the overlay only renders once the clock has ended
     winnerSideId,
     redSideId,
     blueSideId,
-    redScore,
-    blueScore,
   });
 }

@@ -18,7 +18,5 @@ export function poolRowWinner(match: PoolMatchRow): 'red' | 'blue' | null {
     winnerSideId: sideKey(match.winner_registration_id, match.winner_team_id),
     redSideId: sideKey(match.red_registration_id, match.red_team_id),
     blueSideId: sideKey(match.blue_registration_id, match.blue_team_id),
-    redScore: match.red_score,
-    blueScore: match.blue_score,
   });
 }

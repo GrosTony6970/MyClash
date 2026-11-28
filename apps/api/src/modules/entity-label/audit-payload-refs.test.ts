@@ -95,6 +95,34 @@ describe('collectPayloadRefs', () => {
     expect(collect('some.unmapped.action', { sourceId: A }).refs).toEqual([]);
   });
 
+  it("names the MCP referee apply's two people as global persons, and only for its actions", () => {
+    const payload = { via: 'mcp', clientId: C, previousPersonId: A, personId: B };
+    for (const action of ['match.referee_role_assigned', 'match.referee_role_removed']) {
+      expect(collect(action, payload).refs).toEqual([
+        { pointer: '/previousPersonId', kind: 'global_person', id: A },
+        { pointer: '/personId', kind: 'global_person', id: B },
+      ]);
+    }
+    expect(collect('some.unmapped.action', payload).refs).toEqual([]);
+  });
+
+  it("names a draft's chat and Tournament, and leaves the MCP app's id raw", () => {
+    // The form's, the chat's and Claude's create rows (createDraft, createDraftFromAction).
+    const { refs } = collect('event.ai_assistant_draft_created', {
+      via: 'mcp',
+      clientId: C,
+      clientName: 'Claude',
+      draftType: 'pool_plan',
+      source: 'mcp',
+      conversationId: A,
+      tournamentId: B,
+    });
+    expect(refs).toEqual([
+      { pointer: '/conversationId', kind: 'organizer_chat_conversation', id: A },
+      { pointer: '/tournamentId', kind: 'tournament', id: B },
+    ]);
+  });
+
   it('never emits a ref for a value that is not UUID-shaped', () => {
     // `entity_id: 'batch'` is real (clubs.service bulk actions); probing it
     // would raise 22P02 invalid input syntax for type uuid.

@@ -516,6 +516,8 @@ export const publicApp = {
       referee: 'Referee',
       /** A fighter's elimination bracket, as a clash names it: "Elimination · Longsword Open". */
       eliminationBlock: 'Elimination',
+      /** A fighter's Pool phase, as a schedule group names it: "Longsword Open · Pools". */
+      poolsBlock: 'Pools',
       conflictsWith: 'Conflicts with: {items}',
       live: 'Live',
       won: 'Won {a}–{b}',
@@ -529,6 +531,10 @@ export const publicApp = {
       emptyAll: 'Nothing scheduled yet.',
       matchCount: '{count} matches',
       matchCountOne: '{count} match',
+      /** A Workshop card's end: "until 18:00". */
+      until: 'until {time}',
+      /** An attended Workshop's instructors: "with Jean Dupont and Ana Ruiz". */
+      withInstructors: 'with {names}',
       clashCheckIncomplete:
         "We couldn't work out when {count} of your commitments end, so they aren't checked for clashes.",
       clashCheckIncompleteOne:

@@ -30,7 +30,11 @@ export async function statusWinnerColumns(
   if (!data) throw new NotFoundException(`Match ${matchId} not found`);
   try {
     return winnerColumns(data as SideColumns, winnerSideId);
-  } catch (err) {
-    throw new BadRequestException(err instanceof Error ? err.message : String(err));
+  } catch {
+    // Ruling 1010: the winner of a bout marked completed by hand is one of its two sides.
+    throw new BadRequestException({
+      message: 'The winner of a bout marked completed must be one of its two sides',
+      code: 'winner_not_in_bout',
+    });
   }
 }

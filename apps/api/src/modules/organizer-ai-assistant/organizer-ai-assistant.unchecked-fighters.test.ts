@@ -36,6 +36,8 @@ const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
   'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
 const EVENT_FILTER = 'phases.tournaments.event_id';
+/** The first read of the Pools names them (call U, `readable-draft.test.ts`); the rule-8 read is next. */
+const NAMES_POOL_READ = 'id, sort_order, phases(tournaments(name, event_id))';
 
 const inEvent = (kind: unknown, event_id: string) => ({
   phases: { tournaments: { event_id, entrant_kind: kind } },
@@ -120,6 +122,9 @@ function seeded(pools: unknown[] = POOLS, teams: unknown = { rows: TEAMS }) {
     pools: { rows: pools as never },
     matches: { rows: MATCHES },
     teams: teams as never,
+    // What the drafts' actions are named by (call U): no referee is named here.
+    event_referees: { rows: [] },
+    referee_skills: { rows: [] },
   });
   mockSupabaseFrom.mockImplementation((table: string) => supabase.from(table));
   return supabase;
@@ -143,13 +148,14 @@ describe('the referee drafts of the AI assistant', () => {
       expect(flagOf(drafts, id)).not.toHaveProperty('uncheckedFighters');
     }
     expect(flagOf(drafts, 'd-made-up')).not.toHaveProperty('uncheckedFighters');
-    // The kind and the teams are read through the Phase's Tournament, once per table.
-    expect(selectsFor(supabase.from, 'pools')).toEqual([POOL_READ]);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([BOUT_READ]);
-    expect(filtersFor(supabase.from, 'pools', 'in')).toEqual([
+    // The kind and the teams are read through the Phase's Tournament, once per table, after the
+    // read that names the actions (call U; the bouts' naming select is `readable-draft.test.ts`'s).
+    expect(selectsFor(supabase.from, 'pools')).toEqual([NAMES_POOL_READ, POOL_READ]);
+    expect(selectsFor(supabase.from, 'matches').slice(1)).toEqual([BOUT_READ]);
+    expect(filtersFor(supabase.from, 'pools', 'in').slice(1)).toEqual([
       ['id', [UNCHECKED_POOL, CHECKED_POOL, SOLO_POOL, FOREIGN_POOL]],
     ]);
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([
+    expect(filtersFor(supabase.from, 'matches', 'in').slice(1)).toEqual([
       ['id', [UNCHECKED_BOUT, CHECKED_BOUT, SOLO_BOUT, FOREIGN_BOUT]],
     ]);
     // The rosters of the teams the two Pools and the bouts name (the foreign Event's are not read).

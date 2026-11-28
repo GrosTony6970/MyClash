@@ -604,12 +604,12 @@ FULL`, the `supabase_realtime` publication).
 From `match_events` and `exchanges`:
 
 - **Match duration (active)**: sum of intervals between `start`/`resume` and `halt`/`end`. Persisted as `matches.duration_active_ms` when the `end` clock action fires.
-- **Match duration (total)**: `ended_at - started_at`. Persisted as `matches.duration_total_ms` when the `end` clock action fires.
+- **Match duration (total)**: `ended_at` minus the clock's `startedAt`, the origin of the pad's "Temps total" (below), so a referee's clock Reset restarts it too; not `matches.started_at`, which keeps the bout's first Start. Persisted as `matches.duration_total_ms` when the `end` clock action fires.
 - **Judging overhead**: `duration_total_ms − duration_active_ms` — time spent outside active fighting (deliberation, cards, border calls). Available to organisers via the match list (`GET /api/v1/matches?phaseId=...`).
 - **Time between exchanges**: `exchanges.duration_since_prev_ms`, computed at insert.
 - **Currently running matches**: `matches WHERE status='running'`, indexed for the live view.
 
-The scoring pad displays both the active fight clock and a secondary "Temps total" wall-clock elapsed timer that ticks continuously once a match starts (including during halts), giving referees real-time awareness of judging pace.
+The scoring pad displays both the active fight clock and a secondary "Temps total" wall-clock elapsed timer that ticks continuously once a match starts (including during halts), giving referees real-time awareness of judging pace. It counts from the clock's `startedAt` (the shared fold, `packages/rules/src/clock.ts`). The referee's clock Reset clears it, and the next Resume starts it again at zero. "Start round N" of a best-of match writes the same `reset_clock` row, but keeps it: the server folds a `reset_clock` that follows a `round_advance` row with `opensRound`, so the timer covers the whole match.
 
 ### 5.4bis Venues, and what `event_kind` changes
 
@@ -888,7 +888,8 @@ Three things the contract used to declare and no longer does, because nothing ca
   because the field did. A ruleset validates its own config inside its own methods.
 - **`isMatchOver`'s `clockMs`**, and the `time_limit` branch both built-ins hung off it. The only
   production call passed a literal `0`, so that branch could never fire. A single fight that runs
-  out of time is completed by `ClockService`, which sets no winner and no end reason.
+  out of time is completed by `ClockService` (`timeLimitResult`), which stores the leader as
+  winner with `time_limit`, or no winner with `time_limit` for a draw.
 - **`computeFinalRanking?`** was implemented by no ruleset and called by nobody. The real
   final-ranking authority is a free function in `@myclash/rules`, and no ruleset influences it.
 
@@ -973,7 +974,7 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `displayClockMs` (`@myclash/rules`)                  | turn elapsed active time into the numeral on the clock                                                                                     |
 | `pointCapWinnerColor` (`@myclash/rules`)             | paint the score gold when a side reaches the cap                                                                                           |
 | `applyScoringDirection` (`@myclash/rules`)           | read a `reverse_zero_loses` score down from the cap, on the pad and the bout-flow chart                                                    |
-| `winnerColorFrom` (`@myclash/rules`)                 | name the winner on the end-of-clock overlay and the TV endcard — the ladder behind `resolveMatchWinner`, which the pad already calls       |
+| `winnerColorFrom` (`@myclash/rules`)                 | name the stored winner on the end-of-clock overlay and the TV endcard — the rule behind `resolveMatchWinner`, which the pad already calls  |
 | `pendingLevelStep` (`@myclash/rules`)                | name the remedy a LEVEL bout is waiting on — extra time, sudden death — on the button that applies it and the clock face that announces it |
 | `timeIsFinished` (`@myclash/rules`)                  | withhold that remedy button until the bout's time has actually run out — the same comparison the server refuses the End on                 |
 | `clockAfterPress` (`@myclash/rules`)                 | show the clock after a press the tablet still holds, by the rules the server replays the bout's clock rows with                            |
@@ -984,6 +985,8 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `belowZero` (`@myclash/rules`)                       | say how far under zero each side went in a bout that counts down, its unsent hits included, so both at zero names the same winner          |
 | `EDITION_2026_10` (`@myclash/rules`)                 | ask `roundOutcome` and `pointCapWinnerColor` with today's end decision when a bout carries no edition the pad knows: a name                |
 | `isDecisionEdition` (`@myclash/rules`)               | check the edition the server sends with a bout, or the tablet kept, before a decider is asked with it: an unknown name would throw there   |
+| `exchangeDeltas` (`@myclash/rules`)                  | price a queued hit with the server's pricer — its button value, or 1 in venues mode — and say which side it won a venue for                |
+| `getEffectiveVenuesPerRound` (`@myclash/rules`)      | read N, the venues of the round the pad closes, by the server's own phase dispatch                                                         |
 
 **Both fighters out of points in a bout that counts down.** A `reverse_zero_loses` board stops at
 zero, so one afterblow can leave both sides at 0. The scorer (`computeMatchFormatScore`) then says
@@ -1016,6 +1019,82 @@ The provisional score itself remains display-only —
 `apps/web-staff/src/offline/pending-events.ts` computes it for rows still in the
 outbox, and nothing derived on the pad is ever stored. Hard rule 1 is unchanged:
 the server is the only thing that DERIVES a persisted score.
+
+### 7.4 The match format: scoring by points or by venues
+
+A bout counts target points (`scoringUnit: 'points'`, the default) or won venues
+(`'venues'`). A venue is an exchange won by a clean hit: the striker wins it and
+scores 1, whatever the button. An afterblow, a double and a no-exchange win no
+venue and score nothing in venues mode. A card is not a venue, but its points go
+on the board as in points mode. Three fields of `MatchFormatConfig` carry the
+mode, in the three places that must agree (`@myclash/rules` `MatchFormatConfig`,
+`@myclash/rulesets` `MatchFormatConfigSchema`, the API's `matchFormatSchema`):
+
+- `scoringUnit`: `'points' | 'venues'`.
+- `venuesPerRound`: N, the won venues that end a round, per phase (pool, Swiss
+  falling back to pool, bracket, finals; default 5), read by
+  `getEffectiveVenuesPerRound`.
+- `stopWhenDecided`: end the round as soon as the lead cannot be caught (default
+  on), or play all N venues.
+
+In venues mode the point cap is still stored but never read: `isPointCapReached`
+answers false.
+
+**One pricer.** `exchangeDeltas` (`packages/rules/src/afterblow.ts`) says what
+one exchange is worth to each side, and which side it won a venue for (the
+striker of a clean hit, from the exchange type, never from the deltas). Every
+place that prices an exchange asks it: the scorer (`computeMatchFormatScore`,
+which counts `redVenuesWon` / `blueVenuesWon` on the score), the server's stored
+delta on a hit's save and edit (`computeDeltas` in `matches.service.ts`), and the
+pad's queued hit (`offline/pending-events.ts`). Who won a venue on a stored hit
+row is `isWonVenue` (`packages/ui/src/utils/venues-won.ts`), built on the same
+pricer; the pad's venue tally (`pad-series.ts`, its `wonVenue`) reads it.
+
+**When a venues round ends.** `roundOutcome` stays the one decider, for a single
+bout, a best-of round and the pad. In venues mode its `venueLimitOutcome` takes
+the cap's place. With `remaining` = N minus the venues won, the round ends when
+`remaining` is 0, or, with `stopWhenDecided`, when the lead on the BOARD (cards
+included) is greater than `remaining`. A lead equal to `remaining` plays on. The
+leader wins, with the end reason `venue_limit`. A level board at that moment (an
+even N, or a card) follows the rule of a level board at the cap: a phase whose
+chain allows a level end (`chainAllowsLevelEnd`) draws, and any other plays on
+until the next won venue decides. The doubles ceiling keeps its place in the
+order. The clock is unchanged: it ends a round that stalls, as in points mode.
+
+**The pad's buttons.** `buttonsInForce` (`@myclash/types`) puts the stored
+buttons in force by the unit, at read: a venues bout shows one `+1` per side, and
+one `1-1` where a stored afterblow button is shown (§10, "A bout scores with its
+own rules"). The stored buttons are never rewritten, so a switch of the unit
+needs no write. The server prices a venues clean hit at 1 whatever value
+arrives.
+
+**The direction: stored, and in force.** A venues bout always counts up. That is
+how the format is READ, not what is stored. `parseMatchFormatConfig`
+(`@myclash/rulesets`) is the format as stored: validated, legacy keys folded, the
+organiser's direction kept. Every write stores it. `formatInForce` puts it in
+force: a venues format counts up (`scoringDirection: 'normal'`).
+`normalizeMatchFormatConfig` is the two in a row, for every reader that plays
+the format. So a countdown Tournament that tries venues and goes back to points
+counts down again. The settings screens and the wizard edit the stored direction:
+`GET /tournaments/:id` answers its `effectiveRules.matchFormat` with
+`editedMatchFormat` (the ruleset's strips, the stored direction), and the pad,
+the TV and the scorer read `scoredMatchFormat`, which is that format put in
+force.
+
+**A ruleset that offers no venues.** `RulesetMetadata.hasVenues` is false for
+`Generic_PointsCap` alone; a ruleset that says nothing offers venues. It is
+honoured in four places: the Generic engine scores in points whatever the
+Tournament stores; `scoredMatchFormat` forces `scoringUnit: 'points'` before the
+format is put in force, so the round lifecycle, the pad and the TV play points
+(and the stored direction); the TV and the public bout page show the format
+through the same strip (`match-summaries.ts`, the `/display` payload); and the
+admin screens offer no "Score by" choice (`ruleset_grammar.hasVenues`).
+
+**The "Venues 3/5" counter.** In a venues bout the pad header and the TV
+scoreboard show the venues won in the open round over N, beside "Round 2/3".
+Both count from the hit rows they already hold, by `isWonVenue`
+(`venuesCounterOnPad`, `venuesWonInRound`); nothing is added to the display
+payload.
 
 ---
 
@@ -1066,11 +1145,23 @@ governs only whether the ruleset appears in the platform-wide catalog for _other
 | **Formula**    | `score_formula` (AST)        | a `FormulaRuleset` built from the stored grammar          |
 | **Coded fork** | `base_code` + `base_version` | short-circuits to `registry.get(base_code, base_version)` |
 
-The coded fork exists because TF*v1's ranking (score, then wins, doubles, timesHit, seed) is an
-algorithm, not an expression — re-authoring it as a formula AST is explicitly ruled out, since the DSL
-cannot carry its tiebreak chain. A fork that wants TF_v1's **maths** with different **parameters**
-therefore keeps pointing at the coded engine while supplying its own config. `base_version` pins \_which*
-coded version the fork tracks, so a later TF_v1@2.0.0 cannot silently change a fork of 1.0.0.
+A coded fork comes from a Tournament's **"Customise this format"** only (ruling 140): a photo of
+the Tournament's TF_v1 settings, pointing at the coded engine with its own config. `base_version`
+pins _which_ coded version the fork tracks, so a later TF_v1@2.0.0 cannot silently change a fork of
+1.0.0.
+
+An organisation's **Clone** or **Adopt** of TF_v1 (or of a coded fork of it) is a **formula**
+ruleset the club can edit freely (rulings 1005-1008), like a copy of Points cap (ruling 133). It
+starts from `tfV1AsFormula(tf_config)` (`packages/rulesets/src/tf_v1/as-formula.ts`):
+`(victories × pointsPerVictory + hitsGiven) / (hitsReceived + doublePenalty)`, the source's win
+bonus, double penalty and targets, TF_v1's tie-breakers and afterblow rule. Until edited it scores
+and ranks exactly as TF_v1, which `tf_v1.as-formula.parity.test.ts` proves on the FAL 2026 data and
+on the afterblow golden bout. Three formula rules make that hold, for every club formula:
+`hitsReceived` is TF_v1's times-hit count (`pointsReceived` is the points those hits were worth),
+`x / 0 = x`, and the server's bout score counts the value of the button pressed. Both count a win
+from the bout's stored winner only: a finished bout's result is its stored winner and end reason,
+never its score (`winnerColorFrom`, `boutOutcomes`; spec
+`docs/superpowers/archive/specs/2026-11-27-bout-result-is-stored-design.md`, rulings 1009-1010).
 
 ### 7bis.3 A pin is a pointer, resolved at read time
 
@@ -1204,7 +1295,7 @@ These rules keep a pinned definition from shifting under a tournament, or from l
 
 | Actor            | Endpoints                                                                                                                                                                               |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Organisation** | `GET catalog` · `POST fork` · `POST validate` · `PATCH :id` · `DELETE :id` (soft-archives if referenced) · `POST :id/submit` · `GET :id/export` · `POST import`                         |
+| **Organisation** | `GET catalog` · `POST validate` · `PATCH :id` · `DELETE :id` (soft-archives if referenced) · `POST :id/submit` · `GET :id/export` · `POST import`                                       |
 | **Super admin**  | `POST :id/publish` / `:id/unpublish` · `GET :id/versions` · `POST :id/versions/:versionId/rollback` · `POST :id/set-default` · `POST :id/approve-public` · `POST :id/reject-submission` |
 
 ### 7bis.6 Ruleset versions: what a version decides
@@ -1235,8 +1326,8 @@ after it is decided as it was fought (operator ruling "TF_v1 version", 2026-10-1
   `normalizeRulesetVersion` reads it as 1.0.0, the old rule, and every writer stores the full form.
 - **New work gets the latest.** A new Tournament, and a fork of a built-in with no base version
   named, take `latestVersionOf(code)`; the pickers list the latest version of each code, and a
-  Tournament on an older one shows it as "earlier end rules". Adopting another club's fork keeps that
-  fork's base version.
+  Tournament on an older one shows it as "earlier end rules". A copy of a club's TF_v1 fork is a new
+  formula ruleset, so it takes today's edition like every club ruleset created (§7bis.2).
 - **A version move.** On a built-in, moving to its other version keeps the Tournament's settings; a
   club ruleset's other version is its content, so the settings follow it (`settingsAfterMove`,
   `apps/api/src/modules/events/ruleset-move-config.ts`, rulings "A version move", "Club version").
@@ -1976,7 +2067,10 @@ bouts is where an official sees that entries still wait.
   bout read (`rules`), and the display from its Tournament's `/match-config`
   (`lib/bout-rules.ts`, `rulesOnPad`). A bout read without its own rules takes
   its Tournament's as the tablet last read them, and the "not confirmed" notice
-  says so.
+  says so. In both cases the buttons are put in force by the format's scoring
+  unit (`buttonsInForce`, `@myclash/types`): a venues bout shows one `+1` per
+  side (and one `1-1` where a stored afterblow button is shown), derived at read and
+  never written over the stored buttons.
 - **The Next and Previous tiles** are the server's once it has answered for the
   bout on screen, and "no neighbour" is such an answer. Until then they come
   from the order the tablet keeps (`usePadNeighbours`), so a bout opened from
@@ -2166,7 +2260,7 @@ When a user views their **My Schedule**, the system computes their personal sche
 2. **Referee assignments** — hard, cannot reschedule.
 3. **Workshop enrollments** — soft, user choice.
 
-For any pair `(item_a, item_b)` where time ranges overlap, the UI flags a **conflict**. A fighter is busy for a whole **block**, not only their own bouts: their Pool, their Swiss phase, and their elimination bracket from its first bout (whoever fights it) until they are out — a lost completed bout with nothing of theirs left to fight there; while still in, to the bracket's end (operator, 2026-11-23; the API sends `poolSpans` and `phaseSpans`, `duty-windows.ts`, `elimination-end.ts`). Every clash line, on every page and between two bouts too, names the block, never the opponent: "Pool 1 · Longsword Open", "Elimination · Longsword Open", "Swiss · Longsword Open" (`conflicts.ts`, `blockLabel`). A Workshop session's line adds the block's whole window, "Conflicts with Pool 1 · Longsword Open (09:00–12:00)": the block wins over a bout inside it. A referee duty is named by its round: "Referee · Quarter-final · Longsword Open" (`workshop-clash.ts`). The user can:
+For any pair `(item_a, item_b)` where time ranges overlap, the UI flags a **conflict**. A fighter is busy for a whole **block**, not only their own bouts: their Pool, until the later of its last bout's end and its programme bar's end (operator, 2026-11-27; `pool-block-ends.ts`), their Swiss phase, and their elimination bracket from its first bout (whoever fights it) until they are out — a lost completed bout with nothing of theirs left to fight there; while still in, to the bracket's end (operator, 2026-11-23; the API sends `poolSpans` and `phaseSpans`, `duty-windows.ts`, `elimination-end.ts`). Every clash line, on every page and between two bouts too, names the block, never the opponent: "Pool 1 · Longsword Open", "Elimination · Longsword Open", "Swiss · Longsword Open" (`conflicts.ts`, `blockLabel`). A Workshop session's line adds the block's whole window, "Conflicts with Pool 1 · Longsword Open (09:00–12:00)": the block wins over a bout inside it. A referee duty is named by its round: "Referee · Quarter-final · Longsword Open" (`workshop-clash.ts`). The user can:
 
 - Cancel the workshop enrollment.
 - Acknowledge the conflict (warning persists, but user proceeds).
@@ -2232,7 +2326,13 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
 - A person's schedule reads a booking by what it IS (`apps/api/src/modules/persons/person-workshops.ts`):
   anybody the person's privacy lets in reads the seats; the person alone reads their waitlist places,
   marked, and the sessions whose instructor refused them (rulings 235, 236). A refusal is a removal,
-  not a ban (ruling 219): the person's "Register again" removes it, then books.
+  not a ban (ruling 219): the person's "Register again" removes it, then books. Each seat names its
+  instructors, less those who hide their Workshops (ruling 132). The sessions the person TEACHES
+  come apart, as `teaching` (`readPersonTeaching`, keyed on the global person), behind the same
+  privacy switch — an instructor line is no seat; a draft Workshop shows on the instructor's own
+  read only. The schedules show both, each card marked
+  "Instructor" or "Attending" (`WorkshopRoleChip`); a session taught and booked shows once, as
+  taught (`scheduleWorkshops`), and a taught session takes part in the clash check.
 - Two pages book: the personal Workshops page (an account) and the public Workshop page
   `/e/[eventSlug]/w/[workshopSlug]` (an account or a guest session, ruling 261). Both read the
   caller's bookings from `GET /events/:event/my-schedule` and draw them with one set of controls
@@ -2255,8 +2355,9 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
   in the reader's language by one owner (`refusalWords`): the public page in its short message, the
   personal page in a line under that session's button until the next tap (ruling 294).
 - What the public page says beside the controls (rulings 266, 267, 270, 271, 272). A clash with the
-  caller's own fights and duties, warned and never blocked, from the one owner both pages ask
-  (`workshop-clash.ts`). A bookings read that failed, with a Retry. After a booking's 401, who the
+  caller's own fights, duties, the classes they teach ("Instructor · Demo Workshop 6") and the
+  sessions they already booked (a seat or a waitlist place), warned and never blocked, from the
+  one owner both pages ask (`workshop-clash.ts`). A session never warns of itself. A bookings read that failed, with a Retry. After a booking's 401, who the
   door did not know: a visitor reads the two ways in (the participants list, or sign in), a
   signed-in account with no roster row at the Event reads that it is not on the list
   (`unknownCaller` asks `/me`). A guest of the Event reads that a guest gets no alert: an alert goes
@@ -2507,6 +2608,19 @@ individual Tournament's Pool) or `{ teamId }` (a team Tournament's Pool). The ot
 with `details.reason` `entrant_kind_mismatch`. `DELETE pools/:poolId/members/:entrantId` takes the
 seat back by its side key: the Registration id, or the team id. The screens say each refusal in
 the reader's language (`apps/web-admin/src/lib/named-refusal.ts`).
+
+Generate Pools refuses a Tournament that already has a Pool phase, unless `?force=true`. Generate
+Bracket does the same for an elimination phase of either type, and Add Pool adds to the Pool phase
+it finds, or makes one. The question "does this Tournament have its Pools (or its bracket) yet" has
+one owner, `existingPhase` (`phases/existing-phase.ts`), which Claude's `draft_pools` and
+`draft_bracket` ask too (§28.5d). It fails CLOSED: a read error throws (a 5xx), and nothing is
+written. Read as "none", a database blip would let Generate Pools write a second Pool phase beside
+the first. `phases` has no unique index on (Tournament, type), so from then on every one-row read
+of the Pool phase would fail on two rows and read as "none" again, and nothing in the app could
+repair the Tournament. A race stays open: two Generate Pools at the same moment (two drafts
+applied at once) can both read "none" and both insert, because nothing ties the read to the
+insert. A partial unique index on `phases(tournament_id)` per type would close it; that is the
+operator's decision.
 
 See `berger.ts` for the round construction and the pool match labels.
 
@@ -3940,7 +4054,11 @@ complete the bout first, and the End once wrote `time_limit` over their reason. 
 in play carries no result (ruling 331, `noResultColumns`): the clock's reopen and a Start on a
 bout a forfeit ended before it began clear the winner and the end reason, so the next End names
 who leads on the board. `PATCH /status` takes no bout out of completed (ruling 338): it read no
-sheet and put no score back. A voided bout keeps its own.
+sheet and put no score back. A voided bout keeps its own. A bout completed through it names its
+winner, `winnerSideId`, one of its two sides, a Fighter or a team (ruling 1010, `winner_not_in_bout`), and clears the end reason: a
+result by hand is its winner alone. A level bout the clock ends as a draw stores `time_limit` with
+no winner; a clock End on a best-of bout still in play is refused (`series_not_decided`), since
+its rounds end it.
 A clock action over HTTP goes through `ScoringService.clockAction`: a bout a live record cut
 short (the record found it not completed) reads its sheet again once the clock has put it back
 in play. A bout fought to its end does not, by the board or under an override: a sheet at the
@@ -5074,7 +5192,9 @@ run window's piste change, a resize, the "+N" catch-up, Clear run, Clear day, a 
 Unscheduled panel, undo and redo. The body is `placements`: 1–2000 rows of `{ matchId, liceId,
 scheduledAt }`, each Match once, `null` to clear, no length. The service checks the editor bar, then
 that every Match is this Event's, then hands the batch as sent to `placeMatches`, which judges the
-pistes for the whole batch before it writes a row. The board used to send one
+pistes for the whole batch before it writes a row. "Each Match once" is the owner's rule:
+`placeMatches` refuses a batch that names one Match twice (400, before any read), for every door;
+the body's own check is input validation at the board's door. The board used to send one
 `PATCH /api/v1/matches/:id/schedule` per bout, all at once, and the server judged each against bouts
 that had not moved yet, so a Pool dragged later could be half refused and split in two. That route
 stays: the referee board's single-bout drop still uses it. The batch's id reads — Event membership
@@ -5233,7 +5353,19 @@ POST  /api/v1/events/:eventId/ai-assistant/drafts/:draftId/apply
 
 No draft is applied on a completed Event, whatever it does (283, 283a).
 
-V1 is constrained draft-and-review only. AI returns strict JSON actions for tournament config, pool planning, bracket generation, match-grid scheduling, and referee assignment. Organizers review or edit drafts before applying, and apply routes through existing deterministic tournament, phase, schedule, and referee assignment logic.
+V1 is constrained draft-and-review only. AI returns strict JSON actions for tournament config, pool planning, bracket generation, match-grid scheduling, and referee assignment. Organizers review a draft in words and apply or reject it, and apply routes through existing deterministic tournament, phase, schedule, and referee assignment logic.
+
+**Where a draft comes from** (`source`: `form`, `chat` or `mcp`; migration `0287`). The page's form asks the organisation's AI for the actions (`createDraft`). The in-app chat and Claude, through the MCP server (§28.5d), hand over actions they already hold: `createDraftFromAction(eventId, actor, actions, { source, prompt?, auditExtra? })` saves one draft of one or several actions. They are all of one kind, because a draft type allows one kind. An empty list, two kinds, or a kind no draft type has refuses with a 400 before any write. A draft from Claude has the prompt "Claude proposed: (kind)", spends none of the Event's AI usage (`ai_usage_feature` keeps the column default), and its create audit row adds `via: 'mcp'`, `clientId` and `clientName`.
+
+**A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
+
+**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed`. A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
+
+**A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
+
+**A schedule draft is checked whole, then written whole** (`assertPlacementsFit`, `applySchedule`). Before the claim, Apply checks every Match is at this Event, then gives every placement to the placement owner with `checkOnly` (`placeMatches`, which writes nothing). Two bouts of one draft on one Lice at one time, or a bout on a Lice the board has filled since, refuse the Apply: nothing moves, and the draft stays `ready`. After the claim, Apply writes every placement in ONE `placeMatches` call, as the schedule board writes a batch. One call per action refused a shift the check had passed: Marie moves M01 14:00→14:30, M02 14:30→15:00 and M03 15:00→15:30 on one Lice, and M01 alone met M02, still at 14:30. The owner leaves the batch's own bouts out by their old place, so the shift and a swap pass. The one call is not atomic: the owner writes row by row (`allSettled`). After its check passes, a row fails only on a database error, and the owner's refusal then says "k/N placements applied". The board can still change between the check and the write; the write's own check then refuses before any bout moves. A collision, at the check or at the write, refuses with 409 `schedule_collision` and "A bout of this draft overlaps another on its piste." (`placeSchedule`): the owner's own 409 names a Match by its id, and the page would show it. Any other refusal of the owner stays as it is. Like a move on the board, a moved bout's referees are not judged again (ADR-016 rejected refusing schedule moves that break a referee rule).
+
+**The page** (`/org/[slug]/events/[eventId]/ai-assistant`). `?draft=<id>` opens one draft through `GET …/drafts/:draftId`, so a link from Claude opens a draft older than the list's newest 50. An id of no draft at this Event (404) or a malformed one (400) shows "This draft is not at this Event.", never the API's sentence, which names the id. Choosing a draft in the history writes its id into the address. The draft shows in words only, with Apply and Reject (ruling 993): the JSON box and its Save are gone, so to change a draft the organiser rejects it and asks again. `DraftActionsView` (`apps/web-admin/src/components/ai/DraftActionsView.tsx`) words `readable` in EN and FR, each start on its Event's wall clock; the chat's proposal card shows the same view (ruling 995). After Apply or Reject the open draft reads again and shows its new state. A draft whose Apply started shows neither Apply nor Reject; one whose Apply stopped (`failed` and `applyStarted`) says so in words: "Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft." It never says how far the Apply got, because the count of completed actions is not what ran (ruling 997). `draft_closed` has its own words on the page and on the card, and the card reads the conversation again after any refused Confirm or Dismiss. `schedule_collision` has its own words on Apply, on the page and on the card (`applyFailureMessage`, `apps/web-admin/src/lib/discard-refusal.ts`).
 
 ### 26.5 Super-admin AI Data Quality (T-1305)
 
@@ -5300,7 +5432,7 @@ The tools take a Pool, a fighter or a referee by name, never by id (`pool`, `fig
 
 **Event hub AI budget card** (`/org/[slug]/events/[eventId]`) — collapsible, shown only when org has AI key configured. Spend cap number input saved via `PATCH /events/:eventId`. Read-only spend meter with progress bar (cap set) or plain spend total (no cap).
 
-**Organizer AI assistant** (`/org/[slug]/events/[eventId]/ai-assistant`) - event setup assistant with persisted draft history, editable structured actions, and step-by-step apply. Existing tournament, pools, bracket, schedule, and referee pages link into it with prefilled draft type context.
+**Organizer AI assistant** (`/org/[slug]/events/[eventId]/ai-assistant`) - event setup assistant with persisted draft history, one draft opened by `?draft=` and shown in words, and Apply / Reject (§26.4). Existing tournament, pools, bracket, schedule, and referee pages link into it with prefilled draft type context.
 
 **Natural-language tournament query** (`/org/[slug]/events/[eventId]`) - event hub query panel shown when org AI is configured. Organizer selects a tournament, asks English/French questions, sees rendered table/list/card/comparison/summary/empty results, can inspect tool metadata, rerun recent personal queries, and configure per-tournament access/rate settings.
 
@@ -5436,9 +5568,10 @@ delete photos it knows nothing of.
 ## 28. MCP connector
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
-Design and rulings 963–966 (calls A–F): `docs/superpowers/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 3 built: sign-in, and a door with twenty-two read tools
-(`whoami`, the nine of §28.5a and the twelve of §28.5b). Slice 4 (the rest) is in the spec.
+Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
+This section describes what slices 1 to 4 built: sign-in, and a door with twenty-eight tools.
+Twenty-three read (`whoami`, the nine of §28.5a, the twelve of §28.5b and the preview of §28.5c),
+and five write: the apply of §28.5c and the four draft tools of §28.5d.
 
 ### 28.1 Addresses
 
@@ -5567,9 +5700,16 @@ Every refusal logs the host it would have sent the person to.
   transport. A tool that throws returns `isError` with fixed words, and the cause goes to the log.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
-  (`/api/v1/mcp`, nothing beside it) without reading the switch. The door may pass only because no
-  tool writes: `mcp.http.test.ts` fails when a listed tool is not marked `readOnlyHint`. A tool that
-  writes (slice 4) calls `assertNotReadOnly` itself, as the sign-up doors under `auth/` do.
+  (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
+  in maintenance, and each tool that writes asks the switch itself. Five tools write:
+  `apply_referee_assignment` (§28.5c) and the four draft tools (§28.5d). Each calls
+  `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
+  anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
+  maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
+  right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
+  `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
+  proves that each of the five refuses in maintenance and writes nothing, and that a draft tool
+  reads nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
   `me/events`). It gives names, slugs and start dates, **never an id**: a model has no use for one,
@@ -5621,6 +5761,9 @@ The rules:
 - **A referee role is shown by the skill's name** (`skillName ?? role`) in `my_events` and
   `my_schedule`, as the app does. `my_upcoming` and the `my_stats` role keys carry the raw role:
   their services hold no name. `my_schedule`'s duties carry the duty's `roundCode`.
+- **`my_schedule` lists the Workshops taught and booked**, by start, each with its `role`
+  (teaching, attending), `waitlisted`, and the `instructors` of a session attended. A session
+  taught and booked is listed once, as taught — the app's rule (`scheduleWorkshops`).
 - **A Swiss Tournament lists no round standings.** `tournament_standings` answers
   `swiss: { rounds, roundsCompleted }` (null when there is no Swiss phase) and nothing more of
   it. A double-elimination bracket keeps its last round whole: the bronze split is for
@@ -5674,7 +5817,8 @@ The flow for one call:
 The rules:
 
 - **Claude skips three panel steps.** It writes no query history row, checks no AI key and applies
-  no per-hour limit. The door passes read-only mode, so no tool may write (ruling 985; spec call D).
+  no per-hour limit. The door passes read-only mode, so a read tool may not write (ruling 985; spec
+  call D).
   Claude does the language work, so the panel's model call has no use here.
 - **A refusal is one sentence:** "The organiser of (Tournament) lets (who) ask about it, and you
   are not one of them." The "who" follows the setting: organisers; organisers and the Event's
@@ -5694,6 +5838,348 @@ The calls made:
   hidden fighter profile reads only the dashboard, so a person always sees their own fights. A
   paginated match read would not. The career holds ten bouts, so there is no `offset`.
   The dashboard shows no opponent name. A later slice can add an owner-path paginated read.
+
+### 28.5c The referee swap (slice 4a)
+
+An organiser asks Claude to put a referee on one Match in one role, in place of the holder, or to
+take the holder off. Two tools do it, as preview → yes → apply (spec call E, ruling 963). Ruling 989
+split slice 4: 4a is this swap and removal, and 4b is the drafts (§28.5d). Ruling 990 added the
+removal and the app's name in the audit row. Code: `modules/mcp/tools/preview-referee-assignment.ts`,
+`apply-referee-assignment.ts`, and `referee-write-gate.ts`, which holds the questions both ask, so
+each rule has one owner. The calls G–Q below were made when slice 4a was planned. That plan is
+deleted, so this section is their record, corrected to the code. Adding the two tools raised
+`MCP_SERVER_VERSION` to `1.2.0`; slice 4b raised it to `1.3.0` (`mcp-server.ts:63`).
+
+| Tool                         | Input                                                                                                                                  | Annotations                                                                                     | Answer                                                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview_referee_assignment` | `event` (slug), `tournament` (slug), `match` (round code, `LSW-P2-M04`), `role` (name or id), `referee` (full name, or `null`: remove) | `readOnlyHint: true`                                                                            | `match` (code, Tournament, `start`, `timezone`, `piste`, `red`, `blue`), `role`, `from`, `to`, `crewBefore`, `crewAfter`, `level`, `warnings`, `confirmation`, `expiresAt`, `next` |
+| `apply_referee_assignment`   | `confirmation` only (1 to 4096 characters, `mcp-server.ts:96`)                                                                         | `readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: false` | `result: 'Done'`, `match` (code), `role`, `from`, `to`                                                                                                                             |
+
+`level` is `fine` or `discouraged`. `warnings` are sentences. `next` tells Claude to show the
+person the change, the crew after it and every warning, and to call apply only after they say yes.
+`destructiveHint` makes Claude ask before it calls apply. Neither tool answers an id: the
+confirmation is sealed, and everything else is a name or a code.
+
+**The preview, in order** (`preview-referee-assignment.ts:183-215`):
+
+1. No confirmation key → the tool throws (the generic failure). It never answers a preview that
+   apply could not check.
+2. The Event gate and the Tournament gate (`readableTournamentId`, §28.5b).
+3. The write gate (`refereeWriteRefusal`, `referee-write-gate.ts:60-78`): maintenance; the
+   organiser bar; an Event that is over; the referee board's lock. Each refuses with one sentence.
+4. The Match by its round code (call O).
+5. The role among the Event's skills (call P).
+6. A swap only: the referee by full name (call Q).
+7. The Match's crew (`readCrewRows`, `referee-write-gate.ts:130-155`): every active
+   `referee_assignments` row of the Match, its Pool and its Lice, all roles, with `person_id`. This
+   read throws on an error. `fetchRefereeAssignmentIndex` answers `[]` on an error, which here would
+   read as "nobody holds the role" and pass the holder check.
+8. The holder (`holderOf`, `referee-write-gate.ts:162-171`): the winning tier's row for the role
+   (`winningAssignmentRows`, `matches/resolve-match-referees.ts:96-113`), or none. Two rows of one
+   role in one tier take the lowest person id, so preview and apply name the same holder.
+9. A swap: the same person as the holder refuses. Else the checker judges it (`judgeSwap`,
+   `referee-write-gate.ts:248-273`, through `AssignmentBoardService.judgeVerdict`). Impossible
+   refuses, with every Impossible reason in words. Discouraged and Fine answer. A removal is not
+   judged (call M).
+10. The answer, the two fighters' names (`vw_tournament_query_matches`; a failed read throws) and
+    the sealed confirmation (call G).
+
+**The apply, in order** (`apply-referee-assignment.ts:181-240`):
+
+1. Maintenance first, before the token is opened or anything is read.
+2. No confirmation key → the tool throws.
+3. The token opens, or the tool refuses: "This confirmation is not valid any more. Preview the
+   change again."
+4. The Match and its Event, read from the Match row, never from the token (`readMatch`). A Match
+   that is gone gives the same refusal as a bad token. The Event's id is the lock's key.
+5. The write gate again: maintenance, the organiser bar, an Event that is over, the board lock.
+   Here it is an early exit only: a caller it refuses makes no call to GoTrue.
+6. The app's name (call L).
+7. The role by the token's skill id. A role that is gone gives the bad-token refusal.
+   Steps 7a to 9 run one apply at a time per Event (`runOnePerEvent`,
+   `tools/one-write-per-event.ts`, `gateRecheckWrite`); see "Two applies of one Event at once"
+   below. They are database reads and the write only, with no call to GoTrue.
+
+   - 7a. The Match and its Event, read again, and the write gate again on them. A wait behind
+     another apply can outlast the caller's editor role, the Event's status, the board's lock or
+     maintenance. So the gate that counts is the one asked after the wait, on the Event's status
+     as it is then.
+
+8. The recheck (`recheck`, `apply-referee-assignment.ts:118-153`), on a new crew read. The holder
+   must still be the token's `prev`, and who holds the role once written must still be the token's
+   `next` (call H). A removal: the holder must still be a Match-level row (call M). A swap: the new
+   referee must still be on the Event's referee roster and still hold the role's skill, and the
+   checker judges again. A new holder, a new holder after the write, a holder no longer at Match
+   level, or a referee off the roster refuses with "The referees of (code) changed since the preview.
+   Preview the change again." A referee who lost the role's skill since the preview refuses with
+   the preview's own sentence, "(name) does not hold the (role) skill at (Event)." One helper owns
+   that test and its words for both tools (`missingSkillRefusal`, `referee-write-gate.ts:184-197`).
+   It runs before the checker, whose skill check would throw a 400 (`qualifiedCandidate`,
+   `referees/write-verdict.ts`) and give the generic failure. Impossible refuses with its reasons
+   in words. A warning the person did not see refuses and names it (call I).
+9. The write: `MatchesService.setRefereeRoleAssignment(matchId, role, personId | null, confirm)`,
+   the route's own write (`matches.service.ts:411-455`). `confirm` is true only when the preview
+   showed a Discouraged reason. The write asks the board lock and judges again inside
+   (`judgeWrite`), and writes through `replace_match_referee_role` in one call. Its 409s become
+   refusals: a lock, a new Discouraged reason ("changed since the preview"), or an Impossible one
+   in words. Any other throw is the generic failure.
+10. The audit row, after the write only.
+
+The calls made (the operator may overrule):
+
+- **G. The confirmation is a sealed token, not a stored row.** It is AES-256-GCM over
+  `{v, sub, cid, matchId, role, personId, prev, next, codes, exp}`, sent as base64url of the IV, the tag
+  and the ciphertext (`tools/write-confirmation.ts`). The key is HKDF-SHA256 of
+  `SUPABASE_JWT_SECRET`, info `myclash/mcp/confirm/v1`. `McpController` derives it once
+  (`mcp.controller.ts:76-79`), and the tools never read the environment. A token lives 10 minutes
+  (`CONFIRMATION_TTL_MS`). It opens only for the same person (`sub`) and the same connector app
+  (`cid`). Sealed, not only signed: the ids inside stay hidden from the model. No table, no
+  migration and no new `.env` key: a stored row would need RLS and the archive guard for a
+  ten-minute life. `openConfirmation` answers `null` for anything wrong and never throws on input.
+- **H. The apply is single-use by state, not by a ledger.** The token carries `prev`, who held the
+  role at preview time (or nobody). Apply refuses unless the holder is still `prev`. After an
+  apply the holder has changed, so a replay of the same token refuses. A swap back needs a new
+  preview. The token also carries `next`, who holds the role once written: the `to` the person
+  saw. After a removal that is the Pool's or the Lice's holder of the role, or nobody. Apply
+  refuses unless the crew as it is now gives the same `next`. So if the Pool's holder changes
+  from Marc to Luc between preview and apply, the person who agreed to "Marc takes it back" gets
+  a refusal, not "Done, to Luc". The preview seals `next` for a swap too, where it is the new
+  person and the check always holds: one meaning for the field, and one comparison with no
+  branch on the kind of change.
+- **I. A warning the person did not see refuses.** Apply judges again. A Discouraged reason whose
+  code is not in the token's `codes` refuses, and names the new reason. "A warning seen" compares
+  reason **codes** only. The same code against another Match or another Pool counts as seen. That
+  is the token's design, and it is accepted: the token carries no data names.
+- **J. Who may change a referee: the app's own bar.** Editor or above in the Event's organisation
+  (`assertCanManageEvent`), the bar of `PUT matches/:id/referee-role-assignments`. Only its
+  `ForbiddenException` is a refusal. The tool does not call the route's helper: that helper needs
+  the request and asks GoTrue `/user`, which the MCP path must avoid (§28.3).
+- **K. A completed or archived Event refuses.** The tool reads the Event's status itself.
+  `EventReadOnlyGuard` finds no Event in `/api/v1/mcp` and passes the door.
+- **L. The audit row names the app (ruling 990).** See "The audit row" below. The name is read
+  once per apply, before the recheck.
+- **M. A removal takes off only a holder of this Match (ruling 990).** `replace_match_referee_role`
+  with no person deletes the Match's own rows of the role and inserts none. A holder from the
+  Pool's crew or the Lice's crew stays, so the preview refuses by name: "(name) holds (role) for
+  all of Pool (n), not this Match alone. Change it on the Pools page, or name someone for this
+  Match." A Lice-crew holder refuses the same way: "(name) holds (role) for every Match on
+  (piste), not this Match alone. Change it in MyClash, or name someone for this Match." No holder
+  refuses: "Nobody holds (role) on this Match." A removal is not judged: taking someone off a slot
+  breaks no referee rule, and `setRefereeRoleAssignment` skips the checker for it too.
+- **M2. The preview shows the Match's whole crew before and after.** The crew screens resolve one
+  tier for all roles together (Match, then Pool, then Lice). So the first Match-level row of any
+  role hides the Pool crew's other roles on that Match. The app's own per-Match write does the
+  same. The preview computes both crews with the same resolver (`rowsAfterWrite`, then
+  `winningAssignmentRows`), so the person sees that side effect before saying yes. `to` names who
+  holds the role once written. After a removal the Pool's or the Lice's holder of the role can take
+  the Match back, and `to` names them. It is `null` only when nobody holds the role after the write.
+- **N. The reason words have one owner.** `refereeReasonText` and `refereeReasonsText` live in
+  `@myclash/rulesets/scheduling/referee-reason-text`, beside the checker that owns the codes. The
+  translator is a parameter, so the package takes no i18n dependency. Web-admin and the API call
+  the same switch and the same `organizer.refereeBoard.reasons.*` keys. The API words them in
+  English (`createTranslator(messages.en)`, `referee-write-gate.ts:225`): Claude reads English and
+  answers the person in their language (spec call F). The words are fragments said after a name,
+  so a warning reads "(name) (reason)." and an Impossible refusal reads "(name) cannot take (role)
+  on (code): (reasons)."
+- **O. The Match is named by Tournament slug and round code** (`LSW-P2-M04`, what the app shows).
+  No column is unique, so the tool reads the Tournament's Matches, derives their codes
+  (`roundCodeFromMatchRow`) and compares case-blind. No match or several matches refuse. The read
+  and the compare have one owner, `tools/match-by-code.ts` (`tournamentBouts`, `matchByCode`),
+  which `draft_match_schedule` uses too (§28.5d).
+  PostgREST cuts a read at 1000 rows and says nothing (ruling 831). So the tool reads the Matches
+  page after page by id (`readEveryRowById`), and a bout past the first 1000 is found.
+- **P. The role is named by the skill's name or id** (`Déclarant` or `arbitre_declarant`), case-
+  and accent-blind, among the Event's skills (`referee_skills` with `event_id` null or this Event).
+  A refusal lists the Event's roles.
+- **Q. The referee is named by full name** from the Event's referee roster
+  (`QualificationsService.listEventReferees`). An exact name wins over a "contains" match, both
+  case- and accent-blind (`namedBest`). Several people → a refusal that names each with their
+  club, so Claude asks which. Nobody → a refusal. A person without the role's skill refuses by name.
+
+**The audit row** (`apply-referee-assignment.ts:242-271`). `setRefereeRoleAssignment` writes no
+audit row, so the tool writes one per write, after the write only:
+
+- action `match.referee_role_assigned`, or `match.referee_role_removed` for a removal;
+- entity `match` and the Match's id; actor the caller;
+- payload
+  `{ via: 'mcp', clientId, clientName, role, roleName, previousPersonId, personId, confirmedReasons }`.
+  `role` is the skill id (`arbitre_declarant`, `custom-…`) and `roleName` its name. `confirmedReasons`
+  holds the Discouraged codes the person confirmed. `previousPersonId` and `personId` are global
+  person ids; the audit log shows them as names (action-scoped rules in
+  `entity-label/audit-payload-refs.ts`).
+
+`clientName` is the name the app gave itself when it registered with GoTrue. Anyone can choose that
+name, so it proves nothing (§28.4). Two apps can share a name, or take a misleading one, so the
+row keeps `clientId` too: the id is the one forensic handle on the app. The tool reads it from GoTrue's admin
+`GET /admin/oauth/clients/{id}` (`auth.admin.oauth.getClient`), through `appName`
+(`tools/connector-app-name.ts`), which the draft tools' audit row reads too. A failed read, a throw or an
+answer with no `client_name` gives `null` and a logged warning. The write still goes ahead: the
+person is the actor either way. A failed audit insert is logged and never answered as a failure of
+the write, which has already landed.
+
+The races, named:
+
+- **Preview vs apply.** Someone changes the Match's referee in the app between the two. Call H (the
+  holder must still be `prev`) and call I (a new warning refuses) handle it.
+- **Apply's judge vs the write's own judge.** Apply judges, then the write judges again inside. An
+  Impossible reason born between them still refuses inside the write. A Discouraged one passes only
+  when the preview showed a reason (`confirm` true). When it showed none, the write refuses and the
+  tool says the referees changed. Accepted.
+- **The recheck vs the write.** The write does not compare the holder again. A change made in the
+  app between the crew re-read and the write is overwritten, and the audit row's
+  `previousPersonId` names the holder the re-read saw. The window is a few database reads: the
+  roster, the checker, and the write's own lock and checker reads. The app's name is the one call
+  to GoTrue (the sign-in server). It is read before the re-read and before the per-Event lock. So
+  no call to GoTrue sits between the re-read and the write, only database reads, and no apply of
+  the Event waits on GoTrue (`apply-referee-assignment.ts:16-22,221-224`). Accepted.
+- **Two applies of one Event at once.** Marie says "put Paul on LSW-P2-M04 and on LSW-P3-M01".
+  The two Matches overlap on two pistes. Claude previews both (each is Fine: neither is written
+  yet), and calls apply twice in one turn. Each apply's recheck, and each write's own `judgeWrite`,
+  would run before the other's RPC lands. `replace_match_referee_role` (migration 0207) takes no
+  lock. So both would pass, and Paul would referee two Matches at once: a hard rule-8 breach.
+  Fixed: the Match read, the write gate, the recheck and the write run one apply at a time per
+  Event (`runOnePerEvent`, `tools/one-write-per-event.ts`, a promise chain keyed by the Event
+  id). The second apply rechecks only once the first write settled, so its checker sees the
+  first duty and refuses. Its gate also runs after the wait. So an editor role removed, or an
+  Event completed or locked, while it waited refuses it too.
+  Different Events do not wait. The lock lives in the API process. Production runs one `api`
+  container (`infra/docker-compose.prod.yml`, no replicas). A second API process would need a
+  shared lock: a Postgres advisory lock on the Event id, taken in the same transaction as the
+  judge and the write. The app's doors take no such lock (ADR-016, "The contract at the doors").
+- **Two applies of one token at once.** The lock runs them one after the other. The first
+  writes; the second's recheck finds the new holder, not `prev`, and refuses (call H). With a
+  second API process and no shared lock, both could pass the `prev` check and write the same
+  person in the same role. `referee_assignments` has no unique index on Match and role, so the
+  Match would then have two identical rows. The app's crew screens show them once
+  (`uniqueReferees`, by name and role); Claude's preview lists the crew from
+  `winningAssignmentRows` with no dedupe and would name that referee twice. The next per-Match
+  write of that role deletes both rows.
+
+### 28.5d The draft tools (slice 4b)
+
+An organiser asks Claude for a big change: a new Tournament, its Pools, its bracket, or when and
+where its Matches are fought. Marie types "make 4 Pools in the Longsword Open, keep clubs apart".
+Claude calls `draft_pools`. MyClash saves one assistant draft (§26.4) and answers it by name, with
+a link. Nothing in the Event changes until Marie opens the link and presses Apply in MyClash
+(ruling 989). Code: `modules/mcp/tools/draft-gate.ts` (what every draft tool asks, and its
+answer), `draft-tools.ts` (three tools) and `draft-match-schedule.ts`. The tools save through the
+assistant's own `createDraftFromAction`, and Apply is the assistant's. Adding the four tools
+raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
+
+| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                    | The draft holds                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`) | one `create_tournament`            |
+| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`                                                                   | one `generate_pools`               |
+| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128)                                                                     | one `generate_bracket`             |
+| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                     | one `schedule_match` per placement |
+
+The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
+`generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
+answers `{ draft, link, status }`: `draft` is the draft's actions by name (`readable`, §26.4),
+`link` opens it, and `status` is `ready`. Every description ends with the same words: the tool
+changes nothing in the Event, Claude tells the person what the draft does and gives them the
+link, and the tools are for the organisation's admins (`DRAFT_NEXT`).
+
+**The gate, in order** (`draftGate`, `draft-gate.ts:78-98`):
+
+1. Maintenance (`maintenanceRefusal`), before any read.
+2. The Event by slug, through the public Event gate (`readableEventBySlug`). An Event the person
+   cannot see refuses like an unknown one (`noEventRefusal`).
+3. The Event's organisation: `events` with `organizations!inner(slug)`, by the Event's id. Its id
+   is for the bar, its slug for the link.
+4. An admin or owner of that organisation (call R). Only a `ForbiddenException` is a refusal:
+   "Only the organisation's admins can make drafts at (Event)."
+5. An Event that is over (`isOver`: completed or archived): "(Event) is over: nothing there can
+   change now."
+
+Then each tool asks what Apply would refuse (call X) and calls `saveDraft`
+(`draft-gate.ts:113-136`):
+
+1. No `DOMAIN` → the tool throws (the generic failure) before it saves: a draft whose link cannot
+   be built would be saved and never shown.
+2. The app's name (`appName`, `tools/connector-app-name.ts`), as in §28.5c.
+3. `createDraftFromAction` with the actions, `source: 'mcp'` and the audit extra (call S). It
+   asks the admin bar again and runs the draft's shape check.
+4. A draft the shape check marks `failed` answers a refusal with its errors ("MyClash cannot use
+   this draft: …"), never a link. A `ready` one answers `{ draft, link, status }`.
+
+The calls made (the operator may overrule):
+
+- **R. The draft tools need the page's bar: org admin or owner.** `createDraftFromAction`,
+  `applyDraft` and the assistant page all ask `assertOrgRole(…, 'admin')`. An editor could make a
+  draft they could not apply, so the gate refuses them first.
+- **S. A draft from Claude is `source = 'mcp'`.** Migration 0287 replaces the `source` CHECK with
+  `organizer_ai_assistant_drafts_source_allowed` (`form`, `chat`, `mcp`). The row's prompt is
+  "Claude proposed: (kind)". It sets no `ai_usage_feature`, so the column keeps its default: no AI
+  usage of the Event is spent (spec call D). The create audit row
+  (`event.ai_assistant_draft_created`) carries `via: 'mcp'`, `clientId` and `clientName` beside
+  `draftType`, `status`, `source` and `conversationId`. The fixed fields come last, so an extra
+  field cannot overwrite them.
+- **T. One draft, one or several actions.** `createDraftFromAction` takes a list (the chat passes
+  one). `draft_match_schedule` saves one action per placement in one draft; the other three save
+  one action. All the actions are of one kind, because a draft type allows one kind (§26.4).
+- **U. The names live in the API; the words live in web-admin.** `readableDraftActions` names
+  every id (§26.4). Claude reads those names and words them itself (spec call F); the page and the
+  chat card word them with `DraftActionsView`. No second wording of a draft exists in the API.
+- **V. The page opens one draft by `?draft=<id>`** (§26.4).
+- **W. The link is the one place an id leaves the MCP server.** It is
+  `https://admin.${DOMAIN}/org/(org slug)/events/(Event id)/ai-assistant?draft=(draft id)`
+  (`draftLink`): the page's route has the Event's id in its path. The controller reads `DOMAIN`
+  once (`config.get`), and the tools read no environment. The tests check the answer for raw ids
+  with `link` removed, and assert `link` itself.
+- **X. Each tool refuses before it saves what Apply would refuse, so a link never leads to a
+  draft Apply refuses at once.** After the gate:
+  - `draft_tournament`: a slug the Event already has, hidden Tournaments included
+    (`tournamentIdBySlug`); a weapon that is not active in the catalogue (`catalogWeaponName`;
+    the draft stores the catalogue's own name); a ruleset the organisation cannot use
+    (`EventsService.usableRulesetVersion`, Create Tournament's own check).
+  - `draft_pools` and `draft_bracket`: the Tournament by slug through the Tournament gate
+    (`readableTournamentIn`); a Tournament that has a Pool phase, or an elimination phase of
+    either type (`existingPhase`, §11quater.1): 'The Tournament "(slug)" already has Pools.
+    Change them in MyClash.' (or "a bracket", "Change it"). `force` is never exposed: a draft never
+    replaces Pools or a bracket, and the fought-bout guard (ruling 284) stays the app's.
+  - `draft_bracket` with a `qualifyCount`: a shape Generate Bracket cannot build (16 fighters in a
+    bracket of 8, a size that is not a power of 2). `buildBracketShape`
+    (`phases/bracket-shape.ts`) is the builder Generate Bracket calls, and its 400 becomes
+    "MyClash cannot build this bracket: (the builder's words)." Without `qualifyCount` nothing
+    is checked here: the count is the Tournament's registrations at Apply.
+  - `draft_match_schedule`: each Match by its round code (call O, `match-by-code.ts`; the
+    Tournament's bouts are read once); each piste by its name in the Event, case- and accent-blind
+    (`liceNames`), where an unknown name refuses and lists the Event's pistes, and a name two
+    pistes share refuses; each `start` as `YYYY-MM-DD HH:MM` on the Event's wall clock
+    (`eventZone`, `zonedToUtcIso`), stored as the UTC instant; the same Match placed twice. Then
+    every placement together goes to the placement owner with `checkOnly`
+    (`MatchPlacementService.placeMatches`, which writes nothing). A piste two bouts would hold at
+    once, in the draft or on the board, refuses: "A piste in this draft is busy at that time: …".
+    The owner's own 409 names a Match by id, so the tool never forwards it. Apply moves the
+    bouts as the schedule board does: their referees are not judged again, so a move can leave
+    a referee somewhere else at that time, as on the board (ADR-016, "Refuse schedule moves that
+    break a rule", rejected).
+
+  Not checked before the save: Generate Pools' "N Pools for M fighters" (the roster can change
+  before Apply), and a draft that goes stale between its save and Apply (below).
+
+- **Y. The create tool takes a name and a slug.** No slug owner exists to derive one from the
+  name. Claude sends the slug, checked by Create Tournament's own rule
+  (`createTournamentSchema.shape.slug`), not by the door's looser `slug` (`mcp-answer.ts:55`):
+  Apply calls the service without the DTO's pipe, so the door's rule would let a draft save a slug
+  the app refuses. A slug the Event already has refuses by name before the save.
+- **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
+  `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the five writing
+  tools (§28.5).
+
+The races, named (`draft-gate.ts:10-17`):
+
+- **The gate vs the save.** The gate and `createDraftFromAction` each ask the admin bar. An admin
+  removed between the two gets the generic failure, not the admin refusal. Accepted.
+- **The save vs Apply.** A draft can go stale before Apply: the slug is taken, Pools are made,
+  the weapon leaves the catalogue, the board fills a piste the draft places a bout on, or the
+  registrations a bracket without `qualifyCount` counts change. Apply asks each again. A busy
+  piste refuses the Apply before any bout moves, and the draft stays `ready`
+  (`assertPlacementsFit`, §26.4). The others fail inside Apply. The page shows the refusal once,
+  as Apply answers it, and never the draft's stored `error`. The draft reads `failed` and stays
+  closed (ruling 997, `markApplyFailed`).
 
 ### 28.6 Connected apps
 

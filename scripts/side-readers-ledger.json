@@ -87,8 +87,8 @@
     },
     "apps/api/src/modules/matches/clock.service.ts": {
       "verdict": "side-key",
-      "hits": 3,
-      "why": "`BOUT_COLUMNS` (`:157`-`:162`) reads both kinds of each side and both winner columns, for `timeLimitResult`, which judges them by `sidesOf` and `sideKey`; the clock itself reads no side"
+      "hits": 2,
+      "why": "`BOUT_COLUMNS` (`:162`-`:164`) reads both kinds of each side, for `timeLimitResult`, which names the leader's side by `sidesOf` and writes it with `winnerColumns`; a bout in play holds no winner (ruling 331), so no winner column is read; the clock itself reads no side"
     },
     "apps/api/src/modules/matches/correction-outcome.ts": {
       "verdict": "side-key",
@@ -497,10 +497,10 @@
       "hits": 4,
       "why": "the bracket page's forfeit names a slot's corner through `forfeitingSide` (`sideKey`) over the side's Registration and team; the slot override names each changed side by `registrationAId` / `registrationBId` or `teamAId` / `teamBId`, by the Tournament's kind"
     },
-    "apps/web-admin/app/org/[slug]/events/[eventId]/bracket/page.tsx": {
+    "apps/web-admin/app/org/[slug]/events/[eventId]/bracket/slot-from-match-row.ts": {
       "verdict": "side-key",
-      "hits": 2,
-      "why": "the forfeit and the override go through `bracket-kind.ts`; the forfeit is offered when both side ids are known, the podium reads the recorded winner by side id and a team's colour; its two hits are the realtime payload's declared Registration columns, which it does not read"
+      "hits": 6,
+      "why": "the bracket page's realtime merge: a change's winner is `sideKey(winner_registration_id, winner_team_id)` (`:43`), so a team bout's crown lands too; the Registration columns of the payload are declared, not read"
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/matches/[matchId]/forfeiting-side.ts": {
       "verdict": "side-key",
@@ -900,8 +900,8 @@
     },
     "packages/ui/src/utils/exchange-timeline.ts": {
       "verdict": "side-key",
-      "hits": 2,
-      "why": "`isRowOfSide` reads a row's side key `registration_id ?? team_id` inline (bundle rule) and a side with no key is nobody (`:287`, `:301`-`:303`); `rowSide` places a card or a protest by it. Every caller passes side keys (`redSideId` / `blueSideId`, `:178`-`:179`)"
+      "hits": 4,
+      "why": "`isRowOfSide` reads a row's side key `registration_id ?? team_id` inline (bundle rule) and a side with no key is nobody (`:301`-`:302`, `:316`); `rowSide` places a card or a protest by it. A protest's count per side is keyed by the same side key, a row naming neither under its own id (`:291`). Every caller passes side keys (`redSideId` / `blueSideId`)"
     },
     "packages/ui/src/utils/protest-chip.ts": {
       "verdict": "side-key",

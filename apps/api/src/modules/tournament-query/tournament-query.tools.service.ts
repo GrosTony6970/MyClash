@@ -337,7 +337,7 @@ export class TournamentQueryToolsService {
    */
   private async codesOf(matchIds: string[]): Promise<Map<string, string>> {
     try {
-      const summaries = await matchSummaries(this.supabase.service, matchIds);
+      const summaries = await matchSummaries(this.supabase.service, matchIds, null);
       return new Map([...summaries].map(([id, summary]) => [id, summary.roundCode]));
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
@@ -787,7 +787,11 @@ function empty(
  * over longer names that merely contain it ("Grace Hopper" vs "Grace Hopperton"); two with that
  * same exact name stay a list. The one owner of this rule, for fighters and referees.
  */
-function namedBest<T>(items: T[], nameOf: (item: T) => string | null | undefined, text: string) {
+export function namedBest<T>(
+  items: T[],
+  nameOf: (item: T) => string | null | undefined,
+  text: string,
+) {
   const wanted = text.trim();
   if (!wanted) return [];
   const found = items.filter((item) => contains(nameOf(item), wanted));

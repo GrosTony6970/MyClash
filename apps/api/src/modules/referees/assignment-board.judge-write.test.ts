@@ -241,6 +241,32 @@ describe('AssignmentBoardService.judgeWrite', () => {
     });
   });
 
+  it('judgeVerdict answers a Discouraged write with its reasons; judgeWrite still 409s on it', async () => {
+    const w = write({ matchIds: ['m-2'] });
+    const judged = await service.judgeVerdict('event-1', w);
+    expect(judged).toMatchObject({
+      verdict: {
+        level: 'discouraged',
+        reasons: [expect.objectContaining({ code: 'own_pool', level: 'discouraged' })],
+      },
+      matchIds: ['m-2'],
+      skippedMatchIds: [],
+    });
+    const error = await refusal(w);
+    expect(error.getResponse()).toMatchObject({ code: 'referee_needs_confirmation' });
+  });
+
+  it('judgeVerdict answers a Pool crew write without refusing it, her own bouts skipped', async () => {
+    const crew = write({ matchIds: ['m-1', 'm-2', 'm-3'], skipOwnBouts: true });
+    const judged = await service.judgeVerdict('event-1', crew);
+    expect(judged.verdict).toMatchObject({
+      level: 'discouraged',
+      reasons: [expect.objectContaining({ code: 'own_pool', level: 'discouraged' })],
+    });
+    expect(judged.matchIds).toEqual(['m-2']);
+    expect(judged.skippedMatchIds).toEqual(['m-1', 'm-3']);
+  });
+
   it('judges a whole Pool as the board does (the AI door)', async () => {
     const error = await refusal(write({ poolId: 'pool-a' }));
     expect(error.getResponse()).toMatchObject({ code: 'referee_needs_confirmation' });

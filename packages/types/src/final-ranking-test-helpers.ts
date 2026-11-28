@@ -60,7 +60,10 @@ export function mk(
     status: 'completed',
     redSideId: redSide.sideId,
     blueSideId: blueSide.sideId,
-    winnerSideId: null,
+    // A finished bout stores its result: the leader, as the server names it. The ranking reads
+    // the stored winner only (spec 2026-11-27-bout-result-is-stored).
+    winnerSideId:
+      redScore > blueScore ? redSide.sideId : blueScore > redScore ? blueSide.sideId : null,
     red: redSide,
     blue: blueSide,
     redScore,
