@@ -206,11 +206,12 @@ describe('CheckinService.listRoster', () => {
     const supabase = mockSupabase({
       persons: { rows: [person('p1', 'A')] },
       event_arrivals: { data: [], error: null },
-      registrations: { data: [{ id: 'r1', person_id: 'p1' }], error: null },
+      registrations: { rows: [{ id: 'r1', person_id: 'p1' }] },
       matches: {
-        data: [
+        rows: [
           {
             id: 'm1',
+            status: 'scheduled',
             scheduled_at: '2026-08-21T09:30:00Z',
             red_registration_id: 'r1',
             blue_registration_id: null,
@@ -219,7 +220,6 @@ describe('CheckinService.listRoster', () => {
             phases: { tournaments: { name: 'Longsword Open' } },
           },
         ],
-        error: null,
       },
     });
     const service = new CheckinService(

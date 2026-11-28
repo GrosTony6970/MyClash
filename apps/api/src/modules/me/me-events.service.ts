@@ -32,6 +32,9 @@ import {
   visibleTournaments,
 } from '../../common/auth/competition-visibility';
 import { knownRosterRows, readableEvents } from '../../common/auth/hidden-entrants';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { type PersonSchedule, PublicScheduleService } from '../persons/public-schedule.service';
@@ -1076,13 +1079,26 @@ export class MeEventsService {
     registrationIds: string[],
   ): Promise<Array<{ registrationId: string; count: number }>> {
     if (registrationIds.length === 0) return [];
-    const ids = registrationIds.join(',');
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select('red_registration_id, blue_registration_id')
-      .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`);
-    if (error) throw new Error(`My events: bout counts not read: ${error.message}`);
-    const rows = Array.isArray(data) ? (data as Row[]) : [];
+    // Past 1000 bouts PostgREST cuts a read and says nothing (1138): page by id, piece by piece.
+    // A bout whose two sides sit in two pieces is read twice: it counts once, by its id.
+    let read: Row[];
+    try {
+      read = await readEveryRowInChunks<string, Row>(registrationIds, (piece, after) => {
+        const ids = piece.join(',');
+        const query = this.supabase.service
+          .from('matches')
+          .select('id, red_registration_id, blue_registration_id')
+          .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      });
+    } catch (err) {
+      if (err instanceof PageReadFailed) {
+        throw new Error(`My events: bout counts not read: ${err.message}`, { cause: err });
+      }
+      throw err;
+    }
+    const rows = [...new Map(read.map((m) => [String(m['id']), m])).values()];
     const counts = new Map<string, number>();
     const bump = (id: unknown) => {
       if (typeof id === 'string' && registrationIds.includes(id)) {

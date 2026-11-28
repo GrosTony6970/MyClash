@@ -33,10 +33,9 @@ export interface GearEntry {
  * The current result per (person, weapon) from an append-only history.
  *
  * 0175 keeps every check so "failed at 09:20, passed at 09:50" is readable, so
- * "current" means newest. The query orders by `checked_at DESC`, which makes
- * the FIRST row seen for a key the winning one — but this does not rely on
- * that: it compares timestamps, so a caller that forgets the ordering gets the
- * right answer rather than a silently stale one.
+ * "current" means newest. The rows arrive in id order (the read is paged by
+ * id, ruling 1138), not by time, so this compares timestamps: the newest
+ * `checked_at` wins, and a tie keeps the first row seen.
  */
 export function latestCheckPerWeapon(rows: readonly GearCheckRow[]): Map<string, GearCheckRow> {
   const latest = new Map<string, GearCheckRow>();

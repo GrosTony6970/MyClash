@@ -2,6 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { FastifyRequest } from 'fastify';
 import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { slugify } from '../fighters/weapon-import.util';
 import type { RecordGearCheckDto } from './dto';
 import { queryEventRoster, ROSTER_LIMIT } from './roster-query';
@@ -253,13 +256,17 @@ export class GearService {
     personIds: string[],
   ): Promise<Map<string, CatalogWeapon[]>> {
     if (personIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('person_id,tournaments!inner(weapon,event_id)')
-      .in('person_id', personIds);
-    if (error) throw new BadRequestException(error.message);
-
-    const rows = (data ?? []) as unknown as Array<{
+    // Paged by id, piece by piece (1138): PostgREST cuts a read at 1000 rows and says nothing.
+    const rows = (await this.readEveryRefused(() =>
+      readEveryRowInChunks<string, Record<string, unknown>>(personIds, (piece, after) => {
+        const query = this.supabase.service
+          .from('registrations')
+          .select('id,person_id,tournaments!inner(weapon,event_id)')
+          .in('person_id', piece)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      }),
+    )) as unknown as Array<{
       person_id: string;
       tournaments: { weapon: string | null; event_id: string } | null;
     }>;
@@ -307,14 +314,30 @@ export class GearService {
     personIds: string[],
   ): Promise<Map<string, GearCheckRow>> {
     if (personIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('event_gear_checks')
-      .select('person_id,weapon_id,result,reason,checked_at')
-      .eq('event_id', eventId)
-      .in('person_id', personIds)
-      .order('checked_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
-    return latestCheckPerWeapon((data ?? []) as unknown as GearCheckRow[]);
+    // Paged by id (1138), so the newest check is picked by `latestCheckPerWeapon`, which compares
+    // `checked_at` and does not lean on the order of the rows.
+    const rows = await this.readEveryRefused(() =>
+      readEveryRowInChunks<string, Record<string, unknown>>(personIds, (piece, after) => {
+        const query = this.supabase.service
+          .from('event_gear_checks')
+          .select('id,person_id,weapon_id,result,reason,checked_at')
+          .eq('event_id', eventId)
+          .in('person_id', piece)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      }),
+    );
+    return latestCheckPerWeapon(rows as unknown as GearCheckRow[]);
+  }
+
+  /** A refused page is a 400 with the database's text, as every other gear read answers it. */
+  private async readEveryRefused<T>(read: () => Promise<T>): Promise<T> {
+    try {
+      return await read();
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      throw err;
+    }
   }
 
   private async assertPersonInEvent(eventId: string, personId: string): Promise<void> {

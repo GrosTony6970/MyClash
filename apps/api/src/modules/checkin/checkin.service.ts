@@ -4,6 +4,9 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
 import { tickFromDesk, untickFromDesk } from '../workshops/workshop-check-in';
 import { zonedDay } from '@myclash/time';
+import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import type { MarkArrivalDto } from './dto';
 import { PassService } from './pass.service';
@@ -269,13 +272,19 @@ export class CheckinService {
     personIds: string[],
   ): Promise<Map<string, ArrivalRow>> {
     if (personIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('event_arrivals')
-      .select('person_id,state,via,marked_at,reversed_at')
-      .eq('event_id', eventId)
-      .in('person_id', personIds);
-    if (error) throw new BadRequestException(error.message);
-    return new Map(((data ?? []) as unknown as ArrivalRow[]).map((row) => [row.person_id, row]));
+    // One row per Person (unique on event + person), so a piece of 200 cannot pass the cut of
+    // 1000: chunked, not paged. The long list is what outgrows the request line (1138).
+    const rows: ArrivalRow[] = [];
+    for (const piece of inListChunks(personIds)) {
+      const { data, error } = await this.supabase.service
+        .from('event_arrivals')
+        .select('person_id,state,via,marked_at,reversed_at')
+        .eq('event_id', eventId)
+        .in('person_id', piece);
+      if (error) throw new BadRequestException(error.message);
+      rows.push(...((data ?? []) as unknown as ArrivalRow[]));
+    }
+    return new Map(rows.map((row) => [row.person_id, row]));
   }
 
   /**
@@ -286,35 +295,44 @@ export class CheckinService {
    * matches on either side.
    */
   private async nextMatchByPerson(personIds: string[]) {
-    const { data: regs, error: regErr } = await this.supabase.service
-      .from('registrations')
-      .select('id,person_id')
-      .in('person_id', personIds);
-    if (regErr) throw new BadRequestException(regErr.message);
+    // Paged by id, piece by piece (1138): PostgREST cuts a read at 1000 rows and says nothing.
+    // A refused page is a 400 with the database's text, as every other desk read answers it.
+    try {
+      const regs = await readEveryRowInChunks<string, { id: string; person_id: string }>(
+        personIds,
+        (piece, after) => {
+          const query = this.supabase.service
+            .from('registrations')
+            .select('id,person_id')
+            .in('person_id', piece)
+            .order('id', { ascending: true });
+          return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+        },
+      );
+      const personByReg = new Map(regs.map((r) => [r.id, r.person_id]));
+      if (personByReg.size === 0) return new Map<string, never>();
 
-    const personByReg = new Map(
-      ((regs ?? []) as Array<{ id: string; person_id: string }>).map((r) => [r.id, r.person_id]),
-    );
-    if (personByReg.size === 0) return new Map<string, never>();
-
-    const regIds = [...personByReg.keys()];
-    const { data: matches, error: matchErr } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id,scheduled_at,red_registration_id,blue_registration_id,lices(name),pools(name),phases(tournaments(name))',
-      )
-      .eq('status', 'scheduled')
-      .not('scheduled_at', 'is', null)
-      .or(
-        `red_registration_id.in.(${regIds.join(',')}),blue_registration_id.in.(${regIds.join(',')})`,
-      )
-      .order('scheduled_at', { ascending: true });
-    if (matchErr) throw new BadRequestException(matchErr.message);
-
-    return indexEarliestByPerson(
-      (matches ?? []) as unknown as Array<Record<string, unknown>>,
-      personByReg,
-    );
+      const matches = await readEveryRowInChunks<string, Record<string, unknown>>(
+        [...personByReg.keys()],
+        (piece, after) => {
+          const ids = piece.join(',');
+          const query = this.supabase.service
+            .from('matches')
+            .select(
+              'id,scheduled_at,red_registration_id,blue_registration_id,lices(name),pools(name),phases(tournaments(name))',
+            )
+            .eq('status', 'scheduled')
+            .not('scheduled_at', 'is', null)
+            .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`)
+            .order('id', { ascending: true });
+          return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+        },
+      );
+      return indexEarliestByPerson(matches, personByReg);
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      throw err;
+    }
   }
 
   private async assertPersonInEvent(eventId: string, personId: string): Promise<void> {
@@ -332,8 +350,9 @@ export class CheckinService {
 }
 
 /**
- * First match wins per person — the query is already ordered by
- * `scheduled_at`, so the earliest is simply the first one seen.
+ * The earliest match per person, by instant. The pages come by id (1138), not by time, so the
+ * earliest is picked here: two bouts are compared by `Date.parse`, not as text (an offset can
+ * spell the same moment differently). A tie keeps the first one seen.
  */
 function indexEarliestByPerson(
   matches: Array<Record<string, unknown>>,
@@ -344,7 +363,10 @@ function indexEarliestByPerson(
     const sides = [match['red_registration_id'], match['blue_registration_id']];
     for (const regId of sides) {
       const personId = typeof regId === 'string' ? personByReg.get(regId) : undefined;
-      if (!personId || byPerson.has(personId)) continue;
+      if (!personId) continue;
+      const held = byPerson.get(personId);
+      if (held && Date.parse(held.scheduledAt ?? '') <= Date.parse(String(match['scheduled_at'])))
+        continue;
       byPerson.set(personId, {
         scheduledAt: (match['scheduled_at'] as string | null) ?? null,
         liceName: (match['lices'] as { name?: string } | null)?.name ?? null,

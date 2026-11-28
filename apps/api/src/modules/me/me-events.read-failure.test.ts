@@ -10,7 +10,7 @@ import { MeEventsService } from './me-events.service';
 type Chain = Promise<unknown> & Record<string, ReturnType<typeof vi.fn>>;
 function q(result: unknown): Chain {
   const promise = Promise.resolve(result) as Chain;
-  for (const m of ['select', 'eq', 'in', 'neq', 'order', 'or', 'maybeSingle']) {
+  for (const m of ['select', 'eq', 'in', 'neq', 'order', 'or', 'gt', 'limit', 'maybeSingle']) {
     promise[m] = vi.fn(() => promise);
   }
   return promise;
