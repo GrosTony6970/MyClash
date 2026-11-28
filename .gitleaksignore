@@ -1,0 +1,6 @@
+# Gitleaks findings judged false positives (operator ruling 1128, 2026-11-28). One fingerprint per
+# line, with the reason above it. Never add a real secret here: rotate it instead.
+
+# A fake id ('abcd…', a UUID-shaped test string) in the AI-assistant draft test, flagged as
+# generic-api-key by the push scan of the #109 merge commit.
+9e46126313f20d63c3cf4d5aad94584a7709f32b:apps/api/src/modules/organizer-ai-assistant/readable-draft.test.ts:generic-api-key:298
