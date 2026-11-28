@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`49` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`50` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -125,6 +125,7 @@ the pass/fail record.
 | `47` | fightbook                | `E2E_CLEANUP`, `E2E_FIGHTBOOK`, `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_FIGHTER_B_EMAIL`, `E2E_FIGHTER_B_PASSWORD`, `E2E_PUBLIC_URL`                                                                       |
 | `48` | mcp connector            | `E2E_API_URL`, `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_PUBLIC_URL`                                                                                                                                         |
 | `49` | team tournament          | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                   |
+| `50` | team members             | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 
 </div>
 
@@ -1422,6 +1423,24 @@ is scored through the API, the lower seed winning:
 - The League is deleted at the end. The Event is hard-deleted with `E2E_CLEANUP=1`, else
   flipped to `test` kind, as `15` does.
 
+## A team's named members and referee rule 8 (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/50-team-members.spec.ts` names the members of
+made-up teams (`_team.ts`) on a `test` Event of its own. Every Person it makes has a Global Person,
+so rule 8 can see them. Tournament A has one Pool of four teams, every seat named, and a Reserve on
+the first team; the Reserve is an Event referee with the role's skill:
+
+| step      | what it proves                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| bout crew | the Reserve on a bout of their team is 409 `referee_impossible`, `own_match`; a Person on no team takes it |
+| Pool crew | the Reserve on their team's Pool, own-Pool rule on, no confirm: 409 `referee_needs_confirmation`           |
+| size cut  | a size below a named seat is 409 `team_seat_above_size`, `details.params` name the seat and Person         |
+| notice    | the Pools page shows no cannot-check notice for A, and shows it for B (one team, one empty seat)           |
+
+- Neither referee check needs bout times: the Pools are drawn and never scheduled.
+- The Event is hard-deleted with `E2E_CLEANUP=1`, else kept: a `test` Event nobody sees.
+- Written from the code, not yet seen passing: read its first run as a first run.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1498,6 +1517,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 47  | FightBook between two fighters          | `47-fightbook.spec.ts`              | opt-in (`E2E_FIGHTBOOK=1`) + the fighter accounts     |
 | 48  | Connect Claude, then disconnect it      | `48-mcp-connector.spec.ts`          | needs fighter A; skips without it                     |
 | 49  | A team Tournament to its champion       | `49-team-tournament.spec.ts`        | opt-in (`E2E_TEAM_TOURNAMENT=1`); see above           |
+| 50  | A team's named members and rule 8       | `50-team-members.spec.ts`           | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow

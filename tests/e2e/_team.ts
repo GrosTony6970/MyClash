@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type APIResponse } from '@playwright/test';
 import type { Api } from './_api';
 import { POINT_CAP, scoreMatch } from './_bracket';
 import { poll } from './_pool';
@@ -13,9 +13,9 @@ import { poll } from './_pool';
  * the Pools spread by seed (`generate-pools` with `teamSpread: 'seed'`). A team Tournament takes
  * no club or skill spread, so the body sends neither (`team-pool-draw.ts`).
  *
- * The teams are made up and have no members: in slice 1b a team's seats are numbered by its
- * size, never named (ruling 973). Deliberately free of workspace-package imports, like its
- * siblings.
+ * The teams are made up and are made with no members; `putTeamMembers` names them (slice 1c-2a),
+ * and `makeEventReferee` puts a member on the Event's referee roster, for the rule-8 checks of
+ * `50-team-members.spec.ts`. Deliberately free of workspace-package imports, like its siblings.
  */
 
 /** One team, as `TEAM_COLUMNS` (`teams.service.ts`) returns it. */
@@ -48,7 +48,7 @@ export interface TeamPoolBout {
 const TEAM_NAMES = ['Alder Blades', 'Birch Guard', 'Cedar Hall', 'Damson Ward'];
 
 /** Every team gets this size unless the caller asks for another. */
-const TEAM_SIZE = 3;
+export const TEAM_SIZE = 3;
 
 /**
  * A team Tournament of four teams seeded 1 to 4, in `poolCount` Pools by seed. With two Pools
@@ -248,4 +248,60 @@ export async function playTeamBracket(
     expect(stuck, 'a bracket bout scored to the cap did not complete').toEqual([]);
   }
   return slots;
+}
+
+/** A team's whole roster, as the members write takes it (`replaceTeamMembersSchema`). */
+export interface TeamMembers {
+  size: number;
+  /** Persons of the Event (`persons.id`) on numbered seats, from 1. */
+  seats: Array<{ position: number; personId: string }>;
+  reserves: string[];
+  /** Any named member, or nobody. */
+  captainPersonId: string | null;
+}
+
+/** A team with its members, as the members write answers it (`TeamWire`, `@myclash/types/team-view`). */
+export interface NamedTeam {
+  id: string;
+  size: number;
+  members: Array<{
+    personId: string;
+    name: string;
+    position: number | null;
+    captain: boolean;
+    checked: boolean;
+  }>;
+  /** A seat with no name, or a member with no Global Person: rule 8 cannot see every Fighter. */
+  unchecked: boolean;
+}
+
+/**
+ * Replace a team's members in one save (`PUT tournaments/:id/teams/:teamId/members`). Answers the
+ * raw response: a refusal is a 409 whose `details` carry its `reason` and `params`.
+ */
+export function putTeamMembers(
+  api: Api,
+  tournamentId: string,
+  teamId: string,
+  members: TeamMembers,
+): Promise<APIResponse> {
+  return api.put(`tournaments/${tournamentId}/teams/${teamId}/members`, { data: members });
+}
+
+/**
+ * Put a Person on the Event's referee roster with the skill of `role`. Both writes key on the
+ * Global Person (`global_persons.id`), the id the referee board and rule 8 read.
+ */
+export async function makeEventReferee(
+  api: Api,
+  eventId: string,
+  globalPersonId: string,
+  role: string,
+): Promise<void> {
+  await api.ok(await api.post(`events/${eventId}/referees/${globalPersonId}`));
+  await api.ok(
+    await api.put(`events/${eventId}/referee-qualifications`, {
+      data: { personId: globalPersonId, role, rating: 3 },
+    }),
+  );
 }
