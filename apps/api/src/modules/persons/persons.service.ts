@@ -268,11 +268,13 @@ export class PersonsService {
   /** `eventId` is the Person's own Event: a refusal names teams of that Event only. */
   async deletePerson(personId: string, eventId: string): Promise<void> {
     const db = this.supabase.service;
-    const { data: regs } = await db
+    const { data: regs, error: regsError } = await db
       .from('registrations')
       .select('id')
       .eq('person_id', personId)
       .limit(1);
+    // A failed read is no answer: deleting on it could take a Person who has Registrations.
+    if (regsError) throw new BadRequestException(regsError.message);
 
     if (regs && regs.length > 0) {
       throw new BadRequestException(
