@@ -140,6 +140,26 @@ describe('readableDraftActions', () => {
     expect(filters('events', 'eq')).toEqual([['id', EVENT]]);
   });
 
+  it('carries a team spread through, and drops one the Pools page does not offer', async () => {
+    const draft = (teamSpread: unknown) => [
+      { kind: 'generate_pools', tournamentId: LONGSWORD, poolCount: 2, teamSpread },
+    ];
+
+    const readable = await readableDraftActions(seeded().service as never, EVENT, [
+      draft('seed'),
+      draft('random'),
+      draft('rating'),
+      draft('best'),
+    ]);
+
+    expect(readable.map(([action]) => (action as { teamSpread?: string }).teamSpread)).toEqual([
+      'seed',
+      'random',
+      'rating',
+      undefined,
+    ]);
+  });
+
   it("reads another Event's Tournament, Match, Pool, phase and role as missing", async () => {
     const readable = await readableDraftActions(seeded().service as never, EVENT, [
       [{ kind: 'generate_pools', tournamentId: FOREIGN_TOURNAMENT, poolCount: 2 }],

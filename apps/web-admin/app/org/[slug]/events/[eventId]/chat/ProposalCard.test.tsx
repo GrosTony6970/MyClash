@@ -33,6 +33,22 @@ describe('the chat proposal card', () => {
     expect(text).not.toMatch(UUID);
   });
 
+  it.each([
+    ['seed', 'teams spread by seed'],
+    ['random', 'teams spread by random draw'],
+    ['rating', 'teams spread by rating'],
+  ] as const)('names the %s team spread', (teamSpread, line) => {
+    const text = cardText(
+      draftOf([{ kind: 'generate_pools', tournament: { name: 'Longsword Open' }, teamSpread }]),
+    );
+
+    expect(text).toContain(line);
+  });
+
+  it('says no team spread for an individual Tournament', () => {
+    expect(cardText(draftOf([POOLS]))).not.toContain('teams spread');
+  });
+
   it('says Apply of the proposal stopped before it finished, not that it failed its check', () => {
     const text = cardText(draftOf([POOLS], { status: 'failed', applyStarted: true }));
 

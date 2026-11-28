@@ -800,7 +800,7 @@ export class OrganizerAIAssistantService {
       '{"kind":"generate_pools","tournamentId":<string>, plus at least one of ' +
       '"poolCount":<number> or "targetSize":<number>; optional ' +
       '"enforceSchoolSeparation":<boolean>,"enforceSkillBalance":<boolean>,"seed":<number>. ' +
-      'A team tournament instead takes "teamSpread":"seed"|"random" (required), and "seed":<number> ' +
+      'A team tournament instead takes "teamSpread":"seed"|"random"|"rating" (required), and "seed":<number> ' +
       'only with "random"; it takes no enforceSchoolSeparation or enforceSkillBalance}',
     bracket_plan:
       '{"kind":"generate_bracket","tournamentId":<string>; optional ' +

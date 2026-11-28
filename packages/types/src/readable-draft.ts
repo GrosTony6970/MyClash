@@ -55,6 +55,8 @@ export type ReadableDraftAction =
       schoolSeparation?: boolean;
       skillBalance?: boolean;
       seed?: number;
+      /** How a team Tournament spreads its teams over the Pools. */
+      teamSpread?: 'seed' | 'random' | 'rating';
       /** Replace the Tournament's Pools when it has some. */
       force?: boolean;
     }

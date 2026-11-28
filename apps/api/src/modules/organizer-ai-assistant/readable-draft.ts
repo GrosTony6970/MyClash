@@ -60,6 +60,10 @@ const count = (value: unknown): number | undefined =>
 const flag = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined;
 
+/** A team spread the Pools page offers; any other value reads as none. */
+const teamSpreadOf = (value: unknown): 'seed' | 'random' | 'rating' | undefined =>
+  value === 'seed' || value === 'random' || value === 'rating' ? value : undefined;
+
 /**
  * The uuid ids `key` holds across the actions of `kinds`, once each. Any other value is never
  * sent: one value Postgres cannot read as a uuid refuses the whole read (22P02), and the list,
@@ -267,6 +271,7 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
     schoolSeparation: flag(a['enforceSchoolSeparation']),
     skillBalance: flag(a['enforceSkillBalance']),
     seed: count(a['seed']),
+    teamSpread: teamSpreadOf(a['teamSpread']),
     force: flag(a['force']),
   }),
   generate_bracket: (a, n) => ({

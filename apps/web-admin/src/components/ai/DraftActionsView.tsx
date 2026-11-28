@@ -74,6 +74,7 @@ function actionParts(action: ReadableDraftAction, t: Translator, bcp47: string):
         ...(action.seed !== undefined
           ? [t('organizer.aiAssistant.readable.seed', { seed: action.seed })]
           : []),
+        ...teamSpreadLine(action.teamSpread, t),
         ...(action.force ? [t('organizer.aiAssistant.readable.replacesPools')] : []),
       ];
     case 'generate_bracket':
@@ -131,6 +132,13 @@ function seededFrom(value: ReadablePhase | ReadableMissing, t: Translator): stri
     phase: phaseTypeWord(value.type, t),
     tournament: value.tournament,
   });
+}
+
+function teamSpreadLine(spread: 'seed' | 'random' | 'rating' | undefined, t: Translator): string[] {
+  if (spread === 'seed') return [t('organizer.aiAssistant.readable.teamSpreadSeed')];
+  if (spread === 'random') return [t('organizer.aiAssistant.readable.teamSpreadRandom')];
+  if (spread === 'rating') return [t('organizer.aiAssistant.readable.teamSpreadRating')];
+  return [];
 }
 
 function poolsSentence(

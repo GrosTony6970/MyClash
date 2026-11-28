@@ -112,9 +112,12 @@ describe('the assistant generates Pools for an individual Tournament', () => {
 });
 
 describe('the chat tool generate_pools', () => {
-  it('offers the team spread, as seed or random', () => {
+  it('offers the team spread, as seed, random or rating', () => {
     const tool = ORGANIZER_CHAT_TOOLS.find((t) => t.name === 'generate_pools');
     const properties = (tool?.parameters as { properties: Record<string, unknown> }).properties;
-    expect(properties['teamSpread']).toEqual({ type: 'string', enum: ['seed', 'random'] });
+    expect(properties['teamSpread']).toEqual({
+      type: 'string',
+      enum: ['seed', 'random', 'rating'],
+    });
   });
 });
