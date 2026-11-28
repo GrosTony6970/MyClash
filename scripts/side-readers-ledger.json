@@ -3,12 +3,12 @@
     "apps/api/src/modules/checkin/checkin.service.ts": {
       "verdict": "not-yet",
       "hits": 6,
-      "why": "1c: (1c-2) the check-in desk lists a person's next bouts by Registration (`:304`-`:344`); named members are people of 1c"
+      "why": "1c: (1c-2b) the check-in desk lists a person's next bouts by Registration (`:304`-`:344`); named members are people of 1c"
     },
     "apps/api/src/modules/checkin/gear.service.ts": {
       "verdict": "not-yet",
       "hits": 16,
-      "why": "1c: (1c-2) the gear check names the Fighters of a bout by Registration (`:144`-`:152`); named members are people of 1c"
+      "why": "1c: (1c-2b) the gear check names the Fighters of a bout by Registration (`:144`-`:152`); named members are people of 1c"
     },
     "apps/api/src/modules/events/events.service.ts": {
       "verdict": "side-key",
@@ -194,12 +194,12 @@
     "apps/api/src/modules/mcp/tools/tournament-query.test-helper.ts": {
       "verdict": "no-side-read",
       "hits": 4,
-      "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`) and reads no side; the tools service it drives is its own `not-yet` line (1c-2)"
+      "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`) and reads no side; the tools service it drives is its own `not-yet` line (1c-2b)"
     },
     "apps/api/src/modules/me/me-events.service.ts": {
       "verdict": "not-yet",
       "hits": 15,
-      "why": "1c: (1c-2) a person's own Events and Pools by Registration (`:1034`-`:1040`); personal schedule of named members is 1c"
+      "why": "1c: (1c-2b) a person's own Events and Pools by Registration (`:1034`-`:1040`); personal schedule of named members is 1c"
     },
     "apps/api/src/modules/notifications/event-handlers/swiss-round-context.ts": {
       "verdict": "individual-only",
@@ -234,12 +234,12 @@
     "apps/api/src/modules/people-context/people-context.service.ts": {
       "verdict": "not-yet",
       "hits": 15,
-      "why": "1c: (1c-2) people paths read bout sides by Registration (`:326`-`:354`); the final placement ranks the bracket read by side key (T7)"
+      "why": "1c: (1c-2b) people paths read bout sides by Registration (`:326`-`:354`); the final placement ranks the bracket read by side key (T7)"
     },
     "apps/api/src/modules/persons/public-schedule.service.ts": {
       "verdict": "not-yet",
       "hits": 9,
-      "why": "1c: (1c-2) a person's schedule reads bout sides by Registration (`:335`-`:389`); personal schedule of named members is 1c"
+      "why": "1c: (1c-2b) a person's schedule reads bout sides by Registration (`:335`-`:389`); personal schedule of named members is 1c"
     },
     "apps/api/src/modules/phases/bracket-advance.service.ts": {
       "verdict": "side-key",
@@ -475,7 +475,7 @@
     "apps/api/src/modules/tournament-query/tournament-query.tools.service.ts": {
       "verdict": "not-yet",
       "hits": 15,
-      "why": "1c: (1c-2) the assistant's Tournament queries find a Fighter's bouts by Registration (`:268`-`:273`, `:296`-`:310`) and count a Fighter's wins by Registration (`computeStats`, `:696`-`:722`). The bracket table names a bout's winner by side key (`winnerName`, `:855`-`:863`). Their names come from view 0284, which replaced 0193 and names a team side by its team. Not in the design's slice list, put with the rest of a Tournament"
+      "why": "1c: (1c-2b) the assistant's Tournament queries find a Fighter's bouts by Registration (`:268`-`:273`, `:296`-`:310`) and count a Fighter's wins by Registration (`computeStats`, `:696`-`:722`). The bracket table names a bout's winner by side key (`winnerName`, `:855`-`:863`). Their names come from view 0284, which replaced 0193 and names a team side by its team. Not in the design's slice list, put with the rest of a Tournament"
     },
     "apps/api/src/workers/alert-still-wanted.ts": {
       "verdict": "individual-only",

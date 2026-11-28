@@ -478,6 +478,40 @@ What is **not** derivable from the DDL, and so belongs here:
   while a live link exists (`league_link_blocks_team`). The League doors refuse first, with the
   same named 409 (`team_tournament_league`). The HEMA Ratings export leaves a team Tournament out
   and names it in its answer (`apps/api/src/modules/exports/exports.service.ts`).
+- **A team names its members** (slice 1c-2a). A Slot holds a Person of the Event, and a Reserve is a
+  row with a Person and no number. One Captain may be any named member (ruling 1121). One write
+  replaces the whole roster: `PUT tournaments/:tournamentId/teams/:teamId/members` calls the
+  function `replace_team_members` (migration 0290). It deletes the team's live rows, sets `size`
+  and inserts the new rows in one transaction. It refuses in named 409s: `team_member_gone`,
+  `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
+  `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
+  on another team of the Tournament). The API adds `team_bout_running`
+  (`apps/api/src/modules/teams/team-bout-running.ts`). A Person on two teams of one Tournament at
+  once is caught by a unique index, so two saves that race cannot both win. The index is per
+  Tournament: a Person may hold a place in two team Tournaments (ruling 1112). The Team wire is
+  the type in `@myclash/types/team-view`. One reader builds every roster, `teamRostersOf`, and one
+  function, `uncheckedTeam`, says that rule 8 cannot see a team: a Slot has no name, or a named
+  member has no Global Person. A team the roster read does not return counts as unchecked too
+  (`uncheckedTeamIdsOf`, `apps/api/src/modules/teams/team-roster-read.ts`).
+- **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
+  fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
+  through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
+  the bracket. A member with no Global Person is left out of the check, never put under an empty
+  id. The notice "rule 8 cannot check this team" has one owner on the web
+  (`apps/web-admin/src/components/UncheckedFightersNotice.tsx`). It shows on the Pools page, on the
+  bracket's Referees tab and crew editor, and in the assistant and chat drafts. The schedule
+  board has its own copy of the rule, and it too sees a team's named members
+  (`referee-conflict-rows.ts` in the schedule page folder of web-admin).
+- **A named member is private data** (slice 1c-2a). A Person who is on a team of a draft
+  Tournament stays hidden from the public (`enteredOnlyIn` in
+  `apps/api/src/common/auth/hidden-entrants.ts` reads `team_slots`). A plain delete of a Person who
+  holds a seat is refused and names the team. A force delete empties the seat, which stays, and
+  refuses only while a bout of that team runs (ruling 1107). A person's data export includes the
+  bouts of their teams (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
+  archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
+  dialog names the members, the Reserves and the Captain
+  (`TeamMembers.tsx` in the Teams page folder of web-admin). The
+  web-admin page budget is 475 KiB (ruling 1122).
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.

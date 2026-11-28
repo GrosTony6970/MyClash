@@ -96,7 +96,7 @@ as a general option, used rarely.
 | 30  | **A team's rating is the average of its rated, named seat-holders** (ruling 1109). Reserves do not count. A team with no rated member goes last. Slice 1c-2b.                                                                                                                                                                                                                                                                         |
 | 31  | **In the assistant and the MCP tools, the team is the entrant** (ruling 1110): find, stats, rank and summary work per team; "find fighters" also lists the named members under their team; a team bout gives no personal stats. Slice 1c-2b.                                                                                                                                                                                          |
 | 32  | **A forfeit taken back after a card was saved stops that card's resend** (ruling 1111): the tablet does not send the card again and forfeit the bout in silence. The card stays on record, and the organiser decides. Slice 1c-2b.                                                                                                                                                                                                    |
-| 33  | **A person may fight in a team and in an individual Tournament, or in two team Tournaments, of one Event** (ruling 1112). The double-booking warning (ruling 1105) catches a clash. Slice 1c-2a.                                                                                                                                                                                                                                      |
+| 33  | **A person may fight in a team and in an individual Tournament, or in two team Tournaments, of one Event** (ruling 1112). Slice 1c-2a allows it, and nothing warns of a clash yet: the double-booking warning (ruling 1105) is slice 1c-2b.                                                                                                                                                                                           |
 | 34  | **The scoring pad's gear panel shows every named member of both teams** with their gear result, in a compact list (ruling 1113). Slice 1c-2b.                                                                                                                                                                                                                                                                                         |
 | 35  | **Follow cards and alerts stay individual** (ruling 1114), on purpose: following a person does not follow their team. Slice 1c-2b.                                                                                                                                                                                                                                                                                                    |
 | 36  | **A team cannot lose a seat that holds a name** (ruling 1115): the cut is refused with a message that says why. A team has at most 10 seats and reserves together. Slice 1c-2a.                                                                                                                                                                                                                                                       |
@@ -156,9 +156,10 @@ Each is a proposal with its reason. Correct any of them.
     (`apps/api/src/modules/registrations/registrations.service.ts:167`, `:255`).
 15. **If the scorekeeper dismisses a survivor swap, the Fighter stays on** and keeps taking points.
     The team is out only when every slot has taken its number. Follows from anti-goal 3.
-16. **A named member is "fighting" in more places, from slice 1:** their personal schedule shows the
-    team's Matches, and the schedule board's double-booking check sees them (a member who also
-    fights an individual Match at the same time). Bout alerts stay a non-goal.
+16. **A named member is "fighting" in more places, from slice 1c-2b** (rulings 1104 and 1105):
+    their personal schedule shows the team's Matches, and the schedule board's double-booking check
+    sees them (a member who also fights an individual Match at the same time). Slice 1c-2a builds
+    neither. Bout alerts stay a non-goal.
 17. **A member can be replaced during the Tournament** (injury, substitute). Past Exchanges keep
     pointing at the member who really fought. So an Exchange stamps the slot _row_, not the slot
     number; replacing a member retires the old row and opens a new one at the same number.
@@ -623,10 +624,10 @@ Each slice is usable alone and lands as several single-concern commits.
        answer is lost. The organiser takes back card 1's forfeit. Then card 2's resend forfeits
        again, because card 1's forfeit is older than card 2. The case is rare and the re-forfeit is
        silent.
-     - The 13 other `not-yet` lines of `scripts/side-readers-ledger.json`.
+     - The 6 other `not-yet` lines of `scripts/side-readers-ledger.json`.
 
-     Ruling 1104 splits 1c-2 into 1c-2a and 1c-2b (decision 25). **1c-2a, names safely, is planned,
-     not built.** Its items, in order:
+     Ruling 1104 splits 1c-2 into 1c-2a and 1c-2b (decision 25). **1c-2a, names safely, is built**
+     (commits `102ed91df` to `576d52814` on `feat/team-tournaments`; 1c-2b is not built). Its items, in order:
      - The roster write: migration 0290, one atomic write of a team's members.
      - The members route and the Team wire.
      - Rule 8 by member on the referee board.

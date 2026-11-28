@@ -212,3 +212,9 @@ Every named member of both teams is fighting for the whole team Match. The reach
 an individual Fighter today: the checker knows a person by their Global Person, so a member whose
 Person is not linked to one is as invisible as an unnamed slot. Both cases get the mark and the
 notice above.
+
+**Built in slice 1c-2a.** A Reserve fights the whole team Match, like a Slot holder, so rule 8
+treats them the same (ruling 1106; no setting). The referee board sees a member through their
+Global Person, in Pools and in the bracket. A bracket bout carries the same notice as a Pool bout
+when its team has an empty Slot or a member with no Global Person. One owner shows the notice on
+every screen that assigns referees.
