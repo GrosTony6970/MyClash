@@ -3,10 +3,10 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { FormField, TournamentColorDot, statusLabel } from '@myclash/ui';
 import { TOURNAMENT_COLORS } from '../../tournaments/_lib/tournament-colors';
-import type { TeamForm } from '../team-form';
+import { seatSize, type TeamForm } from '../team-form';
 
 /** The seat list's heading: the FormField eyebrow, for a list that is not a field. */
-const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-muted';
+export const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-muted';
 
 /**
  * The team dialog's fields, on `FormField` (the light admin field, known-deviations D6): name,
@@ -80,13 +80,12 @@ function ColorField({ value, onChange }: { value: string; onChange: (color: stri
 }
 
 /**
- * The team's seats, numbered by its size and empty: in slice 1b a team names no members (ruling
- * 973). Read-only.
+ * A new team's seats, numbered by its size and empty: the team names its members once it exists
+ * (slice 1c-2a, call 22; `TeamMembers`). Read-only.
  */
 export function SeatList({ size }: { size: string }) {
   const { t } = useI18n();
-  const count = Number(size);
-  const seats = Number.isInteger(count) && count >= 1 && count <= 10 ? count : 0;
+  const seats = seatSize(size, 0);
   return (
     <div className="space-y-1">
       <p className={EYEBROW}>{t('organizer.teams.seats')}</p>

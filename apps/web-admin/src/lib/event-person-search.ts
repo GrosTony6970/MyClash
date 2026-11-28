@@ -1,17 +1,21 @@
+import type { Person } from '@myclash/types';
 import { fuzzyMatch } from '@myclash/ui';
 
 /**
  * The search over an Event's people, for a screen that picks one of them: a Workshop session's
- * roster (operator ruling 535). One owner: every picker of the Event's people searches here.
+ * roster (operator ruling 535), a team's members (slice 1c-2a, call 16). One owner: every picker
+ * of the Event's people searches here.
  */
 
-/** One of the Event's people, as `GET events/:eventId/persons` lists them. */
-export interface EventPerson {
-  id: string;
-  givenName: string;
-  familyName: string;
-  clubLabel: string | null;
-}
+/**
+ * One of the Event's people, as `GET events/:eventId/persons` lists them: the API's `Person`.
+ * `globalPersonId` is their MyClash profile; null for none, so referee rule 8 cannot see them
+ * (ADR-016).
+ */
+export type EventPerson = Pick<
+  Person,
+  'id' | 'givenName' | 'familyName' | 'clubLabel' | 'globalPersonId'
+>;
 
 /** At most this many people are offered under the search field. */
 export const MAX_CANDIDATES = 8;

@@ -5,7 +5,7 @@ import { Button, EmptyState, useConfirm } from '@myclash/ui';
 import { useState } from 'react';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
 import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
-import { teamRefusal } from '../team-refusal';
+import { teamRefusal, teamWriteRefusal } from '../team-refusal';
 import { useTeams, type TeamSave } from '../useTeams';
 import { TeamDialog } from './TeamDialog';
 import { TeamsTable } from './TeamsTable';
@@ -28,10 +28,11 @@ function useTeamActions(tournamentId: string) {
     return done;
   }
 
-  /** A refused save in words; a members write taken before it is said, or it is typed again. */
-  function refusalOf(write: TeamSave): string | null {
+  /** A refused save in words, a members write taken first said too; `ofTeam`: see TeamDialog. */
+  function refusalOf(write: TeamSave, ofTeam: boolean): string | null {
     if (write.ok) return null;
-    const refused = teamRefusal(write.failure, t, t('organizer.teams.saveError'));
+    const worded = ofTeam ? teamWriteRefusal : teamRefusal;
+    const refused = worded(write.failure, t, t('organizer.teams.saveError'));
     if (!refused || !('membersSaved' in write)) return refused;
     return `${t('organizer.teams.membersSaved')} ${refused}`;
   }
@@ -46,7 +47,8 @@ function useTeamActions(tournamentId: string) {
     });
     if (!sure) return;
     const done = await teams.remove(team.id);
-    const refused = done.ok ? null : teamRefusal(done.failure, t, t('organizer.teams.deleteError'));
+    const error = t('organizer.teams.deleteError');
+    const refused = done.ok ? null : teamWriteRefusal(done.failure, t, error);
     setOutcome(refused ? errorOutcome(refused) : successOutcome(t('organizer.teams.deleted')));
   }
 
@@ -98,6 +100,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
         <TeamDialog
           key={editing.teamId ?? 'new'}
           team={edited}
+          teams={teams.teams}
           defaultSize={tournament.teamDefaultSize}
           onClose={() => setEditing(null)}
           onSubmit={(form, loaded) => actions.submit(loaded, form)}

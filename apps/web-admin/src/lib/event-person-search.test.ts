@@ -11,6 +11,7 @@ const person = (id: string, givenName: string, familyName: string): EventPerson 
   givenName,
   familyName,
   clubLabel: null,
+  globalPersonId: null,
 });
 const LEA = person('lea-row', 'Léa', 'Martin');
 const PAUL = person('paul-row', 'Paul', 'Durand');

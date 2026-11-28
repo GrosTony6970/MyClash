@@ -1,20 +1,29 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
+import { EVENT_ID, EVENTS_READ, type } from '../archived-page.fixtures';
 import {
-  EVENT_ID,
-  EVENTS_READ,
-  openEventPage,
-  type,
-  type OpenedPage,
-} from '../archived-page.fixtures';
-import EventTeamsPage from './page';
+  LYON,
+  READS,
+  TEAMS,
+  body,
+  closePage,
+  dialog,
+  field,
+  fill,
+  listReads,
+  open,
+  press,
+  refused,
+  sent,
+  settle,
+  type Answer,
+} from './teams-page.fixtures';
 
 /**
  * The Teams page (Team Tournaments, slice 1b-1): the teams of the Event's team Tournaments, and
  * their create, save, delete and logo, each sent to `tournaments/:id/teams` (T3). Every refusal
- * the API names is said in words.
+ * the API names is said in words. A team's members: `page.members.test.tsx`.
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'club', eventId: 'ev1' }),
@@ -33,86 +42,7 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 
-type Answer = Awaited<ReturnType<typeof apiRequest>>;
-
-const TEAMS = '/api/v1/tournaments/tt-1/teams';
-const LYON = {
-  id: 'team-1',
-  tournamentId: 'tt-1',
-  name: 'Lyon Blades',
-  slug: 'lyon-blades',
-  size: 3,
-  seed: 1,
-  color: 'blue',
-  logoUrl: 'http://img.test/lyon.png',
-  members: [],
-  unchecked: true,
-};
-const READS = {
-  [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open 2026', status: 'published' },
-  [`/api/v1/events/${EVENT_ID}/tournaments`]: [
-    { id: 't-1', name: 'Longsword', status: 'draft', entrant_kind: 'individual' },
-    {
-      id: 'tt-1',
-      name: 'Team Longsword',
-      status: 'draft',
-      color: 'red',
-      entrant_kind: 'team',
-      team_default_size: 4,
-    },
-  ],
-  [TEAMS]: [LYON],
-};
-
-let page: OpenedPage;
-afterEach(() => page.unmount());
-
-/** Every write the page sent: method, path and body. */
-let sent: Array<{ method: string; path: string; body: unknown }> = [];
-
-/** Opens the page; every write answers `answer` (taken, by default), or its answer by method. */
-async function open(
-  reads: Record<string, unknown> = READS,
-  answer: Answer | ((method: string) => Answer) = taken,
-) {
-  page = await openEventPage(<EventTeamsPage />, reads);
-  sent = [];
-  const read = vi.mocked(apiRequest).getMockImplementation()!;
-  vi.mocked(apiRequest).mockImplementation(async (base, path, init) => {
-    if (!init?.method || init.method === 'GET') return read(base, path, init);
-    sent.push({ method: init.method, path, body: init.body });
-    return typeof answer === 'function' ? answer(init.method) : answer;
-  });
-}
-/** How many times the page read the team list. */
-const listReads = () =>
-  vi.mocked(apiRequest).mock.calls.filter(([, path, init]) => path === TEAMS && !init?.method)
-    .length;
-const taken = { ok: true, data: {} } as Answer;
-const refused = (status: number, code: string | null, details: Record<string, unknown> | null) =>
-  ({
-    ok: false,
-    kind: 'http',
-    status,
-    detail: 'An English reason the screen must not show.',
-    code,
-    details,
-    validationErrors: null,
-  }) as Answer;
-
-const body = () => document.body;
-const dialog = () => body().querySelector<HTMLElement>('[role="dialog"]');
-const field = <T extends HTMLElement>(testId: string) =>
-  body().querySelector<T>(`[data-testid="${testId}"]`)!;
-async function press(label: string, within: ParentNode = body()) {
-  const button = [...within.querySelectorAll('button')].find((b) => b.textContent === label);
-  if (!button) throw new Error(`no button "${label}"`);
-  await act(async () => button.click());
-  await page.settle();
-}
-async function fill(testId: string, value: string) {
-  await act(async () => type(field<HTMLInputElement>(testId), value));
-}
+afterEach(closePage);
 
 describe('the Teams page', () => {
   it('lists the teams of the team Tournament: logo, name, size, seed', async () => {
@@ -275,7 +205,7 @@ describe('the Teams page', () => {
     const picker = field<HTMLInputElement>('team-logo-file');
     Object.defineProperty(picker, 'files', { value: [file], configurable: true });
     await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
-    await page.settle();
+    await settle();
     expect(sent[0]!.method).toBe('POST');
     expect(sent[0]!.path).toBe(`${TEAMS}/team-1/logo`);
     expect((sent[0]!.body as FormData).get('file')).toBe(file);
@@ -291,7 +221,7 @@ describe('the Teams page', () => {
     const file = new File(['x'], 'lyon.gif', { type: 'image/gif' });
     Object.defineProperty(picker, 'files', { value: [file], configurable: true });
     await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
-    await page.settle();
+    await settle();
     expect(sent).toEqual([]);
     expect(dialog()?.textContent).toContain('Logo must be a PNG, JPEG, or WebP image.');
   });
@@ -329,6 +259,50 @@ describe('the Teams page', () => {
     expect(body().textContent).toContain(
       'A bout or the bracket names this team. Remove the team from its Pool and the bracket first.',
     );
+  });
+
+  // Another organiser deleted Lyon while this page still showed it: a write on it answers 404,
+  // with the API's English line and the team's id. The screen says it in words.
+  describe('a write on a team deleted meanwhile', () => {
+    const gone = { ...refused(404, 'NOT_FOUND', null), detail: 'Team team-1 not found' } as Answer;
+    const pickLogo = async () => {
+      const picker = field<HTMLInputElement>('team-logo-file');
+      const file = new File(['x'], 'lyon.png', { type: 'image/png' });
+      Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+      await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
+      await settle();
+    };
+    const writes: Array<[string, () => Promise<void>]> = [
+      ['its members', () => fill('team-size', '4').then(() => press('Save', dialog()!))],
+      ['its name', () => fill('team-name', 'Lyon II').then(() => press('Save', dialog()!))],
+      ['its logo', pickLogo],
+    ];
+
+    it.each(writes)('says so for %s, in the dialog, never with its id', async (_, write) => {
+      await open(READS, gone);
+      await press('Edit');
+      await write();
+      expect(dialog()?.textContent).toContain('This team was deleted meanwhile: reload the page.');
+      expect(body().textContent).not.toContain('team-1');
+    });
+
+    it('says so for its delete, on the page', async () => {
+      await open(READS, gone);
+      await press('Delete');
+      await press('Delete team', dialog()!);
+      expect(body().textContent).toContain('This team was deleted meanwhile: reload the page.');
+      expect(body().textContent).not.toContain('team-1');
+    });
+
+    it('says so in French', async () => {
+      await open(READS, gone, 'fr');
+      await press('Modifier');
+      await fill('team-name', 'Lyon II');
+      await press('Enregistrer', dialog()!);
+      expect(dialog()?.textContent).toContain(
+        'Cette équipe a été supprimée entre-temps : rechargez la page.',
+      );
+    });
   });
 
   it('says a team Tournament has no team yet', async () => {

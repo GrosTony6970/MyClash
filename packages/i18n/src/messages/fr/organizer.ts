@@ -289,8 +289,7 @@ export const organizer = {
   },
   teams: {
     title: 'Équipes',
-    subtitle:
-      'Les équipes de chaque tournoi par équipes. Dans cette version, une équipe ne nomme pas ses membres : ses places sont numérotées.',
+    subtitle: 'Les équipes de chaque tournoi par équipes, et qui combat pour elles.',
     noTeamTournament: "Cet événement n'a pas de tournoi par équipes.",
     noTeamTournamentHint: 'Créez un tournoi et choisissez Équipes comme participants.',
     tournamentTabs: 'Tournois par équipes',
@@ -315,7 +314,19 @@ export const organizer = {
     seedHint: 'Facultatif. Un tirage par tête de série répartit les équipes dans cet ordre.',
     seats: 'Places',
     seat: 'Combattant {n}',
-    seatsHelp: 'Nommer qui combat à chaque place viendra dans une prochaine version.',
+    seatsHelp: "Nommez les membres une fois l'équipe ajoutée.",
+    reserves: 'Remplaçants',
+    addReserve: 'Ajouter un remplaçant',
+    addToSeat: 'Ajouter un membre au poste {seat}',
+    removeFromSeat: 'Retirer {name} du poste {seat}',
+    removeReserve: 'Retirer {name} des remplaçants',
+    captain: 'Capitaine',
+    captainNone: 'Aucun capitaine',
+    onTeam: 'Déjà dans {team}',
+    aboveSize: "Au-delà de la taille de l'équipe : videz-la.",
+    notProtected: 'Non protégé',
+    notProtectedHelp:
+      "Non protégé : MyClash ne peut pas empêcher ce combattant d'arbitrer pendant les combats de l'équipe.",
     logo: 'Logo',
     logoHelp: "Facultatif. PNG, JPEG ou WebP, jusqu'à 10 Mo.",
     logoAlt: 'Logo de {name}',
@@ -338,6 +349,17 @@ export const organizer = {
       kindMismatch: 'Ce tournoi accueille des combattants individuels, pas des équipes.',
       sizeRequired:
         "Ce tournoi n'a pas de taille d'équipe par défaut : donnez une taille à l'équipe.",
+      memberGone: "Une personne nommée a été supprimée. Fermez puis rouvrez l'équipe.",
+      memberOfEvent: "Une personne nommée n'est pas dans cet événement.",
+      seatAboveSize: "Une place au-delà de la taille de l'équipe est occupée : videz-la d'abord.",
+      seatAboveSizeNamed:
+        'La place {seat} est occupée par {personName} : videz-la avant de passer à {size} places.',
+      membersCap: 'Une équipe a au plus 10 places et remplaçants en tout.',
+      memberElsewhere: 'Une personne nommée est dans une autre équipe de ce tournoi.',
+      memberElsewhereNamed: '{personName} est déjà dans {teamName}.',
+      boutRunning:
+        'Un combat de cette équipe est en cours : ses membres ne peuvent pas changer maintenant.',
+      teamGone: 'Cette équipe a été supprimée entre-temps : rechargez la page.',
     },
   },
   penaltyReviews: {
