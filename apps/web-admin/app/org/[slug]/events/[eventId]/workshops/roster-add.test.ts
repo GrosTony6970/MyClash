@@ -1,28 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import type { Translator } from '@myclash/next-i18n/client';
-import {
-  MAX_CANDIDATES,
-  rosterAddCandidates,
-  rosterAddedWords,
-  rosterAddRefusal,
-  type EventPerson,
-} from './roster-add';
+import { rosterAddedWords, rosterAddRefusal } from './roster-add';
 
 /**
- * Who "Add a person" offers, and what it says (operator rulings 535, 536). Léa Martin is one of the
- * Event's people; Paul Durand is already booked on this session.
+ * What "Add a person" says (operator rulings 535, 536). Who it offers:
+ * `src/lib/event-person-search.test.ts`.
  */
-
-const person = (id: string, givenName: string, familyName: string): EventPerson => ({
-  id,
-  givenName,
-  familyName,
-  clubLabel: null,
-});
-const LEA = person('lea-row', 'Léa', 'Martin');
-const PAUL = person('paul-row', 'Paul', 'Durand');
-const PEOPLE = [LEA, PAUL, person('leo-row', 'Léo', 'Petit')];
 
 /** Says the key and its values, so a test reads which sentence was picked. */
 const t = ((key: string, values?: Record<string, unknown>) =>
@@ -35,27 +19,6 @@ const refusal = (code: string | null, status = 409): ApiFailure => ({
   detail: 'English sentence of the server',
   details: null,
   validationErrors: null,
-});
-
-describe('the people "Add a person" offers', () => {
-  it('finds a person by a name typed without accents, in any order', () => {
-    expect(rosterAddCandidates(PEOPLE, new Set(), 'martin lea')).toEqual([LEA]);
-  });
-
-  it('offers nobody before anything is typed', () => {
-    expect(rosterAddCandidates(PEOPLE, new Set(), '  ')).toEqual([]);
-  });
-
-  it('leaves out the people already on the roster, by their roster row', () => {
-    expect(rosterAddCandidates(PEOPLE, new Set(['paul-row']), 'paul')).toEqual([]);
-    // A linked entry carries the profile's id elsewhere: only the roster row hides a person.
-    expect(rosterAddCandidates(PEOPLE, new Set(['paul-profile']), 'paul')).toEqual([PAUL]);
-  });
-
-  it(`offers at most ${MAX_CANDIDATES}`, () => {
-    const many = Array.from({ length: 12 }, (_, i) => person(`p-${i}`, 'Anne', `Roux ${i}`));
-    expect(rosterAddCandidates(many, new Set(), 'anne')).toHaveLength(MAX_CANDIDATES);
-  });
 });
 
 describe('what an add says', () => {

@@ -2,9 +2,8 @@
 
 import { Button, FormField } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { personName, rosterAddCandidates } from '@/lib/event-person-search';
 import {
-  personName,
-  rosterAddCandidates,
   rosterAddedWords,
   useRosterAdd,
   type RosterAddOutcome,
