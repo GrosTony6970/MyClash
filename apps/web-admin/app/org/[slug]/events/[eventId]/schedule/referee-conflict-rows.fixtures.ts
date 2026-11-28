@@ -10,6 +10,7 @@
  * dropped timezone argument and proves nothing.
  */
 import type { RefereeSwitches } from '@myclash/rulesets/scheduling/referee-checker';
+import type { TeamMemberPerson } from '@myclash/types/team-view';
 import {
   buildRefereeConflictRows,
   type RefereeConflictAssignment,
@@ -82,10 +83,12 @@ export function build(args: {
   matches: RefereeConflictMatch[];
   assignments: RefereeConflictAssignment[];
   registrations: RefereeConflictRegistration[];
+  teamMembers?: TeamMemberPerson[];
   rules?: RefereeSwitches;
 }) {
   return buildRefereeConflictRows({
     rules: ALL_ON,
+    teamMembers: [],
     ...args,
     tz: TZ,
     unknownPersonLabel: UNKNOWN,

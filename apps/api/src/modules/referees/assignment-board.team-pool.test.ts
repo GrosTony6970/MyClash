@@ -319,6 +319,18 @@ describe('the referee board — the members of a team (rule 8 by member, ruling 
     expect(rows.pools.filter((p) => p.uncheckedFighters).map((p) => p.id)).toEqual([]);
   });
 
+  // Paris was deleted after the board read its Pool and bout: the roster read does not return it.
+  it('marks the units of a team the roster read did not return, never as checked', async () => {
+    const { service } = makeService({ ...seedWith(PARIS_LINKED), teams: { rows: [LYON] } });
+
+    const rows = await boardRows(service);
+
+    expect(rows.pools.filter((p) => p.uncheckedFighters).map((p) => p.id)).toEqual([
+      'pool-team',
+      'match-tb-1',
+    ]);
+  });
+
   const refusalOfChloe = async (matchId: string) => {
     const { service } = makeService(SEED);
     const error = await service

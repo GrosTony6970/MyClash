@@ -554,9 +554,9 @@
       "byHand": true
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/referee-conflict-rows.ts": {
-      "verdict": "not-yet",
+      "verdict": "side-key",
       "hits": 0,
-      "why": "1c: (1c-2) the referee rule's second copy maps a side key to a Person through the Registrations (`fightersOf`); a team side maps to nobody until its members are named; no side token left, listed by hand",
+      "why": "the referee rule's second copy maps a side key to its Global Persons (`fightersOf`): a Fighter's one, or every named member of a team, a Reserve too; a side not known yet is nobody; no side token left, listed by hand",
       "byHand": true
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/schedule-types.ts": {

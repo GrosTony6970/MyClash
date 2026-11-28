@@ -259,6 +259,7 @@ export const refereeMatchAssignmentsFixture = {
   registrations: [
     { registrationId: 'reg-red', personId: REFEREE_PERSON, personName: 'Denis Referee' },
   ],
+  teamMembers: [],
   rules: {
     ownPool: true,
     ownPoolSpan: true,

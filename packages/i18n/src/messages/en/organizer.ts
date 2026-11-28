@@ -2216,6 +2216,7 @@ export const organizer = {
       refereeTitle: '⚠ Referee conflicts',
       refereeLiveGroup: 'Checked just now, per fight',
       refereeCrewGroup: 'Pool crews, last read at {time}',
+      refereeLiveUnavailable: 'The referee check could not load: conflicts may be missing.',
       refereeCrewNone: 'No pool-crew conflicts at that point.',
       refereeCrewUnavailable: 'Pool crews could not be read, so nothing here has been checked.',
       // An empty list means "all clear" ONLY when the checks were running. Each

@@ -7,7 +7,7 @@
  * reordered, and then asserts against the wrong response while still passing.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { RefereeMatchAssignmentsService } from './referee-match-assignments.service';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -245,6 +245,96 @@ describe('RefereeMatchAssignmentsService', () => {
     const payload = await service.getForEvent('event-1', 'user-1');
 
     expect(payload.registrations).toEqual([]);
+    expect(payload.teamMembers).toEqual([]);
     expect(registrations['select']).not.toHaveBeenCalled();
+  });
+
+  const person = (given: string, globalPersonId: string | null) => ({
+    given_name: given,
+    family_name: 'X',
+    global_person_id: globalPersonId,
+  });
+  const TEAMS = [
+    {
+      id: 'team-lyon',
+      tournament_id: 't-1',
+      name: 'Lyon',
+      slug: 'lyon',
+      size: 2,
+      seed: null,
+      color: null,
+      logo_url: null,
+      team_slots: [
+        {
+          position: 1,
+          person_id: 'p-ann',
+          is_captain: true,
+          retired_at: null,
+          persons: person('Ann', 'gp-ann'),
+        },
+        {
+          position: null,
+          person_id: 'p-res',
+          is_captain: false,
+          retired_at: null,
+          persons: person('Res', 'gp-res'),
+        },
+        {
+          position: 2,
+          person_id: 'p-eve',
+          is_captain: false,
+          retired_at: null,
+          persons: person('Eve', null),
+        },
+        {
+          position: null,
+          person_id: 'p-old',
+          is_captain: false,
+          retired_at: '2026-01-01',
+          persons: person('Old', 'gp-old'),
+        },
+      ],
+    },
+  ];
+
+  /**
+   * A team side fights with every named member, a Reserve too (ruling 1106). A member with no
+   * Global Person is left out — never under '' (two blanks would be one person).
+   */
+  it('hands the board the named members of every team of the event, by Global Person', async () => {
+    const teams = chain({ data: TEAMS, error: null });
+    // The paged read asks for the page after the last id: that one is empty.
+    teams['gt'] = vi.fn().mockReturnValue(chain({ data: [], error: null }));
+    const service = makeService({
+      events: eventChain(),
+      referee_assignments: chain({ data: [], error: null }),
+      tournaments: chain({ data: [{ id: 't-1' }, { id: 't-2' }], error: null }),
+      teams,
+    });
+
+    const payload = await service.getForEvent('event-1', 'user-1');
+
+    expect(payload.teamMembers).toEqual([
+      { teamId: 'team-lyon', personId: 'gp-ann', personName: 'Ann X' },
+      { teamId: 'team-lyon', personId: 'gp-res', personName: 'Res X' },
+    ]);
+    // The mock ignores the projection: the whole string and the scope are pinned.
+    expect(teams['select']).toHaveBeenCalledWith(
+      'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id))',
+    );
+    expect(teams['in']).toHaveBeenCalledWith('tournament_id', ['t-1', 't-2']);
+  });
+
+  it('answers 400, not a clean board, when the teams cannot be read', async () => {
+    const service = makeService({
+      events: eventChain(),
+      referee_assignments: chain({ data: [], error: null }),
+      tournaments: chain({ data: [{ id: 't-1' }], error: null }),
+      teams: chain({ data: null, error: { message: 'boom' } }),
+    });
+
+    await expect(service.getForEvent('event-1', 'user-1')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 });

@@ -34,12 +34,13 @@ afterEach(() => {
   container.remove();
 });
 
-function renderWith(rules: typeof RULES) {
+function renderWith(rules: typeof RULES, liveUnavailable = false) {
   act(() => {
     root.render(
       <I18nProvider locale="en">
         <RefereeConflictBanner
           live={[]}
+          liveUnavailable={liveUnavailable}
           crew={{ ok: true, conflicts: [], rules, asOf: '2026-06-13T09:30:00.000Z' }}
           eventTz="UTC"
         />
@@ -47,6 +48,20 @@ function renderWith(rules: typeof RULES) {
     );
   });
 }
+
+describe('RefereeConflictBanner — the live read failed', () => {
+  const SENTENCE = 'The referee check could not load: conflicts may be missing.';
+
+  it('says so when the read was refused, never looking like all-clear', () => {
+    renderWith(RULES, true);
+    expect(container.textContent).toContain(SENTENCE);
+  });
+
+  it('says nothing on a loaded read that found nothing', () => {
+    renderWith(RULES, false);
+    expect(container.textContent).not.toContain(SENTENCE);
+  });
+});
 
 describe('RefereeConflictBanner — rules off', () => {
   it('stays hidden on a clean re-read with rest on and no cap set', () => {

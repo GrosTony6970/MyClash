@@ -228,6 +228,7 @@ export function ScheduleGrid({
     programmeBlocks,
     conflicts,
     refereeConflicts,
+    refereeConflictsUnavailable,
     refereeCrewConflicts,
     refetchLices,
     refetchScheduleAndBlocks,
@@ -1946,6 +1947,7 @@ export function ScheduleGrid({
           different body. Two labelled groups — see ./RefereeConflictBanner. */}
       <RefereeConflictBanner
         live={refereeConflicts}
+        liveUnavailable={refereeConflictsUnavailable}
         crew={refereeCrewConflicts}
         eventTz={eventTz}
       />

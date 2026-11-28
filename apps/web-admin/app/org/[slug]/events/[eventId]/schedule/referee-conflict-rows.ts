@@ -51,6 +51,7 @@ import {
   type StoredRefereeReason,
 } from '@myclash/rulesets/scheduling/referee-checker';
 import { hullMs, matchWindowMs, type TimeWindowMs } from '@myclash/schedule-core';
+import type { TeamMemberPerson } from '@myclash/types/team-view';
 import { hhmmInZone } from './conflict-detection';
 
 /** The slice of `ScheduleMatch` this needs. Structural, so the board's rows satisfy it. */
@@ -120,13 +121,21 @@ function windowOf(match: RefereeConflictMatch): TimeWindowMs | null {
 interface BoardIndex {
   byId: Map<string, RefereeConflictMatch>;
   boutsOfPool: Map<string, RefereeConflictMatch[]>;
-  personOf: Map<string, string>;
+  /** A side key to the Global Persons who fight for it: a Fighter's one, or a team's members. */
+  peopleOfSide: Map<string, string[]>;
 }
 
 function indexBoard(
   matches: readonly RefereeConflictMatch[],
   registrations: readonly RefereeConflictRegistration[],
+  teamMembers: readonly TeamMemberPerson[],
 ): BoardIndex {
+  // A side key is a Registration id or a team id, never both (`sideKey`): one map holds both.
+  const peopleOfSide = new Map<string, string[]>();
+  for (const r of registrations) peopleOfSide.set(r.registrationId, [r.personId]);
+  for (const member of teamMembers) {
+    peopleOfSide.set(member.teamId, [...(peopleOfSide.get(member.teamId) ?? []), member.personId]);
+  }
   const boutsOfPool = new Map<string, RefereeConflictMatch[]>();
   for (const m of matches) {
     if (!m.poolId) continue;
@@ -137,7 +146,7 @@ function indexBoard(
   return {
     byId: new Map(matches.map((m) => [m.id, m])),
     boutsOfPool,
-    personOf: new Map(registrations.map((r) => [r.registrationId, r.personId])),
+    peopleOfSide,
   };
 }
 
@@ -146,13 +155,13 @@ function poolWindow(bouts: readonly RefereeConflictMatch[]): TimeWindowMs | null
   return hullMs(bouts.map(windowOf).filter((w): w is TimeWindowMs => w !== null));
 }
 
-function fightersOf(bout: RefereeConflictMatch, personOf: Map<string, string>): string[] {
-  // A Fighter's side maps to their Person. A team's side maps to nobody: its slots have no
-  // names until slice 1c, so rule 8 cannot check them here either (the screens that assign
-  // referees say so). A side not known yet is nobody.
-  return [bout.redSideId, bout.blueSideId]
-    .map((side) => (side ? personOf.get(side) : undefined))
-    .filter((p): p is string => p !== undefined);
+function fightersOf(bout: RefereeConflictMatch, peopleOfSide: Map<string, string[]>): string[] {
+  // A Fighter's side maps to their Person. A team's side maps to every named member, a Reserve
+  // too (ruling 1106); a member with no Global Person is not in the map. A side not known yet is
+  // nobody. A person on both sides of one bout counts twice, as two Fighters would.
+  return [bout.redSideId, bout.blueSideId].flatMap((side) =>
+    side ? (peopleOfSide.get(side) ?? []) : [],
+  );
 }
 
 /** Fights and fight-pools, from the cards. */
@@ -162,7 +171,7 @@ function fightCommitments(
 ): RefereeCommitment[] {
   const out: RefereeCommitment[] = [];
   for (const bout of matches) {
-    for (const personId of fightersOf(bout, index.personOf)) {
+    for (const personId of fightersOf(bout, index.peopleOfSide)) {
       out.push({
         kind: 'fight',
         personId,
@@ -174,7 +183,7 @@ function fightCommitments(
     }
   }
   for (const [poolId, bouts] of index.boutsOfPool) {
-    const people = new Set(bouts.flatMap((b) => fightersOf(b, index.personOf)));
+    const people = new Set(bouts.flatMap((b) => fightersOf(b, index.peopleOfSide)));
     const window = poolWindow(bouts);
     for (const personId of people) {
       out.push({
@@ -230,6 +239,8 @@ export function buildRefereeConflictRows(args: {
   matches: RefereeConflictMatch[];
   assignments: RefereeConflictAssignment[];
   registrations: RefereeConflictRegistration[];
+  /** The named members of the Event's teams, by Global Person. */
+  teamMembers: TeamMemberPerson[];
   rules: RefereeSwitches;
   /** Event IANA zone — every printed time is read in it. */
   tz: string;
@@ -240,7 +251,7 @@ export function buildRefereeConflictRows(args: {
   // unidentified referee and fighter onto one key and report a clash between strangers.
   const assignments = args.assignments.filter((a) => a.personId !== '');
   const registrations = args.registrations.filter((r) => r.personId !== '');
-  const index = indexBoard(args.matches, registrations);
+  const index = indexBoard(args.matches, registrations, args.teamMembers);
   const duties = assignments.flatMap((a, i) => {
     const target = dutyTarget(a, index);
     return target ? [{ id: i, assignment: a, target }] : [];
@@ -266,7 +277,7 @@ export function buildRefereeConflictRows(args: {
     () => ANY_AVAILABILITY,
     args.rules,
   );
-  return rowsOf(duties, verdicts, index, args, registrations);
+  return rowsOf(duties, verdicts, index, args, [...registrations, ...args.teamMembers]);
 }
 
 /** One row per person, unit and role, with every reason once; silent duties left out. */
@@ -279,9 +290,9 @@ function rowsOf(
   verdicts: Map<number, RefereeVerdict>,
   index: BoardIndex,
   args: { tz: string; unknownPersonLabel: string },
-  registrations: readonly RefereeConflictRegistration[],
+  people: ReadonlyArray<{ personId: string; personName: string }>,
 ): RefereeConflictRow[] {
-  const names = nameIndex(registrations);
+  const names = nameIndex(people);
   const rows = new Map<string, RefereeConflictRow>();
   for (const { id, assignment, target } of duties) {
     const verdict = markConfirmed(verdicts.get(id)!, assignment.confirmedReasons);
@@ -304,9 +315,11 @@ function rowsOf(
 }
 
 /** First non-empty name per person, so a blank registration row cannot mask a populated one. */
-function nameIndex(registrations: readonly RefereeConflictRegistration[]): Map<string, string> {
+function nameIndex(
+  people: ReadonlyArray<{ personId: string; personName: string }>,
+): Map<string, string> {
   const index = new Map<string, string>();
-  for (const r of registrations) {
+  for (const r of people) {
     const name = r.personName.trim();
     if (name && !index.has(r.personId)) index.set(r.personId, name);
   }

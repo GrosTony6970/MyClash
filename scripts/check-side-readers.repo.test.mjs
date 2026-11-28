@@ -22,7 +22,6 @@ const NOT_YET = [
   'apps/api/src/modules/privacy/subject-export.tables.ts',
   'apps/api/src/modules/registrations/assignments.service.ts',
   'apps/api/src/modules/tournament-query/tournament-query.tools.service.ts',
-  'apps/web-admin/app/org/[slug]/events/[eventId]/schedule/referee-conflict-rows.ts',
 ];
 
 const realLedger = () => JSON.parse(readFileSync('scripts/side-readers-ledger.json', 'utf8'));

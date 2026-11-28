@@ -1,5 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { assertEventMember } from '../../common/auth/event-authz';
+import type { TeamMemberPerson } from '@myclash/types/team-view';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { teamRostersOf } from '../teams/team-roster-read';
+import { teamMemberPersonsOf } from './team-fighters';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { switchesOf } from './event-commitments';
@@ -78,7 +82,9 @@ export class RefereeMatchAssignmentsService {
       .eq('event_id', eventId);
     if (tournamentErr) throw new BadRequestException(tournamentErr.message);
     const tournamentIds = ((tournamentRows ?? []) as Array<{ id: string }>).map((t) => t.id);
-    if (tournamentIds.length === 0) return { assignments, registrations: [], rules };
+    if (tournamentIds.length === 0) {
+      return { assignments, registrations: [], teamMembers: [], rules };
+    }
 
     const { data: registrationRows, error: registrationErr } = await this.supabase.service
       .from('registrations')
@@ -92,7 +98,21 @@ export class RefereeMatchAssignmentsService {
       registrations: toRegistrationPersons(
         (registrationRows ?? []) as unknown as RawRegistrationRow[],
       ),
+      teamMembers: await this.teamMembersOf(tournamentIds),
       rules,
     };
+  }
+
+  /**
+   * The named members of every team of the Event, by Global Person. A refused page is a 400: the
+   * board then says its referee check is unavailable, never an all-clear read from half a roster.
+   */
+  private async teamMembersOf(tournamentIds: string[]): Promise<TeamMemberPerson[]> {
+    try {
+      return teamMemberPersonsOf(await teamRostersOf(this.supabase.service, { tournamentIds }));
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      throw err;
+    }
   }
 }

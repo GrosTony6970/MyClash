@@ -1209,6 +1209,7 @@ export class AssignmentBoardService {
     // whole team Match; a unit holding a team rule 8 cannot fully see is marked (call 9).
     const teamIds = [...new Set(drafts.flatMap(teamIdsOf))];
     const { personIdsByTeam, uncheckedTeamIds } = teamFightersOf(
+      teamIds,
       teamIds.length === 0 ? [] : await teamRostersOf(this.supabase.service, { teamIds }),
     );
     const allPools = flagUncheckedUnits(

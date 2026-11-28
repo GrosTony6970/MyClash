@@ -37,3 +37,15 @@ export interface TeamWire {
    */
   unchecked: boolean;
 }
+
+/**
+ * One named member of a team, as referee rule 8 reads the schedule board's input
+ * (`GET events/:eventId/referee-match-assignments`, `teamMembers`). A member with no Global Person
+ * is not in the list: two of them would be one person.
+ */
+export interface TeamMemberPerson {
+  teamId: string;
+  /** `global_persons.id` — the id space the referee duties are in. */
+  personId: string;
+  personName: string;
+}

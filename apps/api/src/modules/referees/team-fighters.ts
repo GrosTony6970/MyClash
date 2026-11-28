@@ -11,20 +11,27 @@
  * Pure: no I/O.
  */
 import { sideKey } from '@myclash/types/side-key';
-import { uncheckedTeam, type TeamRoster } from '../teams/team-roster-read';
+import type { TeamMemberPerson } from '@myclash/types/team-view';
+import { uncheckedTeamIdsOf, type TeamRoster } from '../teams/team-roster-read';
 import type { AssignmentBoardPool } from './assignment-board.service';
 
 /** The board's team map and the teams rule 8 cannot fully see. */
 export interface TeamFighters {
   /** Team id → the Global Person of each named member with one, Reserves included. */
   personIdsByTeam: Map<string, string[]>;
-  /** The teams with a Slot with no name, or a member with no Global Person. */
+  /** The teams with a Slot with no name, a member with no Global Person, or no roster read. */
   uncheckedTeamIds: Set<string>;
 }
 
-export function teamFightersOf(rosters: readonly TeamRoster[]): TeamFighters {
+/**
+ * The map of the teams `teamIds` the board holds, from their `rosters`. A team the roster read did
+ * not return maps to nobody and is unchecked (`uncheckedTeamIdsOf`): its unit carries the notice.
+ */
+export function teamFightersOf(
+  teamIds: readonly string[],
+  rosters: readonly TeamRoster[],
+): TeamFighters {
   const personIdsByTeam = new Map<string, string[]>();
-  const uncheckedTeamIds = new Set<string>();
   for (const roster of rosters) {
     personIdsByTeam.set(
       roster.teamId,
@@ -32,9 +39,22 @@ export function teamFightersOf(rosters: readonly TeamRoster[]): TeamFighters {
         member.globalPersonId === null ? [] : [member.globalPersonId],
       ),
     );
-    if (uncheckedTeam(roster)) uncheckedTeamIds.add(roster.teamId);
   }
-  return { personIdsByTeam, uncheckedTeamIds };
+  return { personIdsByTeam, uncheckedTeamIds: uncheckedTeamIdsOf(teamIds, rosters) };
+}
+
+/**
+ * The schedule board's team input: each named member with a Global Person, Reserves included. A
+ * member with none is left out, never put under '' (two blanks would be one person).
+ */
+export function teamMemberPersonsOf(rosters: readonly TeamRoster[]): TeamMemberPerson[] {
+  return rosters.flatMap((roster) =>
+    roster.members.flatMap((member) =>
+      member.globalPersonId === null
+        ? []
+        : [{ teamId: roster.teamId, personId: member.globalPersonId, personName: member.name }],
+    ),
+  );
 }
 
 type BoardBout = AssignmentBoardPool['matches'][number];

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamRoster } from '../teams/team-roster-read';
 import type { AssignmentBoardPool } from './assignment-board.service';
-import { flagUncheckedUnits, teamFightersOf, teamIdsOf } from './team-fighters';
+import {
+  flagUncheckedUnits,
+  teamFightersOf,
+  teamIdsOf,
+  teamMemberPersonsOf,
+} from './team-fighters';
 
 /**
  * Lyon Blades (2 Slots): Anna and Bruno on the Slots, Chloé the Reserve, all with a MyClash
@@ -69,20 +74,44 @@ const unit = (id: string, over: Partial<AssignmentBoardPool> = {}): AssignmentBo
 
 describe('teamFightersOf', () => {
   it('maps each team to the Global Person of every member, the Reserve included', () => {
-    expect(teamFightersOf([LYON]).personIdsByTeam).toEqual(
+    expect(teamFightersOf(['team-lyon'], [LYON]).personIdsByTeam).toEqual(
       new Map([['team-lyon', ['g-anna', 'g-bruno', 'g-chloe']]]),
     );
   });
 
   it('leaves out a member with no Global Person, never as a blank, and marks the team', () => {
-    const { personIdsByTeam, uncheckedTeamIds } = teamFightersOf([LYON, PARIS]);
+    const { personIdsByTeam, uncheckedTeamIds } = teamFightersOf(
+      ['team-lyon', 'team-paris'],
+      [LYON, PARIS],
+    );
     expect(personIdsByTeam.get('team-paris')).toEqual(['g-dan']);
     expect(uncheckedTeamIds).toEqual(new Set(['team-paris']));
   });
 
   it('marks a team with a Slot nobody is named on', () => {
     const short = roster('team-oslo', 3, [member('Ola', 1, 'g-ola')]);
-    expect(teamFightersOf([short]).uncheckedTeamIds).toEqual(new Set(['team-oslo']));
+    expect(teamFightersOf(['team-oslo'], [short]).uncheckedTeamIds).toEqual(new Set(['team-oslo']));
+  });
+
+  // Rome was deleted after the board read its bouts: the roster read does not return it.
+  it('marks a team the roster read did not return, and maps it to nobody', () => {
+    const { personIdsByTeam, uncheckedTeamIds } = teamFightersOf(
+      ['team-lyon', 'team-rome'],
+      [LYON],
+    );
+    expect(uncheckedTeamIds).toEqual(new Set(['team-rome']));
+    expect(personIdsByTeam.has('team-rome')).toBe(false);
+  });
+});
+
+describe('teamMemberPersonsOf', () => {
+  it('lists each named member by Global Person, a Reserve too, and leaves out one with none', () => {
+    expect(teamMemberPersonsOf([LYON, PARIS])).toEqual([
+      { teamId: 'team-lyon', personId: 'g-anna', personName: 'Anna' },
+      { teamId: 'team-lyon', personId: 'g-bruno', personName: 'Bruno' },
+      { teamId: 'team-lyon', personId: 'g-chloe', personName: 'Chloé' },
+      { teamId: 'team-paris', personId: 'g-dan', personName: 'Dan' },
+    ]);
   });
 });
 

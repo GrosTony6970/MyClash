@@ -2188,6 +2188,8 @@ export const organizer = {
       refereeTitle: "⚠ Conflits d'arbitrage",
       refereeLiveGroup: "Vérifié à l'instant, combat par combat",
       refereeCrewGroup: 'Équipes de poule, dernière lecture à {time}',
+      refereeLiveUnavailable:
+        "La vérification des arbitres n'a pas pu se charger : des conflits peuvent manquer.",
       refereeCrewNone: "Aucun conflit d'équipe de poule à ce moment-là.",
       refereeCrewUnavailable:
         "Les équipes de poule n'ont pas pu être lues : rien ici n'a été vérifié.",

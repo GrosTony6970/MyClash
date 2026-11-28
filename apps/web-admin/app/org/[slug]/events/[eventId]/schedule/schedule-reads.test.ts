@@ -235,6 +235,7 @@ describe('loadRefereeConflictInputs', () => {
       jsonResponse({
         assignments: [duty],
         registrations: [{ registrationId: 'reg-1', personId: 'gp-1', personName: 'Denis' }],
+        teamMembers: [{ teamId: 'team-1', personId: 'gp-2', personName: 'Ada' }],
         rules: { ...RULES_ALL_ON, ownPoolSpan: false },
       }),
     ]);
@@ -243,6 +244,7 @@ describe('loadRefereeConflictInputs', () => {
       ok: true,
       assignments: [duty],
       registrations: [{ registrationId: 'reg-1', personId: 'gp-1', personName: 'Denis' }],
+      teamMembers: [{ teamId: 'team-1', personId: 'gp-2', personName: 'Ada' }],
       rules: { ...RULES_ALL_ON, ownPoolSpan: false },
     });
   });
@@ -250,6 +252,13 @@ describe('loadRefereeConflictInputs', () => {
   /** No switches, no guess: `true` claims a rule ran, `false` that it is off. */
   it('refuses a 200 that does not carry the switches, rather than guessing them', async () => {
     stubFetch([jsonResponse({ assignments: [], registrations: [] })]);
+    const result = await loadRefereeConflictInputs(API, EVENT, new AbortController().signal);
+    expect(result).toEqual({ ok: false, failure: null });
+  });
+
+  /** No team members, no guess: read as none, a team's members would be free to referee it. */
+  it('refuses a 200 that does not carry the team members, rather than reading none', async () => {
+    stubFetch([jsonResponse({ assignments: [], registrations: [], rules: RULES_ALL_ON })]);
     const result = await loadRefereeConflictInputs(API, EVENT, new AbortController().signal);
     expect(result).toEqual({ ok: false, failure: null });
   });
@@ -274,11 +283,17 @@ describe('loadRefereeConflictInputs', () => {
     expect(result).toEqual({ ok: false, failure: null });
   });
 
-  it('survives a payload missing an arm', async () => {
-    stubFetch([jsonResponse({ rules: RULES_ALL_ON })]);
-    const result = await loadRefereeConflictInputs(API, EVENT, new AbortController().signal);
-    expect(result).toEqual({ ok: true, assignments: [], registrations: [], rules: RULES_ALL_ON });
-  });
+  // Ruling 1127: a list read as empty would say "no duty" or "no Fighter", an all-clear.
+  it.each(['assignments', 'registrations'])(
+    'refuses a 200 that does not carry its %s, rather than reading none',
+    async (arm) => {
+      const full = { assignments: [], registrations: [], teamMembers: [], rules: RULES_ALL_ON };
+      const { [arm as keyof typeof full]: _left, ...missing } = full;
+      stubFetch([jsonResponse(missing)]);
+      const result = await loadRefereeConflictInputs(API, EVENT, new AbortController().signal);
+      expect(result).toEqual({ ok: false, failure: null });
+    },
+  );
 
   it('asks the event-scoped endpoint', async () => {
     stubFetch([jsonResponse({ assignments: [], registrations: [] })]);
