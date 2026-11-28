@@ -86,7 +86,7 @@ as a general option, used rarely.
 | 20  | **`MatchScoreboard` is deleted** (ruling 980), in its own commit. It ships in the `@myclash/ui` barrel with no caller, and web-admin has almost no bundle budget left.                                                                                                                                                                                                                                                                |
 | 21  | **A Tournament cannot switch to Team while it has a live League link** (ruling 981). A link is live when it is requested or approved. The refusal says: "Remove the League link first: League points belong to persons." The League link of a team Tournament is refused too (ruling 729).                                                                                                                                            |
 | 22  | **A team's seed sets the order only** (ruling 982). In a bracket the order is the seeded teams in seed order, then the unseeded teams by creation, numbered 1 to N, as in a team Pool. No team drops out, and a gap in the seeds means nothing.                                                                                                                                                                                       |
-| 23  | **A Tournament's kind locks once it has a phase** (ruling 1101), not only once it has an entrant: its Pools, a Swiss phase or a bracket. The database refuses the switch (migration 0288). The settings screen says: "Delete the Pools and the bracket first: a tournament keeps its kind once it has Pools or a bracket."                                                                                                            |
+| 23  | **A Tournament's kind locks once it has a phase** (ruling 1101), not only once it has an entrant: its Pools, a Swiss phase or a bracket. The database refuses the switch (migration 0289). The settings screen says: "Delete the Pools and the bracket first: a tournament keeps its kind once it has Pools or a bracket."                                                                                                            |
 | 24  | **Every Fighter gets a bracket place, ranked by seed order** (ruling 1103). With no Pools, the Fighters are ranked 1 to N, like teams: the seeded first, lowest seed first, then the unseeded. A bib number only breaks a tie, and a tie always breaks the same way. Seeds 1, 2, 5, 8 mean "the 4 best", not bracket places 1, 2, 5, 8. Nobody is left out.                                                                           |
 | 25  | **Slice 1c-2 is split in two on one branch and one pull request** (ruling 1104): 1c-2a, names safely (slots, captain, reserves, rule 8 by member with one owner of the notice and the bracket included, hidden drafts, delete and force delete, personal export), then 1c-2b, names in use (rating spread, personal schedule and double-booking, check-in and gear, assistant tools, docs, R2, the ledger to 0, the spec to archive). |
 | 26  | **A person booked at the same time in two places gets a warning, for everyone** (ruling 1105): a team member as much as a Fighter of two individual Tournaments. It never blocks, and the automatic scheduler does not change. Slice 1c-2b.                                                                                                                                                                                           |
@@ -581,10 +581,10 @@ Each slice is usable alone and lands as several single-concern commits.
        seed sets the bracket order only (ruling 982). Commits `b6c41ad57`, `2219d3d88`, `a5eeb2c55`,
        `7880fccda`, `952fba30a`, `508dc3a86`, `e9d49ec07`, `2feae364c`, `af113ed78`, `72e87dc1c`.
      - Done: the League link refused for a team Tournament, and the switch to Team refused while a
-       League link is live (rulings 729 and 981). Migration 0287 in `1d2cdaf6d`; the doors in
+       League link is live (rulings 729 and 981). Migration 0288 in `1d2cdaf6d`; the doors in
        `096bcf5ab` and `631a23366`.
      - Done: a Tournament's kind locks once it has a phase (ruling 1101, decision 23). Migration
-       0288 in `b1bbab719`; the named 409 and the settings sentence in `cf21544ab`.
+       0289 in `b1bbab719`; the named 409 and the settings sentence in `cf21544ab`.
      - Done: HEMA Ratings export skips team Tournaments and says so (`76661b984`). The archive
        reports name a team side (`b60af582d`).
      - Done: `clearDependentPairing` clears both columns of a side, so an emptied team bout keeps
@@ -628,7 +628,7 @@ Each slice is usable alone and lands as several single-concern commits.
 
      Ruling 1104 splits 1c-2 into 1c-2a and 1c-2b (decision 25). **1c-2a, names safely, is built**
      (commits `102ed91df` to `576d52814` on `feat/team-tournaments`; 1c-2b is not built). Its items, in order:
-     - The roster write: migration 0290, one atomic write of a team's members.
+     - The roster write: migration 0291, one atomic write of a team's members.
      - The members route and the Team wire.
      - Rule 8 by member on the referee board.
      - The "cannot check" notice everywhere, from one owner: Pools, bracket, assistant and chat

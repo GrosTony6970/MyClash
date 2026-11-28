@@ -1,11 +1,11 @@
 /**
  * Part of check 25 of the RLS probe (`team-tables-probe.mjs` runs it): a Tournament keeps its kind
- * once it has a phase (migration 0288, ruling 1101), and a team Tournament takes no double
- * elimination and no Swiss phase (migration 0289, rulings 1108 and 1117).
+ * once it has a phase (migration 0289, ruling 1101), and a team Tournament takes no double
+ * elimination and no Swiss phase (migration 0290, rulings 1108 and 1117).
  *
  * Each write runs AS THE OWNER in a savepoint rolled back, on a new Tournament of the published
  * Event that each case makes, with no entrant and no League link: `entrant_kind_is_settled` (0281)
- * and `league_link_blocks_team` (0287), the other checks of a change of kind, hold, so the phase
+ * and `league_link_blocks_team` (0288), the other checks of a change of kind, hold, so the phase
  * check is the first to fail. A refusal is matched by the name the trigger raises with, so a write
  * refused for another reason is a failure too. Refused: the switch to team of an individual
  * Tournament with a bracket phase, and the switch to individual of a team Tournament with a Pool

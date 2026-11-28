@@ -11,8 +11,8 @@
  * commit, and B's answer is checked. Both write as the service role, the API's client.
  *
  * The races, each on a Tournament with no entrant and no phase, made for it under the seed's Event:
- * a team one for the kind trigger (0281), an individual one for the League link (0287) and for the
- * phase (0288):
+ * a team one for the kind trigger (0281), an individual one for the League link (0288) and for the
+ * phase (0289):
  *   - a team added while the kind changes: A changes the kind to 'individual'; B's insert waits in
  *     its trigger's FOR SHARE read of the Tournament, then reads the kind of after A and is
  *     refused (`entrant_kind_holds:`);
@@ -24,12 +24,12 @@
  *   - a switch to 'team' while a link is requested: A requests the link and holds its FOR SHARE;
  *     B's switch waits on it, then its AFTER check sees A's link and is refused
  *     (`league_link_blocks_team:`);
- *   - a switch to 'team' while a phase is added (0288, ruling 1101): A adds a bracket phase and holds
- *     its FOR SHARE (`phase_fits_entrant_kind`, 0289); B's switch waits on it, then its AFTER
+ *   - a switch to 'team' while a phase is added (0289, ruling 1101): A adds a bracket phase and holds
+ *     its FOR SHARE (`phase_fits_entrant_kind`, 0290); B's switch waits on it, then its AFTER
  *     check sees A's phase and is refused (`entrant_kind_set_before_phases:`). The phase's foreign
  *     key alone takes FOR KEY SHARE, which a switch does not block: without the lock B would not
  *     wait, would not see the phase, and would be taken;
- *   - a double elimination phase added while the Tournament switches to 'team' (0289, rulings 1108
+ *   - a double elimination phase added while the Tournament switches to 'team' (0290, rulings 1108
  *     and 1117): A switches it to 'team'; B's insert waits in its trigger's FOR SHARE read
  *     (`phase_fits_entrant_kind`), then reads 'team' and is refused (`phase_fits_entrant_kind:`).
  *     The API checks the type several reads before the insert: without the trigger's check B would

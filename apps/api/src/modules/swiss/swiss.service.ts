@@ -78,7 +78,7 @@ export class SwissService {
       .select('id')
       .maybeSingle();
     // A switch to team that committed after the kind check above: the database refuses a team
-    // Tournament's Swiss phase (0289), and the door names it as its own check does.
+    // Tournament's Swiss phase (0290), and the door names it as its own check does.
     if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
     if (!inserted) throw new BadRequestException('Swiss phase insert persisted nothing');
     const phaseId = (inserted as { id: string }).id;

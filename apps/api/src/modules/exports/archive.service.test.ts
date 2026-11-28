@@ -1069,7 +1069,7 @@ describe('ArchiveService', () => {
     expect(inserted.phases?.[0]?.tournament_id).toBe(insertedTournamentId);
   });
 
-  // An archive of a team Tournament made before 0289 can hold a double elimination phase.
+  // An archive of a team Tournament made before 0290 can hold a double elimination phase.
   it('answers a kind trigger refusing a restored phase as the named 409', async () => {
     const { service } = makeService(scopedRows());
     const archive = await service.generateTournamentArchive('t-1', 'user-1', {

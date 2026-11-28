@@ -1,7 +1,7 @@
 /**
  * The kind triggers' refusals as a 409 a screen can name (`entrant-kind-refusal.ts`).
  *
- * The messages below are the triggers' own text (0281, 0287, 0288 and 0289, `raise exception`), as
+ * The messages below are the triggers' own text (0281, 0288, 0289 and 0290, `raise exception`), as
  * PostgREST passes it on with the SQLSTATE; the cascade probe proves each prefix on a real database
  * (`scripts/lib/team-kind-race.mjs`).
  */
@@ -22,19 +22,19 @@ const SETTLED = {
   code: '23514',
   message: 'entrant_kind_is_settled: Tournament 0b8f… has entrants, so its kind stays individual',
 };
-// 0288's refusal (ruling 1101), as its `raise exception` writes it.
+// 0289's refusal (ruling 1101), as its `raise exception` writes it.
 const PHASED = {
   code: '23514',
   message:
     'entrant_kind_set_before_phases: Tournament 0b8f… has a phase, so its kind stays individual',
 };
-// 0289's refusal (rulings 1108 and 1117), as its `raise exception` writes it.
+// 0290's refusal (rulings 1108 and 1117), as its `raise exception` writes it.
 const PHASE_FITS = {
   code: '23514',
   message:
     'phase_fits_entrant_kind: a team Tournament takes no double_elim phase, and Tournament 0b8f… is a team one',
 };
-// 0287's two League refusals, as its `raise exception` writes them.
+// 0288's two League refusals, as its `raise exception` writes them.
 const LEAGUE_LINK = {
   code: '23514',
   message:

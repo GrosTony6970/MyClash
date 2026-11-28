@@ -1,4 +1,4 @@
--- 0290: one atomic write replaces a team's members (team Tournaments, slice 1c-2a; ADR-022).
+-- 0291: one atomic write replaces a team's members (team Tournaments, slice 1c-2a; ADR-022).
 --
 -- The organiser names a team's members: a Person of the Event on a numbered Slot, or as a Reserve
 -- (a row with no position), one of them the Captain (ruling 1121). A row is a named member: an
@@ -159,7 +159,7 @@ end;
 $$;
 
 comment on function public.replace_team_members(uuid, integer, jsonb) is
-  'Replaces a team''s live members and its size in one call, or refuses with a named reason (0290).';
+  'Replaces a team''s live members and its size in one call, or refuses with a named reason (0291).';
 
 revoke all on function public.replace_team_members(uuid, integer, jsonb)
   from public;
@@ -185,11 +185,11 @@ begin
                     and not has_function_privilege('anon', p.oid, 'execute')
                     and not has_function_privilege('authenticated', p.oid, 'execute')
                     and has_function_privilege('service_role', p.oid, 'execute')) then
-    raise exception '0290: replace_team_members is not VOLATILE, not SECURITY INVOKER, has no pinned search_path, or is open to a web role';
+    raise exception '0291: replace_team_members is not VOLATILE, not SECURITY INVOKER, has no pinned search_path, or is open to a web role';
   end if;
   if (select count(*) from pg_proc p
        where p.pronamespace = 'public'::regnamespace and p.proname = 'replace_team_members') <> 1 then
-    raise exception '0290: replace_team_members has more than one signature';
+    raise exception '0291: replace_team_members has more than one signature';
   end if;
 end
 $$;

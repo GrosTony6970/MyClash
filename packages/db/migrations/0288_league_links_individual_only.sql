@@ -1,4 +1,4 @@
--- 0287: a League takes individual Tournaments only (team Tournaments, slice 1c-1; rulings 729, 981).
+-- 0288: a League takes individual Tournaments only (team Tournaments, slice 1c-1; rulings 729, 981).
 --
 -- League points belong to persons: a League ranks Fighters by their placements in its Tournaments.
 -- A team Tournament places teams, not Fighters, so a League link to it would give the League
@@ -77,7 +77,7 @@ end;
 $$;
 
 comment on function public.league_link_individual_only() is
-  'Refuses a live League link (requested or approved) to a team Tournament (0287).';
+  'Refuses a live League link (requested or approved) to a team Tournament (0288).';
 
 revoke execute on function public.league_link_individual_only() from public, anon, authenticated;
 grant execute on function public.league_link_individual_only() to service_role;
@@ -102,7 +102,7 @@ end;
 $$;
 
 comment on function public.league_link_blocks_team() is
-  'Refuses a Tournament''s switch to team while it has a live League link (0287).';
+  'Refuses a Tournament''s switch to team while it has a live League link (0288).';
 
 revoke execute on function public.league_link_blocks_team() from public, anon, authenticated;
 grant execute on function public.league_link_blocks_team() to service_role;
@@ -137,7 +137,7 @@ begin
            where t.tgrelid = ('public.' || r.tbl)::regclass and t.tgname = r.name
              and not t.tgisinternal) <> 1;
   if missing is not null then
-    raise exception '0287: a trigger is missing: %', missing;
+    raise exception '0288: a trigger is missing: %', missing;
   end if;
 
   select string_agg(r.name, ', ') into missing
@@ -148,14 +148,14 @@ begin
                         and not has_function_privilege('anon', p.oid, 'execute')
                         and not has_function_privilege('authenticated', p.oid, 'execute'));
   if missing is not null then
-    raise exception '0287: these functions are not VOLATILE or are open to a web role: %', missing;
+    raise exception '0288: these functions are not VOLATILE or are open to a web role: %', missing;
   end if;
 
   if not (select c.relrowsecurity from pg_class c
            where c.oid = 'public.league_tournament_links'::regclass)
      or exists (select 1 from pg_policies p
                  where p.schemaname = 'public' and p.tablename = 'league_tournament_links') then
-    raise exception '0287: league_tournament_links lost its RLS or gained a rule';
+    raise exception '0288: league_tournament_links lost its RLS or gained a rule';
   end if;
 end
 $$;

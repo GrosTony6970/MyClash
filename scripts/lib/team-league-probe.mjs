@@ -1,13 +1,13 @@
 /**
  * Part of check 25 of the RLS probe (`team-tables-probe.mjs` runs it): a League takes individual
- * Tournaments only (migration 0287, rulings 729 and 981).
+ * Tournaments only (migration 0288, rulings 729 and 981).
  *
  * Each write runs AS THE OWNER (0216 leaves no web role a write on the League tables) in a savepoint
  * rolled back, on the seed's two Leagues, its published team Tournament and its individual one, and
  * on an empty individual Tournament a case makes. A refusal is matched by the name the trigger
  * raises with, so a write refused for another reason is a failure too. Each refused case but the
  * two of the order below holds only its own fault: the empty Tournament has no entrant and no
- * phase, so `entrant_kind_is_settled` (0281) and `entrant_kind_set_before_phases` (0288), the other
+ * phase, so `entrant_kind_is_settled` (0281) and `entrant_kind_set_before_phases` (0289), the other
  * checks of a change of kind, hold.
  * Refused: a requested or an approved link to a team Tournament, a rejected link to one approved
  * again or asked for again by the API's upsert (`INSERT … ON CONFLICT DO UPDATE`, whose BEFORE

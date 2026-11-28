@@ -36,7 +36,7 @@ const updateTeamSchema = z
 export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
 
 /**
- * The whole roster of a team, saved at once (0290 `replace_team_members`): its size, the Persons on
+ * The whole roster of a team, saved at once (0291 `replace_team_members`): its size, the Persons on
  * its numbered Slots ("seats" on screen), its Reserves, and its Captain, any named member (ruling
  * 1121). A Slot not sent is empty.
  *
@@ -75,7 +75,7 @@ const replaceTeamMembersSchema = z
   });
 export class ReplaceTeamMembersDto extends createZodDto(replaceTeamMembersSchema) {}
 
-/** The body as 0290's `p_members` takes it: one row per named member, a Reserve with no position. */
+/** The body as 0291's `p_members` takes it: one row per named member, a Reserve with no position. */
 export function memberRows(body: ReplaceTeamMembersDto) {
   const row = (personId: string, position: number | null) => ({
     person_id: personId,

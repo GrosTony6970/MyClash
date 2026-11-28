@@ -1,5 +1,5 @@
 /**
- * The roster write's call (migration 0290, `replace_team_members`) and its opposite-order race,
+ * The roster write's call (migration 0291, `replace_team_members`) and its opposite-order race,
  * for `team-roster-probe.mjs`.
  *
  * The race: two teams name the same two Persons in opposite order at once. A probe-only trigger

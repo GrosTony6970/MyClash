@@ -24,9 +24,9 @@
  * And the index on each key that names a team (migration 0283, `team-key-indexes-probe.mjs`), and
  * the view of bouts that names a team side (migration 0284, `team-view-probe.mjs`), and the blow
  * stats that leave a team bout out (migration 0285, `team-blow-stats-probe.mjs`), and a League that
- * takes individual Tournaments only (migration 0287, `team-league-probe.mjs`), and a Tournament
- * that keeps its kind once it has a phase (migration 0288) and takes no double elimination and no
- * Swiss phase when it is a team one (migration 0289), both in `team-kind-phase-probe.mjs`. The kind
+ * takes individual Tournaments only (migration 0288, `team-league-probe.mjs`), and a Tournament
+ * that keeps its kind once it has a phase (migration 0289) and takes no double elimination and no
+ * Swiss phase when it is a team one (migration 0290), both in `team-kind-phase-probe.mjs`. The kind
  * trigger's races, the League link's and the phase's need two connections on committed rows: the
  * cascade probe runs them (`team-kind-race.mjs`).
  */
@@ -120,7 +120,7 @@ const CASES = [
   },
   {
     // The seed's individual Tournament also has a Pool phase: the entrant check fires first by
-    // name (0288's `entrant_kind_set_before_phases` after it), so the entrants are what is said.
+    // name (0289's `entrant_kind_set_before_phases` after it), so the entrants are what is said.
     what: 'a change of kind of a Tournament with a Registration and a phase',
     refusedBy: 'entrant_kind_is_settled',
     write: (sp) => sp`UPDATE tournaments SET entrant_kind = 'team' WHERE id = ${TOURNAMENT}`,

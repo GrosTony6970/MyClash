@@ -163,7 +163,7 @@ export class TeamsService {
   }
 
   /**
-   * The team's whole roster and size, in one database call (0290 `replace_team_members`, slice
+   * The team's whole roster and size, in one database call (0291 `replace_team_members`, slice
    * 1c-2a calls 2 to 5): it locks the team, refuses by name, then replaces the live members.
    *
    * Refused here first: a size change once a bout of the team has started (`team_size_locked`),

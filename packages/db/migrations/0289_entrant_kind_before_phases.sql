@@ -1,4 +1,4 @@
--- 0288: a Tournament's kind is fixed once it has a phase (team Tournaments, slice 1c-1; ruling 1101).
+-- 0289: a Tournament's kind is fixed once it has a phase (team Tournaments, slice 1c-1; ruling 1101).
 --
 -- A Tournament is individual or team (0281), and its kind was fixed only once it held an entrant.
 -- An organiser could build a double elimination bracket for an empty individual Tournament, then
@@ -14,7 +14,7 @@
 --      It is a trigger of its own, not a new branch of 0281's `entrant_kind_is_settled`: the two
 --      refusals ask the organiser for different things (remove the entrants; delete the Pools and
 --      the bracket), so each raises its own name and the API names each. Triggers of one event fire
---      in name order: `entrant_kind_is_settled` first, then this one, then 0287's
+--      in name order: `entrant_kind_is_settled` first, then this one, then 0288's
 --      `league_link_blocks_team`. A Tournament with an entrant and a phase is refused for its
 --      entrants.
 --      It refuses with SQLSTATE 23514 and its name as the constraint. The message STARTS with that
@@ -42,7 +42,7 @@
 -- transaction's old snapshot. This is 0281's argument, for a phase in place of an entrant.
 --
 -- WHAT DOES NOT CHANGE. No data: a phase already on a Tournament stays, whatever its kind. No table,
--- no column, no rule, no grant on a table. 0281's and 0287's triggers stay as they are.
+-- no column, no rule, no grant on a table. 0281's and 0288's triggers stay as they are.
 --
 -- ── Security posture ────────────────────────────────────────────────────────
 --
@@ -68,7 +68,7 @@ end;
 $$;
 
 comment on function public.entrant_kind_set_before_phases() is
-  'Refuses a change of a Tournament''s kind once it has a phase (0288, ruling 1101).';
+  'Refuses a change of a Tournament''s kind once it has a phase (0289, ruling 1101).';
 
 revoke execute on function public.entrant_kind_set_before_phases() from public, anon, authenticated;
 grant execute on function public.entrant_kind_set_before_phases() to service_role;
@@ -92,7 +92,7 @@ end;
 $$;
 
 comment on function public.phase_locks_entrant_kind() is
-  'Holds a new phase''s Tournament FOR SHARE, so a change of its kind waits and then sees the phase (0288).';
+  'Holds a new phase''s Tournament FOR SHARE, so a change of its kind waits and then sees the phase (0289).';
 
 revoke execute on function public.phase_locks_entrant_kind() from public, anon, authenticated;
 grant execute on function public.phase_locks_entrant_kind() to service_role;
@@ -125,7 +125,7 @@ begin
            where t.tgrelid = ('public.' || r.tbl)::regclass and t.tgname = r.name
              and not t.tgisinternal) <> 1;
   if missing is not null then
-    raise exception '0288: a trigger is missing: %', missing;
+    raise exception '0289: a trigger is missing: %', missing;
   end if;
 
   select string_agg(r.name, ', ') into missing
@@ -136,7 +136,7 @@ begin
                         and not has_function_privilege('anon', p.oid, 'execute')
                         and not has_function_privilege('authenticated', p.oid, 'execute'));
   if missing is not null then
-    raise exception '0288: these functions are not VOLATILE or are open to a web role: %', missing;
+    raise exception '0289: these functions are not VOLATILE or are open to a web role: %', missing;
   end if;
 end
 $$;

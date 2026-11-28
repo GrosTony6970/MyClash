@@ -43,12 +43,12 @@
  *     forced to overlap on two connections: the second waits and is refused by the kind trigger
  *     (0281, `lib/team-kind-race.mjs`); a League link requested while a Tournament switches to
  *     team, and the switch while a link is requested, the same way: the second waits and is
- *     refused by the League link trigger (0287); a switch to team while a phase is added, the
- *     same way: the switch waits and is refused by the phase trigger (0288); a double elimination
+ *     refused by the League link trigger (0288); a switch to team while a phase is added, the
+ *     same way: the switch waits and is refused by the phase trigger (0289); a double elimination
  *     phase added while a Tournament switches to team, the same way: the phase waits and is
- *     refused by the phase trigger (0289); its Tournaments stay
+ *     refused by the phase trigger (0290); its Tournaments stay
  *     committed until the club delete, its League is deleted at the end of the races;
- *   - the roster write (0290, `lib/team-roster-probe.mjs`): each named refusal by its prefix and
+ *   - the roster write (0291, `lib/team-roster-probe.mjs`): each named refusal by its prefix and
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;

@@ -403,13 +403,13 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A side of a Match is a Registration or a Team** (ADR-022). `tournaments.entrant_kind` is
   `individual` (the default) or `team`, and `tournaments.team_default_size` pre-fills the size of a
   new team. The kind changes only while the Tournament holds no entrant (its read's
-  `entrant_count`) and has no phase (ruling 1101, migration 0288; the settings page reads no phase,
+  `entrant_count`) and has no phase (ruling 1101, migration 0289; the settings page reads no phase,
   so the save's refusal says it). The database refuses the rest and the API answers 409
   `entrant_kind_settled`, `kind_locked_by_phase` or `entrant_kind_mismatch`
   (`common/entrant-kind-refusal.ts`). A phase's insert holds its Tournament FOR SHARE, so a change
-  of kind running beside it waits and then sees it (0288's race). The same insert refuses a double
+  of kind running beside it waits and then sees it (0289's race). The same insert refuses a double
   elimination or Swiss phase on a team Tournament, so a switch to team that lands after the API's
-  own check still keeps one out; the API answers 409 `team_tournament_not_supported` (0289,
+  own check still keeps one out; the API answers 409 `team_tournament_not_supported` (0290,
   `phase_fits_entrant_kind`, rulings 1108 and 1117). A team Tournament has no
   waitlist and takes no forfeit rules (ruling 972); a save checks both against the kind in force
   (`events/tournament-kind.ts`). `teams` holds the team of one team Tournament, and its `size` (1 to 10) bounds the
@@ -473,7 +473,7 @@ What is **not** derivable from the DDL, and so belongs here:
   `rating_needs_named_members`, because a rating needs named members (slice 1c-2). Seeding
   `by-swiss-rank` answers `team_tournament_not_supported`. A double elimination bracket answers
   `team_tournament_not_supported` too (`apps/api/src/common/entrant-kind-refusal.ts`). A League
-  takes individual Tournaments only (rulings 729, 981). Migration `0287` refuses a live League
+  takes individual Tournaments only (rulings 729, 981). Migration `0288` refuses a live League
   link to a team Tournament (`league_link_individual_only`). It also refuses the switch to team
   while a live link exists (`league_link_blocks_team`). The League doors refuse first, with the
   same named 409 (`team_tournament_league`). The HEMA Ratings export leaves a team Tournament out
@@ -481,7 +481,7 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A team names its members** (slice 1c-2a). A Slot holds a Person of the Event, and a Reserve is a
   row with a Person and no number. One Captain may be any named member (ruling 1121). One write
   replaces the whole roster: `PUT tournaments/:tournamentId/teams/:teamId/members` calls the
-  function `replace_team_members` (migration 0290). It deletes the team's live rows, sets `size`
+  function `replace_team_members` (migration 0291). It deletes the team's live rows, sets `size`
   and inserts the new rows in one transaction. It refuses in named 409s: `team_member_gone`,
   `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
   `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
@@ -1417,10 +1417,10 @@ separate from `status` and means the season is **frozen**.
    the approval refuse a team Tournament with 409 `team_tournament_league` before
    they write; the bulk link of an Event skips its team Tournaments and answers
    them as `skipped`, and one that turns team while the loop runs (the 409
-   `team_tournament_league`, the door's or 0287's) is skipped, and the rest are
+   `team_tournament_league`, the door's or 0288's) is skipped, and the rest are
    linked. The database refuses a live link to a team Tournament, and a
    switch to team under a live link (409 `league_link_blocks_team`), in migration
-   0287 (`common/entrant-kind-refusal.ts` names both).
+   0288 (`common/entrant-kind-refusal.ts` names both).
 2. When the Tournament is decided, its final ranking produces one
    **contribution** per Fighter: a place, a `resultKind`, and the double-hit
    count. `resultKind` is what separates a real bronze from a semi-final loss

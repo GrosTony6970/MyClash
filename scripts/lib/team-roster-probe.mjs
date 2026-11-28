@@ -1,5 +1,5 @@
 /**
- * The roster write (migration 0290, `replace_team_members`): one call replaces a team's whole
+ * The roster write (migration 0291, `replace_team_members`): one call replaces a team's whole
  * roster, its named Slots and Reserves and its size, or refuses with a named reason. Run by the
  * cascade probe (`db-cascade-probe.mjs`), which commits its seed on a disposable replay: the races
  * need two connections that see each other's committed rows.

@@ -77,7 +77,7 @@ export function teamDeleteRefusal(error: NonNullable<DbError>): Error {
     : new BadRequestException(error.message);
 }
 
-// ── The members write (0290 `replace_team_members`, slice 1c-2a call 4) ─────────
+// ── The members write (0291 `replace_team_members`, slice 1c-2a call 4) ─────────
 
 /** A bout of the team is running or paused, so its members do not change now (call 5). */
 export function teamBoutRunningRefusal(): ConflictException {
@@ -88,7 +88,7 @@ export function teamBoutRunningRefusal(): ConflictException {
 }
 
 /**
- * 0290's refusals, each raised as `check_violation` with the reason first in the message and its
+ * 0291's refusals, each raised as `check_violation` with the reason first in the message and its
  * names in `details` (a JSON object). `team_not_found:` is not here: it is a 404.
  */
 const MEMBER_REFUSALS = {

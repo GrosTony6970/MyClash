@@ -1,5 +1,5 @@
 /**
- * The members write: a team's size, seats, Reserves and Captain saved in one database call (0290
+ * The members write: a team's size, seats, Reserves and Captain saved in one database call (0291
  * `replace_team_members`, slice 1c-2a calls 2 to 5), and each refusal said by name.
  *
  * The story: Lyon Blades (Team Longsword, Event A) has 3 seats. Ben Petit is a Person of Event A;
@@ -70,7 +70,7 @@ const BODY: ReplaceTeamMembersDto = {
   captainPersonId: ANNA,
 };
 
-/** A refusal of 0290, as supabase-js hands it over. */
+/** A refusal of 0291, as supabase-js hands it over. */
 const raised = (code: string, message: string, details: string | null = null): ChainResult => ({
   data: null,
   error: { code, message, details, hint: null } as never,
@@ -142,7 +142,7 @@ describe('replaceMembers', () => {
   });
 
   // The double ignores an rpc payload: its keys are held to the function's own parameters.
-  it("names the function's own parameters (0290)", async () => {
+  it("names the function's own parameters (0291)", async () => {
     const { db, teams } = setup();
     await teams.replaceMembers(T_A, LYON, BODY);
     const [, args] = db.rpc.mock.calls[0]!;

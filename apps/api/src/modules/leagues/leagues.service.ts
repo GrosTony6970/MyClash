@@ -1075,7 +1075,7 @@ export class LeaguesService {
     const leagueId = String((link as Row)['league_id']);
     await this.assertCanManageLeague(leagueId, userId);
     // A link rejected or removed, its Tournament switched to team since (the link was not live, so
-    // 0287 let it), then approved again: refused here, before the write.
+    // 0288 let it), then approved again: refused here, before the write.
     if (update.status === 'approved') {
       await this.assertIndividualTournament(String((link as Row)['tournament_id']));
     }
@@ -1426,7 +1426,7 @@ export class LeaguesService {
 
   /**
    * A League takes individual Tournaments only: League points belong to persons (rulings 729,
-   * 981). The door's 409, before the write; the database refuses it too (0287).
+   * 981). The door's 409, before the write; the database refuses it too (0288).
    */
   private async assertIndividualTournament(tournamentId: string): Promise<void> {
     const { data, error } = await this.supabase.service
@@ -1468,7 +1468,7 @@ export class LeaguesService {
    * one in the Event's list is left out before the door.
    *
    * THE RACE: an organiser switches an empty Tournament to team while this loop runs. If the switch
-   * lands after the list was read, the door refuses the link (its own read of the kind, or 0287's
+   * lands after the list was read, the door refuses the link (its own read of the kind, or 0288's
    * trigger when the switch lands between that read and the write). Either answers the 409
    * `team_tournament_league`: that Tournament is skipped like a team one, and the loop links the
    * rest. If the link lands first, the switch is refused instead (`league_link_blocks_team`). Any

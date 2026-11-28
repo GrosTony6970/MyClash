@@ -4,7 +4,7 @@
  * The story: Lyon's Spring Cup holds "Longsword Open" (individual), "Sabre Open" (individual) and
  * "Team Longsword" (a team Tournament). The French League links the Event. Each League door refuses
  * the team Tournament with the 409 `team_tournament_league` before it writes; the database refuses
- * it too (0287), and a write that loses that race answers the same 409, not a raw 400.
+ * it too (0288), and a write that loses that race answers the same 409, not a raw 400.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,7 +23,7 @@ const TOURNAMENTS = [
   { id: 't-sabre', name: 'Sabre Open', entrant_kind: 'individual', event_id: 'e-spring' },
 ].map((row) => ({ ...row, events: EVENT }));
 
-// 0287's trigger, as PostgREST passes it on: a write that lost the race with a switch to team.
+// 0288's trigger, as PostgREST passes it on: a write that lost the race with a switch to team.
 const TRIGGER_REFUSAL = {
   data: null,
   error: {
@@ -147,7 +147,7 @@ describe('the League manager links a Tournament directly', () => {
 
 describe('the League manager approves a link again', () => {
   // The link was rejected, so it was not live; the organiser switched the Tournament to team
-  // (0287 lets that through); now the old link is approved again.
+  // (0288 lets that through); now the old link is approved again.
   it('refuses the approval of a link to a team Tournament before the write', async () => {
     const { db, service } = harness({ data: linkOf('t-team', 'rejected'), error: null });
 
@@ -281,7 +281,7 @@ describe('a Tournament of the Event turns team while the Event is linked', () =>
 
   it.each([
     [
-      'the database refuses its link (0287)',
+      'the database refuses its link (0288)',
       [OK, TRIGGER_REFUSAL, OK],
       [kind('individual'), kind('individual'), kind('individual')],
       ['t-long', 't-sabre', 't-rapier'],

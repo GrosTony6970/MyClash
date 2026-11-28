@@ -634,7 +634,7 @@ export class PhasesService {
       .single();
 
     // A switch to team that committed after the kind check above: the database refuses a team
-    // Tournament's double elimination (0289), and the door names it as its own check does.
+    // Tournament's double elimination (0290), and the door names it as its own check does.
     if (phaseError) {
       throw entrantKindRefusal(phaseError) ?? new BadRequestException(phaseError.message);
     }
