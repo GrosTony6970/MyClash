@@ -3663,7 +3663,8 @@ export const organizer = {
     refereesSection: 'Referees',
     fightersSection: 'Fighters',
     teamsSection: 'Teams',
-    uncheckedFighters: 'MyClash cannot check these Fighters: this team has Fighters with no name',
+    uncheckedFighters:
+      'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile',
     previewAutoAssign: 'Preview auto assign',
     previewingState: 'Computing…',
     previewFailed: 'Could not compute auto-assign preview.',

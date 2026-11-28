@@ -72,10 +72,35 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
   const FOREIGN_POOL = '55555555-5555-4555-8555-555555555555';
   const EVENT_FILTER = 'phases.tournaments.event_id';
   // The seeded row carries the embedded filter's column under its dotted name, so `.eq` narrows it.
-  const ofKind = (id: string, entrant_kind: string, event_id = EVENT) => ({
+  const ofKind = (id: string, entrant_kind: string, teams: string[] = [], event_id = EVENT) => ({
     id,
+    pool_members: teams.map((team_id) => ({ team_id })),
     phases: { tournaments: { event_id, entrant_kind } },
     [EVENT_FILTER]: event_id,
+  });
+  // Paris has no named seat (unchecked); Lyon's one seat is named and linked (checked).
+  const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const team = (id: string, named: boolean) => ({
+    id,
+    tournament_id: 't-1',
+    name: id,
+    slug: id,
+    size: 1,
+    seed: null,
+    color: null,
+    logo_url: null,
+    team_slots: named
+      ? [
+          {
+            position: 1,
+            person_id: 'p-anna',
+            is_captain: true,
+            retired_at: null,
+            persons: { given_name: 'Anna', family_name: 'Martin', global_person_id: 'g-anna' },
+          },
+        ]
+      : [],
   });
 
   it("marks the team Pool proposal of the chat's Event, and no other", async () => {
@@ -94,12 +119,13 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
       },
       pools: {
         rows: [
-          ofKind(TEAM_POOL, 'team'),
+          ofKind(TEAM_POOL, 'team', [LYON, PARIS]),
           ofKind(SOLO_POOL, 'individual'),
-          ofKind(FOREIGN_POOL, 'team', 'event-2'),
+          ofKind(FOREIGN_POOL, 'team', [PARIS], 'event-2'),
         ],
       },
       matches: { rows: [] },
+      teams: { rows: [team(LYON, true), team(PARIS, false)] },
     });
     const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
     const service = new OrganizerChatService(
@@ -121,7 +147,7 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
       'id, draft_type, status, summary, proposed_actions_json, validation_state',
     ]);
     expect(selectsFor(supabase.from, 'pools')).toEqual([
-      'id, phases!inner(tournaments!inner(event_id, entrant_kind))',
+      'id, pool_members(team_id), phases!inner(tournaments!inner(event_id, entrant_kind))',
     ]);
     expect(filtersFor(supabase.from, 'pools', 'eq')).toEqual([[EVENT_FILTER, EVENT]]);
   });

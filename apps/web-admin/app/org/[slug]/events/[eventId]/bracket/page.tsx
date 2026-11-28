@@ -66,6 +66,8 @@ import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './Discard
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
 import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
 import { saveRoleChanges } from './save-role-changes';
+import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import { boutTeamsUnchecked, useTeamList } from '../teams/useTeams';
 
 interface Tournament {
   id: string;
@@ -254,6 +256,9 @@ export default function BracketPage() {
   const words = bracketWords(entrantKind);
   const strategies = offeredStrategies(entrantKind);
   const phaseTypes = offeredPhaseTypes(entrantKind);
+  // The teams of a team Tournament: the override picker lists them, and the crew editor says when
+  // MyClash cannot check a bout's teams. It follows the chosen Tournament (null: no read).
+  const teamList = useTeamList(entrantKind === 'team' ? selectedTournament : null);
   const [bracket, setBracket] = useState<BracketResult | null>(null);
   const [bracketPhaseId, setBracketPhaseId] = useState<string | null>(null);
   const [existingBracket, setExistingBracket] = useState(false);
@@ -509,9 +514,10 @@ export default function BracketPage() {
   // ── Load the entrants for the override picker ──────────────────────────────
   // Refetched whenever the bracket itself refreshes (manual save, reseed,
   // realtime update) so a freshly-registered fighter appears in the picker
-  // without a page reload. A team Tournament's picker lists its teams.
+  // without a page reload. A team Tournament's picker lists its teams, read by `teamList` (above),
+  // which also feeds the crew editor's notice; a bracket refresh reads them again.
   useEffect(() => {
-    if (!selectedTournament) {
+    if (!selectedTournament || entrantKind === 'team') {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale picker data when no tournament is selected
       setPickerEntrants([]);
       return;
@@ -519,24 +525,6 @@ export default function BracketPage() {
     const controller = new AbortController();
     // Silent: the override picker keeps whatever it last held, and the save it
     // feeds reports its own refusal.
-    if (entrantKind === 'team') {
-      void apiRequest<Array<{ id: string; name: string; color: string | null }>>(
-        apiUrl,
-        `/api/v1/tournaments/${selectedTournament}/teams`,
-        { signal: controller.signal },
-      ).then((r) => {
-        if (!r.ok) return;
-        const teams = r.data.map((team) => ({
-          id: team.id,
-          displayName: team.name,
-          bibNumber: null,
-          colour: team.color,
-        }));
-        teams.sort((a, b) => a.displayName.localeCompare(b.displayName));
-        setPickerEntrants(teams);
-      });
-      return () => controller.abort();
-    }
     void apiRequest<
       Array<{
         id: string;
@@ -567,13 +555,26 @@ export default function BracketPage() {
     return () => controller.abort();
   }, [selectedTournament, entrantKind, apiUrl, bracketRefreshKey]);
 
+  const reloadTeams = teamList.reload;
+  useEffect(() => {
+    if (bracketRefreshKey > 0) void reloadTeams();
+  }, [bracketRefreshKey, reloadTeams]);
+  const teamEntrants = teamList.teams
+    .map((team) => ({
+      id: team.id,
+      displayName: team.name,
+      bibNumber: null,
+      colour: team.color,
+    }))
+    .sort((x, y) => x.displayName.localeCompare(y.displayName));
+  const entrants = entrantKind === 'team' ? teamEntrants : pickerEntrants;
   const filteredEntrants = useMemo(() => {
     const q = pickerFilter.trim();
-    if (!q) return pickerEntrants;
+    if (!q) return entrants;
     // fuzzyMatch = diacritic-insensitive, same behavior as standings/clubs
     // search ("gaelle" finds "Gaëlle").
-    return pickerEntrants.filter((r) => fuzzyMatch(q, r.displayName));
-  }, [pickerEntrants, pickerFilter]);
+    return entrants.filter((r) => fuzzyMatch(q, r.displayName));
+  }, [entrants, pickerFilter]);
 
   // Event lices — for the per-fight lice pill + the edit-modal dropdown.
   useEffect(() => {
@@ -1738,6 +1739,10 @@ export default function BracketPage() {
             </div>
             {overrideModal.matchId && (
               <div className="mb-4 space-y-2 border-t border-border pt-3">
+                {entrantKind === 'team' &&
+                  boutTeamsUnchecked(teamList, [editSlot?.red?.teamId, editSlot?.blue?.teamId]) && (
+                    <UncheckedFightersNotice compact />
+                  )}
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span className="font-semibold text-foreground-secondary">
                     {t('organizer.bracket.overrideModal.liceLabel')}

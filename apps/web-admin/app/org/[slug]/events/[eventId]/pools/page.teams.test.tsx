@@ -84,6 +84,8 @@ function serve(kind: 'team' | 'individual', members: PoolMemberSeat[], waiting: 
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') {
         return { ok: true, data: waiting };
       }
+      // The page's rule-8 notice reads the Tournament's teams; this suite does not look at it.
+      if (path === '/api/v1/tournaments/t1/teams') return { ok: true, data: [] };
       if (path === '/api/v1/tournaments/t1/conflict-check') {
         return { ok: true, data: { conflicts: [] } };
       }

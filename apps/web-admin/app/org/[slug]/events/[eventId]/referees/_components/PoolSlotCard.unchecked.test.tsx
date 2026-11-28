@@ -10,7 +10,8 @@ import { PoolSlotCard, type PoolCardPool, type PoolCardRoleSlot } from './PoolSl
  * booked to referee while the team fights: the board's `uncheckedFighters` marks the Pool, and
  * the card says so. A Pool of Fighters carries no such note.
  */
-const NOTICE = 'MyClash cannot check these Fighters: this team has Fighters with no name';
+const NOTICE =
+  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
 
 const slot: PoolCardRoleSlot = {
   slotIndex: 1,

@@ -79,7 +79,7 @@ export interface AssignmentBoardPool {
   /** Swiss units only: which round, and its id (for the per-round bulk clear). */
   swissRound?: number;
   swissRoundId?: string;
-  /** True on a team Pool: rule 8 cannot check its unnamed Fighters (the screens say so). */
+  /** True on a unit that holds a team rule 8 cannot check (`uncheckedTeam`; the screens say so). */
   uncheckedFighters?: true;
   members: AssignmentBoardMember[];
   roleSlots: AssignmentBoardRoleSlot[];

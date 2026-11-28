@@ -45,28 +45,70 @@ export function useTeamTournaments(eventId: string) {
 /**
  * The teams of one team Tournament, read again after each write.
  *
- * THE RACE: a read sent before a write can land after the read sent after it. Only the newest
- * read's answer is kept. (A switch of Tournament mounts a new panel, so a read of the last one
- * lands nowhere.)
+ * It follows its Tournament (a page that switches Tournament in place, as the Pools page does):
+ * the answer keeps the Tournament it was read for, and counts as not loaded while that differs
+ * from the current one. A page that wants no read (no Tournament, an individual one) passes null.
+ *
+ * THE RACE: a read sent before a write can land after the read sent after it, and a read of the
+ * last Tournament can land after a switch. Only the newest read's answer is kept (every reload,
+ * and every switch, takes a new number), and an answer read for another Tournament is never shown
+ * as this one's.
  */
-function useTeamList(tournamentId: string) {
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [loadFailure, setLoadFailure] = useState<ApiFailure | null>(null);
-  const [loading, setLoading] = useState(true);
+export function useTeamList(tournamentId: string | null) {
+  const [answer, setAnswer] = useState<{
+    tournamentId: string;
+    teams: Team[];
+    failure: ApiFailure | null;
+  } | null>(null);
   const latestRead = useRef(0);
   const reload = useCallback(async () => {
     const read = ++latestRead.current;
+    if (tournamentId === null) return;
     const r = await apiRequest<Team[]>(apiUrl, `/api/v1/tournaments/${tournamentId}/teams`);
     if (read !== latestRead.current) return;
-    setLoading(false);
-    setLoadFailure(r.ok ? null : r);
-    if (r.ok) setTeams(r.data);
+    setAnswer((last) => ({
+      tournamentId,
+      teams: r.ok ? r.data : last?.tournamentId === tournamentId ? last.teams : [],
+      failure: r.ok ? null : r,
+    }));
   }, [tournamentId]);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the read's answer is set after it lands, not synchronously
     void reload();
   }, [reload]);
-  return { teams, loading, loadFailure, reload };
+  const current = answer !== null && answer.tournamentId === tournamentId ? answer : null;
+  return {
+    teams: current?.teams ?? [],
+    loading: tournamentId !== null && current === null,
+    loadFailure: current?.failure ?? null,
+    /** True when the list of THIS Tournament was read and the read was taken. */
+    loaded: current !== null && current.failure === null,
+    reload,
+  };
+}
+
+/**
+ * Whether the screens that assign referees say "MyClash cannot check these Fighters" for a team
+ * list (slice 1c-2a, calls 9 and 20): a team of the list is `unchecked`, OR the list is not loaded
+ * or its read failed. Fail-visible: a note that goes quiet because the read failed is the bug.
+ */
+export function teamListUnchecked(list: Pick<ReturnType<typeof useTeamList>, 'loaded' | 'teams'>) {
+  return !list.loaded || list.teams.some((team) => team.unchecked);
+}
+
+/**
+ * The same answer for one bout: one of its teams (`teamIds`) is `unchecked` in the list, or is not
+ * in it, or the list is not loaded or failed.
+ */
+export function boutTeamsUnchecked(
+  list: Pick<ReturnType<typeof useTeamList>, 'loaded' | 'teams'>,
+  teamIds: ReadonlyArray<string | null | undefined>,
+) {
+  if (!list.loaded) return true;
+  return teamIds.some((id) => {
+    if (!id) return false;
+    const team = list.teams.find((candidate) => candidate.id === id);
+    return team === undefined || team.unchecked;
+  });
 }
 
 /**

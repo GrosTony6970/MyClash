@@ -42,7 +42,10 @@ export interface PoolCardPool<S extends PoolCardRoleSlot> {
   tournamentName: string;
   scheduledStart: string | null;
   scheduledEnd: string | null;
-  /** True on a team Pool, whose Fighters rule 8 cannot check (the board's `uncheckedFighters`). */
+  /**
+   * Set only when a team of the Pool is unchecked (the board's `uncheckedFighters`): a Slot with no
+   * name, or a named member with no Global Person. A Pool of checked teams does not carry it.
+   */
   uncheckedFighters?: true;
   /** The board's seats (`AssignmentBoardMember`), as much of them as the card shows. */
   members: Array<

@@ -37,7 +37,8 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 
-const NOTICE = 'MyClash cannot check these Fighters: this team has Fighters with no name';
+const NOTICE =
+  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
 
 const seat = (kind: 'team' | 'individual', id: string, name: string): PoolMemberSeat => ({
   sideId: id,
@@ -54,6 +55,8 @@ const seat = (kind: 'team' | 'individual', id: string, name: string): PoolMember
 
 /** How a Tournament's `/pools` read answers: its Pools, a refusal, or not yet. */
 type PoolsRead = 'ok' | 'failed' | 'pending';
+/** How a team Tournament's `/teams` read answers: a team rule 8 cannot check, all checked, a refusal, or not yet. */
+type TeamsRead = 'unchecked' | 'checked' | 'failed' | 'pending';
 
 const FAILED = {
   ok: false,
@@ -65,6 +68,17 @@ const FAILED = {
   validationErrors: null,
 };
 
+/** The `/teams` answer of one read: Lyon is checked, Paris is not unless the read says all checked. */
+function teamsAnswer(read: TeamsRead) {
+  if (read === 'pending') return new Promise(() => undefined) as never;
+  if (read === 'failed') return FAILED as never;
+  const team = (id: string, unchecked: boolean) => ({ id, name: id, unchecked });
+  return {
+    ok: true,
+    data: [team('team-lyon', false), team('team-paris', read === 'unchecked')],
+  } as never;
+}
+
 /**
  * Serves t1 (Longsword, of `kind`) and, when `second` is given, t2 of that kind. Each
  * Tournament's Pools seat entrants of its own kind; `reads` says how each `/pools` read answers.
@@ -74,7 +88,12 @@ function serve(
   {
     second,
     reads = {},
-  }: { second?: 'team' | 'individual'; reads?: Record<string, PoolsRead> } = {},
+    teams = {},
+  }: {
+    second?: 'team' | 'individual';
+    reads?: Record<string, PoolsRead>;
+    teams?: Record<string, TeamsRead>;
+  } = {},
 ) {
   const kinds: Record<string, 'team' | 'individual'> = {
     t1: kind,
@@ -105,6 +124,7 @@ function serve(
           },
         };
       }
+      if (what === 'teams') return teamsAnswer(teams[tournament] ?? 'unchecked');
       if (what === 'unassigned-fighters') return { ok: true, data: [] };
       if (what === 'conflict-check') return { ok: true, data: { conflicts: [] } };
     }
@@ -192,6 +212,54 @@ describe('Pools page: the rule-8 notice', () => {
       expect(note()?.textContent).toBe(NOTICE);
     });
   }
+});
+
+// Slice 1c-2a, calls 9 and 20: the note follows the Tournament's teams, seated or not.
+describe('Pools page: the rule-8 notice follows the team list', () => {
+  it('shows when a team of the Tournament is unchecked', async () => {
+    serve('team', { teams: { t1: 'unchecked' } });
+    await openOn('referees');
+    expect(note()?.textContent).toBe(NOTICE);
+  });
+
+  it('does not show when every team is checked', async () => {
+    serve('team', { teams: { t1: 'checked' } });
+    await openOn('referees');
+    expect(note()).toBeNull();
+  });
+
+  it('shows when the team read failed: the note never goes quiet because MyClash could not look', async () => {
+    serve('team', { teams: { t1: 'failed' } });
+    await openOn('referees');
+    expect(note()?.textContent).toBe(NOTICE);
+  });
+
+  it('shows while the team list is not read yet', async () => {
+    serve('team', { teams: { t1: 'pending' } });
+    await openOn('referees');
+    expect(note()?.textContent).toBe(NOTICE);
+  });
+
+  it('reads no teams for a Tournament of Fighters', async () => {
+    serve('individual');
+    await openOn('referees');
+    const paths = vi.mocked(apiRequest).mock.calls.map((call) => call[1]);
+    expect(paths.some((path) => path.endsWith('/teams'))).toBe(false);
+  });
+
+  it('shows on a switch from a checked Tournament to one whose team read is pending', async () => {
+    serve('team', { second: 'team', teams: { t1: 'checked', t2: 'pending' } });
+    await render();
+    expect(note()).toBeNull();
+
+    const button = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 't2',
+    );
+    await act(async () => button!.click());
+    await settle();
+    // t1 said "all checked"; that answer must not stand in for t2's.
+    expect(note()?.textContent).toBe(NOTICE);
+  });
 });
 
 describe('Pools page: a switch of Tournament', () => {

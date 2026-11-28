@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { fuzzyMatch, nameOrUnknown, roundGroupName } from '@myclash/ui';
 import { BoardCandidatePicker } from '../../referees/_components/BoardCandidatePicker';
@@ -283,6 +284,11 @@ function BracketMatchCard({
         </p>
         {whereWhen && <p className="text-xs text-muted">{whereWhen}</p>}
       </div>
+      {pool.uncheckedFighters && (
+        <div className="mb-3">
+          <UncheckedFightersNotice compact />
+        </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {pool.roleSlots.map((slot) => (
           <div

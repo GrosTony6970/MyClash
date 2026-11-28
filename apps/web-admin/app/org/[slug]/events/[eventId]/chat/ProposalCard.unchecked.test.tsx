@@ -10,7 +10,8 @@ import { ProposalCard, type ChatProposal } from './ProposalCard';
  * marks a referee draft of a team Pool or bout with `uncheckedFighters`, and the card says so. The
  * note blocks nothing: Confirm stays.
  */
-const NOTICE = 'MyClash cannot check these Fighters: this team has Fighters with no name';
+const NOTICE =
+  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
 
 const refereeProposal = (uncheckedFighters?: true): ChatProposal => ({
   id: 'd-1',

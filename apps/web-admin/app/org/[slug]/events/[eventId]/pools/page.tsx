@@ -41,6 +41,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
+import { teamListUnchecked, useTeamList } from '../teams/useTeams';
 import {
   generateBody,
   seatBody,
@@ -129,6 +130,8 @@ export default function PoolsPage() {
   // generation sent then is refused by the API with its own sentence (`entrant_kind_field`).
   const seatKind = seatKindOf(selectedTournamentObj);
   const words = seatWords(seatKind);
+  // The notice's source: the team list of the chosen team Tournament (none read otherwise).
+  const teamList = useTeamList(seatKind === 'team' ? selectedTournament : null);
   const [pools, setPools] = useState<Pool[] | null>(null);
   const [poolPhaseId, setPoolPhaseId] = useState<string | null>(null);
   // Kept per Tournament, so a check that answers after a switch stays with its own.
@@ -653,10 +656,13 @@ export default function PoolsPage() {
       {/* Rule 8 cannot check a team's unnamed Fighters (ADR-016, 2026-11-13). Said once for the
           page, so the tabs that assign referees (Referees, per Pool; Matches, per bout) and the
           one that shows the referee verdicts all carry it. A note: it blocks nothing.
-          It follows the Tournament's kind, not the loaded Pools: the tabs below read their own
-          data and can staff a team Pool while the Pools load, or after their read failed. A
-          team Tournament seats only teams; with no Tournament list there is no Tournament. */}
-      {activeTab !== 'standings' && seatKind === 'team' && (
+          It follows the Tournament's teams, not the loaded Pools: the tabs below read their own
+          data and can staff a team Pool while the Pools load, or after their read failed, and a
+          team in no Pool can only add a notice, never hide one (slice 1c-2a, call 20). Shown when
+          a team is unchecked, or when the team list is not read yet or its read failed: a note
+          that goes quiet because MyClash could not look is the bug. A team Tournament seats only
+          teams; with no Tournament list there is no Tournament. */}
+      {activeTab !== 'standings' && seatKind === 'team' && teamListUnchecked(teamList) && (
         <div className="mb-4">
           <UncheckedFightersNotice />
         </div>
