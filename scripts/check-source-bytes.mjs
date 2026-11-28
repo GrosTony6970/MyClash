@@ -87,6 +87,7 @@ export const SOURCE_SUFFIXES = [
   'VERSION',
   '.gitkeep',
   '.gitignore',
+  '.gitleaksignore',
   '.gitattributes',
   '.dockerignore',
   '.editorconfig',
