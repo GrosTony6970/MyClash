@@ -95,6 +95,7 @@ function baseTables(): Tables {
       ],
     },
     persons: { rows: ROSTER },
+    team_slots: { rows: [] },
     registrations: { rows: ENTRIES },
     event_referees: { rows: [{ event_id: 'e-pub', person_id: 'g-referee' }] },
     event_instructors: { rows: [] },

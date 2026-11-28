@@ -65,6 +65,7 @@ function seed(tables: Partial<Record<string, TableSeed>> = {}, rpcFails = false)
       ],
     },
     persons: { rows: PERSONS },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         entry('p-ann', 't-open'),

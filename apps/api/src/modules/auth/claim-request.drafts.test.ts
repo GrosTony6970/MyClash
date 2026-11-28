@@ -71,6 +71,7 @@ function baseTables(): Tables {
       ],
     },
     persons: { rows: ROSTERED.map((id) => rosterRow(`p-${id}`, 'e-pub', id)) },
+    team_slots: { rows: [] },
     registrations: {
       rows: ROSTERED.map((id) => entry(`p-${id}`, id === 'open' ? 't-open' : 't-secret')),
     },

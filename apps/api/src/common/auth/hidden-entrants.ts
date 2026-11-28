@@ -10,6 +10,9 @@
  * one else (ruling 168). The persons lookup and the person page answer a hidden person exactly as
  * an unknown one.
  *
+ * A named member of a team is an entrant too (`enteredOnlyIn`): a team has no status, so a live
+ * slot in a public Tournament is the live entry.
+ *
  * It also holds the bar for lists that span many Events: `readableEvents`, `visibleEventRows`,
  * `knownRosterRows`, `publiclyKnownProfileIds`.
  */
@@ -23,7 +26,8 @@ import {
 } from './competition-visibility';
 import type { EventAuthzDeps } from './event-authz';
 import { isPublicEvent } from './event-read-gate';
-import { inListChunks } from '../postgrest-in-list';
+import { inListChunks, READ_PAGE } from '../postgrest-in-list';
+import { type PageAnswer, PageReadFailed, readEveryRowById } from '../read-every-row-by-id';
 
 type Row = Record<string, string | null | undefined>;
 
@@ -273,7 +277,55 @@ export async function firstPubliclyKnown<Profile extends { id: string }>(
   }
 }
 
-/** Everyone entered in one of `hidden`, less anyone with a live entry in a public one too. */
+/** The slice of a PostgREST read `teamSlotRows` pages through. */
+type SlotPage = PromiseLike<PageAnswer<Row>> & {
+  in(column: string, values: readonly unknown[]): SlotPage;
+  is(column: string, value: null): SlotPage;
+  gt(column: string, value: string): SlotPage;
+  order(column: string): SlotPage;
+  limit(count: number): SlotPage;
+};
+
+/**
+ * Every `team_slots` row whose `column` is among `values`, `narrow`ed, page after page by id
+ * (`readEveryRowById`) and one `.in()` piece at a time: PostgREST cuts a read at 1000 rows and
+ * says nothing, and a cut read would leave a draft member findable. A failed read raises, as
+ * `rows` does: it is never "no team rows".
+ */
+async function teamSlotRows(
+  db: SupabaseClient,
+  column: 'tournament_id' | 'person_id',
+  values: string[],
+  narrow: (query: SlotPage) => SlotPage,
+): Promise<Row[]> {
+  const found: Row[] = [];
+  for (const piece of inListChunks(values)) {
+    try {
+      const { rows: page } = await readEveryRowById<Row>((after) => {
+        const ordered = narrow(
+          db
+            .from('team_slots')
+            .select('id, person_id, tournament_id')
+            .in(column, piece) as unknown as SlotPage,
+        ).order('id');
+        return (after === undefined ? ordered : ordered.gt('id', after)).limit(READ_PAGE);
+      });
+      found.push(...page);
+    } catch (error) {
+      if (error instanceof PageReadFailed) {
+        throw new Error(`team slots read failed: ${error.message}`, { cause: error });
+      }
+      throw error;
+    }
+  }
+  return found;
+}
+
+/**
+ * Everyone entered in one of `hidden`, less anyone with a live entry in a public one too. A named
+ * member of a team counts as an entrant: any slot row in a hidden Tournament makes a draft entry,
+ * and a LIVE slot (`retired_at` null) in another Tournament is a live entry (a team has no status).
+ */
 async function enteredOnlyIn(db: SupabaseClient, hidden: Set<string>): Promise<string[]> {
   const drafted = await rows(
     'registrations',
@@ -282,7 +334,12 @@ async function enteredOnlyIn(db: SupabaseClient, hidden: Set<string>): Promise<s
       .select('person_id')
       .in('tournament_id', [...hidden]),
   );
-  const candidates = [...new Set(drafted.map((row) => row.person_id as string))];
+  const draftedSlots = await teamSlotRows(db, 'tournament_id', [...hidden], (query) => query);
+  const candidates = [
+    ...new Set(
+      [...drafted, ...draftedSlots].flatMap((row) => (row.person_id ? [row.person_id] : [])),
+    ),
+  ];
   if (candidates.length === 0) return [];
   const entries = await rows(
     'registrations',
@@ -292,8 +349,13 @@ async function enteredOnlyIn(db: SupabaseClient, hidden: Set<string>): Promise<s
       .in('person_id', candidates)
       .in('status', ENTERED_STATUSES),
   );
+  const liveSlots: Row[] = await teamSlotRows(db, 'person_id', candidates, (query) =>
+    query.is('retired_at', null),
+  );
   const elsewhere = new Set(
-    entries.filter((row) => !hidden.has(row.tournament_id as string)).map((row) => row.person_id),
+    [...entries, ...liveSlots]
+      .filter((row) => !hidden.has(row.tournament_id as string))
+      .map((row) => row.person_id),
   );
   return candidates.filter((id) => !elsewhere.has(id));
 }

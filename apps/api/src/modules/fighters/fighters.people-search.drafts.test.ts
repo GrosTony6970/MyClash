@@ -64,6 +64,7 @@ function baseTables(): Tables {
         rosterRow('p-referee', 'e-pub', 'e-referee'),
       ],
     },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         entry('p-open', 't-open'),

@@ -87,6 +87,7 @@ const SEED: Record<string, TableSeed> = {
       { id: 't-draft-event', event_id: DRAFT_EVENT, status: 'published' },
     ],
   },
+  team_slots: { rows: [] },
   registrations: {
     rows: [
       { id: 'r1', person_id: MARIE, tournament_id: 't-open', status: 'checked_in' },

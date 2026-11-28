@@ -128,6 +128,7 @@ function service({ insider = false } = {}) {
         { id: 't-draft', event_id: EVENT, status: 'draft' },
       ],
     },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         { person_id: 'p-julie', tournament_id: 't-open', status: 'registered' },

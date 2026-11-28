@@ -72,6 +72,7 @@ function baseTables(): Record<string, TableSeed> {
         { id: 't-winter-secret', event_id: 'e-winter', status: 'draft' },
       ],
     },
+    team_slots: { rows: [] },
     registrations: {
       rows: [
         { id: 'r-spring', person_id: 'p-spring', tournament_id: 't-spring', status: 'registered' },
