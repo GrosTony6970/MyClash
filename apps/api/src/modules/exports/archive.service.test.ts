@@ -1246,6 +1246,38 @@ describe('ArchiveService', () => {
   });
 
   /**
+   * A team's named member holds a seat and no Registration (`p-3`, the Captain of `tm-1`). The
+   * tournament archive carries the member through the seat, and the copy in another event seats
+   * the new event's Person, not the source one. The empty seat stays empty.
+   */
+  it("keeps a team's named member on a tournament copy sent to another event", async () => {
+    const { service, inserted } = makeService(rowsWithSecondEvent());
+    const archive = await service.generateTournamentArchive('t-1', 'user-1', {
+      include: 'structure',
+    });
+    expect(archive.data.persons?.map((person) => person['id'])).toContain('p-3');
+
+    await service.restoreArchiveCopy(Buffer.from(JSON.stringify(archive)), 'user-1', {
+      targetEventId: 'event-2',
+      confirmation: 'RESTORE MYCLASH ARCHIVE',
+    });
+
+    const member = inserted.persons?.find((person) => person['given_name'] === 'E');
+    expect(member).toMatchObject({ event_id: 'event-2', family_name: 'F' });
+    expect(member?.['id'], 'under a new id').not.toBe('p-3');
+    const team = inserted.teams?.[0];
+    expect(team?.['id']).not.toBe('tm-1');
+    const seatOf = (position: number) =>
+      inserted.team_slots?.find((slot) => slot['position'] === position);
+    expect(seatOf(1)).toMatchObject({
+      team_id: team?.['id'],
+      person_id: member?.['id'],
+      is_captain: true,
+    });
+    expect(seatOf(2)?.['person_id'], 'the empty seat stays empty').toBeNull();
+  });
+
+  /**
    * A tournament restored into ANOTHER event kept the source event's Lice on
    * every bout: the Lices were dropped from the copy, and `lice_id` has no
    * fallback. Migration 0197 refuses that insert, after the tournament, its
