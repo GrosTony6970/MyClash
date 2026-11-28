@@ -31,8 +31,8 @@ import { openConfirmation } from './write-confirmation';
 const unchecked = { ...fine, uncheckedFighters: true };
 
 const IN_POOL_2 =
-  'MyClash cannot check every Fighter of the teams in Pool 2: a seat may have no name, or a ' +
-  'member no MyClash profile. If Paul Martin fights for one of them, MyClash cannot see it. ' +
+  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash ' +
+  'profile (teams in Pool 2). If Paul Martin fights for one of them, MyClash cannot see it. ' +
   'This notice blocks nothing.';
 
 async function previewed(over: Parameters<typeof preview>[0] = {}): Promise<PreviewRefereeAnswer> {

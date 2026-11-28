@@ -255,9 +255,9 @@ export interface SwapVerdict {
 export function uncheckedFightersNotice(match: WriteMatch, person: WritePerson): string {
   const where = match.poolNumber === null ? `on ${match.code}` : `in Pool ${match.poolNumber}`;
   return (
-    `MyClash cannot check every Fighter of the teams ${where}: a seat may have no name, or a ` +
-    `member no MyClash profile. If ${person.displayName} fights for one of them, MyClash cannot ` +
-    'see it. This notice blocks nothing.'
+    `${english('organizer.refereesPage.uncheckedFighters')} (teams ${where}). If ` +
+    `${person.displayName} fights for one of them, MyClash cannot see it. This notice blocks ` +
+    'nothing.'
   );
 }
 

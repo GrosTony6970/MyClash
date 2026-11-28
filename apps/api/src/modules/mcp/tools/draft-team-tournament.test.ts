@@ -1,9 +1,10 @@
 /**
  * The draft tools on a team Tournament (merge review of the team track): a draft that Apply
  * would refuse is never saved. Apply reads the Tournament's kind and refuses Pools with no team
- * spread, a club or skill spread on teams, a team spread on Fighters (`teamDrawOf`), and a double
- * elimination (`assertTeamBracketType`). A saved draft that Apply refuses turns failed, closed for
- * good; so the tool refuses first, in Apply's words.
+ * spread, a team spread on Fighters (`teamDrawOf`), and a double elimination
+ * (`assertTeamBracketType`). A club or skill spread on teams Apply DROPS; the tool refuses it. A
+ * saved draft that Apply refuses turns failed, closed for good; so the tool refuses first, in
+ * Apply's words.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { filtersFor, selectsFor } from '../../../common/testing/supabase-chain';

@@ -6073,12 +6073,12 @@ answer), `draft-tools.ts` (three tools) and `draft-match-schedule.ts`. The tools
 assistant's own `createDraftFromAction`, and Apply is the assistant's. Adding the four tools
 raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
 
-| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                          | The draft holds                    |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`)       | one `create_tournament`            |
-| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed` or `random`; a team Tournament's, required there) | one `generate_pools`               |
-| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128)                                                                           | one `generate_bracket`             |
-| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                           | one `schedule_match` per placement |
+| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                            | The draft holds                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`)                         | one `create_tournament`            |
+| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed` or `random`; a team Tournament's, required there)                   | one `generate_pools`               |
+| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128); a team Tournament takes `single_elim` only (`double_elim` is refused, as Apply refuses it) | one `generate_bracket`             |
+| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                                             | one `schedule_match` per placement |
 
 The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
 `generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
@@ -6148,8 +6148,8 @@ The calls made (the operator may overrule):
   - `draft_pools` and `draft_bracket`: what the Tournament's kind refuses, read as Apply reads it
     (`entrant_kind`, `storedKind`: a read with no kind throws). `draft_pools` asks `teamDrawOf`,
     Generate Pools' judge: a team Tournament needs `teamSpread` (`seed` or `random`, which the
-    draft stores and Apply hands on) and takes no `schoolSeparation` or `skillBalance`; an
-    individual one takes no `teamSpread`. `draft_bracket` asks `assertTeamBracketType`: a team
+    draft stores and Apply hands on); `schoolSeparation` or `skillBalance` on it the tool
+    refuses, though Apply would drop them; an individual one takes no `teamSpread`. `draft_bracket` asks `assertTeamBracketType`: a team
     Tournament takes no `double_elim`. Each refuses in Apply's words, "MyClash cannot draft these
     Pools: …" or "MyClash cannot draft this bracket: …".
   - `draft_bracket` with a `qualifyCount`: a shape Generate Bracket cannot build (16 fighters in a
