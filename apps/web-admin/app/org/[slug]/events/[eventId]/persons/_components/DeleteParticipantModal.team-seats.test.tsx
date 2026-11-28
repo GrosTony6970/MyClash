@@ -114,8 +114,8 @@ describe('the refusal of a delete of a Person on a team', () => {
       ...refused({ reason: 'person_in_team', params: lyon }),
     });
 
-    const force = [...document.body.querySelectorAll('button')].find((b) =>
-      b.textContent?.startsWith('Force delete'),
+    const force = [...document.body.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Supprimer de force, de partout',
     );
     await act(async () => force!.click());
     await page.settle();

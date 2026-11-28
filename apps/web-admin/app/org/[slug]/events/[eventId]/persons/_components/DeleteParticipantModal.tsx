@@ -195,13 +195,13 @@ export function DeleteParticipantModal({
 
   const buttonLabel =
     counts.total === 1
-      ? 'Force delete and remove from everywhere'
-      : `Force delete ${counts.clean} of ${counts.total}`;
+      ? t('admin.orgPersons.forceDeleteOne')
+      : t('admin.orgPersons.forceDeleteSome', { clean: counts.clean, total: counts.total });
   const headerLabel = tournamentId
-    ? 'Remove participants from this tournament'
+    ? t('admin.orgPersons.deleteTitleTournament')
     : counts.total === 1
-      ? 'Delete participant'
-      : `Delete ${counts.total} participants`;
+      ? t('admin.orgPersons.deleteTitleOne')
+      : t('admin.orgPersons.deleteTitleMany', { count: counts.total });
 
   return (
     <Modal
