@@ -5776,6 +5776,11 @@ The rules:
 - **A referee role is shown by the skill's name** (`skillName ?? role`) in `my_events` and
   `my_schedule`, as the app does. `my_upcoming` and the `my_stats` role keys carry the raw role:
   their services hold no name. `my_schedule`'s duties carry the duty's `roundCode`.
+- **"Next up" reads each Event apart** (ruling 1143). `GET /me/upcoming` answers
+  `{ items, partial }`: an Event whose schedule read fails is left out with a warning naming it,
+  and `partial` is true. The personal space shows "Some Events could not be read." above the
+  others; `my_upcoming` answers `partial` and that sentence as `note`. An Event deleted between the
+  two reads (a 404) is left out quietly. A failed read of her Events fails the whole answer.
 - **`my_schedule` lists the Workshops taught and booked**, by start, each with its `role`
   (teaching, attending), `waitlisted`, and the `instructors` of a session attended. A session
   taught and booked is listed once, as taught — the app's rule (`scheduleWorkshops`).

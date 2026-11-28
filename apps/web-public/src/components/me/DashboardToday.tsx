@@ -5,11 +5,44 @@ import { formatInZone } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { CommitmentCard } from './CommitmentCard';
 import { useMyEvents, useUpcoming } from './hooks';
+import { ReadFailed } from './ReadFailed';
 import type { UpcomingItem } from './types';
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
     <p className="mb-2 mt-1 text-[11px] font-bold uppercase tracking-wide text-muted">{children}</p>
+  );
+}
+
+/**
+ * The "Next up" heading over her items. A failed read is said, with Try again (ruling 1138). When
+ * an Event of hers could not be read, one line under the heading says so (ruling 1143). The line
+ * and the heading show even when the Events that were read hold no item.
+ */
+function NextUp({
+  failed,
+  partial,
+  retry,
+  children,
+}: {
+  failed: boolean;
+  partial: boolean;
+  retry: () => void;
+  children: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  if (!failed && !partial && !children) return null;
+  return (
+    <div className="mt-3">
+      <Eyebrow>{t('publicApp.me.hub.nextUp')}</Eyebrow>
+      {failed && <ReadFailed title={t('publicApp.mySchedule.loadFailedTitle')} onRetry={retry} />}
+      {partial && (
+        <p className="mb-2 text-xs text-foreground-secondary">
+          {t('publicApp.me.hub.nextUpPartial')}
+        </p>
+      )}
+      {children}
+    </div>
   );
 }
 
@@ -21,7 +54,7 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 export function DashboardToday() {
   const { t, locale } = useI18n();
   const tag = locale === 'fr' ? 'fr-FR' : 'en-GB';
-  const { items } = useUpcoming(3);
+  const { items, partial, failed, retry } = useUpcoming(3);
   const { events } = useMyEvents();
 
   const fmt = (i: UpcomingItem) =>
@@ -63,9 +96,8 @@ export function DashboardToday() {
         </span>
       </Link>
 
-      {items && items.length > 0 && (
-        <div className="mt-3">
-          <Eyebrow>{t('publicApp.me.hub.nextUp')}</Eyebrow>
+      <NextUp failed={failed} partial={partial} retry={retry}>
+        {items && items.length > 0 && (
           <div className="flex flex-col gap-2">
             {items.map((i) => (
               <CommitmentCard
@@ -85,8 +117,8 @@ export function DashboardToday() {
               />
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </NextUp>
 
       {events && events.length > 0 && (
         <div className="mt-4">

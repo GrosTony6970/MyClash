@@ -239,7 +239,7 @@ export class PublicScheduleService {
     const globalPersonId = this.fetchGlobalPersonId(personId);
     const [fights, refereeSlots, showWorkshops, timezone] = await Promise.all([
       this.fetchFights(eventId, personId),
-      globalPersonId.then((id) => (id ? this.fetchRefereeSlots(eventId, id) : [])),
+      globalPersonId.then((id) => (id ? this.fetchRefereeSlots(eventId, personId, id) : [])),
       this.privacy.canSeeWorkshops(personId, requesterPersonId),
       this.fetchTimezone(eventId),
     ]);
@@ -366,18 +366,25 @@ export class PublicScheduleService {
 
   // ── Private fetchers ─────────────────────────────────────────────────────────
 
+  /**
+   * The person's bouts. A failed read throws (rulings 461, 1138): read as "no bouts", her day
+   * would show free.
+   */
   private async fetchMatches(eventId: string, personId: string): Promise<ScheduleMatch[]> {
     // Find registrations for this person in this event's tournaments
-    const { data: regs } = await this.supabase.service
+    const { data: regs, error: regsError } = await this.supabase.service
       .from('registrations')
       .select('id, tournament_id')
       .eq('person_id', personId);
+    if (regsError) {
+      throw new Error(`The entries of person ${personId} could not be read: ${regsError.message}`);
+    }
 
     if (!regs || regs.length === 0) return [];
 
     const regIds = (regs as Array<{ id: string }>).map((r) => r.id);
 
-    const { data: matches } = await this.supabase.service
+    const { data: matches, error: matchesError } = await this.supabase.service
       .from('matches')
       .select(
         `
@@ -395,10 +402,11 @@ export class PublicScheduleService {
         `red_registration_id.in.(${regIds.join(',')}),blue_registration_id.in.(${regIds.join(',')})`,
       )
       .order('scheduled_at', { ascending: true });
+    if (matchesError) {
+      throw new Error(`The bouts of person ${personId} could not be read: ${matchesError.message}`);
+    }
 
-    if (!matches) return [];
-
-    const mapped = (matches as Array<Record<string, unknown>>).flatMap((m) => {
+    const mapped = ((matches ?? []) as Array<Record<string, unknown>>).flatMap((m) => {
       const redReg = (m['red_registration_id'] as string | null) ?? null;
       const blueReg = (m['blue_registration_id'] as string | null) ?? null;
       const isRed = redReg !== null && regIds.includes(redReg);
@@ -467,6 +475,7 @@ export class PublicScheduleService {
     // Resolve opponent display names in one batched lookup (the side the
     // viewer is NOT registered on). Finishes the T-608 follow-up.
     const opponentNames = await this.resolveRegistrationNames(
+      personId,
       mapped.map((x) => x.opponentRegId).filter((id): id is string => Boolean(id)),
     );
 
@@ -520,14 +529,23 @@ export class PublicScheduleService {
     }
   }
 
-  /** Batched registration_id → "Given Family" (falls back to global display name). */
-  private async resolveRegistrationNames(regIds: string[]): Promise<Map<string, string>> {
+  /**
+   * Batched registration_id → "Given Family" (falls back to global display name). A failed read
+   * throws (ruling 1138): read as "no names", every opponent of her bouts showed as unknown.
+   */
+  private async resolveRegistrationNames(
+    personId: string,
+    regIds: string[],
+  ): Promise<Map<string, string>> {
     const unique = [...new Set(regIds)];
     if (unique.length === 0) return new Map();
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select('id, persons ( given_name, family_name, global_persons ( display_name ) )')
       .in('id', unique);
+    if (error) {
+      throw new Error(`The opponents of person ${personId} could not be read: ${error.message}`);
+    }
     const rows = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
     const map = new Map<string, string>();
     for (const r of rows) {
@@ -547,8 +565,16 @@ export class PublicScheduleService {
     return map;
   }
 
-  /** Post-0063: referee_assignments keys on global_persons.id (`fetchGlobalPersonId`). */
-  private async fetchRefereeSlots(eventId: string, globalPersonId: string): Promise<RefereeSlot[]> {
+  /**
+   * Post-0063: referee_assignments keys on global_persons.id (`fetchGlobalPersonId`). A failed read
+   * throws (ruling 1138): read as "no duty", her day showed free and "Next up" never said it was
+   * partial.
+   */
+  private async fetchRefereeSlots(
+    eventId: string,
+    personId: string,
+    globalPersonId: string,
+  ): Promise<RefereeSlot[]> {
     // Embed the match (match-scoped rows) AND the assignment's own pool/lice
     // (pool-/lice-scoped rows that carry no match — e.g. a pool "Déclarant").
     const { data, error } = await this.supabase.service
@@ -572,7 +598,9 @@ export class PublicScheduleService {
       .eq('event_id', eventId);
 
     if (error) {
-      this.logger.warn(`Referee duties unreadable for event ${eventId}: ${error.message}`);
+      throw new Error(
+        `The referee duties of person ${personId} could not be read for event ${eventId}: ${error.message}`,
+      );
     }
     if (!data) return [];
 

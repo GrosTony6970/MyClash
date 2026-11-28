@@ -27,6 +27,7 @@ import { boutPageHref } from '@/lib/bout-page';
 import { personRoleWord, type PersonRole } from '@/lib/person-roles';
 import type { PersonSchedule, ScheduleMatch } from '@/components/me/types';
 import { refereeRoleLabel } from '@/components/me/referee-role';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { AskToSpar } from '@/components/fightbook/AskToSpar';
 import { useAskableAtEvent } from '@/components/fightbook/use-askable-at-event';
 import { followRefusal } from './follow-answer';
@@ -59,6 +60,7 @@ export default function PersonProfilePage() {
   const [eventId, setEventId] = useState<string | null>(null);
   const [profile, setProfile] = useState<PersonProfile | null>(null);
   const [schedule, setSchedule] = useState<PersonSchedule | null>(null);
+  const [scheduleFailed, setScheduleFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   // Viewer identity drives the "This is me" card: anonymous viewers get
@@ -96,7 +98,11 @@ export default function PersonProfilePage() {
           // Only a 404 means "no such person here"; a 5xx or a dropped connection is a failure.
           setLoadFailed(true);
         }
+        // A schedule that failed is said, never shown as a free day; its 404 is the profile's.
         if (scheduleRes.ok) setSchedule(scheduleRes.data);
+        else if (!(scheduleRes.kind === 'http' && scheduleRes.status === 404)) {
+          setScheduleFailed(true);
+        }
         // Unreadable /me falls through to the existing 'claimed' default, which
         // is what this did before: the viewer type only widens what the page
         // offers, and the API refuses anything they may not do.
@@ -137,6 +143,18 @@ export default function PersonProfilePage() {
     if (refusal) toast.error(t(refusal));
     else setFollowing(!following);
   }, [following, eventId, personId, apiUrl, t, toast]);
+
+  // The schedule read again; the notice stays until a read answers.
+  const retrySchedule = useCallback(async () => {
+    if (!eventId) return;
+    const res = await apiRequest<PersonSchedule>(
+      apiUrl,
+      `/api/v1/events/${eventId}/people/${personId}/schedule`,
+    );
+    if (!res.ok) return;
+    setSchedule(res.data);
+    setScheduleFailed(false);
+  }, [eventId, personId, apiUrl]);
 
   // Guest quick-access: participant picks themselves from the roster — the
   // API mints a guest_sessions row + mc_guest httpOnly cookie, unlocking
@@ -265,6 +283,16 @@ export default function PersonProfilePage() {
           guestLoading={guestLoading}
           onGuestAccess={() => void handleGuestAccess()}
         />
+      )}
+
+      {/* A failed schedule leaves `schedule` null, so no section below shows. */}
+      {scheduleFailed && (
+        <div className="mb-6">
+          <ReadFailed
+            title={t('publicApp.following.scheduleLoadError')}
+            onRetry={() => void retrySchedule()}
+          />
+        </div>
       )}
 
       {/* Live now */}

@@ -18,7 +18,14 @@ export interface MyUpcomingAnswer {
     isRed: boolean | null;
     role: string | null;
   }[];
+  /** An Event of theirs could not be read: its bouts and duties are missing (ruling 1143). */
+  partial: boolean;
+  /** Said only when `partial`: the sentence the personal space shows. */
+  note?: string;
 }
+
+/** The personal space's "Next up" says the same, in the reader's language. */
+export const MY_UPCOMING_PARTIAL_NOTE = 'Some Events could not be read.';
 
 /**
  * The person's next bouts and referee duties, soonest first: what the personal space's "Next up"
@@ -29,7 +36,10 @@ export async function myUpcoming(
   deps: McpToolDeps,
   limit: number = MY_UPCOMING_DEFAULT_LIMIT,
 ): Promise<MyUpcomingAnswer> {
-  const items = await deps.meEvents.getUpcoming({ userId: caller.userId, staff: null }, limit);
+  const { items, partial } = await deps.meEvents.getUpcoming(
+    { userId: caller.userId, staff: null },
+    limit,
+  );
   return {
     upcoming: items.map((item) => ({
       kind: item.kind,
@@ -46,5 +56,7 @@ export async function myUpcoming(
       // The raw role: an UpcomingItem carries no skill name, so a custom one shows as its id.
       role: item.role,
     })),
+    partial,
+    ...(partial ? { note: MY_UPCOMING_PARTIAL_NOTE } : {}),
   };
 }

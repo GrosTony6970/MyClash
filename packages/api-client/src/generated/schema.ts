@@ -12834,6 +12834,27 @@ export interface components {
       /** Format: uuid */
       enrollmentId: string;
     };
+    UpcomingItemDto: {
+      /** @enum {string} */
+      kind: 'fight' | 'referee';
+      eventId: string;
+      eventSlug: string;
+      eventName: string;
+      eventTimezone: string | null;
+      scheduledAt: string;
+      matchId: string;
+      roundCode: string;
+      tournamentName: string | null;
+      poolName: string | null;
+      liceName: string | null;
+      opponentName: string | null;
+      isRed: boolean | null;
+      role: string | null;
+    };
+    UpcomingResponseDto: {
+      items: components['schemas']['UpcomingItemDto'][];
+      partial: boolean;
+    };
     CreatePersonDto: {
       givenName: string;
       familyName: string;
@@ -23534,7 +23555,9 @@ export interface operations {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['UpcomingResponseDto'];
+        };
       };
     };
   };

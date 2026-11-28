@@ -26,7 +26,9 @@ function seed(tables: Tables = baseTables()) {
 }
 
 const upcoming = async (req: object = signedIn) =>
-  (await meController(db, upcomingOf).upcoming(req as never, '20')).map((item) => item.eventId);
+  (await meController(db, upcomingOf).upcoming(req as never, '20')).items.map(
+    (item) => item.eventId,
+  );
 
 beforeEach(() => {
   seed();

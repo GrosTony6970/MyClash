@@ -273,3 +273,9 @@ export interface UpcomingItem {
   isRed: boolean | null;
   role: string | null;
 }
+
+/** `GET /me/upcoming`: her soonest items, and whether an Event could not be read (ruling 1143). */
+export interface UpcomingAnswer {
+  items: UpcomingItem[];
+  partial: boolean;
+}

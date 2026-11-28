@@ -316,15 +316,6 @@ describe("PublicScheduleService.getSchedule — a fighter's bracket and Swiss ph
     });
   });
 
-  it('says so when the duties themselves cannot be read', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { service } = buildService({ data: null, error: { message: 'column does not exist' } });
-    const schedule = await service.getSchedule('e-1', 'p-1', null);
-    expect(schedule.refereeSlots).toEqual([]);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toContain('column does not exist');
-  });
-
   /**
    * Every instant in this payload is UTC and the client groups them into days,
    * which is only correct on the event's clock. Without the zone the client fell

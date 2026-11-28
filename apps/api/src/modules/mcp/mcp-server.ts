@@ -169,7 +169,8 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
     {
       description:
         "The signed-in person's next bouts and referee duties, soonest first. " +
-        '`limit` is 1 to 50 (default 20).',
+        '`limit` is 1 to 50 (default 20). `partial: true` means an Event could not be read and ' +
+        'its items are missing; `note` says so, to pass on.',
       inputSchema: { limit: upcomingLimit },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

@@ -40,6 +40,7 @@ import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from '../persons/match-kind.util';
 import { resolveDutyWindows } from '../schedule/duty-windows';
 import { inStartOrder } from '../workshops/session-order';
+import { readEachEventApart } from './upcoming-apart';
 
 type Row = Record<string, unknown>;
 
@@ -158,6 +159,12 @@ export interface UpcomingItem {
   opponentName: string | null;
   isRed: boolean | null;
   role: string | null;
+}
+
+/** "Next up": her soonest items, and whether an Event of hers could not be read (ruling 1143). */
+export interface UpcomingAnswer {
+  items: UpcomingItem[];
+  partial: boolean;
 }
 
 /**
@@ -565,7 +572,7 @@ export class MeEventsService {
 
   // ── /me/upcoming ──────────────────────────────────────────────────────────
 
-  async getUpcoming(reader: PublicReader, limit: number): Promise<UpcomingItem[]> {
+  async getUpcoming(reader: PublicReader, limit: number): Promise<UpcomingAnswer> {
     const claimedPersons = await this.fetchClaimedPersons(reader.userId);
     // A draft Event hidden from her is left out (ruling 164); `getSchedule` already leaves out her
     // bouts and duties in a draft Tournament, for everyone.
@@ -577,20 +584,19 @@ export class MeEventsService {
     const targets = claimedPersons.flatMap((p) =>
       p.event && readable.has(p.event.id) ? [{ personId: p.id, event: p.event }] : [],
     );
-    if (targets.length === 0) return [];
-
-    const items = await Promise.all(
-      targets.map(async (t) =>
+    const { items, partial } = await readEachEventApart(
+      targets,
+      async (t) =>
         this.upcomingItems(
           t.event,
           await this.schedule.getSchedule(t.event.id, t.personId, t.personId),
         ),
-      ),
+      this.logger,
     );
-    return items
-      .flat()
-      .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
-      .slice(0, limit);
+    return {
+      items: items.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, limit),
+      partial,
+    };
   }
 
   /** One Event's timed bouts and duties, as "Next up" items. */
@@ -1012,11 +1018,12 @@ export class MeEventsService {
     }>
   > {
     if (personIds.length === 0) return [];
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select('id, tournament_id, seed, bib_number, status')
       .in('person_id', personIds)
       .neq('status', 'withdrawn');
+    if (error) throw new Error(`My events: entries not read: ${error.message}`);
     const rows = Array.isArray(data) ? (data as Row[]) : [];
     const regs = rows.map((r) => ({
       id: String(r['id']),
@@ -1029,10 +1036,11 @@ export class MeEventsService {
     // Resolve each registration's pool (if any) via pool_members → pools.
     const regIds = regs.map((r) => r.id);
     if (regIds.length > 0) {
-      const { data: members } = await this.supabase.service
+      const { data: members, error: membersError } = await this.supabase.service
         .from('pool_members')
         .select('registration_id, pools ( name )')
         .in('registration_id', regIds);
+      if (membersError) throw new Error(`My events: Pools not read: ${membersError.message}`);
       const memberRows = Array.isArray(members) ? (members as Row[]) : [];
       const poolByReg = new Map<string, string | null>();
       for (const m of memberRows) {
@@ -1069,10 +1077,11 @@ export class MeEventsService {
   ): Promise<Array<{ registrationId: string; count: number }>> {
     if (registrationIds.length === 0) return [];
     const ids = registrationIds.join(',');
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('matches')
       .select('red_registration_id, blue_registration_id')
       .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`);
+    if (error) throw new Error(`My events: bout counts not read: ${error.message}`);
     const rows = Array.isArray(data) ? (data as Row[]) : [];
     const counts = new Map<string, number>();
     const bump = (id: unknown) => {

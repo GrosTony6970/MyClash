@@ -498,6 +498,8 @@ export const publicApp = {
       bracket: 'Bracket',
       finalRanking: 'Final ranking',
       nextUp: 'Next up',
+      /** One of her Events could not be read: "Next up" lists the others (ruling 1143). */
+      nextUpPartial: 'Some Events could not be read.',
       notFound: 'Event not found',
       youChip: 'You',
       backToOverview: 'Back to overview',
@@ -1398,6 +1400,7 @@ export const publicApp = {
     roleInstructor: 'Instructor',
     personNotFound: 'Person not found',
     personLoadError: 'Could not load this person. Try again.',
+    scheduleLoadError: "Could not load this person's schedule",
     followButton: 'Follow',
     followingButton: 'Following ✓',
     prefersNotFollowed: 'This person prefers not to be followed',
