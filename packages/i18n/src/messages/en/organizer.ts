@@ -1542,6 +1542,12 @@ export const organizer = {
     ask: 'Ask',
     asking: 'Asking...',
     queryError: 'Query failed. Please try again.',
+    refusals: {
+      questionTooLong: 'The question is too long. Keep it under 500 characters.',
+      rateLimitReached: 'The hourly limit of questions is reached. Try again later.',
+      noAiProvider: 'This organisation has no AI provider yet.',
+      rateLimitRange: 'The hourly limit must be between 1 and 500.',
+    },
     estimate: 'About EUR {cost} per query - EUR {spent} / {cap} used',
     estimatePending: 'Type a question to estimate cost.',
     metadata: 'Metadata',

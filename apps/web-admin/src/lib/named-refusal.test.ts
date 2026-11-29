@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import { createTranslator, getMessages } from '@myclash/i18n';
-import { kindRefusal } from './named-refusal';
+import { kindRefusal, refusalKey } from './named-refusal';
 
 /**
  * A League takes individual Tournaments only: League points belong to persons (rulings 729, 981).
@@ -59,5 +59,33 @@ describe('the kind of a Tournament with a phase (ruling 1101)', () => {
     expect(kindRefusal(conflict('kind_locked_by_phase'), fr)).toBe(
       "Supprimez d'abord les poules et le tableau : un tournoi garde son type dès qu'il a des poules ou un tableau.",
     );
+  });
+});
+
+describe('refusalKey reads the top-level code at any status', () => {
+  const keys = { conflict: { a_reason: 'k.reason' }, code: { a_code: 'k.code' } };
+  const coded = (status: number, code: string | null, details = null): ApiFailure => ({
+    kind: 'http',
+    status,
+    detail: 'An English sentence from the API.',
+    code,
+    details,
+    validationErrors: null,
+  });
+
+  it('finds a code on a 400 and on a 404', () => {
+    expect(refusalKey(coded(400, 'a_code'), keys)).toBe('k.code');
+    expect(refusalKey(coded(404, 'a_code'), keys)).toBe('k.code');
+  });
+
+  it('finds nothing for a code outside the map, a 404 NOT_FOUND, or no code', () => {
+    expect(refusalKey(coded(404, 'NOT_FOUND'), keys)).toBeUndefined();
+    expect(refusalKey(coded(409, 'CONFLICT'), keys)).toBeUndefined();
+    expect(refusalKey(coded(400, null), keys)).toBeUndefined();
+  });
+
+  it('takes an inherited property name for no code, nor for a reason', () => {
+    expect(refusalKey(coded(400, 'toString'), keys)).toBeUndefined();
+    expect(refusalKey(conflict('constructor'), keys)).toBeUndefined();
   });
 });

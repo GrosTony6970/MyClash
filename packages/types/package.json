@@ -54,6 +54,10 @@
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"
     },
+    "./tournament-query-refusals": {
+      "types": "./dist/tournament-query-refusals.d.ts",
+      "default": "./dist/tournament-query-refusals.js"
+    },
     "./team-view": {
       "types": "./dist/team-view.d.ts",
       "default": "./dist/team-view.js"

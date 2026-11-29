@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest } from '@myclash/api-client';
+import { queryFailureMessage } from '@/lib/tournament-query-refusal';
 
 interface Tournament {
   id: string;
@@ -147,7 +148,7 @@ export function TournamentQueryPanel(props: {
       if (!r.ok) {
         // A refused query says whether it was the budget, the key or the
         // question itself. Worth reading — this is the one that costs money.
-        const message = failureMessage(r, t, t('organizer.tournamentQuery.queryError'));
+        const message = queryFailureMessage(r, t, t('organizer.tournamentQuery.queryError'));
         if (message) setError(message);
         return;
       }
@@ -177,7 +178,7 @@ export function TournamentQueryPanel(props: {
       );
       if (!r.ok) {
         // A refused save used to snap the controls back with no word at all.
-        const message = failureMessage(r, t, t('organizer.tournamentQuery.queryError'));
+        const message = queryFailureMessage(r, t, t('organizer.tournamentQuery.queryError'));
         if (message) setError(message);
         return;
       }

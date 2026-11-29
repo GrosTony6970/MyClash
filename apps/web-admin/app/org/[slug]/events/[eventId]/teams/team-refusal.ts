@@ -6,7 +6,7 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 /**
  * The refusals of a team write. The 409s, by `details.reason`: `apps/api/src/modules/teams/
  * team-refusals.ts`, and `entrantKindRefusal` for a Tournament of the other kind. The 400s, by the
- * top-level `code`: `teams.service.ts`, create.
+ * top-level `code` (any status reads it): `teams.service.ts`, create.
  */
 const TEAM_REFUSALS: RefusalKeys = {
   conflict: {
@@ -22,7 +22,7 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_member_elsewhere: 'organizer.teams.refusal.memberElsewhere',
     team_bout_running: 'organizer.teams.refusal.boutRunning',
   },
-  badRequest: {
+  code: {
     team_size_required: 'organizer.teams.refusal.sizeRequired',
   },
 };

@@ -1545,6 +1545,12 @@ export const organizer = {
     ask: 'Demander',
     asking: 'Analyse...',
     queryError: 'La requête a échoué. Réessayez.',
+    refusals: {
+      questionTooLong: 'La question est trop longue. Gardez moins de 500 caractères.',
+      rateLimitReached: 'La limite horaire de questions est atteinte. Réessayez plus tard.',
+      noAiProvider: "Cette organisation n'a pas encore de fournisseur d'IA.",
+      rateLimitRange: 'La limite horaire doit être comprise entre 1 et 500.',
+    },
     estimate: 'Environ {cost} EUR par question - {spent} EUR / {cap} utilisés',
     estimatePending: 'Tapez une question pour estimer le coût.',
     metadata: 'Métadonnées',

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { countRows } from '../../common/pg-aggregate';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -17,6 +17,12 @@ import {
   readQuerySettings,
   type QuerySettingsRow,
 } from './tournament-query.access';
+import {
+  noAiProvider,
+  questionTooLong,
+  rateLimitRange,
+  rateLimitReached,
+} from './tournament-query.refusals';
 import {
   buildTournamentToolDefinitions,
   normalizeQuestionAliases,
@@ -199,7 +205,7 @@ export class TournamentQueryService {
     await this.organizations.assertOrgRole(tournament.organizationId, actorUserId, 'admin');
     const rateLimit = dto.rateLimitPerHour ?? DEFAULT_RATE_LIMIT;
     if (!Number.isInteger(rateLimit) || rateLimit < 1 || rateLimit > 500) {
-      throw new BadRequestException('Rate limit must be between 1 and 500 queries per hour');
+      throw rateLimitRange();
     }
     const accessPolicy = dto.accessPolicy ?? 'organizers_only';
     if (!(QUERY_ACCESS_POLICIES as readonly string[]).includes(accessPolicy)) {
@@ -232,7 +238,7 @@ export class TournamentQueryService {
       .eq('is_active', true)
       .maybeSingle();
     if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException('No AI provider configured for this organization');
+    if (!data) throw noAiProvider();
   }
 
   private async assertRateLimit(tournamentId: string, userId: string, limit: number) {
@@ -252,7 +258,7 @@ export class TournamentQueryService {
         .range(from, to),
     );
     if (count >= limit) {
-      throw new BadRequestException('Natural-language query rate limit reached');
+      throw rateLimitReached();
     }
   }
 
@@ -328,7 +334,7 @@ export class TournamentQueryService {
   private assertQuestion(question: string) {
     const trimmed = question?.trim();
     if (!trimmed) throw new BadRequestException('Question is required');
-    if (trimmed.length > 500) throw new BadRequestException('Question is too long');
+    if (trimmed.length > 500) throw questionTooLong();
     return trimmed;
   }
 }
