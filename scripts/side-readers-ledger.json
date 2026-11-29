@@ -392,10 +392,15 @@
       "hits": 1,
       "why": "a grid card's type: `redSideId` / `blueSideId` are filled by schedule-grid.service (`sideKey`); a comment names the old field"
     },
+    "apps/api/src/modules/schedule/schedule-grid-reads.ts": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "the board's bout read (`BOARD_MATCH_SELECT` and its row type) reads both kinds of each side, the Registration columns and the team twins; the service keys each side with `sideKey`"
+    },
     "apps/api/src/modules/schedule/schedule-grid.service.ts": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "the grid reads the team twins and keys each side with `sideKey`; names come from the view (0284)"
+      "hits": 2,
+      "why": "the grid keys each side of a bout with `sideKey` from the Registration and team columns the read gives (`schedule-grid-reads.ts`); names come from the view (0284)"
     },
     "apps/api/src/modules/staff/lice-matches.ts": {
       "verdict": "side-key",

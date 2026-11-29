@@ -14,6 +14,13 @@ import { resolveMatchLengths } from './match-lengths';
 import { plannedLengthOf, sheetRestFor } from './planned-length';
 import type { ScheduleGridMatch } from './schedule-grid-match';
 import { sideKey } from '@myclash/types/side-key';
+import {
+  readBoardMatches,
+  readBracketSlotSources,
+  readFighterNames,
+  readPools,
+  readSwissRoundNumbers,
+} from './schedule-grid-reads';
 
 interface PhaseRow {
   id: string;
@@ -37,48 +44,6 @@ interface TournamentRow {
   status: string;
 }
 
-interface MatchRow {
-  id: string;
-  match_number_label: string | null;
-  status: string | null;
-  lice_id: string | null;
-  scheduled_at: string | null;
-  started_at: string | null;
-  ended_at: string | null;
-  phase_id: string | null;
-  pool_id: string | null;
-  bracket_slot_id: string | null;
-  swiss_round_id: string | null;
-  red_registration_id: string | null;
-  blue_registration_id: string | null;
-  red_team_id: string | null;
-  blue_team_id: string | null;
-  planned_duration_override_minutes: number | null;
-}
-
-interface PoolRow {
-  id: string;
-  name: string;
-  sort_order: number | null;
-}
-
-interface BracketSlotRow {
-  id: string;
-  round: number | null;
-  source_a_type: string | null;
-  source_a_ref: string | null;
-  source_b_type: string | null;
-  source_b_ref: string | null;
-}
-
-interface BracketSlotSourceInfo {
-  round: number | null;
-  sourceAType: string | null;
-  sourceARef: string | null;
-  sourceBType: string | null;
-  sourceBRef: string | null;
-}
-
 /**
  * Build a placeholder fighter label for a bracket slot whose
  * registration hasn't been resolved yet. `source_a_ref` strings are
@@ -92,12 +57,6 @@ export function formatBracketPlaceholder(type: string | null, ref: string | null
   if (type === 'loser_of') return `Loser of ${ref.replace(/^loser of /i, '')}`;
   if (type === 'seed') return `Seed ${ref}`;
   return ref;
-}
-
-interface ViewNameRow {
-  match_id: string;
-  red_name: string | null;
-  blue_name: string | null;
 }
 
 @Injectable()
@@ -183,111 +142,41 @@ export class ScheduleGridService {
       });
     }
 
-    // 3. Matches under those phases — phase-agnostic (no `eq('type', ...)`).
-    const { data: matchesData, error: matchesErr } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, planned_duration_override_minutes',
-      )
-      .in('phase_id', phaseIds)
-      .order('scheduled_at', { ascending: true, nullsFirst: false })
-      .order('match_number_label', { ascending: true })
-      // Explicit limit: PostgREST deployments with a `max-rows` cap (Supabase
-      // CLI defaults to 1000) silently truncate otherwise — matches beyond row
-      // 1000 vanished from the grid for large events.
-      .limit(10_000);
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
-    const matches = (matchesData ?? []) as MatchRow[];
+    // 3. Matches under those phases — phase-agnostic (no `eq('type', ...)`). Paged by id past
+    // PostgREST's 1,000-row cut and put in the board's order (ruling 1138).
+    const db = this.supabase.service;
+    const matches = await readBoardMatches(db, phaseIds);
     if (matches.length === 0) return [];
 
-    // 3b. Pools batch lookup — sort_order feeds the canonical
-    // roundCode (LSW-P{sort_order+1}-…). Name drives the
-    // per-pool colour tint and the clear-pool handle.
-    const poolIds = Array.from(
-      new Set(matches.map((m) => m.pool_id).filter((id): id is string => Boolean(id))),
+    // 3b. Pools — sort_order feeds the canonical roundCode (LSW-P{sort_order+1}-…); the name
+    // drives the per-pool tint and the clear-pool handle.
+    const distinct = (pick: (m: (typeof matches)[number]) => string | null): string[] => [
+      ...new Set(matches.map(pick).filter((id): id is string => Boolean(id))),
+    ];
+    const poolById = await readPools(
+      db,
+      distinct((m) => m.pool_id),
     );
-    const poolById = new Map<string, PoolRow>();
-    if (poolIds.length > 0) {
-      const { data: poolsData, error: poolsErr } = await this.supabase.service
-        .from('pools')
-        .select('id, name, sort_order')
-        .in('id', poolIds)
-        .limit(poolIds.length);
-      // The three reads above check `error`; these four did not, so a refused
-      // hydration degraded silently into `poolName: null`, a segment-less
-      // roundCode, or a "? vs ?" card — indistinguishable from real data.
-      if (poolsErr) throw new BadRequestException(poolsErr.message);
-      for (const p of (poolsData ?? []) as PoolRow[]) {
-        poolById.set(p.id, p);
-      }
-    }
 
-    // 3c. Bracket slots batch lookup — feeds bracketRound into the
-    // canonical roundCode (LSW-B-QF-M1 etc.) and source_a/b into the
-    // "Winner of R1P1" placeholder labels for unfilled bracket
-    // cards (slot waiting on pool results / prior-round resolution).
-    const bracketSlotIds = Array.from(
-      new Set(matches.map((m) => m.bracket_slot_id).filter((id): id is string => Boolean(id))),
+    // 3c. Bracket slots — the round feeds the roundCode (LSW-B-QF-M1) and the sources the
+    // "Winner of R1P1" placeholders of unfilled bracket cards.
+    const bracketSourceBySlotId = await readBracketSlotSources(
+      db,
+      distinct((m) => m.bracket_slot_id),
     );
-    const bracketSourceBySlotId = new Map<string, BracketSlotSourceInfo>();
-    if (bracketSlotIds.length > 0) {
-      const { data: slotsData, error: slotsErr } = await this.supabase.service
-        .from('bracket_slots')
-        .select('id, round, source_a_type, source_a_ref, source_b_type, source_b_ref')
-        .in('id', bracketSlotIds)
-        .limit(bracketSlotIds.length);
-      if (slotsErr) throw new BadRequestException(slotsErr.message);
-      for (const s of (slotsData ?? []) as BracketSlotRow[]) {
-        bracketSourceBySlotId.set(s.id, {
-          round: s.round,
-          sourceAType: s.source_a_type,
-          sourceARef: s.source_a_ref,
-          sourceBType: s.source_b_type,
-          sourceBRef: s.source_b_ref,
-        });
-      }
-    }
 
-    // 3b. Swiss round numbers, so a Swiss match reads LSW-S3-M2 on the grid
-    // rather than a segment-less LSW-M2. Same id→lookup shape as the slots
-    // above; a Swiss match has no slot and no pool, so nothing else supplies it.
-    const swissRoundIds = Array.from(
-      new Set(matches.map((m) => m.swiss_round_id).filter((id): id is string => Boolean(id))),
+    // 3d. Swiss round numbers, so a Swiss match reads LSW-S3-M2 rather than LSW-M2.
+    const swissRoundNumberById = await readSwissRoundNumbers(
+      db,
+      distinct((m) => m.swiss_round_id),
     );
-    const swissRoundNumberById = new Map<string, number>();
-    if (swissRoundIds.length > 0) {
-      const { data: roundsData, error: roundsErr } = await this.supabase.service
-        .from('swiss_rounds')
-        .select('id, round_number')
-        .in('id', swissRoundIds)
-        .limit(swissRoundIds.length);
-      if (roundsErr) throw new BadRequestException(roundsErr.message);
-      for (const r of (roundsData ?? []) as Array<{ id: string; round_number: number }>) {
-        swissRoundNumberById.set(r.id, r.round_number);
-      }
-    }
 
-    // 4. Fighter display names via the canonical tournament-matches view —
-    // the same registrations→persons join the public pool view + scoring
-    // summary use. This replaces a manual registrations→persons batch lookup
-    // that returned null for pool matches (the "? vs ?" tooltip bug) while
-    // the view resolved them correctly. Keyed by match_id; bracket
-    // placeholders still fill the gaps for unresolved slots. `.limit()`
-    // bypasses PostgREST's default 1000-row cap for large events.
-    const matchIds = matches.map((m) => m.id);
-    const nameByMatchId = new Map<string, { red: string | null; blue: string | null }>();
-    const { data: nameRows, error: namesErr } = await this.supabase.service
-      .from('vw_tournament_query_matches')
-      .select('match_id, red_name, blue_name')
-      .in('match_id', matchIds)
-      .limit(matchIds.length);
-    if (namesErr) throw new BadRequestException(namesErr.message);
-    for (const r of (nameRows ?? []) as ViewNameRow[]) {
-      nameByMatchId.set(r.match_id, {
-        red: r.red_name?.trim() || null,
-        blue: r.blue_name?.trim() || null,
-      });
-    }
+    // 4. Fighter names from the canonical tournament-matches view, keyed by match id; bracket
+    // placeholders fill the gaps for unresolved slots.
+    const nameByMatchId = await readFighterNames(
+      db,
+      matches.map((m) => m.id),
+    );
 
     // One resolution for the whole grid, not one per card (ADR-018:115-116),
     // from one read of the sheet — the lengths and the Pools' rests. Every row

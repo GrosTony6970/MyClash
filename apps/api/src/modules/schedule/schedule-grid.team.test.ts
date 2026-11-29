@@ -81,8 +81,11 @@ describe('ScheduleGridService — the side keys of a card', () => {
       ['m-placeholder', null, null, null],
       ['m-team', 'team-lyon', 'team-paris', 'Lyon Blades'],
     ]);
-    expect(selectsFor(db.from, 'matches')).toEqual([
-      'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, planned_duration_override_minutes',
-    ]);
+    // Two pages: the bouts, then the page after the last id, which is empty.
+    expect(selectsFor(db.from, 'matches')).toEqual(
+      Array(2).fill(
+        'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, planned_duration_override_minutes',
+      ),
+    );
   });
 });

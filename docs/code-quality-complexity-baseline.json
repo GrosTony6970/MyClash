@@ -397,7 +397,7 @@
     "apps/api/src/modules/registrations/registrations.service.ts:88",
     "apps/api/src/modules/schedule/live-state.service.ts:131",
     "apps/api/src/modules/schedule/match-scheduler.ts:146",
-    "apps/api/src/modules/schedule/schedule-grid.service.ts:152",
+    "apps/api/src/modules/schedule/schedule-grid.service.ts:111",
     "apps/api/src/modules/staff/staff.service.ts:1513",
     "apps/api/src/modules/staff/staff.service.ts:1864",
     "apps/api/src/modules/tournament-placement/tournament-placement.service.ts:69",

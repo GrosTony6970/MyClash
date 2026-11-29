@@ -25,6 +25,12 @@ function chain(result: unknown) {
   for (const key of ['select', 'eq', 'in', 'limit', 'order']) {
     node[key] = vi.fn().mockReturnValue(node);
   }
+  // The paged reads ask for the page after the last id: that one is empty.
+  node['gt'] = vi.fn(() => ({
+    limit: () => ({
+      then: (resolve: (v: unknown) => unknown) => resolve({ data: [], error: null }),
+    }),
+  }));
   return node;
 }
 
@@ -93,6 +99,7 @@ describe('RefereeMatchAssignmentsService', () => {
       referee_assignments: chain({
         data: [
           {
+            id: 'd-1',
             scope_type: 'match',
             match_id: 'm-1',
             pool_id: null,
@@ -101,6 +108,7 @@ describe('RefereeMatchAssignmentsService', () => {
             global_persons: { id: 'gp-1', given_name: 'Ada', family_name: 'Lovelace' },
           },
           {
+            id: 'd-2',
             scope_type: 'pool',
             match_id: null,
             pool_id: 'pool-a',
@@ -189,7 +197,7 @@ describe('RefereeMatchAssignmentsService', () => {
     expect(assignments['eq']).not.toHaveBeenCalledWith('scope_type', 'match');
     // The mock ignores the projection: each column the mapper reads is pinned by name.
     expect(assignments['select']).toHaveBeenCalledWith(
-      'scope_type, match_id, pool_id, role, conflicts_jsonb, global_persons ( id, given_name, family_name, display_name )',
+      'id, scope_type, match_id, pool_id, role, conflicts_jsonb, global_persons ( id, given_name, family_name, display_name )',
     );
   });
 

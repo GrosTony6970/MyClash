@@ -38,7 +38,7 @@ const mockSupabase = { service: { from: fromMock } };
 
 function makeChain(result: { data: unknown; error: unknown }) {
   const chain: Record<string, unknown> = {};
-  for (const method of ['select', 'eq', 'in', 'order', 'limit', 'not', 'is']) {
+  for (const method of ['select', 'eq', 'in', 'order', 'gt', 'limit', 'not', 'is']) {
     chain[method] = vi.fn(() => chain);
   }
   chain['then'] = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
@@ -72,6 +72,7 @@ function queue(matches: unknown[]) {
   fromMock.mockReturnValueOnce(makeChain({ data: [TOURNAMENT], error: null }));
   fromMock.mockReturnValueOnce(makeChain({ data: [POOL_PHASE], error: null }));
   fromMock.mockReturnValueOnce(makeChain({ data: matches, error: null }));
+  fromMock.mockReturnValueOnce(makeChain({ data: [], error: null })); // the last page of matches
   fromMock.mockReturnValueOnce(makeChain({ data: [], error: null })); // names view
 }
 
@@ -173,6 +174,7 @@ describe('ScheduleGridService — a card is as wide as the sheet says', () => {
     fromMock.mockReturnValueOnce(makeChain({ data: [POOL_PHASE], error: null }));
     const inPool = match({ id: 'm1', pool_id: 'pool-1' });
     fromMock.mockReturnValueOnce(makeChain({ data: [inPool, match({ id: 'm2' })], error: null }));
+    fromMock.mockReturnValueOnce(makeChain({ data: [], error: null })); // the last page of matches
     fromMock.mockReturnValueOnce(
       makeChain({ data: [{ id: 'pool-1', name: 'Pool 1', sort_order: 0 }], error: null }),
     );
