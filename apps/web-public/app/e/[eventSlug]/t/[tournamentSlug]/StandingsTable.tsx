@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
-import { TournamentColorDot } from '@myclash/ui';
+import { TournamentColorDot, isOwnSide } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import type { StandingRow } from './page';
 
@@ -28,7 +28,7 @@ interface Props {
    */
   teams: boolean;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -46,7 +46,7 @@ export function StandingsTable({
   initialStandings,
   tournamentId,
   teams,
-  highlightRegistrationId,
+  highlightSideId,
 }: Props) {
   const { t } = useI18n();
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
@@ -172,7 +172,7 @@ export function StandingsTable({
           </thead>
           <tbody>
             {standings.map((row, idx) => {
-              const isYou = !!highlightRegistrationId && row.entrantId === highlightRegistrationId;
+              const isYou = isOwnSide(row.entrantId, highlightSideId);
               return (
                 <tr
                   key={row.entrantId}

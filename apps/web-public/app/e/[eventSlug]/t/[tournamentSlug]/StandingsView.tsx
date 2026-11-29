@@ -23,6 +23,7 @@ import {
   TournamentColorDot,
   accentClassFor,
   accentInkClassFor,
+  isOwnSide,
   standingsColumnLabel,
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
@@ -79,7 +80,7 @@ interface Props {
    */
   teams: boolean;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -109,7 +110,7 @@ export function StandingsView({
   bracketSize,
   colorToken,
   teams,
-  highlightRegistrationId,
+  highlightSideId,
 }: Props) {
   const { t } = useI18n();
 
@@ -181,7 +182,7 @@ export function StandingsView({
   return (
     <div className="flex flex-col gap-4">
       {/* Personal space: scroll the viewer's own row into view on landing. */}
-      <SelfRowFocus panelId="panel-standings" active={!!highlightRegistrationId} />
+      <SelfRowFocus panelId="panel-standings" active={!!highlightSideId} />
       <div className="inline-flex w-fit gap-1 rounded-md border border-border bg-surface p-1">
         <button
           type="button"
@@ -208,7 +209,7 @@ export function StandingsView({
           data={overall}
           bracketSize={bracketSize ?? null}
           teams={teams}
-          highlightRegistrationId={highlightRegistrationId}
+          highlightSideId={highlightSideId}
         />
       ) : (
         <div className="flex flex-col gap-6">
@@ -220,7 +221,7 @@ export function StandingsView({
               initialStandings={pool.standings}
               tournamentId={tournamentId}
               teams={teams}
-              highlightRegistrationId={highlightRegistrationId}
+              highlightSideId={highlightSideId}
             />
           ))}
         </div>
@@ -256,12 +257,12 @@ function OverallTable({
   data,
   bracketSize,
   teams,
-  highlightRegistrationId,
+  highlightSideId,
 }: {
   data: OverallResponse | null;
   bracketSize: number | null;
   teams: boolean;
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
 }) {
   const { t } = useI18n();
 
@@ -326,7 +327,7 @@ function OverallTable({
           {data.rows.map((row, idx) => {
             const isCut =
               cutAfterIndex != null && idx === cutAfterIndex - 1 && idx < data.rows.length - 1;
-            const isYou = !!highlightRegistrationId && row.entrantId === highlightRegistrationId;
+            const isYou = isOwnSide(row.entrantId, highlightSideId);
             const isExpanded = expanded.has(row.entrantId);
             return (
               <Fragment key={row.entrantId}>

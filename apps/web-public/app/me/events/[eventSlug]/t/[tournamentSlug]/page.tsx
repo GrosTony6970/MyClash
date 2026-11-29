@@ -4,8 +4,8 @@
  * In-app tournament view for the personal space. Renders the SAME tab content
  * as the public `/e/[eventSlug]/t/[tournamentSlug]` page (Pools · Pool matches ·
  * Standings · Bracket · Final ranking) but inside the `/me` shell, and
- * highlights the logged-in user's own row/slot via `highlightRegistrationId`
- * (their registration id for this tournament; null when they're referee-only).
+ * highlights the logged-in user's own row/slot via `highlightSideId` (their side key for this
+ * tournament: their Registration id, or their team id; null when they're referee-only).
  */
 
 import { useEffect, useState } from 'react';
@@ -52,8 +52,6 @@ export default function PersonalTournamentPage() {
 
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
   const myEntry = myEvent?.tournaments.find((tr) => tr.slug === tournamentSlug) ?? null;
-  // The viewer's registration in THIS tournament (null when referee-only).
-  const highlightRegistrationId = myEntry?.registrationId ?? null;
   // Her side here: her Registration, or her team in a team Tournament (ruling 1137). Never both:
   // the database refuses a Registration in a team Tournament and a team in an individual one
   // (`entrant_kind_holds`, `team_slots_team_fkey`, `entrant_kind_is_settled`, 0281), and "my
@@ -85,7 +83,7 @@ export default function PersonalTournamentPage() {
   // Resolve which pools are "yours" (fight in and/or referee) for the Pool List
   // ring + name highlight + auto-scroll. Empty/null when the viewer has no role
   // in this tournament. The bracket self-focus is driven separately inside
-  // BracketLive off highlightRegistrationId.
+  // BracketLive off highlightSideId.
   const self = buildSelfPoolHighlight({
     refereeOf: myEvent?.refereeOf ?? [],
     tournamentName: tournament.name,
@@ -186,7 +184,7 @@ export default function PersonalTournamentPage() {
                     }))}
                     accentColor={accentColor}
                     colorToken={tournamentColor}
-                    highlightRegistrationId={highlightRegistrationId}
+                    highlightSideId={highlightSideId}
                     ringPoolIds={self.ringPoolIds}
                     refereeRowKeys={self.refereeRowKeys}
                     wide
@@ -206,7 +204,7 @@ export default function PersonalTournamentPage() {
                   tournamentSlug={tournamentSlug}
                   colorToken={tournamentColor}
                   teams={teams}
-                  highlightRegistrationId={highlightRegistrationId}
+                  highlightSideId={highlightSideId}
                 />
               ),
             },
@@ -221,7 +219,7 @@ export default function PersonalTournamentPage() {
                   bracketSize={bracketSize}
                   colorToken={tournamentColor}
                   teams={teams}
-                  highlightRegistrationId={highlightRegistrationId}
+                  highlightSideId={highlightSideId}
                 />
               ),
             },
@@ -230,10 +228,7 @@ export default function PersonalTournamentPage() {
               label: t('publicApp.tournament.tabs.swiss'),
               visible: swissTabVisible,
               panel: (
-                <SwissRoundsView
-                  tournamentId={tournament.id}
-                  highlightRegistrationId={highlightRegistrationId}
-                />
+                <SwissRoundsView tournamentId={tournament.id} highlightSideId={highlightSideId} />
               ),
             },
             {
@@ -259,7 +254,7 @@ export default function PersonalTournamentPage() {
                     weapon={tournament.weapon}
                     podium={podium}
                     podiumDecided={podiumDecided}
-                    highlightRegistrationId={highlightRegistrationId}
+                    highlightSideId={highlightSideId}
                     personalView
                     refereeSelfKeys={refereeSelfKeys}
                     sideColors={tournament.sideColors}
@@ -288,7 +283,7 @@ export default function PersonalTournamentPage() {
                   secondChanceTarget={data.secondChanceTarget}
                   bronzeMatch={data.bronzeMatch}
                   repechageEntryRound={data.repechageEntryRound}
-                  highlightRegistrationId={highlightRegistrationId}
+                  highlightSideId={highlightSideId}
                 />
               ),
             },

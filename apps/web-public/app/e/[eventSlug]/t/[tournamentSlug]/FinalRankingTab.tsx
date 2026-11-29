@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react';
 
 import {
   computeFinalRanking,
+  isOwnSide,
   rankingBracketShape,
   roundGroupName,
   TeamChip,
@@ -53,7 +54,7 @@ interface Props {
   bronzeMatch?: boolean | null;
   repechageEntryRound?: number | null;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -75,7 +76,7 @@ export function FinalRankingTab({
   secondChanceTarget,
   bronzeMatch,
   repechageEntryRound,
-  highlightRegistrationId,
+  highlightSideId,
 }: Props) {
   const { t } = useI18n();
 
@@ -164,7 +165,7 @@ export function FinalRankingTab({
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface">
       {/* Personal space: scroll the viewer's own row into view on landing. */}
-      <SelfRowFocus panelId="panel-finalranking" active={!!highlightRegistrationId} />
+      <SelfRowFocus panelId="panel-finalranking" active={!!highlightSideId} />
       <table className="w-full text-sm">
         <thead className="border-b border-border bg-background text-left text-xs uppercase tracking-wide text-muted">
           <tr>
@@ -185,7 +186,7 @@ export function FinalRankingTab({
         <tbody>
           {ranking.map((entry) => {
             const poolScoreText = entry.poolScore != null ? entry.poolScore.toFixed(2) : '—';
-            const isYou = !!highlightRegistrationId && entry.entrantId === highlightRegistrationId;
+            const isYou = isOwnSide(entry.entrantId, highlightSideId);
             return (
               <tr
                 key={entry.entrantId}

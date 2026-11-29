@@ -3,8 +3,8 @@
 import { createContext } from 'react';
 
 export interface BracketHighlight {
-  /** Registration id of the logged-in viewer — marks their slots with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  /** Side key of the logged-in viewer (a Registration id, or a team id): marks their slots with a "YOU" chip. */
+  highlightSideId?: string | null;
   /** i18n'd "YOU" label (the lib stays i18n-free; the app passes it in). */
   youLabel?: string;
   /** When true, each card renders its assigned referees below the pill row. A

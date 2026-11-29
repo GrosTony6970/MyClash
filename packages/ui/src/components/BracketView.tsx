@@ -46,8 +46,8 @@ export interface BracketViewProps {
    * compute the position label (R32 / QF / SF / F).
    */
   bracketSize?: number | null;
-  /** Personal space: mark the viewer's own slots (matched by registration id). */
-  highlightRegistrationId?: string | null;
+  /** Personal space: mark the viewer's own slots (matched by side key: a Registration id or a team id). */
+  highlightSideId?: string | null;
   /** i18n'd "YOU" chip label (lib is i18n-free). */
   youLabel?: string;
   /** Render each card's assigned referees below the pill row. Off by default →
@@ -94,7 +94,7 @@ export function BracketView({
   roundLabels,
   weapon = null,
   bracketSize = null,
-  highlightRegistrationId,
+  highlightSideId,
   youLabel,
   showReferees = false,
   refereeSelfKeys,
@@ -176,7 +176,7 @@ export function BracketView({
   return (
     <BracketHighlightContext.Provider
       value={{
-        highlightRegistrationId,
+        highlightSideId,
         youLabel,
         showReferees,
         refereeSelfKeys,

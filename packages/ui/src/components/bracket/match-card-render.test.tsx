@@ -136,9 +136,9 @@ describe('MatchCard on a team bout', () => {
       blue: team('team-ours', 'Les Ours', null),
       ...over,
     });
-  const render = (s: BracketSlotData, highlightRegistrationId?: string) =>
+  const render = (s: BracketSlotData, highlightSideId?: string) =>
     renderToStaticMarkup(
-      <BracketHighlightContext.Provider value={{ highlightRegistrationId, youLabel: 'YOU' }}>
+      <BracketHighlightContext.Provider value={{ highlightSideId, youLabel: 'YOU' }}>
         <MatchCard t={say} slot={s} redColor="red" blueColor="blue" />
       </BracketHighlightContext.Provider>,
     );
@@ -160,16 +160,18 @@ describe('MatchCard on a team bout', () => {
     );
   });
 
-  it('marks a team row as nobody’s "you"', () => {
-    expect(render(teamSlot(), 'team-lions')).not.toContain('YOU');
+  // A member's side is her team (ruling 1137): the card marks the row whose side key is hers.
+  it('marks her team’s row "you", and only that row', () => {
+    const html = render(teamSlot(), 'team-lions');
+    expect(html.match(/YOU/g)).toHaveLength(1);
+    expect(html.indexOf('YOU')).toBeLessThan(html.indexOf('Les Ours'));
+    expect(render(teamSlot(), 'team-nobody')).not.toContain('YOU');
   });
 
   // A reader with no Registration sends an empty highlight; a row whose id was read as '' must
   // not match it: two empty ids are not one Fighter.
   it('marks nobody "you" under an empty highlight, even a row with an empty id', () => {
-    expect(render(slot({ redRegistrationId: '', blueRegistrationId: '' }), '')).not.toContain(
-      'YOU',
-    );
+    expect(render(slot({ redSideId: '', blueSideId: '' }), '')).not.toContain('YOU');
   });
 
   it('leaves an individual row unchanged: no chip, its club, its "you"', () => {

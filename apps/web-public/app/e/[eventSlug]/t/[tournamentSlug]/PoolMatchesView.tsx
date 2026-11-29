@@ -16,7 +16,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { TournamentColorDot, sideStyle, statusLabel, tintTextClassFor } from '@myclash/ui';
+import {
+  TournamentColorDot,
+  isOwnSide,
+  sideStyle,
+  statusLabel,
+  tintTextClassFor,
+} from '@myclash/ui';
 import {
   DEFAULT_SCORING_CONFIG,
   resolveMatchWinner,
@@ -108,7 +114,7 @@ interface Props {
   /** The Tournament's Pools seat teams: the bout columns say "Team", even before a bout has a side. */
   teams: boolean;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
 }
 
 /** Pool id deep-linked from the Pool List tab (`#poolmatches/<poolId>`). */
@@ -122,7 +128,7 @@ export function PoolMatchesView({
   tournamentSlug,
   colorToken,
   teams,
-  highlightRegistrationId,
+  highlightSideId,
 }: Props) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -358,10 +364,8 @@ export function PoolMatchesView({
                       redSideId: m.redSideId,
                       blueSideId: m.blueSideId,
                     });
-                    const redIsYou =
-                      !!highlightRegistrationId && m.redRegistrationId === highlightRegistrationId;
-                    const blueIsYou =
-                      !!highlightRegistrationId && m.blueRegistrationId === highlightRegistrationId;
+                    const redIsYou = isOwnSide(m.redSideId, highlightSideId);
+                    const blueIsYou = isOwnSide(m.blueSideId, highlightSideId);
                     const youRow = redIsYou || blueIsYou;
                     return (
                       <tr

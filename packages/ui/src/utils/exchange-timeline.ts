@@ -317,6 +317,18 @@ export function isRowOfSide(row: SideRow, sideId: string | null): boolean {
 }
 
 /**
+ * Is this side key the reader's own? The "this is you" test of the personal Tournament page, one
+ * owner for its tables and its bracket. A key is a Registration id or a team id; a reader with no
+ * side has none (null), and an empty string is no id, so two empty ids are not one side.
+ */
+export function isOwnSide(
+  rowSideId: string | null | undefined,
+  ownSideId: string | null | undefined,
+): boolean {
+  return !!ownSideId && rowSideId === ownSideId;
+}
+
+/**
  * Whose row this is (a card, a protest): red's, blue's, or neither. `redSideId` and `blueSideId`
  * are the bout's side keys (a Registration id or a team id), as `isRowOfSide` reads them.
  */

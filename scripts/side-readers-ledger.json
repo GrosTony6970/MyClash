@@ -618,13 +618,13 @@
     },
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/BracketLive.tsx": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "the card takes the side ids and typed sides from the wire as they are (`:227`-`:231`); the Registration ids beside them only mark the reader's own slot in the personal space (`:145`-`:146`), and a team has no Registration to mark"
+      "hits": 4,
+      "why": "the card takes the side ids and typed sides from the wire as they are (`:228`-`:234`); the personal space marks the reader's own slot by side key (`isOwnSide` on `redSideId` / `blueSideId`), so a team slot is marked too"
     },
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/PoolMatchesView.tsx": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "the public Pool table bolds its winner by the read's side keys (`winnerSideId`, `redSideId`, `blueSideId`, from `publicPoolBoutSides`); the Registration ids beside them only mark the reader's own bouts; the column heads read the Tournament's kind (`teams`), not a bout's side"
+      "hits": 2,
+      "why": "the public Pool table bolds its winner by the read's side keys (`winnerSideId`, `redSideId`, `blueSideId`, from `publicPoolBoutSides`) and marks the reader's own bouts by the same keys (`isOwnSide`); the column heads read the Tournament's kind (`teams`), not a bout's side"
     },
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/SwissRoundsView.tsx": {
       "verdict": "individual-only",
@@ -897,11 +897,6 @@
       "hits": 0,
       "why": "counts a side's protests by its side key (`sideId`) through `liveProtestsOf` (`:32`); no side token left, listed by hand",
       "byHand": true
-    },
-    "packages/ui/src/components/bracket/MatchCard.tsx": {
-      "verdict": "side-key",
-      "hits": 2,
-      "why": "the \"you\" mark reads the Registration through `isRowOfSide` (`:100`-`:108`), so a team row is nobody's; the winner reads the side ids (`:420`-`:431`); a team side draws its chip and no club"
     },
     "packages/ui/src/components/bracket/types.ts": {
       "verdict": "side-key",

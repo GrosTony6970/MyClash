@@ -3,7 +3,7 @@ import { resolveMatchWinner } from '@myclash/types';
 import { accentClassFor, accentInkClassFor, tintBgClassFor } from '../../utils/color-token';
 import { SkillBadge } from '../SkillBadge';
 import { TeamChip } from '../team-chip';
-import { isRowOfSide } from '../../utils/exchange-timeline';
+import { isOwnSide } from '../../utils/exchange-timeline';
 import type { RoundTranslator } from '../../utils/round-label';
 import { statusLabel } from '../../utils/status-label';
 import type { BracketSlotData, ColorToken } from './types';
@@ -93,15 +93,14 @@ export function MatchCard({
   const redWins = isCompleted && winsThisRow('red', slot);
   const blueWins = isCompleted && winsThisRow('blue', slot);
 
-  const { highlightRegistrationId, youLabel, showReferees, refereeSelfKeys, highlightLiceId } =
+  const { highlightSideId, youLabel, showReferees, refereeSelfKeys, highlightLiceId } =
     React.useContext(BracketHighlightContext);
   const isOnHighlightedLice = !!highlightLiceId && slot.liceId === highlightLiceId;
   const referees = slot.referees ?? [];
-  // The "you" mark is a Registration: a team row (no Registration id) is nobody's "you". An empty
-  // highlight is nobody too: two empty ids are not one Fighter.
-  const you = highlightRegistrationId || null;
-  const redIsYou = isRowOfSide({ registration_id: slot.redRegistrationId }, you);
-  const blueIsYou = isRowOfSide({ registration_id: slot.blueRegistrationId }, you);
+  // The "you" mark is by side key: her Registration, or her team. No highlight, or an empty one,
+  // is nobody: two empty ids are not one side.
+  const redIsYou = isOwnSide(slot.redSideId, highlightSideId);
+  const blueIsYou = isOwnSide(slot.blueSideId, highlightSideId);
 
   /**
    * A per-piste bracket is SCOPED to one Lice, not merely annotated with it.

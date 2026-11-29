@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../../../../src/i18n/I18nProvider';
 import { PoolsCompositionView } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/PoolsCompositionView';
 import { PoolListSelfFocus } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/PoolListSelfFocus';
+import { PoolMatchesView } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/PoolMatchesView';
+import { StandingsView } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/StandingsView';
+import { SwissRoundsView } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/SwissRoundsView';
+import { FinalRankingTab } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/FinalRankingTab';
 import PersonalTournamentPage from './page';
 
 /**
@@ -153,5 +157,41 @@ describe("the personal Tournament page rings the reader's own Pool by side key (
 
   it('rings no Pool when she has no entry here', async () => {
     expect(await poolTabFor(entryWith({ registered: false }))).toEqual({ ring: [], target: null });
+  });
+});
+
+/** The side key every "this is you" mark of the page reads (ruling 1145, G4). */
+async function marksFor(tournament: Record<string, unknown>) {
+  await poolTabFor(tournament);
+  const panel = (key: string) => captured.tabs!.find((tab) => tab.key === key)!.panel;
+  return {
+    poolCard: find(panel('pools'), PoolsCompositionView)!.props['highlightSideId'],
+    bouts: find(panel('poolmatches'), PoolMatchesView)!.props['highlightSideId'],
+    standings: find(panel('standings'), StandingsView)!.props['highlightSideId'],
+    swiss: find(panel('swiss'), SwissRoundsView)!.props['highlightSideId'],
+    ranking: find(panel('finalranking'), FinalRankingTab)!.props['highlightSideId'],
+  };
+}
+
+describe('every "this is you" mark of the page reads her side key (1145)', () => {
+  const all = (key: string | null) => ({
+    poolCard: key,
+    bouts: key,
+    standings: key,
+    swiss: key,
+    ranking: key,
+  });
+
+  it('is her team for a member of the team', async () => {
+    const team = { id: 'team-lyon', name: 'Lyon Blades', position: 2 };
+    expect(await marksFor(entryWith({ team }))).toEqual(all('team-lyon'));
+  });
+
+  it('is her Registration for a Fighter, as it was', async () => {
+    expect(await marksFor(entryWith({ registrationId: 'reg-ada' }))).toEqual(all('reg-ada'));
+  });
+
+  it('is nobody for a reader with no entry here', async () => {
+    expect(await marksFor(entryWith({ registered: false }))).toEqual(all(null));
   });
 });

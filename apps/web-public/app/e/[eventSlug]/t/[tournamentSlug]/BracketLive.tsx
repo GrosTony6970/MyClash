@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import {
   BracketView,
   MedalPodium,
+  isOwnSide,
   type BracketSlotData,
   type ColorToken,
   type PodiumData,
@@ -51,7 +52,7 @@ interface Props {
    *  doesn't render "results pending" tiles above the cards. */
   podiumDecided?: boolean;
   /** Personal space: mark the viewer's own slots with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
   /** Personal space (`/me`): default the referee band to OPEN. The public `/e`
    *  page omits it → band defaults folded. */
   personalView?: boolean;
@@ -96,7 +97,7 @@ export function BracketLive({
   weapon,
   podium,
   podiumDecided,
-  highlightRegistrationId,
+  highlightSideId,
   personalView = false,
   refereeSelfKeys,
   sideColors,
@@ -135,18 +136,17 @@ export function BracketLive({
     onFallbackPoll: () => void refresh(),
   });
 
-  // Personal space only (highlightRegistrationId / refereeSelfKeys are set on the
+  // Personal space only (highlightSideId / refereeSelfKeys are set on the
   // /me view, never on the public /e page): the bracket slot to scroll into view.
   // Fighters land on their FURTHEST-round slot (their current position); referees
   // — who have no registration — fall back to the EARLIEST-round match they're
   // assigned to (their next duty). Switch the `>`/`<` comparisons to flip which.
   const targetSlotId = useMemo(() => {
     let fighter: { id: string; round: number } | null = null;
-    if (highlightRegistrationId) {
+    if (highlightSideId) {
       for (const s of slots) {
         const mine =
-          s.redRegistrationId === highlightRegistrationId ||
-          s.blueRegistrationId === highlightRegistrationId;
+          isOwnSide(s.redSideId, highlightSideId) || isOwnSide(s.blueSideId, highlightSideId);
         if (mine && (!fighter || s.round > fighter.round)) fighter = { id: s.id, round: s.round };
       }
     }
@@ -164,7 +164,7 @@ export function BracketLive({
     }
 
     return null;
-  }, [slots, highlightRegistrationId, refereeSelfKeys]);
+  }, [slots, highlightSideId, refereeSelfKeys]);
 
   // Center the viewer's match on landing. Fires ONCE (ref guard) so realtime
   // score refreshes don't re-yank the scroll. `inline: 'center'` scrolls the
@@ -299,7 +299,7 @@ export function BracketLive({
         blueColor={(sideColors?.blue ?? 'blue') as ColorToken}
         onMatchClick={onMatchClick}
         roundGapClass="gap-24"
-        highlightRegistrationId={highlightRegistrationId}
+        highlightSideId={highlightSideId}
         youLabel={t('publicApp.me.hub.youChip')}
         t={t}
         showReferees={showReferees}
