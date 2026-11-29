@@ -18,6 +18,10 @@
       "types": "./dist/checkin-roster.d.ts",
       "default": "./dist/checkin-roster.js"
     },
+    "./database-refused": {
+      "types": "./dist/database-refused.d.ts",
+      "default": "./dist/database-refused.js"
+    },
     "./effective-rules": {
       "types": "./dist/effective-rules.d.ts",
       "default": "./dist/effective-rules.js"

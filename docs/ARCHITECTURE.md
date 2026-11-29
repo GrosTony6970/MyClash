@@ -4425,6 +4425,14 @@ What belongs here, because none of it is derivable from a route list:
   policy working, not a bug; a member of the Event's club reads it. A `club` Event is public.
 - **5xx response messages are scrubbed.** A deliberate 503 will not say why unless it carries
   the operational-exception marker, which is the only opt-out.
+- **A failed database call answers through `databaseFailed`** (`common/database-failed.ts`,
+  rulings 1145 and 1147), never with the database's own text. A refusal the request's data caused
+  (a code `22…` or `23…`, a function's `P0001`, a `.single()` read with no row, `PGRST116`) is a
+  400 with a fixed sentence and the code `database_refused`; it stays a 400 so the pad still
+  re-reads its sequence on a 23505. Anything else is a fault: a scrubbed 500, reported. The log
+  line names the code in words, never the message (ruling 867). The sites that still put an
+  error's `.message` in a 4xx are counted by a ratchet (`common/database-text-ratchet.test.ts`)
+  whose pin only goes down; the pad's doors move last (ruling 1148).
 - **`/health` answers only on `api.${DOMAIN}`.** The global prefix exclusion is host-bound.
 
 ### 14.3 Rate limits

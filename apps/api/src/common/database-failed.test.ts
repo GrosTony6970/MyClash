@@ -1,0 +1,112 @@
+import { BadRequestException, Logger } from '@nestjs/common';
+import type { ArgumentsHost } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiExceptionFilter } from './api-exception.filter';
+import { DATABASE_REFUSED_MESSAGE, databaseFailed } from './database-failed';
+import { OwnWordsError } from './log-reason';
+
+// A database message that repeats a value it was given: it must reach neither the caller nor a log.
+const DB_TEXT = 'duplicate key value violates unique constraint "x" (anna@example.org)';
+
+function dbError(code: string | undefined) {
+  return { message: DB_TEXT, code, details: DB_TEXT, hint: DB_TEXT };
+}
+
+/** The problem+json body the real exception filter sends for `exception`. */
+function answered(exception: unknown) {
+  const send = vi.fn();
+  const header = vi.fn(() => ({ send }));
+  const status = vi.fn((_code: number) => ({ header, send }));
+  const host = {
+    switchToHttp: () => ({
+      getRequest: () => ({ method: 'GET', url: '/api/v1/test', headers: {} }),
+      getResponse: () => ({ status }),
+    }),
+  } as unknown as ArgumentsHost;
+  new ApiExceptionFilter().catch(exception, host);
+  return { status: status.mock.calls[0]?.[0], body: send.mock.calls[0]?.[0] as unknown };
+}
+
+describe('databaseFailed: what a failed database call answers', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+  let error: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['23505', 'unique_violation (23505)'],
+    ['23503', 'foreign_key_violation (23503)'],
+    ['23514', 'check_violation (23514)'],
+    ['22P02', 'invalid_text_representation (22P02)'],
+    ['22001', 'string_data_right_truncation (22001)'],
+    ['P0001', 'raise_exception (P0001)'],
+    ['PGRST116', 'not_exactly_one_row (PGRST116)'],
+  ])('a refusal (%s) is a 400 coded database_refused, in our words', (code, words) => {
+    const answer = databaseFailed('the read of phases', dbError(code));
+    expect(answer).toBeInstanceOf(BadRequestException);
+    expect((answer as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: DATABASE_REFUSED_MESSAGE,
+    });
+    expect(warn).toHaveBeenCalledWith(`the read of phases refused: ${words}`);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [undefined, 'no code'],
+    ['', 'no code'],
+    ['08006', 'connection_failure (08006)'],
+    ['57014', 'query_canceled (57014)'],
+    ['53300', 'too_many_connections (53300)'],
+    ['40001', 'serialization_failure (40001)'],
+    ['42703', 'undefined_column (42703)'],
+    ['42501', 'insufficient_privilege (42501)'],
+    ['P0002', 'no_data_found (P0002)'],
+    ['PGRST000', 'postgrest_connection_error (PGRST000)'],
+    ['PGRST204', 'unknown_column (PGRST204)'],
+    ['PGRST301', 'postgrest_jwt_error (PGRST301)'],
+  ])('a fault (%s) is our own words, which the filter answers as a 500', (code, words) => {
+    const answer = databaseFailed('the read of phases', dbError(code));
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect(answer.message).toBe(`the read of phases: ${words}`);
+    expect(error).toHaveBeenCalledWith(`the read of phases failed: ${words}`);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a null code (a typed answer with none) is a fault', () => {
+    expect(databaseFailed('the read of phases', { code: null })).toBeInstanceOf(OwnWordsError);
+  });
+
+  it('the answered body of a refusal holds no database text, whole', () => {
+    const { status, body } = answered(databaseFailed('the write of pools', dbError('23505')));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      status: 400,
+      detail: DATABASE_REFUSED_MESSAGE,
+      code: 'database_refused',
+    });
+    expect(body).not.toHaveProperty('details');
+    expect(JSON.stringify(body)).not.toMatch(/duplicate|anna|unique_violation|23505/);
+  });
+
+  it('the answered body of a fault is the scrubbed 500, whole', () => {
+    const { status, body } = answered(databaseFailed('the read of pools', dbError('08006')));
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ status: 500, detail: 'Internal server error' });
+    expect(JSON.stringify(body)).not.toMatch(/duplicate|anna|connection_failure|08006|pools/);
+  });
+
+  it('no log line holds the database text', () => {
+    databaseFailed('the read of pools', dbError('23505'));
+    databaseFailed('the read of pools', dbError('08006'));
+    const lines = [...warn.mock.calls, ...error.mock.calls].flat().join('\n');
+    expect(lines).not.toMatch(/duplicate|anna/);
+  });
+});

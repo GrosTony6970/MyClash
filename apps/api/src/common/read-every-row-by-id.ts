@@ -22,12 +22,21 @@
 /** A PostgREST answer to one page. */
 export interface PageAnswer<T> {
   data: T[] | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
 }
 
-/** PostgREST refused a page: the caller decides what its reader sees. */
+/**
+ * PostgREST refused a page: the caller decides what its reader sees. It keeps the answer's `code`,
+ * so `databaseFailed` (`database-failed.ts`) can tell a refusal from a fault.
+ */
 export class PageReadFailed extends Error {
   override name = 'PageReadFailed';
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
 }
 
 export async function readEveryRowById<T extends Record<string, unknown>>(
@@ -40,7 +49,7 @@ export async function readEveryRowById<T extends Record<string, unknown>>(
   for (;;) {
     if (opts.shouldStop?.()) return { rows, stopped: true };
     const { data, error } = await page(after);
-    if (error) throw new PageReadFailed(error.message);
+    if (error) throw new PageReadFailed(error.message, error.code);
     const batch = data ?? [];
     if (batch.length === 0) return { rows, stopped: false };
     for (const row of batch) {

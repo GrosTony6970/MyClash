@@ -1,0 +1,49 @@
+import { BadRequestException, Logger } from '@nestjs/common';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
+import { databaseReason, unreadable } from './log-reason';
+
+/**
+ * What a failed database call answers (rulings 1145, 1147). The database's own text never reaches
+ * the caller: it can repeat a value the call was given, and it is English written for whoever
+ * reads the logs. The answer is decided by the database's code, while the request runs, because
+ * one call can meet both kinds of failure:
+ *
+ * - A refusal that the request's data caused: a value the column cannot take (`22…`), a
+ *   constraint the row breaks (`23…`), a database function's own refusal (`P0001`), or a
+ *   `.single()` read that found no row (`PGRST116`). A 400 with a fixed sentence and the code
+ *   `database_refused`. It stays a 400 on purpose: a 23505 on a pad's write is how the pad learns
+ *   to re-read its sequence (`apps/web-staff/src/offline/sync.ts`, `answerBadRequest`).
+ * - Anything else is a fault: no code (the fetch failed), a lost connection, a timeout, our own SQL
+ *   or grants, PostgREST's own trouble. An `OwnWordsError`, which the exception filter answers as
+ *   a scrubbed 500 and reports. Never a 503: the pad reads every 503 as "offline".
+ *
+ * Each logs one line in our own words: `what`, and the code in words (`databaseReason`, ruling
+ * 867), never the message. `what` is a fixed phrase ("the read of phases"): no value in it.
+ *
+ * A call site that names its own refusal (a 409 `team_name_taken`) maps it BEFORE this, and calls
+ * this for what is left. The caller throws what this returns, so TypeScript still narrows after it.
+ */
+
+const logger = new Logger('Database');
+
+/** The sentence of every refusal: ours, so it names nothing the request sent. */
+export const DATABASE_REFUSED_MESSAGE = 'The database refused this request.';
+
+/** Postgres's data-exception and constraint families, a function's raise, "no such row". */
+function isRefusal(code: string): boolean {
+  return /^2[23]/.test(code) || code === 'P0001' || code === 'PGRST116';
+}
+
+export function databaseFailed(what: string, error: { code?: string | null }): Error {
+  const code = error.code ?? undefined;
+  const reason = databaseReason({ code });
+  if (code && isRefusal(code)) {
+    logger.warn(`${what} refused: ${reason}`);
+    return new BadRequestException({
+      code: DATABASE_REFUSED_CODE,
+      message: DATABASE_REFUSED_MESSAGE,
+    });
+  }
+  logger.error(`${what} failed: ${reason}`);
+  return unreadable(what, { code });
+}
