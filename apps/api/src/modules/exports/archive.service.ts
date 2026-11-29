@@ -14,6 +14,7 @@ import { withSwissWithdrawalKind } from './archive-swiss-entrants';
 import { boutsWithTheirCopies, carriesBoutsWithoutCopies } from './archive-match-rules';
 import { dropRestoredPins } from './archive-pins';
 import { assertRestoredRulesetsUsable } from './archive-rulesets';
+import { assertOneBracketPerTournament } from './archive-brackets';
 import { readArchivedRows } from './archive-read';
 import { danglingReferences, describeDangling } from './archive-references';
 import { ARCHIVE_DATA_MAX_BYTES, ARCHIVE_UPLOAD, readArchiveFile } from './archive-file';
@@ -247,7 +248,9 @@ export class ArchiveService {
     if (dangling.length > 0) throw new BadRequestException(describeDangling(dangling));
 
     // Checked on the archive's own rows and ids, before a restore rewrites any of them.
-    const images = imagesOfArchive(archive, normalizeArchiveTables(archive.data), entries).usable;
+    const tables = normalizeArchiveTables(archive.data);
+    assertOneBracketPerTournament(archive.scope, tables.phases);
+    const images = imagesOfArchive(archive, tables, entries).usable;
     if (archive.scope === 'event') {
       return this.restoreEventCopy(archive, userId, options, images);
     }

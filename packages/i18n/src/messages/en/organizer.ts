@@ -3365,6 +3365,9 @@ export const organizer = {
     // A restore refuses an archive whose data is over its limit, by the code
     // `archive_data_too_large` (ruling 409).
     dataTooLarge: "This archive's data is larger than the {mb} MB limit. It cannot be restored.",
+    // And one with two brackets for one Tournament, by the code `archive_two_brackets` (ruling 1145).
+    twoBrackets:
+      'This archive holds two brackets for one Tournament. A Tournament has one bracket, so the archive cannot be restored.',
     scopes: {
       event: 'Event',
       tournament: 'Tournament',

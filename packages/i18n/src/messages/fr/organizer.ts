@@ -3345,6 +3345,9 @@ export const organizer = {
     // `archive_data_too_large` (ruling 409).
     dataTooLarge:
       'Les données de cette archive dépassent la limite de {mb} Mo. Elle ne peut pas être restaurée.',
+    // And one with two brackets for one Tournament, by the code `archive_two_brackets` (ruling 1145).
+    twoBrackets:
+      "Cette archive contient deux tableaux pour un même tournoi. Un tournoi n'a qu'un tableau : l'archive ne peut pas être restaurée.",
     scopes: {
       event: 'Événement',
       tournament: 'Tournoi',
