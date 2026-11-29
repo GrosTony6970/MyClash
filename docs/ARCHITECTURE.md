@@ -5424,7 +5424,7 @@ Organizer tournament queries use organization BYOK (`organization_ai_settings`) 
 - `organizers_head_judges` ("Organizers + the Event's referees", ruling 987) - also anyone on the Event's referee list, whatever their qualification.
 - `anyone_with_tournament_access` - also anyone on the Event's roster.
 
-There is no coaches setting: MyClash has no coach role (ruling 988, migration `0286` turns old rows into `organizers_head_judges`). One check owns the rule: `assertQueryAccess` in `tournament-query/tournament-query.access.ts`. The panel's three routes and Claude (§28.5b) both call it. A refusal is a `ForbiddenException`. A failed read is a plain error, never a "no".
+There is no coaches setting: MyClash has no coach role (ruling 988, migration `0286` turns old rows into `organizers_head_judges`). One check owns the rule: `assertQueryAccess` in `tournament-query/tournament-query.access.ts`. The panel's three routes and Claude (§28.5b) both call it. The panel's three routes hide a draft Tournament from a non-insider, as Claude does (ruling 1133): `readableQueryContext` runs the public Tournament gate by id before any setting is read, and a hidden one answers the same 404 as an unknown id (`tournamentNotFound`). The settings routes (org admin) are unaffected. A refusal is a `ForbiddenException`. A failed read is a plain error, never a "no".
 
 **`tournament_query_history`** - per-user query history for the selected tournament. Stores the question for that user's own history plus language, tool, summary, cost, and timestamp. Technical logs must not store raw question/result content.
 
@@ -5835,8 +5835,8 @@ The flow for one call:
 3. The public Tournament gate (`canReadTournament`) runs. A hidden (draft) Tournament answers like
    an unknown one, whatever the setting admits.
 4. The Tournament's access setting is checked with `assertQueryAccess` (§26.6). The panel's route
-   checks this step only: it names the Tournament by id, so it has no Event or Tournament slug
-   to gate.
+   runs the public Tournament gate by id first (`readableQueryContext`, ruling 1133), then this
+   step: it names the Tournament by id, so it has no Event or Tournament slug to gate.
 5. The tool runs.
 
 The rules:

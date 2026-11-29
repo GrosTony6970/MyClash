@@ -401,7 +401,7 @@
     "apps/api/src/modules/staff/staff.service.ts:1513",
     "apps/api/src/modules/staff/staff.service.ts:1864",
     "apps/api/src/modules/tournament-placement/tournament-placement.service.ts:69",
-    "apps/api/src/modules/tournament-query/tournament-query.service.ts:69",
+    "apps/api/src/modules/tournament-query/tournament-query.service.ts:70",
     "apps/api/src/modules/venues/venues.service.ts:413",
     "apps/api/src/modules/venues/venues.service.ts:553",
     "apps/api/src/modules/venues/venues.service.ts:657",

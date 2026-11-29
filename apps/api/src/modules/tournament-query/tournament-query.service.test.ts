@@ -2,59 +2,13 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TournamentQueryService } from './tournament-query.service';
 import type { TournamentQueryToolsService } from './tournament-query.tools.service';
-
-const tournamentId = '00000000-0000-4000-8000-000000000001';
-const eventId = '00000000-0000-4000-8000-000000000002';
-const orgId = '00000000-0000-4000-8000-000000000003';
-const userId = '00000000-0000-4000-8000-000000000004';
-
-function makeSupabase() {
-  const queries: Array<{ table: string; op: string; payload?: unknown }> = [];
-  const from = vi.fn((table: string) => {
-    const chain = {
-      select: vi.fn(() => chain),
-      insert: vi.fn((payload?: unknown) => {
-        queries.push({ table, op: 'insert', payload });
-        return chain;
-      }),
-      eq: vi.fn(() => chain),
-      gte: vi.fn(() => chain),
-      order: vi.fn(() => chain),
-      limit: vi.fn(() => chain),
-      // The hourly rate limit counts rows in JS: PostgREST rejects
-      // `id.count()` with aggregates disabled, and unlike the AI budget call
-      // sites this one surfaced the error — so every NL query 400'd here before
-      // reaching the model. Empty page = no queries this hour.
-      range: vi.fn(async () => ({ data: [], error: null })),
-      maybeSingle: vi.fn(async () => {
-        if (table === 'tournaments') {
-          return {
-            data: {
-              id: tournamentId,
-              event_id: eventId,
-              name: 'Longsword Open',
-              weapon: 'Longsword',
-              events: { organization_id: orgId },
-            },
-            error: null,
-          };
-        }
-        if (table === 'tournament_query_settings') return { data: null, error: null };
-        if (table === 'organization_ai_settings')
-          return { data: { provider: 'openai' }, error: null };
-        if (table === 'organization_ai_keys') return { data: { id: 'k1' }, error: null };
-        return { data: null, error: null };
-      }),
-      single: vi.fn(async () => {
-        if (table === 'tournament_query_history') return { data: { count: 0 }, error: null };
-        return { data: null, error: null };
-      }),
-    };
-    return chain;
-  });
-
-  return { service: { from }, queries };
-}
+import {
+  eventId,
+  makeSupabase,
+  orgId,
+  tournamentId,
+  userId,
+} from './tournament-query.service.fixtures';
 
 describe('TournamentQueryService', () => {
   let supabase: ReturnType<typeof makeSupabase>;

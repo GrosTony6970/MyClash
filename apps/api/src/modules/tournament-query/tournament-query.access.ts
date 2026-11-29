@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { canReadTournament } from '../../common/auth/competition-visibility';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { TournamentContext } from './tournament-query.types';
@@ -30,6 +31,28 @@ export function mapQuerySettings(row: QuerySettingsRow | null) {
   };
 }
 
+/** The 404 of an unknown Tournament and of a hidden (draft) one alike, in the same words. */
+export function tournamentNotFound(tournamentId: string): NotFoundException {
+  return new NotFoundException(`Tournament ${tournamentId} not found`);
+}
+
+/**
+ * The Tournament the panel's routes ask about, when the caller may see it (ruling 1133). The public
+ * Tournament gate runs first, by id, before any setting is read: a draft Tournament is unknown to
+ * a non-insider, whatever the setting admits, as it is to Claude.
+ */
+export async function readableQueryContext(
+  deps: { supabase: SupabaseService; organizations: OrganizationsService },
+  tournamentId: string,
+  userId: string,
+): Promise<TournamentContext> {
+  const gate = { supabase: deps.supabase, orgs: deps.organizations };
+  if (!(await canReadTournament(gate, tournamentId, { userId, staff: null }))) {
+    throw tournamentNotFound(tournamentId);
+  }
+  return queryTournamentContext(deps.supabase, tournamentId);
+}
+
 export async function queryTournamentContext(
   supabase: SupabaseService,
   tournamentId: string,
@@ -40,7 +63,7 @@ export async function queryTournamentContext(
     .eq('id', tournamentId)
     .maybeSingle();
   if (error) throw new BadRequestException(error.message);
-  if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
+  if (!data) throw tournamentNotFound(tournamentId);
   const row = data as TournamentRow;
   const organizationId = row.events?.organization_id;
   if (!organizationId)

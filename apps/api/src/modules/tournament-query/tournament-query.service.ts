@@ -13,6 +13,7 @@ import {
   assertQueryAccess,
   mapQuerySettings,
   queryTournamentContext,
+  readableQueryContext,
   readQuerySettings,
   type QuerySettingsRow,
 } from './tournament-query.access';
@@ -50,7 +51,7 @@ export class TournamentQueryService {
     dto: TournamentQueryDto,
   ): Promise<QueryEstimateResponse> {
     this.assertQuestion(dto.question);
-    const tournament = await queryTournamentContext(this.supabase, tournamentId);
+    const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     await assertQueryAccess(
       this.accessDeps(),
       tournament,
@@ -73,7 +74,7 @@ export class TournamentQueryService {
   ): Promise<QueryResponse> {
     const question = this.assertQuestion(dto.question);
     const language = detectQueryLanguage(question);
-    const tournament = await queryTournamentContext(this.supabase, tournamentId);
+    const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     const settings = await readQuerySettings(this.supabase, tournamentId);
     await assertQueryAccess(this.accessDeps(), tournament, actorUserId, settings);
     await this.assertOrganizerAIKey(tournament.organizationId);
@@ -167,7 +168,7 @@ export class TournamentQueryService {
   }
 
   async history(tournamentId: string, actorUserId: string) {
-    const tournament = await queryTournamentContext(this.supabase, tournamentId);
+    const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     await assertQueryAccess(
       this.accessDeps(),
       tournament,
