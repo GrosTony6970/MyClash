@@ -13,8 +13,9 @@
  * rater's identity — only ratings, comments, and aggregates.
  */
 
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface WorkshopFeedbackEntry {
   rating: number;
@@ -55,7 +56,7 @@ export class FeedbackService {
       .select('rating, comment')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_feedback', error);
     const row = data as { rating: number; comment: string | null };
     return { rating: row.rating, comment: row.comment };
   }

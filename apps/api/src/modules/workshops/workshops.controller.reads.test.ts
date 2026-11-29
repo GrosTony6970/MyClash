@@ -12,14 +12,11 @@
  * seeded tables.
  */
 import 'reflect-metadata';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { WorkshopsController } from './workshops.controller';
 import { WorkshopsService } from './workshops.service';
@@ -167,11 +164,13 @@ describe('WorkshopsController organiser reads (ruling 75)', () => {
   });
 
   it('getOne answers a failed read of the workshop as a failure, not as "not found"', async () => {
+    quietDatabaseLog();
     build({ data: null, error: { message: 'connection reset' } });
     const answer = await controller
       .getOne(WORKSHOP_A, req('u-member-a'))
       .catch((error: unknown) => error);
-    expect(answer).toBeInstanceOf(BadRequestException);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the read of workshops: no code');
   });
 
   it('getOne answers 404 for a workshop that does not exist', async () => {

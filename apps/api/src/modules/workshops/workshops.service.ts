@@ -51,6 +51,7 @@ import {
   type PublicInstructorLine,
   publicInstructors,
 } from './instructor-about';
+import { databaseFailed } from '../../common/database-failed';
 
 /** Multipart file payload for the workshop logo upload endpoint. */
 export interface WorkshopLogoUpload {
@@ -356,7 +357,7 @@ export class WorkshopsService {
       .order('sort_order', { ascending: true })
       .order('title', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshops', error);
     const rows = (data ?? []) as unknown as RawWorkshop[];
     const counts = await this.confirmedCountsForWorkshops(rows);
     return rows.map((row) => this.organiserView(row, counts));
@@ -383,7 +384,7 @@ export class WorkshopsService {
       .order('sort_order', { ascending: true })
       .order('title', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshops', error);
     const rows = (data ?? []) as unknown as RawWorkshop[];
     const counts = await this.confirmedCountsForWorkshops(rows);
     const views = rows.map((row) => ({
@@ -419,7 +420,7 @@ export class WorkshopsService {
       .in('status', PUBLIC_WORKSHOP_STATUSES)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshops', error);
     if (!data) throw new NotFoundException(`Workshop "${workshopSlug}" not found`);
     const row = data as unknown as RawWorkshop;
     const counts = await this.confirmedCountsForWorkshops([row]);
@@ -506,7 +507,7 @@ export class WorkshopsService {
       .eq('id', workshopId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshops', error);
     if (!data) throw new NotFoundException(`Workshop ${workshopId} not found`);
     const row = data as unknown as RawWorkshop;
     const counts = await this.confirmedCountsForWorkshops([row]);
@@ -547,7 +548,7 @@ export class WorkshopsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshops', error);
     return data;
   }
 
@@ -607,7 +608,7 @@ export class WorkshopsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshops', error);
     return data;
   }
 
@@ -628,7 +629,7 @@ export class WorkshopsService {
 
     const db = this.supabase.service;
     const sessions = await db.from('workshop_sessions').select('id').eq('workshop_id', workshopId);
-    if (sessions.error) throw new BadRequestException(sessions.error.message);
+    if (sessions.error) throw databaseFailed('the read of workshop_sessions', sessions.error);
     const sessionIds = ((sessions.data ?? []) as Array<{ id: string }>).map((s) => s.id);
     if (sessionIds.length > 0) {
       // A count that failed is no "nobody": read as 0, the delete would take the bookings untold.
@@ -637,7 +638,7 @@ export class WorkshopsService {
         .select('id', { count: 'exact', head: true })
         .in('workshop_session_id', sessionIds)
         .in('status', ['confirmed', 'waitlisted', 'intent']);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of workshop_enrollments', error);
       if ((count ?? 0) > 0) {
         throw new ConflictException({
           error: 'WorkshopHasBookings',
@@ -648,7 +649,7 @@ export class WorkshopsService {
 
     await deleteInstructorPhotosOf(db, { workshopId });
     const { error } = await db.from('workshops').delete().eq('id', workshopId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshops', error);
   }
 
   /**
@@ -704,7 +705,7 @@ export class WorkshopsService {
       .eq('id', workshopId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshops', error);
     return data;
   }
 
@@ -759,7 +760,7 @@ export class WorkshopsService {
       .from('workshops')
       .update({ cover_image_url: url, updated_at: new Date().toISOString() })
       .eq('id', workshopId);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of workshops', updateError);
 
     return { url };
   }
@@ -794,7 +795,7 @@ export class WorkshopsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_instructors', error);
     await this.tickGlobalInstructor(globalPersonId);
     return data;
   }
@@ -812,7 +813,7 @@ export class WorkshopsService {
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle();
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of workshop_instructors', readError);
     if (line) {
       await deleteInstructorPhotoFolder(this.supabase.service.storage, (line as { id: string }).id);
     }
@@ -821,7 +822,7 @@ export class WorkshopsService {
       .delete()
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_instructors', error);
   }
 
   // ── Event instructor roster (event-scoped; mirrors referees, no global flag) ────
@@ -836,7 +837,7 @@ export class WorkshopsService {
       .from('event_instructors')
       .select('person_id, global_persons ( display_name, given_name, family_name )')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_instructors', error);
     type Gp = { display_name?: string; given_name?: string; family_name?: string };
     return (data ?? []).map((raw) => {
       const r = raw as unknown as { person_id: string; global_persons: Gp | Gp[] | null };
@@ -859,7 +860,7 @@ export class WorkshopsService {
         { event_id: eventId, person_id: globalPersonId },
         { onConflict: 'event_id,person_id', ignoreDuplicates: true },
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_instructors', error);
     await this.tickGlobalInstructor(globalPersonId);
   }
 
@@ -872,7 +873,7 @@ export class WorkshopsService {
       .delete()
       .eq('event_id', eventId)
       .eq('person_id', globalPersonId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_instructors', error);
   }
 
   /**
@@ -947,7 +948,7 @@ export class WorkshopsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_sessions', error);
     const createdSessionId = (data as { id: string }).id;
     await this.notifications.scheduleWorkshopSessionStarting(createdSessionId);
     await this.followNotifications.scheduleWorkshopStarting(createdSessionId);
@@ -961,7 +962,7 @@ export class WorkshopsService {
       .select(SESSION_PLACE_COLUMNS)
       .eq('id', sessionId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshop_sessions', error);
     return data ? placeOf(data as Parameters<typeof placeOf>[0]) : null;
   }
 
@@ -1013,7 +1014,7 @@ export class WorkshopsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_sessions', error);
     await this.notifications.scheduleWorkshopSessionStarting(sessionId);
     await this.followNotifications.scheduleWorkshopStarting(sessionId);
     if (dto.status === 'cancelled') {
@@ -1045,16 +1046,16 @@ export class WorkshopsService {
     await this.assertCanManageSession(sessionId, userId);
     const sessions = () => this.supabase.service.from('workshop_sessions');
     const read = await sessions().select('status').eq('id', sessionId).maybeSingle();
-    if (read.error) throw new BadRequestException(read.error.message);
+    if (read.error) throw databaseFailed('the read of workshop_sessions', read.error);
     const status = (read.data as { status?: string | null } | null)?.status ?? 'scheduled';
     // Already cancelled: its people were told then (527: the form's ✕ deletes such a session).
     if (status === 'cancelled') {
       const { error } = await sessions().delete().eq('id', sessionId);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of workshop_sessions', error);
       return;
     }
     const cancelled = await sessions().update({ status: 'cancelled' }).eq('id', sessionId);
-    if (cancelled.error) throw new BadRequestException(cancelled.error.message);
+    if (cancelled.error) throw databaseFailed('the write of workshop_sessions', cancelled.error);
     try {
       await this.notificationEvents.workshopCancelled(sessionId);
     } catch (err) {
@@ -1065,7 +1066,7 @@ export class WorkshopsService {
       throw err;
     }
     const { error } = await sessions().delete().eq('id', sessionId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_sessions', error);
   }
 
   /** Public authz hook for organizer actions routed through other services (e.g. promote). */
@@ -1090,7 +1091,7 @@ export class WorkshopsService {
       .order('position', { ascending: true, nullsFirst: false })
       .order('enrolled_at', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshop_enrollments', error);
     type Gp = { id: string; given_name: string; family_name: string };
     const raws = (data ?? []) as unknown as Array<{
       id: string;
@@ -1284,7 +1285,7 @@ export class WorkshopsService {
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
       .order('start_time', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshop_breaks', error);
     return (data ?? []).map((raw) => {
       const b = raw as {
         id: string;
@@ -1352,7 +1353,7 @@ export class WorkshopsService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_breaks', error);
     return data;
   }
 
@@ -1380,7 +1381,7 @@ export class WorkshopsService {
       .eq('id', breakId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_breaks', error);
     return data;
   }
 
@@ -1390,7 +1391,7 @@ export class WorkshopsService {
       .from('workshop_breaks')
       .delete()
       .eq('id', breakId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_breaks', error);
   }
 
   private async assertCanManageBreak(breakId: string, userId: string): Promise<void> {
@@ -1412,7 +1413,7 @@ export class WorkshopsService {
       .select('event_id')
       .eq('id', workshopId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshops', error);
     if (!data) throw new NotFoundException(`Workshop ${workshopId} not found`);
     return String((data as { event_id: string }).event_id);
   }

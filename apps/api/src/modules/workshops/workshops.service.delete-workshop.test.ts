@@ -10,6 +10,8 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { WorkshopsService } from './workshops.service';
 
@@ -154,7 +156,10 @@ describe('deleting a Workshop', () => {
       workshop_enrollments: { data: null, error: { message: 'reset' } },
     });
 
-    await expect(service.deleteWorkshop(WORKSHOP, LEAD)).rejects.toThrow('reset');
+    quietDatabaseLog();
+    const answer = await service.deleteWorkshop(WORKSHOP, LEAD).catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the read of workshop_enrollments: no code');
     expect(deletes(db)).toEqual([]);
   });
 });

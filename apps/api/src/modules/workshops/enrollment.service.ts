@@ -35,6 +35,7 @@ import { isSessionCancelled, sessionCancelledRefusal } from './session-cancelled
 import { assertNoOtherBooking, assertNoOtherBookingFor } from './workshop-one-booking';
 import { assertPersonOnEvent } from './workshop-person-on-event';
 import { tickOnBooking } from './workshop-check-in';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface EnrollmentResult {
   id: string;
@@ -252,7 +253,7 @@ export class EnrollmentService {
         .select('id')
         .single();
 
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of workshop_enrollments', error);
 
       await this.markGlobalWorkshopParticipant(personId);
 
@@ -278,7 +279,7 @@ export class EnrollmentService {
       .select('id')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_enrollments', error);
 
     await this.markGlobalWorkshopParticipant(personId);
 

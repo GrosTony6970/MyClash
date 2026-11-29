@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { StaffService } from './staff.service';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 
@@ -131,7 +133,8 @@ describe('StaffService.createAccount', () => {
     expect(body).not.toHaveProperty('existingStatus');
   });
 
-  it('leaves every other write failure alone', async () => {
+  it('leaves every other write failure alone: a fault is our words', async () => {
+    quietDatabaseLog();
     const { service } = build([
       { error: { code: 'PGRST204', message: "Could not find the 'role' column" } },
     ]);
@@ -139,7 +142,23 @@ describe('StaffService.createAccount', () => {
     const error = await service.createAccount(EVENT, DTO as never, USER).catch((e: unknown) => e);
 
     // Not a conflict: a schema-cache miss is not a name someone else took, and
-    // reporting it as one would send the organiser hunting for a duplicate.
+    // reporting it as one would send the organiser hunting for a duplicate. It is
+    // our own SQL's trouble: a scrubbed 500 in our words.
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toMatch(/^the write of event_staff_accounts: /);
+    expect((error as Error).message).not.toContain('role');
+  });
+
+  it('answers any other refusal as the 400 database_refused', async () => {
+    quietDatabaseLog();
+    const { service } = build([{ error: { code: '23514', message: 'check "pin_hash"' } }]);
+
+    const error = await service.createAccount(EVENT, DTO as never, USER).catch((e: unknown) => e);
+
     expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
   });
 });

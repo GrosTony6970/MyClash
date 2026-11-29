@@ -11,6 +11,8 @@
 
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { WorkshopsService } from './workshops.service';
 
 type Result<T = unknown> = { data: T | null; error: { message: string } | null };
@@ -245,9 +247,12 @@ describe('WorkshopsService — deleteSession (unschedule)', () => {
   });
 
   it('neither tells nor deletes when the session cannot be cancelled', async () => {
+    quietDatabaseLog();
     const { svc, steps } = build({ cancelFails: { message: 'reset' } });
 
-    await expect(svc.deleteSession('sess-1', 'user-1')).rejects.toThrow('reset');
+    const answer = await svc.deleteSession('sess-1', 'user-1').catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the write of workshop_sessions: no code');
     expect(steps).toEqual(['update sess-1 {"status":"cancelled"}']);
   });
 
@@ -264,9 +269,12 @@ describe('WorkshopsService — deleteSession (unschedule)', () => {
   });
 
   it('answers a failed delete as a failure, the session left cancelled', async () => {
+    quietDatabaseLog();
     const { svc, steps } = build({ deleteFails: { message: 'reset' } });
 
-    await expect(svc.deleteSession('sess-1', 'user-1')).rejects.toThrow('reset');
+    const answer = await svc.deleteSession('sess-1', 'user-1').catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the write of workshop_sessions: no code');
     expect(steps).toEqual([
       'update sess-1 {"status":"cancelled"}',
       'notice sess-1',

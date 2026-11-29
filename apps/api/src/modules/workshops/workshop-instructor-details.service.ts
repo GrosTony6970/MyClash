@@ -12,6 +12,7 @@ import {
 import { instructorPhotoLink, instructorPhotoPath, ownPhotoKey } from './workshop-instructor-photo';
 import { textOrNull } from './workshop-text';
 import { WorkshopsService } from './workshops.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * One instructor line of a Workshop: what this Workshop says over the profile (rulings 556, 560),
@@ -54,7 +55,7 @@ export class WorkshopInstructorDetailsService {
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshop_instructors', error);
     if (!data) throw new NotFoundException('This person does not teach this Workshop.');
     const line = data as unknown as RawLine;
     return { override: overrideOf(line), profile: profileOf(line, own) };
@@ -72,7 +73,7 @@ export class WorkshopInstructorDetailsService {
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of workshop_instructors', error);
     if (!data) throw new NotFoundException('This person does not teach this Workshop.');
     return (data as { id: string }).id;
   }
@@ -126,14 +127,14 @@ export class WorkshopInstructorDetailsService {
       .select('photo_url')
       .eq('id', lineId)
       .maybeSingle();
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of workshop_instructors', readError);
     if (!line) throw new NotFoundException('This person no longer teaches this Workshop.');
     const { data, error } = await lines()
       .update({ photo_url: url })
       .eq('id', lineId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_instructors', error);
     if (!data) throw new NotFoundException('This person no longer teaches this Workshop.');
     return (line as { photo_url: string | null }).photo_url;
   }
@@ -175,7 +176,7 @@ export class WorkshopInstructorDetailsService {
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_instructors', error);
     if (!data) throw new NotFoundException('This person does not teach this Workshop.');
     return overrideOf(data as Pick<RawLine, 'bio' | 'affiliation' | 'photo_url'>);
   }

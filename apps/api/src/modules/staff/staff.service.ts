@@ -97,6 +97,7 @@ import {
   staffAccountDisabled,
   staffRoleNotAllowed,
 } from './scoring-refusals';
+import { databaseFailed } from '../../common/database-failed';
 
 const scrypt = promisify(scryptCallback);
 export const STAFF_COOKIE_NAME = 'mc_staff';
@@ -267,7 +268,7 @@ export class StaffService {
       )
       .eq('event_id', eventId)
       .order('display_name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_accounts', error);
 
     const assignments = await this.listAssignmentsForEvent(eventId);
     return (data ?? []).map((account) => ({
@@ -404,7 +405,7 @@ export class StaffService {
    */
   private staffAccountWriteError(error: { message: string; code?: string }): Error {
     if (error.code === 'PGRST116') return new NotFoundException('Staff account not found');
-    return new BadRequestException(error.message);
+    return databaseFailed('the write of event_staff_accounts', error);
   }
 
   async setLices(eventId: string, accountId: string, dto: SetStaffLicesDto, userId: string) {
@@ -416,7 +417,7 @@ export class StaffService {
       .from('event_staff_lice_assignments')
       .delete()
       .eq('staff_account_id', account.id);
-    if (deleteError) throw new BadRequestException(deleteError.message);
+    if (deleteError) throw databaseFailed('the write of event_staff_lice_assignments', deleteError);
 
     if (dto.liceIds.length > 0) {
       const { error } = await this.supabase.service.from('event_staff_lice_assignments').insert(
@@ -426,7 +427,7 @@ export class StaffService {
           lice_id: liceId,
         })),
       );
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of event_staff_lice_assignments', error);
     }
 
     return { staffAccountId: account.id, liceIds: dto.liceIds };
@@ -484,7 +485,7 @@ export class StaffService {
       .select('staff_account_id')
       .eq('event_id', eventId)
       .eq('lice_id', liceId);
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of event_staff_lice_assignments', readError);
     const removedAccountIds = (existing ?? [])
       .map((r) => (r as { staff_account_id: string }).staff_account_id)
       .filter((id) => id !== accountId);
@@ -494,13 +495,13 @@ export class StaffService {
       .delete()
       .eq('event_id', eventId)
       .eq('lice_id', liceId);
-    if (deleteError) throw new BadRequestException(deleteError.message);
+    if (deleteError) throw databaseFailed('the write of event_staff_lice_assignments', deleteError);
 
     if (accountId) {
       const { error } = await this.supabase.service
         .from('event_staff_lice_assignments')
         .insert({ event_id: eventId, staff_account_id: accountId, lice_id: liceId });
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of event_staff_lice_assignments', error);
     }
 
     return { liceId, staffAccountId: accountId, removedAccountIds };
@@ -524,7 +525,7 @@ export class StaffService {
       // normalized form, so equality on it is case-insensitive by construction.
       .eq('username', normalizeStaffUsername(dto.username))
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_accounts', error);
     // Before the name, the "disabled" state and the PIN, as it always was: only the job is read
     // first, because a `photos` login outlives the Event's completion (ruling 437).
     this.assertEventOpenFor(
@@ -618,8 +619,8 @@ export class StaffService {
         .order('start_date', { ascending: false, nullsFirst: false })
         .limit(STAFF_PICKER_LIMIT),
     ]);
-    if (open.error) throw new BadRequestException(open.error.message);
-    if (ended.error) throw new BadRequestException(ended.error.message);
+    if (open.error) throw databaseFailed('the read of events', open.error);
+    if (ended.error) throw databaseFailed('the read of events', ended.error);
 
     return [...(open.data ?? []), ...(ended.data ?? [])]
       .slice(0, STAFF_PICKER_LIMIT)
@@ -764,7 +765,7 @@ export class StaffService {
       .select('id,name,sort_order,location_label,color_hex,venues(id,name),venue_areas(id,name)')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
-    if (liceErr) throw new BadRequestException(liceErr.message);
+    if (liceErr) throw databaseFailed('the read of lices', liceErr);
     const liceRows = (lices ?? []) as unknown as RawBoardLice[];
     const liceIds = liceRows.map((l) => l.id);
 
@@ -815,10 +816,12 @@ export class StaffService {
         this.queryRecentTablets(eventId),
       ]);
 
-    if (matchesRes?.error) throw new BadRequestException(matchesRes.error.message);
-    if (completedRes?.error) throw new BadRequestException(completedRes.error.message);
-    if (accountsRes.error) throw new BadRequestException(accountsRes.error.message);
-    if (tabletsRes.error) throw new BadRequestException(tabletsRes.error.message);
+    if (matchesRes?.error) throw databaseFailed('the read of matches', matchesRes.error);
+    if (completedRes?.error) throw databaseFailed('the read of matches', completedRes.error);
+    if (accountsRes.error)
+      throw databaseFailed('the read of event_staff_accounts', accountsRes.error);
+    if (tabletsRes.error)
+      throw databaseFailed('the read of scoring_device_sync_reports', tabletsRes.error);
 
     const matches = (matchesRes?.data ?? []) as unknown as RawBoardMatch[];
 
@@ -963,7 +966,7 @@ export class StaffService {
       .update({ needs_attention: false, needs_attention_reason: null })
       .eq('event_id', eventId)
       .eq('id', staffAccountId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_staff_accounts', error);
     return { ok: true };
   }
 
@@ -1145,7 +1148,7 @@ export class StaffService {
       .select('match_id')
       .eq('id', forfeitId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_forfeits', error);
     if (!data) throw new NotFoundException('Forfeit not found');
     return this.authorizeMatchOrganizer(req, (data as { match_id: string }).match_id);
   }
@@ -1182,7 +1185,7 @@ export class StaffService {
       .eq('event_id', event.id)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of lices', error);
     const wanted = foldLiceName(liceName);
     const matched = ((data ?? []) as Array<{ id: string; name: string }>).filter(
       (row) => foldLiceName(row.name) === wanted,
@@ -1229,7 +1232,7 @@ export class StaffService {
       .select('id,lice_id')
       .eq('id', matchId)
       .maybeSingle();
-    if (curErr) throw new BadRequestException(curErr.message);
+    if (curErr) throw databaseFailed('the read of matches', curErr);
     if (!current) throw new NotFoundException('Match not found');
     const liceId = (current as { lice_id: string | null }).lice_id;
     if (!liceId) return { previous: null, next: null };
@@ -1249,7 +1252,7 @@ export class StaffService {
       'scheduled_at',
       { ascending: true, nullsFirst: false },
     );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
 
     // The order of the piste list, so the tiles and the list walk one piste the
     // same way. SQL sorts the bout number as text: M10 before M2.
@@ -1300,7 +1303,7 @@ export class StaffService {
       )
       .eq('id', staffAccountId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_accounts', error);
     if (!data) throw new UnauthorizedException('Staff account not found');
     return {
       type: 'staff',
@@ -1314,7 +1317,7 @@ export class StaffService {
       .from('event_staff_lice_assignments')
       .select('lices(id,name,location_label,color_hex,sort_order)')
       .eq('staff_account_id', staffAccountId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_lice_assignments', error);
     const rows = (data ?? []) as unknown as Array<{
       lices: {
         id: string;
@@ -1342,7 +1345,7 @@ export class StaffService {
       .select('id,name,event_id,events(id,slug,name,status)')
       .eq('id', liceId)
       .maybeSingle();
-    if (liceError) throw new BadRequestException(liceError.message);
+    if (liceError) throw databaseFailed('the read of lices', liceError);
     if (!lice) throw new NotFoundException('Lice not found');
 
     const onLice = this.supabase.service
@@ -1354,7 +1357,7 @@ export class StaffService {
       .order('status', { ascending: true })
       .order('scheduled_at', { ascending: true, nullsFirst: false })
       .limit(8);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
 
     // `LICE_MATCH_SELECT` is a concatenated const, so supabase-js cannot infer
     // a row type from it the way it does from an inline literal.
@@ -1457,7 +1460,7 @@ export class StaffService {
       .select('id,event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException('Tournament not found');
     if ((data as { event_id: string }).event_id !== staff.event_id) {
       throw new ForbiddenException('Tournament belongs to another event');
@@ -1470,7 +1473,7 @@ export class StaffService {
       .select('id,name,event_id,events(id,slug,name,status)')
       .eq('id', liceId)
       .maybeSingle();
-    if (liceError) throw new BadRequestException(liceError.message);
+    if (liceError) throw databaseFailed('the read of lices', liceError);
     if (!lice) throw new NotFoundException('Lice not found');
     const row = lice as { id: string; name: string; event_id: string; events: unknown };
 
@@ -1483,7 +1486,7 @@ export class StaffService {
       // truncations on the old endpoint are exactly why a played bout was
       // unreachable from this screen.
       .order('scheduled_at', { ascending: true, nullsFirst: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
 
     // One query for the event's assignments; precedence is then resolved in
     // memory per match, so this stays a fixed 3 round trips however many bouts
@@ -1529,7 +1532,7 @@ export class StaffService {
       )
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     if (!data) throw new NotFoundException('Match not found');
 
     // Sibling matches in the same pool drive Fight X / Y. Skipped
@@ -1543,7 +1546,7 @@ export class StaffService {
         .select('id, match_number_label')
         .eq('pool_id', poolId)
         .order('match_number_label', { ascending: true });
-      if (siblingsErr) throw new BadRequestException(siblingsErr.message);
+      if (siblingsErr) throw databaseFailed('the read of matches', siblingsErr);
       const ordered = (siblings ?? []) as Array<{ id: string; match_number_label: string | null }>;
       totalFightsInPool = ordered.length;
       const idx = ordered.findIndex((m) => m.id === matchId);
@@ -1607,7 +1610,7 @@ export class StaffService {
       .order('status', { ascending: true })
       .order('scheduled_at', { ascending: true, nullsFirst: false })
       .limit(8);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     const next = (data ?? []).find((row) => (row as { id?: string }).id !== currentMatchId);
     if (!next) return null;
     const row = next as unknown as Record<string, unknown>;
@@ -1740,7 +1743,7 @@ export class StaffService {
       .select('id,organization_id,slug,name,status,event_kind,start_date,end_date,timezone')
       .eq('slug', slug)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException('Event not found');
     return data as EventRow;
   }
@@ -1785,7 +1788,7 @@ export class StaffService {
       .from('event_staff_lice_assignments')
       .select('staff_account_id,lice_id')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_lice_assignments', error);
     return data ?? [];
   }
 
