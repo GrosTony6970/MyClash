@@ -382,8 +382,11 @@ describe("PublicScheduleService.getSchedule — a fighter's own Match lengths", 
     ]);
     expect(projection(chains.get('matches')?.[0])).toBe(
       'id, match_number_label, status, scheduled_at, phase_id, pool_id, lice_id, planned_duration_override_minutes, ' +
-        'red_score, blue_score, winner_registration_id, end_reason, ' +
-        'red_registration_id, blue_registration_id, pools ( name, sort_order ), lices ( name ), ' +
+        'red_score, blue_score, winner_registration_id, winner_team_id, end_reason, ' +
+        'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
+        'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
+        'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
+        'pools ( name, sort_order ), lices ( name ), ' +
         'bracket_slots ( round ), swiss_rounds ( round_number ), ' +
         'phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
     );

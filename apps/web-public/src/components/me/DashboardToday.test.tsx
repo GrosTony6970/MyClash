@@ -38,6 +38,7 @@ const BOUT = {
   poolName: 'Pool 1',
   liceName: 'Piste 1',
   opponentName: 'Jeanne',
+  teamName: null,
   isRed: true,
   role: null,
 };
@@ -89,6 +90,14 @@ describe('DashboardToday "Next up"', () => {
   it('shows no such line when every Event was read', () => {
     const text = render({ items: [BOUT], partial: false, failed: false, retry });
     expect(text).not.toContain('publicApp.me.hub.nextUpPartial');
+  });
+
+  // Slice 1c-2b: Anna fights for Lyon Blades, so the bout names her team beside its Tournament.
+  it('names her team on a bout she fights as a member of one', () => {
+    const team = { ...BOUT, opponentName: 'Paris Sabres', teamName: 'Lyon Blades' };
+    const text = render({ items: [team], partial: false, failed: false, retry });
+    expect(text).toContain('Event A · Longsword · Lyon Blades');
+    expect(text).toContain('Paris Sabres');
   });
 
   it('says a failed read with Try again, never an empty "Next up"', () => {

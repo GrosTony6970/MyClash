@@ -37,8 +37,10 @@ import {
 } from './person-workshops';
 import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from './match-kind.util';
 import { sideColorsFromScoringConfig, type SideColors } from '../events/side-colors';
-import { deriveMatchOutcome } from '../fighters/recent-matches';
+import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
+import { liveSeatsOf } from '../teams/team-roster-read';
+import { ownBoutSide, ownBoutsFilter } from './own-bout-side';
 import { resolveDutyWindows, resolvePhaseSpans, resolvePoolSpans } from '../schedule/duty-windows';
 import { eliminationEnd } from './elimination-end';
 import { resolveMatchLengths, type MatchLengthInput } from '../schedule/match-lengths';
@@ -60,14 +62,18 @@ export interface ScheduleMatch {
    *  only (`next-bout-end.ts`). Null when there is a length, and when nothing
    *  follows the bout that day. */
   fallbackEndsAt: string | null;
+  /** The other side: a Person's name, or a team's. */
   opponentName: string | null;
   opponentClub: string | null;
+  /** Her team, when she fights this bout as a member of one (a Slot holder or a Reserve, ruling
+   *  1106): then her side, scores and result are the team's. Null for her own bout. */
+  teamName: string | null;
   redScore: number;
   blueScore: number;
-  /** Result from THIS person's perspective, or null while unfinished. Derived
-   *  server-side from `winner_registration_id` because the client knows only
-   *  which side it is on, and the recorded winner is authoritative over the
-   *  scores — see `deriveMatchOutcome`. */
+  /** Result from THIS person's side, or null while unfinished. Derived
+   *  server-side from the stored winner, by side key, because the client knows
+   *  only which side it is on, and the recorded winner is authoritative over
+   *  the scores — see `deriveMatchOutcome`. */
   outcome: 'win' | 'loss' | 'draw' | null;
   isRed: boolean;
   /**
@@ -371,26 +377,35 @@ export class PublicScheduleService {
    * would show free.
    */
   private async fetchMatches(eventId: string, personId: string): Promise<ScheduleMatch[]> {
-    // Find registrations for this person in this event's tournaments
-    const { data: regs, error: regsError } = await this.supabase.service
-      .from('registrations')
-      .select('id, tournament_id')
-      .eq('person_id', personId);
+    // Her entries: her Registrations, and her live seats in teams (call 10). `persons` is
+    // event-scoped, so both are this Event's.
+    const db = this.supabase.service;
+    const [{ data: regs, error: regsError }, seats] = await Promise.all([
+      db.from('registrations').select('id, tournament_id').eq('person_id', personId),
+      liveSeatsOf(db, [personId]).catch((err: unknown) => {
+        const why = err instanceof Error ? err.message : String(err);
+        throw new Error(`The team seats of person ${personId} could not be read: ${why}`);
+      }),
+    ]);
     if (regsError) {
       throw new Error(`The entries of person ${personId} could not be read: ${regsError.message}`);
     }
 
-    if (!regs || regs.length === 0) return [];
+    const regIds = ((regs ?? []) as Array<{ id: string }>).map((r) => r.id);
+    const teamIds = seats.map((s) => s.teamId);
+    const filter = ownBoutsFilter(regIds, teamIds);
+    if (filter === null) return [];
+    const own = new Set([...regIds, ...teamIds]);
 
-    const regIds = (regs as Array<{ id: string }>).map((r) => r.id);
-
-    const { data: matches, error: matchesError } = await this.supabase.service
+    // One read for both kinds of side, so the database keeps the order.
+    const { data: matches, error: matchesError } = await db
       .from('matches')
       .select(
         `
         id, match_number_label, status, scheduled_at, phase_id, pool_id, lice_id, planned_duration_override_minutes,
-        red_score, blue_score, winner_registration_id, end_reason,
-        red_registration_id, blue_registration_id,
+        red_score, blue_score, winner_registration_id, winner_team_id, end_reason,
+        red_registration_id, blue_registration_id, red_team_id, blue_team_id,
+        ${TEAM_SIDE_EMBEDS},
         pools ( name, sort_order ),
         lices ( name ),
         bracket_slots ( round ),
@@ -398,18 +413,14 @@ export class PublicScheduleService {
         phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )
       `,
       )
-      .or(
-        `red_registration_id.in.(${regIds.join(',')}),blue_registration_id.in.(${regIds.join(',')})`,
-      )
+      .or(filter)
       .order('scheduled_at', { ascending: true });
     if (matchesError) {
       throw new Error(`The bouts of person ${personId} could not be read: ${matchesError.message}`);
     }
 
     const mapped = ((matches ?? []) as Array<Record<string, unknown>>).flatMap((m) => {
-      const redReg = (m['red_registration_id'] as string | null) ?? null;
-      const blueReg = (m['blue_registration_id'] as string | null) ?? null;
-      const isRed = redReg !== null && regIds.includes(redReg);
+      const side = ownBoutSide(m, own);
       const pool = m['pools'] as { name: string } | null;
       const lice = m['lices'] as { name: string } | null;
       const phase = m['phases'] as FighterBoutPhase;
@@ -430,28 +441,19 @@ export class PublicScheduleService {
             plannedDurationOverrideMinutes:
               (m['planned_duration_override_minutes'] as number | null) ?? null,
           },
-          opponentRegId: isRed ? blueReg : redReg,
+          opponentRegId: side.opponentRegistrationId,
+          opponentTeamName: side.opponentTeamName,
+          teamName: side.teamName,
           redScore: (m['red_score'] as number) ?? 0,
           blueScore: (m['blue_score'] as number) ?? 0,
           // Decided HERE, not by the page. The client only knows which side it
-          // is on; the server knows the registration ids, and the recorded
-          // winner is authoritative over the scores — a forfeit or a
-          // referee_decision override can award the bout to the fighter behind
-          // on points. The page compared the two numbers, so it showed a loss
-          // for every such win and, having no third branch, for every draw too.
-          outcome:
-            (m['status'] as string) === 'completed'
-              ? deriveMatchOutcome(
-                  {
-                    winnerSideId: (m['winner_registration_id'] as string | null) ?? null,
-                    redSideId: redReg,
-                    blueSideId: blueReg,
-                    endReason: (m['end_reason'] as string | null) ?? null,
-                  },
-                  isRed ? 'red' : 'blue',
-                )
-              : null,
-          isRed,
+          // is on; the server knows the side keys, and the recorded winner is
+          // authoritative over the scores — a forfeit or a referee_decision
+          // override can award the bout to the side behind on points. The page
+          // compared the two numbers, so it showed a loss for every such win
+          // and, having no third branch, for every draw too.
+          outcome: side.outcome,
+          isRed: side.isRed,
           poolId: (m['pool_id'] as string | null) ?? null,
           poolName: pool?.name ?? null,
           tournamentName: phase?.tournaments?.name ?? null,
@@ -485,10 +487,12 @@ export class PublicScheduleService {
       mapped.map((x) => x.endInput),
     );
 
-    return mapped.map(({ opponentRegId, endInput, ...rest }) => ({
+    return mapped.map(({ opponentRegId, opponentTeamName, endInput, ...rest }) => ({
       ...rest,
       ...endOf(endInput.id),
-      opponentName: opponentRegId ? (opponentNames.get(opponentRegId) ?? null) : null,
+      // A team side is named by its team; a Registration by its Person, read above.
+      opponentName:
+        opponentTeamName ?? (opponentRegId ? (opponentNames.get(opponentRegId) ?? null) : null),
       opponentClub: null,
     }));
   }

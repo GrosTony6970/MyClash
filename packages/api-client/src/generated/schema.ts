@@ -12848,6 +12848,7 @@ export interface components {
       poolName: string | null;
       liceName: string | null;
       opponentName: string | null;
+      teamName: string | null;
       isRed: boolean | null;
       role: string | null;
     };

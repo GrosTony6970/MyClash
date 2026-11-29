@@ -2,13 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TeamWire } from '@myclash/types/team-view';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowById } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
 import { personName } from '../referees/referee-match-assignments';
 
 /**
  * The one reader of the teams' rosters (slice 1c-2a, call 8). Every reader of a team's members
  * goes through it: the Teams list, the referee board, the drafts' notice, the schedule board, the
- * team's rating (`teamRatings`).
+ * team's rating (`teamRatings`), and a member's own schedule (`liveSeatsOf`, below).
  *
  * It reads `teams`, one row per team, so a team with no member is there too, with its live
  * members embedded. A live member is a `team_slots` row with no `retired_at`. The filter runs here,
@@ -99,6 +100,64 @@ export async function teamRostersOf(db: SupabaseClient, scope: RosterScope): Pro
     rosters.push(...rows.map(rosterOf));
   }
   return rosters;
+}
+
+const LIVE_SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name)';
+
+/** One live seat of a Person: a Slot, or a Reserve's place. */
+export interface LiveSeat {
+  personId: string;
+  teamId: string;
+  tournamentId: string;
+  /** The Slot number; null for a Reserve. */
+  position: number | null;
+  /** Null only when the team's row was not read with the seat. */
+  teamName: string | null;
+}
+
+interface SeatRow extends Record<string, unknown> {
+  id: string;
+  person_id: string;
+  team_id: string;
+  tournament_id: string;
+  position: number | null;
+  /** A to-one embed: an object, or an array in the client's types. */
+  teams: { name: string } | { name: string }[] | null;
+}
+
+/**
+ * The live seats of these Persons (slice 1c-2b, call 8): Slot holders and Reserves alike, since a
+ * Reserve fights the whole team Match (ruling 1106). Live rows only, the roster now (ruling 1135):
+ * a member who left loses her team's Matches until slice 2 records who fought. Read from the
+ * members' side, so a Person's seats need no Tournament; paged by id and split like
+ * `teamRostersOf`. A refused page throws `PageReadFailed`.
+ */
+export async function liveSeatsOf(
+  db: SupabaseClient,
+  personIds: readonly string[],
+): Promise<LiveSeat[]> {
+  const rows = await readEveryRowInChunks<string, SeatRow>(
+    [...new Set(personIds)],
+    (piece, after) => {
+      const query = db
+        .from('team_slots')
+        .select(LIVE_SEAT_SELECT)
+        .in('person_id', piece)
+        .is('retired_at', null)
+        .order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    },
+  );
+  return rows.map((row) => {
+    const team = Array.isArray(row.teams) ? (row.teams[0] ?? null) : row.teams;
+    return {
+      personId: row.person_id,
+      teamId: row.team_id,
+      tournamentId: row.tournament_id,
+      position: row.position,
+      teamName: team?.name ?? null,
+    };
+  });
 }
 
 function rosterOf(row: TeamRow): TeamRoster {

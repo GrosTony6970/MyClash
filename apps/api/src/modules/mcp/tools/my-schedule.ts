@@ -10,6 +10,9 @@ export interface MyScheduleAnswer {
     tournamentName: string | null;
     roundCode: string;
     opponentName: string | null;
+    /** Her team, for a bout she fights as a member of one; null for her own bout. Then `result`
+     *  and `score.mine` are the team's, not hers (ruling 1110). */
+    team: string | null;
     liceName: string | null;
     start: string | null;
     status: string;
@@ -82,6 +85,7 @@ function toAnswer(event: McpEvent, schedule: PersonSchedule): MyScheduleAnswer {
       tournamentName: m.tournamentName,
       roundCode: m.roundCode,
       opponentName: m.opponentName,
+      team: m.teamName,
       liceName: m.liceName,
       start: m.scheduledAt,
       status: m.status,

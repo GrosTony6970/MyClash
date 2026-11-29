@@ -17,7 +17,9 @@ const item = {
   tournamentName: 'Longsword',
   poolName: 'Pool 4',
   liceName: 'Lice A',
-  opponentName: 'Jeanne Martin',
+  // A Match of her team, Lyon Blades (slice 1c-2b): the model says "your team".
+  opponentName: 'Paris Sabres',
+  teamName: 'Lyon Blades',
   isRed: true,
   role: null,
 } satisfies UpcomingItem;
@@ -40,7 +42,8 @@ describe('my_upcoming', () => {
           tournamentName: 'Longsword',
           poolName: 'Pool 4',
           liceName: 'Lice A',
-          opponentName: 'Jeanne Martin',
+          opponentName: 'Paris Sabres',
+          team: 'Lyon Blades',
           isRed: true,
           role: null,
         },

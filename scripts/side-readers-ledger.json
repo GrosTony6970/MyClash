@@ -232,14 +232,19 @@
       "why": "decision 12: a team card stops at its Match, so the Tournament-level penalty review gets no team form"
     },
     "apps/api/src/modules/people-context/people-context.service.ts": {
-      "verdict": "not-yet",
+      "verdict": "individual-only",
       "hits": 15,
-      "why": "1c: (1c-2b) people paths read bout sides by Registration (`:326`-`:354`); the final placement ranks the bracket read by side key (T7)"
+      "why": "Follow cards and alerts stay individual (ruling 1114): the card reads the person's own Registrations and duties, never her team's Matches."
+    },
+    "apps/api/src/modules/persons/own-bout-side.ts": {
+      "verdict": "side-key",
+      "hits": 7,
+      "why": "a person's own bouts: the `.or` filter names her Registrations and her teams, a clause only for a non-empty list (`ownBoutsFilter`); her side, the winner and the outcome by `sideKey` over both kinds (`ownBoutSide`); the opponent's Registration is the id the schedule names by a second read, a team side is named by `sideLabel`"
     },
     "apps/api/src/modules/persons/public-schedule.service.ts": {
-      "verdict": "not-yet",
-      "hits": 9,
-      "why": "1c: (1c-2b) a person's schedule reads bout sides by Registration (`:335`-`:389`); personal schedule of named members is 1c"
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "a person's schedule selects both kinds of side and the team winner (`fetchMatches`), finds her bouts by her Registrations and her live seats (`liveSeatsOf`, `ownBoutsFilter`) in one read, and judges her side, opponent and outcome by side key in `own-bout-side.ts`"
     },
     "apps/api/src/modules/phases/bracket-advance.service.ts": {
       "verdict": "side-key",
@@ -994,10 +999,6 @@
     "apps/api/src/modules/matches/named-side.ts": {
       "count": 2,
       "why": "`sides.red` / `sides.blue` come from `sidesOf` (bout-sides.ts), which builds each with `sideKey` (`:49`-`:50`)"
-    },
-    "apps/api/src/modules/persons/public-schedule.service.ts": {
-      "count": 3,
-      "why": "1c: a person's schedule judges their own bout by Registration (`:387`-`:389`); personal schedule of named members is 1c"
     },
     "apps/api/src/modules/staff/staff.service.ts": {
       "count": 2,

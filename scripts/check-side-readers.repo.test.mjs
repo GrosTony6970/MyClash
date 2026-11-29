@@ -16,8 +16,6 @@ const NOT_YET = [
   'apps/api/src/modules/checkin/checkin.service.ts',
   'apps/api/src/modules/checkin/gear.service.ts',
   'apps/api/src/modules/me/me-events.service.ts',
-  'apps/api/src/modules/people-context/people-context.service.ts',
-  'apps/api/src/modules/persons/public-schedule.service.ts',
   'apps/api/src/modules/tournament-query/tournament-query.tools.service.ts',
 ];
 

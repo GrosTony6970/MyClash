@@ -160,6 +160,8 @@ export interface UpcomingItem {
   poolName: string | null;
   liceName: string | null;
   opponentName: string | null;
+  /** Her team, for a bout she fights as a member of one (`ScheduleMatch.teamName`); else null. */
+  teamName: string | null;
   isRed: boolean | null;
   role: string | null;
 }
@@ -620,6 +622,7 @@ export class MeEventsService {
         poolName: m.poolName,
         liceName: m.liceName,
         opponentName: m.opponentName,
+        teamName: m.teamName,
         isRed: m.isRed,
         role: null,
       });
@@ -639,6 +642,7 @@ export class MeEventsService {
         poolName: s.poolName,
         liceName: null,
         opponentName: null,
+        teamName: null,
         isRed: null,
         role: s.role,
       });

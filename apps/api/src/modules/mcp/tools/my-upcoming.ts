@@ -15,6 +15,8 @@ export interface MyUpcomingAnswer {
     poolName: string | null;
     liceName: string | null;
     opponentName: string | null;
+    /** Her team, for a bout she fights as a member of one; null otherwise. */
+    team: string | null;
     isRed: boolean | null;
     role: string | null;
   }[];
@@ -52,6 +54,7 @@ export async function myUpcoming(
       poolName: item.poolName,
       liceName: item.liceName,
       opponentName: item.opponentName,
+      team: item.teamName,
       isRed: item.isRed,
       // The raw role: an UpcomingItem carries no skill name, so a custom one shows as its id.
       role: item.role,

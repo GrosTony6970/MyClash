@@ -110,7 +110,9 @@ export function DashboardToday() {
                     ? `${t('publicApp.me.schedule.vs')} ${i.opponentName ?? t('publicApp.me.schedule.tbd')}`
                     : `${t('publicApp.me.schedule.referee')} · ${i.roundCode}`
                 }
-                meta={[i.eventName, i.tournamentName].filter(Boolean).join(' · ') || null}
+                meta={
+                  [i.eventName, i.tournamentName, i.teamName].filter(Boolean).join(' · ') || null
+                }
                 side={i.isRed === false ? 'blue' : 'red'}
                 href={`/me/events/${i.eventSlug}/schedule`}
                 refLabel={t('publicApp.me.events.roleReferee')}

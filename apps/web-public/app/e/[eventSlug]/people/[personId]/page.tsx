@@ -46,9 +46,9 @@ interface PersonProfile {
   hasAccount: boolean;
 }
 
-/** A bout that is live or to come: its label, and where to go to watch it. */
+/** A bout that is live or to come: its label, where to go to watch it, and the person's team. */
 const boutAndPiste = (m: ScheduleMatch): string =>
-  m.liceName ? `${m.roundCode} · ${m.liceName}` : m.roundCode;
+  [m.roundCode, m.liceName, m.teamName].filter(Boolean).join(' · ');
 
 export default function PersonProfilePage() {
   const { t, locale } = useI18n();
@@ -393,7 +393,9 @@ export default function PersonProfilePage() {
                       <p className="text-sm font-medium text-foreground">
                         {t('publicApp.following.vsOpponent', { name: m.opponentName ?? '?' })}
                       </p>
-                      <p className="text-xs text-muted">{m.roundCode}</p>
+                      <p className="text-xs text-muted">
+                        {[m.roundCode, m.teamName].filter(Boolean).join(' · ')}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span

@@ -68,6 +68,13 @@ describe('PublicScheduleService.getSchedule — a failed read fails the schedule
     await expect(serviceWith(table).getSchedule('e-1', 'p-1', null)).rejects.toThrow(message);
   });
 
+  // Read as "no seat", a member's team Matches would vanish and her day would show free.
+  it('a failed read of her team seats throws, never answers an empty schedule', async () => {
+    const read = serviceWith('team_slots').getSchedule('e-1', 'p-1', null);
+    // Named like its two siblings, so the log says whose schedule failed.
+    await expect(read).rejects.toThrow(/^The team seats of person p-1 could not be read: .*boom/);
+  });
+
   it('answers when every read answers', async () => {
     const schedule = await serviceWith('none').getSchedule('e-1', 'p-1', null);
     expect(schedule.matches).toEqual([]);

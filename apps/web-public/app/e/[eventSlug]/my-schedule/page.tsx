@@ -459,6 +459,7 @@ export default function MySchedulePage() {
                             {t('publicApp.mySchedule.vs')}{' '}
                             {item.data.opponentName ?? t('publicApp.mySchedule.tbd')}
                             {item.data.tournamentName && ` · ${item.data.tournamentName}`}
+                            {item.data.teamName && ` · ${item.data.teamName}`}
                           </p>
                           {item.data.status === 'completed' && (
                             <p className="mt-0.5 flex items-center text-xs">

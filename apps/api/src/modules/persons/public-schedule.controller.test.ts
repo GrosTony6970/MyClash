@@ -92,6 +92,8 @@ const TABLES = {
   matches: {
     rows: [bout('anna-bout', 'r-anna', 'draft-open'), bout('carl-bout', 'r-carl', 'open-open')],
   },
+  // Nobody here is in a team: a member's schedule is public-schedule.teams.test.ts's case.
+  team_slots: { rows: [] },
   referee_assignments: { rows: [] },
   workshop_enrollments: { rows: [] },
   guest_sessions: {

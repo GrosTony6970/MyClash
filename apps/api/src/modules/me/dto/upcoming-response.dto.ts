@@ -19,6 +19,8 @@ export class UpcomingItemDto implements UpcomingItem {
   @ApiProperty({ type: String, nullable: true }) poolName!: string | null;
   @ApiProperty({ type: String, nullable: true }) liceName!: string | null;
   @ApiProperty({ type: String, nullable: true }) opponentName!: string | null;
+  /** Her team, for a bout she fights as a member of one; null otherwise. */
+  @ApiProperty({ type: String, nullable: true }) teamName!: string | null;
   @ApiProperty({ type: Boolean, nullable: true }) isRed!: boolean | null;
   @ApiProperty({ type: String, nullable: true }) role!: string | null;
 }

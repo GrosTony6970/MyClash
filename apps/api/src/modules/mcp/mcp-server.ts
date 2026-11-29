@@ -168,7 +168,8 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
     'my_upcoming',
     {
       description:
-        "The signed-in person's next bouts and referee duties, soonest first. " +
+        "The signed-in person's next bouts and referee duties, soonest first. A bout with a " +
+        '`team` is a Match of the person\'s team: say "your team". ' +
         '`limit` is 1 to 50 (default 20). `partial: true` means an Event could not be read and ' +
         'its items are missing; `note` says so, to pass on.',
       inputSchema: { limit: upcomingLimit },
@@ -182,7 +183,8 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
       description:
         "The signed-in person's own bouts, referee duties and Workshops at one Event, named by " +
         'its slug (`event`, from my_events). Each Workshop says whether they teach or attend it ' +
-        '(`role`). Times are UTC ISO; `event.timezone` is the ' +
+        '(`role`). A bout with a `team` is a Match of the person\'s team: say "your team"; ' +
+        "its `result` and `score.mine` are the team's, not the person's own. Times are UTC ISO; `event.timezone` is the " +
         "Event's own zone. Refuses an Event the person is not on the roster of.",
       inputSchema: { event: z.string().min(1).max(200) },
       annotations: { readOnlyHint: true, openWorldHint: false },
