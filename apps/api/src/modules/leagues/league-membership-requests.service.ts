@@ -10,6 +10,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { hasPlatformTier } from '../../common/auth/platform-role';
 import { OrganizationsService } from '../organizations/organizations.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Bundle 3 — org-side "request to join a league" workflow.
@@ -76,7 +77,7 @@ export class LeagueMembershipRequestsService {
       .select('id, slug, is_platform')
       .eq('id', organizationId)
       .maybeSingle();
-    if (orgError) throw new BadRequestException(orgError.message);
+    if (orgError) throw databaseFailed('the read of organizations', orgError);
     if (!org) throw new NotFoundException('Organization not found.');
     const platformOrg =
       (org as { is_platform?: boolean; slug?: string }).is_platform === true ||
@@ -93,7 +94,7 @@ export class LeagueMembershipRequestsService {
       .select('id, name')
       .eq('id', dto.leagueId)
       .maybeSingle();
-    if (leagueError) throw new BadRequestException(leagueError.message);
+    if (leagueError) throw databaseFailed('the read of leagues', leagueError);
     if (!league) throw new NotFoundException(`League ${dto.leagueId} not found`);
 
     // Already a member?
@@ -136,7 +137,7 @@ export class LeagueMembershipRequestsService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
     return data as LeagueMembershipRequestRow;
   }
 
@@ -175,7 +176,7 @@ export class LeagueMembershipRequestsService {
           },
           { onConflict: 'league_id,organization_id' },
         );
-      if (roleErr) throw new BadRequestException(roleErr.message);
+      if (roleErr) throw databaseFailed('the write of league_organization_roles', roleErr);
     }
 
     const { data, error } = await this.supabase.service
@@ -190,7 +191,7 @@ export class LeagueMembershipRequestsService {
       .eq('id', requestId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
     return data as LeagueMembershipRequestRow;
   }
 
@@ -211,7 +212,7 @@ export class LeagueMembershipRequestsService {
       .eq('id', requestId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
 
     await this.writeAuditLog(userId, 'league.membership_request.withdrawn', requestId, {
       leagueId: existing.league_id,
@@ -231,7 +232,7 @@ export class LeagueMembershipRequestsService {
       .order('requested_at', { ascending: false });
     if (status) q = q.eq('status', status) as typeof q;
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     return data ?? [];
   }
 
@@ -242,7 +243,7 @@ export class LeagueMembershipRequestsService {
       .select('*, leagues:league_id(id, name, slug)')
       .eq('organization_id', organizationId)
       .order('requested_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     return data ?? [];
   }
 
@@ -252,7 +253,7 @@ export class LeagueMembershipRequestsService {
       .select('*, leagues:league_id(id, name, slug), organizations:organization_id(id, name, slug)')
       .eq('status', 'requested')
       .order('requested_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     return data ?? [];
   }
 
@@ -264,7 +265,7 @@ export class LeagueMembershipRequestsService {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     if (!data) throw new NotFoundException(`Membership request ${id} not found`);
     return data as LeagueMembershipRequestRow;
   }

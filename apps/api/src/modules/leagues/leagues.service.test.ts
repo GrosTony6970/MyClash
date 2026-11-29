@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { UpdateLeagueDto } from './dto/leagues.dto';
 import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY } from './leagues.service';
 
@@ -662,6 +663,7 @@ describe('LeaguesService.rerankAfterDelete (rulings 231, 232)', () => {
   }
 
   it('ranks each League again, leaves a finalized one frozen, and goes on after a failure', async () => {
+    quietDatabaseLog();
     const { service, ranked, warn } = build();
 
     await service.rerankAfterDelete(['league-broken', 'league-frozen', 'league-a'], 'event e-1');
@@ -671,7 +673,10 @@ describe('LeaguesService.rerankAfterDelete (rulings 231, 232)', () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('League league-broken was not ranked again after the delete of'),
     );
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('event e-1: blip'));
+    // Our words for the failure, never the database's ('blip').
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('event e-1: the call of replace_league_rankings: no code'),
+    );
   });
 });
 

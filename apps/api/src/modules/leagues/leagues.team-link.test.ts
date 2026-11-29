@@ -6,8 +6,10 @@
  * the team Tournament with the 409 `team_tournament_league` before it writes; the database refuses
  * it too (0288), and a write that loses that race answers the same 409, not a raw 400.
  */
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import {
   mockSupabase,
   selectsFor,
@@ -70,6 +72,15 @@ async function refusalOf(promise: Promise<unknown>) {
 function expectTeamLeagueRefusal(error: ConflictException) {
   expect(error).toBeInstanceOf(ConflictException);
   expect(error.getResponse()).toMatchObject({ reason: 'team_tournament_league' });
+}
+
+/** Any other refusal the database names: our 400 `database_refused`, never the database's text. */
+function expectDatabaseRefusal(error: unknown) {
+  expect(error).toBeInstanceOf(BadRequestException);
+  expect((error as BadRequestException).getResponse()).toEqual({
+    code: 'database_refused',
+    message: 'The database refused this request.',
+  });
 }
 
 describe('the organiser asks the League to take a Tournament', () => {
@@ -183,6 +194,53 @@ describe('the League manager approves a link again', () => {
 
     expectTeamLeagueRefusal(
       await refusalOf(service.reviewTournamentLink('link-1', { status: 'approved' }, 'u-league')),
+    );
+  });
+});
+
+/**
+ * A link write the database fails for another reason: the 409 above is the only one named. A
+ * refusal it names (a missing group, 23503) is our 400 `database_refused`; a fault with no code
+ * (the connection dropped) is our own words, a 500. Neither carries the database's text.
+ */
+describe('a link write the database fails for another reason', () => {
+  const FK_REFUSAL = { data: null, error: { code: '23503', message: 'league_groups fkey' } };
+  const FAULT = { data: null, error: { message: 'connection reset' } };
+
+  beforeEach(quietDatabaseLog);
+
+  const doors = [
+    [
+      'the organiser asks',
+      (failed: ChainResult) => harness(failed),
+      (s: LeaguesService) => s.requestTournamentLink('league-fr', 't-long', 'u-lyon'),
+    ],
+    [
+      'the manager links',
+      (failed: ChainResult) => harness(failed),
+      (s: LeaguesService) => s.addTournamentLink('league-fr', 't-long', 'u-league', null),
+    ],
+    [
+      'the manager approves a link',
+      (failed: ChainResult) =>
+        harness([{ data: linkOf('t-long', 'requested'), error: null }, failed]),
+      (s: LeaguesService) => s.reviewTournamentLink('link-1', { status: 'approved' }, 'u-league'),
+    ],
+  ] as const;
+
+  it.each(doors)('%s: a refusal is the 400 database_refused', async (_story, build, door) => {
+    const { service } = build(FK_REFUSAL);
+
+    expectDatabaseRefusal(await refusalOf(door(service)));
+  });
+
+  it.each(doors)('%s: a fault is our own words', async (_story, build, door) => {
+    const { service } = build(FAULT);
+
+    const error = await refusalOf(door(service));
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as unknown as Error).message).toBe(
+      'the write of league_tournament_links: no code',
     );
   });
 });
@@ -313,15 +371,17 @@ describe('a Tournament of the Event turns team while the Event is linked', () =>
   );
 
   it('any other refusal still stops the loop', async () => {
+    quietDatabaseLog();
     const failed = { data: null, error: { code: '23503', message: 'foreign key' } };
     const { db, service } = raceHarness(
       [OK, failed, OK],
       [kind('individual'), kind('individual'), kind('individual')],
     );
 
-    await expect(
+    const error = await refusalOf(
       service.addEventTournamentLinks('league-fr', 'e-spring', 'u-league'),
-    ).rejects.toThrow('foreign key');
+    );
+    expectDatabaseRefusal(error);
     expect(writesTo(db, 'league_tournament_links')).toHaveLength(2);
   });
 });

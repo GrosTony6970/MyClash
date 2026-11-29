@@ -46,8 +46,13 @@ import type {
   CreateLeagueDto,
   UpdateLeagueDto,
 } from './dto/leagues.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
+
+/** The tables `listRows` reads; a closed list, so its log line may name one. */
+type ListedTable =
+  'league_user_roles' | 'organization_members' | 'league_groups' | 'league_organization_roles';
 
 const LEAGUE_LOGO_BUCKET = 'event-assets';
 const LEAGUE_LOGO_MAX_BYTES = 10 * 1024 * 1024;
@@ -164,7 +169,7 @@ export class LeaguesService {
       .order('season_year', { ascending: false });
     if (seasonYear) q = q.eq('season_year', seasonYear) as typeof q;
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     return this.enrichPublicLeaguesWithGroups((data ?? []) as Row[]);
   }
 
@@ -268,7 +273,7 @@ export class LeaguesService {
       .select('*')
       .in('status', ['draft', 'published'])
       .order('season_year', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     const rows = (data ?? []) as Row[];
     const clubLeagues = await this.leaguesOfClubsAdminedBy(userId);
     const shown = await Promise.all(
@@ -290,7 +295,7 @@ export class LeaguesService {
       .eq('status', 'published')
       .eq('public_visibility', true)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     if (!data) throw new NotFoundException(`League ${slug} not found`);
     return data;
   }
@@ -301,7 +306,7 @@ export class LeaguesService {
         .from('leagues')
         .select('*')
         .order('season_year', { ascending: false });
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of leagues', error);
       const enriched = await this.enrichLeaguesWithCounts((data ?? []) as Row[]);
       return enriched.map((league) => ({
         ...league,
@@ -366,7 +371,7 @@ export class LeaguesService {
       .select('*')
       .in('id', [...leagueIds])
       .order('season_year', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     const enriched = await this.enrichLeaguesWithCounts((data ?? []) as Row[]);
     return enriched.map((league) => {
       const id = String((league as Row)['id']);
@@ -393,7 +398,7 @@ export class LeaguesService {
       .select('*')
       .eq('id', leagueId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     if (!data) throw new NotFoundException(`League ${leagueId} not found`);
     const [enriched] = await this.enrichLeaguesWithCounts([data as Row]);
     return enriched;
@@ -412,7 +417,7 @@ export class LeaguesService {
       .select('league_id, role')
       .eq('organization_id', organizationId)
       .in('role', ['admin', 'owner']);
-    if (roleErr) throw new BadRequestException(roleErr.message);
+    if (roleErr) throw databaseFailed('the read of league_organization_roles', roleErr);
     const roleByLeague = new Map<string, string>();
     for (const row of (roleRows ?? []) as Row[]) {
       roleByLeague.set(String(row['league_id']), String(row['role']));
@@ -423,7 +428,7 @@ export class LeaguesService {
       .select('*')
       .in('id', [...roleByLeague.keys()])
       .order('season_year', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     const enriched = await this.enrichLeaguesWithCounts((data ?? []) as Row[]);
     return enriched.map((league) => ({
       ...league,
@@ -445,7 +450,7 @@ export class LeaguesService {
       .from('league_organization_roles')
       .select('league_id, role, created_at')
       .eq('organization_id', organizationId);
-    if (roleErr) throw new BadRequestException(roleErr.message);
+    if (roleErr) throw databaseFailed('the read of league_organization_roles', roleErr);
     const roleByLeague = new Map<string, string>();
     const joinedAtByLeague = new Map<string, string>();
     for (const row of (roleRows ?? []) as Row[]) {
@@ -459,7 +464,7 @@ export class LeaguesService {
       .select('*')
       .in('id', [...roleByLeague.keys()])
       .order('season_year', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     const enriched = await this.enrichLeaguesWithCounts((data ?? []) as Row[]);
     return enriched.map((league) => ({
       ...league,
@@ -567,7 +572,7 @@ export class LeaguesService {
       .single();
     if (error) {
       if (error.message.includes('duplicate')) throw new ConflictException('League slug exists');
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of leagues', error);
     }
     const leagueId = String((data as Row)['id']);
     await this.supabase.service.from('league_user_roles').upsert({
@@ -610,14 +615,14 @@ export class LeaguesService {
       .eq('id', leagueId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of leagues', error);
     return data;
   }
 
   async delete(leagueId: string, userId: string): Promise<void> {
     await this.assertCanManageLeague(leagueId, userId);
     const { error } = await this.supabase.service.from('leagues').delete().eq('id', leagueId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of leagues', error);
   }
 
   async addOrganizationRole(leagueId: string, dto: AddLeagueOrganizationRoleDto, userId: string) {
@@ -631,7 +636,7 @@ export class LeaguesService {
       .select('id, slug, is_platform')
       .eq('id', dto.organizationId)
       .maybeSingle();
-    if (orgError) throw new BadRequestException(orgError.message);
+    if (orgError) throw databaseFailed('the read of organizations', orgError);
     if (!org) throw new BadRequestException('Organization not found.');
     const platformOrg =
       (org as { is_platform?: boolean; slug?: string }).is_platform === true ||
@@ -651,7 +656,7 @@ export class LeaguesService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_organization_roles', error);
     return data;
   }
 
@@ -662,7 +667,7 @@ export class LeaguesService {
       .upsert({ league_id: leagueId, user_id: dto.userId, role: dto.role })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_user_roles', error);
     return data;
   }
 
@@ -708,7 +713,7 @@ export class LeaguesService {
       .from('leagues')
       .update({ logo_url: data.publicUrl, updated_at: new Date().toISOString() })
       .eq('id', leagueId);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of leagues', updateError);
     return { url: data.publicUrl };
   }
 
@@ -719,7 +724,7 @@ export class LeaguesService {
       .select('id, logo_url')
       .eq('id', leagueId)
       .maybeSingle();
-    if (lookupError) throw new BadRequestException(lookupError.message);
+    if (lookupError) throw databaseFailed('the read of leagues', lookupError);
     if (!league) throw new NotFoundException(`League ${leagueId} not found`);
 
     const current = (league as { id: string; logo_url: string | null }).logo_url;
@@ -746,7 +751,7 @@ export class LeaguesService {
       .from('leagues')
       .update({ logo_url: null, updated_at: new Date().toISOString() })
       .eq('id', leagueId);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of leagues', updateError);
     return { id: leagueId, logo_url: null };
   }
 
@@ -765,7 +770,7 @@ export class LeaguesService {
       .select('user_id, role, created_at')
       .eq('league_id', leagueId)
       .order('created_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_user_roles', error);
     const rows = (data ?? []) as Array<Record<string, unknown>>;
 
     const out: Array<{
@@ -843,7 +848,7 @@ export class LeaguesService {
       .eq('user_id', targetUserId)
       .select('user_id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_user_roles', error);
     if (!data) throw new NotFoundException('League user role not found');
     return { leagueId, userId: targetUserId };
   }
@@ -855,7 +860,7 @@ export class LeaguesService {
       .select('organization_id, role, created_at, organizations(id, name, slug)')
       .eq('league_id', leagueId)
       .order('created_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_organization_roles', error);
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
       const org = row['organizations'] as { id?: string; name?: string; slug?: string } | null;
       return {
@@ -876,7 +881,7 @@ export class LeaguesService {
       .eq('organization_id', organizationId)
       .select('organization_id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_organization_roles', error);
     if (!data) throw new NotFoundException('League organization role not found');
     return { leagueId, organizationId };
   }
@@ -906,7 +911,10 @@ export class LeaguesService {
       )
       .select('*')
       .single();
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error)
+      throw (
+        entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
+      );
     return data;
   }
 
@@ -919,7 +927,7 @@ export class LeaguesService {
       )
       .eq('league_id', leagueId)
       .order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     return data ?? [];
   }
 
@@ -946,7 +954,7 @@ export class LeaguesService {
       .order('created_at', { ascending: false });
     if (status) q = q.eq('status', status) as typeof q;
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     return data ?? [];
   }
 
@@ -964,7 +972,7 @@ export class LeaguesService {
       .select('status, public_visibility')
       .eq('id', leagueId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     if (!data) throw new NotFoundException(`League ${leagueId} not found`);
     if (
       !isPublicLeague(data as Row) &&
@@ -988,7 +996,7 @@ export class LeaguesService {
       .eq('league_id', leagueId)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_groups', error);
     return data ?? [];
   }
 
@@ -1005,7 +1013,7 @@ export class LeaguesService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_groups', error);
     return data;
   }
 
@@ -1033,7 +1041,7 @@ export class LeaguesService {
       .eq('id', groupId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_groups', error);
     return data;
   }
 
@@ -1046,7 +1054,7 @@ export class LeaguesService {
     if (!existing) throw new NotFoundException(`League group ${groupId} not found`);
     await this.assertCanManageLeague(String((existing as Row)['league_id']), userId);
     const { error } = await this.supabase.service.from('league_groups').delete().eq('id', groupId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_groups', error);
     // Links referencing this group automatically have group_id set to NULL
     // by the ON DELETE SET NULL FK.
   }
@@ -1102,7 +1110,10 @@ export class LeaguesService {
       .eq('id', linkId)
       .select('*')
       .single();
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error)
+      throw (
+        entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
+      );
 
     // Auto-grant the requesting org a `member` role on the league when
     // the tournament link is approved. The org gains read access to
@@ -1193,7 +1204,7 @@ export class LeaguesService {
       .select('id, organization_id')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!event) throw new NotFoundException(`Event ${eventId} not found`);
     const organizationId = String((event as Row)['organization_id']);
     await this.orgs.assertOrgRole(organizationId, userId, 'editor');
@@ -1217,7 +1228,7 @@ export class LeaguesService {
       .eq('tournaments.event_id', eventId)
       .neq('status', 'removed')
       .order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     return data ?? [];
   }
 
@@ -1243,7 +1254,7 @@ export class LeaguesService {
       )
       .eq('id', linkId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     if (!link) throw new NotFoundException(`Link ${linkId} not found`);
 
     const tournament = (link as Row)['tournaments'] as Row | null;
@@ -1264,7 +1275,7 @@ export class LeaguesService {
         updated_at: new Date().toISOString(),
       })
       .eq('id', linkId);
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of league_tournament_links', updateErr);
 
     const row = link as Row;
     await this.dropLinkResults(String(row['league_id']), String(row['tournament_id']));
@@ -1285,7 +1296,7 @@ export class LeaguesService {
       .select('id, name, weapon, entrant_kind, event_id, events!inner(id, name, organization_id)')
       .eq('events.organization_id', organizationId)
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return ((data ?? []) as Row[]).map((row) => {
       const event = (row['events'] as Row | null) ?? null;
       return {
@@ -1323,7 +1334,7 @@ export class LeaguesService {
       .neq('status', 'removed');
     if (leagueId) query = query.eq('league_id', leagueId);
     const { data, error } = await query.order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     return data ?? [];
   }
 
@@ -1421,7 +1432,10 @@ export class LeaguesService {
       )
       .select('*')
       .single();
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error)
+      throw (
+        entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
+      );
     return data;
   }
 
@@ -1435,7 +1449,7 @@ export class LeaguesService {
       .select('entrant_kind')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     if (storedKind((data as Row)['entrant_kind']) === 'team') throw teamTournamentLeague();
   }
@@ -1486,7 +1500,7 @@ export class LeaguesService {
       .from('tournaments')
       .select('id, name, entrant_kind')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     const skipped: Array<{ id: string; name: string }> = [];
     for (const t of (tournaments ?? []) as Row[]) {
       const tournament = { id: String(t['id']), name: String(t['name']) };
@@ -1555,7 +1569,7 @@ export class LeaguesService {
       .from('tournaments')
       .select('*, events(organization_id, event_kind, status)')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return new Map(
       ((data ?? []) as Row[]).map((row) => [String(row['id']), flattenTournamentEvent(row)]),
     );
@@ -1587,7 +1601,7 @@ export class LeaguesService {
       .select('*, leagues(*), league_groups(name)')
       .in('tournament_id', [...tournamentsById.keys()])
       .eq('status', 'approved');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
 
     const configByLeague = new Map<string, LeagueScoringConfig>();
     const work = [];
@@ -1662,7 +1676,7 @@ export class LeaguesService {
       .select('tournament_id, tournaments(name)')
       .eq('league_id', leagueId)
       .eq('status', 'approved');
-    if (linksError) throw new BadRequestException(linksError.message);
+    if (linksError) throw databaseFailed('the read of league_tournament_links', linksError);
 
     const linkedTournaments: LinkedTournamentChange[] = [];
     for (const link of (links ?? []) as Row[]) {
@@ -1747,7 +1761,7 @@ export class LeaguesService {
       .in('id', fighterIds)
       .is('club_id', null)
       .is('hema_ratings_id', null);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     return ((data ?? []) as Row[]).map((row) => String(row['display_name'] ?? ''));
   }
 
@@ -1877,7 +1891,7 @@ export class LeaguesService {
       .from('league_tournament_results')
       .select('*, global_persons(display_name)')
       .eq('league_id', leagueId);
-    if (resultsError) throw new BadRequestException(resultsError.message);
+    if (resultsError) throw databaseFailed('the read of league_tournament_results', resultsError);
     const rows = (resultRows ?? []) as Row[];
     const contributions: LeagueTournamentContribution[] = rows.map((row) => ({
       leagueId,
@@ -1940,7 +1954,7 @@ export class LeaguesService {
       .order('rank', { ascending: true });
     if (group) q = q.eq('ranking_group_key', group) as typeof q;
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_rankings', error);
     const { columns, pendingTournaments } = await this.standingsColumns(leagueId, reader);
 
     // Per-row deciding tie-breaker: for each fighter, the first configured
@@ -2016,7 +2030,7 @@ export class LeaguesService {
       .eq('league_id', leagueId);
     if (group) q = q.eq('ranking_group_key', group) as typeof q;
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_rankings', error);
     const { clubs, unaffiliated } = aggregateClubStandings((data ?? []) as Row[]);
     return { league, clubs, unaffiliated };
   }
@@ -2054,7 +2068,7 @@ export class LeaguesService {
       .single();
     if (error) {
       if (error.message.includes('duplicate')) throw new ConflictException('League slug exists');
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of leagues', error);
     }
     const newLeagueId = String((data as Row)['id']);
 
@@ -2068,7 +2082,7 @@ export class LeaguesService {
           sort_order: Number(g['sort_order'] ?? 0),
         })),
       );
-      if (groupErr) throw new BadRequestException(groupErr.message);
+      if (groupErr) throw databaseFailed('the write of league_groups', groupErr);
     }
 
     // Copy organization roles verbatim.
@@ -2083,7 +2097,7 @@ export class LeaguesService {
             role: String(r['role']),
           })),
         );
-      if (orgErr) throw new BadRequestException(orgErr.message);
+      if (orgErr) throw databaseFailed('the write of league_organization_roles', orgErr);
     }
 
     // Copy user roles, then guarantee the cloner keeps an owner grant so they can
@@ -2101,7 +2115,7 @@ export class LeaguesService {
         role,
       })),
     );
-    if (userErr) throw new BadRequestException(userErr.message);
+    if (userErr) throw databaseFailed('the write of league_user_roles', userErr);
 
     return data;
   }
@@ -2125,7 +2139,7 @@ export class LeaguesService {
       .eq('id', leagueId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of leagues', error);
     return data;
   }
 
@@ -2347,7 +2361,7 @@ export class LeaguesService {
       p_tournament_id: tournamentId,
       p_rows: contributions.map(toTournamentResultPayload),
     });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the call of replace_league_tournament_results', error);
   }
 
   /**
@@ -2359,7 +2373,7 @@ export class LeaguesService {
       p_league_id: leagueId,
       p_rows: rankings.map(toRankingPayload),
     });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the call of replace_league_rankings', error);
   }
 
   private async getTournamentWithEvent(tournamentId: string): Promise<Row> {
@@ -2368,7 +2382,7 @@ export class LeaguesService {
       .select('*, events(organization_id, event_kind, status)')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     return flattenTournamentEvent(data as Row);
   }
@@ -2379,7 +2393,7 @@ export class LeaguesService {
       .select('*')
       .eq('id', leagueId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of leagues', error);
     if (!data) throw new NotFoundException(`League ${leagueId} not found`);
     return data as Row;
   }
@@ -2448,7 +2462,7 @@ export class LeaguesService {
       .from('league_organization_roles')
       .select('league_id')
       .in('organization_id', adminOrgIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_organization_roles', error);
     return new Set(((data ?? []) as Row[]).map((row) => String(row['league_id'])));
   }
 
@@ -2496,13 +2510,13 @@ export class LeaguesService {
       .from('matches')
       .select('*, phases!inner(tournament_id)')
       .eq('phases.tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []) as Row[];
   }
 
-  private async listRows(table: string, column: string, value: string): Promise<Row[]> {
+  private async listRows(table: ListedTable, column: string, value: string): Promise<Row[]> {
     const { data, error } = await this.supabase.service.from(table).select('*').eq(column, value);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return (data ?? []) as Row[];
   }
 
@@ -2516,13 +2530,13 @@ export class LeaguesService {
       .from('registrations')
       .select('*, persons!inner(global_person_id, given_name, family_name)')
       .eq('tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     return (data ?? []) as Row[];
   }
 
-  private async listRowsIn(table: string, column: string, values: string[]): Promise<Row[]> {
+  private async listRowsIn(table: 'exchanges', column: string, values: string[]): Promise<Row[]> {
     const { data, error } = await this.supabase.service.from(table).select('*').in(column, values);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return (data ?? []) as Row[];
   }
 }
