@@ -41,12 +41,11 @@ import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { liveSeatsOf } from '../teams/team-roster-read';
 import { ownBoutSide, ownBoutsFilter } from './own-bout-side';
-import { resolveDutyWindows, resolvePhaseSpans, resolvePoolSpans } from '../schedule/duty-windows';
-import { eliminationEnd } from './elimination-end';
+import { resolveDutyWindows } from '../schedule/duty-windows';
+import { fightSpans } from './fight-spans';
 import { resolveMatchLengths, type MatchLengthInput } from '../schedule/match-lengths';
 import { resolveNextBoutEnds, type BoutRef } from '../schedule/next-bout-end';
 import { plannedLengthOf } from '../schedule/planned-length';
-import { endWithBlock, resolvePoolBlocks } from '../schedule/pool-block-ends';
 
 export interface ScheduleMatch {
   id: string;
@@ -157,8 +156,8 @@ export interface PoolSpan {
 /**
  * One of the fighter's bracket or Swiss phases (operator, 2026-11-23): busy from the phase's
  * earliest placed Match, whoever fights it, to the planned end of its last — or, in a bracket, to
- * the end of the bout that put them out (`elimination-end.ts`). Null times where nothing is placed
- * or the span could not be worked out.
+ * the end of their last bout once they are out (`eliminationEnd`, `@myclash/schedule-core`). Null times
+ * where nothing is placed or the span could not be worked out.
  */
 export interface PhaseSpan {
   phaseId: string;
@@ -178,9 +177,10 @@ export interface PersonSchedule {
    */
   timezone: string;
   matches: ScheduleMatch[];
-  /** The Pools of `matches`, one entry each. */
+  /** The Pools of `matches`, one entry each; none for a Pool whose every bout of hers is voided.
+   *  A voided bout takes no part in any span (`fight-spans.ts`). */
   poolSpans: PoolSpan[];
-  /** The bracket and Swiss phases of `matches`, one entry each. */
+  /** The bracket and Swiss phases of `matches`, one entry each, on the same rule. */
   phaseSpans: PhaseSpan[];
   refereeSlots: RefereeSlot[];
   workshops: WorkshopEnrollment[] | null; // null = hidden by privacy
@@ -292,68 +292,8 @@ export class PublicScheduleService {
     personId: string,
   ): Promise<Pick<PersonSchedule, 'matches' | 'poolSpans' | 'phaseSpans'>> {
     const matches = await this.fetchMatches(eventId, personId);
-    const [poolSpans, phaseSpans] = await Promise.all([
-      this.poolSpansOf(eventId, matches),
-      this.phaseSpansOf(eventId, matches),
-    ]);
-    return { matches, poolSpans, phaseSpans };
-  }
-
-  /**
-   * Each bracket or Swiss phase the fighter has a bout in, busy for the whole of it; a bracket
-   * ends for them at the bout that put them out (operator, 2026-11-23).
-   */
-  private async phaseSpansOf(eventId: string, matches: ScheduleMatch[]): Promise<PhaseSpan[]> {
-    const phases = new Map<string, Omit<PhaseSpan, 'startsAt' | 'endsAt'>>();
-    for (const m of matches) {
-      if (m.phase === 'bracket' || m.phase === 'swiss') {
-        phases.set(m.phaseId, {
-          phaseId: m.phaseId,
-          kind: m.phase,
-          tournamentName: m.tournamentName,
-        });
-      }
-    }
-    const spans = await resolvePhaseSpans(this.supabase.service, this.logger, eventId, [
-      ...phases.values(),
-    ]);
-    return spans.map((span) => {
-      if (span.kind !== 'bracket') return span;
-      const out = eliminationEnd(matches.filter((m) => m.phaseId === span.phaseId));
-      return out === null ? span : { ...span, endsAt: out };
-    });
-  }
-
-  /**
-   * Each Pool the fighter has a bout in, busy from its first bout to the later of its last
-   * bout's end and its programme bar's end — the same end the schedule header shows
-   * (operator, 2026-11-27; `pool-block-ends.ts`).
-   */
-  private async poolSpansOf(eventId: string, matches: ScheduleMatch[]): Promise<PoolSpan[]> {
-    // One entry per Pool, in the order its first bout comes: a Map keeps the first
-    // insertion's place, and every bout of a Pool carries the same names.
-    const pools = new Map<string, Omit<PoolSpan, 'startsAt' | 'endsAt'>>();
-    const tournamentOf = new Map<string, string>();
-    for (const m of matches) {
-      if (m.poolId) {
-        pools.set(m.poolId, {
-          poolId: m.poolId,
-          poolName: m.poolName,
-          tournamentName: m.tournamentName,
-        });
-        if (m.tournamentId) tournamentOf.set(m.poolId, m.tournamentId);
-      }
-    }
-    const db = this.supabase.service;
-    const [spans, blocks] = await Promise.all([
-      resolvePoolSpans(db, this.logger, eventId, [...pools.values()]),
-      resolvePoolBlocks(db, this.logger, eventId, [...new Set(tournamentOf.values())]),
-    ]);
-    return spans.map((span) => {
-      const tournamentId = tournamentOf.get(span.poolId);
-      const own = tournamentId ? (blocks.get(tournamentId) ?? []) : [];
-      return { ...span, endsAt: endWithBlock(span, own) };
-    });
+    const spans = await fightSpans(this.supabase.service, this.logger, eventId, matches);
+    return { matches, ...spans };
   }
 
   /**

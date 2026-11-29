@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveDutyWindows, resolvePhaseSpans, resolvePoolSpans } from '../schedule/duty-windows';
+import { resolveDutyWindows, resolvePhaseBouts, resolvePoolBouts } from '../schedule/duty-windows';
 import { resolvePoolBlocks } from '../schedule/pool-block-ends';
 import { buildService, q, rows } from './public-schedule.fixtures';
 
@@ -10,8 +10,8 @@ import { buildService, q, rows } from './public-schedule.fixtures';
  */
 vi.mock('../schedule/duty-windows', () => ({
   resolveDutyWindows: vi.fn(),
-  resolvePoolSpans: vi.fn(),
-  resolvePhaseSpans: vi.fn(),
+  resolvePoolBouts: vi.fn(),
+  resolvePhaseBouts: vi.fn(),
 }));
 vi.mock('../schedule/pool-block-ends', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -20,8 +20,8 @@ vi.mock('../schedule/pool-block-ends', async (importOriginal) => ({
 
 beforeEach(() => {
   vi.mocked(resolveDutyWindows).mockResolvedValue(new Map());
-  vi.mocked(resolvePoolSpans).mockResolvedValue([]);
-  vi.mocked(resolvePhaseSpans).mockResolvedValue([]);
+  vi.mocked(resolvePoolBouts).mockResolvedValue([]);
+  vi.mocked(resolvePhaseBouts).mockResolvedValue([]);
   vi.mocked(resolvePoolBlocks).mockResolvedValue(new Map());
 });
 afterEach(() => vi.clearAllMocks());

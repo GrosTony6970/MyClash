@@ -19,8 +19,8 @@ import { PublicScheduleService } from './public-schedule.service';
 // Plain modules with reads of their own, proven by their own tests.
 vi.mock('../schedule/duty-windows', () => ({
   resolveDutyWindows: vi.fn(async () => new Map()),
-  resolvePoolSpans: vi.fn(async () => []),
-  resolvePhaseSpans: vi.fn(async () => []),
+  resolvePoolBouts: vi.fn(async () => []),
+  resolvePhaseBouts: vi.fn(async () => []),
 }));
 vi.mock('../schedule/match-lengths', () => ({
   resolveMatchLengths: vi.fn(

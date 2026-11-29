@@ -5,8 +5,8 @@ import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
 import {
   readDutyStarts,
   resolveDutyWindows,
-  resolvePhaseSpans,
-  resolvePoolSpans,
+  resolvePhaseBouts,
+  resolvePoolBouts,
 } from './duty-windows';
 
 /**
@@ -318,54 +318,58 @@ describe('resolveDutyWindows', () => {
   });
 });
 
-describe('resolvePoolSpans', () => {
-  /**
-   * Pool X's earliest start and latest end both sit in MIDDLE rows, so neither
-   * "first row" nor "last row" can pass for the span. Pool Y is read in the same
-   * call; the decoy Pool, earlier and later than both, is never asked about.
-   */
-  const POOLS = [
-    match('x1', 'pool-x', '2026-06-01T10:30:00+00:00'),
-    match('x2', 'pool-x', '2026-06-01T10:00:00+00:00'),
-    match('x3', 'pool-x', '2026-06-01T11:10:00+00:00'),
-    match('x4', 'pool-x', '2026-06-01T10:45:00+00:00'),
-    match('x-unplaced', 'pool-x', null),
-    match('y1', 'pool-y', '2026-06-01T15:00:00+00:00'),
-    match('decoy', 'pool-decoy', '2026-06-01T08:00:00+00:00'),
-    match('decoy-late', 'pool-decoy', '2026-06-01T18:00:00+00:00'),
-  ];
-  const asked = [
-    { poolId: 'pool-x', poolName: 'Pool X' },
-    { poolId: 'pool-y', poolName: 'Pool Y' },
-  ];
+const at = (iso: string) => Date.parse(iso);
 
-  it('spans each Pool over ALL its placed Matches, whoever fights them, and keeps what it was given', async () => {
+/** A bout's window as the block reads answer it. */
+const windowOf = (row: ReturnType<typeof match> & { status: string }, endMs: number | null) => ({
+  id: row.id,
+  poolId: row.pool_id,
+  phaseId: row.phase_id,
+  status: row.status,
+  startMs: row.scheduled_at === null ? null : at(row.scheduled_at),
+  endMs,
+});
+
+describe('resolvePoolBouts', () => {
+  /**
+   * Pool X's earliest start and latest end both sit in MIDDLE rows, so neither "first row" nor
+   * "last row" can pass for the span. Pool Y is read in the same call; the decoy Pool, earlier
+   * and later than both, is never asked about. A voided row comes back too, with its status:
+   * the span (`blockSpans`) skips it.
+   */
+  const live = (row: ReturnType<typeof match>) => ({ ...row, status: 'scheduled' });
+  const x1 = live(match('x1', 'pool-x', '2026-06-01T10:30:00+00:00'));
+  const x2 = live(match('x2', 'pool-x', '2026-06-01T10:00:00+00:00'));
+  const x3 = live(match('x3', 'pool-x', '2026-06-01T11:10:00+00:00'));
+  const xVoid = { ...match('x-void', 'pool-x', '2026-06-01T12:00:00+00:00'), status: 'voided' };
+  const xUnplaced = live(match('x-unplaced', 'pool-x', null));
+  const y1 = live(match('y1', 'pool-y', '2026-06-01T15:00:00+00:00'));
+  const decoy = live(match('decoy', 'pool-decoy', '2026-06-01T08:00:00+00:00'));
+  const POOLS = [x1, x2, x3, xVoid, xUnplaced, y1, decoy];
+
+  it('answers every bout of each Pool, whoever fights it, with its planned window and status', async () => {
     const { client, supabase } = db({ matches: { rows: POOLS } });
 
-    const spans = await resolvePoolSpans(client, logger(), EVENT_A, asked);
+    const bouts = await resolvePoolBouts(client, logger(), EVENT_A, ['pool-x', 'pool-y']);
 
-    expect(spans).toEqual([
-      {
-        poolId: 'pool-x',
-        poolName: 'Pool X',
-        startsAt: '2026-06-01T10:00:00.000Z',
-        endsAt: '2026-06-01T11:15:00.000Z',
-      },
-      {
-        poolId: 'pool-y',
-        poolName: 'Pool Y',
-        startsAt: '2026-06-01T15:00:00.000Z',
-        endsAt: '2026-06-01T15:05:00.000Z',
-      },
+    // Five minutes each, from Event A's sheet.
+    expect(bouts).toEqual([
+      windowOf(x1, at('2026-06-01T10:35:00Z')),
+      windowOf(x2, at('2026-06-01T10:05:00Z')),
+      windowOf(x3, at('2026-06-01T11:15:00Z')),
+      windowOf(xVoid, at('2026-06-01T12:05:00Z')),
+      windowOf(xUnplaced, null),
+      windowOf(y1, at('2026-06-01T15:05:00Z')),
     ]);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([MATCH_COLUMNS]);
+    // The duties' columns and `status`: the person page's span skips a voided row.
+    expect(selectsFor(supabase.from, 'matches')).toEqual([`${MATCH_COLUMNS}, status`]);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['pool_id', ['pool-x', 'pool-y']]]);
   });
 
   it('reads nothing for a fighter in no Pool', async () => {
     const { client, supabase } = db();
 
-    expect(await resolvePoolSpans(client, logger(), EVENT_A, [])).toEqual([]);
+    expect(await resolvePoolBouts(client, logger(), EVENT_A, [])).toEqual([]);
     expect(supabase.from).not.toHaveBeenCalled();
   });
 
@@ -376,70 +380,55 @@ describe('resolvePoolSpans', () => {
     });
     const log = logger();
 
-    const spans = await resolvePoolSpans(client, log, EVENT_A, asked);
+    const bouts = await resolvePoolBouts(client, log, EVENT_A, ['pool-x', 'pool-y']);
 
-    expect(spans.map((span) => [span.poolId, span.startsAt, span.endsAt])).toEqual([
-      ['pool-x', '2026-06-01T10:00:00.000Z', null],
-      ['pool-y', '2026-06-01T15:00:00.000Z', null],
+    expect(bouts.map((bout) => [bout.id, bout.startMs, bout.endMs])).toEqual([
+      ['x1', at('2026-06-01T10:30:00Z'), null],
+      ['x2', at('2026-06-01T10:00:00Z'), null],
+      ['x3', at('2026-06-01T11:10:00Z'), null],
+      ['x-void', at('2026-06-01T12:00:00Z'), null],
+      ['x-unplaced', null, null],
+      ['y1', at('2026-06-01T15:00:00Z'), null],
     ]);
     expect(log.warn).toHaveBeenCalledTimes(1);
     expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT_A);
     expect(String(log.warn.mock.calls[0]?.[0])).toContain('Pool spans');
   });
 
-  it('answers every Pool untimed, and says so, when the Matches cannot be read', async () => {
+  it('throws when the Matches cannot be read: a Pool read as empty would look free (ruling 1138)', async () => {
     const { client } = db({ matches: { data: null, error: { message: 'matches exploded' } } });
     const log = logger();
 
-    const spans = await resolvePoolSpans(client, log, EVENT_A, asked);
-
-    expect(spans).toEqual([
-      { poolId: 'pool-x', poolName: 'Pool X', startsAt: null, endsAt: null },
-      { poolId: 'pool-y', poolName: 'Pool Y', startsAt: null, endsAt: null },
-    ]);
-    expect(log.warn).toHaveBeenCalledTimes(1);
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain('matches exploded');
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT_A);
+    await expect(resolvePoolBouts(client, log, EVENT_A, ['pool-x'])).rejects.toThrow(
+      'matches exploded',
+    );
+    expect(log.warn).not.toHaveBeenCalled();
   });
 });
 
-describe('resolvePhaseSpans', () => {
+describe('resolvePhaseBouts', () => {
   /**
-   * A bracket phase reaches its Final, whoever fights it (operator, 2026-11-23). Phase A's
-   * earliest start and latest live end sit in middle rows; its voided row is the latest of all
-   * and must not stretch the span (a replayed slot keeps one beside its live Match).
+   * A bracket phase reaches its Final, whoever fights it (operator, 2026-11-23). Its voided row
+   * comes back with its status, for the span to skip (a replayed slot keeps one beside its live
+   * Match). Phase B, a Swiss phase, is read in the same call.
    */
-  const live = (row: ReturnType<typeof match>) => ({ ...row, status: 'scheduled' });
-  const PHASES = [
-    live(match('f1', null, '2026-06-01T10:30:00+00:00')),
-    live(match('f2', null, '2026-06-01T10:00:00+00:00')),
-    live(match('f3', null, '2026-06-01T14:00:00+00:00')),
-    { ...match('f-void', null, '2026-06-01T18:00:00+00:00'), status: 'voided' },
-    live(match('g1', null, '2026-06-01T16:00:00+00:00', { phaseId: 'phase-b' })),
-  ];
-  const asked = [
-    { phaseId: 'phase-a', kind: 'bracket' as const },
-    { phaseId: 'phase-b', kind: 'swiss' as const },
-  ];
+  const f1 = { ...match('f1', null, '2026-06-01T10:30:00+00:00'), status: 'completed' };
+  const fVoid = { ...match('f-void', null, '2026-06-01T18:00:00+00:00'), status: 'voided' };
+  const g1 = {
+    ...match('g1', null, '2026-06-01T16:00:00+00:00', { phaseId: 'phase-b' }),
+    status: 'scheduled',
+  };
+  const PHASES = [f1, fVoid, g1];
 
-  it('spans each phase over its live placed Matches, skips a voided one, and keeps what it was given', async () => {
+  it('answers every bout of each phase, voided ones too, with its planned window and status', async () => {
     const { client, supabase } = db({ matches: { rows: PHASES } });
 
-    const spans = await resolvePhaseSpans(client, logger(), EVENT_A, asked);
+    const bouts = await resolvePhaseBouts(client, logger(), EVENT_A, ['phase-a', 'phase-b']);
 
-    expect(spans).toEqual([
-      {
-        phaseId: 'phase-a',
-        kind: 'bracket',
-        startsAt: '2026-06-01T10:00:00.000Z',
-        endsAt: '2026-06-01T14:05:00.000Z',
-      },
-      {
-        phaseId: 'phase-b',
-        kind: 'swiss',
-        startsAt: '2026-06-01T16:00:00.000Z',
-        endsAt: '2026-06-01T16:05:00.000Z',
-      },
+    expect(bouts).toEqual([
+      windowOf(f1, at('2026-06-01T10:35:00Z')),
+      windowOf(fVoid, at('2026-06-01T18:05:00Z')),
+      windowOf(g1, at('2026-06-01T16:05:00Z')),
     ]);
     expect(selectsFor(supabase.from, 'matches')).toEqual([`${MATCH_COLUMNS}, status`]);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([
@@ -447,16 +436,13 @@ describe('resolvePhaseSpans', () => {
     ]);
   });
 
-  it('answers every phase untimed, and says so, when the Matches cannot be read', async () => {
+  it('throws when the Matches cannot be read: a bracket read as empty would look free (ruling 1138)', async () => {
     const { client } = db({ matches: { data: null, error: { message: 'matches exploded' } } });
     const log = logger();
 
-    const spans = await resolvePhaseSpans(client, log, EVENT_A, asked);
-
-    expect(spans.map((span) => [span.startsAt, span.endsAt])).toEqual([
-      [null, null],
-      [null, null],
-    ]);
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain('matches exploded');
+    await expect(resolvePhaseBouts(client, log, EVENT_A, ['phase-a'])).rejects.toThrow(
+      'matches exploded',
+    );
+    expect(log.warn).not.toHaveBeenCalled();
   });
 });

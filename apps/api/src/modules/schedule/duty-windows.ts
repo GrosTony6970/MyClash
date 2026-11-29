@@ -1,6 +1,6 @@
 import { BadRequestException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { hullMs } from '@myclash/schedule-core';
+import { hullMs, matchWindowMs } from '@myclash/schedule-core';
 import { resolveMatchLengths } from './match-lengths';
 import { resolveNextBoutEnds } from './next-bout-end';
 import { plannedEndIso, plannedLengthOf } from './planned-length';
@@ -49,14 +49,18 @@ interface DutyMatch {
   phaseId: string;
   scheduledAt: string | null;
   plannedDurationOverrideMinutes: number | null;
-  /** Read for a phase's span only, which skips a `voided` row (a replayed bracket slot keeps one). */
+  /** Read for a fighter's block only, whose span skips a `voided` row (a replayed slot keeps one). */
   status?: string;
 }
 
 const MATCH_COLUMNS =
   'id, pool_id, lice_id, phase_id, scheduled_at, planned_duration_override_minutes';
 
-/** A phase's span also reads each Match's status: a `voided` row sits beside the live one. */
+/**
+ * A fighter's block (a Pool, a bracket or Swiss phase) also reads each Match's status: a `voided`
+ * row sits beside the live one. A duty keeps `MATCH_COLUMNS` and today's hull, voided rows
+ * included: a referee's duty is not a person busy as a Fighter.
+ */
 const PHASE_MATCH_COLUMNS = `${MATCH_COLUMNS}, status`;
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -263,87 +267,91 @@ export async function resolveDutyWindows(
   return windows;
 }
 
-/**
- * A fighter's Pools, each with the span a Pool duty on it would have: from the
- * Pool's earliest placed Match to the planned end of its last, whoever fights
- * them (ADR-017). A fighter is busy for their whole Pool, not only their own
- * bouts (operator, 2026-09-17) — the reason a referee on a Pool is on the Lice
- * between its Matches, and the same span.
- *
- * One Event: a fighter's schedule is read per Event. Every Pool asked about
- * comes back, in order and with whatever it carried in, with null times where
- * nothing is placed or known. A failed read is logged, never thrown, as for the
- * duties.
- */
-export async function resolvePoolSpans<P extends { poolId: string }>(
-  db: SupabaseClient,
-  logger: Pick<Logger, 'warn'>,
-  eventId: string,
-  pools: readonly P[],
-): Promise<Array<P & DutyWindow>> {
-  // No Pools reads nothing: the read is chunked, and no chunk means no request.
-  let matches: DutyMatch[];
-  try {
-    matches = await readMatches(
-      db,
-      'pool_id',
-      pools.map((pool) => pool.poolId),
-    );
-  } catch (err) {
-    logger.warn(
-      `Pool spans unreadable for event ${eventId}; every Pool is untimed: ${messageOf(err)}`,
-    );
-    return pools.map((pool) => ({ ...pool, startsAt: null, endsAt: null }));
+/** One bout of a fighter's block, whoever fights it, with the window its span is built from. */
+export interface BlockBoutWindow {
+  id: string;
+  poolId: string | null;
+  phaseId: string;
+  status: string;
+  /** Its start; null when it is not placed. */
+  startMs: number | null;
+  /** Its planned end, or its next bout when the sheet cannot be read; null when neither is known. */
+  endMs: number | null;
+}
+
+/** A placed Match's planned end, or where its next bout ends it; null when unplaced or unknown. */
+function boutEndMs(match: DutyMatch, ends: Ends): number | null {
+  if (match.scheduledAt === null) return null;
+  if ('lengths' in ends) {
+    return matchWindowMs(match.scheduledAt, plannedLengthOf(ends.lengths, match.id)).endMs;
   }
-  const ends = await eventEnds(db, logger, eventId, matches, 'its Pool spans');
-  return pools.map((pool) => ({
-    ...pool,
-    ...dutyWindow(
-      matches.filter((match) => match.poolId === pool.poolId),
-      ends,
-    ),
+  const next = ends.nextBout.get(match.id);
+  return next ? Date.parse(next) : null;
+}
+
+function boutWindows(
+  matches: ReadonlyArray<DutyMatch & { status: string }>,
+  ends: Ends,
+): BlockBoutWindow[] {
+  return matches.map((match) => ({
+    id: match.id,
+    poolId: match.poolId,
+    phaseId: match.phaseId,
+    status: match.status,
+    startMs: match.scheduledAt === null ? null : Date.parse(match.scheduledAt),
+    endMs: boutEndMs(match, ends),
   }));
 }
 
 /**
- * A fighter's bracket and Swiss phases, each from its earliest placed Match to the planned end of
- * its last, whoever fights them (operator, 2026-11-23): a fighter is busy for the whole phase, as
- * for a Pool. A bracket's Matches all exist from its generation, placed before their fighters are
- * known, so the span reaches the Final. A `voided` row is skipped: a replayed slot keeps one
- * beside its live Match. The caller cuts a bracket span short where the fighter is out
- * (`elimination-end.ts`).
+ * Every bout of these Pools or phases, whoever fights it, each with its window: its planned end,
+ * or — when the Event's sheet cannot be read — its next bout (`eventEnds`). The person page builds
+ * each block's span from them (`blockSpans`, `@myclash/schedule-core`), which skips a `voided` row
+ * (a replayed slot keeps one beside its live Match). A bracket's Matches all exist from its
+ * generation, placed before their fighters are known, so its span reaches the Final.
  *
- * Same contract as `resolvePoolSpans`: every phase asked about comes back, in order, null times
- * where nothing is placed or known; a failed read is logged, never thrown.
+ * One Event: a fighter's schedule is read per Event. No id reads nothing: the read is chunked,
+ * and no chunk means no request. A failed read throws (ruling 1138): read as "no bout", the
+ * fighter's whole Pool or bracket would look free.
  */
-export async function resolvePhaseSpans<P extends { phaseId: string }>(
+async function readBlockBouts(
   db: SupabaseClient,
   logger: Pick<Logger, 'warn'>,
   eventId: string,
-  phases: readonly P[],
-): Promise<Array<P & DutyWindow>> {
-  let matches: DutyMatch[];
-  try {
-    matches = (
-      await readMatches(
-        db,
-        'phase_id',
-        phases.map((phase) => phase.phaseId),
-        PHASE_MATCH_COLUMNS,
-      )
-    ).filter((match) => match.status !== 'voided');
-  } catch (err) {
-    logger.warn(
-      `Phase spans unreadable for event ${eventId}; every bracket and Swiss phase is untimed: ${messageOf(err)}`,
-    );
-    return phases.map((phase) => ({ ...phase, startsAt: null, endsAt: null }));
-  }
-  const ends = await eventEnds(db, logger, eventId, matches, 'its bracket and Swiss spans');
-  return phases.map((phase) => ({
-    ...phase,
-    ...dutyWindow(
-      matches.filter((match) => match.phaseId === phase.phaseId),
-      ends,
-    ),
-  }));
+  column: 'pool_id' | 'phase_id',
+  ids: readonly string[],
+): Promise<BlockBoutWindow[]> {
+  // The select carries `status` (PHASE_MATCH_COLUMNS), so every row has one.
+  const matches = (await readMatches(db, column, ids, PHASE_MATCH_COLUMNS)) as Array<
+    DutyMatch & { status: string }
+  >;
+  const what = column === 'pool_id' ? 'its Pool spans' : 'its bracket and Swiss spans';
+  return boutWindows(matches, await eventEnds(db, logger, eventId, matches, what));
+}
+
+/**
+ * Every bout of a fighter's Pools (`readBlockBouts`). A fighter is busy for their whole Pool, not
+ * only their own bouts (operator, 2026-09-17) — the reason a referee on a Pool is on the Lice
+ * between its Matches.
+ */
+export function resolvePoolBouts(
+  db: SupabaseClient,
+  logger: Pick<Logger, 'warn'>,
+  eventId: string,
+  poolIds: readonly string[],
+): Promise<BlockBoutWindow[]> {
+  return readBlockBouts(db, logger, eventId, 'pool_id', poolIds);
+}
+
+/**
+ * Every bout of a fighter's bracket and Swiss phases (`readBlockBouts`): a fighter is busy for the
+ * whole phase, as for a Pool (operator, 2026-11-23), a bracket until they are out.
+ */
+export function resolvePhaseBouts(
+  db: SupabaseClient,
+  logger: Pick<Logger, 'warn'>,
+  eventId: string,
+  phaseIds: readonly string[],
+): Promise<BlockBoutWindow[]> {
+  return readBlockBouts(db, logger, eventId, 'phase_id', phaseIds);
 }

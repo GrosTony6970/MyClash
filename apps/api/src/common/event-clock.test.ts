@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import { barDay, barInstant, eventZone, readEventClock } from './event-clock';
+import { eventZone, readEventClock } from './event-clock';
 import { mockSupabase, selectsFor, type TableSeed } from './testing/supabase-chain';
 
 describe('eventZone', () => {
@@ -15,34 +15,6 @@ describe('eventZone', () => {
       expect(eventZone(stored)).toEqual({ zone: 'Europe/Paris', unknownZone: true });
     });
   }
-});
-
-describe('barDay', () => {
-  it('counts calendar days from the first day', () => {
-    expect(barDay('2026-11-07', 0)).toBe('2026-11-07');
-    expect(barDay('2026-11-07', 2)).toBe('2026-11-09');
-  });
-
-  it('is null on a day that is not a date', () => {
-    expect(barDay('2026-13-40', 0)).toBeNull();
-  });
-});
-
-describe('barInstant', () => {
-  it("reads 09:00 on the Event's own clock", () => {
-    expect(barInstant('2026-11-07', 540, 'America/New_York')).toBe('2026-11-07T14:00:00.000Z');
-    expect(barInstant('2026-11-07', 540, 'Europe/Paris')).toBe('2026-11-07T08:00:00.000Z');
-    expect(barInstant('2026-11-07', 540, 'Asia/Tokyo')).toBe('2026-11-07T00:00:00.000Z');
-  });
-
-  it("puts a minute past midnight on the next day's clock", () => {
-    // 1500 = 25:00, so 01:00 Paris on 11-08.
-    expect(barInstant('2026-11-07', 1500, 'Europe/Paris')).toBe('2026-11-08T00:00:00.000Z');
-  });
-
-  it('is null on a negative minute', () => {
-    expect(barInstant('2026-11-07', -30, 'Europe/Paris')).toBeNull();
-  });
 });
 
 describe('readEventClock', () => {

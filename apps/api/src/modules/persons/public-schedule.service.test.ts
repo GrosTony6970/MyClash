@@ -1,6 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveDutyWindows, resolvePhaseSpans, resolvePoolSpans } from '../schedule/duty-windows';
+import {
+  resolveDutyWindows,
+  resolvePhaseBouts,
+  resolvePoolBouts,
+  type BlockBoutWindow,
+} from '../schedule/duty-windows';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { resolveNextBoutEnds } from '../schedule/next-bout-end';
 import { resolvePoolBlocks } from '../schedule/pool-block-ends';
@@ -17,34 +22,43 @@ import {
 // The helpers are plain modules with reads of their own, proven by their own
 // tests. Mocked here so this file holds what the service hands them and what it
 // does with the answer.
+// The reads are mocked; the rule (`blockSpans`, `busyBlocks`, `@myclash/schedule-core`) stays real.
 vi.mock('../schedule/duty-windows', () => ({
   resolveDutyWindows: vi.fn(),
-  resolvePoolSpans: vi.fn(),
-  resolvePhaseSpans: vi.fn(),
+  resolvePoolBouts: vi.fn(),
+  resolvePhaseBouts: vi.fn(),
 }));
 vi.mock('../schedule/match-lengths', () => ({ resolveMatchLengths: vi.fn() }));
 vi.mock('../schedule/next-bout-end', () => ({ resolveNextBoutEnds: vi.fn() }));
-// The read is mocked; `endWithBlock`, the pure stretch, stays real.
-vi.mock('../schedule/pool-block-ends', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  resolvePoolBlocks: vi.fn(),
-}));
+vi.mock('../schedule/pool-block-ends', () => ({ resolvePoolBlocks: vi.fn() }));
 
 const poolBlocks = vi.mocked(resolvePoolBlocks);
 const dutyWindows = vi.mocked(resolveDutyWindows);
-const poolSpans = vi.mocked(resolvePoolSpans);
-const phaseSpans = vi.mocked(resolvePhaseSpans);
+const poolBouts = vi.mocked(resolvePoolBouts);
+const phaseBouts = vi.mocked(resolvePhaseBouts);
 const matchLengths = vi.mocked(resolveMatchLengths);
 const nextBoutEnds = vi.mocked(resolveNextBoutEnds);
 
-/** Unless a case says otherwise, every Pool comes back untimed, and no bout has a next bout. */
+/** One bout of a block, whoever fights it, as the block reads answer it. */
+const blockBout = (
+  id: string,
+  block: { poolId?: string; phaseId?: string },
+  start: string,
+  end: string | null,
+  status = 'scheduled',
+): BlockBoutWindow => ({
+  id,
+  poolId: block.poolId ?? null,
+  phaseId: block.phaseId ?? `phase-${id}`,
+  status,
+  startMs: Date.parse(start),
+  endMs: end === null ? null : Date.parse(end),
+});
+
+/** Unless a case says otherwise, no block's bouts are read back, and no bout has a next bout. */
 beforeEach(() => {
-  poolSpans.mockImplementation(async (_db, _logger, _eventId, pools) =>
-    pools.map((pool) => ({ ...pool, startsAt: null, endsAt: null })),
-  );
-  phaseSpans.mockImplementation(async (_db, _logger, _eventId, phases) =>
-    phases.map((phase) => ({ ...phase, startsAt: null, endsAt: null })),
-  );
+  poolBouts.mockResolvedValue([]);
+  phaseBouts.mockResolvedValue([]);
   nextBoutEnds.mockImplementation(
     async (_db, _logger, _eventId, bouts) => new Map(bouts.map((bout) => [bout.id, null])),
   );
@@ -75,8 +89,8 @@ function windowsAre(times: Record<string, [string | null, string | null]>) {
 afterEach(() => {
   vi.restoreAllMocks();
   dutyWindows.mockReset();
-  poolSpans.mockReset();
-  phaseSpans.mockReset();
+  poolBouts.mockReset();
+  phaseBouts.mockReset();
   matchLengths.mockReset();
   nextBoutEnds.mockReset();
   poolBlocks.mockReset();
@@ -145,7 +159,7 @@ describe('PublicScheduleService.getSchedule — referee slot times', () => {
     });
     const schedule = await service.getSchedule('e-1', 'p-1', null);
     expect(schedule.phaseSpans).toEqual([]);
-    expect(phaseSpans.mock.calls[0]?.[3]).toEqual([]);
+    expect(phaseBouts.mock.calls[0]?.[3]).toEqual([]);
   });
 });
 
@@ -172,12 +186,12 @@ describe("PublicScheduleService.getSchedule — a fighter's bracket and Swiss ph
     matchLengths.mockImplementation(
       async (_db, _eventId, inputs) => new Map(inputs.map((input) => [input.id, 10])),
     );
-    phaseSpans.mockImplementation(async (_db, _logger, _eventId, phases) =>
-      phases.map((phase) => ({
-        ...phase,
-        startsAt: '2027-05-22T09:00:00.000Z',
-        endsAt: '2027-05-22T18:00:00.000Z',
-      })),
+    // Each phase runs 09:00 to 18:00, whoever fights its bouts.
+    phaseBouts.mockImplementation(async (_db, _logger, _eventId, phaseIds) =>
+      phaseIds.flatMap((phaseId) => [
+        blockBout(`${phaseId}-first`, { phaseId }, '2027-05-22T09:00:00Z', '2027-05-22T09:10:00Z'),
+        blockBout(`${phaseId}-final`, { phaseId }, '2027-05-22T17:50:00Z', '2027-05-22T18:00:00Z'),
+      ]),
     );
     const { service } = buildService(rows([]), {
       registrations: [{ id: 'reg-1', tournament_id: 't-1' }],
@@ -193,13 +207,22 @@ describe("PublicScheduleService.getSchedule — a fighter's bracket and Swiss ph
       inPhase('b2', 'phase-b', 'double_elim'),
     ]);
 
-    expect(phaseSpans.mock.calls[0]?.[3]).toEqual([
-      { phaseId: 'phase-b', kind: 'bracket', tournamentName: 'Open' },
-      { phaseId: 'phase-s', kind: 'swiss', tournamentName: 'Open' },
-    ]);
-    expect(schedule.phaseSpans.map((s) => [s.phaseId, s.endsAt])).toEqual([
-      ['phase-b', '2027-05-22T18:00:00.000Z'],
-      ['phase-s', '2027-05-22T18:00:00.000Z'],
+    expect(phaseBouts.mock.calls[0]?.[3]).toEqual(['phase-b', 'phase-s']);
+    expect(schedule.phaseSpans).toEqual([
+      {
+        phaseId: 'phase-b',
+        kind: 'bracket',
+        tournamentName: 'Open',
+        startsAt: '2027-05-22T09:00:00.000Z',
+        endsAt: '2027-05-22T18:00:00.000Z',
+      },
+      {
+        phaseId: 'phase-s',
+        kind: 'swiss',
+        tournamentName: 'Open',
+        startsAt: '2027-05-22T09:00:00.000Z',
+        endsAt: '2027-05-22T18:00:00.000Z',
+      },
     ]);
     expect(schedule.matches.map((m) => m.phaseId)).toEqual(['phase-b', 'phase-s', 'phase-b']);
   });
@@ -427,9 +450,11 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
   it('hands the helper each published Pool once, in the order met, and passes its spans on', async () => {
     // Pool A comes back after Pool B; the unpublished Pool and the Swiss bout stay out.
     windowsAre({});
-    poolSpans.mockImplementation(async (_db, _logger, _eventId, pools) =>
-      pools.map((pool) => ({ ...pool, startsAt: `${pool.poolId}@`, endsAt: `@${pool.poolId}` })),
-    );
+    // Pool A runs 09:00 to 10:00 and Pool B 11:00 to 12:00, whoever fights their bouts.
+    poolBouts.mockResolvedValue([
+      blockBout('b-other', { poolId: 'pool-b' }, '2027-05-22T11:00:00Z', '2027-05-22T12:00:00Z'),
+      blockBout('a-other', { poolId: 'pool-a' }, '2027-05-22T09:00:00Z', '2027-05-22T10:00:00Z'),
+    ]);
     const a = { id: 'pool-a', name: 'Pool A' };
     const { service } = buildService(rows([]), {
       registrations: [{ id: 'reg-1', tournament_id: 't-1' }],
@@ -444,16 +469,25 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
 
     const schedule = await service.getSchedule('e-1', 'p-1', null);
 
-    expect(poolSpans).toHaveBeenCalledTimes(1);
-    expect(poolSpans.mock.calls[0]?.[1]).toBeInstanceOf(Logger);
-    expect(poolSpans.mock.calls[0]?.[2]).toBe('e-1');
-    expect(poolSpans.mock.calls[0]?.[3]).toEqual([
-      { poolId: 'pool-a', poolName: 'Pool A', tournamentName: 'Open' },
-      { poolId: 'pool-b', poolName: 'Pool B', tournamentName: 'Open' },
-    ]);
-    expect(schedule.poolSpans.map((s) => [s.poolId, s.startsAt, s.endsAt])).toEqual([
-      ['pool-a', 'pool-a@', '@pool-a'],
-      ['pool-b', 'pool-b@', '@pool-b'],
+    expect(poolBouts).toHaveBeenCalledTimes(1);
+    expect(poolBouts.mock.calls[0]?.[1]).toBeInstanceOf(Logger);
+    expect(poolBouts.mock.calls[0]?.[2]).toBe('e-1');
+    expect(poolBouts.mock.calls[0]?.[3]).toEqual(['pool-a', 'pool-b']);
+    expect(schedule.poolSpans).toEqual([
+      {
+        poolId: 'pool-a',
+        poolName: 'Pool A',
+        tournamentName: 'Open',
+        startsAt: '2027-05-22T09:00:00.000Z',
+        endsAt: '2027-05-22T10:00:00.000Z',
+      },
+      {
+        poolId: 'pool-b',
+        poolName: 'Pool B',
+        tournamentName: 'Open',
+        startsAt: '2027-05-22T11:00:00.000Z',
+        endsAt: '2027-05-22T12:00:00.000Z',
+      },
     ]);
     // a1, b1, a2, swiss — the unpublished bout was dropped before any of this.
     expect(schedule.matches.map((m) => m.poolId)).toEqual(['pool-a', 'pool-b', 'pool-a', null]);
@@ -463,13 +497,10 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
     // Laure's Pool 2 runs 09:00 to 11:33; the organiser's Pool bar runs 09:00 to 12:00. Her
     // Workshop clash line read "(09:00–11:33)" under a schedule header that ended at 12:00.
     windowsAre({});
-    poolSpans.mockImplementation(async (_db, _logger, _eventId, pools) =>
-      pools.map((pool) => ({
-        ...pool,
-        startsAt: '2027-05-22T07:00:00.000Z',
-        endsAt: '2027-05-22T09:33:00.000Z',
-      })),
-    );
+    poolBouts.mockResolvedValue([
+      blockBout('first', { poolId: 'pool-2' }, '2027-05-22T07:00:00Z', '2027-05-22T07:10:00Z'),
+      blockBout('last', { poolId: 'pool-2' }, '2027-05-22T09:23:00Z', '2027-05-22T09:33:00Z'),
+    ]);
     poolBlocks.mockResolvedValue(
       new Map([
         [
@@ -496,5 +527,65 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
     expect(schedule.poolSpans.map((s) => [s.poolId, s.startsAt, s.endsAt])).toEqual([
       ['pool-2', '2027-05-22T07:00:00.000Z', '2027-05-22T10:00:00.000Z'],
     ]);
+  });
+
+  /**
+   * A voided bout is no bout (call 17): Pool 3's 12:00 bout was voided and replayed, so the Pool
+   * ends at 11:00, not 12:10; and Pool 4, where Léa's only bout was voided, is no block of hers.
+   */
+  it('leaves a voided bout out of every span, and a block where her only bout is voided', async () => {
+    windowsAre({});
+    poolBouts.mockResolvedValue([
+      blockBout('p3-a', { poolId: 'pool-3' }, '2027-05-22T10:00:00Z', '2027-05-22T11:00:00Z'),
+      blockBout(
+        'p3-void',
+        { poolId: 'pool-3' },
+        '2027-05-22T12:00:00Z',
+        '2027-05-22T12:10:00Z',
+        'voided',
+      ),
+      blockBout(
+        'p4-void',
+        { poolId: 'pool-4' },
+        '2027-05-22T14:00:00Z',
+        '2027-05-22T14:10:00Z',
+        'voided',
+      ),
+    ]);
+    const voided = (id: string, pool: { id: string; name: string }) => ({
+      ...fighterMatch(id, null, 'published', pool),
+      status: 'voided',
+    });
+    const { service } = buildService(rows([]), {
+      registrations: [{ id: 'reg-1', tournament_id: 't-1' }],
+      matches: [
+        fighterMatch('p3-a', null, 'published', { id: 'pool-3', name: 'Pool 3' }),
+        voided('p3-void', { id: 'pool-3', name: 'Pool 3' }),
+        voided('p4-void', { id: 'pool-4', name: 'Pool 4' }),
+      ],
+    });
+
+    const schedule = await service.getSchedule('e-1', 'p-1', null);
+
+    expect(schedule.poolSpans.map((s) => [s.poolId, s.startsAt, s.endsAt])).toEqual([
+      ['pool-3', '2027-05-22T10:00:00.000Z', '2027-05-22T11:00:00.000Z'],
+    ]);
+    // Her bouts themselves are still listed.
+    expect(schedule.matches.map((m) => m.id)).toEqual(['p3-a', 'p3-void', 'p4-void']);
+  });
+
+  it.each([
+    ['Pool', () => poolBouts],
+    ['bracket and Swiss', () => phaseBouts],
+  ])('fails her schedule when the %s bouts cannot be read (ruling 1138)', async (_what, read) => {
+    windowsAre({});
+    read().mockRejectedValue(new Error('matches exploded'));
+    const { service } = buildService(rows([]), {
+      registrations: [{ id: 'reg-1', tournament_id: 't-1' }],
+      matches: [fighterMatch('p1', null, 'published', { id: 'pool-1', name: 'Pool 1' })],
+    });
+
+    // `/me/upcoming` reads each Event apart and leaves this one out (`upcoming-apart.ts`).
+    await expect(service.getSchedule('e-1', 'p-1', null)).rejects.toThrow('matches exploded');
   });
 });

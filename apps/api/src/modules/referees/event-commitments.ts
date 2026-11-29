@@ -33,8 +33,7 @@ import type {
 } from '@myclash/rulesets/scheduling/referee-checker';
 import type { RefereeCommitmentPool } from '@myclash/types';
 import { sideKey } from '@myclash/types/side-key';
-import { sessionWindowMs } from '@myclash/schedule-core';
-import { eliminationEnd } from '../persons/elimination-end';
+import { eliminationEnd, sessionWindowMs } from '@myclash/schedule-core';
 import { boutWindowMs, unitWindowMs } from './board-unit-ends';
 import { fightersOf, sidesOf, type SideFighters } from './team-fighters';
 import type { AssignmentBoardPool } from './assignment-board.service';

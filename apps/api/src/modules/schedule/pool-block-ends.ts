@@ -7,13 +7,14 @@ import { barDay, readEventClock } from '../../common/event-clock';
  * A fighter's Pool ends no earlier than its programme block (operator, 2026-11-27).
  *
  * A Pool's span runs from its first placed bout to the planned end of its last
- * (`resolvePoolSpans`). The organiser's programme gives the Pool phase a longer bar —
+ * (`blockSpans`). The organiser's programme gives the Pool phase a longer bar —
  * 09:00 to 12:00 while the last bout ends at 11:33 — and the fighter's schedule header
  * already ends at the bar (`fightHeaderEnd`, ruling 2026-09-17). The Workshop clash line
  * read the bouts alone and said "09:00–11:33" under a header that said 12:00. Now the span
- * ends at the later of the two, so both say the same.
+ * ends at the later of the two, so both say the same. This file reads the bars; the stretch
+ * is `endWithBlock` in `@myclash/schedule-core` (`busy-blocks.ts`), the board's too.
  *
- * Plain functions taking `db`, like `next-bout-end.ts`. No authorization — every caller
+ * A plain function taking `db`, like `next-bout-end.ts`. No authorization — every caller
  * decides who may read before it calls.
  */
 
@@ -77,26 +78,4 @@ export async function resolvePoolBlocks(
     );
     return new Map();
   }
-}
-
-/**
- * A Pool span's end, stretched to the end of the latest bar it overlaps. Only a bar the
- * span overlaps counts, so a Saturday Pool is not stretched to a Sunday Pool bar. A bout
- * that runs past its bar keeps its own later end. A span with no readable start or end
- * is returned as it came.
- */
-export function endWithBlock(
-  span: { startsAt: string | null; endsAt: string | null },
-  blocks: readonly BlockWindow[],
-): string | null {
-  const startMs = span.startsAt ? Date.parse(span.startsAt) : NaN;
-  const endMs = span.endsAt ? Date.parse(span.endsAt) : NaN;
-  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return span.endsAt;
-  let latest = endMs;
-  for (const block of blocks) {
-    if (block.startMs < endMs && startMs < block.endMs && block.endMs > latest) {
-      latest = block.endMs;
-    }
-  }
-  return latest > endMs ? new Date(latest).toISOString() : span.endsAt;
 }

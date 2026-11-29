@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { endWithBlock, resolvePoolBlocks } from './pool-block-ends';
+import { resolvePoolBlocks } from './pool-block-ends';
 
 /**
  * A two-day Event in Paris (UTC+2 in May). The Longsword Pool bar runs 09:00–12:00 on
@@ -86,30 +86,5 @@ describe('resolvePoolBlocks', () => {
     expect(log.warn).toHaveBeenCalledTimes(1);
     expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT);
     expect(String(log.warn.mock.calls[0]?.[0])).toContain('blocks exploded');
-  });
-});
-
-describe('endWithBlock', () => {
-  const saturday = { startMs: at('2027-05-22T07:00:00Z'), endMs: at('2027-05-22T10:00:00Z') };
-  const sunday = { startMs: at('2027-05-23T07:00:00Z'), endMs: at('2027-05-23T08:00:00Z') };
-  const pool = { startsAt: '2027-05-22T07:00:00.000Z', endsAt: '2027-05-22T09:33:00.000Z' };
-
-  it("stretches a Pool that ends before its bar to the bar's end", () => {
-    expect(endWithBlock(pool, [saturday])).toBe('2027-05-22T10:00:00.000Z');
-  });
-
-  it('keeps the end of a bout that runs past its bar', () => {
-    const late = { ...pool, endsAt: '2027-05-22T10:20:00.000Z' };
-    expect(endWithBlock(late, [saturday])).toBe('2027-05-22T10:20:00.000Z');
-  });
-
-  it('ignores a bar the Pool does not overlap: Saturday is not stretched to Sunday', () => {
-    expect(endWithBlock(pool, [sunday])).toBe(pool.endsAt);
-    expect(endWithBlock(pool, [saturday, sunday])).toBe('2027-05-22T10:00:00.000Z');
-  });
-
-  it('returns a span with no start or no end as it came', () => {
-    expect(endWithBlock({ startsAt: null, endsAt: pool.endsAt }, [saturday])).toBe(pool.endsAt);
-    expect(endWithBlock({ startsAt: pool.startsAt, endsAt: null }, [saturday])).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { resolvePhaseSpans, resolvePoolSpans } from '../schedule/duty-windows';
+import { resolvePhaseBouts, resolvePoolBouts } from '../schedule/duty-windows';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { resolvePoolBlocks } from '../schedule/pool-block-ends';
 import { PublicScheduleService } from './public-schedule.service';
@@ -16,8 +16,8 @@ import { PublicScheduleService } from './public-schedule.service';
  */
 vi.mock('../schedule/duty-windows', () => ({
   resolveDutyWindows: vi.fn(),
-  resolvePoolSpans: vi.fn(),
-  resolvePhaseSpans: vi.fn(),
+  resolvePoolBouts: vi.fn(),
+  resolvePhaseBouts: vi.fn(),
 }));
 vi.mock('../schedule/match-lengths', () => ({ resolveMatchLengths: vi.fn() }));
 vi.mock('../schedule/next-bout-end', () => ({ resolveNextBoutEnds: vi.fn() }));
@@ -27,8 +27,8 @@ vi.mock('../schedule/pool-block-ends', async (importOriginal) => ({
 }));
 
 beforeEach(() => {
-  vi.mocked(resolvePoolSpans).mockResolvedValue([]);
-  vi.mocked(resolvePhaseSpans).mockResolvedValue([]);
+  vi.mocked(resolvePoolBouts).mockResolvedValue([]);
+  vi.mocked(resolvePhaseBouts).mockResolvedValue([]);
   vi.mocked(resolvePoolBlocks).mockResolvedValue(new Map());
   vi.mocked(resolveMatchLengths).mockImplementation(
     async (_db, _eventId, inputs) => new Map(inputs.map((input) => [input.id, 5])),
@@ -257,6 +257,57 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
     const schedule = await service.getSchedule('e-1', 'p-chloe', null);
     expect(schedule.matches.map(shown)).toEqual([
       ['m-bye', 'Lyon Blades', false, null, 'draw', 0, 0],
+    ]);
+  });
+
+  // Rulings 1131/1139: a member's outcome is her team's. The bracket runs 09:00 to 18:00; Lyon
+  // loses its semi-final at 11:00 with nothing left to fight, so Chloé is free from 11:05.
+  it("ends a member's bracket where her team is out", async () => {
+    const bracket = { ...phase('Team Open', 'published'), type: 'single_elim' };
+    const inBracket = { phase_id: 'phase-b', phases: bracket };
+    const span = (id: string, start: string, end: string) => ({
+      id,
+      poolId: null,
+      phaseId: 'phase-b',
+      status: 'scheduled',
+      startMs: Date.parse(start),
+      endMs: Date.parse(end),
+    });
+    vi.mocked(resolvePhaseBouts).mockResolvedValue([
+      span('first', '2027-05-22T09:00:00Z', '2027-05-22T09:05:00Z'),
+      span('final', '2027-05-22T17:55:00Z', '2027-05-22T18:00:00Z'),
+    ]);
+    const { service } = serviceFor([
+      bout(
+        'm-won',
+        '2027-05-22T09:00:00Z',
+        { red: [null, LYON], blue: [null, PARIS] },
+        {
+          ...done(5, 3, LYON),
+          ...inBracket,
+        },
+      ),
+      bout(
+        'm-lost',
+        '2027-05-22T11:00:00Z',
+        { red: [null, PARIS], blue: [null, LYON] },
+        {
+          ...done(6, 2, PARIS),
+          ...inBracket,
+        },
+      ),
+    ]);
+
+    const schedule = await service.getSchedule('e-1', 'p-chloe', null);
+
+    expect(schedule.phaseSpans).toEqual([
+      {
+        phaseId: 'phase-b',
+        kind: 'bracket',
+        tournamentName: 'Team Open',
+        startsAt: '2027-05-22T09:00:00.000Z',
+        endsAt: '2027-05-22T11:05:00.000Z',
+      },
     ]);
   });
 });

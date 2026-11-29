@@ -26,8 +26,8 @@ import { PublicPersonService } from './public-person.service';
 // The schedule's own reads beyond the gate: proven by their own tests.
 vi.mock('../schedule/duty-windows', () => ({
   resolveDutyWindows: vi.fn(async () => new Map()),
-  resolvePoolSpans: vi.fn(async () => []),
-  resolvePhaseSpans: vi.fn(async () => []),
+  resolvePoolBouts: vi.fn(async () => []),
+  resolvePhaseBouts: vi.fn(async () => []),
 }));
 
 const EVENT = '11111111-1111-4111-8111-111111111111';
