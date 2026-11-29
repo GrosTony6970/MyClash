@@ -33,7 +33,7 @@ describe('the MCP door, over HTTP', () => {
       result: { serverInfo: { name: string; version: string } };
     };
     expect(body.result.serverInfo.name).toBe('myclash');
-    expect(body.result.serverInfo.version).toBe('1.3.0');
+    expect(body.result.serverInfo.version).toBe('1.4.0');
   });
 
   it('lists every tool, sorted', async () => {
