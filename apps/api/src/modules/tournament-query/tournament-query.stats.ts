@@ -1,7 +1,7 @@
 import { boutOutcomes } from '@myclash/rulesets';
 import { sideKey } from '@myclash/types/side-key';
 import type { RankMetric } from './tournament-query.types';
-import { percent } from './tournament-query.words';
+import { percent, type QueryWords } from './tournament-query.words';
 
 /**
  * The query tools' counts of an entrant's bouts, one rule for both kinds of Tournament (ruling
@@ -132,8 +132,8 @@ function metricValue(stats: StatLine, metric: RankMetric) {
   return stats.matches;
 }
 
-export function formatMetric(stats: StatLine, metric: RankMetric) {
-  if (metric.endsWith('_rate')) return percent(metricValue(stats, metric));
+export function formatMetric(t: QueryWords, stats: StatLine, metric: RankMetric) {
+  if (metric.endsWith('_rate')) return percent(t, metricValue(stats, metric));
   return metricValue(stats, metric);
 }
 

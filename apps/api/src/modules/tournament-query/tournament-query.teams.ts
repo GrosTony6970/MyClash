@@ -165,7 +165,7 @@ export function teamRanking(
     [col.team]: row.entrant.name,
     [col.matches]: row.stats.matches,
     [col.wins]: row.stats.wins,
-    [words.column]: formatMetric(row.stats, options.metric),
+    [words.column]: formatMetric(t, row.stats, options.metric),
   }));
   const notes = [t('queryAnswers.note.minMatches', { n: options.minMatches })];
   if (rows.length === 0) {

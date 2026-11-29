@@ -232,8 +232,9 @@ export function severalPeople(
   };
 }
 
-export function percent(value: number) {
-  return `${Math.round(value * 100)}%`;
+/** A rate as a percentage in the answer's language: "42%", "42 %" in French. */
+export function percent(t: QueryWords, value: number) {
+  return t('queryAnswers.cell.percent', { n: Math.round(value * 100) });
 }
 
 export function formatDuration(t: QueryWords, ms: number) {

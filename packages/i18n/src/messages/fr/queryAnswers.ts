@@ -107,7 +107,8 @@ export const queryAnswers = {
   },
   cell: {
     toBeDecided: 'À déterminer',
-    versus: '{red} contre {blue}',
+    versus: '{red} vs {blue}',
+    percent: '{n} %',
     complete: 'Terminé',
     inProgress: 'En cours',
     notAvailable: 'n.d.',
@@ -130,7 +131,7 @@ export const queryAnswers = {
     unknownPool: 'Poule inconnue : « {value} ». Poules connues : {known}.',
     unknownLice: 'Lice inconnue : « {value} ». Lices connues : {known}.',
     unknownDivision: 'Division inconnue : « {value} ». Divisions connues : {known}.',
-    metricRequired: 'Il faut une mesure de classement',
+    metricRequired: 'Il faut un critère de classement',
     fighterRequired: 'Il faut un combattant',
     judgeRequired: 'Il faut un arbitre',
     poolOrWeapon: 'Choisissez une poule ou une arme pour le classement',

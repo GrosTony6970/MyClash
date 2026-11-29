@@ -64,8 +64,8 @@ function dataTexts(): Set<string> {
   );
 }
 
-/** A number the answer formats itself: a count, a percentage, a clock time (T19's). */
-const FORMATTED = /^(\d+%|\d{1,2}:\d{2}( [AP]M)?)$/;
+/** A number the answer formats itself: a clock time (T19's). A percentage is a word: "42 %". */
+const FORMATTED = /^\d{1,2}:\d{2}( [AP]M)?$/;
 
 function wordsOf(result: ToolResult): string[] {
   const cells = (record: Record<string, string | number>) => [
@@ -94,7 +94,9 @@ function wordsOf(result: ToolResult): string[] {
 /** The texts of the answer that are neither a marker, nor fixture data, nor a formatted number. */
 function strayWords(result: ToolResult, data: Set<string>): string[] {
   const isData = (text: string) =>
-    text.split(/, | · /).every((part) => data.has(part) || FORMATTED.test(part));
+    text
+      .split(/, | · /)
+      .every((part) => data.has(part) || MARKER.test(part) || FORMATTED.test(part));
   return wordsOf(result).filter((text) => text !== '' && !MARKER.test(text) && !isData(text));
 }
 
@@ -225,10 +227,24 @@ describe('a French screen', () => {
     expect(result.title).toBe('Combats trouvés');
     expect(result.columns).toEqual(['Combat', 'Poule', 'Lice', 'Combattants', 'Statut', 'Prévu à']);
     expect(result.rows?.map((row) => [row['Combattants'], row['Statut']])).toEqual([
-      ['Ada Lovelace contre Grace Hopper', 'Terminé'],
-      ['Grace Hopper contre Ada Lovelace', 'Terminé'],
-      ['Ada Lovelace contre Grace Hopper', 'Prévu'],
+      ['Ada Lovelace vs Grace Hopper', 'Terminé'],
+      ['Grace Hopper vs Ada Lovelace', 'Terminé'],
+      ['Ada Lovelace vs Grace Hopper', 'Prévu'],
     ]);
+  });
+
+  it('writes a percentage the French way, a space before the sign; English keeps none', async () => {
+    world(everyToolTables(), standings());
+    const args = { metric: 'win_rate', min_matches: 0 };
+
+    const fr = await service.execute(tournament, 'rank_fighters', args, queryWords('fr'));
+    const en = await service.execute(tournament, 'rank_fighters', args, queryWords('en'));
+
+    const rates = (rows: ToolResult['rows']) =>
+      (rows ?? []).flatMap((row) => Object.values(row).filter((v) => String(v).includes('%')));
+    expect(rates(fr.rows).length).toBeGreaterThan(0);
+    expect(rates(fr.rows).every((rate) => /^\d+ %$/.test(String(rate)))).toBe(true);
+    expect(rates(en.rows).every((rate) => /^\d+%$/.test(String(rate)))).toBe(true);
   });
 
   it('reads a team Tournament in French: the teams, the members and their places', async () => {

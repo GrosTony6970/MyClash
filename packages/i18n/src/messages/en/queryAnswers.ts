@@ -120,6 +120,7 @@ export const queryAnswers = {
   cell: {
     toBeDecided: 'TBD',
     versus: '{red} vs {blue}',
+    percent: '{n}%',
     complete: 'Complete',
     inProgress: 'In progress',
     notAvailable: 'n/a',

@@ -358,7 +358,7 @@ export class TournamentQueryToolsService {
         [col.losses]: stats.losses,
         [col.doubles]: stats.doubles,
         [col.afterblows]: stats.afterblows,
-        [col.winRate]: percent(stats.winRate),
+        [col.winRate]: percent(t, stats.winRate),
       },
       metadata: { tool_name: 'get_fighter_stats', arguments: args },
     } satisfies ToolResult;
@@ -527,7 +527,7 @@ export class TournamentQueryToolsService {
         [col.club]: row.entrant.club_name ?? '',
         [col.matches]: row.stats.matches,
         [col.wins]: row.stats.wins,
-        [words.column]: formatMetric(row.stats, options.metric),
+        [words.column]: formatMetric(t, row.stats, options.metric),
       }),
     );
     const notes = [t('queryAnswers.note.minMatches', { n: options.minMatches })];
@@ -637,7 +637,7 @@ export class TournamentQueryToolsService {
       );
       fighterCounts.push(clubFighters.length);
       wins.push(totals.wins);
-      winRates.push(percent(totals.winRate));
+      winRates.push(percent(t, totals.winRate));
     }
     const metrics = { [col.fighters]: fighterCounts, [col.wins]: wins, [col.winRate]: winRates };
     return {
