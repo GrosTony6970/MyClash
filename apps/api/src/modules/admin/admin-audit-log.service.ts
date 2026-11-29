@@ -14,6 +14,7 @@ import {
   MAX_PAYLOAD_REFS,
   addRefs,
 } from '../entity-label/entity-label.service';
+import { databaseFailed } from '../../common/database-failed';
 
 const AUDIT_LOG_COLUMNS =
   'id, actor_user_id, action, entity_type, entity_id, payload_json, created_at';
@@ -100,7 +101,7 @@ interface ListQueryLike extends QueryLike {
       to: number,
     ): Promise<{
       data: unknown;
-      error: { message?: string } | null;
+      error: { code?: string | null } | null;
       count?: number | null;
     }>;
   };
@@ -113,7 +114,7 @@ interface ExportQueryLike extends QueryLike {
   ): {
     limit(limit: number): Promise<{
       data: unknown;
-      error: { message?: string } | null;
+      error: { code?: string | null } | null;
     }>;
   };
 }
@@ -218,7 +219,7 @@ export class AdminAuditLogService {
       .order('created_at', { ascending: false })
       .range(from, to);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of audit_log', error);
     const rawRows = (data as RawAuditLogRow[] | null) ?? [];
 
     // One budget for the whole page: a single pathological payload can't starve
@@ -277,7 +278,7 @@ export class AdminAuditLogService {
       .order('created_at', { ascending: false })
       .limit(EXPORT_LIMIT);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of audit_log', error);
     return toCsv((data as AuditLogExportRow[] | null) ?? []);
   }
 }

@@ -17,6 +17,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 import type { DataQualityFindingStatus } from './dto/data-quality.dto';
 import { PlatformAISettingsService } from './platform-ai-settings.service';
+import { databaseFailed } from '../../common/database-failed';
 
 type FindingType =
   | 'global_person_duplicate'
@@ -349,7 +350,7 @@ export class AIDataQualityService {
       .from('ai_data_quality_scans')
       .select('*')
       .order('started_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of ai_data_quality_scans', error);
     return data ?? [];
   }
 
@@ -370,7 +371,7 @@ export class AIDataQualityService {
     if (filters.severity) query = query.eq('severity', filters.severity);
 
     const { data, error } = await query;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of ai_data_quality_findings', error);
     return data ?? [];
   }
 
@@ -391,7 +392,7 @@ export class AIDataQualityService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of ai_data_quality_findings', error);
     return data;
   }
 
@@ -406,7 +407,7 @@ export class AIDataQualityService {
       .select('id')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of ai_data_quality_scans', error);
     return data as { id: string };
   }
 
@@ -442,7 +443,7 @@ export class AIDataQualityService {
       .in('status', ['open', 'resolved'])
       .is('reviewed_at', null)
       .lt('updated_at', scanStartedAt);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of ai_data_quality_findings', error);
 
     const rows = (data ?? []) as Array<{ id: string; fingerprint: string; status: string }>;
     const toClose = rows.filter((row) => row.status === 'open' && !seen.has(row.fingerprint));
@@ -473,7 +474,7 @@ export class AIDataQualityService {
         .in('id', chunk)
         .eq('status', from)
         .is('reviewed_at', null);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of ai_data_quality_findings', error);
     }
   }
 
@@ -487,7 +488,7 @@ export class AIDataQualityService {
       .select(
         'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at',
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     const rows = (data ?? []) as Array<
       GlobalPersonRow & { clubs?: { name: string | null } | { name: string | null }[] | null }
     >;
@@ -503,7 +504,7 @@ export class AIDataQualityService {
       // No `verified` column exists — verification is derived from the
       // `unverified` TEXT flag ('true'/'false') below.
       .select('id, name, abbreviation, city, country_code, unverified');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of clubs', error);
     return (data ?? []) as ClubRow[];
   }
 
@@ -517,7 +518,7 @@ export class AIDataQualityService {
       .select(
         'id, person_id, global_person_id, global_persons!referee_qualifications_person_id_fkey(given_name, family_name, display_name)',
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_qualifications', error);
     return (data ?? []) as RefereeQualificationRow[];
   }
 
@@ -925,7 +926,7 @@ export class AIDataQualityService {
     const { data, error } = await this.supabase.service
       .from('persons')
       .select('id, event_id, given_name, family_name, global_person_id, club_id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as EventPersonRow[];
   }
 
@@ -935,7 +936,7 @@ export class AIDataQualityService {
     const { data, error } = await this.supabase.service
       .from('registrations')
       .select('id, persons!inner(global_person_id)');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     const rows = (data ?? []) as Array<{
       id: string;
       persons: { global_person_id: string | null } | { global_person_id: string | null }[] | null;

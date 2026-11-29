@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,7 +13,8 @@ import { mailedLink, signInDoor } from '../mail/mailed-link';
 import { RESERVED_SLUGS } from '../organizations/dto/signup.dto';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog, maskEmail } from '../../common/audit-log';
-import { authServerReason } from '../../common/log-reason';
+import { authServerReason, OwnWordsError } from '../../common/log-reason';
+import { databaseFailed } from '../../common/database-failed';
 import { UserDirectoryService } from '../user-directory/user-directory.service';
 import { deleteInstructorPhotosOf } from '../workshops/workshop-instructor-photo';
 import type {
@@ -23,6 +25,15 @@ import type {
 import { generateTemporaryPassword } from '../../common/temp-password';
 
 const PROTECTED_ORG_SLUG = 'myclash-hq';
+
+/**
+ * A failure that is already answered: a refusal we named (any `HttpException`), or a fault in our
+ * own words (`databaseFailed`'s `OwnWordsError`, a 500). The catch-alls below pass it on as it is,
+ * so a fault never turns back into a 400 "Failed to …" (plan call 10).
+ */
+function answeredAlready(err: unknown): boolean {
+  return err instanceof HttpException || err instanceof OwnWordsError;
+}
 
 interface AuthUserDisplay {
   email?: string;
@@ -408,9 +419,7 @@ export class AdminOrganizationsService {
       .eq('id', id)
       .select('id, name, slug')
       .single();
-    if (error || !data) {
-      throw new BadRequestException(error?.message ?? 'Failed to update organization');
-    }
+    if (error || !data) throw databaseFailed('the write of organizations', error ?? {});
     await this.writeAuditLog(actorUserId, 'org.update', 'organization', id, patch);
     return data as { id: string; name: string; slug: string };
   }
@@ -452,11 +461,11 @@ export class AdminOrganizationsService {
 
       const { error } = await this.supabase.service.from('organizations').delete().eq('id', id);
 
-      if (error) throw error;
+      if (error) throw databaseFailed('the write of organizations', error);
       this.logger.log(`Organization ${id} hard-deleted by ${actorUserId}`);
       await this.leagues.rerankAfterDelete(leagueIds, `organization ${id}`);
     } catch (err) {
-      if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
+      if (answeredAlready(err)) throw err;
       this.logger.error(`Failed to delete org ${id}: ${String(err)}`);
       throw new BadRequestException('Failed to delete organization');
     }
@@ -600,7 +609,7 @@ export class AdminOrganizationsService {
         action,
       };
     } catch (err) {
-      if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
+      if (answeredAlready(err)) throw err;
       this.logger.error(`Failed to assign owner for org ${orgId}: ${String(err)}`);
       throw new BadRequestException('Failed to assign ownership');
     }
@@ -699,11 +708,12 @@ export class AdminOrganizationsService {
         .update({ status })
         .eq('id', id);
 
-      if (error) throw error;
+      if (error) throw databaseFailed('the write of organizations', error);
 
       await this.writeAuditLog(actorUserId, action, 'organization', id, { status });
       this.logger.log(`Organization ${id} status → ${status} by ${actorUserId}`);
     } catch (err) {
+      if (answeredAlready(err)) throw err;
       this.logger.error(`Failed to update org ${id} status: ${String(err)}`);
       throw new BadRequestException(`Failed to ${action} organization`);
     }

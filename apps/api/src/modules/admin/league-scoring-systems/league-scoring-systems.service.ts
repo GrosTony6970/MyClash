@@ -8,6 +8,7 @@ import {
 import { SupabaseService } from '../../supabase/supabase.service';
 import { insertAuditLog } from '../../../common/audit-log';
 import { assertPlatformTier } from '../../../common/auth/platform-role';
+import { databaseFailed } from '../../../common/database-failed';
 
 /**
  * Registry of reusable named league scoring systems.
@@ -87,7 +88,7 @@ export class LeagueScoringSystemsService {
       .select('*')
       .order('is_builtin', { ascending: false })
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_scoring_systems', error);
     return (data ?? []) as LeagueScoringSystemRow[];
   }
 
@@ -98,7 +99,7 @@ export class LeagueScoringSystemsService {
       .eq('code', code)
       .eq('is_archived', false)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_scoring_systems', error);
     return (data as LeagueScoringSystemRow | null) ?? null;
   }
 
@@ -126,7 +127,7 @@ export class LeagueScoringSystemsService {
       if (error.message.includes('duplicate')) {
         throw new ConflictException(`Scoring system code "${code}" already exists`);
       }
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of league_scoring_systems', error);
     }
     const row = data as LeagueScoringSystemRow;
     await this.writeAuditLog(userId, 'league.scoring_system.created', row.id, {
@@ -164,7 +165,7 @@ export class LeagueScoringSystemsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_scoring_systems', error);
     const row = data as LeagueScoringSystemRow;
 
     await this.snapshotVersion(row, userId);
@@ -185,7 +186,7 @@ export class LeagueScoringSystemsService {
       .select('*')
       .eq('league_scoring_system_id', id)
       .order('published_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_scoring_system_versions', error);
     return (data ?? []) as LeagueScoringSystemVersionRow[];
   }
 
@@ -199,7 +200,8 @@ export class LeagueScoringSystemsService {
       .eq('id', versionId)
       .eq('league_scoring_system_id', id)
       .maybeSingle();
-    if (targetError) throw new BadRequestException(targetError.message);
+    if (targetError)
+      throw databaseFailed('the read of league_scoring_system_versions', targetError);
     if (!targetData) {
       throw new NotFoundException(`Version ${versionId} not found for scoring system ${id}`);
     }
@@ -219,7 +221,7 @@ export class LeagueScoringSystemsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_scoring_systems', error);
     const row = data as LeagueScoringSystemRow;
 
     await this.snapshotVersion(row, userId);
@@ -250,7 +252,7 @@ export class LeagueScoringSystemsService {
       .eq('league_scoring_system_id', row.id)
       .eq('version', row.version)
       .maybeSingle();
-    if (probeError) throw new BadRequestException(probeError.message);
+    if (probeError) throw databaseFailed('the read of league_scoring_system_versions', probeError);
     if (existing) return;
 
     const { error: insertError } = await this.supabase.service
@@ -264,7 +266,8 @@ export class LeagueScoringSystemsService {
         description: row.description,
         published_by_user_id: userId,
       });
-    if (insertError) throw new BadRequestException(insertError.message);
+    if (insertError)
+      throw databaseFailed('the write of league_scoring_system_versions', insertError);
   }
 
   async clone(id: string, userId: string): Promise<LeagueScoringSystemRow> {
@@ -285,7 +288,7 @@ export class LeagueScoringSystemsService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_scoring_systems', error);
     const row = data as LeagueScoringSystemRow;
     await this.writeAuditLog(userId, 'league.scoring_system.cloned', row.id, {
       code: row.code,
@@ -307,7 +310,7 @@ export class LeagueScoringSystemsService {
       .from('leagues')
       .select('id', { count: 'exact', head: true })
       .or(`scoring_system.eq.${existing.code},scoring_system.like.${existing.code}@%`);
-    if (countError) throw new BadRequestException(countError.message);
+    if (countError) throw databaseFailed('the read of leagues', countError);
     if ((count ?? 0) > 0) {
       throw new ConflictException(
         `Cannot delete: ${count} league(s) still use the "${existing.code}" scoring system.`,
@@ -320,7 +323,7 @@ export class LeagueScoringSystemsService {
       .from('league_scoring_systems')
       .delete()
       .eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_scoring_systems', error);
 
     await this.writeAuditLog(userId, 'league.scoring_system.deleted', id, {
       code: existing.code,
@@ -349,7 +352,7 @@ export class LeagueScoringSystemsService {
       .from('league_scoring_systems')
       .update({ is_default: false, updated_at: new Date().toISOString() })
       .eq('is_default', true);
-    if (clearErr) throw new BadRequestException(clearErr.message);
+    if (clearErr) throw databaseFailed('the write of league_scoring_systems', clearErr);
 
     const { data, error } = await this.supabase.service
       .from('league_scoring_systems')
@@ -357,7 +360,7 @@ export class LeagueScoringSystemsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_scoring_systems', error);
     const row = data as LeagueScoringSystemRow;
 
     await this.writeAuditLog(userId, 'league.scoring_system.default_set', row.id, {
@@ -373,7 +376,7 @@ export class LeagueScoringSystemsService {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_scoring_systems', error);
     if (!data) throw new NotFoundException(`Scoring system ${id} not found`);
     return data as LeagueScoringSystemRow;
   }
@@ -401,7 +404,7 @@ export class LeagueScoringSystemsService {
         .select('id')
         .eq('code', candidate)
         .maybeSingle();
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of league_scoring_systems', error);
       if (!data) return candidate;
       candidate = `${base}_${suffix}`;
     }

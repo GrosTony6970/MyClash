@@ -17,6 +17,7 @@ import type { ListExchangeEditRequestsDto } from './dto/exchange-edit-requests.d
 import { ExchangeEditRequestsAdminService } from './exchange-edit-requests.service';
 import { UserDirectoryService } from '../user-directory/user-directory.service';
 import { deleteInstructorPhotosOf } from '../workshops/workshop-instructor-photo';
+import { databaseFailed } from '../../common/database-failed';
 
 // ── Public interface ──────────────────────────────────────────────────────────
 
@@ -46,6 +47,9 @@ export interface ReviewQueueItem {
   reviewedAt: string | null;
   createdAt: string;
 }
+
+/** The request tables a reject reads and writes; a closed list, so a log line may name one. */
+type ReviewRequestTable = 'deletion_requests' | 'club_review_requests';
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
@@ -255,7 +259,7 @@ export class ReviewQueueService {
     if (statusFilter !== 'all') q = q.eq('status', statusFilter) as typeof q;
 
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of deletion_requests', error);
     const rows = (data ?? []) as Record<string, unknown>[];
 
     // Batch resolve: user names + org names + target labels
@@ -363,7 +367,7 @@ export class ReviewQueueService {
     if (statusFilter !== 'all') q = q.eq('status', statusFilter) as typeof q;
 
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of club_review_requests', error);
     const rows = (data ?? []) as Record<string, unknown>[];
 
     const userIds = [
@@ -429,7 +433,7 @@ export class ReviewQueueService {
     q = q.neq('status', 'removed') as typeof q;
 
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     const rows = (data ?? []) as Record<string, unknown>[];
 
     const userIds = [
@@ -507,7 +511,7 @@ export class ReviewQueueService {
     if (dbStatus !== 'all') q = q.eq('status', dbStatus) as typeof q;
 
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     const rows = (data ?? []) as Record<string, unknown>[];
 
     const userIds = [
@@ -590,7 +594,7 @@ export class ReviewQueueService {
       .eq('id', id)
       .maybeSingle();
 
-    if (fetchErr) throw new BadRequestException(fetchErr.message);
+    if (fetchErr) throw databaseFailed('the read of deletion_requests', fetchErr);
     if (!row) throw new BadRequestException(`Deletion request ${id} not found`);
 
     const req = row as Record<string, unknown>;
@@ -614,13 +618,13 @@ export class ReviewQueueService {
         .from('events')
         .delete()
         .eq('id', targetId);
-      if (delErr) throw new BadRequestException(`Failed to delete event: ${delErr.message}`);
+      if (delErr) throw databaseFailed('the write of events', delErr);
     } else if (targetType === 'tournament') {
       const { error: delErr } = await this.supabase.service
         .from('tournaments')
         .delete()
         .eq('id', targetId);
-      if (delErr) throw new BadRequestException(`Failed to delete tournament: ${delErr.message}`);
+      if (delErr) throw databaseFailed('the write of tournaments', delErr);
     } else {
       throw new BadRequestException(`Unknown target_type: ${targetType}`);
     }
@@ -637,7 +641,7 @@ export class ReviewQueueService {
         updated_at: now,
       })
       .eq('id', id);
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of deletion_requests', updateErr);
 
     await this.writeAuditLog(actorUserId, 'deletion.approve', targetType, targetId, {
       requestId: id,
@@ -652,7 +656,7 @@ export class ReviewQueueService {
       .eq('id', id)
       .maybeSingle();
 
-    if (fetchErr) throw new BadRequestException(fetchErr.message);
+    if (fetchErr) throw databaseFailed('the read of club_review_requests', fetchErr);
     if (!row) throw new BadRequestException(`Club review request ${id} not found`);
 
     const req = row as Record<string, unknown>;
@@ -669,7 +673,7 @@ export class ReviewQueueService {
         updated_at: now,
       })
       .eq('id', id);
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of club_review_requests', updateErr);
 
     await this.writeAuditLog(actorUserId, 'club_review.approve', 'club_review_request', id, {});
   }
@@ -677,7 +681,7 @@ export class ReviewQueueService {
   // ── Private: uniform reject ───────────────────────────────────────────────────
 
   private async rejectRow(
-    table: string,
+    table: ReviewRequestTable,
     id: string,
     actorUserId: string,
     rejectionReason: string,
@@ -690,7 +694,7 @@ export class ReviewQueueService {
       .eq('id', id)
       .maybeSingle();
 
-    if (fetchErr) throw new BadRequestException(fetchErr.message);
+    if (fetchErr) throw databaseFailed(`the read of ${table}`, fetchErr);
     if (!row) throw new BadRequestException(`${table} ${id} not found`);
 
     const req = row as Record<string, unknown>;
@@ -709,7 +713,7 @@ export class ReviewQueueService {
         updated_at: now,
       })
       .eq('id', id);
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed(`the write of ${table}`, updateErr);
 
     await this.writeAuditLog(actorUserId, auditAction, auditEntityType, id, {
       rejectionReason,
@@ -726,7 +730,7 @@ export class ReviewQueueService {
       .from('organizations')
       .select('id, name')
       .in('id', orgIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
 
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
       map.set(row['id'] as string, row['name'] as string);
@@ -742,7 +746,7 @@ export class ReviewQueueService {
       .from('events')
       .select('id, name')
       .in('id', eventIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
 
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
       map.set(row['id'] as string, row['name'] as string);
@@ -758,7 +762,7 @@ export class ReviewQueueService {
       .from('tournaments')
       .select('id, name')
       .in('id', tournamentIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
 
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
       map.set(row['id'] as string, row['name'] as string);
@@ -774,7 +778,7 @@ export class ReviewQueueService {
       .from('clubs')
       .select('id, name')
       .in('id', clubIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of clubs', error);
 
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
       map.set(row['id'] as string, row['name'] as string);

@@ -47,6 +47,7 @@ import {
 } from '../../../common/ruleset-export';
 import type { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
 import { validateMatchFormatDefaults, validatePointsCapTfConfig } from './match-format-defaults';
+import { databaseFailed } from '../../../common/database-failed';
 
 export interface CustomRulesetRow {
   id: string;
@@ -448,7 +449,7 @@ export class CustomRulesetsService {
       .order('is_default', { ascending: false })
       .order('is_system', { ascending: false })
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of custom_rulesets', error);
     return (data ?? []) as CustomRulesetRow[];
   }
 
@@ -458,7 +459,7 @@ export class CustomRulesetsService {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of custom_rulesets', error);
     if (!data) throw new NotFoundException(`Custom ruleset ${id} not found`);
     return this.hydrateSystemRow(data as CustomRulesetRow);
   }
@@ -526,7 +527,7 @@ export class CustomRulesetsService {
       if (error?.message?.includes('unique')) {
         throw new ConflictException(`Ruleset code "${code}" already exists`);
       }
-      throw new BadRequestException(error?.message ?? 'Insert failed');
+      throw databaseFailed('the write of custom_rulesets', error ?? {});
     }
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.create', (data as CustomRulesetRow).id, {
@@ -617,7 +618,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Update failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.update', id, {
       fields: Object.keys(updates),
@@ -699,7 +700,7 @@ export class CustomRulesetsService {
       })
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Clone failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.clone', (data as CustomRulesetRow).id, {
       sourceId: id,
@@ -727,7 +728,7 @@ export class CustomRulesetsService {
     }
 
     const { error } = await this.supabase.service.from('custom_rulesets').delete().eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of custom_rulesets', error);
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.delete', id, { code: existing.code });
     return { archived: false };
@@ -754,7 +755,7 @@ export class CustomRulesetsService {
       .from('custom_rulesets')
       .update({ version: bumped, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (bumpError) throw new BadRequestException(bumpError.message);
+    if (bumpError) throw databaseFailed('the write of custom_rulesets', bumpError);
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.version.snapshot', id, {
       version: existing.version,
@@ -778,7 +779,7 @@ export class CustomRulesetsService {
       .from('custom_rulesets')
       .update({ decision_edition: TODAYS_EDITION })
       .eq('id', row.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of custom_rulesets', error);
     return { ...row, decision_edition: TODAYS_EDITION };
   }
 
@@ -807,7 +808,7 @@ export class CustomRulesetsService {
       // (e.g. publish → unpublish → publish without changes). That's harmless;
       // skip silently.
       if (!/unique|duplicate/i.test(error.message)) {
-        throw new BadRequestException(error.message);
+        throw databaseFailed('the write of custom_ruleset_versions', error);
       }
     }
   }
@@ -906,7 +907,7 @@ export class CustomRulesetsService {
       .select('*')
       .eq('custom_ruleset_id', id)
       .order('published_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of custom_ruleset_versions', error);
     return (data ?? []) as CustomRulesetVersionRow[];
   }
 
@@ -937,7 +938,7 @@ export class CustomRulesetsService {
       .eq('id', versionId)
       .eq('custom_ruleset_id', id)
       .maybeSingle();
-    if (snapErr) throw new BadRequestException(snapErr.message);
+    if (snapErr) throw databaseFailed('the read of custom_ruleset_versions', snapErr);
     if (!snap) throw new NotFoundException(`Version ${versionId} not found for ruleset ${id}`);
     const snapshot = snap as CustomRulesetVersionRow;
 
@@ -958,7 +959,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Rollback failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.rollback', id, {
       restoredVersion: snapshot.version,
@@ -1002,7 +1003,7 @@ export class CustomRulesetsService {
       .from('custom_rulesets')
       .update({ is_default: false, updated_at: new Date().toISOString() })
       .eq('is_default', true);
-    if (clearError) throw new BadRequestException(clearError.message);
+    if (clearError) throw databaseFailed('the write of custom_rulesets', clearError);
 
     const { data, error } = await this.supabase.service
       .from('custom_rulesets')
@@ -1010,7 +1011,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Set default failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.set_default', id, { code: target.code });
     return data as CustomRulesetRow;
@@ -1039,7 +1040,7 @@ export class CustomRulesetsService {
       .order('is_system', { ascending: false })
       .order('owner_organization_id', { ascending: true })
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of custom_rulesets', error);
     // Hydrate system rows with the coded rankingChain + metadata (incl. the
     // score formula) so the org-facing ruleset view can render the read-only
     // "System ruleset details" panel — the org list is the only org-visible
@@ -1084,7 +1085,7 @@ export class CustomRulesetsService {
       .neq('status', 'archived')
       .order('is_system', { ascending: false })
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of custom_rulesets', error);
     // `unknown` hop: the select is assembled from RULESET_LINEAGE_COLUMNS, and
     // the typed client can only infer columns from a string literal.
     const rows = (data ?? []) as unknown as CatalogScoringRow[];
@@ -1174,7 +1175,7 @@ export class CustomRulesetsService {
       if (error?.message?.includes('unique')) {
         throw new ConflictException(`Ruleset code "${code}" already exists`);
       }
-      throw new BadRequestException(error?.message ?? 'Insert failed');
+      throw databaseFailed('the write of custom_rulesets', error ?? {});
     }
 
     await this.writeAuditLog(
@@ -1219,7 +1220,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Submit failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.submit_for_review', id, {});
     return data as CustomRulesetRow;
@@ -1325,7 +1326,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Approve failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.approve_public', id, {});
     return data as CustomRulesetRow;
@@ -1357,7 +1358,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Reject failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, 'custom_ruleset.reject_submission', id, {
       reason: trimmed,
@@ -1379,7 +1380,7 @@ export class CustomRulesetsService {
       return { archived: true };
     }
     const { error } = await this.supabase.service.from('custom_rulesets').delete().eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of custom_rulesets', error);
     await this.writeAuditLog(actorUserId, 'custom_ruleset.delete_for_org', id, {});
     return { archived: false };
   }
@@ -1395,7 +1396,7 @@ export class CustomRulesetsService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Status update failed');
+    if (error || !data) throw databaseFailed('the write of custom_rulesets', error ?? {});
 
     await this.writeAuditLog(actorUserId, `custom_ruleset.status.${status}`, id, {});
     return data as CustomRulesetRow;

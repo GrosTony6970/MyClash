@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = path.resolve(__dirname, '..');
 
 /** Every site still answering with the database's text. Lower it as sites move; never raise it. */
-const PINNED_SITES = 768;
+const PINNED_SITES = 682;
 
 const SITE =
   /new (?!InternalServerError|ServiceUnavailable|BadGateway|GatewayTimeout|NotImplemented)\w+Exception\(\s*(?:`[^`]*?\$\{\s*)?[\w.]+\??\.message\b/g;

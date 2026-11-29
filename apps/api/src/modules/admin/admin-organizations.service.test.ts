@@ -1,6 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { AdminOrganizationsService } from './admin-organizations.service';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+/** A refusal the database names: our 400 `database_refused`, never the database's text. */
+function expectDatabaseRefusal(error: unknown) {
+  expect(error).toBeInstanceOf(BadRequestException);
+  expect((error as BadRequestException).getResponse()).toEqual({
+    code: 'database_refused',
+    message: 'The database refused this request.',
+  });
+}
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -695,19 +706,35 @@ describe('AdminOrganizationsService', () => {
       expect(orgChain.update).not.toHaveBeenCalled();
     });
 
-    it('throws BadRequestException when update fails', async () => {
+    /** The status update answers `error`, as PostgREST does. */
+    function failedStatusUpdate(error: { code?: string; message: string }) {
       const orgChain = makeChain({ data: { slug: 'normal-org' }, error: null });
       orgChain.update.mockReturnValue({
-        eq: vi.fn().mockResolvedValue({ data: null, error: { message: 'DB error' } }),
+        eq: vi.fn().mockResolvedValue({ data: null, error }),
       });
-      fromMock.mockImplementation((table: string) => {
-        if (table === 'organizations') return orgChain;
-        return makeChain({ data: null, error: null });
-      });
-
-      await expect(service.suspendOrganization('org-1', 'actor')).rejects.toThrow(
-        BadRequestException,
+      fromMock.mockImplementation((table: string) =>
+        table === 'organizations' ? orgChain : makeChain({ data: null, error: null }),
       );
+    }
+
+    // Plan call 10: the catch-all passes our answer on; it no longer folds it into a 400.
+    it('a failed update with no code is a fault in our words (a 500), not a 400', async () => {
+      quietDatabaseLog();
+      failedStatusUpdate({ message: 'connection reset' });
+
+      const error = await service.suspendOrganization('org-1', 'actor').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OwnWordsError);
+      expect((error as Error).message).toBe('the write of organizations: no code');
+    });
+
+    it('a refused update is the 400 database_refused, not "Failed to …"', async () => {
+      quietDatabaseLog();
+      failedStatusUpdate({ code: '23514', message: 'organizations_status_check' });
+
+      const error = await service.suspendOrganization('org-1', 'actor').catch((e: unknown) => e);
+
+      expectDatabaseRefusal(error);
     });
   });
 
@@ -886,6 +913,37 @@ describe('AdminOrganizationsService', () => {
       );
       expect(orgChain.delete).not.toHaveBeenCalled();
       expect(steps).toEqual([]);
+    });
+
+    /** The delete answers `error`, as PostgREST does; the steps before it run as usual. */
+    function failedDelete(error: { code?: string; message: string }) {
+      const { steps, orgChain } = orgDeleteSteps();
+      orgChain.delete.mockImplementation(() => {
+        steps.push('delete');
+        return { eq: vi.fn().mockResolvedValue({ data: null, error }) } as never;
+      });
+      return { steps };
+    }
+
+    // Plan call 10: the catch-all passes our answer on; it no longer folds it into a 400.
+    it('a failed delete with no code is a fault in our words (a 500), and ranks nothing again', async () => {
+      quietDatabaseLog();
+      const { steps } = failedDelete({ message: 'connection reset' });
+
+      const error = await service.deleteOrganization('org-1', 'actor').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OwnWordsError);
+      expect((error as Error).message).toBe('the write of organizations: no code');
+      expect(steps.at(-1)).toBe('delete');
+    });
+
+    it('a refused delete is the 400 database_refused, not "Failed to delete organization"', async () => {
+      quietDatabaseLog();
+      failedDelete({ code: '23503', message: 'events_organization_id_fkey' });
+
+      const error = await service.deleteOrganization('org-1', 'actor').catch((e: unknown) => e);
+
+      expectDatabaseRefusal(error);
     });
   });
 

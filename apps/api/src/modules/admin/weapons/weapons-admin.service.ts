@@ -9,6 +9,7 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { insertAuditLog } from '../../../common/audit-log';
 import { slugify } from '../../fighters/weapon-import.util';
 import type { CreateWeaponDto, UpdateWeaponDto } from './dto/weapons-admin.dto';
+import { databaseFailed } from '../../../common/database-failed';
 
 export interface WeaponCatalogRow {
   id: string;
@@ -45,7 +46,7 @@ export class WeaponsAdminService {
       .from('weapon_catalog')
       .select('*')
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of weapon_catalog', error);
 
     const rows = (weapons ?? []) as WeaponCatalogRow[];
 
@@ -60,7 +61,7 @@ export class WeaponsAdminService {
           .from('fighter_weapons')
           .select('*', { count: 'exact', head: true })
           .eq('weapon_id', w.id);
-        if (countError) throw new BadRequestException(countError.message);
+        if (countError) throw databaseFailed('the read of fighter_weapons', countError);
         return { ...w, usageCount: count ?? 0 };
       }),
     );
@@ -87,7 +88,7 @@ export class WeaponsAdminService {
       if (error.code === '23505' || error.message.toLowerCase().includes('duplicate')) {
         throw new ConflictException(`A weapon with slug "${slug}" already exists`);
       }
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of weapon_catalog', error);
     }
 
     const row = data as WeaponCatalogRow;
@@ -119,7 +120,7 @@ export class WeaponsAdminService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of weapon_catalog', error);
 
     const row = data as WeaponCatalogRow;
     await this.writeAuditLog(actorUserId, 'weapon_catalog.updated', row.id, {
@@ -139,7 +140,7 @@ export class WeaponsAdminService {
     // (migration 0017). Existing tournaments/workshops keep their stored
     // free-text weapon name — only the catalog row and fighter links go.
     const { error } = await this.supabase.service.from('weapon_catalog').delete().eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of weapon_catalog', error);
 
     await this.writeAuditLog(actorUserId, 'weapon_catalog.deleted', id, {
       slug: existing.slug,
@@ -156,7 +157,7 @@ export class WeaponsAdminService {
   private async assertNameAvailable(name: string, exceptId?: string): Promise<void> {
     const wanted = name.trim().toLowerCase();
     const { data, error } = await this.supabase.service.from('weapon_catalog').select('id, name');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of weapon_catalog', error);
     const clash = ((data ?? []) as Array<{ id: string; name: string }>).find(
       (r) => r.name.trim().toLowerCase() === wanted && r.id !== exceptId,
     );
@@ -171,7 +172,7 @@ export class WeaponsAdminService {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of weapon_catalog', error);
     if (!data) throw new NotFoundException(`Weapon ${id} not found`);
     return data as WeaponCatalogRow;
   }

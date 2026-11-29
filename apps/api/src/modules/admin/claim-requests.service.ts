@@ -11,6 +11,7 @@ import { syncClaimedPersonRows } from '../auth/claimed-person-sync';
 import { applyReachable, isReachableEmbed } from '../fighters/directory-predicate';
 import { MailService } from '../mail/mail.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /** A request row whose embedded profile is live: not erased, deleted or merged (ruling 106). */
 const hasReachableProfile = (row: unknown): boolean =>
@@ -48,7 +49,7 @@ export class ClaimRequestsService {
       )
       .eq('status', 'pending')
       .order('requested_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_person_claim_requests', error);
 
     // A request for an erased, deleted or merged profile is not listed (ruling 106).
     const rows = ((data ?? []) as Array<Record<string, unknown>>).filter(hasReachableProfile);
@@ -202,7 +203,7 @@ export class ClaimRequestsService {
       )
       .eq('id', requestId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_person_claim_requests', error);
     // A request for an erased, deleted or merged profile answers as an unknown
     // one (ruling 106).
     if (!data || !hasReachableProfile(data)) {

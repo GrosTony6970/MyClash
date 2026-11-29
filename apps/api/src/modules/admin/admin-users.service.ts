@@ -22,6 +22,7 @@ import { insertAuditLog } from '../../common/audit-log';
 import { generateTemporaryPassword } from '../../common/temp-password';
 import { hasPlatformTier } from '../../common/auth/platform-role';
 import { parsePlatformRole, type PlatformRole } from '@myclash/types';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface ListUsersQuery {
   page?: number;
@@ -462,7 +463,7 @@ export class AdminUsersService {
     const { error } = await this.supabase.service
       .from('organization_members')
       .insert({ user_id: userId, organization_id: organizationId, role });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
 
     await this.writeAuditLog(actorUserId, 'user.org_membership.add', 'user', userId, {
       organization_id: organizationId,
@@ -498,7 +499,7 @@ export class AdminUsersService {
       .eq('organization_id', organizationId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
     if (!data) throw new NotFoundException('Membership not found');
     await this.writeAuditLog(actorUserId, 'user.org_membership.update', 'user', userId, {
       organization_id: organizationId,
@@ -515,7 +516,7 @@ export class AdminUsersService {
       .eq('organization_id', organizationId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
     if (!data) throw new NotFoundException('Membership not found');
     await this.writeAuditLog(actorUserId, 'user.org_membership.remove', 'user', userId, {
       organization_id: organizationId,
@@ -762,7 +763,7 @@ export class AdminUsersService {
       .from('platform_roles')
       .delete()
       .eq('user_id', userId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of platform_roles', error);
 
     await this.writeAuditLog(actorUserId, 'user.platform_role.clear', 'user', userId, {});
     return { platformRole: null };
@@ -781,7 +782,7 @@ export class AdminUsersService {
       .from('platform_roles')
       .select('user_id, created_at')
       .eq('role', 'super_admin');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of platform_roles', error);
     return (data ?? []).map((r) => ({
       userId: r['user_id'] as string,
       createdAt: r['created_at'] as string,
@@ -793,7 +794,7 @@ export class AdminUsersService {
     const { error } = await this.supabase.service
       .from('platform_roles')
       .upsert({ user_id: userId, role }, { onConflict: 'user_id' });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of platform_roles', error);
   }
 
   /**
@@ -828,7 +829,7 @@ export class AdminUsersService {
         { user_id: userId, password: temporaryPassword, supabase_updated_at: supabaseUpdatedAt },
         { onConflict: 'user_id' },
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of admin_user_temp_passwords', error);
 
     // NEVER put the password in the payload: maskAuditPayload masks by key
     // suffix (email/phone/dob/ip/user_agent) and has no masker for it, so it
