@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Upload } from '../../common/read-upload';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { SupabaseService } from '../supabase/supabase.service';
 import { type InstructorDetails, overrideOf, profileOf, type RawLine } from './instructor-about';
@@ -97,7 +98,7 @@ export class WorkshopInstructorDetailsService {
     const stored = await storage
       .from(WORKSHOP_LOGO_BUCKET)
       .upload(path, file.buffer, { contentType: file.mimetype, upsert: false });
-    if (stored.error) throw new BadRequestException(stored.error.message);
+    if (stored.error) throw storageFailed('the upload of an instructor photo', stored.error);
 
     const url = instructorPhotoLink(path);
     let before: string | null;

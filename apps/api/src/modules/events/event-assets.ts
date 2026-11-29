@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Upload, UploadLimit } from '../../common/read-upload';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import type { SupabaseService } from '../supabase/supabase.service';
 
@@ -85,6 +86,6 @@ export async function storeEventImage(
   const { error } = await storage
     .from(EVENT_LOGO_BUCKET)
     .upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw storageFailed('the upload of an event image', error);
   return storage.from(EVENT_LOGO_BUCKET).getPublicUrl(path).data.publicUrl;
 }

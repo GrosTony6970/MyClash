@@ -18,6 +18,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
@@ -749,7 +750,7 @@ export class WorkshopsService {
     const { error } = await this.supabase.service.storage
       .from(WORKSHOP_LOGO_BUCKET)
       .upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of a workshop logo', error);
 
     const { data } = this.supabase.service.storage.from(WORKSHOP_LOGO_BUCKET).getPublicUrl(path);
     const url = data.publicUrl;

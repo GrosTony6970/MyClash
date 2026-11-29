@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { UploadLimit } from '../../common/read-upload';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
@@ -275,7 +276,7 @@ export class ClubsService {
         contentType: file.mimetype,
         upsert: true,
       });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of a club logo', error);
 
     const { data } = this.supabase.service.storage.from(CLUB_LOGO_BUCKET).getPublicUrl(path);
     await this.update(id, { logoUrl: data.publicUrl });
@@ -301,7 +302,7 @@ export class ClubsService {
     const bucket = this.supabase.service.storage.from(CLUB_LOGO_BUCKET);
     const { data: objects, error: listError } = await bucket.list(prefix);
     if (listError && !/not found/iu.test(listError.message)) {
-      throw new BadRequestException(listError.message);
+      throw storageFailed('the list of a club logo folder', listError);
     }
     const keys = (objects ?? [])
       .map((obj) => (obj && typeof obj === 'object' ? (obj as { name?: string }).name : undefined))
@@ -310,7 +311,7 @@ export class ClubsService {
     if (keys.length > 0) {
       const { error: removeError } = await bucket.remove(keys);
       if (removeError && !/not found/iu.test(removeError.message)) {
-        throw new BadRequestException(removeError.message);
+        throw storageFailed('the removal of club logo files', removeError);
       }
     }
 

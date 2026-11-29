@@ -1,5 +1,6 @@
 import { StorageApiError } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { quietDatabaseLog } from './testing/quiet-database-log';
 import { ClubsService } from '../modules/clubs/clubs.service';
 import { FightersService } from '../modules/fighters/fighters.service';
 import { LeaguesService } from '../modules/leagues/leagues.service';
@@ -26,7 +27,10 @@ function missingBucketStorage() {
       data: null,
       error: new StorageApiError('Bucket not found', 404, '404'),
     })),
-    createBucket: vi.fn(async () => ({ data: null, error: { message: 'create refused' } })),
+    createBucket: vi.fn(async () => ({
+      data: null,
+      error: new StorageApiError('create refused', 400, '403', 'storage', 'AccessDenied'),
+    })),
   };
 }
 
@@ -56,12 +60,17 @@ function supabaseWith(storage: ReturnType<typeof missingBucketStorage>) {
   return { service: { storage }, anon: {} } as never;
 }
 
+/** `storageFailed`'s own words for the refused creation: never the store's text. */
+const REFUSED = 'the creation of a bucket: AccessDenied (403)';
+
+beforeEach(quietDatabaseLog);
+
 describe('each image upload creates its own bucket', () => {
   it('a club logo: event-assets, 10 MB', async () => {
     const storage = missingBucketStorage();
     const service = new ClubsService(supabaseWith(storage));
     allow(service, 'getClubById', { id: 'club-1' });
-    await expect(service.uploadLogo('club-1', png)).rejects.toThrow('create refused');
+    await expect(service.uploadLogo('club-1', png)).rejects.toThrow(REFUSED);
     expectCreated(storage, 'event-assets', 10 * MB);
   });
 
@@ -69,7 +78,7 @@ describe('each image upload creates its own bucket', () => {
     const storage = missingBucketStorage();
     const service = new FightersService(supabaseWith(storage), {} as never);
     allow(service, 'resolveMyGlobalPersonId', 'gp-1');
-    await expect(service.uploadMyPhoto('user-1', png)).rejects.toThrow('create refused');
+    await expect(service.uploadMyPhoto('user-1', png)).rejects.toThrow(REFUSED);
     expectCreated(storage, 'fighter-photos', 15 * MB);
   });
 
@@ -77,7 +86,7 @@ describe('each image upload creates its own bucket', () => {
     const storage = missingBucketStorage();
     const service = new LeaguesService(supabaseWith(storage), {} as never, {} as never);
     allow(service, 'assertCanManageLeague', undefined);
-    await expect(service.uploadLogo('league-1', png, 'user-1')).rejects.toThrow('create refused');
+    await expect(service.uploadLogo('league-1', png, 'user-1')).rejects.toThrow(REFUSED);
     expectCreated(storage, 'event-assets', 10 * MB);
   });
 
@@ -85,7 +94,7 @@ describe('each image upload creates its own bucket', () => {
     const storage = missingBucketStorage();
     const service = new OrganizationsService(supabaseWith(storage));
     allow(service, 'assertOrgRole', undefined);
-    await expect(service.uploadLogo('org-1', 'user-1', png)).rejects.toThrow('create refused');
+    await expect(service.uploadLogo('org-1', 'user-1', png)).rejects.toThrow(REFUSED);
     expectCreated(storage, 'event-assets', 10 * MB);
   });
 });

@@ -58,6 +58,10 @@
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"
     },
+    "./storage-refused": {
+      "types": "./dist/storage-refused.d.ts",
+      "default": "./dist/storage-refused.js"
+    },
     "./tournament-query-refusals": {
       "types": "./dist/tournament-query-refusals.d.ts",
       "default": "./dist/tournament-query-refusals.js"

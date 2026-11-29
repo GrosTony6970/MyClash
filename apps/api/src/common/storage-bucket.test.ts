@@ -1,7 +1,11 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { createClient, StorageApiError } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from './log-reason';
 import { ensurePublicBucket } from './storage-bucket';
+import { quietDatabaseLog } from './testing/quiet-database-log';
+
+beforeEach(quietDatabaseLog);
 
 type Storage = Parameters<typeof ensurePublicBucket>[0];
 
@@ -44,11 +48,26 @@ describe('ensurePublicBucket', () => {
     await expect(ensurePublicBucket(storage, 'logos', 1024, PNG_ONLY)).resolves.toBeUndefined();
   });
 
-  it('refuses with the storage message when the create fails for another reason', async () => {
-    const { storage } = storageWith(NOT_FOUND, { error: { message: 'permission denied' } });
-    const refusal = ensurePublicBucket(storage, 'logos', 1024, PNG_ONLY);
-    await expect(refusal).rejects.toBeInstanceOf(BadRequestException);
-    await expect(refusal).rejects.toThrow('permission denied');
+  it('a create the store refuses for another reason is a fault, in our words', async () => {
+    const denied = new StorageApiError('permission denied', 400, '403', 'storage', 'AccessDenied');
+    const { storage } = storageWith(NOT_FOUND, { error: denied });
+    const fault = ensurePublicBucket(storage, 'logos', 1024, PNG_ONLY);
+    await expect(fault).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(fault).rejects.toThrow('the creation of a bucket: AccessDenied (403)');
+  });
+
+  // The "already exists" check reads the text and runs ahead of `storageFailed`: a create that
+  // lost the race is success whatever code the store gave it.
+  it('a create that lost the race to another request is success, by its text', async () => {
+    const raced = new StorageApiError(
+      'The resource already exists',
+      400,
+      '409',
+      'storage',
+      'ResourceAlreadyExists',
+    );
+    const { storage } = storageWith(NOT_FOUND, { error: raced });
+    await expect(ensurePublicBucket(storage, 'logos', 1024, PNG_ONLY)).resolves.toBeUndefined();
   });
 
   it('asks nothing more of a storage that gave no answer (down, or timed out)', async () => {

@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { UploadLimit } from '../../common/read-upload';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
 import { hasPlatformTier, NON_USER_IDS } from '../../common/auth/platform-role';
@@ -413,7 +414,7 @@ export class OrganizationsService {
     const { error } = await this.supabase.service.storage
       .from(ORG_LOGO_BUCKET)
       .upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of an organization logo', error);
 
     // Same-origin relative path — the IMG resolves to whichever
     // admin/app origin loaded the bundle, sidestepping the

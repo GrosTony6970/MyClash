@@ -11,6 +11,7 @@ import {
 import type { UploadLimit } from '../../common/read-upload';
 import { ROUND_CODE_INPUTS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { logReason, unreadable } from '../../common/log-reason';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { asEventKind, countsTowardStats, type ImportRowProblem } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
@@ -876,7 +877,7 @@ export class FightersService {
     const { error } = await this.supabase.service.storage
       .from(FIGHTER_PHOTO_BUCKET)
       .upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of a fighter photo', error);
 
     // Same-origin relative path — the IMG resolves to whichever admin/app
     // origin loaded the bundle, sidestepping the cross-origin app.${DOMAIN}

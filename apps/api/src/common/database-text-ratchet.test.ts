@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * The database's own text must not reach a caller (rulings 1145, 1147). A 4xx is sent as it was
  * thrown, so `new BadRequestException(error.message)` puts the database's English, and any value
- * it repeats, on a screen. A failed call answers through `databaseFailed` (`database-failed.ts`).
+ * it repeats, on a screen. A failed call answers through `databaseFailed` (`database-failed.ts`), and a failed file-store
+ * call through `storageFailed` (`storage-answer.ts`).
  *
  * The sites that still do it are being moved, a module at a time. This ratchet counts them and
  * pins the count: a new site turns it red, and so does a moved one until the pin is lowered to the
@@ -20,7 +21,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = path.resolve(__dirname, '..');
 
 /** Every site still answering with the database's text. Lower it as sites move; never raise it. */
-const PINNED_SITES = 801;
+const PINNED_SITES = 789;
 
 const SITE =
   /new (?!InternalServerError|ServiceUnavailable|BadGateway|GatewayTimeout|NotImplemented)\w+Exception\(\s*(?:`[^`]*?\$\{\s*)?[\w.]+\??\.message\b/g;

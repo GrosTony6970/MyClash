@@ -1,6 +1,6 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { SupabaseService } from '../modules/supabase/supabase.service';
-import { storageGaveNoAnswer } from './storage-answer';
+import { storageFailed, storageGaveNoAnswer } from './storage-answer';
 
 type Storage = SupabaseService['service']['storage'];
 
@@ -28,6 +28,6 @@ export async function ensurePublicBucket(
     throw new ServiceUnavailableException('Storage gave no answer');
   }
   if (created.error && !/already exists/iu.test(created.error.message)) {
-    throw new BadRequestException(created.error.message);
+    throw storageFailed('the creation of a bucket', created.error);
   }
 }

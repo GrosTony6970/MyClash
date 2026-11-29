@@ -20,6 +20,7 @@ export const common = {
     fileTooLarge: 'Ce fichier dépasse la limite de {mb} Mo.',
     databaseRefused:
       'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
+    storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',
   },
   cancel: 'Annuler',
   error: 'Une erreur est survenue.',

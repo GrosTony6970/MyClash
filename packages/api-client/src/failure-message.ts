@@ -70,8 +70,12 @@ import type { ApiFailure } from './request';
  * database made of the request's data (`database_refused`, rulings 1145 and
  * 1147): one helper (`databaseFailed`, the API's `common/database-failed.ts`)
  * answers it, with a fixed English sentence, wherever a database call fails on
- * a value or a constraint, so any screen can receive it. These
- * six are the exception, not a pattern: each is answered by one check to
+ * a value or a constraint, so any screen can receive it. And a refusal the
+ * file store made of a file (`storage_refused`): one helper (`storageFailed`,
+ * the API's `common/storage-answer.ts`) answers it, with a fixed English
+ * sentence, wherever the store refuses an uploaded image for what the file
+ * is (its size, its type, a name already taken), on any upload screen. These
+ * seven are the exception, not a pattern: each is answered by one check to
  * many screens. Another coded refusal belongs in its own screens' mapper.
  *
  * ── An intermediary is not a dead session ──────────────────────────────────
@@ -211,6 +215,30 @@ function fileTooLargeMessage(
   return t('common.apiFailure.fileTooLarge', { mb: String(Math.floor(maxBytes / MIB)) });
 }
 
+/** A refusal one check answers to many screens, said by its code over `detail` — see the header. */
+function codedRefusalMessage(
+  failure: Extract<ApiFailure, { kind: 'http' }>,
+  t: Translate,
+): string | null {
+  // The maintenance lockdown, by its code — see the header (ruling 326).
+  if (failure.code === 'admin_lockdown') {
+    return t('common.apiFailure.adminLockdown');
+  }
+  // Read-only mode, by its code: every save on every screen (ruling 334).
+  if (failure.code === 'read_only_mode') {
+    return t('common.apiFailure.readOnlyMode');
+  }
+  // The database refused this request's data, by its code — see the header (ruling 1147).
+  if (failure.code === 'database_refused') {
+    return t('common.apiFailure.databaseRefused');
+  }
+  // The file store refused this file, by its code — see the header.
+  if (failure.code === 'storage_refused') {
+    return t('common.apiFailure.storageRefused');
+  }
+  return null;
+}
+
 export function failureMessage(
   failure: ApiFailure,
   t: Translate,
@@ -241,24 +269,19 @@ export function failureMessage(
       if (failure.status >= 500 && failure.status !== 503) {
         return fallback ?? t('common.error');
       }
-      // The maintenance lockdown, by its code — see the header (ruling 326).
-      if (failure.code === 'admin_lockdown') {
-        return t('common.apiFailure.adminLockdown');
-      }
-      // Read-only mode, by its code: every save on every screen (ruling 334).
-      if (failure.code === 'read_only_mode') {
-        return t('common.apiFailure.readOnlyMode');
-      }
-      // The database refused this request's data, by its code — see the header (ruling 1147).
-      if (failure.code === 'database_refused') {
-        return t('common.apiFailure.databaseRefused');
-      }
-      // Every rejected field, ahead of `detail`, which is only the first of
-      // them. Deliberately not guarded on length: with one entry the join IS
+      // A refusal one check answers to many screens, by its code. Then every
+      // rejected field, ahead of `detail`, which is only the first of them.
+      // Deliberately not guarded on length: with one entry the join IS
       // `detail`, so a `length > 1` test would be a branch whose two arms
       // cannot be told apart.
-      if (failure.validationErrors) return failure.validationErrors.join(VALIDATION_SEPARATOR);
-      return fileTooLargeMessage(failure, t) ?? failure.detail ?? fallback ?? t('common.error');
+      return (
+        codedRefusalMessage(failure, t) ??
+        failure.validationErrors?.join(VALIDATION_SEPARATOR) ??
+        fileTooLargeMessage(failure, t) ??
+        failure.detail ??
+        fallback ??
+        t('common.error')
+      );
   }
 }
 

@@ -42,6 +42,9 @@ export const common = {
     // The database refused the request's data, by its code `database_refused`: one helper
     // answers it wherever a database call fails on a value or a constraint (rulings 1145, 1147).
     databaseRefused: 'The database refused this request. Reload the page, then try again.',
+    // The file store refused an uploaded file (its size, its type, a name already taken), by its
+    // code `storage_refused`: one helper answers it on every image upload.
+    storageRefused: 'The file store refused this file. Try another file.',
   },
   cancel: 'Cancel',
   error: 'Something went wrong.',
