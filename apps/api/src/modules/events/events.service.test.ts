@@ -14,6 +14,8 @@ import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { readWorkshopTotals } from './workshop-totals';
 import { selectsFor } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 // The length helper has reads of its own and its own test. Mocked so the
 // routed `from()` doubles below serve only this service's reads; an empty
@@ -3551,15 +3553,16 @@ describe('EventsService', () => {
     });
 
     it('surfaces a query failure rather than reporting a green event', async () => {
+      quietDatabaseLog();
       fromMock.mockImplementation((table: string) =>
         table === 'lices'
           ? makeFullChain({ data: null, error: { message: 'lices exploded' } })
           : dispatchByTable(readyTables())(table as unknown as string),
       );
 
-      await expect(service.getEventReadiness('event-1', 'user-1')).rejects.toThrow(
-        'lices exploded',
-      );
+      const err = await service.getEventReadiness('event-1', 'user-1').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(OwnWordsError);
+      expect((err as Error).message).toBe('the read of lices: no code');
     });
   });
 });

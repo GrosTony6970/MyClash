@@ -6,6 +6,8 @@ import {
   queriedTables,
   selectsFor,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { assertTournamentsBelongToEvent, assertWorkshopsBelongToEvent } from './in-event';
 
 /**
@@ -67,12 +69,16 @@ describe.each([
   });
 
   it('surfaces a failed read instead of letting the write through', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       [table]: { data: null, error: { message: 'statement timeout' } },
     });
 
-    await expect(check(supabase.service as never, 'event-1', ['own-1'])).rejects.toThrow(
-      'statement timeout',
+    const err = await check(supabase.service as never, 'event-1', ['own-1']).catch(
+      (e: unknown) => e,
     );
+    // The phrase names the table the check read: a fault in our words (a 500).
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe(`the read of ${table}: no code`);
   });
 });

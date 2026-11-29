@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { canReadEvent, type PublicReader } from '../../common/auth/competition-visibility';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { UpsertEventThemeDto } from './dto/events.dto';
 import { EventsService } from './events.service';
+import { databaseFailed } from '../../common/database-failed';
 
 interface EventRow {
   id: string;
@@ -42,7 +43,7 @@ export class EventThemesService {
       .eq('event_id', eventId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of themes', error);
     return this.toThemeResponse(data, event.logo_url);
   }
 
@@ -60,7 +61,7 @@ export class EventThemesService {
         .from('events')
         .update({ logo_url: eventLogoUrl, updated_at: new Date().toISOString() })
         .eq('id', eventId);
-      if (logoErr) throw new BadRequestException(logoErr.message);
+      if (logoErr) throw databaseFailed('the write of events', logoErr);
     }
 
     const values = this.toThemeRow(eventId, dto);
@@ -70,7 +71,7 @@ export class EventThemesService {
       .eq('event_id', eventId)
       .maybeSingle();
 
-    if (existingError) throw new BadRequestException(existingError.message);
+    if (existingError) throw databaseFailed('the read of themes', existingError);
 
     const query = existing
       ? this.supabase.service
@@ -80,7 +81,7 @@ export class EventThemesService {
       : this.supabase.service.from('themes').insert(values);
 
     const { data, error } = await query.select('*').single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of themes', error);
     return this.toThemeResponse(data, eventLogoUrl);
   }
 
@@ -91,7 +92,7 @@ export class EventThemesService {
       .eq('id', eventId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw eventNotFound(eventId);
     return data as EventRow;
   }

@@ -14,6 +14,8 @@ import {
   kindInForce,
 } from './tournament-kind';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 /** The 400's body, or null when the body fits. */
 function refusalOf(...args: Parameters<typeof assertFitsKind>) {
@@ -127,11 +129,32 @@ describe('countTournamentEntrants', () => {
     expect(filtersFor(db.from, 'registrations', 'eq')).toEqual([['tournament_id', 't1']]);
   });
 
-  it('refuses with the error a count answered', async () => {
+  it.each(['registrations', 'teams'])(
+    'a failed count of %s fails in our words, naming that table',
+    async (table) => {
+      quietDatabaseLog();
+      const other = table === 'teams' ? 'registrations' : 'teams';
+      const db = mockSupabase({
+        [table]: { data: null, error: { message: 'boom' } },
+        [other]: { rows: [] },
+      });
+      const err = await countTournamentEntrants(db.service as never, 't1').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(OwnWordsError);
+      expect((err as Error).message).toBe(`the read of ${table}: no code`);
+    },
+  );
+
+  it('a refused count is the 400 database_refused', async () => {
+    quietDatabaseLog();
     const db = mockSupabase({
-      registrations: { data: null, error: { message: 'boom' } },
+      registrations: { data: null, error: { code: '22P02', message: 'invalid input syntax' } },
       teams: { rows: [] },
     });
-    await expect(countTournamentEntrants(db.service as never, 't1')).rejects.toThrow('boom');
+    const err = await countTournamentEntrants(db.service as never, 't1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect((err as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
   });
 });

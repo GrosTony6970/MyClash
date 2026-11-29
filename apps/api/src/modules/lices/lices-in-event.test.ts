@@ -6,6 +6,8 @@ import {
   queriedTables,
   selectsFor,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { assertLicesBelongToEvent } from './lices-in-event';
 
 /** Two Lices of this Event and one of another, which only `.eq('event_id')` keeps out. */
@@ -62,12 +64,15 @@ describe('assertLicesBelongToEvent', () => {
   });
 
   it('surfaces a failed read instead of letting the write through', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       lices: { data: null, error: { message: 'statement timeout' } },
     });
 
-    await expect(
-      assertLicesBelongToEvent(supabase.service as never, 'event-1', ['lice-1']),
-    ).rejects.toThrow('statement timeout');
+    const err = await assertLicesBelongToEvent(supabase.service as never, 'event-1', [
+      'lice-1',
+    ]).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('the read of lices: no code');
   });
 });

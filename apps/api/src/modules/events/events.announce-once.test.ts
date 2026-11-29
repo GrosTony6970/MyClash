@@ -13,6 +13,8 @@ import {
   writesTo,
   type RecordedWrite,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { EventsService } from './events.service';
 
 const EVENT = 'e-winter';
@@ -130,7 +132,11 @@ describe('an Event is announced once in its life', () => {
       { organizerPublishedEvent, lockedDutiesPublished: vi.fn() } as never,
       {} as never,
     );
-    await expect(service.updateEvent(EVENT, FORM_SAVE, 'u')).rejects.toThrow('events write failed');
+    quietDatabaseLog();
+    const err = await service.updateEvent(EVENT, FORM_SAVE, 'u').catch((e: unknown) => e);
+    // A fault (no code), in our words: a 500, never the database's text.
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('the write of events: no code');
     expect(organizerPublishedEvent).not.toHaveBeenCalled();
   });
 

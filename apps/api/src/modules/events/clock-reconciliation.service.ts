@@ -8,6 +8,7 @@ import {
   type MatchEnvelope,
   type StaffClockRow,
 } from './clock-reconciliation';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Gathering only — every rule lives in `clock-reconciliation.ts`.
@@ -38,7 +39,7 @@ export class ClockReconciliationService {
       .select('id,organization_id')
       .eq('id', eventId)
       .maybeSingle();
-    if (eventErr) throw new BadRequestException(eventErr.message);
+    if (eventErr) throw databaseFailed('the read of events', eventErr);
     const organizationId = (event as { organization_id: string } | null)?.organization_id;
     if (!organizationId) throw new BadRequestException('Event not found');
     await this.orgs.assertOrgRole(organizationId, userId, 'scorekeeper');
@@ -59,7 +60,7 @@ export class ClockReconciliationService {
       .select('id,username,clock_skew_ms,last_seen_at')
       .eq('event_id', eventId)
       .order('username', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_accounts', error);
     return (data ?? []) as StaffClockRow[];
   }
 
@@ -76,7 +77,7 @@ export class ClockReconciliationService {
       .from('exchanges')
       .select('match_id,staff_account_id,occurred_at,recorded_at')
       .in('staff_account_id', staffAccountIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of exchanges', error);
     return (data ?? []) as ExchangeClockRow[];
   }
 
@@ -100,7 +101,7 @@ export class ClockReconciliationService {
       .in('match_id', matchIds)
       .in('type', ['start', 'end'])
       .order('occurred_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_events', error);
 
     const byMatch = new Map<string, MatchEnvelope>();
     for (const row of (data ?? []) as Array<{

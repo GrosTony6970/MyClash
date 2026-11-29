@@ -156,6 +156,7 @@ import {
   freezePenaltyRulesetVersion,
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Distinct people with an ACTIVE registration across the event, deduped by
@@ -497,7 +498,7 @@ export class EventsService {
       .select('*, organizations(name, slug)')
       .eq('organization_id', orgId)
       .order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     const rows = (data ?? []) as Array<Record<string, unknown>>;
     if (rows.length === 0) return rows;
 
@@ -521,7 +522,7 @@ export class EventsService {
         .from('tournaments')
         .select('id, event_id, entrant_kind')
         .in('event_id', eventIds);
-      if (tournErr) throw new BadRequestException(tournErr.message);
+      if (tournErr) throw databaseFailed('the read of tournaments', tournErr);
       for (const t of (tournRows ?? []) as Array<{
         id: string;
         event_id: string;
@@ -546,7 +547,7 @@ export class EventsService {
         .select('tournament_id, person_id')
         .in('tournament_id', tournamentIds)
         .in('status', ['registered', 'checked_in']);
-      if (regErr) throw new BadRequestException(regErr.message);
+      if (regErr) throw databaseFailed('the read of registrations', regErr);
       for (const r of (regRows ?? []) as Array<{
         tournament_id: string;
         person_id: string | null;
@@ -572,7 +573,7 @@ export class EventsService {
         .from('phases')
         .select('id, tournament_id')
         .in('tournament_id', tournamentIds);
-      if (phaseErr) throw new BadRequestException(phaseErr.message);
+      if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
       const phaseToEvent = new Map<string, string>();
       for (const p of (phaseRows ?? []) as Array<{ id: string; tournament_id: string }>) {
         const evId = tournamentToEvent.get(p.tournament_id);
@@ -585,7 +586,7 @@ export class EventsService {
           .select('phase_id')
           .in('phase_id', phaseIds)
           .neq('status', 'scheduled');
-        if (matchErr) throw new BadRequestException(matchErr.message);
+        if (matchErr) throw databaseFailed('the read of matches', matchErr);
         for (const m of (matchRows ?? []) as Array<{ phase_id: string }>) {
           const evId = phaseToEvent.get(m.phase_id);
           if (evId) eventsWithResults.add(evId);
@@ -626,7 +627,7 @@ export class EventsService {
       .from('global_persons')
       .select('claimed_by_user_id, given_name, family_name')
       .in('claimed_by_user_id', userIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     for (const row of (data ?? []) as Array<{
       claimed_by_user_id: string | null;
       given_name: string;
@@ -692,7 +693,7 @@ export class EventsService {
       isUuid ? query.eq('id', slug) : query.eq('slug', slug)
     ).maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event "${slug}" not found`);
     // ONE rule for an Event the public may not see, a draft or a TEST Event
     // alike (`isPublicEvent`): a member of its club reads it, everybody else is
@@ -752,7 +753,7 @@ export class EventsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of events', error);
     return data;
   }
 
@@ -881,7 +882,7 @@ export class EventsService {
       .is('first_published_at', null)
       .select('*')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of events', error);
     if (first) return { row: first, firstPublish: true };
     return { row: await this.writeEvent(eventId, updates), firstPublish: false };
   }
@@ -893,7 +894,7 @@ export class EventsService {
       .eq('id', eventId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of events', error);
     return data;
   }
 
@@ -979,7 +980,7 @@ export class EventsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of events', error);
     return data;
   }
 
@@ -1097,7 +1098,7 @@ export class EventsService {
         .from('pools')
         .select('id, phase_id')
         .in('phase_id', poolPhaseIds);
-      if (poolsErr) throw new BadRequestException(poolsErr.message);
+      if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
       for (const row of (poolRows ?? []) as Array<{ phase_id: string }>) {
         poolCountByPhase.set(row.phase_id, (poolCountByPhase.get(row.phase_id) ?? 0) + 1);
       }
@@ -1258,7 +1259,7 @@ export class EventsService {
       .from('persons')
       .select('id, club_id, hema_ratings_id, global_person_id, global_persons(hema_ratings_id)')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as unknown as ReadinessRows['persons'];
   }
 
@@ -1305,7 +1306,7 @@ export class EventsService {
       .from('phases')
       .select('id, tournament_id, type, config_json')
       .in('tournament_id', tournamentIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of phases', error);
     return (data ?? []) as Array<{
       id: string;
       tournament_id: string;
@@ -1357,7 +1358,7 @@ export class EventsService {
         .from('global_persons')
         .select('id, club_id, given_name, family_name, claimed_by_user_id')
         .in('club_id', clubIds);
-      if (globalsErr) throw new BadRequestException(globalsErr.message);
+      if (globalsErr) throw databaseFailed('the read of global_persons', globalsErr);
       const rows = (globals ?? []) as Array<{
         id: string;
         club_id: string | null;
@@ -1380,7 +1381,7 @@ export class EventsService {
           .from('persons')
           .select('claimed_by_user_id, email')
           .in('claimed_by_user_id', claimedUserIds);
-        if (emailErr) throw new BadRequestException(emailErr.message);
+        if (emailErr) throw databaseFailed('the read of persons', emailErr);
         for (const row of (emailRows ?? []) as Array<{
           claimed_by_user_id: string | null;
           email: string | null;
@@ -1470,7 +1471,7 @@ export class EventsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of club_review_requests', error);
     return { request: data, club };
   }
 
@@ -1521,7 +1522,7 @@ export class EventsService {
     // One delete: the cascade takes the Tournaments, bouts, registrations and referees, whatever
     // order its triggers fire in (0237).
     const { error } = await this.supabase.service.from('events').delete().eq('id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of events', error);
     return { deleted: true, id: eventId };
   }
 
@@ -1627,7 +1628,7 @@ export class EventsService {
       .from('phases')
       .select('id, type, config_json')
       .eq('tournament_id', tournamentId);
-    if (phasesError) throw new BadRequestException(phasesError.message);
+    if (phasesError) throw databaseFailed('the read of phases', phasesError);
 
     const phaseRows = (phases ?? []) as Array<Record<string, unknown>>;
     const phaseIds = phaseRows
@@ -1818,7 +1819,7 @@ export class EventsService {
       .in('pool_id', poolIds)
       .order('pool_id', { ascending: true })
       .order('match_number_label', { ascending: true });
-    if (matchesError) throw new BadRequestException(matchesError.message);
+    if (matchesError) throw databaseFailed('the read of matches', matchesError);
 
     type LiceRel = { id: string; name: string | null; color_hex: string | null } | null;
     const matchRows = (matchesData ?? []) as unknown as Array<
@@ -2264,7 +2265,7 @@ export class EventsService {
           tournaments.map((t) => t.id),
         )
         .in('status', ['registered', 'checked_in', 'waitlist']);
-      if (regErr) throw new BadRequestException(regErr.message);
+      if (regErr) throw databaseFailed('the read of registrations', regErr);
       registrations = (regRows ?? []) as Array<{
         tournament_id: string;
         person_id: string;
@@ -2292,7 +2293,7 @@ export class EventsService {
           'id, given_name, family_name, club_id, hema_ratings_id, global_person_id, global_persons(hema_ratings_id)',
         )
         .in('id', personIds);
-      if (personErr) throw new BadRequestException(personErr.message);
+      if (personErr) throw databaseFailed('the read of persons', personErr);
       persons = (personRows ?? []) as typeof persons;
     }
     const personById = new Map(persons.map((p) => [p.id, p]));
@@ -2306,7 +2307,7 @@ export class EventsService {
         .from('clubs')
         .select('id, name, abbreviation')
         .in('id', clubIds);
-      if (clubErr) throw new BadRequestException(clubErr.message);
+      if (clubErr) throw databaseFailed('the read of clubs', clubErr);
       for (const c of (clubRows ?? []) as Array<{
         id: string;
         name: string;
@@ -2555,7 +2556,7 @@ export class EventsService {
       )
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return (data ?? []) as Array<{
       id: string;
       slug: string;
@@ -2579,7 +2580,7 @@ export class EventsService {
       .from('teams')
       .select('tournament_id')
       .in('tournament_id', ids);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of teams', error);
     return (data ?? []) as Array<{ tournament_id: string }>;
   }
 
@@ -2591,7 +2592,7 @@ export class EventsService {
       .from('registrations')
       .select('tournament_id, person_id, status')
       .in('tournament_id', tournamentIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     return (data ?? []) as Array<{ tournament_id: string; person_id: string; status: string }>;
   }
 
@@ -2601,7 +2602,7 @@ export class EventsService {
       .select('id, given_name, family_name, email, club_id, claim_status, global_person_id')
       .eq('event_id', eventId)
       .order('family_name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as Array<{
       id: string;
       given_name: string;
@@ -2618,7 +2619,7 @@ export class EventsService {
       .from('referee_qualifications')
       .select('person_id')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_qualifications', error);
     return (data ?? []) as Array<{ person_id: string }>;
   }
 
@@ -2628,7 +2629,7 @@ export class EventsService {
       .from('lices')
       .select('id')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of lices', error);
     return ((data ?? []) as Array<{ id: string }>).length;
   }
 
@@ -2638,7 +2639,7 @@ export class EventsService {
       .from('pools')
       .select('id, phase_id')
       .in('phase_id', phaseIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
     return (data ?? []) as Array<{ id: string; phase_id: string }>;
   }
 
@@ -2649,7 +2650,7 @@ export class EventsService {
       .from('swiss_rounds')
       .select('id, phase_id')
       .in('phase_id', phaseIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
     return (data ?? []) as Array<{ id: string; phase_id: string }>;
   }
 
@@ -2671,7 +2672,7 @@ export class EventsService {
       .from('matches')
       .select('id, pool_id, lice_id, scheduled_at')
       .in('phase_id', phaseIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []) as Row[];
   }
 
@@ -2689,7 +2690,7 @@ export class EventsService {
       .eq('event_id', eventId)
       .in('scope_type', ['pool', 'match'])
       .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     return (data ?? []) as Array<{ pool_id: string | null; match_id: string | null }>;
   }
 
@@ -2702,7 +2703,7 @@ export class EventsService {
       .from('phases')
       .select('id, tournament_id')
       .in('tournament_id', tournamentIds);
-    if (phasesError) throw new BadRequestException(phasesError.message);
+    if (phasesError) throw databaseFailed('the read of phases', phasesError);
 
     const phaseRows = (phases ?? []) as Array<{ id: string; tournament_id: string }>;
     const phaseToTournament = new Map(phaseRows.map((phase) => [phase.id, phase.tournament_id]));
@@ -2713,7 +2714,7 @@ export class EventsService {
       .from('pools')
       .select('id, phase_id')
       .in('phase_id', phaseIds);
-    if (poolsError) throw new BadRequestException(poolsError.message);
+    if (poolsError) throw databaseFailed('the read of pools', poolsError);
 
     const poolToTournament = new Map<string, string>();
     for (const pool of (pools ?? []) as Array<{ id: string; phase_id: string }>) {
@@ -2725,7 +2726,7 @@ export class EventsService {
       .from('matches')
       .select('id, phase_id')
       .in('phase_id', phaseIds);
-    if (matchesError) throw new BadRequestException(matchesError.message);
+    if (matchesError) throw databaseFailed('the read of matches', matchesError);
 
     const matchToTournament = new Map<string, string>();
     for (const match of (matches ?? []) as Array<{ id: string; phase_id: string }>) {
@@ -2737,7 +2738,7 @@ export class EventsService {
       .from('referee_assignments')
       .select('person_id, pool_id, match_id')
       .eq('event_id', eventId);
-    if (assignmentsError) throw new BadRequestException(assignmentsError.message);
+    if (assignmentsError) throw databaseFailed('the read of referee_assignments', assignmentsError);
 
     const personsByTournament = new Map<string, Set<string>>();
     for (const assignment of (assignments ?? []) as Array<{
@@ -2776,7 +2777,7 @@ export class EventsService {
       query = query.or(`name.ilike.%${value}%,abbreviation.ilike.%${value}%`) as typeof query;
     }
     const { data, error } = await query.order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of clubs', error);
     return (data ?? []) as Array<Record<string, unknown> & { id: string }>;
   }
 
@@ -2789,7 +2790,7 @@ export class EventsService {
       )
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
 
     // Supabase types nested joins as arrays even when the FK is one-to-one;
     // the pool-standings service uses the same `as unknown as` shape cast.
@@ -2868,7 +2869,7 @@ export class EventsService {
       .eq('scope_type', 'pool')
       .in('pool_id', poolIds)
       .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
 
     const rows = (assignments ?? []) as Array<{
       pool_id: string | null;
@@ -2968,7 +2969,7 @@ export class EventsService {
       .eq('scope_type', 'match')
       .in('match_id', matchIds)
       .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
 
     const rows = (assignments ?? []) as Array<{
       match_id: string | null;
@@ -3001,7 +3002,7 @@ export class EventsService {
       )
       .eq('phase_id', phaseId)
       .order('round', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of bracket_slots', error);
 
     type RawSlot = EmbeddedSlotSides & {
       id: string;
@@ -3238,7 +3239,7 @@ export class EventsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournaments', error);
 
     // Pin the ruleset version: subsequent edits to (code, version) must
     // bump a new version instead of mutating in place. Freeze on the same
@@ -3277,7 +3278,7 @@ export class EventsService {
       .select('*')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     const event = await this.getEventById((data as { event_id: string }).event_id);
     const role = await this.orgs.assertOrgRole(
@@ -3340,7 +3341,7 @@ export class EventsService {
       .eq('id', tournamentId)
       .maybeSingle();
 
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of tournaments', readError);
     if (!current) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
     const event = await this.getEventById((current as { event_id: string }).event_id);
@@ -3690,7 +3691,7 @@ export class EventsService {
     let query = this.supabase.service.from('tournaments').update(updates).eq('id', read['id']);
     if (conditional) query = query.eq('updated_at', read['updated_at']);
     const { data, error } = await query.select('*').maybeSingle();
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error) throw entrantKindRefusal(error) ?? databaseFailed('the write of tournaments', error);
     if (data) return data as Record<string, unknown>;
     if (conditional) {
       throw new ConflictException({
@@ -3719,7 +3720,7 @@ export class EventsService {
       .select('*')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of tournaments', readError);
     if (!current) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
     const row = current as Record<string, unknown>;
@@ -3790,7 +3791,7 @@ export class EventsService {
     if (error || !fork) {
       if (error?.message?.includes('unique'))
         throw new ConflictException(`Ruleset code "${forkCode}" already exists`);
-      throw new BadRequestException(error?.message ?? 'Fork failed');
+      throw databaseFailed('the write of custom_rulesets', error ?? {});
     }
     return fork as Record<string, unknown>;
   }
@@ -3811,7 +3812,7 @@ export class EventsService {
       .eq('id', tournamentId)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Re-point failed');
+    if (error || !data) throw databaseFailed('the write of tournaments', error ?? {});
     return data as Record<string, unknown>;
   }
 
@@ -3919,7 +3920,7 @@ export class EventsService {
       .select('*')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     const row = data as Record<string, unknown>;
     const event = await this.getEventById(row['event_id'] as string);
@@ -4135,7 +4136,7 @@ export class EventsService {
       .select('event_id, status')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (fetchErr) throw new BadRequestException(fetchErr.message);
+    if (fetchErr) throw databaseFailed('the read of tournaments', fetchErr);
     if (!row) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
     const status = (row as { status: string }).status;
@@ -4163,7 +4164,7 @@ export class EventsService {
       .from('tournaments')
       .delete()
       .eq('id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournaments', error);
     return { id: tournamentId };
   }
 
@@ -4224,7 +4225,7 @@ export class EventsService {
       .eq('id', tournamentId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournaments', error);
     await this.afterTournamentStatus(before, status);
     return data;
   }
@@ -4247,7 +4248,7 @@ export class EventsService {
       .from('events')
       .update({ logo_url: url, updated_at: new Date().toISOString() })
       .eq('id', eventId);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of events', updateError);
 
     return { url };
   }
@@ -4296,12 +4297,12 @@ export class EventsService {
         .from('themes')
         .update({ hero_image_url: url })
         .eq('id', (existing as { id: string }).id);
-      if (updateError) throw new BadRequestException(updateError.message);
+      if (updateError) throw databaseFailed('the write of themes', updateError);
     } else {
       const { error: insertError } = await this.supabase.service
         .from('themes')
         .insert({ event_id: eventId, hero_image_url: url });
-      if (insertError) throw new BadRequestException(insertError.message);
+      if (insertError) throw databaseFailed('the write of themes', insertError);
     }
 
     return { url };
@@ -4325,7 +4326,7 @@ export class EventsService {
       .select('event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of tournaments', readError);
     if (!row) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
     const event = await this.getEventById((row as { event_id: string }).event_id);
@@ -4345,7 +4346,7 @@ export class EventsService {
       .from('tournaments')
       .update({ logo_url: url, updated_at: new Date().toISOString() })
       .eq('id', tournamentId);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of tournaments', updateError);
 
     return { url };
   }
@@ -4361,7 +4362,7 @@ export class EventsService {
       .eq('id', eventId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return data;
   }
@@ -4376,7 +4377,7 @@ export class EventsService {
       .select('event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     const event = await this.getEventById((data as { event_id: string }).event_id);
     await this.orgs.assertOrgRole(
