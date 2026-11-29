@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HemaRatingsService, parseHemaRatingsDetailHtml } from './hema-ratings.service';
+import { Logger } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 function makeLatestSnapshotChain(result: unknown) {
   const chain = {
@@ -526,6 +529,83 @@ describe('HemaRatingsService', () => {
 
     expect(resolved.get('1')).toBe(1500);
     expect(resolved.has('2')).toBe(false);
+  });
+
+  // G1 (ruling 1145): a failed snapshot read is a fault, never "nobody is rated".
+  describe('a failed ratings snapshot read', () => {
+    beforeEach(quietDatabaseLog);
+    const failed = (code: string | undefined) =>
+      makeLatestSnapshotChain({ data: null, error: { message: 'secret db text', code } });
+
+    it.each([['57014'], [undefined]])(
+      'resolveWeightedRatings throws a fault in words (code %s), with the whole select',
+      async (code) => {
+        const chain = failed(code);
+        const from = vi.fn().mockReturnValue(chain);
+        const service = new HemaRatingsService({ service: { from } } as never);
+
+        const error = await service
+          .resolveWeightedRatings(['1'], 'longsword')
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(OwnWordsError);
+        expect((error as Error).message).not.toContain('secret');
+        expect(from).toHaveBeenCalledWith('hema_ratings_snapshots');
+        expect(chain.select.mock.calls).toEqual([['fighters, synced_at']]);
+        expect(chain.order.mock.calls).toEqual([['synced_at', { ascending: false }]]);
+        expect(chain.limit.mock.calls).toEqual([[1]]);
+      },
+    );
+
+    it('getProfile throws the fault, not a 404 for a profile that may exist', async () => {
+      const from = vi.fn().mockReturnValue(failed('57014'));
+      const service = new HemaRatingsService({ service: { from } } as never);
+
+      const error = await service.getProfile('10458').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OwnWordsError);
+      expect((error as Error).message).toBe(
+        'the read of hema_ratings_snapshots: query_canceled (57014)',
+      );
+    });
+
+    it('bestEffort answers unrated and logs the code in words, never the text', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      const from = vi.fn().mockReturnValue(failed('57014'));
+      const service = new HemaRatingsService({ service: { from } } as never);
+
+      await expect(
+        service.resolveWeightedRatings(['1'], 'longsword', { bestEffort: true }),
+      ).resolves.toEqual(new Map());
+      await expect(
+        service.resolveWeaponRatings(['1'], ['Jean'], 'longsword', { bestEffort: true }),
+      ).resolves.toEqual({ byId: new Map(), byName: new Map() });
+
+      const said = warn.mock.calls.map((call) => String(call[0]));
+      expect(said).toEqual(
+        Array(2).fill(
+          'ratings shown unrated, the snapshot could not be read: the read of hema_ratings_snapshots: query_canceled (57014)',
+        ),
+      );
+    });
+
+    it('resolveWeaponRatings throws too', async () => {
+      const from = vi.fn().mockReturnValue(failed('57014'));
+      const service = new HemaRatingsService({ service: { from } } as never);
+
+      await expect(service.resolveWeaponRatings(['1'], ['Jean'], 'longsword')).rejects.toThrow(
+        'the read of hema_ratings_snapshots: query_canceled (57014)',
+      );
+    });
+
+    it('no snapshot row yet is still "nobody is rated", and no weapon reads nothing', async () => {
+      const from = vi.fn().mockReturnValue(makeLatestSnapshotChain({ data: null, error: null }));
+      const service = new HemaRatingsService({ service: { from } } as never);
+
+      await expect(service.resolveWeightedRatings(['1'], 'longsword')).resolves.toEqual(new Map());
+      await expect(service.resolveWeightedRatings(['1'], null)).resolves.toEqual(new Map());
+      expect(from).toHaveBeenCalledTimes(1);
+    });
   });
 
   // ── Admin surface ────────────────────────────────────────────────────────

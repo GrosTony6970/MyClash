@@ -108,6 +108,7 @@ describe('listTournamentPools — a team seat rating', () => {
     expect(hemaRatings.resolveWeightedRatings).toHaveBeenCalledWith(
       ['h-anna', 'h-ben', 'h-fanny'],
       'longsword',
+      { bestEffort: true },
     );
     expect(selectsFor(supabase.from, 'teams')).toEqual([ROSTER_SELECT, ROSTER_SELECT]);
   });

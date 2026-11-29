@@ -1,6 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
+import { databaseFailed } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
@@ -375,8 +383,20 @@ export function parseHemaRatingsDetailHtml(id: string, html: string): HemaRating
   };
 }
 
+/**
+ * `bestEffort` is for a screen that only paints a rating on a row (the participants list, a Pool
+ * seat): a failed snapshot read then shows everyone unrated, and the reason is logged in words.
+ * A draw or a seeding never sets it: for them a failed read must stop the draw (G1, ruling 1145).
+ */
+export interface RatingOptions {
+  now?: Date;
+  bestEffort?: boolean;
+}
+
 @Injectable()
 export class HemaRatingsService {
+  private readonly logger = new Logger(HemaRatingsService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     /**
@@ -580,12 +600,12 @@ export class HemaRatingsService {
   async resolveWeightedRatings(
     hemaRatingsIds: string[],
     weapon: string | null | undefined,
-    options: { now?: Date } = {},
+    options: RatingOptions = {},
   ): Promise<Map<string, number>> {
     const result = new Map<string, number>();
     if (!weapon || hemaRatingsIds.length === 0) return result;
 
-    const snapshot = await this.latestSnapshot().catch(() => ({ fighters: [], syncedAt: '' }));
+    const snapshot = await this.latestSnapshotOrNone(options.bestEffort);
     const wanted = new Set(hemaRatingsIds);
     const now = options.now ?? new Date();
 
@@ -610,13 +630,13 @@ export class HemaRatingsService {
     hemaRatingsIds: string[],
     names: string[],
     weapon: string | null | undefined,
-    options: { now?: Date } = {},
+    options: RatingOptions = {},
   ): Promise<{ byId: Map<string, WeaponRating>; byName: Map<string, WeaponRating> }> {
     const byId = new Map<string, WeaponRating>();
     const byName = new Map<string, WeaponRating>();
     if (!weapon) return { byId, byName };
 
-    const snapshot = await this.latestSnapshot().catch(() => ({ fighters: [], syncedAt: '' }));
+    const snapshot = await this.latestSnapshotOrNone(options.bestEffort);
     const now = options.now ?? new Date();
 
     const wantedIds = new Set(hemaRatingsIds);
@@ -810,6 +830,31 @@ export class HemaRatingsService {
     }
   }
 
+  /**
+   * The latest snapshot, or an empty one before the first sync has landed (a known state: nobody is
+   * rated, a draw runs in seed order). Only "no snapshot row" is that state: a failed read still
+   * throws, so a by-rating draw never runs in seed order in silence.
+   */
+  private async latestSnapshotOrNone(
+    bestEffort = false,
+  ): Promise<{ fighters: SnapshotFighter[]; syncedAt: string }> {
+    try {
+      return await this.latestSnapshot();
+    } catch (error) {
+      if (error instanceof NotFoundException) return { fighters: [], syncedAt: '' };
+      if (!bestEffort) throw error;
+      // Our own words only (`databaseFailed`'s message or its fixed refusal), never the database's.
+      const reason =
+        error instanceof OwnWordsError || error instanceof BadRequestException
+          ? error.message
+          : error instanceof Error
+            ? error.name
+            : 'unknown';
+      this.logger.warn(`ratings shown unrated, the snapshot could not be read: ${reason}`);
+      return { fighters: [], syncedAt: '' };
+    }
+  }
+
   private async latestSnapshot(): Promise<{ fighters: SnapshotFighter[]; syncedAt: string }> {
     const { data, error } = await this.supabase.service
       .from('hema_ratings_snapshots')
@@ -818,7 +863,9 @@ export class HemaRatingsService {
       .limit(1)
       .maybeSingle();
 
-    if (error || !data) throw new NotFoundException('No HEMA Ratings snapshot found');
+    // A failed read is a fault, not "no snapshot": it must not pass for "nobody is rated".
+    if (error) throw databaseFailed('the read of hema_ratings_snapshots', error);
+    if (!data) throw new NotFoundException('No HEMA Ratings snapshot found');
 
     const row = data as { fighters?: unknown; synced_at?: string };
     return {

@@ -47,9 +47,8 @@ const NAMED = { given_name: 'F', family_name: 'Fighter', clubs: null };
 
 /** What the ratings lookup is asked, and the embed every rating reader selects. */
 const RATED_EMBED = 'hema_ratings_id, global_persons(hema_ratings_id)';
-
 let resolveWeightedRatings: Mock;
-
+const BEST = { bestEffort: true };
 beforeEach(() => {
   resolveWeightedRatings = vi.fn(
     async (ids: string[]) =>
@@ -119,7 +118,7 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
     const result = await service.listTournamentPools('tournament-1');
 
     expect(result.pools[0]?.members.map((m) => m.hemaWeightedRating)).toEqual([1500, 1400, 1300]);
-    expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA', 'hB', 'hC'], 'longsword');
+    expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA', 'hB', 'hC'], 'longsword', BEST);
     expect(selectsFor(supabase.from, 'pools')[0]).toContain(`clubs(name), ${RATED_EMBED}`);
     // Paged by id (`readRatedRegistrations`): the page, then the empty one after it.
     expect(selectsFor(supabase.from, 'registrations')).toEqual([
@@ -363,6 +362,7 @@ describe("the public participants list and the HEMA Ratings export read the rost
       ['hA', 'hB', 'hC'],
       expect.any(Array),
       'longsword',
+      BEST,
     );
     expect(selectsFor(supabase.from, 'persons')[0]).toContain(
       'hema_ratings_id, global_person_id, global_persons(hema_ratings_id)',

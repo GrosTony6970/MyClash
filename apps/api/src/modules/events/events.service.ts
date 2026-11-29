@@ -2362,7 +2362,9 @@ export class EventsService {
       for (const weapon of weapons) {
         ratingsByWeapon.set(
           weapon,
-          await this.hemaRatings.resolveWeaponRatings(hemaIds, allNames, weapon),
+          await this.hemaRatings.resolveWeaponRatings(hemaIds, allNames, weapon, {
+            bestEffort: true,
+          }),
         );
       }
     }

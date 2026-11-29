@@ -1533,7 +1533,7 @@ export class PhasesService {
       .order('sort_order', { ascending: true });
     if (error) throw databaseFailed('the read of pools', error);
 
-    const weightedRatings = await this.weightedRatingsForTournament(tournamentId);
+    const weightedRatings = await this.weightedRatingsForTournament(tournamentId, true);
     const rows = (data ?? []) as Array<Record<string, unknown>>;
     const teamRatings = await this.poolTeamRatings(tournamentId, rows);
 
@@ -1779,10 +1779,13 @@ export class PhasesService {
       ),
     );
     if (!seatsATeam) return new Map<string, number>();
-    return this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId));
+    return this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId), true);
   }
 
-  private async weightedRatingsForTournament(tournamentId: string): Promise<Map<string, number>> {
+  private async weightedRatingsForTournament(
+    tournamentId: string,
+    display = false,
+  ): Promise<Map<string, number>> {
     const weapon = await this.ratingWeapon(tournamentId);
     if (!this.hemaRatings || !weapon) return new Map<string, number>();
     const regs = await readRatedRegistrations(this.supabase.service, tournamentId);
@@ -1794,7 +1797,10 @@ export class PhasesService {
       ),
     );
     if (hemaIds.length === 0) return new Map<string, number>();
-    return this.hemaRatings.resolveWeightedRatings(hemaIds, weapon);
+    // A draw reads strict (a failed read stops it); a screen that only paints ratings best-effort.
+    return display
+      ? this.hemaRatings.resolveWeightedRatings(hemaIds, weapon, { bestEffort: true })
+      : this.hemaRatings.resolveWeightedRatings(hemaIds, weapon);
   }
 
   /**
@@ -1805,13 +1811,15 @@ export class PhasesService {
   private async teamRatingsOf(
     tournamentId: string,
     weapon: string | null,
+    display = false,
   ): Promise<Map<string, number>> {
     if (!this.hemaRatings || !weapon) return new Map<string, number>();
     const rosters = await readTournamentRosters(this.supabase.service, tournamentId);
-    const ratings = await this.hemaRatings.resolveWeightedRatings(
-      slotHolderHemaIds(rosters),
-      weapon,
-    );
+    const holders = slotHolderHemaIds(rosters);
+    // A draw reads strict; a screen that only paints each seat's rating, best-effort.
+    const ratings = display
+      ? await this.hemaRatings.resolveWeightedRatings(holders, weapon, { bestEffort: true })
+      : await this.hemaRatings.resolveWeightedRatings(holders, weapon);
     return teamRatings(rosters, ratings);
   }
 
@@ -2982,7 +2990,7 @@ export class PhasesService {
       ),
     );
 
-    const weightedRatings = await this.weightedRatingsForTournament(tournamentId);
+    const weightedRatings = await this.weightedRatingsForTournament(tournamentId, true);
 
     return ((regs ?? []) as unknown as PoolSeatRegistration[])
       .filter((reg) => !assignedIds.has(reg.id))
@@ -3032,7 +3040,7 @@ export class PhasesService {
     const waiting = ((teams ?? []) as TeamEmbed[]).filter((team) => !seated.has(team.id));
     const ratings =
       waiting.length > 0
-        ? await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId))
+        ? await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId), true)
         : new Map<string, number>();
 
     return waiting.map((team) => poolSeatOf(null, team, new Map(), ratings));
