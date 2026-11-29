@@ -10404,8 +10404,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Both fighters' gear standing for one match, for this bout's weapon
-     * @description Readable by the piste as well as the gear table — the referee is who the result was always for. Scoped to the weapon of THIS bout: a longsword pass says nothing about the rapier after lunch. Informational; it gates nothing.
+     * Both sides' gear standing for one match, for this bout's weapon
+     * @description Readable by the piste as well as the gear table — the referee is who the result was always for. Scoped to the weapon of THIS bout: a longsword pass says nothing about the rapier after lunch. A team side names each of its members, Slot holders then Reserves; a team whose roster was not read has `members: null`. Informational; it gates nothing.
      */
     get: operations['GearController_matchGear'];
     put?: never;

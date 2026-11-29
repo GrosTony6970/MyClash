@@ -179,6 +179,9 @@ export const scoring = {
     noWeapons:
       'Aucune arme identifiée pour ce combattant — vérifiez ses inscriptions aux tournois.',
     padLabel: 'Matériel',
+    // A team side of the pad's gear line (rulings 1113, 1136).
+    reserveName: '{name} (Remplaçant)',
+    noNamesYet: '{team} · aucun nom pour l’instant',
   },
   photos: {
     title: 'Photos',

@@ -1,9 +1,8 @@
 /**
  * Pure shaping for the gear-check desk — no Supabase, no Nest.
  */
+import type { GearCheck, GearResult, MatchGear, MatchGearSide } from '@myclash/types/match-gear';
 import type { RosterEntry } from './roster';
-
-export type GearResult = 'pass' | 'fail' | 'conditional';
 
 /** One `event_gear_checks` row as the gear screen's select returns it. */
 export interface GearCheckRow {
@@ -89,23 +88,24 @@ function toGearResult(value: string): GearResult | null {
   return value === 'pass' || value === 'fail' || value === 'conditional' ? value : null;
 }
 
-/** One side of a bout, as the pad shows it. */
-export interface MatchGearSide {
-  /** Null when this person has never been checked for this bout's weapon. */
-  result: GearResult | null;
-  reason: string | null;
-  checkedAt: string | null;
-}
-
-export interface MatchGear {
-  /** The bout's weapon, resolved to the catalog. Null when it did not resolve. */
-  weaponName: string | null;
-  red: MatchGearSide;
-  blue: MatchGearSide;
+/** One named member of a team side, as the roster holds her. */
+export interface GearMemberWho {
+  personId: string;
+  name: string;
+  /** The Slot number; null for a Reserve. */
+  position: number | null;
 }
 
 /**
- * The gear standing of the two fighters about to fight, for ONE weapon.
+ * Who stands on one side of a bout: a Fighter's Person (null when her Registration names nobody),
+ * or a team's named members in roster order (null when the roster read failed).
+ */
+export type GearSideWho =
+  | { kind: 'individual'; personId: string | null }
+  | { kind: 'team'; members: readonly GearMemberWho[] | null };
+
+/**
+ * The gear standing of the two sides about to fight, for ONE weapon.
  *
  * The gear screen answers "every weapon this person is entered in"; the pad
  * asks a narrower question — the fighter in front of the referee, for the
@@ -113,16 +113,20 @@ export interface MatchGear {
  * fight with after lunch, so widening this to any-weapon would report a
  * clearance that was never given.
  *
+ * A team side names each of its members with her own latest check, in the
+ * roster's order: Slot holders by Slot number, then the Reserves (rulings
+ * 1113, 1136).
+ *
  * A person with no check, or a weapon that never resolved to the catalog,
  * comes back as `result: null` — unchecked. Never as a pass.
  */
 export function buildMatchGear(input: {
   weapon: { id: string; name: string } | null;
-  redPersonId: string | null;
-  bluePersonId: string | null;
+  red: GearSideWho;
+  blue: GearSideWho;
   latest: Map<string, GearCheckRow>;
 }): MatchGear {
-  const side = (personId: string | null): MatchGearSide => {
+  const checkOf = (personId: string | null): GearCheck => {
     const row =
       personId && input.weapon ? input.latest.get(gearKey(personId, input.weapon.id)) : undefined;
     return {
@@ -131,10 +135,34 @@ export function buildMatchGear(input: {
       checkedAt: row?.checked_at ?? null,
     };
   };
+  const side = (who: GearSideWho): MatchGearSide =>
+    who.kind === 'individual'
+      ? { kind: 'individual', ...checkOf(who.personId) }
+      : {
+          kind: 'team',
+          members:
+            who.members?.map((member) => ({
+              name: member.name,
+              position: member.position,
+              reserve: member.position === null,
+              ...checkOf(member.personId),
+            })) ?? null,
+        };
 
   return {
     weaponName: input.weapon?.name ?? null,
-    red: side(input.redPersonId),
-    blue: side(input.bluePersonId),
+    red: side(input.red),
+    blue: side(input.blue),
   };
+}
+
+/** Every Person a check is read for: each Fighter, and each named member of each team. */
+export function gearPersonIds(sides: readonly GearSideWho[]): string[] {
+  return sides.flatMap((who) =>
+    who.kind === 'individual'
+      ? who.personId
+        ? [who.personId]
+        : []
+      : (who.members ?? []).map((member) => member.personId),
+  );
 }

@@ -802,7 +802,7 @@
     "apps/web-staff/src/components/ForfeitPanel.tsx:37",
     "apps/web-staff/src/components/MatchClock.tsx:51",
     "apps/web-staff/src/components/MatchCorrectionsDrawer.tsx:88",
-    "apps/web-staff/src/components/MatchHeader.tsx:81",
+    "apps/web-staff/src/components/MatchHeader.tsx:83",
     "apps/web-staff/src/components/MatchResultOverlay.tsx:116",
     "apps/web-staff/src/components/MatchResultOverlay.tsx:211",
     "apps/web-staff/src/components/MatchView.tsx:151",

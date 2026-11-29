@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { MatchGear } from '@myclash/types/match-gear';
 import type { FastifyRequest } from 'fastify';
 import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
@@ -13,11 +14,12 @@ import { mapRosterRow, type DeskList } from './roster';
 import {
   buildGearEntry,
   buildMatchGear,
+  gearPersonIds,
   latestCheckPerWeapon,
   type GearEntry,
   type GearCheckRow,
-  type MatchGear,
 } from './gear';
+import { boutGearSides } from './match-gear-read';
 
 /** The gear table's answer: the roster, and whether the ceiling cut it short. */
 export type GearList = DeskList<GearEntry>;
@@ -52,6 +54,8 @@ interface CatalogWeapon {
  */
 @Injectable()
 export class GearService {
+  private readonly logger = new Logger(GearService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     // Value import, not `import type` — a type-only import erases the DI
@@ -127,7 +131,8 @@ export class GearService {
   }
 
   /**
-   * The two fighters' gear standing for one match, for the pad.
+   * The two sides' gear standing for one match, for the pad: each Fighter, or
+   * each named member of a team (rulings 1113, 1136; `boutGearSides`).
    *
    * 0175 said the result "is displayed where the referee already looks" and
    * nothing displayed it: `event_gear_checks` was read only by the gear screen
@@ -142,100 +147,21 @@ export class GearService {
    */
   async matchGear(req: FastifyRequest, matchId: string): Promise<MatchGear> {
     const staff = await this.staff.requireStaffWithRole(req, GEAR_READ_ROLES);
-    const bout = await this.loadBout(matchId, staff.event_id);
-
-    const persons = await this.personsByRegistration(
-      [bout.redRegistrationId, bout.blueRegistrationId].filter(
-        (id): id is string => typeof id === 'string',
-      ),
-    );
-    const redPersonId = bout.redRegistrationId
-      ? (persons.get(bout.redRegistrationId) ?? null)
-      : null;
-    const bluePersonId = bout.blueRegistrationId
-      ? (persons.get(bout.blueRegistrationId) ?? null)
-      : null;
+    const bout = await boutGearSides(this.supabase.service, staff.event_id, matchId, this.logger);
 
     // Same slugify → weapon_catalog hop the gear screen uses. A second,
     // subtly different slugifier here is how the two-weapons bug returns.
     const slug = slugify(bout.weapon?.trim() ?? '');
     const weapon = slug ? ((await this.catalogBySlug([slug])).get(slug) ?? null) : null;
 
-    const personIds = [redPersonId, bluePersonId].filter((id): id is string => Boolean(id));
     const latest = weapon
-      ? await this.latestChecks(staff.event_id, personIds)
+      ? await this.latestChecks(staff.event_id, gearPersonIds([bout.red, bout.blue]))
       : new Map<string, GearCheckRow>();
 
-    return buildMatchGear({ weapon, redPersonId, bluePersonId, latest });
+    return buildMatchGear({ weapon, red: bout.red, blue: bout.blue, latest });
   }
 
   // ── queries ───────────────────────────────────────────────────────────────
-
-  /**
-   * The two registrations and the weapon of one bout, scoped to this event.
-   *
-   * A staff session is event-scoped, so a match in another event is not this
-   * account's to read however valid its id — and it answers 404, not 403, so
-   * the response cannot be used to confirm the match exists elsewhere.
-   */
-  private async loadBout(
-    matchId: string,
-    eventId: string,
-  ): Promise<{
-    redRegistrationId: string | null;
-    blueRegistrationId: string | null;
-    weapon: string | null;
-  }> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, red_registration_id, blue_registration_id, phases!inner(tournament_id, tournaments!inner(weapon, event_id))',
-      )
-      .eq('id', matchId)
-      .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
-
-    const row = data as unknown as {
-      red_registration_id: string | null;
-      blue_registration_id: string | null;
-      phases: unknown;
-    };
-    // Many-to-one embeds come back as objects, but a mis-shaped one is an
-    // array; normalise both hops rather than trust the shape.
-    const phase = Array.isArray(row.phases) ? row.phases[0] : row.phases;
-    const embed = (phase as { tournaments?: unknown } | null)?.tournaments;
-    const tournament = (Array.isArray(embed) ? embed[0] : embed) as {
-      weapon: string | null;
-      event_id: string;
-    } | null;
-    if (!tournament || tournament.event_id !== eventId) {
-      throw new NotFoundException(`Match ${matchId} not found`);
-    }
-
-    return {
-      redRegistrationId: row.red_registration_id,
-      blueRegistrationId: row.blue_registration_id,
-      weapon: tournament.weapon,
-    };
-  }
-
-  private async personsByRegistration(
-    registrationIds: string[],
-  ): Promise<Map<string, string | null>> {
-    if (registrationIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('id,person_id')
-      .in('id', registrationIds);
-    if (error) throw new BadRequestException(error.message);
-    return new Map(
-      ((data ?? []) as Array<{ id: string; person_id: string | null }>).map((row) => [
-        row.id,
-        row.person_id,
-      ]),
-    );
-  }
 
   /**
    * Which catalog weapons each person is entered in, for this event.

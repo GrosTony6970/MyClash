@@ -26,6 +26,10 @@
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
     },
+    "./match-gear": {
+      "types": "./dist/match-gear.d.ts",
+      "default": "./dist/match-gear.js"
+    },
     "./match-winner": {
       "types": "./dist/match-winner.d.ts",
       "default": "./dist/match-winner.js"

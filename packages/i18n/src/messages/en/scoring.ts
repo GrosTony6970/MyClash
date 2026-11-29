@@ -171,6 +171,9 @@ export const scoring = {
     cancel: 'Cancel',
     noWeapons: 'No weapon resolved for this fighter — check their tournament entries.',
     padLabel: 'Gear',
+    // A team side of the pad's gear line (rulings 1113, 1136).
+    reserveName: '{name} (Reserve)',
+    noNamesYet: '{team} · no names yet',
   },
   photos: {
     title: 'Photos',

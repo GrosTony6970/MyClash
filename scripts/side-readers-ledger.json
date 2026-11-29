@@ -5,10 +5,10 @@
       "hits": 6,
       "why": "the check-in desk's next bout reads both kinds of each side (a Registration, or a live seat's team, Slot holder and Reserve alike), in two apart reads so no empty id list is built; each side is keyed with `sideKey` and the earliest bout per Person is picked by instant"
     },
-    "apps/api/src/modules/checkin/gear.service.ts": {
-      "verdict": "not-yet",
-      "hits": 16,
-      "why": "1c: (1c-2b) the gear check names the Fighters of a bout by Registration (`:144`-`:152`); named members are people of 1c"
+    "apps/api/src/modules/checkin/match-gear-read.ts": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the pad's gear panel reads both kinds of each side of one bout: a Registration's Person, or a team's named members through `teamRostersOf` (Slot holders, then Reserves; rulings 1113, 1136); each team is read on its own, so a failed roster read empties that side only, with a warning"
     },
     "apps/api/src/modules/events/events.service.ts": {
       "verdict": "side-key",
