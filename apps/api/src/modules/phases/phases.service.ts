@@ -43,6 +43,7 @@ import {
 } from './pool-entrant';
 import { teamDrawOf, teamPoolMap, type TeamOrder } from './team-pool-draw';
 import {
+  countActiveRegistrations,
   readPoolRegistrations,
   readRatedRegistrations,
   readTeamsForDraw,
@@ -733,12 +734,7 @@ export class PhasesService {
     if (kind === 'team') {
       return (await readTeamsForDraw(this.supabase.service, tournamentId)).length;
     }
-    const { data: regs } = await this.supabase.service
-      .from('registrations')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .in('status', ['registered', 'checked_in', 'done']);
-    return regs?.length ?? 0;
+    return countActiveRegistrations(this.supabase.service, tournamentId);
   }
 
   private async createInitialBracketMatches(

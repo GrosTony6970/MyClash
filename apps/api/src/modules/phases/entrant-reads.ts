@@ -75,6 +75,29 @@ export async function readPoolRegistrations(
   return rows;
 }
 
+/**
+ * How many Registrations a bracket takes when the organiser names no count: the active ones, the
+ * same two statuses a Pool seats. There is no `done` status (migration 0078's CHECK). Every id is
+ * read, page after page, so the 1001st counts too.
+ */
+export async function countActiveRegistrations(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<number> {
+  const { rows } = await orRefused(
+    readEveryRowById<Row>((after) => {
+      const query = db
+        .from('registrations')
+        .select('id')
+        .eq('tournament_id', tournamentId)
+        .in('status', ['registered', 'checked_in'])
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return rows.length;
+}
+
 /** Every Registration of the Tournament, whatever its status, with its HEMA Ratings ids. */
 export async function readRatedRegistrations(
   db: SupabaseClient,

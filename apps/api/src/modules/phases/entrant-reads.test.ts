@@ -10,6 +10,7 @@ import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import {
+  countActiveRegistrations,
   readPoolRegistrations,
   readRatedRegistrations,
   readTeamsForDraw,
@@ -76,6 +77,33 @@ describe('readPoolRegistrations', () => {
   });
 });
 
+describe('countActiveRegistrations', () => {
+  it('counts every active Registration past the cut of 1000, by id, ids only', async () => {
+    const regs = Array.from({ length: MANY + 2 }, (_, i) => ({
+      id: id(i),
+      tournament_id: T,
+      status: i === 0 ? 'withdrawn' : i === 1 ? 'waitlist' : 'registered',
+    }));
+    const db = mockSupabase({ registrations: { rows: regs, maxRows: 1000 } });
+
+    expect(await countActiveRegistrations(db.service as never, T)).toBe(MANY);
+    expect(selectsFor(db.from, 'registrations')).toEqual(Array(3).fill('id'));
+    expect(filtersFor(db.from, 'registrations', 'eq')).toEqual(Array(3).fill(['tournament_id', T]));
+    // No `done`: it is no Registration status (migration 0078's CHECK).
+    expect(filtersFor(db.from, 'registrations', 'in')).toEqual(
+      Array(3).fill(['status', ['registered', 'checked_in']]),
+    );
+    expect(filtersFor(db.from, 'registrations', 'order')).toEqual(
+      Array(3).fill(['id', { ascending: true }]),
+    );
+    expect(filtersFor(db.from, 'registrations', 'gt')).toEqual([
+      ['id', id(1001)],
+      ['id', id(1002)],
+    ]);
+    expect(filtersFor(db.from, 'registrations', 'limit')).toEqual(Array(3).fill([1000]));
+  });
+});
+
 describe('readRatedRegistrations', () => {
   it('reads every Registration past the cut of 1000, whatever its status, with its id', async () => {
     const regs = Array.from({ length: MANY }, (_, i) => ({
@@ -105,6 +133,7 @@ describe('a refused page', () => {
     ['readTeamsForDraw', readTeamsForDraw],
     ['readTournamentRosters', readTournamentRosters],
     ['readPoolRegistrations', readPoolRegistrations],
+    ['countActiveRegistrations', countActiveRegistrations],
     ['readRatedRegistrations', readRatedRegistrations],
   ] as const;
 
