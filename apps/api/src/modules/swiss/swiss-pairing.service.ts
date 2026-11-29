@@ -23,6 +23,7 @@ import {
   type SwissEntrantRecord,
   type SwissRoundRecord,
 } from './swiss-snapshot';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The Swiss commit path: plan a round, write it (`swiss-commit.ts`), schedule it.
@@ -317,7 +318,7 @@ export class SwissPairingService {
       .from('swiss_entrants')
       .select('registration_id, withdrawn_at_round, missed_rounds')
       .eq('phase_id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_entrants', error);
     return (
       (data ?? []) as Array<{
         registration_id: string;
@@ -340,7 +341,7 @@ export class SwissPairingService {
       )
       .eq('phase_id', phaseId)
       .order('round_number', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
 
     // Double cast: the concatenated select string defeats Supabase's literal
     // type inference, which then resolves the row type to GenericStringError.

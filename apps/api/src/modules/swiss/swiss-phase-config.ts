@@ -1,7 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
 import { parseSwissConfig, type SwissConfig } from './dto/swiss-config.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Read and write `phases.config_json` for a Swiss phase.
@@ -31,7 +32,7 @@ export async function writeSwissConfig(
     .eq('id', phaseId)
     .select('id')
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the write of phases', error);
   if (!data) throw new NotFoundException(`Phase ${phaseId} not found`);
 }
 

@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from './swiss-pairing.service';
 import type { SwissSeedingService } from './swiss-seeding.service';
@@ -103,13 +105,27 @@ describe('SwissService.reinstate — putting a fighter back in the pairings', ()
     );
   });
 
-  it('surfaces any other failure, and an answer that says nothing', async () => {
-    await expect(
-      reinstating({ data: null, error: { code: '42501', message: 'denied' } }).service.reinstate(
-        'p1',
-        'r2',
-      ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  it('surfaces any other failure in our words, and an answer that says nothing', async () => {
+    quietDatabaseLog();
+    const fault = await reinstating({ data: null, error: { code: '42501', message: 'denied' } })
+      .service.reinstate('p1', 'r2')
+      .catch((error: unknown) => error);
+    expect(fault).toBeInstanceOf(OwnWordsError);
+    expect((fault as Error).message).toBe(
+      'the call of swiss_put_back: insufficient_privilege (42501)',
+    );
+    // A raise the door does not name is the general refusal, never the function's words.
+    const refused = await reinstating({
+      data: null,
+      error: { code: 'P0001', message: 'other raise: r2' },
+    })
+      .service.reinstate('p1', 'r2')
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
     await expect(
       reinstating({ data: null, error: null }).service.reinstate('p1', 'r2'),
     ).rejects.toThrow(/was answered nothing/);

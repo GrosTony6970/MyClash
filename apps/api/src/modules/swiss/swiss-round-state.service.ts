@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * `swiss_rounds.status` transitions, driven by the matches in the round.
@@ -45,7 +46,7 @@ export class SwissRoundStateService {
       .select('id, status, matches(id, status)')
       .eq('id', roundId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
     if (!data) return null;
 
     const row = data as { status: string; matches?: Array<{ id: string; status: string }> };
@@ -59,7 +60,7 @@ export class SwissRoundStateService {
         .from('swiss_rounds')
         .update({ status: next })
         .eq('id', roundId);
-      if (updateError) throw new BadRequestException(updateError.message);
+      if (updateError) throw databaseFailed('the write of swiss_rounds', updateError);
       this.logger.log(`swiss round ${roundId} ${row.status} → ${next}`);
     }
     return next;

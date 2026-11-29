@@ -7,6 +7,7 @@ import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import type { StandingsMember } from '../pool-standings/compute-rows';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
 import { parseSwissConfig, type SwissConfig } from './dto/swiss-config.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Everything the Swiss standings read from the database.
@@ -84,14 +85,14 @@ export async function loadSwissContext(
         'registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation)))',
     )
     .eq('phase_id', phaseRow.id);
-  if (entrantError) throw new BadRequestException(entrantError.message);
+  if (entrantError) throw databaseFailed('the read of swiss_entrants', entrantError);
 
   const { data: roundRows, error: roundError } = await supabase.service
     .from('swiss_rounds')
     .select('id, round_number, status, bye_registration_id')
     .eq('phase_id', phaseRow.id)
     .order('round_number', { ascending: true });
-  if (roundError) throw new BadRequestException(roundError.message);
+  if (roundError) throw databaseFailed('the read of swiss_rounds', roundError);
 
   const { data: matchRows, error: matchError } = await supabase.service
     .from('matches')
@@ -99,7 +100,7 @@ export async function loadSwissContext(
       'id, swiss_round_id, status, end_reason, red_registration_id, blue_registration_id, red_score, blue_score, winner_registration_id',
     )
     .eq('phase_id', phaseRow.id);
-  if (matchError) throw new BadRequestException(matchError.message);
+  if (matchError) throw databaseFailed('the read of matches', matchError);
 
   return {
     tournamentId,
@@ -133,7 +134,7 @@ export async function loadScoringInputs(
     .select('match_id, type, first_striker_color, first_strike_value, afterblow_value, voided')
     .in('match_id', matchIds)
     .eq('voided', false);
-  if (exErr) throw new BadRequestException(exErr.message);
+  if (exErr) throw databaseFailed('the read of exchanges', exErr);
   for (const r of (exRows ?? []) as Array<Record<string, unknown>>) {
     // computeAggregates reads only these fields; a minimal Exchange is enough.
     const ex = {
@@ -156,7 +157,7 @@ export async function loadScoringInputs(
     // filter in pool-standings.service.ts, which feeds the same F column.
     .in('reason', FORFEIT_REASONS)
     .is('voided_at', null);
-  if (ffErr) throw new BadRequestException(ffErr.message);
+  if (ffErr) throw databaseFailed('the read of match_forfeits', ffErr);
   for (const r of (ffRows ?? []) as Array<{ forfeiting_registration_id: string }>) {
     forfeitCountByReg.set(
       r.forfeiting_registration_id,
@@ -184,7 +185,7 @@ export async function resolveTournamentRuleset(
     .select('id, ruleset_code, ruleset_version, ruleset_config, scoring_config_json')
     .eq('id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of tournaments', error);
   if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
   const row = data as {

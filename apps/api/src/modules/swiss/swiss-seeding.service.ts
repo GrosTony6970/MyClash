@@ -6,6 +6,7 @@ import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema
 import { rankByRating, rankRandom, type SeedableEntrant } from '@myclash/rules/results';
 import { SWISS_DEFAULTS, type GenerateSwissDto } from './dto/swiss.dto';
 import type { RankedEntrant } from '@myclash/rules/results';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface RatingCoverage {
   rated: number;
@@ -192,7 +193,7 @@ export class SwissSeedingService {
       )
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
 
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
       id: row['id'] as string,

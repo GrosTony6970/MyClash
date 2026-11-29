@@ -1,6 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import type { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import type { SeedableEntrant } from '@myclash/rules/results';
@@ -200,13 +202,16 @@ describe('loadRegistrations', () => {
     ]);
   });
 
-  it('throws BadRequest on a read error', async () => {
+  it('a failed read is a fault in our words', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       registrations: { data: null, error: { message: 'registrations read failed' } },
     });
-    await expect(new SwissSeedingService(as(supabase)).loadRegistrations('t1')).rejects.toThrow(
-      BadRequestException,
-    );
+    const err = await new SwissSeedingService(as(supabase))
+      .loadRegistrations('t1')
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('the read of registrations: no code');
   });
 
   it('tolerates a null result', async () => {

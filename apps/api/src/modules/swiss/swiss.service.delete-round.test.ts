@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from './swiss-pairing.service';
@@ -102,10 +104,24 @@ describe('SwissService.deleteRound', () => {
     );
   });
 
-  it('surfaces any other failure, and an answer that says nothing', async () => {
-    await expect(
-      deleting(refusal('denied', '42501')).service.deleteRound('p1', 3),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  it('surfaces any other failure in our words, and an answer that says nothing', async () => {
+    quietDatabaseLog();
+    const fault = await deleting(refusal('denied', '42501'))
+      .service.deleteRound('p1', 3)
+      .catch((error: unknown) => error);
+    expect(fault).toBeInstanceOf(OwnWordsError);
+    expect((fault as Error).message).toBe(
+      'the call of swiss_delete_last_round: insufficient_privilege (42501)',
+    );
+    // A raise the door does not name is the general refusal, never the function's words.
+    const refused = await deleting(refusal('some other raise: p1'))
+      .service.deleteRound('p1', 3)
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
     await expect(
       deleting({ data: null, error: null }).service.deleteRound('p1', 3),
     ).rejects.toThrow(/was answered nothing/);

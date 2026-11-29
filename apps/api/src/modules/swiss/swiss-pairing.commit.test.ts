@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { asSupabase as as, FIELD_OF_FOUR, fieldOf, readState } from './swiss.fixtures';
 import { SwissPairingService } from './swiss-pairing.service';
@@ -244,14 +246,19 @@ describe('SwissPairingService — committing a round', () => {
     await expect(service.commitNextRound('p1')).rejects.toThrow(/was answered nothing/);
   });
 
-  it('surfaces a failed write', async () => {
+  it('surfaces a failed write: a fault in our words', async () => {
+    quietDatabaseLog();
     const supabase = commitDb({
       data: null,
       error: { code: '42501', message: 'permission denied' },
     });
     const service = new SwissPairingService(as(supabase));
 
-    await expect(service.commitNextRound('p1')).rejects.toThrow(BadRequestException);
+    const err = await service.commitNextRound('p1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe(
+      'the call of swiss_commit_round: insufficient_privilege (42501)',
+    );
   });
 
   it('keeps the round when scheduling it fails', async () => {

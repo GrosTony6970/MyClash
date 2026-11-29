@@ -3,6 +3,7 @@ import type { SwissRoundPlan } from '@myclash/rules/scheduling';
 import type { MatchRulesetStamp } from '../phases/match-ruleset';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { swissMatchRows } from './swiss-match-rows';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The write of one planned Swiss round (migration 0243): the round and its bouts in ONE call,
@@ -62,7 +63,7 @@ export async function writeRound(
     },
     p_bouts: swissMatchRows(roundNumber, plan, stamp),
   });
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the call of swiss_commit_round', error);
   if (!data) throw new BadRequestException(`Swiss round ${roundNumber} was answered nothing`);
   return data as CommitAnswer;
 }

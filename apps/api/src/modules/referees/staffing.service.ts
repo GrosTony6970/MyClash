@@ -30,6 +30,7 @@ import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper
 import { OrganizationsService } from '../organizations/organizations.service';
 import { isRefereeBoardLocked, refereeBoardLocked } from './referee-lock';
 import type { StaffingConfigPayloadDto, StaffingSlotDto } from './dto/staffing.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 export type PhaseType = 'pool' | 'swiss' | 'bracket' | 'finals';
 
@@ -291,7 +292,7 @@ export class StaffingService {
       .from('tournament_slot_config')
       .delete()
       .eq('tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournament_slot_config', error);
   }
 
   /**
@@ -311,8 +312,8 @@ export class StaffingService {
           .select('skill_id', { count: 'exact', head: true })
           .eq('skill_id', skillId),
       ]);
-    if (e1) throw new BadRequestException(e1.message);
-    if (e2) throw new BadRequestException(e2.message);
+    if (e1) throw databaseFailed('the read of tournament_slot_allowed_skills', e1);
+    if (e2) throw databaseFailed('the read of event_slot_config_default_skills', e2);
     return (tournamentCount ?? 0) + (eventCount ?? 0);
   }
 
@@ -324,7 +325,7 @@ export class StaffingService {
       .select('id, phase_type, slot_index, display_name')
       .eq('tournament_id', tournamentId)
       .order('slot_index', { ascending: true });
-    if (slotErr) throw new BadRequestException(slotErr.message);
+    if (slotErr) throw databaseFailed('the read of tournament_slot_config', slotErr);
 
     const slots = (slotRows ?? []) as Array<{
       id: string;
@@ -339,7 +340,7 @@ export class StaffingService {
       .from('tournament_slot_allowed_skills')
       .select('slot_config_id, skill_id')
       .in('slot_config_id', slotIds);
-    if (skillErr) throw new BadRequestException(skillErr.message);
+    if (skillErr) throw databaseFailed('the read of tournament_slot_allowed_skills', skillErr);
 
     const skillsBySlot = new Map<string, string[]>();
     for (const row of (skillRows ?? []) as Array<{ slot_config_id: string; skill_id: string }>) {
@@ -357,7 +358,7 @@ export class StaffingService {
       .select('id, phase_type, slot_index, display_name')
       .eq('event_id', eventId)
       .order('slot_index', { ascending: true });
-    if (slotErr) throw new BadRequestException(slotErr.message);
+    if (slotErr) throw databaseFailed('the read of event_slot_config_default', slotErr);
 
     const slots = (slotRows ?? []) as Array<{
       id: string;
@@ -372,7 +373,7 @@ export class StaffingService {
       .from('event_slot_config_default_skills')
       .select('slot_config_id, skill_id')
       .in('slot_config_id', slotIds);
-    if (skillErr) throw new BadRequestException(skillErr.message);
+    if (skillErr) throw databaseFailed('the read of event_slot_config_default_skills', skillErr);
 
     const skillsBySlot = new Map<string, string[]>();
     for (const row of (skillRows ?? []) as Array<{ slot_config_id: string; skill_id: string }>) {
@@ -397,7 +398,7 @@ export class StaffingService {
       .from('tournament_slot_config')
       .delete()
       .eq('tournament_id', tournamentId);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of tournament_slot_config', delErr);
 
     const allInserts: Array<{
       phase_type: PhaseType;
@@ -433,7 +434,7 @@ export class StaffingService {
         })),
       )
       .select('id, phase_type, slot_index');
-    if (insErr) throw new BadRequestException(insErr.message);
+    if (insErr) throw databaseFailed('the write of tournament_slot_config', insErr);
 
     const idByKey = new Map<string, string>();
     for (const r of (inserted ?? []) as Array<{
@@ -456,7 +457,7 @@ export class StaffingService {
       const { error: skErr } = await this.supabase.service
         .from('tournament_slot_allowed_skills')
         .insert(skillRows);
-      if (skErr) throw new BadRequestException(skErr.message);
+      if (skErr) throw databaseFailed('the write of tournament_slot_allowed_skills', skErr);
     }
   }
 
@@ -465,7 +466,7 @@ export class StaffingService {
       .from('event_slot_config_default')
       .delete()
       .eq('event_id', eventId);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of event_slot_config_default', delErr);
 
     const allInserts: Array<{
       phase_type: PhaseType;
@@ -498,7 +499,7 @@ export class StaffingService {
         })),
       )
       .select('id, phase_type, slot_index');
-    if (insErr) throw new BadRequestException(insErr.message);
+    if (insErr) throw databaseFailed('the write of event_slot_config_default', insErr);
 
     const idByKey = new Map<string, string>();
     for (const r of (inserted ?? []) as Array<{
@@ -521,7 +522,7 @@ export class StaffingService {
       const { error: skErr } = await this.supabase.service
         .from('event_slot_config_default_skills')
         .insert(skillRows);
-      if (skErr) throw new BadRequestException(skErr.message);
+      if (skErr) throw databaseFailed('the write of event_slot_config_default_skills', skErr);
     }
   }
 
@@ -549,7 +550,7 @@ export class StaffingService {
       .from('phases')
       .select('id, type')
       .eq('tournament_id', tournamentId);
-    if (phErr) throw new BadRequestException(phErr.message);
+    if (phErr) throw databaseFailed('the read of phases', phErr);
     const phaseTypeById = new Map<string, string>();
     for (const p of (phases ?? []) as Array<{ id: string; type: string }>) {
       phaseTypeById.set(p.id, p.type);
@@ -600,7 +601,7 @@ export class StaffingService {
       .from('referee_assignments')
       .select('id, pool_id, match_id, role')
       .or(orParts.join(','));
-    if (aErr) throw new BadRequestException(aErr.message);
+    if (aErr) throw databaseFailed('the read of referee_assignments', aErr);
 
     const classified = classifyAssignmentsAgainstPayload(
       (assignments ?? []) as Array<{
@@ -651,7 +652,7 @@ export class StaffingService {
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
-    if (tErr) throw new BadRequestException(tErr.message);
+    if (tErr) throw databaseFailed('the read of tournaments', tErr);
     const allIds = ((allTournaments ?? []) as Array<{ id: string }>).map((t) => t.id);
     if (allIds.length === 0) return [];
 
@@ -659,7 +660,7 @@ export class StaffingService {
       .from('tournament_slot_config')
       .select('tournament_id')
       .in('tournament_id', allIds);
-    if (oErr) throw new BadRequestException(oErr.message);
+    if (oErr) throw databaseFailed('the read of tournament_slot_config', oErr);
     const overridingSet = new Set(
       ((overrideRows ?? []) as Array<{ tournament_id: string }>).map((r) => r.tournament_id),
     );
@@ -689,7 +690,7 @@ export class StaffingService {
       .from('referee_assignments')
       .delete()
       .in('id', ids);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_assignments', error);
   }
 
   // ── Private: lookups ─────────────────────────────────────────────────────────
@@ -702,7 +703,7 @@ export class StaffingService {
       .select('id, event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (tErr) throw new BadRequestException(tErr.message);
+    if (tErr) throw databaseFailed('the read of tournaments', tErr);
     if (!tournament) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
     const eventId = (tournament as { event_id: string }).event_id;
@@ -716,7 +717,7 @@ export class StaffingService {
       .select('id, organization_id')
       .eq('id', eventId)
       .maybeSingle();
-    if (eErr) throw new BadRequestException(eErr.message);
+    if (eErr) throw databaseFailed('the read of events', eErr);
     if (!event) throw new NotFoundException(`Event ${eventId} not found`);
     return (event as { organization_id: string }).organization_id;
   }

@@ -1,6 +1,8 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { DEFAULT_SWISS_POINTS, DEFAULT_SWISS_TIEBREAK_CHAIN } from './dto/swiss-config.dto';
@@ -24,6 +26,13 @@ const CONFIG = {
 };
 
 const ok = { data: [], error: null };
+
+/** A failed call's answer: our own words (a scrubbed 500), never the database's text. */
+async function faultOf(work: Promise<unknown>): Promise<string> {
+  const err = await work.catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(OwnWordsError);
+  return (err as Error).message;
+}
 
 describe('loadSwissContext', () => {
   it('returns null when the tournament has no Swiss phase', async () => {
@@ -122,7 +131,8 @@ describe('loadSwissContext', () => {
     ['swiss_entrants', 'entrants exploded'],
     ['swiss_rounds', 'rounds exploded'],
     ['matches', 'matches exploded'],
-  ])('surfaces a %s error as BadRequest', async (table, message) => {
+  ])('surfaces a %s error as a fault in our words', async (table, message) => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       phases: { data: { id: 'p1', config_json: CONFIG }, error: null },
       swiss_entrants: ok,
@@ -130,7 +140,9 @@ describe('loadSwissContext', () => {
       matches: ok,
       [table]: { data: null, error: { message } },
     });
-    await expect(loadSwissContext(as(supabase), 't1')).rejects.toThrow(message);
+    expect(await faultOf(loadSwissContext(as(supabase), 't1'))).toBe(
+      `the read of ${table}: no code`,
+    );
   });
 });
 
@@ -210,20 +222,26 @@ describe('loadScoringInputs', () => {
     expect(result.forfeitCountByReg.size).toBe(0);
   });
 
-  it('surfaces an exchanges error as BadRequest', async () => {
+  it('surfaces an exchanges error as a fault in our words', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       exchanges: { data: null, error: { message: 'exchange read failed' } },
       match_forfeits: ok,
     });
-    await expect(loadScoringInputs(as(supabase), ['m1'])).rejects.toThrow('exchange read failed');
+    expect(await faultOf(loadScoringInputs(as(supabase), ['m1']))).toBe(
+      'the read of exchanges: no code',
+    );
   });
 
-  it('surfaces a forfeits error as BadRequest', async () => {
+  it('surfaces a forfeits error as a fault in our words', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       exchanges: ok,
       match_forfeits: { data: null, error: { message: 'forfeit read failed' } },
     });
-    await expect(loadScoringInputs(as(supabase), ['m1'])).rejects.toThrow('forfeit read failed');
+    expect(await faultOf(loadScoringInputs(as(supabase), ['m1']))).toBe(
+      'the read of match_forfeits: no code',
+    );
   });
 });
 
@@ -302,12 +320,13 @@ describe('resolveTournamentRuleset', () => {
     expect(result.afterblowMode).toBe('full');
   });
 
-  it('throws BadRequest on a read error', async () => {
+  it('a read error is a fault in our words', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       tournaments: { data: null, error: { message: 'read failed' } },
     });
-    await expect(resolveTournamentRuleset(as(supabase), resolver(), 't1')).rejects.toThrow(
-      BadRequestException,
+    expect(await faultOf(resolveTournamentRuleset(as(supabase), resolver(), 't1'))).toBe(
+      'the read of tournaments: no code',
     );
   });
 

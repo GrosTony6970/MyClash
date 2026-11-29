@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { asSupabase as as, phaseRow, swissConfig, swissRound } from './swiss.fixtures';
 import { SwissPairingService } from './swiss-pairing.service';
@@ -262,9 +264,26 @@ describe('SwissService.withdraw — taking a fighter out mid-phase', () => {
     await expect(service.withdraw('p1', 'r2', 'u1')).rejects.toThrow(/was answered nothing/);
   });
 
-  it('surfaces any other failure of the database', async () => {
+  it('surfaces any other failure of the database in our words', async () => {
+    quietDatabaseLog();
     const { service } = withdrawing({ data: null, error: { code: '42501', message: 'denied' } });
 
-    await expect(service.withdraw('p1', 'r2', 'u1')).rejects.toBeInstanceOf(BadRequestException);
+    const fault = await service.withdraw('p1', 'r2', 'u1').catch((error: unknown) => error);
+    expect(fault).toBeInstanceOf(OwnWordsError);
+    expect((fault as Error).message).toBe(
+      'the call of swiss_withdraw: insufficient_privilege (42501)',
+    );
+  });
+
+  it('answers a refusal it does not name as the 400 database_refused', async () => {
+    quietDatabaseLog();
+    const { service } = withdrawing({ data: null, error: { code: '23503', message: 'fk p1' } });
+
+    const refused = await service.withdraw('p1', 'r2', 'u1').catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
   });
 });
