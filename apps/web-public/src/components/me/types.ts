@@ -203,6 +203,11 @@ export interface MyEventTournament {
   swissRoundCount: number | null;
   seed: number | null;
   bibNumber: number | null;
+  /**
+   * Her team, in a team Tournament she holds a live seat in (`registered`, with no
+   * `registrationId`). `position` is her Seat; null for a Reserve. Null for a Fighter's entry.
+   */
+  team: { id: string; name: string; position: number | null } | null;
 }
 
 export interface MyEventRefereeOf {

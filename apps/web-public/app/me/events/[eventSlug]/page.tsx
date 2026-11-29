@@ -23,6 +23,7 @@ import {
   buildCompetingRows,
   buildRefereeRows,
   competingStarts,
+  teamSeatLabel,
 } from '@/components/me/overview-rows';
 import type { MyEvent, MyEventTournament } from '@/components/me/types';
 
@@ -139,6 +140,7 @@ function OverviewContent({ myEvent }: { myEvent: MyEvent }) {
   const competingMeta = (tr: MyEventTournament): string | null => {
     const slot = competingSlot(tr);
     const parts = [
+      teamSeatLabel(tr, t),
       tr.seed != null && tr.bibNumber != null
         ? t('publicApp.me.hub.seedBib', { seed: tr.seed, bib: tr.bibNumber })
         : null,

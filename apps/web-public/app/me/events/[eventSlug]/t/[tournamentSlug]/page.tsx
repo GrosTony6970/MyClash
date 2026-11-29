@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
+import { sideKey } from '@myclash/types/side-key';
 import { useMyEvents } from '@/components/me/hooks';
 import { HubLoading, HubNotFound } from '@/components/me/EventHubChrome';
 import {
@@ -50,9 +51,14 @@ export default function PersonalTournamentPage() {
   const [notFound, setNotFound] = useState(false);
 
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
+  const myEntry = myEvent?.tournaments.find((tr) => tr.slug === tournamentSlug) ?? null;
   // The viewer's registration in THIS tournament (null when referee-only).
-  const highlightRegistrationId =
-    myEvent?.tournaments.find((tr) => tr.slug === tournamentSlug)?.registrationId ?? null;
+  const highlightRegistrationId = myEntry?.registrationId ?? null;
+  // Her side here: her Registration, or her team in a team Tournament (ruling 1137). Never both:
+  // the database refuses a Registration in a team Tournament and a team in an individual one
+  // (`entrant_kind_holds`, `team_slots_team_fkey`, `entrant_kind_is_settled`, 0281), and "my
+  // events" fails before it would send both (`sideKey` throws).
+  const highlightSideId = sideKey(myEntry?.registrationId, myEntry?.team?.id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +90,7 @@ export default function PersonalTournamentPage() {
     refereeOf: myEvent?.refereeOf ?? [],
     tournamentName: tournament.name,
     pools,
-    highlightRegistrationId,
+    highlightSideId,
   });
   // Bracket referee self-highlight: the viewer's own match-scoped assignments in
   // this tournament, keyed `${bracketSlotId}::${role}` to match each MatchCard's

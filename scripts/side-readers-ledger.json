@@ -197,9 +197,9 @@
       "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`) and reads no side; the tools service it drives is its own `not-yet` line (1c-2b)"
     },
     "apps/api/src/modules/me/me-events.service.ts": {
-      "verdict": "not-yet",
-      "hits": 15,
-      "why": "1c: (1c-2b) a person's own Events and Pools by Registration (`:1034`-`:1040`); personal schedule of named members is 1c"
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "\"my events\": an entry is a Registration or a live seat on a team (`readMySeats` in `my-team-seats.ts`, the team's Pool by `team_id`), each flagging its Tournament (`addTournaments`; `registrationId` only for a Registration, `team` for a seat); her bout counts select both kinds of side, find her bouts by her Registrations and her teams in one paged read (`ownBoutsFilter`) and count each by side key (`sidesOf`); a Registration's Pool is read by `registration_id`"
     },
     "apps/api/src/modules/notifications/event-handlers/swiss-round-context.ts": {
       "verdict": "individual-only",

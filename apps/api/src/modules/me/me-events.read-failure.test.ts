@@ -10,7 +10,18 @@ import { MeEventsService } from './me-events.service';
 type Chain = Promise<unknown> & Record<string, ReturnType<typeof vi.fn>>;
 function q(result: unknown): Chain {
   const promise = Promise.resolve(result) as Chain;
-  for (const m of ['select', 'eq', 'in', 'neq', 'order', 'or', 'gt', 'limit', 'maybeSingle']) {
+  for (const m of [
+    'select',
+    'eq',
+    'in',
+    'neq',
+    'is',
+    'order',
+    'or',
+    'gt',
+    'limit',
+    'maybeSingle',
+  ]) {
     promise[m] = vi.fn(() => promise);
   }
   return promise;
@@ -57,6 +68,8 @@ describe('MeEventsService.listMyEvents — a failed read fails the list (ruling 
     ['registrations', 'entries'],
     ['pool_members', 'Pools'],
     ['matches', 'bout counts'],
+    // Slice 1c-2b: read as empty, her team Tournament vanished in silence.
+    ['team_slots', 'team seats'],
   ])('a failed %s read fails the list, never shortens it', async (table, what) => {
     await expect(serviceWith(table).listMyEvents(READER)).rejects.toThrow(
       `My events: ${what} not read: boom`,

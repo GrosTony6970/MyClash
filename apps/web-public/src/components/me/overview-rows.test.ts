@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildCompetingRows, buildRefereeRows, competingStart } from './overview-rows';
+import { createTranslator, getMessages } from '@myclash/i18n';
+import {
+  buildCompetingRows,
+  buildRefereeRows,
+  competingStart,
+  teamSeatLabel,
+} from './overview-rows';
 import type { MyEventRefereeOf, MyEventTournament, ScheduleMatch } from './types';
 
 const ref = (over: Partial<MyEventRefereeOf> = {}): MyEventRefereeOf => ({
@@ -28,6 +34,7 @@ const tourn = (over: Partial<MyEventTournament> = {}): MyEventTournament => ({
   poolName: over.poolName ?? null,
   seed: over.seed ?? null,
   bibNumber: over.bibNumber ?? null,
+  team: over.team ?? null,
 });
 
 const match = (over: Partial<ScheduleMatch> = {}): ScheduleMatch => ({
@@ -150,5 +157,27 @@ describe('buildCompetingRows', () => {
     const input = [ss, ls];
     buildCompetingRows(input, []);
     expect(input.map((tr) => tr.id)).toEqual(['t-ss', 't-ls']);
+  });
+});
+
+// Ruling 1137: Anna holds Slot 2 of Lyon Blades; Chloé is its Reserve. "Seat" is the screen word.
+describe('teamSeatLabel', () => {
+  const en = createTranslator(getMessages('en'));
+  const fr = createTranslator(getMessages('fr'));
+  const lyon = (position: number | null) =>
+    tourn({ team: { id: 'team-lyon', name: 'Lyon Blades', position } });
+
+  it("names her team and her Seat, or her team and 'Reserve'", () => {
+    expect(teamSeatLabel(lyon(2), en)).toBe('Lyon Blades · Seat 2');
+    expect(teamSeatLabel(lyon(null), en)).toBe('Lyon Blades · Reserve');
+  });
+
+  it('says it in French', () => {
+    expect(teamSeatLabel(lyon(2), fr)).toBe('Lyon Blades · Place 2');
+    expect(teamSeatLabel(lyon(null), fr)).toBe('Lyon Blades · Remplaçant');
+  });
+
+  it("says nothing for a Fighter's own entry", () => {
+    expect(teamSeatLabel(tourn(), en)).toBeNull();
   });
 });

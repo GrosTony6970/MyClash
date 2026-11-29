@@ -491,6 +491,8 @@ export const publicApp = {
       competing: 'Competing',
       refereeing: 'Refereeing',
       seedBib: 'Seed {seed} · Bib {bib}',
+      teamSeat: '{team} · Seat {n}',
+      teamReserve: '{team} · Reserve',
       competition: 'Competition',
       poolList: 'Pool list',
       poolMatches: 'Pool matches',

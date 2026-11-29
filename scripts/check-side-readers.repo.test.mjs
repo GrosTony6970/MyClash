@@ -15,7 +15,6 @@ import { countSideHits, gate } from './check-side-readers.mjs';
 const NOT_YET = [
   'apps/api/src/modules/checkin/checkin.service.ts',
   'apps/api/src/modules/checkin/gear.service.ts',
-  'apps/api/src/modules/me/me-events.service.ts',
   'apps/api/src/modules/tournament-query/tournament-query.tools.service.ts',
 ];
 

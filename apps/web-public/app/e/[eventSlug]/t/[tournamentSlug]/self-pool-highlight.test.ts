@@ -5,10 +5,10 @@ const pools = [
   {
     id: 'p1',
     name: 'Pool 1',
-    members: [{ registrationId: 'r-alice' }, { registrationId: 'r-bob' }],
+    members: [{ sideId: 'r-alice' }, { sideId: 'r-bob' }],
   },
-  { id: 'p2', name: 'Pool 2', members: [{ registrationId: 'r-carol' }] },
-  { id: 'p3', name: 'Pool 3', members: [{ registrationId: 'r-dave' }] },
+  { id: 'p2', name: 'Pool 2', members: [{ sideId: 'r-carol' }] },
+  { id: 'p3', name: 'Pool 3', members: [{ sideId: 'r-dave' }] },
 ];
 
 describe('buildSelfPoolHighlight', () => {
@@ -17,7 +17,7 @@ describe('buildSelfPoolHighlight', () => {
       refereeOf: [],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: null,
+      highlightSideId: null,
     });
     expect(out).toEqual({ ringPoolIds: [], refereeRowKeys: [], scrollTargetPoolId: null });
   });
@@ -27,7 +27,7 @@ describe('buildSelfPoolHighlight', () => {
       refereeOf: [],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: 'r-bob',
+      highlightSideId: 'r-bob',
     });
     expect(out.ringPoolIds).toEqual(['p1']);
     expect(out.refereeRowKeys).toEqual([]);
@@ -41,7 +41,7 @@ describe('buildSelfPoolHighlight', () => {
       ],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: null,
+      highlightSideId: null,
     });
     expect(out.ringPoolIds).toEqual(['p3']);
     expect(out.refereeRowKeys).toEqual(['p3::arbitre_declarant']);
@@ -57,7 +57,7 @@ describe('buildSelfPoolHighlight', () => {
       ],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: null,
+      highlightSideId: null,
     });
     expect(out.ringPoolIds).toEqual(['p2', 'p3']);
     expect(out.scrollTargetPoolId).toBe('p2');
@@ -70,7 +70,7 @@ describe('buildSelfPoolHighlight', () => {
       ],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: 'r-carol', // fights in Pool 2
+      highlightSideId: 'r-carol', // fights in Pool 2
     });
     // Fighter pool (p2) first, then refereed pool (p1); deduped.
     expect(out.ringPoolIds).toEqual(['p2', 'p1']);
@@ -85,7 +85,7 @@ describe('buildSelfPoolHighlight', () => {
       ],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: 'r-alice', // also fights in Pool 1
+      highlightSideId: 'r-alice', // also fights in Pool 1
     });
     expect(out.ringPoolIds).toEqual(['p1']);
     expect(out.refereeRowKeys).toEqual(['p1::arbitre_declarant']);
@@ -100,8 +100,24 @@ describe('buildSelfPoolHighlight', () => {
       ],
       tournamentName: 'Sidesword Open',
       pools,
-      highlightRegistrationId: null,
+      highlightSideId: null,
     });
     expect(out).toEqual({ ringPoolIds: [], refereeRowKeys: [], scrollTargetPoolId: null });
+  });
+
+  // Ruling 1137: a team's seat has no Registration. Anna holds Slot 2 of Lyon Blades: her side
+  // is her team, so Lyon Blades' Pool is hers.
+  it("rings and targets her team's Pool by the team's side key", () => {
+    const out = buildSelfPoolHighlight({
+      refereeOf: [],
+      tournamentName: 'Team Melee',
+      pools: [
+        { id: 'p1', name: 'Pool 1', members: [{ sideId: 'team-x' }] },
+        { id: 'p2', name: 'Pool 2', members: [{ sideId: 'team-lyon' }] },
+      ],
+      highlightSideId: 'team-lyon',
+    });
+    expect(out.ringPoolIds).toEqual(['p2']);
+    expect(out.scrollTargetPoolId).toBe('p2');
   });
 });

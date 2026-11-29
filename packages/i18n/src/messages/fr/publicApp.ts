@@ -489,6 +489,8 @@ export const publicApp = {
       competing: 'En compétition',
       refereeing: 'Arbitrage',
       seedBib: 'Tête de série {seed} · Dossard {bib}',
+      teamSeat: '{team} · Place {n}',
+      teamReserve: '{team} · Remplaçant',
       competition: 'Compétition',
       poolList: 'Liste des poules',
       poolMatches: 'Assauts de poule',
