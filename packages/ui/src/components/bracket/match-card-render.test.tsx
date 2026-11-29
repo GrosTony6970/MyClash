@@ -41,8 +41,6 @@ function slot(over: Partial<BracketSlotData> = {}): BracketSlotData {
     status: 'completed',
     matchId: 'match-1',
     liceId: MINE,
-    redRegistrationId: 'reg-marie',
-    blueRegistrationId: 'reg-jean',
     redSideId: 'reg-marie',
     blueSideId: 'reg-jean',
     // The card crowns the stored winner, never the higher score.
@@ -127,8 +125,6 @@ describe('MatchCard on a team bout', () => {
       redFighterName: 'Les Lions',
       blueFighterName: 'Les Ours',
       redClubAbbrev: 'LEAK',
-      redRegistrationId: null,
-      blueRegistrationId: null,
       redSideId: 'team-lions',
       blueSideId: 'team-ours',
       winnerSideId: 'team-lions',

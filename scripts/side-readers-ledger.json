@@ -616,11 +616,6 @@
       "hits": 3,
       "why": "`mapMatchRow` builds each side's key and the winner's with `sideKey` from the Registration and team columns of the raw bout row (`:103`-`:105`); null for a side not known, never `''`"
     },
-    "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/BracketLive.tsx": {
-      "verdict": "side-key",
-      "hits": 4,
-      "why": "the card takes the side ids and typed sides from the wire as they are (`:228`-`:234`); the personal space marks the reader's own slot by side key (`isOwnSide` on `redSideId` / `blueSideId`), so a team slot is marked too"
-    },
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/PoolMatchesView.tsx": {
       "verdict": "side-key",
       "hits": 2,
@@ -897,11 +892,6 @@
       "hits": 0,
       "why": "counts a side's protests by its side key (`sideId`) through `liveProtestsOf` (`:32`); no side token left, listed by hand",
       "byHand": true
-    },
-    "packages/ui/src/components/bracket/types.ts": {
-      "verdict": "side-key",
-      "hits": 3,
-      "why": "the slot keeps its Registration ids (null on a team) beside its side ids and typed sides (`:38`-`:52`), for the forfeit and the \"you\" mark"
     },
     "packages/ui/src/types/match-events.ts": {
       "verdict": "side-key",

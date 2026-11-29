@@ -35,11 +35,6 @@ export interface BracketSlotData {
   blueScore: number | null;
   status: string;
   matchId: string | null;
-  /** Registration ids for the two sides, null on a team side. The inline WO
-   *  (forfeit) flow posts `forfeitingRegistrationId` from them without an
-   *  extra fetch, and the "you" mark compares them. */
-  redRegistrationId: string | null;
-  blueRegistrationId: string | null;
   /** Side keys (`sideKey`) of the two sides: the Registration id or the team
    *  id, null while not known. The API builds them; no app maps them. */
   redSideId: string | null;

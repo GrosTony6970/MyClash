@@ -234,8 +234,6 @@ export function BracketLive({
     blue: s.blue,
     status: s.status,
     matchId: s.matchId,
-    redRegistrationId: s.redRegistrationId,
-    blueRegistrationId: s.blueRegistrationId,
     liceName: s.liceName,
     // The card shows `roleLabel`: the public site's one wording of a role, never its id.
     referees: s.referees.map((r) => ({
