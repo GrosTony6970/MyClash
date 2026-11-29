@@ -513,6 +513,37 @@ What is **not** derivable from the DDL, and so belongs here:
   dialog names the members, the Reserves and the Captain
   (`TeamMembers.tsx` in the Teams page folder of web-admin). The
   web-admin page budget is 475 KiB (ruling 1122).
+- **A member's own pages show her team** (slice 1c-2b). A team Tournament has no Registration: a
+  member's seat is her entry there. One read gives the live seats of Persons, Slot holders and
+  Reserves alike (`liveSeatsOf` in `apps/api/src/modules/teams/team-roster-read.ts`, paged by id).
+  A Reserve fights every team Match like a Slot holder (ruling 1106). Only live rows count: a member
+  who left loses her team's Matches until slice 2 records who fought (ruling 1135).
+  - **Her schedule** (her own page, the guest schedule, the person page and "Next up") reads her
+    bouts by her Registrations and by her teams in one read (`ownBoutsFilter`,
+    `apps/api/src/modules/persons/own-bout-side.ts`). Her side, score and result are her team's,
+    judged by side key. A team opponent is named by its team, and each bout carries `teamName`. MCP
+    `my_schedule` and `my_upcoming` answer it as `team`.
+  - **"My events"** flags a seat's Tournament: `registered` is true, `registrationId` stays null,
+    she is a competitor, and `team` holds `{ id, name, position }` (`position` null for a Reserve).
+    It names her team's Pool, read by `pool_members.team_id` (`apps/api/src/modules/me/my-team-seats.ts`),
+    and counts her team's bouts by side key, each bout once. The web shows "{team} · Seat {n}" or
+    "{team} · Reserve". A seat in a Tournament hidden from her is neither flagged nor counted. Her
+    personal Tournament page rings her team's Pool by side key (ruling 1137).
+  - **The check-in desk** gives her next bout as the earliest, by instant, of her Registrations'
+    bouts and her teams' bouts (`apps/api/src/modules/checkin/next-bout-read.ts`); a team bout
+    shows the team name after the Lice (`NextMatch.teamName`, `@myclash/types/checkin-roster`). The
+    gear table adds the weapon of each live seat's team Tournament of this Event to her weapons,
+    once each.
+  - **The pad's gear panel** names every member of both teams, each with her own latest check for
+    the bout's weapon: the Slot holders by Slot number, then the Reserves with a mark (rulings 1113,
+    1136; `apps/api/src/modules/checkin/match-gear-read.ts`, wire `@myclash/types/match-gear`,
+    `GearSideChips.tsx` in web-staff). A team read back with no member shows one chip "{team} · no
+    names yet". A side the server does not know is `members: null`: a failed roster read, a team the
+    read does not return, or a roster of another Tournament than the bout's. The pad shows nothing
+    for that side, the other side still answers, and a warning names the bout and the team. The
+    panel is online-only and renders nothing offline.
+  - A failed read fails each of these answers, never an empty day (ruling 1138), and each read
+    PostgREST could cut at 1,000 rows is paged by id (`readEveryRowById`, `readEveryRowInChunks`).
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -2614,7 +2645,12 @@ Slot holder with no rating do not count. A team with no rated Slot holder has no
 rates nobody, so the order is seed order, as for Fighters. The draw keeps its own team read: a team
 the roster read does not return is unrated, never dropped. Both reads, and the Fighter path's
 Registration reads, are paged by id (`apps/api/src/modules/phases/entrant-reads.ts`); a refused
-page is a 400.
+page is a 400. A refused read of the Tournament's weapon is a 400 too, never "no weapon". A team
+seat, in a Pool or waiting for one, carries the team's rating (`poolSeatOf`, `hemaWeightedRating`).
+The Pools page offers "By rating" for a team Tournament and shows the badge to one decimal, titled
+"Average HEMA rating of the named seat-holders" (ruling 1134); a team with no rating shows none.
+The assistant, the chat and Claude's `draft_pools` take the spread `rating` as well, and the
+readable draft names the spread.
 
 **Seating by hand.** `POST pools/:poolId/members` takes exactly one of `{ registrationId }` (an
 individual Tournament's Pool) or `{ teamId }` (a team Tournament's Pool). The other kind is a 409
@@ -2684,7 +2720,12 @@ planned windows, ADR-017, plus its day and its day slot), each referee's active
 Swiss phase, a bracket from its first bout until one is out (operator, 2026-11-23), each spanned as
 the person page spans it (`referees/block-commitments.ts` over `@myclash/schedule-core`'s
 `blockSpans` and `eliminationEnd`, ruling 1139): a voided bout left out, a Pool no earlier than the
-end of a Pool-phase programme bar it overlaps, a completed bracket bout with no winner a draw —
+end of a Pool-phase programme bar it overlaps, a completed bracket bout with no winner and no
+double-loss end a draw. A person whose every bout of a Swiss phase or a bracket is voided is not in
+that block; a Pool seat keeps such a person in her Pool with no span, so refereeing her own Pool
+still asks to confirm (`own_pool`) and the Pool running holds her nowhere else (ADR-016,
+2026-11-29). The board reads the Pool-phase bars
+once per read, and a failed read is a 400, never "no bar" —
 teaching and
 attending Workshop sessions, the manual duties the run keeps — never the auto rows it replaces), each
 referee's declared availability, and `pool_assignment_settings`.
@@ -5266,9 +5307,10 @@ the cards on screen, never stored (`useBoardConflicts`), so a drag moves it at o
 never blocks, and the automatic scheduler does not read it. Both checks span a block as the person
 page does (`busy-blocks.ts` in `@myclash/schedule-core`): a Pool or Swiss phase from its first placed
 bout to the end of its last, whoever fights them, a Pool no earlier than the end of a Pool-phase
-programme bar it overlaps (`poolBars`, placed on the Event's clock by `barInstant`), a bracket until
-the bout the side lost (the bout's `outcome`, from the stored winner, sent by
-`GET /events/:id/schedule` with each bout's `phaseId` and `tournamentId`). One line per pair:
+programme bar it overlaps (`poolBars`, placed on the Event's clock by `barInstant`), a bracket, once
+the side is out, until the end of its last bout there (the bout's `outcome`, from the stored winner,
+sent by `GET /events/:id/schedule` with each bout's `phaseId` and `tournamentId`). One line per
+pair of places: two of her sides in one block say it once.
 
 - **The entry check** (`sideClashes` in `person-clashes.ts`): one entry — a Registration or a team —
   in two places at once, one line per entry under its name (the Fighter's, or the team's; a team of
@@ -5286,9 +5328,22 @@ In both, a block pair wins over its bouts. A line names a block "Pool 1 · Longs
 Event's clock, and tints the entry's or her own bouts in both (`Conflict.matchIds`). While no person
 list has ever loaded after a refusal, the banner says the person check could not load.
 
+A known difference, older than this slice: "placed" has two meanings. The board's checks count a
+bout placed when it has a time and a piste (`placedWindow` in `person-clashes.ts`, the board's own
+test of a card on the grid). Rule 8 (`boutWindowMs`, `referees/board-unit-ends.ts`) and the person
+page (`duty-windows.ts`, `fight-spans.ts`) count it placed when it has a time. So a bout with a time
+and no piste is in its block's span for rule 8 and on the person page, and not on the board.
+
 The live referee half (`referee-conflict-rows.ts`) spans a Fighter's Pool the same way (a voided
-bout left out, the Pool bars), as the server's rule 8 does (ruling 1139); a Pool crew keeps the hull
-of every placed bout.
+bout left out, the Pool bars, and a Fighter whose every bout there is voided keeps the Pool with no
+window), as the server's rule 8 does (ruling 1139); a Pool crew keeps the hull of every placed bout.
+
+The board's reads page past PostgREST's 1,000-row cut (ruling 1138;
+`apps/api/src/modules/schedule/schedule-grid-reads.ts`). Its bouts are read page after page by id,
+200 Phases at a time, then put back in the board's order in code: by instant (placed before
+unplaced), then label with a missing label last, then id. Its Pools, bracket slots, Swiss rounds
+and Fighter names are read in pieces of 200 ids. The referee inputs page their duties and
+Registrations the same way. A refused page is a 400.
 
 ---
 
@@ -5480,6 +5535,31 @@ PATCH /api/v1/tournaments/:tournamentId/query/settings
 The LLM call receives a narrowed tool schema for the current tournament's weapons, pools, lices, and divisions. It must return exactly one tool call, a clarification, or a refusal. French aliases such as `piste`, `poule`, `tireur`, `combattant`, and `arbitre` normalize to canonical internal terms before tool selection. Both `tireur` and `combattant` are accepted on input even though the UI says `combattant`, because users type either.
 
 The answer is in the screen's language (rulings 1138, 1140). The panel sends `locale` (`en` or `fr`, required: a body without it is a 400) with the question and with its estimate. The screen's language rules the whole answer, whatever the language of the question: titles, columns, cell words, notes, the refusal of a tool call, the clarification and the model's summary. The words are the server-only `queryAnswers` namespace of `@myclash/i18n`, which no browser loads. `queryWords(locale)` in `tournament-query/tournament-query.words.ts` makes the translator; `validateToolCall` and the tools service's `execute` take it. A bout's or a Registration's state reads its word and a standings column its stat's word, through the shared maps of `@myclash/types/word-keys` (ruling 1141); a custom ruleset's own stat keeps its label. Claude gets the English (`queryWords('en')`, §28.5b).
+
+Times are on the Event's wall clock (ruling 1142). A bout's time and a projected finish go through
+`formatTime` of `@myclash/time` on the Event's zone, in the screen's language
+(`tournament-query.words.ts`). The context read selects `events.timezone`; an Event with no usable
+zone reads on the zone every API reader falls back to (`eventZone`, `common/event-clock.ts`), and
+the fallback is logged. Four refusals a reader meets carry a top-level `code` in their problem+json
+body (ruling 1142; `tournament-query/tournament-query.refusals.ts`): `query_question_too_long`,
+`query_rate_limit_reached` and `query_rate_limit_range` (400s) and `query_no_ai_provider` (a 404).
+The codes are one list, `@myclash/types/tournament-query-refusals`, which the API and web-admin both
+import. The screen says each in its language through the shared code lookup (`refusalKey`,
+`apps/web-admin/src/lib/tournament-query-refusal.ts`); a code it does not know shows the API's own
+sentence. The shared AI refusals of every AI feature (`ai-usage.service.ts`) carry no such code.
+
+**In a team Tournament the team is the entrant** (ruling 1110; `tournament-query/tournament-query.teams.ts`).
+The context read carries the Tournament's kind (`storedKind`: a row read without it throws), and the
+model is told it (`entrant_kind`). The teams come from the one roster reader (`teamRostersOf`).
+`find_fighters` lists each named member under her team (Team, Member, Place: Seat n or Reserve, and
+Captain); a club, a country or the status `eliminated` answers empty with a note, since a team has
+none. `get_fighter_stats` counts a team's bouts; a member's name gives no card and a note naming her
+team, because a team Match gives no personal stats. `find_matches` finds a team's Matches, or a
+member's team's with a note. `rank_fighters` ranks the teams (`teamRanking`); `compare_clubs` answers
+empty with a note; the summary counts teams; the standings, bracket and match tables head the sides
+Team, and the team standings have no Club column. The counts (`tournament-query.stats.ts`) key every
+side by `sideKey`, red, blue and winner, and a result is the stored winner and end reason, never the
+scores. Tool names and arguments do not change.
 
 V1 tools cover fighter search/stats, match search, pool standings, lice status, fighter rankings, judge stats, club comparison, bracket status, tournament summary, pool completion estimates, schedule status, and lagging pools with referees.
 
@@ -5885,6 +5965,13 @@ The rules:
   call D).
   Claude does the language work, so the panel's model call has no use here. The answers come in
   English: the panel's words, from the same keys (`queryWords('en')`).
+- **The English is the old text, but for three intended changes.** A bout's state and a
+  Registration's state read their word, "Scheduled" and "Registered", not the raw code (ruling
+  1141). A time is on the Event's clock, not the server's zone (ruling 1142). A team Tournament
+  answers with its teams (ruling 1110, §26.6). `tournament_standings` keeps the ruleset's own
+  column labels: it reads the public Pool tables, not the panel's words. Slice 1c-2b of team
+  Tournaments changed these tools, `my_schedule`, `my_upcoming` and `draft_pools`, and raised
+  `MCP_SERVER_VERSION` to `1.4.0` (`mcp-server.ts:63`).
 - **A refusal is one sentence:** "The organiser of (Tournament) lets (who) ask about it, and you
   are not one of them." The "who" follows the setting: organisers; organisers and the Event's
   referees; or organisers, the Event's referees and the people on the Event's roster. Only a

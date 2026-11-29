@@ -25,11 +25,8 @@ the git history.
 
 ## Active
 
-- [`specs/2026-11-13-team-tournaments-design.md`](specs/2026-11-13-team-tournaments-design.md)
-  — team Tournaments, agreed with the operator on 2026-11-13. Slice 1a
-  (foundations, no screen) shipped on branch `feat/team-tournaments` (draft PR
-  #109) and its plan is deleted; slices 1b to 8 are not built. The spec stays
-  here until its last slice ships.
+- [`specs/2026-11-18-ops-agent-design.md`](specs/2026-11-18-ops-agent-design.md)
+  — the ops agent, approved by the operator on 2026-11-18.
 
 ## Archived
 
@@ -37,7 +34,9 @@ Everything under [`archive/specs/`](archive/specs/) describes work that has
 **shipped** — or was **superseded** by what actually shipped. Kept for provenance
 only; each file carries a `Status` header recording what landed.
 
-- [`archive/specs/`](archive/specs/) — 17 design specs
+- [`archive/specs/`](archive/specs/) — 29 design specs, among them
+  [team Tournaments](archive/specs/2026-11-13-team-tournaments-design.md): slices 1a to 1c-2b are
+  built, and slices 2 to 8 keep their reasoning there
 
 A spec that was never built is deleted too, not archived: the backup
 write-quiesce lock (`2026-05-19-consistent-backups-design.md`) went on

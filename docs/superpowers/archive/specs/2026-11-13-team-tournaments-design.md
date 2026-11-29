@@ -7,11 +7,14 @@ shipped on branch `feat/team-tournaments`, draft PR #109, in these commits: `f59
 it) is built on the same branch, from `9f9ee1b89` to the commit that closed it. Slice 1b-2 (the
 Match runs) is built on the same branch, from `5231a5c71` to `5c4e954d2`, which closes it. Slice 1c
 is split in two (ruling 979). Slice 1c-1 (the Tournament finishes) is built on the same branch and
-PR, from `79b523ac2` to the commit that wrote this line, which closes it. Slice 1c-2, the team gets
-names, is next. Slices 1c-2 to 8 are not built; what 1a to 1c-1 left them is listed under
-"Slices". The decisions in "What the operator decided" are rulings. The items in "My calls" are
-proposals the operator has read and not overturned. Reviewed with `myclash-plan-review`; the record
-is at the end.
+PR, from `79b523ac2` to the commit that closed it. Slice 1c-2, the team gets names, is split in two
+(ruling 1104). Slice 1c-2a (names safely) is built, from `102ed91df` to `576d52814`. Slice 1c-2b
+(names in use) is built, from `85be90a21` to the commit that wrote this line, which closes it and
+moves this design to `archive/specs/` (ruling 1104). Slices 2 to 8 are not built; this design
+keeps their reasoning, and what 1a to 1c-2b left them is listed under "Slices".
+`docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
+are rulings. The items in "My calls" are proposals the operator has read and not overturned.
+Reviewed with `myclash-plan-review`; the record is at the end.
 
 ## Context
 
@@ -105,7 +108,7 @@ as a general option, used rarely.
 | 39  | **A rating tie breaks in seed order, seeded first** (ruling 1119). A bracket is seeded by rating. Anna and Ben both have 1500. Anna has no seed and bib 2. Ben has seed 3. The tie used to break on seed or else bib, so a bib beat a seed. Now a tie uses the order of ruling 1103: seeded first, lowest seed first, then unseeded. A bib breaks a seed tie. The id breaks the rest. Built in `b667cd161`.                           |
 | 40  | **Any named member can be captain** (ruling 1121): a Slot holder or a Reserve. The captain is still only a mark. Slice 1c-2a.                                                                                                                                                                                                                                                                                                         |
 | 41  | **The web-admin page budget rises from 470 KiB to 475 KiB** (ruling 1122). It had 651 B left, and slice 1c-2a adds about 20 sentences in English and French. The task that goes over raises the budget and a comment names the ruling. No behaviour is trimmed. Slice 1c-2a.                                                                                                                                                          |
-| 42  | **The web-admin page budget rises to 500 KiB** (ruling 1130). It has 1,097 B left, and slice 1c-2b adds more words in English and French. The task that goes over raises the budget and a comment names the ruling. Slice 1c-2b.                                                                                                                                                                                                      |
+| 42  | **The web-admin page budget rises to 500 KiB** (ruling 1130). It has 1,097 B left. The task that goes over raises the budget and a comment names the ruling. Slice 1c-2b.                                                                                                                                                                                                                                                             |
 | 43  | **The schedule board counts a whole Pool, Swiss phase or bracket as one busy block** (ruling 1131), as the person page does. Anna's Pool runs 13:30 to 15:00 on piste 1. Lyon's bout runs 14:10 to 14:25 on piste 3. The board warns that Anna is booked twice. Slice 1c-2b.                                                                                                                                                          |
 | 44  | **Taking back any forfeit of a bout, after the card was saved, stops the resend of the card** (ruling 1132). It holds for either team and for any reason. Slice 1c-2b.                                                                                                                                                                                                                                                                |
 | 45  | **The assistant panel hides a draft Tournament, as MCP does** (ruling 1133). Slice 1c-2b.                                                                                                                                                                                                                                                                                                                                             |
@@ -117,8 +120,9 @@ as a general option, used rarely.
 | 51  | **Rule 8 and the instructor card move onto the one shared owner of "when is a person busy" now** (ruling 1139). Two API owners disagreed. Slice 1c-2b.                                                                                                                                                                                                                                                                                |
 | 52  | **The screen's language rules the whole answer of the assistant panel** (ruling 1140). Marie has a French screen and asks in English: the answer is French. The language guesser goes. Slice 1c-2b.                                                                                                                                                                                                                                   |
 | 53  | **The two word maps move to `@myclash/types`** (ruling 1141): the status codes and the stat headers, so the panel stops showing raw codes and English headers. Slice 1c-2b.                                                                                                                                                                                                                                                           |
-| 54  | **The panel's refusals are in French as well as English, and its times use the Event's wall clock** (ruling 1142). Refusals get codes and EN/FR words. Times no longer use `en-US` in the server's zone. Slice 1c-2b.                                                                                                                                                                                                                 |
+| 54  | **The panel's refusals are in French as well as English, and its times use the Event's wall clock** (ruling 1142). Refusals get a top-level `code` and EN/FR words. Times no longer use `en-US` in the server's zone. Slice 1c-2b.                                                                                                                                                                                                    |
 | 55  | **A partial read shows what it has and says what is missing** (ruling 1143). Anna's "Next up" reads Events A and B, and B's read fails. It shows A and says B is missing. The answer is `{ items, partial }` with one EN and FR sentence. Slice 1c-2b.                                                                                                                                                                                |
+| 56  | **The board warns when one entry's own blocks overlap, one line per entry, like the person page** (ruling 1144). Anna's Pool, stretched to its bar, runs over her own quarter-final; Lyon's Pool runs over Lyon's own bracket bout. Each is one line under the entry's name, so a team of four is one line. Slice 1c-2b.                                                                                                              |
 
 ```text
 Decision 4, drawn:
@@ -641,7 +645,7 @@ Each slice is usable alone and lands as several single-concern commits.
      - The 6 other `not-yet` lines of `scripts/side-readers-ledger.json`.
 
      Ruling 1104 splits 1c-2 into 1c-2a and 1c-2b (decision 25). **1c-2a, names safely, is built**
-     (commits `102ed91df` to `576d52814` on `feat/team-tournaments`; 1c-2b is not built). Its items, in order:
+     (commits `102ed91df` to `576d52814` on `feat/team-tournaments`). Its items, in order:
      - The roster write: migration 0291, one atomic write of a team's members.
      - The members route and the Team wire.
      - Rule 8 by member on the referee board.
@@ -655,7 +659,9 @@ Each slice is usable alone and lands as several single-concern commits.
      - The archive test and an end-to-end case.
      - Close.
 
-     1c-2b, names in use, is planned (rulings 1130 to 1143). Its tasks, in order:
+     **1c-2b, names in use, is BUILT** (rulings 1130 to 1144), on `feat/team-tournaments` from
+     `85be90a21` to the commit that wrote this line, which closes it. The side-readers ledger has
+     no `not-yet` line left. Its tasks, in order, all done:
      - T0: the rulings and this list.
      - T1: taking back a forfeit after the card was saved stops the card's resend.
      - T2: a team's rating spreads the Pools and seeds the bracket.
@@ -867,8 +873,9 @@ It answers "has every place that reads a Match side been visited?".
    "Slices". Slice 1b is finished.
 4. Slice 1c is split in two (ruling 979). Slice 1c-1, the Tournament finishes, is built on the
    same branch and the same pull request #109; what it left is listed under 1c-2 in "Slices".
-   Next: slice 1c-2, the team gets names. It gets its own plan and its own review before it is
-   built. This design stays in `specs/` while slice 1c-2 is not built.
+   Slice 1c-2, the team gets names, is built in two parts, 1c-2a and 1c-2b (ruling 1104). The
+   commit that closed 1c-2b moved this design to `archive/specs/` (ruling 1104). Slices 2 to 8
+   keep their reasoning here; each gets its own plan and its own review before it is built.
 5. No code before the operator says so.
 
 ## Review record
