@@ -674,6 +674,9 @@ importers:
       '@myclash/i18n':
         specifier: workspace:^
         version: link:../i18n
+      '@myclash/types':
+        specifier: workspace:^
+        version: link:../types
       openapi-typescript:
         specifier: ^7.4.0
         version: 7.13.0(typescript@6.0.3)

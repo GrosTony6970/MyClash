@@ -1,5 +1,6 @@
 import { messages } from '@myclash/i18n/admin';
 import { createTranslator } from '@myclash/i18n/runtime';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { describe, expect, it } from 'vitest';
 
 import type { ApiFailure } from './request';
@@ -44,6 +45,14 @@ describe('the database refusal (rulings 1145, 1147)', () => {
   it('is said over the sentence of the screen', () => {
     expect(failureMessage(answered400('database_refused'), fr, 'Échec de l’enregistrement')).toBe(
       fr('common.apiFailure.databaseRefused'),
+    );
+  });
+
+  // The branch compares a literal (the repo's pattern for its siblings); the owner is
+  // `@myclash/types`. A change on either side turns this red.
+  it('fires on the code the API sends, which types owns', () => {
+    expect(failureMessage(answered400(DATABASE_REFUSED_CODE), en)).toBe(
+      en('common.apiFailure.databaseRefused'),
     );
   });
 
