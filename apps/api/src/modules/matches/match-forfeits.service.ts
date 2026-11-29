@@ -61,7 +61,7 @@ import { forfeitEndReason } from './forfeit-end-reason';
 import { hasBeenFought } from './fought-match';
 import { matchLocked } from './match-locked';
 import { isSideOfBout, sideKindsOf } from './named-side';
-import { stampForfeitVoided } from './forfeit-void';
+import { clearVoidThenFail, stampForfeitVoided } from './forfeit-void';
 import { ScoringService } from './scoring.service';
 import type { SideColumns } from './winner-columns';
 
@@ -588,6 +588,27 @@ export class MatchForfeitsService {
    * `assertNoneStarted` over `downstream_match_ids`. Consolidating would change
    * behaviour and buy nothing; only `stampVoided` is shared, via
    * `forfeit-void.ts`.
+   *
+   * THE RACE (G2.1, ruling 1145): two writers on one bout, this take-back and a
+   * team black card's resend (`replayTeamBlackCard`). The resend completes a
+   * bout still in play from a live record of its card, and stops when a forfeit
+   * of the bout was taken back since the card. So the record is voided BEFORE
+   * the bout is put back: no moment shows a bout back in play under a live
+   * record, and a resend that lands between the two writes finds the take-back
+   * and stops. A put-back that fails clears the void again before its error
+   * goes on (`clearVoidThenFail`): while the void stood the bout still held its
+   * result, so a resend in that moment stopped; cleared, the record is live
+   * over its completed bout, and the next try of either door runs the whole
+   * take-back again (the organiser's button, and the pad's resend of a black
+   * card's undo, which looks for a live forfeit). A clear that fails too is a
+   * database failure in our words; the record then stays voided over a bout
+   * that holds its result, and an organiser resets that bout.
+   *
+   * Left open, no lock spanning the reads: a resend that read the record live
+   * before the void and reads the bout after the put-back completes it again;
+   * and one that read it live hands the bout on (`onMatchCompleted`, in
+   * `repairTeamForfeit`) between the clear of the fed slots and the put-back,
+   * filling again the slot the clear emptied.
    */
   async voidForfeit(forfeitId: string, actor: Actor = {}, opts: VoidOptions = {}) {
     const forfeit = await this.standingForfeit(forfeitId, actor, opts);
@@ -606,8 +627,7 @@ export class MatchForfeitsService {
     );
 
     const previousMatch = (forfeit['previous_match_state'] as Row | null) ?? {};
-    // Every read that can fail comes BEFORE the first write: a take-back cut
-    // short after its own bout is restored is refused at the next try.
+    // Every read that can fail comes BEFORE the first write.
     const rulesets = await rulesetsOfBoutsPutBack(this.supabase.service, [
       { match_id: matchId, previous_match_state: previousMatch },
     ]);
@@ -619,10 +639,14 @@ export class MatchForfeitsService {
     // (The header says why this is hand-rolled rather than routed through the owner.)
     await this.bracketAdvance?.clearDownstreamOf(matchId);
 
-    await restoreMatchState(this.supabase.service, matchId, previousMatch, rulesets);
+    // Voided BEFORE the bout is put back: the race with a team card's resend (header).
+    const updated = await stampForfeitVoided(this.supabase.service, forfeitId, actor);
+    // A failed put-back clears the void: the next try, of either door, runs again (header).
+    await restoreMatchState(this.supabase.service, matchId, previousMatch, rulesets).catch(
+      clearVoidThenFail(this.supabase.service, forfeitId),
+    );
     await this.readvanceIfDecided(matchId, previousMatch);
 
-    const updated = await stampForfeitVoided(this.supabase.service, forfeitId, actor);
     await reopenClockTakenBack(this.boutDeps, matchId, previousMatch);
     await readSheetAgain(this.boutDeps, matchId, previousMatch);
     // The bout put back reads its copy before its write (R3).

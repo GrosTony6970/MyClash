@@ -122,7 +122,10 @@ const tablesOf = (setup: Setup) => ({
   tournament_penalty_reviews: { rows: [] },
 });
 
-/** The team bout, both services, the status settle and the completion owner's doors as spies. */
+/**
+ * The team bout, both services (the forfeit door's too, for a take-back), the status settle and
+ * the completion owner's doors as spies.
+ */
 export function teamCardBout(setup: Setup = {}) {
   const db = mockSupabase(tablesOf(setup));
   const completion = {
@@ -165,7 +168,7 @@ export function teamCardBout(setup: Setup = {}) {
       } as never,
       { staffAccountId: 'staff-1' },
     );
-  return { db, completion, status, service, send };
+  return { db, completion, status, forfeits, service, send };
 }
 
 type Db = ReturnType<typeof teamCardBout>['db'];

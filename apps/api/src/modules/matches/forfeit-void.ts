@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import type { SupabaseService } from '../supabase/supabase.service';
 
 /**
@@ -225,6 +226,29 @@ export async function stampForfeitVoided(
   if (error) throw new Error(`Forfeit ${forfeitId} was not voided: ${error.message}`);
   return (data as Row | null) ?? null;
 }
+
+/**
+ * Clear the void a take-back just stamped, when the bout's put-back failed after it (G2.1, ruling
+ * 1145). The record reads live again over a bout that still holds its result, so the next try of
+ * either door runs the whole take-back again: the organiser's button, and the pad's resend of a
+ * black card's undo (it looks for a live forfeit, and would void the card alone over none). Then
+ * the put-back's own error goes on. A clear that fails too is said in our words (`databaseFailed`).
+ */
+export const clearVoidThenFail =
+  (supabase: Client, forfeitId: string) =>
+  async (putBackFailure: unknown): Promise<never> => {
+    const { error } = await supabase
+      .from('match_forfeits')
+      .update({
+        voided_at: null,
+        voided_by_user_id: null,
+        voided_by_staff_account_id: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', forfeitId);
+    if (error) throw databaseFailed('the clear of a forfeit void', error);
+    throw putBackFailure;
+  };
 
 /**
  * The only write this module performs: `voided_at` on each record.

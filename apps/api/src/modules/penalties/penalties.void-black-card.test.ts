@@ -56,7 +56,9 @@ describe('PenaltiesService.voidPenalty: a black card that ended its bout', () =>
 
     // The Fighter has no black card review: nothing is written to the reviews (a review is
     // brought up to date once the card is voided, `penalties.void-black-card.review.test.ts`).
-    expect(written(db)).toEqual(['matches', 'match_forfeits', 'match_penalties']);
+    // The forfeit is voided before its bout is put back (G2.1): a bout back in play never shows
+    // under a live record.
+    expect(written(db)).toEqual(['match_forfeits', 'matches', 'match_penalties']);
     const [bout] = writesTo(db, 'matches');
     expect(bout?.row).toMatchObject(BEFORE_THE_CARD);
     expect(scopedTo(bout, 'id')).toBe('m1');
@@ -82,7 +84,7 @@ describe('PenaltiesService.voidPenalty: a black card that ended its bout', () =>
       {
         registrationId: 'reg-blue',
         tournamentId: 'tournament-1',
-        after: ['matches:update', 'match_forfeits:update', 'match_penalties:update'],
+        after: ['match_forfeits:update', 'matches:update', 'match_penalties:update'],
       },
     ]);
   });
