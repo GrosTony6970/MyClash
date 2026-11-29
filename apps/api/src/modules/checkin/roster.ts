@@ -10,6 +10,7 @@
  * here would be two owners of one order.
  */
 import { zonedDay } from '@myclash/time';
+import type { NextMatch } from '@myclash/types/checkin-roster';
 
 /** A `persons` row as the desk's select returns it. */
 export interface RosterPersonRow {
@@ -59,13 +60,6 @@ export interface RosterEntry {
    * account has no reason to receive every fighter's next bout.
    */
   next: NextMatch | null;
-}
-
-export interface NextMatch {
-  scheduledAt: string | null;
-  liceName: string | null;
-  poolName: string | null;
-  tournamentName: string | null;
 }
 
 /**

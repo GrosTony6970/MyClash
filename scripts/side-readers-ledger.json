@@ -1,9 +1,9 @@
 {
   "readers": {
-    "apps/api/src/modules/checkin/checkin.service.ts": {
-      "verdict": "not-yet",
+    "apps/api/src/modules/checkin/next-bout-read.ts": {
+      "verdict": "side-key",
       "hits": 6,
-      "why": "1c: (1c-2b) the check-in desk lists a person's next bouts by Registration (`:304`-`:344`); named members are people of 1c"
+      "why": "the check-in desk's next bout reads both kinds of each side (a Registration, or a live seat's team, Slot holder and Reserve alike), in two apart reads so no empty id list is built; each side is keyed with `sideKey` and the earliest bout per Person is picked by instant"
     },
     "apps/api/src/modules/checkin/gear.service.ts": {
       "verdict": "not-yet",

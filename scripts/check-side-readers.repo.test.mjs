@@ -13,7 +13,6 @@ import { countSideHits, gate } from './check-side-readers.mjs';
  * this list in the same commit, and a new `not-yet` line is refused even when another one left.
  */
 const NOT_YET = [
-  'apps/api/src/modules/checkin/checkin.service.ts',
   'apps/api/src/modules/checkin/gear.service.ts',
   'apps/api/src/modules/tournament-query/tournament-query.tools.service.ts',
 ];

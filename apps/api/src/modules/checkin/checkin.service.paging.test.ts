@@ -28,6 +28,8 @@ const person = (id: string) => ({
   global_persons: null,
 });
 const rid = (n: number) => `r-${String(n).padStart(4, '0')}`;
+const BOUT_SELECT =
+  'id,scheduled_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,lices(name),pools(name),phases(tournaments(name))';
 const SHAPE = {
   lices: { name: 'L1' },
   pools: { name: 'P' },
@@ -39,6 +41,7 @@ function serviceOver(tables: Record<string, unknown>) {
     events: { rows: [{ id: 'event-1', timezone: 'Europe/Paris' }] },
     workshop_enrollments: { rows: [] },
     event_arrivals: { rows: [] },
+    team_slots: { rows: [] },
     ...tables,
   } as never);
   const service = new CheckinService(supabase as never, staff as never, pass as never);
@@ -65,11 +68,7 @@ describe('CheckinService.listRoster — the next bout past 1000 rows', () => {
     const page = await service.listRoster(REQ);
 
     expect(page.entries[0]?.next?.scheduledAt).toBe('2026-08-21T07:00:00Z');
-    expect(selectsFor(supabase.from, 'matches')).toEqual(
-      Array(3).fill(
-        'id,scheduled_at,red_registration_id,blue_registration_id,lices(name),pools(name),phases(tournaments(name))',
-      ),
-    );
+    expect(selectsFor(supabase.from, 'matches')).toEqual(Array(3).fill(BOUT_SELECT));
     expect(filtersFor(supabase.from, 'matches', 'order')).toEqual(
       Array(3).fill(['id', { ascending: true }]),
     );

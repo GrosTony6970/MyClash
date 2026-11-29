@@ -4,19 +4,18 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
 import { tickFromDesk, untickFromDesk } from '../workshops/workshop-check-in';
 import { zonedDay } from '@myclash/time';
-import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
+import { inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
-import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import type { MarkArrivalDto } from './dto';
 import { PassService } from './pass.service';
+import { nextMatchesOf } from './next-bout-read';
 import { queryEventRoster, ROSTER_LIMIT, type RosterPage } from './roster-query';
 import {
   mapRosterRow,
   type ArrivalRow,
   type DeskList,
   type DeskToday,
-  type NextMatch,
   type RosterEntry,
   type RosterPersonRow,
 } from './roster';
@@ -287,48 +286,11 @@ export class CheckinService {
     return new Map(rows.map((row) => [row.person_id, row]));
   }
 
-  /**
-   * Each person's soonest scheduled bout.
-   *
-   * Two hops because `matches` has NO event_id: person → registrations (scoped
-   * to this event's tournaments by the registration ids we already hold) →
-   * matches on either side.
-   */
+  /** Each person's soonest scheduled bout, alone or in a team (next-bout-read.ts). */
   private async nextMatchByPerson(personIds: string[]) {
-    // Paged by id, piece by piece (1138): PostgREST cuts a read at 1000 rows and says nothing.
     // A refused page is a 400 with the database's text, as every other desk read answers it.
     try {
-      const regs = await readEveryRowInChunks<string, { id: string; person_id: string }>(
-        personIds,
-        (piece, after) => {
-          const query = this.supabase.service
-            .from('registrations')
-            .select('id,person_id')
-            .in('person_id', piece)
-            .order('id', { ascending: true });
-          return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
-        },
-      );
-      const personByReg = new Map(regs.map((r) => [r.id, r.person_id]));
-      if (personByReg.size === 0) return new Map<string, never>();
-
-      const matches = await readEveryRowInChunks<string, Record<string, unknown>>(
-        [...personByReg.keys()],
-        (piece, after) => {
-          const ids = piece.join(',');
-          const query = this.supabase.service
-            .from('matches')
-            .select(
-              'id,scheduled_at,red_registration_id,blue_registration_id,lices(name),pools(name),phases(tournaments(name))',
-            )
-            .eq('status', 'scheduled')
-            .not('scheduled_at', 'is', null)
-            .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`)
-            .order('id', { ascending: true });
-          return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
-        },
-      );
-      return indexEarliestByPerson(matches, personByReg);
+      return await nextMatchesOf(this.supabase.service, personIds);
     } catch (err) {
       if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
       throw err;
@@ -347,35 +309,4 @@ export class CheckinService {
     // is what keeps a desk account's reach equal to its own event.
     if (!data) throw new BadRequestException('Person is not on this event roster');
   }
-}
-
-/**
- * The earliest match per person, by instant. The pages come by id (1138), not by time, so the
- * earliest is picked here: two bouts are compared by `Date.parse`, not as text (an offset can
- * spell the same moment differently). A tie keeps the first one seen.
- */
-function indexEarliestByPerson(
-  matches: Array<Record<string, unknown>>,
-  personByReg: Map<string, string>,
-) {
-  const byPerson = new Map<string, NextMatch>();
-  for (const match of matches) {
-    const sides = [match['red_registration_id'], match['blue_registration_id']];
-    for (const regId of sides) {
-      const personId = typeof regId === 'string' ? personByReg.get(regId) : undefined;
-      if (!personId) continue;
-      const held = byPerson.get(personId);
-      if (held && Date.parse(held.scheduledAt ?? '') <= Date.parse(String(match['scheduled_at'])))
-        continue;
-      byPerson.set(personId, {
-        scheduledAt: (match['scheduled_at'] as string | null) ?? null,
-        liceName: (match['lices'] as { name?: string } | null)?.name ?? null,
-        poolName: (match['pools'] as { name?: string } | null)?.name ?? null,
-        tournamentName:
-          (match['phases'] as { tournaments?: { name?: string } } | null)?.tournaments?.name ??
-          null,
-      });
-    }
-  }
-  return byPerson;
 }

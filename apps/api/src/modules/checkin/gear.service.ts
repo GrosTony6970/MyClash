@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { FastifyRequest } from 'fastify';
 import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
-import { READ_PAGE } from '../../common/postgrest-in-list';
+import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
+import { liveSeatsOf } from '../teams/team-roster-read';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { slugify } from '../fighters/weapon-import.util';
@@ -271,13 +272,20 @@ export class GearService {
       tournaments: { weapon: string | null; event_id: string } | null;
     }>;
     const slugsByPerson = new Map<string, Set<string>>();
-    for (const row of rows) {
-      if (row.tournaments?.event_id !== eventId) continue;
-      const slug = slugify(row.tournaments.weapon?.trim() ?? '');
-      if (!slug) continue;
-      const held = slugsByPerson.get(row.person_id) ?? new Set<string>();
+    const addWeapon = (personId: string, weapon: string | null | undefined) => {
+      const slug = slugify(weapon?.trim() ?? '');
+      if (!slug) return;
+      const held = slugsByPerson.get(personId) ?? new Set<string>();
       held.add(slug);
-      slugsByPerson.set(row.person_id, held);
+      slugsByPerson.set(personId, held);
+    };
+    for (const row of rows) {
+      if (row.tournaments?.event_id === eventId) addWeapon(row.person_id, row.tournaments.weapon);
+    }
+    // A member is asked for her team Tournament's weapon too: Slot holder and Reserve alike
+    // (ruling 1106). A team Tournament has no Registration, so the hop above never finds it.
+    for (const seat of await this.teamSeatWeapons(eventId, personIds)) {
+      addWeapon(seat.personId, seat.weapon);
     }
 
     const catalog = await this.catalogBySlug([
@@ -292,6 +300,34 @@ export class GearService {
       out.set(personId, weapons);
     }
     return out;
+  }
+
+  /**
+   * The free-text weapon of the team Tournament of each live seat (Slot holder or Reserve). A
+   * Tournament of another Event reads as no weapon. A piece of 200 Tournament ids holds at most
+   * 200 rows, so that read is chunked, not paged.
+   */
+  private async teamSeatWeapons(
+    eventId: string,
+    personIds: string[],
+  ): Promise<Array<{ personId: string; weapon: string | null }>> {
+    const seats = await this.readEveryRefused(() => liveSeatsOf(this.supabase.service, personIds));
+    const weapons = new Map<string, string | null>();
+    for (const piece of inListChunks([...new Set(seats.map((seat) => seat.tournamentId))])) {
+      const { data, error } = await this.supabase.service
+        .from('tournaments')
+        .select('id,weapon')
+        .eq('event_id', eventId)
+        .in('id', piece);
+      if (error) throw new BadRequestException(error.message);
+      for (const row of (data ?? []) as Array<{ id: string; weapon: string | null }>) {
+        weapons.set(row.id, row.weapon);
+      }
+    }
+    return seats.map((seat) => ({
+      personId: seat.personId,
+      weapon: weapons.get(seat.tournamentId) ?? null,
+    }));
   }
 
   private async catalogBySlug(slugs: string[]): Promise<Map<string, CatalogWeapon>> {

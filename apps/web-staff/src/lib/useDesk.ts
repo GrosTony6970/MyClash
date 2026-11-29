@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { failureFromError, type ApiFailure } from '@myclash/api-client';
+import type { NextMatch } from '@myclash/types/checkin-roster';
 import { api } from './api';
 
 export interface RosterEntry {
@@ -18,13 +19,6 @@ export interface RosterEntry {
   via: string | null;
   /** The soonest bout this fighter is due on. Null when they have none. */
   next: NextMatch | null;
-}
-
-export interface NextMatch {
-  scheduledAt: string | null;
-  liceName: string | null;
-  poolName: string | null;
-  tournamentName: string | null;
 }
 
 /** The roster, and whether the event outgrew what one screen can hold. */

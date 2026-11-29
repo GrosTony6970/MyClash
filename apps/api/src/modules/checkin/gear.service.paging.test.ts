@@ -37,6 +37,8 @@ function serviceOver(tables: Record<string, unknown>) {
       ],
     },
     event_gear_checks: { rows: [] },
+    team_slots: { rows: [] },
+    tournaments: { rows: [] },
     ...tables,
   } as never);
   return { supabase, service: new GearService(supabase as never, staff as never) };

@@ -124,6 +124,7 @@ describe('CheckinService.listRoster', () => {
   const NO_SCHEDULE = {
     event_arrivals: { data: [], error: null },
     registrations: { data: [], error: null },
+    team_slots: { rows: [] },
   };
 
   it('still lists the roster when the Event clock cannot be read, and says so in the log (547)', async () => {
@@ -207,6 +208,7 @@ describe('CheckinService.listRoster', () => {
       persons: { rows: [person('p1', 'A')] },
       event_arrivals: { data: [], error: null },
       registrations: { rows: [{ id: 'r1', person_id: 'p1' }] },
+      team_slots: { rows: [] },
       matches: {
         rows: [
           {
@@ -238,6 +240,7 @@ describe('CheckinService.listRoster', () => {
       liceName: 'Lice 3',
       poolName: 'Pool A',
       tournamentName: 'Longsword Open',
+      teamName: null,
     });
   });
 

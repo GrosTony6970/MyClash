@@ -14,6 +14,10 @@
       "types": "./dist/bracket-side.d.ts",
       "default": "./dist/bracket-side.js"
     },
+    "./checkin-roster": {
+      "types": "./dist/checkin-roster.d.ts",
+      "default": "./dist/checkin-roster.js"
+    },
     "./effective-rules": {
       "types": "./dist/effective-rules.d.ts",
       "default": "./dist/effective-rules.js"

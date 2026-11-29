@@ -45,7 +45,7 @@ function due(personId: string, scheduledAt: string | null, familyName = 'Zulu'):
     next:
       scheduledAt === null
         ? null
-        : { scheduledAt, liceName: null, poolName: null, tournamentName: null },
+        : { scheduledAt, liceName: null, poolName: null, tournamentName: null, teamName: null },
   });
 }
 
