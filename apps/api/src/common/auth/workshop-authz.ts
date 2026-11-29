@@ -16,8 +16,9 @@
  * appears. It sits beside `event-authz.ts` rather than inside it because that
  * file is at its line budget.
  */
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { assertCanManageEvent, type EventAuthzDeps, type OrgRole } from './event-authz';
+import { databaseFailed } from '../database-failed';
 
 /**
  * Managing a workshop — its sessions, instructors and roster — needs
@@ -60,7 +61,7 @@ export async function assertCanManageWorkshopEnrollment(
     .select('workshop_session_id')
     .eq('id', enrollmentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of workshop_enrollments', error);
   if (!enrollment) throw new NotFoundException(missing);
 
   const { data: session, error: sessionError } = await deps.supabase.service
@@ -68,7 +69,7 @@ export async function assertCanManageWorkshopEnrollment(
     .select('workshop_id')
     .eq('id', (enrollment as { workshop_session_id: string }).workshop_session_id)
     .maybeSingle();
-  if (sessionError) throw new BadRequestException(sessionError.message);
+  if (sessionError) throw databaseFailed('the read of workshop_sessions', sessionError);
   if (!session) throw new NotFoundException(missing);
 
   const { data: workshop, error: workshopError } = await deps.supabase.service
@@ -76,7 +77,7 @@ export async function assertCanManageWorkshopEnrollment(
     .select('event_id')
     .eq('id', (session as { workshop_id: string }).workshop_id)
     .maybeSingle();
-  if (workshopError) throw new BadRequestException(workshopError.message);
+  if (workshopError) throw databaseFailed('the read of workshops', workshopError);
   if (!workshop) throw new NotFoundException(missing);
 
   await assertCanManageEvent(

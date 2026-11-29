@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiKeyStore, type AiKeyScopeConfig } from './ai-key-store';
 import { encryptAiKey } from './ai-key-crypto';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 const AI_KEY_SECRET = 'b'.repeat(64);
 const SECRET_BUF = Buffer.from(AI_KEY_SECRET, 'hex');
@@ -188,8 +190,14 @@ describe('AiKeyStore', () => {
     // The regression this whole change exists for. Every one of these call
     // sites used to drop `error` and return 0, so a rejected aggregate query
     // read as "nothing spent" and every budget and cap silently never fired.
+    // A fault with no code is ours to answer (a 500), in our words, never the database's.
+    quietDatabaseLog();
     setQueue({ ai_usage_log: [{ data: null, error: { message: 'aggregates not enabled' } }] });
-    await expect(store().keyMonthlySpend('k1')).rejects.toThrow('aggregates not enabled');
+    const err = await store()
+      .keyMonthlySpend('k1')
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('a paged read of a total: no code');
   });
 
   it('activate calls the scope set-active function', async () => {

@@ -9,8 +9,8 @@
  * no matching row (deleted org) are simply absent from the map — the caller
  * decides the fallback label.
  */
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../modules/supabase/supabase.service';
+import { databaseFailed } from './database-failed';
 
 export async function resolveOrganizationNames(
   supabase: SupabaseService,
@@ -24,7 +24,7 @@ export async function resolveOrganizationNames(
     .from('organizations')
     .select('id, name')
     .in('id', ids);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of organizations', error);
 
   for (const row of (data ?? []) as Array<Record<string, unknown>>) {
     map.set(row['id'] as string, row['name'] as string);

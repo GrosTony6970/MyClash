@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { OwnWordsError } from '../log-reason';
+import { quietDatabaseLog } from '../testing/quiet-database-log';
 import {
   assertCanManageEvent,
   assertCanManageLice,
@@ -15,6 +17,8 @@ const LICE_ID = '11111111-1111-4111-8111-111111111111';
 const POOL_ID = '22222222-2222-4222-8222-222222222222';
 const MEMBER = 'user-in-org-a';
 const OUTSIDER = 'user-in-org-b';
+
+beforeEach(quietDatabaseLog);
 
 /** Dispatches on table name — an ordered mock desyncs the moment a hop moves. */
 function makeDeps(
@@ -91,9 +95,16 @@ describe('assertCanManageEvent', () => {
   });
 
   it('surfaces a failed lookup instead of treating it as "not found"', async () => {
-    const { deps } = makeDeps({ events: { data: null, error: { message: 'timeout' } } });
+    const { deps, assertOrgRole } = makeDeps({
+      events: { data: null, error: { message: 'timeout' } },
+    });
 
-    await expect(assertCanManageEvent(deps, EVENT_ID, MEMBER)).rejects.toThrow(/timeout/);
+    const err = await assertCanManageEvent(deps, EVENT_ID, MEMBER).catch((e: unknown) => e);
+
+    // A fault, in our words (a 500): still refused, and never the database's text.
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('the read of events: no code');
+    expect(assertOrgRole).not.toHaveBeenCalled();
   });
 });
 
@@ -252,8 +263,11 @@ describe('assertCanReadEvent', () => {
   it('surfaces a failed lookup instead of treating it as "public"', async () => {
     const { deps } = makeDeps({ events: { data: null, error: { message: 'timeout' } } });
 
-    await expect(assertCanReadEvent(deps, EVENT_ID, thunk(ANONYMOUS_USER_ID))).rejects.toThrow(
-      /timeout/,
+    const err = await assertCanReadEvent(deps, EVENT_ID, thunk(ANONYMOUS_USER_ID)).catch(
+      (e: unknown) => e,
     );
+
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('the read of events: no code');
   });
 });

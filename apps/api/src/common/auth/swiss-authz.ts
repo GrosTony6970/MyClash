@@ -5,13 +5,14 @@
  * A match carries no Event: the chain is match → phase → tournament → Event,
  * read from the rows, never taken from the caller.
  */
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { EventAuthzDeps, OrgRole } from './event-authz';
 import {
   assertCanManageTournament,
   assertEnteredInTournament,
   tournamentIdForPhase,
 } from './registration-authz';
+import { databaseFailed } from '../database-failed';
 
 /**
  * Every Swiss write needs `admin` on the Event (operator ruling 34,
@@ -39,7 +40,7 @@ export async function assertCanSetSwissSides(
     .select('phase_id')
     .eq('id', matchId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of matches', error);
   const missing = `Swiss match ${matchId} not found`;
   if (!data) throw new NotFoundException(missing);
   const phaseId = (data as { phase_id: string }).phase_id;

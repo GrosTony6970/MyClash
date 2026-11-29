@@ -5,13 +5,14 @@
  * the Event is read from the PERSON, never taken from the caller. Beside
  * `event-authz.ts` rather than in it only because that file is at its line budget.
  */
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import {
   assertCanManageEvent,
   MANAGE_EVENT_ROLE,
   type EventAuthzDeps,
   type OrgRole,
 } from './event-authz';
+import { databaseFailed } from '../database-failed';
 
 /** The Event the person is on — `persons.event_id` — or null for no such person. */
 export async function eventIdForPerson(
@@ -23,7 +24,7 @@ export async function eventIdForPerson(
     .select('event_id')
     .eq('id', personId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of persons', error);
   return data ? String((data as { event_id: string }).event_id) : null;
 }
 

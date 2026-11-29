@@ -19,6 +19,7 @@ import {
   assertEnteredInTournament,
   tournamentIdForPhase,
 } from './registration-authz';
+import { databaseFailed } from '../database-failed';
 
 async function tournamentIdForBracketSlot(
   supabase: SupabaseService,
@@ -29,7 +30,7 @@ async function tournamentIdForBracketSlot(
     .select('phase_id')
     .eq('id', slotId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of bracket_slots', error);
   const missing = `Bracket slot ${slotId} not found`;
   if (!slot) throw new NotFoundException(missing);
   return tournamentIdForPhase(supabase, (slot as { phase_id: string }).phase_id, missing);
@@ -78,7 +79,7 @@ async function tournamentKind(supabase: SupabaseService, tournamentId: string) {
     .select('entrant_kind')
     .eq('id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of tournaments', error);
   return storedKind((data as { entrant_kind?: unknown } | null)?.entrant_kind);
 }
 
@@ -93,7 +94,7 @@ async function assertTeamsOfTournament(
     .select('id')
     .eq('tournament_id', tournamentId)
     .in('id', teamIds);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of teams', error);
   const ours = new Set(((data ?? []) as Array<{ id: string }>).map((row) => row.id));
   if (teamIds.some((id) => !ours.has(id))) {
     throw new BadRequestException("A team in a bracket slot must be one of its tournament's teams");

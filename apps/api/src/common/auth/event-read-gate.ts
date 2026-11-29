@@ -3,10 +3,11 @@
  * answers anyone outside its organisation as an unknown one. Split out of
  * `event-authz.ts`, which keeps the write-side role checks.
  */
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { asEventKind, isPubliclyVisible } from '@myclash/types';
 import type { EventAuthzDeps } from './event-authz';
 import { ANONYMOUS_USER_ID } from './request-user';
+import { databaseFailed } from '../database-failed';
 
 /**
  * The only event status whose contents are org-only.
@@ -109,6 +110,6 @@ export async function assertCanReadEvent(
     .select('status, organization_id, event_kind')
     .eq('id', eventId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of events', error);
   await assertCanReadEventRow(deps, eventId, data as EventVisibilityRow | null, resolveUserId);
 }
