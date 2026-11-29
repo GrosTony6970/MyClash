@@ -45,6 +45,15 @@ export interface ScheduleGridMatch {
    *  matches by pool. Null for bracket / finals matches. */
   poolId: string | null;
   poolName: string | null;
+  /** The bout's Phase: a Swiss or bracket phase is one block on the board's person check. */
+  phaseId: string | null;
+  /** The bout's Tournament: a Pool-phase programme bar is keyed by it. */
+  tournamentId: string | null;
+  /**
+   * Each side's result (`boardOutcome`, from the stored winner and the end reason); null until
+   * the bout is completed. The board cuts a bracket for a person at the bout her side lost.
+   */
+  outcome: { red: 'win' | 'loss' | 'draw'; blue: 'win' | 'loss' | 'draw' } | null;
   /**
    * The rest the sheet gives this bout's Pool in its middle, in minutes — the
    * crew's pause the server lays after half the Pool's bouts (`sheetRestFor`,

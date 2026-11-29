@@ -29,9 +29,16 @@ vi.mock('@/lib/supabase-browser', () => ({ useRealtimeWithFallback: () => {} }))
 
 const BOOTSTRAP_OK = {
   ok: true,
-  data: { lices: [], matches: [], timezone: 'Europe/Paris', days: [], programmeBlocks: [] },
+  data: {
+    lices: [],
+    matches: [],
+    timezone: 'Europe/Paris',
+    days: [],
+    programmeBlocks: [],
+    poolBars: [],
+  },
 };
-const RELOAD_OK = { ok: true, matches: [], programmeBlocks: [] };
+const RELOAD_OK = { ok: true, matches: [], programmeBlocks: [], poolBars: [] };
 const failure = (source: 'lices' | 'schedule') => ({
   ok: false,
   source,

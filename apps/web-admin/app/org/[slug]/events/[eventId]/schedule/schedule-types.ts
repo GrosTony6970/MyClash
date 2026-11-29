@@ -49,6 +49,20 @@ export interface ProgrammeBlockRow {
 }
 
 /**
+ * A Pool-phase programme bar of one Tournament (`competitionPhase` `pool`). The board draws no
+ * competition bar, but a Pool ends no earlier than the bar it overlaps (operator, 2026-11-27), for
+ * the person check and the live referee check alike. `startTime` / `endTime` are HH:MM on day
+ * `dayIndex`, on the Event's clock.
+ */
+export interface PoolBarRow {
+  /** The Tournament the bar is for. */
+  competitionId: string;
+  dayIndex: number;
+  startTime: string;
+  endTime: string;
+}
+
+/**
  * One contiguous run of same-pool / same-bracket-round fights on a single lice,
  * drawn as a labelled band with a drag handle.
  *
@@ -100,6 +114,9 @@ export interface UnscheduledBracketRound {
   matchIds: string[];
 }
 
+/** What a completed bout was worth to one side. */
+export type BoutResult = 'win' | 'loss' | 'draw';
+
 export interface ScheduleMatch {
   id: string;
   matchNumberLabel: string;
@@ -134,6 +151,12 @@ export interface ScheduleMatch {
    *  on the grid card. Null for bracket / finals matches. */
   poolId: string | null;
   poolName: string | null;
+  /** The bout's Phase: a Swiss or bracket phase is one block on the person check. */
+  phaseId: string | null;
+  /** The bout's Tournament: its Pool-phase bars (`PoolBarRow`) are keyed by it. */
+  tournamentId: string | null;
+  /** Each side's result, from the stored winner (decided on the server); null until completed. */
+  outcome: { red: BoutResult; blue: BoutResult } | null;
   /** The rest the sheet gives this bout's Pool in its middle, in minutes (the
    *  crew's pause the server lays after half the bouts). The Pool's header
    *  strip spans it and the grid draws it. Null outside a Pool. */

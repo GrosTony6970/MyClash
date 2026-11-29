@@ -33,7 +33,14 @@ vi.mock('@/lib/supabase-browser', () => ({
 
 const BOOTSTRAP_OK = {
   ok: true,
-  data: { lices: [], matches: [], timezone: 'Europe/Paris', days: [], programmeBlocks: [] },
+  data: {
+    lices: [],
+    matches: [],
+    timezone: 'Europe/Paris',
+    days: [],
+    programmeBlocks: [],
+    poolBars: [],
+  },
 };
 const DEBOUNCE_MS = 1500;
 
@@ -72,7 +79,7 @@ beforeEach(async () => {
     .mockResolvedValue(BOOTSTRAP_OK as never);
   vi.mocked(loadScheduleAndProgramme)
     .mockReset()
-    .mockResolvedValue({ ok: true, matches: [], programmeBlocks: [] } as never);
+    .mockResolvedValue({ ok: true, matches: [], programmeBlocks: [], poolBars: [] } as never);
   vi.mocked(loadRefereeConflictInputs).mockResolvedValue({
     ok: false,
     failure: { kind: 'aborted' },

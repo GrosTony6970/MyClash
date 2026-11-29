@@ -60,6 +60,8 @@ export interface MockOptions {
   /** A server with a memory (./piste-occupancy): a placement is refused when its
    *  piste is still held, and every `/schedule` read serves the moved state. */
   occupancy?: true;
+  /** Overrides `refereeMatchAssignmentsFixture`: the person check serves its own sides. */
+  personList?: unknown;
 }
 
 /** The GET payload for a bootstrap path, or null when this spec does not own it. */
@@ -81,7 +83,7 @@ export function readFixture(path: string, opts: MockOptions = {}): unknown | nul
   // in mockApi, and an array is not a crew payload — the board would raise a
   // "could not be read" banner in every spec in this file.
   if (path.endsWith(`/events/${EVENT_ID}/referee-match-assignments`)) {
-    return refereeMatchAssignmentsFixture;
+    return opts.personList ?? refereeMatchAssignmentsFixture;
   }
   if (path.endsWith(`/events/${EVENT_ID}/referee-crew-conflicts`)) {
     return refereeCrewConflictsFixture;

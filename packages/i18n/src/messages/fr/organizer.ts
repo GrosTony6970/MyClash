@@ -2071,6 +2071,11 @@ export const organizer = {
     refereesUnassign: 'Retirer',
     refereesUnassigned: 'Non affecté',
   },
+  // A block's name in a clash line, on the schedule board and the Workshops board alike.
+  blockNames: {
+    elimination: 'Élimination',
+    swiss: 'Suisse',
+  },
   schedulePage: {
     placement: {
       title: 'Où se trouve {lice} ?',
@@ -2265,6 +2270,8 @@ export const organizer = {
       conflictSegIsInBoth: 'est à la fois dans',
       conflictSegAnd: 'et',
       conflictSegAt: 'à',
+      personCheckUnavailable:
+        "La vérification des personnes n'a pas pu se charger : une personne prévue à deux endroits peut manquer.",
       refereeTitle: "⚠ Conflits d'arbitrage",
       refereeLiveGroup: "Vérifié à l'instant, combat par combat",
       refereeCrewGroup: 'Équipes de poule, dernière lecture à {time}',
@@ -2568,8 +2575,6 @@ export const organizer = {
       teachesClash: '{name} enseigne aussi {against} à ce moment-là',
       refereesClash: '{name} arbitre {against} à ce moment-là',
       fightsClash: '{name} combat dans {against} à ce moment-là',
-      eliminationBlock: 'Élimination',
-      swissBlock: 'Suisse',
       busyUnchecked: "Les combats et l'arbitrage des instructeurs n'ont pas pu être vérifiés.",
       busyChecking: "Vérification des combats et de l'arbitrage des instructeurs…",
       unscheduleAria: 'Déprogrammer',

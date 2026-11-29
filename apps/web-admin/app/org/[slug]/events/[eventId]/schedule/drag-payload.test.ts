@@ -30,6 +30,9 @@ const MATCH: ScheduleMatch = {
   phaseType: null,
   poolId: null,
   poolName: null,
+  phaseId: null,
+  tournamentId: null,
+  outcome: null,
   poolRestMinutes: null,
 };
 

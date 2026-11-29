@@ -2669,7 +2669,13 @@ why `0060` needed no data migration.
 **Match-level assignment is a separate concern.** `apps/api/src/modules/referees/referee-match-assignments.*`
 serves `GET events/:eventId/referee-match-assignments` — a referee assigned to one bout rather than to
 a pool or a lice. Compensation counts it as 1, where a pool assignment expands to every completed match
-in the pool.
+in the pool. The same answer carries what the schedule board's two live checks need: `registrations`
+and `teamMembers` by **Global Person** (the referee half, the id space of the duties), and `sides` by
+**Person of the Event** (`persons.id`, the person check): every side of the Event's Matches with its
+people — a Registration's Fighter, a team's Slot holders and Reserves — an empty team listed with
+nobody, so the board can tell a side it has not heard of from a side with nobody on it. The board
+refuses a body without `sides` (ruling 1127) and re-reads it when the bouts name a side it lacks, and
+on its 30 s poll (`usePersonSides`, ruling 1138).
 
 **Inputs:** every board unit (a Pool, a Swiss round on one piste, a bracket bout) as the one
 referee checker judges it (`referees/event-commitments.ts`: its window is the hull of its Matches'
@@ -5240,18 +5246,49 @@ React**, so it can be tested without a DOM:
 
 - **Pure modules** (`block-geometry`, `bar-collisions`, `block-run-plans`, `plan-match-drop`,
   `place-with-shift`, `detect-overlaps`, `lice-span`, `lice-drift`, `lice-utilization`,
-  `day-delay`, `panel-width`, `compute-header-runs`, `conflict-detection`, `break-edit-steps`,
-  `drag-payload`, `run-window`) — no imports from React, each with its own test file.
+  `day-delay`, `panel-width`, `compute-header-runs`, `conflict-detection`, `person-clashes`,
+  `pool-bar-windows`, `break-edit-steps`, `drag-payload`, `run-window`) — no imports from React, each
+  with its own test file.
 - **Hooks** (`useScheduleData`, `useScheduleWrites`, `useScheduleUndo`, `useSchedulePrefs`,
-  `useProgrammeBars`, `useRefereeCrewConflicts`) — data, mutations and undo.
+  `useProgrammeBars`, `useRefereeCrewConflicts`, `usePersonSides`, `useBoardConflicts`) — data,
+  mutations and undo.
 - **Views** (`DetailedGridView` and its `Detailed*` parts, `MatchChip`, `UnscheduledPanel`,
-  `RefereeConflictBanner`, `RunningLateDialog`, `LicePlacementEditor`).
+  `PersonConflictBanner`, `RefereeConflictBanner`, `RunningLateDialog`, `LicePlacementEditor`).
 - **Shared geometry** lives one level out, in `packages/schedule-core/` — the grid and
   workshop-board maths both apps use.
 
 Two traps: `realtime-refetch-gate.ts` exists because a naive realtime subscription refetches over
 the user's in-flight drag, and `write-tracker.ts` because an optimistic move must be reconcilable
 against the server's answer. Neither is optional decoration.
+
+**Nobody in two places at once (rulings 1105, 1131, 1144).** The board's red banner is derived from
+the cards on screen, never stored (`useBoardConflicts`), so a drag moves it at once; it warns and
+never blocks, and the automatic scheduler does not read it. Both checks span a block as the person
+page does (`busy-blocks.ts` in `@myclash/schedule-core`): a Pool or Swiss phase from its first placed
+bout to the end of its last, whoever fights them, a Pool no earlier than the end of a Pool-phase
+programme bar it overlaps (`poolBars`, placed on the Event's clock by `barInstant`), a bracket until
+the bout the side lost (the bout's `outcome`, from the stored winner, sent by
+`GET /events/:id/schedule` with each bout's `phaseId` and `tournamentId`). One line per pair:
+
+- **The entry check** (`sideClashes` in `person-clashes.ts`): one entry — a Registration or a team —
+  in two places at once, one line per entry under its name (the Fighter's, or the team's; a team of
+  four is one line). Two of its bouts at once are the side-key check's line (`conflict-detection.ts`);
+  two of its blocks at once — its Pool, stretched to its bar, over its own bracket — are a block line,
+  like her own page (ruling 1144), and a bout pair that such a block line already says is left out.
+  A block never meets its own bouts (`covers`). It needs only the bouts, so it runs while the person
+  list is out or refused.
+- **The person check** (`personClashes`): one Person of the Event (`persons.id`, from `sides`) on two
+  of her sides at once — two Registrations, a Registration and a team, two teams; a Reserve is on her
+  team's side. A pair she holds through one side is the entry check's.
+
+In both, a block pair wins over its bouts. A line names a block "Pool 1 · Longsword Open",
+"Elimination · Longsword Open", "Swiss · Longsword Open", prints the time the overlap starts on the
+Event's clock, and tints the entry's or her own bouts in both (`Conflict.matchIds`). While no person
+list has ever loaded after a refusal, the banner says the person check could not load.
+
+The live referee half (`referee-conflict-rows.ts`) spans a Fighter's Pool the same way (a voided
+bout left out, the Pool bars), as the server's rule 8 does (ruling 1139); a Pool crew keeps the hull
+of every placed bout.
 
 ---
 

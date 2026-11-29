@@ -12,7 +12,7 @@ import type {
   RefereeConflictAssignment,
   RefereeConflictRegistration,
 } from './referee-conflict-rows';
-import type { Lice, ProgrammeBlockRow, ScheduleMatch } from './schedule-types';
+import type { Lice, PoolBarRow, ProgrammeBlockRow, ScheduleMatch } from './schedule-types';
 
 /**
  * The one way the schedule surface reads from the API — the mirror of
@@ -52,7 +52,12 @@ export interface ScheduleBootstrap {
   days: string[];
   timezone: string;
   programmeBlocks: ProgrammeBlockRow[];
+  poolBars: PoolBarRow[];
 }
+
+/** A programme row as `/events/:id/programme` sends it: the bar, and what competition it is for. */
+type ProgrammeRow = ProgrammeBlockRow &
+  Partial<Pick<ProgrammeBlock, 'competitionId' | 'competitionPhase'>>;
 
 /** A refused read: which endpoint said no, and what it said. */
 export interface ReadFailure {
@@ -63,7 +68,12 @@ export interface ReadFailure {
 export type BootstrapResult = { ok: true; data: ScheduleBootstrap } | ({ ok: false } & ReadFailure);
 
 export type ReloadResult =
-  | { ok: true; matches: ScheduleMatch[]; programmeBlocks: ProgrammeBlockRow[] }
+  | {
+      ok: true;
+      matches: ScheduleMatch[];
+      programmeBlocks: ProgrammeBlockRow[];
+      poolBars: PoolBarRow[];
+    }
   | ({ ok: false } & ReadFailure);
 
 /**
@@ -73,6 +83,25 @@ export type ReloadResult =
  */
 export function barBlocksOnly(blocks: ProgrammeBlockRow[]): ProgrammeBlockRow[] {
   return blocks.filter((b) => b.blockType === 'admin' || b.blockType === 'break');
+}
+
+/**
+ * The Pool-phase bars, which the grid does not draw: a Pool ends no earlier than the bar it
+ * overlaps, on the person check and the live referee check (ruling 1131).
+ */
+export function poolBarsOnly(blocks: readonly ProgrammeRow[]): PoolBarRow[] {
+  return blocks.flatMap((b) =>
+    b.blockType === 'competition' && b.competitionPhase === 'pool' && b.competitionId
+      ? [
+          {
+            competitionId: b.competitionId,
+            dayIndex: b.dayIndex,
+            startTime: b.startTime,
+            endTime: b.endTime,
+          },
+        ]
+      : [],
+  );
 }
 
 /** Load the four things the board needs to draw anything at all. */
@@ -85,7 +114,7 @@ export async function loadBootstrap(
     apiRequest<Lice[]>(apiUrl, `/api/v1/events/${eventId}/lices`, { signal }),
     apiRequest<ScheduleMatch[]>(apiUrl, `/api/v1/events/${eventId}/schedule`, { signal }),
     apiRequest<EventRow>(apiUrl, `/api/v1/events/${eventId}`, { signal }),
-    apiRequest<ProgrammeBlockRow[]>(apiUrl, `/api/v1/events/${eventId}/programme`, { signal }),
+    apiRequest<ProgrammeRow[]>(apiUrl, `/api/v1/events/${eventId}/programme`, { signal }),
   ]);
   // Report the first refusal in fetch order, matching the sequential gates this
   // replaced. One banner, naming which endpoint refused.
@@ -103,6 +132,7 @@ export async function loadBootstrap(
       timezone: event.data.timezone ?? DEFAULT_EVENT_TIMEZONE,
       days: eachDay(event.data.start_date, event.data.end_date ?? null),
       programmeBlocks: barBlocksOnly(programme.data),
+      poolBars: poolBarsOnly(programme.data),
     },
   };
 }
@@ -268,7 +298,7 @@ export async function loadScheduleAndProgramme(
 ): Promise<ReloadResult> {
   const [schedule, programme] = await Promise.all([
     apiRequest<ScheduleMatch[]>(apiUrl, `/api/v1/events/${eventId}/schedule`),
-    apiRequest<ProgrammeBlockRow[]>(apiUrl, `/api/v1/events/${eventId}/programme`),
+    apiRequest<ProgrammeRow[]>(apiUrl, `/api/v1/events/${eventId}/programme`),
   ]);
   // Named, where it used to report a bare status: a refused programme read said
   // "Schedule: 403", which sends the operator to look at the wrong endpoint.
@@ -278,6 +308,7 @@ export async function loadScheduleAndProgramme(
     ok: true,
     matches: schedule.data,
     programmeBlocks: barBlocksOnly(programme.data),
+    poolBars: poolBarsOnly(programme.data),
   };
 }
 

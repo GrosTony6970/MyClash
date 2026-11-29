@@ -99,7 +99,7 @@ export const licesFixture = [
   },
 ];
 
-function match(over: Record<string, unknown>) {
+export function match(over: Record<string, unknown>) {
   return {
     matchNumberLabel: 'M1',
     roundCode: 'LSW-P1-M1',
@@ -118,6 +118,9 @@ function match(over: Record<string, unknown>) {
     phaseType: 'pool',
     poolId: null,
     poolName: null,
+    phaseId: 'ph-longsword',
+    tournamentId: 't-longsword',
+    outcome: null,
     poolRestMinutes: null,
     ...over,
   };

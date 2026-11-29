@@ -25,6 +25,7 @@ import { placeMultiWithShift } from './place-with-shift';
 import { computeHeaderRuns, type HeaderRunItem } from './compute-header-runs';
 import { POOL_HEADER_SPAN, rowShiftForSlot } from './pool-header-layout';
 import { UnscheduledPanel } from './UnscheduledPanel';
+import { PersonConflictBanner } from './PersonConflictBanner';
 import { RefereeConflictBanner } from './RefereeConflictBanner';
 import { useScheduleUndo, type DeletedBlock, type MatchPosition } from './useScheduleUndo';
 import { DetailedGridView } from './DetailedGridView';
@@ -227,6 +228,7 @@ export function ScheduleGrid({
     setFetchError,
     programmeBlocks,
     conflicts,
+    personCheckUnavailable,
     refereeConflicts,
     refereeConflictsUnavailable,
     refereeCrewConflicts,
@@ -1600,19 +1602,15 @@ export function ScheduleGrid({
    * bare sequence number for a bracket bout and is not unique across
    * tournaments, so a conflict between two fights called "2" tinted every "2"
    * on the board. It can also be empty string, which matched every unlabelled
-   * card at once. The conflict now carries the two ids it means.
+   * card at once. The conflict now carries the ids it means: two bouts, or a
+   * person's own bouts in two blocks.
    *
    * No day filter is needed: the views only look up their own day's matches, so
    * an id from another day is never asked about.
    */
   const conflictMatchIds = useMemo(() => {
     if (conflicts.length === 0) return EMPTY_STRING_SET;
-    const ids = new Set<string>();
-    for (const c of conflicts) {
-      ids.add(c.matchAId);
-      ids.add(c.matchBId);
-    }
-    return ids;
+    return new Set(conflicts.flatMap((c) => c.matchIds));
   }, [conflicts]);
   /**
    * Lices running more than one bout at once, named.
@@ -1921,27 +1919,7 @@ export function ScheduleGrid({
         </div>
       )}
 
-      {conflicts.length > 0 && (
-        <div className="bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 mb-6 text-sm">
-          <p className="font-bold text-danger mb-1">
-            {conflicts.length === 1
-              ? t('organizer.schedulePage.grid.conflictCountSingular', {
-                  count: conflicts.length,
-                })
-              : t('organizer.schedulePage.grid.conflictCountPlural', { count: conflicts.length })}
-          </p>
-          <ul className="list-disc list-inside text-danger space-y-0.5">
-            {conflicts.map((c, i) => (
-              <li key={i}>
-                <strong>{c.personName}</strong>{' '}
-                {t('organizer.schedulePage.grid.conflictSegIsInBoth')} <em>{c.matchA}</em>{' '}
-                {t('organizer.schedulePage.grid.conflictSegAnd')} <em>{c.matchB}</em>{' '}
-                {t('organizer.schedulePage.grid.conflictSegAt')} {c.time}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <PersonConflictBanner conflicts={conflicts} unavailable={personCheckUnavailable} />
 
       {/* Referees, below the fighter banner: the same question about a
           different body. Two labelled groups — see ./RefereeConflictBanner. */}

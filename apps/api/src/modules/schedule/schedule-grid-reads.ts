@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { boutOutcomes, type BoutOutcome } from '@myclash/rulesets';
+import { sideKey } from '@myclash/types/side-key';
 import { READ_PAGE, inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
@@ -33,6 +35,9 @@ export interface MatchRow {
   blue_registration_id: string | null;
   red_team_id: string | null;
   blue_team_id: string | null;
+  winner_registration_id: string | null;
+  winner_team_id: string | null;
+  end_reason: string | null;
   planned_duration_override_minutes: number | null;
 }
 
@@ -66,7 +71,22 @@ interface ViewNameRow {
 }
 
 export const BOARD_MATCH_SELECT =
-  'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, planned_duration_override_minutes';
+  'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, winner_team_id, end_reason, planned_duration_override_minutes';
+
+/**
+ * Each side's result (ruling 1131): the board cuts a bracket for a person at the bout that put
+ * her side out. From the stored winner and the end reason (`boutOutcomes`), never the scores: a
+ * forfeit can win on fewer points. Null until the bout is completed.
+ */
+export function boardOutcome(m: MatchRow): { red: BoutOutcome; blue: BoutOutcome } | null {
+  if (m.status !== 'completed') return null;
+  return boutOutcomes({
+    winnerSideId: sideKey(m.winner_registration_id, m.winner_team_id),
+    redSideId: sideKey(m.red_registration_id, m.red_team_id),
+    blueSideId: sideKey(m.blue_registration_id, m.blue_team_id),
+    endReason: m.end_reason,
+  });
+}
 
 /** The database sorts text under ICU `fr-FR` (`infra/docker-compose.prod.yml`): so does the board. */
 const LABEL_ORDER = new Intl.Collator('fr-FR');

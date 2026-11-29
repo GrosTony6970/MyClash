@@ -199,10 +199,24 @@ describe('detectConflicts', () => {
     );
 
     expect(conflicts).toHaveLength(1);
-    expect([conflicts[0]?.matchAId, conflicts[0]?.matchBId]).toEqual([
-      'longsword-2',
-      'longsword-7',
-    ]);
+    expect(conflicts[0]?.matchIds).toEqual(['longsword-2', 'longsword-7']);
+  });
+
+  /**
+   * The line prints when the two begin to overlap. It printed bout A's start: a bout at 10:00 that
+   * runs into one at 10:05 read "at 10:00", when the Fighter was still free.
+   */
+  it('prints the start of the overlap, the later of the two starts', () => {
+    const conflicts = detectConflicts(
+      [
+        buildMatch({ scheduledAt: '2026-05-29T08:00:00.000Z', redSideId: 'reg-x' }),
+        buildMatch({ scheduledAt: '2026-05-29T08:05:00.000Z', redSideId: 'reg-x' }),
+      ],
+      'America/New_York',
+      UNKNOWN,
+    );
+
+    expect(conflicts[0]?.time).toBe('04:05');
   });
 
   /**

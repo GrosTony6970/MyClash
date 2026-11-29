@@ -6,7 +6,7 @@ import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { boardOpeningDay } from './board-day';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
-import { detectConflicts, type Conflict } from './conflict-detection';
+import type { Conflict } from './conflict-detection';
 import { createRefetchGate, type RefetchGate } from './realtime-refetch-gate';
 import {
   loadBootstrap,
@@ -15,9 +15,10 @@ import {
   type RefereeCrewConflictsResult,
 } from './schedule-reads';
 import { usePersonSides } from './usePersonSides';
+import { useBoardConflicts } from './useBoardConflicts';
 import { useRefereeCrewConflicts } from './useRefereeCrewConflicts';
-import { buildRefereeConflictRows, type RefereeConflictRow } from './referee-conflict-rows';
-import type { Lice, ProgrammeBlockRow, ScheduleMatch } from './schedule-types';
+import type { RefereeConflictRow } from './referee-conflict-rows';
+import type { Lice, PoolBarRow, ProgrammeBlockRow, ScheduleMatch } from './schedule-types';
 
 /**
  * Everything the schedule board READS: the bootstrap load, the two refetchers,
@@ -44,10 +45,6 @@ import type { Lice, ProgrammeBlockRow, ScheduleMatch } from './schedule-types';
 
 /** Coalescing window for a burst of realtime events. */
 const REFETCH_DEBOUNCE_MS = 1500;
-
-/** Stable identity, so a board with no referee findings does not hand its
- *  consumers a fresh array on every render. */
-const NO_REFEREE_CONFLICTS: RefereeConflictRow[] = [];
 
 /**
  * Refresh when matches change elsewhere (scoring, another operator).
@@ -155,8 +152,10 @@ export interface ScheduleData {
   fetchError: string | null;
   setFetchError: (message: string | null) => void;
   programmeBlocks: ProgrammeBlockRow[];
-  /** Derived from `matches` — never stored. */
+  /** Derived from `matches` — never stored: a side, then a person, in two places at once. */
   conflicts: Conflict[];
+  /** The person list was refused and none ever loaded: the person lines may be missing. */
+  personCheckUnavailable: boolean;
   /** Hard rule 8, per match, derived from `matches` — never stored. Empty
    *  while the referee read is in flight and after it is refused; the flag
    *  below tells the two apart. */
@@ -195,6 +194,7 @@ export function useScheduleData(args: {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [programmeBlocks, setProgrammeBlocks] = useState<ProgrammeBlockRow[]>([]);
+  const [poolBars, setPoolBars] = useState<PoolBarRow[]>([]);
   // null while the first read is out; re-read when stale (./usePersonSides). A refusal is kept
   // rather than collapsed to an empty payload: an empty banner reads as "all clear".
   const { inputs: refereeInputs, reread: rereadPersonSides } = usePersonSides({
@@ -203,30 +203,14 @@ export function useScheduleData(args: {
     matches,
   });
 
-  // Passed into the pure conflict module, which the i18n lint rule cannot reach
-  // and which must not carry English of its own.
-  const unknownFighterLabel = t('common.unknownName.fighter');
-  const unknownRefereeLabel = t('common.unknownName.referee');
-  const conflicts = useMemo(
-    () => detectConflicts(matches, eventTz, unknownFighterLabel),
-    [matches, eventTz, unknownFighterLabel],
-  );
-  // The referee half, derived beside the fighter half and for the same reason:
-  // who referees what changes rarely, but WHEN each bout runs changes on every
-  // drag, and the answer depends on both. Storing it would put the board one
-  // forgotten setter away from a stale all-clear.
-  const refereeConflicts = useMemo(() => {
-    if (!refereeInputs?.ok) return NO_REFEREE_CONFLICTS;
-    return buildRefereeConflictRows({
-      matches,
-      assignments: refereeInputs.assignments,
-      registrations: refereeInputs.registrations,
-      teamMembers: refereeInputs.teamMembers,
-      rules: refereeInputs.rules,
-      tz: eventTz,
-      unknownPersonLabel: unknownRefereeLabel,
-    });
-  }, [matches, refereeInputs, eventTz, unknownRefereeLabel]);
+  // The fighter, person and referee halves, derived together (./useBoardConflicts).
+  const { conflicts, personCheckUnavailable, refereeConflicts } = useBoardConflicts({
+    matches,
+    inputs: refereeInputs,
+    poolBars,
+    days,
+    eventTz,
+  });
 
   const refetchLices = useCallback(async (): Promise<void> => {
     // Silent by design: the lice strip keeps what it has, and every path that
@@ -256,6 +240,7 @@ export function useScheduleData(args: {
     if (raised !== null) setFetchError((current) => (current === raised ? null : current));
     setMatches(result.matches);
     setProgrammeBlocks(result.programmeBlocks);
+    setPoolBars(result.poolBars);
   }, [apiUrl, eventId, t]);
 
   useEffect(() => {
@@ -276,6 +261,7 @@ export function useScheduleData(args: {
       const opening = boardOpeningDay(days, timezone, new Date().toISOString(), keptDay);
       if (opening) setActiveDay(opening);
       setProgrammeBlocks(result.data.programmeBlocks);
+      setPoolBars(result.data.poolBars);
     });
     return () => controller.abort();
   }, [eventId, apiUrl, t, keptDay]);
@@ -311,8 +297,9 @@ export function useScheduleData(args: {
     setFetchError,
     programmeBlocks,
     conflicts,
+    personCheckUnavailable,
     refereeConflicts,
-    refereeConflictsUnavailable: refereeInputs !== null && !refereeInputs.ok,
+    refereeConflictsUnavailable: personCheckUnavailable,
     refereeCrewConflicts,
     refetchLices,
     refetchScheduleAndBlocks,

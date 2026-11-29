@@ -15,6 +15,7 @@ import { plannedLengthOf, sheetRestFor } from './planned-length';
 import type { ScheduleGridMatch } from './schedule-grid-match';
 import { sideKey } from '@myclash/types/side-key';
 import {
+  boardOutcome,
   readBoardMatches,
   readBracketSlotSources,
   readFighterNames,
@@ -264,6 +265,9 @@ export class ScheduleGridService {
         phaseType: phase?.type ?? null,
         poolId: m.pool_id,
         poolName: pool?.name ?? null,
+        phaseId: m.phase_id,
+        tournamentId: phase?.tournament_id ?? null,
+        outcome: boardOutcome(m),
         poolRestMinutes: m.pool_id && phase ? sheetRestFor(sheet, phase.tournament_id) : null,
       };
     });

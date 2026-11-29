@@ -279,6 +279,9 @@ describe('the board and its person list', () => {
       phaseType: 'bracket',
       poolId: null,
       poolName: null,
+      phaseId: 'ph-longsword',
+      tournamentId: 't-longsword',
+      outcome: null,
       poolRestMinutes: null,
       ...over,
     };
@@ -302,7 +305,14 @@ describe('the board and its person list', () => {
   async function openBoard(matches: ScheduleMatch[]) {
     vi.mocked(loadBootstrap).mockResolvedValue({
       ok: true,
-      data: { lices: [], matches, timezone: 'Europe/Paris', days: [], programmeBlocks: [] },
+      data: {
+        lices: [],
+        matches,
+        timezone: 'Europe/Paris',
+        days: [],
+        programmeBlocks: [],
+        poolBars: [],
+      },
     } as never);
     act(() =>
       root.render(
@@ -337,6 +347,7 @@ describe('the board and its person list', () => {
       ok: true,
       matches: [filled, B],
       programmeBlocks: [],
+      poolBars: [],
     } as never);
     await act(async () => board.refetchScheduleAndBlocks());
     // The bouts name a side the list does not: until the re-read lands, nobody is seen on it.
@@ -356,6 +367,7 @@ describe('the board and its person list', () => {
       ok: true,
       matches: [placeholder, B],
       programmeBlocks: [],
+      poolBars: [],
     } as never);
     await openBoard([placeholder, B]);
     expect(reads()).toBe(1);
@@ -371,6 +383,7 @@ describe('the board and its person list', () => {
       ok: true,
       matches: [placeholder, B],
       programmeBlocks: [],
+      poolBars: [],
     } as never);
     await openBoard([placeholder, B]);
 

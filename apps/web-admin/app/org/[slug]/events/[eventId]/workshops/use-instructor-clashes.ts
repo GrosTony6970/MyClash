@@ -75,8 +75,8 @@ export function useInstructorClashes(
   const lines = useMemo(() => {
     const out = new Map<string, string[]>();
     const words = {
-      elimination: t('organizer.workshopsPage.board.eliminationBlock'),
-      swiss: t('organizer.workshopsPage.board.swissBlock'),
+      elimination: t('organizer.blockNames.elimination'),
+      swiss: t('organizer.blockNames.swiss'),
     };
     for (const [sessionId, clashes] of instructorClashes(workshops, read.busy, words)) {
       out.set(

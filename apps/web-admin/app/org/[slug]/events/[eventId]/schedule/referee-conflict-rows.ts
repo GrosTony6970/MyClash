@@ -10,16 +10,17 @@
  * server's half calls.
  *
  * What only this half can say, and what only the server can. From the cards: a fight is a
- * bout's window, a Pool someone fights in is the hull of its placed bouts, a duty is a
- * Pool's hull or a bout's window — so it reports own_match, fights_overlap,
+ * bout's window; a Pool someone fights in spans its placed bouts as the person page has it
+ * (`blockSpans`, ruling 1139: a voided bout left out, no earlier than the end of a Pool-phase
+ * bar it overlaps; a Fighter whose every bout there is voided keeps the Pool, with no window);
+ * a duty is a Pool's hull or a bout's window — so it reports own_match, fights_overlap,
  * referees_overlap, own_pool, own_pool_span and two_roles as the cards stand now.
  * Teaching, attending, availability, rest and the daily bout cap (ADR-019: day slots and
  * days on the Event clock) need data the board does not hold; the server's
  * half (`useRefereeCrewConflicts`, re-read after each move) reports those. So do a Swiss
  * phase's two group rules and a bracket's span until the fighter is out (operator,
- * 2026-11-23): the board's bouts carry no phase or result, so here a Swiss or bracket bout
- * is judged as a bout on its own (its overlaps still fire). The banner says which half is
- * which.
+ * 2026-11-23): here a Swiss or bracket bout is judged as a bout on its own (its overlaps
+ * still fire). The banner says which half is which.
  *
  * A bout on the Unscheduled panel has no window: it overlaps nothing, so a clash appears
  * the instant a drag creates it and never a moment before. Refereeing one's own bout needs
@@ -50,7 +51,7 @@ import {
   type RefereeVerdict,
   type StoredRefereeReason,
 } from '@myclash/rulesets/scheduling/referee-checker';
-import { hullMs, matchWindowMs, type TimeWindowMs } from '@myclash/schedule-core';
+import { blockSpans, hullMs, matchWindowMs, type TimeWindowMs } from '@myclash/schedule-core';
 import type { TeamMemberPerson } from '@myclash/types/team-view';
 import { hhmmInZone } from './conflict-detection';
 
@@ -59,6 +60,8 @@ export interface RefereeConflictMatch {
   id: string;
   matchNumberLabel: string;
   roundCode?: string;
+  /** A voided bout leaves a Fighter's Pool span. */
+  status: string;
   liceId: string | null;
   scheduledAt: string | null;
   durationMinutes: number;
@@ -67,8 +70,13 @@ export interface RefereeConflictMatch {
   blueSideId: string | null;
   poolId: string | null;
   poolName: string | null;
+  /** The Pool-phase bars are keyed by it. */
+  tournamentId: string | null;
   tournamentName: string | null;
 }
+
+/** The Pool-phase bars as instants, by Tournament (`poolBarWindows`). */
+type PoolBars = ReadonlyMap<string, readonly TimeWindowMs[]>;
 
 /** One referee duty. Mirrors the API payload. */
 export interface RefereeConflictAssignment {
@@ -150,9 +158,37 @@ function indexBoard(
   };
 }
 
-/** The hull of a Pool's placed bouts: when its crew and its fighters are busy. */
+/** The hull of a Pool's placed bouts, voided ones too: when its crew is busy, as the server's. */
 function poolWindow(bouts: readonly RefereeConflictMatch[]): TimeWindowMs | null {
   return hullMs(bouts.map(windowOf).filter((w): w is TimeWindowMs => w !== null));
+}
+
+/**
+ * When a Fighter is busy in a Pool (`blockSpans`, the person page's rule and the server's): its
+ * placed, non-voided bouts, whoever fights them, and no earlier than the end of a Pool-phase bar
+ * of its Tournament that it overlaps. Null when nothing live is placed.
+ */
+function fightPoolWindow(
+  poolId: string,
+  bouts: readonly RefereeConflictMatch[],
+  poolBars: PoolBars,
+): TimeWindowMs | null {
+  const tournamentId = bouts.find((b) => b.tournamentId)?.tournamentId;
+  const bars = new Map([[poolId, (tournamentId && poolBars.get(tournamentId)) || []]]);
+  const spanBouts = bouts.map((bout) => {
+    const window = windowOf(bout);
+    return {
+      blockKey: poolId,
+      poolId,
+      status: bout.status,
+      startMs: window?.startMs ?? null,
+      endMs: window?.endMs ?? null,
+    };
+  });
+  const span = blockSpans(spanBouts, bars).get(poolId);
+  return span && span.startMs !== null && span.endMs !== null
+    ? { startMs: span.startMs, endMs: span.endMs }
+    : null;
 }
 
 function fightersOf(bout: RefereeConflictMatch, peopleOfSide: Map<string, string[]>): string[] {
@@ -168,6 +204,7 @@ function fightersOf(bout: RefereeConflictMatch, peopleOfSide: Map<string, string
 function fightCommitments(
   matches: readonly RefereeConflictMatch[],
   index: BoardIndex,
+  poolBars: PoolBars,
 ): RefereeCommitment[] {
   const out: RefereeCommitment[] = [];
   for (const bout of matches) {
@@ -184,13 +221,17 @@ function fightCommitments(
   }
   for (const [poolId, bouts] of index.boutsOfPool) {
     const people = new Set(bouts.flatMap((b) => fightersOf(b, index.peopleOfSide)));
-    const window = poolWindow(bouts);
+    // Whose bouts there are not all voided: the others keep the Pool (own_pool), with no span.
+    const live = new Set(
+      bouts.filter((b) => b.status !== 'voided').flatMap((b) => fightersOf(b, index.peopleOfSide)),
+    );
+    const window = fightPoolWindow(poolId, bouts, poolBars);
     for (const personId of people) {
       out.push({
         kind: 'fight-pool',
         personId,
         groupId: poolId,
-        window,
+        window: live.has(personId) ? window : null,
         label: unitLabel(bouts[0]!),
       });
     }
@@ -241,6 +282,8 @@ export function buildRefereeConflictRows(args: {
   registrations: RefereeConflictRegistration[];
   /** The named members of the Event's teams, by Global Person. */
   teamMembers: TeamMemberPerson[];
+  /** Stretch a Fighter's Pool span, never a duty's (`poolBarWindows`). */
+  poolBars: PoolBars;
   rules: RefereeSwitches;
   /** Event IANA zone — every printed time is read in it. */
   tz: string;
@@ -273,7 +316,7 @@ export function buildRefereeConflictRows(args: {
   }));
   const verdicts = checkAssignments(
     duties.map(({ id, assignment, target }) => ({ id, personId: assignment.personId, target })),
-    [...fightCommitments(args.matches, index), ...dutyCommitments],
+    [...fightCommitments(args.matches, index, args.poolBars), ...dutyCommitments],
     () => ANY_AVAILABILITY,
     args.rules,
   );

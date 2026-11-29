@@ -394,8 +394,8 @@
     },
     "apps/api/src/modules/schedule/schedule-grid-reads.ts": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "the board's bout read (`BOARD_MATCH_SELECT` and its row type) reads both kinds of each side, the Registration columns and the team twins; the service keys each side with `sideKey`"
+      "hits": 9,
+      "why": "the board's bout read (`BOARD_MATCH_SELECT` and its row type) reads both kinds of each side, the Registration columns and the team twins, and both kinds of the winner; `boardOutcome` keys the winner and each side with `sideKey` for `boutOutcomes`; the service keys each side with `sideKey`"
     },
     "apps/api/src/modules/schedule/schedule-grid.service.ts": {
       "verdict": "side-key",
@@ -560,7 +560,13 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/conflict-detection.ts": {
       "verdict": "side-key",
       "hits": 0,
-      "why": "the double-booking check compares side keys (`redSideId` / `blueSideId`): a Fighter or a team; a side not known yet is nobody; no side token left, listed by hand",
+      "why": "the side-key check: two bouts of one side key (`redSideId` / `blueSideId`), a Fighter or a team, at once; a side not known yet is nobody; a person on two sides is `person-clashes.ts`'s; no side token left, listed by hand",
+      "byHand": true
+    },
+    "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/person-clashes.ts": {
+      "verdict": "side-key",
+      "hits": 0,
+      "why": "the person check maps each side key (`redSideId` / `blueSideId`) to its Persons of the Event (`sides`): a Fighter, or a team's Slot holders and Reserves; a pair held through one side is that entry's, one line under its name (its two bouts through the side-key check, its two blocks here, ruling 1144); each side's result is its colour of `outcome`; no side token, listed by hand",
       "byHand": true
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/referee-conflict-rows.ts": {

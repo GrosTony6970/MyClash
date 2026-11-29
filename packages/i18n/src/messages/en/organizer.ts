@@ -2082,6 +2082,11 @@ export const organizer = {
     refereesUnassign: 'Unassign',
     refereesUnassigned: 'Unassigned',
   },
+  // A block's name in a clash line, on the schedule board and the Workshops board alike.
+  blockNames: {
+    elimination: 'Elimination',
+    swiss: 'Swiss',
+  },
   schedulePage: {
     // Where a piste physically stands. Grouping the public display picker
     // by hall only works if someone can set the hall.
@@ -2296,6 +2301,8 @@ export const organizer = {
       refereeLiveGroup: 'Checked just now, per fight',
       refereeCrewGroup: 'Pool crews, last read at {time}',
       refereeLiveUnavailable: 'The referee check could not load: conflicts may be missing.',
+      personCheckUnavailable:
+        'The person check could not load: someone booked in two places may be missing.',
       refereeCrewNone: 'No pool-crew conflicts at that point.',
       refereeCrewUnavailable: 'Pool crews could not be read, so nothing here has been checked.',
       // An empty list means "all clear" ONLY when the checks were running. Each
@@ -2598,8 +2605,6 @@ export const organizer = {
       teachesClash: '{name} also teaches {against} at this time',
       refereesClash: '{name} referees {against} at this time',
       fightsClash: '{name} fights in {against} at this time',
-      eliminationBlock: 'Elimination',
-      swissBlock: 'Swiss',
       busyUnchecked: 'Fights and refereeing could not be checked for the instructors.',
       busyChecking: 'Checking when the instructors fight or referee…',
       unscheduleAria: 'Unschedule',
