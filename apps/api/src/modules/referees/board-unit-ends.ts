@@ -86,12 +86,14 @@ export function finishBoardUnits(
       // A Pool or bracket bout's two teams (rule 8 by member); absent on a Swiss bout.
       ...(match.redTeamId !== undefined && { redTeamId: match.redTeamId }),
       ...(match.blueTeamId !== undefined && { blueTeamId: match.blueTeamId }),
-      // A bracket bout's result (who is out); absent on the other kinds.
+      // Its status (a voided bout leaves its block); a bracket bout's result (who is out),
+      // absent on the other kinds.
       ...(match.status !== undefined && { status: match.status }),
       ...(match.winnerRegistrationId !== undefined && {
         winnerRegistrationId: match.winnerRegistrationId,
       }),
       ...(match.winnerTeamId !== undefined && { winnerTeamId: match.winnerTeamId }),
+      ...(match.endReason !== undefined && { endReason: match.endReason }),
     }));
     const hull = unitWindowMs({ matches: timed });
     return {

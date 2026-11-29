@@ -103,7 +103,7 @@ export interface RefereeConflictRow {
 }
 
 /**
- * The name of the unit a bout belongs to, in the server's shape (`event-commitments.ts`
+ * The name of the unit a bout belongs to, in the server's shape (`block-commitments.ts`
  * `unitLabel`): the Tournament and the Pool, or the Tournament and the bout's canonical
  * code outside a Pool. A stored reason is matched by it.
  */

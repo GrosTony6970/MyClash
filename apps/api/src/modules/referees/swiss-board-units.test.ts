@@ -20,6 +20,7 @@ function match(overrides: Partial<SwissUnitMatch> & { id: string }): SwissUnitMa
     scheduledAt: null,
     redRegistrationId: null,
     blueRegistrationId: null,
+    status: 'scheduled',
     ...overrides,
   };
 }

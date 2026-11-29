@@ -9,8 +9,8 @@ import {
   switchesOf,
   unitIndex,
   unitTarget,
-  type CommitmentInputs,
 } from './event-commitments';
+import type { CommitmentInputs } from './block-commitments';
 
 const at = (hhmm: string) => `2026-10-03T${hhmm}:00.000Z`;
 const ms = (hhmm: string) => Date.parse(at(hhmm));
@@ -113,6 +113,7 @@ const inputs = (over: Partial<CommitmentInputs> = {}): CommitmentInputs => ({
   personIdsByTeam: new Map(),
   assignments: [],
   sessions: [],
+  poolBars: new Map(),
   ...over,
 });
 

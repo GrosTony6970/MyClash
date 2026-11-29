@@ -5,7 +5,7 @@
  * me-events.drafts.fixtures.ts; `getSchedule` is the fixtures' double.
  */
 import 'reflect-metadata';
-import { Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -51,6 +51,17 @@ describe('/me/upcoming keeps each Event apart (ruling 1143)', () => {
     expect(answer.partial).toBe(true);
     expect(warn).toHaveBeenCalledWith(
       'Next up: Event e-draft not read, left out: pool bars read failed: boom',
+    );
+  });
+
+  // The Pool bars' read fails the schedule with a 400 (call 19): a failure, not a race.
+  it("keeps the other Events' items when one Event's Pool bars cannot be read", async () => {
+    autumnFailsWith(new BadRequestException('The Pool bars of event e-draft: boom'));
+    const answer = await upcoming();
+    expect(answer.items.map((item) => item.eventId)).toEqual(['e-pub']);
+    expect(answer.partial).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      'Next up: Event e-draft not read, left out: The Pool bars of event e-draft: boom',
     );
   });
 

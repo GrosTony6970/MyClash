@@ -575,9 +575,11 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
   });
 
   it.each([
-    ['Pool', () => poolBouts],
-    ['bracket and Swiss', () => phaseBouts],
-  ])('fails her schedule when the %s bouts cannot be read (ruling 1138)', async (_what, read) => {
+    ['Pool bouts', () => poolBouts],
+    ['bracket and Swiss bouts', () => phaseBouts],
+    // The Pool bars' read answers a 400 now, never an empty map (call 19).
+    ['Pool bars', () => poolBlocks],
+  ])('fails her schedule when the %s cannot be read (ruling 1138)', async (_what, read) => {
     windowsAre({});
     read().mockRejectedValue(new Error('matches exploded'));
     const { service } = buildService(rows([]), {

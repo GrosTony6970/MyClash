@@ -21,10 +21,7 @@ vi.mock('../schedule/duty-windows', () => ({
 }));
 vi.mock('../schedule/match-lengths', () => ({ resolveMatchLengths: vi.fn() }));
 vi.mock('../schedule/next-bout-end', () => ({ resolveNextBoutEnds: vi.fn() }));
-vi.mock('../schedule/pool-block-ends', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  resolvePoolBlocks: vi.fn(),
-}));
+vi.mock('../schedule/pool-block-ends', () => ({ resolvePoolBlocks: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(resolvePoolBouts).mockResolvedValue([]);

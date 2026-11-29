@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { checkReferee } from '@myclash/rulesets/scheduling/referee-checker';
 import type * as RefereeChecker from '@myclash/rulesets/scheduling/referee-checker';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { selectsFor } from '../../common/testing/supabase-chain';
+import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { AssignmentBoardService } from './assignment-board.service';
 import { HARD_CODED_DEFAULT_SLOTS } from './staffing.service';
@@ -16,6 +16,12 @@ vi.mock('../schedule/match-lengths', () => ({
   ),
 }));
 const resolveMatchLengthsMock = vi.mocked(resolveMatchLengths);
+
+// The Pool bars likewise (`pool-block-ends.test.ts`; the board under a bar:
+// `assignment-board.pool-bars.test.ts`): no bar here.
+vi.mock('../schedule/pool-block-ends', () => ({
+  resolvePoolBlocks: vi.fn(() => Promise.resolve(new Map())),
+}));
 
 // A pass-through spy: the real checker answers, and a test can read what each door asked it.
 vi.mock('@myclash/rulesets/scheduling/referee-checker', async (importOriginal) => {
@@ -64,12 +70,14 @@ function makeChain(result: unknown) {
     in: vi.fn(),
     or: vi.fn(),
     order: vi.fn(),
+    gt: vi.fn(),
+    limit: vi.fn(),
     delete: vi.fn(),
     insert: vi.fn(),
     maybeSingle: vi.fn().mockResolvedValue(result),
   });
 
-  for (const key of ['select', 'eq', 'in', 'or', 'order', 'delete']) {
+  for (const key of ['select', 'eq', 'in', 'or', 'order', 'gt', 'limit', 'delete']) {
     (chain as unknown as Record<string, unknown>)[key] = vi.fn().mockReturnValue(chain);
   }
   chain.insert = vi.fn().mockResolvedValue(result);
@@ -551,8 +559,9 @@ describe('AssignmentBoardService', () => {
 
       await service.getBoard('event-1');
 
+      // Each bout's status too: a voided bout leaves the Pool's span (call 19).
       expect(selectsFor(fromMock as never, 'pools')).toEqual([
-        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id)',
+        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
       ]);
     });
 
@@ -593,7 +602,9 @@ describe('AssignmentBoardService', () => {
             ],
             error: null,
           }),
-        );
+        )
+        // The read is paged by id (ruling 1138): the page after the last one is empty.
+        .mockReturnValueOnce(makeChain({ data: [], error: null }));
       // A bout made by hand holds no bracket place: there are no slots to read.
       if (!handMade) {
         fromMock.mockReturnValueOnce(
@@ -619,9 +630,121 @@ describe('AssignmentBoardService', () => {
       expect(resolveMatchLengthsMock.mock.calls[0]?.[2]).toEqual([
         { id: 'bout-1', phaseId: 'bracket-phase-1', plannedDurationOverrideMinutes: null },
       ]);
-      expect(selectsFor(fromMock as never, 'matches')).toEqual([
-        // Its status and winner: who is out of the bracket (operator, 2026-11-23).
-        'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id',
+      // Its status, winner and end reason: who is out of the bracket (operator, 2026-11-23; a
+      // completed bout with no winner and no double loss is a draw, call 19). Paged by id.
+      const BRACKET =
+        'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id, end_reason';
+      expect(selectsFor(fromMock as never, 'matches')).toEqual([BRACKET, BRACKET]);
+      expect(filtersFor(fromMock as never, 'matches', 'order')).toEqual([
+        ['id', { ascending: true }],
+        ['id', { ascending: true }],
+      ]);
+      expect(filtersFor(fromMock as never, 'matches', 'gt')).toEqual([['id', 'bout-1']]);
+      expect(filtersFor(fromMock as never, 'matches', 'limit')).toEqual([[1000], [1000]]);
+    });
+
+    /** A bracket bout row on the board's read, in its own bracket slot. */
+    const bracketRow = (id: string, at: string, slot: string) => ({
+      id,
+      phase_id: 'bracket-phase-1',
+      planned_duration_override_minutes: null,
+      scheduled_at: at,
+      lice_id: 'lice-1',
+      red_registration_id: null,
+      blue_registration_id: null,
+      bracket_slot_id: slot,
+      match_number_label: '1',
+    });
+
+    /**
+     * No Pools, no Swiss: one single-elimination phase whose bouts come in `pages` by id, then
+     * its slots in `slotPieces` of at most 200 ids.
+     */
+    function queuePagedBracketReads(pages: unknown[][], slotPieces: unknown[][]) {
+      const tournament = { id: 'tournament-1', name: 'Longsword', weapon: 'longsword' };
+      fromMock
+        .mockReturnValueOnce(makeChain({ data: {}, error: null }))
+        .mockReturnValueOnce(makeChain({ data: [tournament], error: null }))
+        .mockReturnValueOnce(makeChain({ data: [], error: null })); // pool phases
+      queueCandidateReads();
+      fromMock
+        .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations
+        .mockReturnValueOnce(makeChain({ data: [], error: null })) // assignments
+        .mockReturnValueOnce(
+          makeChain({
+            data: [{ id: 'bracket-phase-1', tournament_id: 'tournament-1', type: 'single_elim' }],
+            error: null,
+          }),
+        );
+      for (const page of [...pages, []]) {
+        fromMock.mockReturnValueOnce(makeChain({ data: page, error: null }));
+      }
+      for (const piece of slotPieces) {
+        fromMock.mockReturnValueOnce(makeChain({ data: piece, error: null }));
+      }
+      fromMock
+        .mockReturnValueOnce(makeChain({ data: [], error: null })) // swiss phases
+        .mockReturnValueOnce(makeChain({ data: [], error: null })); // workshops
+    }
+
+    it('hands auto-assign the bracket in the order it runs, not in the id order of its pages', async () => {
+      // Two pages by id: the bout of the higher id is the earlier one (10:00 against 14:00).
+      queuePagedBracketReads(
+        [
+          [bracketRow('bout-a', '2026-05-21T14:00:00.000Z', 'slot-a')],
+          [bracketRow('bout-b', '2026-05-21T10:00:00.000Z', 'slot-b')],
+        ],
+        [
+          [
+            { id: 'slot-a', phase_id: 'bracket-phase-1', round: 1, position: 1 },
+            { id: 'slot-b', phase_id: 'bracket-phase-1', round: 1, position: 2 },
+          ],
+        ],
+      );
+
+      const board = await service.getBoard('event-1');
+
+      expect(board.pools.map((p) => p.id)).toEqual(['match-bout-b', 'match-bout-a']);
+      expect(filtersFor(fromMock as never, 'matches', 'gt')).toEqual([
+        ['id', 'bout-a'],
+        ['id', 'bout-b'],
+      ]);
+      expect(selectsFor(fromMock as never, 'bracket_slots')).toEqual([
+        'id, phase_id, round, position',
+      ]);
+      expect(filtersFor(fromMock as never, 'bracket_slots', 'in')).toEqual([
+        ['id', ['slot-a', 'slot-b']],
+      ]);
+    });
+
+    it('reads the slots of a bracket of 201 bouts in two pieces: one request line holds 200', async () => {
+      const ids = Array.from({ length: 201 }, (_, i) => String(i).padStart(3, '0'));
+      queuePagedBracketReads(
+        [ids.map((i) => bracketRow(`bout-${i}`, '2026-05-21T10:00:00.000Z', `slot-${i}`))],
+        [ids.slice(0, 200), ids.slice(200)].map((piece) =>
+          piece.map((i) => ({
+            id: `slot-${i}`,
+            phase_id: 'bracket-phase-1',
+            round: 1,
+            position: Number(i) + 1,
+          })),
+        ),
+      );
+
+      const board = await service.getBoard('event-1');
+
+      expect(board.pools).toHaveLength(201);
+      const pieces = filtersFor(fromMock as never, 'bracket_slots', 'in') as Array<
+        [string, string[]]
+      >;
+      expect(pieces.map(([column, piece]) => [column, piece.length])).toEqual([
+        ['id', 200],
+        ['id', 1],
+      ]);
+      expect(pieces.flatMap(([, piece]) => piece)).toEqual(ids.map((i) => `slot-${i}`));
+      expect(selectsFor(fromMock as never, 'bracket_slots')).toEqual([
+        'id, phase_id, round, position',
+        'id, phase_id, round, position',
       ]);
     });
 
@@ -767,6 +890,8 @@ describe('AssignmentBoardService', () => {
             error: null,
           }),
         )
+        // The read is paged by id (ruling 1138): the page after the last one is empty.
+        .mockReturnValueOnce(makeChain({ data: [], error: null }))
         // registrations → persons, for the round's member list
         .mockReturnValueOnce(
           makeChain({
@@ -799,6 +924,7 @@ describe('AssignmentBoardService', () => {
         lice_id: liceId,
         red_registration_id: red,
         blue_registration_id: blue,
+        status: 'scheduled',
       };
     }
 
@@ -875,9 +1001,15 @@ describe('AssignmentBoardService', () => {
         { id: 'sw-2', phaseId: 'swiss-phase-1', plannedDurationOverrideMinutes: null },
         { id: 'sw-3', phaseId: 'swiss-phase-1', plannedDurationOverrideMinutes: null },
       ]);
-      expect(selectsFor(fromMock as never, 'matches')).toEqual([
-        'id, phase_id, planned_duration_override_minutes, swiss_round_id, scheduled_at, lice_id, red_registration_id, blue_registration_id',
+      // Its status (a voided bout leaves the phase's span, call 19), page after page by id.
+      const SWISS =
+        'id, phase_id, planned_duration_override_minutes, swiss_round_id, scheduled_at, lice_id, red_registration_id, blue_registration_id, status';
+      expect(selectsFor(fromMock as never, 'matches')).toEqual([SWISS, SWISS]);
+      expect(filtersFor(fromMock as never, 'matches', 'in')).toEqual([
+        ['swiss_round_id', ['round-3']],
+        ['swiss_round_id', ['round-3']],
       ]);
+      expect(filtersFor(fromMock as never, 'matches', 'gt')).toEqual([['id', 'sw-3']]);
     });
 
     it('blocks a fighter from reffing their own round on EITHER piste', async () => {

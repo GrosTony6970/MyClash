@@ -183,7 +183,8 @@ const REFEREE_TABLES: Record<string, TableSeed> = {
 };
 
 const seedWith = (paris: typeof PARIS_UNLINKED): Record<string, TableSeed> => ({
-  events: { rows: [{ id: 'event-1', timezone: 'Europe/Paris' }] },
+  events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'Europe/Paris' }] },
+  event_programme_blocks: { rows: [] },
   tournaments: {
     rows: [
       { id: 't-team', event_id: 'event-1', name: 'Team Longsword', weapon: null, sort_order: 0 },
@@ -243,7 +244,7 @@ describe('the referee board — a team Pool', () => {
     // A team's seat names no Person: the rule-8 map holds Anna only.
     expect([...rows.fighterRegistrationIdsByPerson]).toEqual([['g-anna', ['reg-anna']]]);
     expect(selectsFor(supabase.from, 'pools')).toEqual([
-      'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id)',
+      'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
     ]);
   });
 
@@ -298,9 +299,9 @@ describe('the referee board — the members of a team (rule 8 by member, ruling 
       ['id', ['team-lyon', 'team-paris']],
       ['id', ['team-lyon', 'team-paris']],
     ]);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([
-      'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id',
-    ]);
+    const BRACKET =
+      'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id, end_reason';
+    expect(selectsFor(supabase.from, 'matches')).toEqual([BRACKET, BRACKET]);
   });
 
   it('marks the bracket bout of a team rule 8 cannot fully see', async () => {

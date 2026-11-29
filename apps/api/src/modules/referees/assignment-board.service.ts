@@ -54,9 +54,14 @@ import {
   slatePools,
   switchesOf,
   unitIndex,
-  unitLabel,
   unitTarget,
 } from './event-commitments';
+import { unitLabel } from './block-commitments';
+import { resolvePoolBlocks } from '../schedule/pool-block-ends';
+import { READ_PAGE, inListChunks } from '../../common/postgrest-in-list';
+import { inBracketOrder } from './bracket-board-order';
+import { type PageAnswer, PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
 import { refereeBoardLocked } from './referee-lock';
@@ -184,12 +189,18 @@ export interface AssignmentBoardPool {
     redTeamId?: string | null;
     blueTeamId?: string | null;
     /**
-     * A bracket bout's status and recorded winner, so the checker knows who is out of the
-     * bracket (`event-commitments.ts`, operator 2026-11-23). Absent on Pool and Swiss bouts.
+     * The bout's status: a voided bout leaves its block's span (`block-commitments.ts`, call 19).
+     * Every loader reads it.
      */
     status?: string;
+    /**
+     * A bracket bout's recorded winner and end reason, so the checker knows who is out of the
+     * bracket (operator 2026-11-23): no winner is a draw, unless the bout ended as a double loss.
+     * Absent on Pool and Swiss bouts.
+     */
     winnerRegistrationId?: string | null;
     winnerTeamId?: string | null;
+    endReason?: string | null;
   }>;
   /**
    * One entry per slot in the tournament's resolved `pool` config.
@@ -351,6 +362,7 @@ function toSwissBoardPool(
       liceId: m.liceId,
       redRegistrationId: m.redRegistrationId,
       blueRegistrationId: m.blueRegistrationId,
+      status: m.status,
     })),
     roleSlots: [],
   };
@@ -479,6 +491,7 @@ interface MatchRow {
   blue_registration_id: string | null;
   red_team_id: string | null;
   blue_team_id: string | null;
+  status: string;
 }
 
 interface PoolRow {
@@ -1278,7 +1291,8 @@ export class AssignmentBoardService {
   /**
    * Everything a board read needs: the rows (`loadBoardRows`), and on top of them every
    * commitment in the Event as the one checker reads them (`event-commitments.ts`, ADR-016)
-   * with each referee's declared availability.
+   * with each referee's declared availability, and the Pool-phase programme bars a Pool's
+   * span ends with (`resolvePoolBlocks`, call 19; a failed read is a 400).
    */
   private async loadContext(eventId: string) {
     const rows = await this.loadBoardRows(eventId);
@@ -1291,6 +1305,12 @@ export class AssignmentBoardService {
     // No unit, nothing to judge: the Workshop read is skipped.
     const sessions =
       rows.pools.length === 0 ? [] : await loadWorkshopSessions(this.supabase.service, eventId);
+    const poolTournamentIds = rows.pools.flatMap((unit) =>
+      (unit.kind ?? 'pool') === 'pool' && unit.tournamentId ? [unit.tournamentId] : [],
+    );
+    const poolBars = await resolvePoolBlocks(this.supabase.service, this.logger, eventId, [
+      ...new Set(poolTournamentIds),
+    ]);
     const clock = boardClock(rows.pools, (iso) => zonedDay(iso, rows.eventTimezone));
     const commitments = buildCommitments({
       units: rows.pools,
@@ -1299,6 +1319,7 @@ export class AssignmentBoardService {
       personIdsByTeam: rows.personIdsByTeam,
       assignments: rows.assignments,
       sessions,
+      poolBars,
     });
     // The picker asks about every candidate for every slot: hand it one person's list.
     const commitmentsByPerson = byPerson(commitments);
@@ -1307,6 +1328,7 @@ export class AssignmentBoardService {
       ...rows,
       personIdByRegistration,
       sessions,
+      poolBars,
       clock,
       commitments,
       commitmentsByPerson,
@@ -1345,18 +1367,11 @@ export class AssignmentBoardService {
     if (phases.length === 0) return [];
     const phaseById = new Map(phases.map((p) => [p.id, p]));
 
-    const { data: matches, error: mErr } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id',
-      )
-      .in(
-        'phase_id',
-        phases.map((p) => p.id),
-      );
-    if (mErr) throw new BadRequestException(mErr.message);
-
-    const matchRows = (matches ?? []) as Array<{
+    const matchRows = (await this.readMatchesPaged(
+      'phase_id',
+      phases.map((p) => p.id),
+      'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id, end_reason',
+    )) as Array<{
       id: string;
       phase_id: string;
       planned_duration_override_minutes: number | null;
@@ -1371,6 +1386,7 @@ export class AssignmentBoardService {
       red_team_id: string | null;
       blue_team_id: string | null;
       winner_team_id: string | null;
+      end_reason: string | null;
     }>;
     if (matchRows.length === 0) return [];
 
@@ -1380,11 +1396,13 @@ export class AssignmentBoardService {
       new Set(matchRows.map((m) => m.bracket_slot_id).filter((id): id is string => !!id)),
     );
     const slotInfo = new Map<string, { round: number; position: number; phaseId: string }>();
-    if (slotIds.length > 0) {
+    // In pieces of 200 ids: a bracket of more bouts outgrows one request line. A piece of 200
+    // ids holds at most 200 rows, so it is not paged.
+    for (const piece of inListChunks(slotIds)) {
       const { data: slots, error: slErr } = await this.supabase.service
         .from('bracket_slots')
         .select('id, phase_id, round, position')
-        .in('id', slotIds);
+        .in('id', piece);
       if (slErr) throw new BadRequestException(slErr.message);
       for (const r of (slots ?? []) as Array<{
         id: string;
@@ -1405,7 +1423,8 @@ export class AssignmentBoardService {
       if (info.round > current) maxRoundByPhase.set(info.phaseId, info.round);
     }
 
-    return matchRows.map((m) => {
+    // Put back in the order the bracket runs: the rows came in id order (`inBracketOrder`).
+    const units = matchRows.map((m) => {
       const phase = phaseById.get(m.phase_id);
       const tournament = phase ? tournamentById.get(phase.tournament_id) : undefined;
       const info = m.bracket_slot_id ? (slotInfo.get(m.bracket_slot_id) ?? null) : null;
@@ -1455,11 +1474,13 @@ export class AssignmentBoardService {
             redTeamId: m.red_team_id,
             blueTeamId: m.blue_team_id,
             winnerTeamId: m.winner_team_id,
+            endReason: m.end_reason,
           },
         ],
         roleSlots: [],
       };
     });
+    return inBracketOrder(units);
   }
 
   /**
@@ -1550,15 +1571,13 @@ export class AssignmentBoardService {
 
   /** Every match of the given Swiss rounds, in the units grouper's shape. */
   private async loadSwissMatchRows(roundIds: string[]): Promise<SwissUnitMatch[]> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, phase_id, planned_duration_override_minutes, swiss_round_id, scheduled_at, lice_id, red_registration_id, blue_registration_id',
-      )
-      .in('swiss_round_id', roundIds);
-    if (error) throw new BadRequestException(error.message);
+    const data = await this.readMatchesPaged(
+      'swiss_round_id',
+      roundIds,
+      'id, phase_id, planned_duration_override_minutes, swiss_round_id, scheduled_at, lice_id, red_registration_id, blue_registration_id, status',
+    );
     return (
-      (data ?? []) as Array<{
+      data as Array<{
         id: string;
         phase_id: string;
         planned_duration_override_minutes: number | null;
@@ -1567,6 +1586,7 @@ export class AssignmentBoardService {
         lice_id: string | null;
         red_registration_id: string | null;
         blue_registration_id: string | null;
+        status: string;
       }>
     )
       .filter((m): m is typeof m & { swiss_round_id: string } => m.swiss_round_id !== null)
@@ -1579,7 +1599,35 @@ export class AssignmentBoardService {
         scheduledAt: m.scheduled_at,
         redRegistrationId: m.red_registration_id,
         blueRegistrationId: m.blue_registration_id,
+        status: m.status,
       }));
+  }
+
+  /**
+   * Every bout of these phases or Swiss rounds, page after page by id (ruling 1138: PostgREST
+   * cuts a read at 1,000 rows and says nothing, and a cut bracket would look free). A refused
+   * page is a 400 with the database's text, like the board's other failed reads.
+   */
+  private async readMatchesPaged(
+    column: 'phase_id' | 'swiss_round_id',
+    ids: readonly string[],
+    columns: string,
+  ): Promise<Array<Record<string, unknown>>> {
+    try {
+      return await readEveryRowInChunks<string, Record<string, unknown>>(ids, (piece, after) => {
+        const query = this.supabase.service
+          .from('matches')
+          .select(columns)
+          .in(column, piece)
+          .order('id', { ascending: true });
+        const page = (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+        // `columns` is no literal, so the client cannot type the rows: each caller names them.
+        return page as unknown as PromiseLike<PageAnswer<Record<string, unknown>>>;
+      });
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      throw err;
+    }
   }
 
   /**
@@ -1669,7 +1717,7 @@ export class AssignmentBoardService {
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id)',
+        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
       )
       .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
@@ -1699,6 +1747,7 @@ export class AssignmentBoardService {
           blueRegistrationId: match.blue_registration_id,
           redTeamId: match.red_team_id,
           blueTeamId: match.blue_team_id,
+          status: match.status,
         })),
         roleSlots: [],
       };
@@ -1940,6 +1989,7 @@ export class AssignmentBoardService {
       personIdsByTeam: context.personIdsByTeam,
       assignments: context.assignments.filter((row) => !row.auto_assigned),
       sessions: context.sessions,
+      poolBars: context.poolBars,
     });
   }
 

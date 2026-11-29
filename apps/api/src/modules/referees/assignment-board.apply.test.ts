@@ -116,7 +116,13 @@ describe('auto-assign asks the checker (W1.3)', () => {
       .mockResolvedValue({ ...ROWS, ...over });
 
   beforeEach(() => {
-    supabase = mockSupabase({ workshops: { rows: [] }, referee_assignments: { rows: [] } });
+    supabase = mockSupabase({
+      workshops: { rows: [] },
+      referee_assignments: { rows: [] },
+      // The Pool bars (call 19): none here.
+      events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
+      event_programme_blocks: { rows: [] },
+    });
     service = new AssignmentBoardService(supabase as never, {} as never, {} as never);
   });
 

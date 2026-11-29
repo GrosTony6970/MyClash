@@ -15,7 +15,7 @@ import type {
   AssignmentBoardPool,
   RefereeConflictEntry,
 } from '../referees/assignment-board.service';
-import { spanIdOf } from '../referees/event-commitments';
+import { spanIdOf } from '../referees/block-commitments';
 
 export function conflictsTouchingTournament(
   conflicts: readonly RefereeConflictEntry[],

@@ -1,7 +1,6 @@
 import { BadRequestException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { zonedToUtcIso } from '@myclash/time';
-import { barDay, readEventClock } from '../../common/event-clock';
+import { barDay, barInstant, readEventClock } from '../../common/event-clock';
 
 /**
  * A fighter's Pool ends no earlier than its programme block (operator, 2026-11-27).
@@ -24,8 +23,6 @@ export interface BlockWindow {
   endMs: number;
 }
 
-const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-
 interface BarRow {
   competition_id: string;
   day_index: number;
@@ -34,9 +31,21 @@ interface BarRow {
 }
 
 /**
+ * A bar's `HH:MM:SS` edge on `day` as an instant, through `barInstant`, the one owner of "a bar
+ * → instants": a bar that runs to 24:00 ends at the next midnight. Null when it cannot be placed.
+ */
+function barEdge(day: string, time: string, zone: string): string | null {
+  const [hours, minutes] = time.split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null;
+  return barInstant(day, hours! * 60 + minutes!, zone);
+}
+
+/**
  * The Pool-phase bars of these Tournaments, keyed by Tournament id. No Tournament reads
- * nothing. A failed read, or a bar that cannot be placed on the Event's clock, is logged
- * with the Event and answers no bar at all: the spans keep their bout-based end.
+ * nothing. A failed read, or a bar that cannot be placed on the Event's clock, is a 400
+ * naming the Event (ruling 1138): read as "no bar", every Pool would end at its last bout
+ * and its Fighters would look free while the bar still runs. An Event that is gone is a 404
+ * (`readEventClock`).
  */
 export async function resolvePoolBlocks(
   db: SupabaseClient,
@@ -46,36 +55,30 @@ export async function resolvePoolBlocks(
 ): Promise<Map<string, BlockWindow[]>> {
   const byTournament = new Map<string, BlockWindow[]>();
   if (tournamentIds.length === 0) return byTournament;
-  try {
-    const [{ firstDay, zone }, { data, error }] = await Promise.all([
-      readEventClock(db, eventId, logger),
-      db
-        .from('event_programme_blocks')
-        .select('competition_id, day_index, start_time, end_time')
-        .eq('event_id', eventId)
-        .eq('block_type', 'competition')
-        .eq('competition_phase', 'pool')
-        .in('competition_id', [...tournamentIds]),
-    ]);
-    if (error) throw new BadRequestException(error.message);
-    for (const row of (data ?? []) as BarRow[]) {
-      const day = barDay(firstDay, row.day_index);
-      const start = day && zonedToUtcIso(day, row.start_time.slice(0, 5), zone);
-      const end = day && zonedToUtcIso(day, row.end_time.slice(0, 5), zone);
-      if (!start || !end) {
-        throw new BadRequestException(`A Pool bar on day ${row.day_index} cannot be placed`);
-      }
-      const window = { startMs: Date.parse(start), endMs: Date.parse(end) };
-      byTournament.set(row.competition_id, [
-        ...(byTournament.get(row.competition_id) ?? []),
-        window,
-      ]);
-    }
-    return byTournament;
-  } catch (err) {
-    logger.warn(
-      `Pool bars unreadable for event ${eventId}; Pools end with their last bout: ${messageOf(err)}`,
-    );
-    return new Map();
+  const [{ firstDay, zone }, { data, error }] = await Promise.all([
+    readEventClock(db, eventId, logger),
+    db
+      .from('event_programme_blocks')
+      .select('competition_id, day_index, start_time, end_time')
+      .eq('event_id', eventId)
+      .eq('block_type', 'competition')
+      .eq('competition_phase', 'pool')
+      .in('competition_id', [...tournamentIds]),
+  ]);
+  if (error) {
+    throw new BadRequestException(`The Pool bars of event ${eventId}: ${error.message}`);
   }
+  for (const row of (data ?? []) as BarRow[]) {
+    const day = barDay(firstDay, row.day_index);
+    const start = day && barEdge(day, row.start_time, zone);
+    const end = day && barEdge(day, row.end_time, zone);
+    if (!start || !end) {
+      throw new BadRequestException(
+        `A Pool bar of event ${eventId} on day ${row.day_index} cannot be placed`,
+      );
+    }
+    const window = { startMs: Date.parse(start), endMs: Date.parse(end) };
+    byTournament.set(row.competition_id, [...(byTournament.get(row.competition_id) ?? []), window]);
+  }
+  return byTournament;
 }

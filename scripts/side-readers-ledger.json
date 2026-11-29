@@ -350,17 +350,17 @@
     "apps/api/src/modules/referees/assignment-board.service.ts": {
       "verdict": "side-key",
       "hits": 48,
-      "why": "the referee board reads both kinds of each side: a Pool's seats (a Registration or a team), the team columns of its bouts and of the bracket bouts beside the Registration ones, and both winner columns of a bracket bout; it hands them to `event-commitments.ts`, which keys each side with `sideKey`, and reads each team's named members once (`teamRostersOf`, ruling 1106). The Swiss reads stay by Registration: Swiss takes no team (ruling 1108)"
+      "why": "the referee board reads both kinds of each side: a Pool's seats (a Registration or a team), the team columns of its bouts and of the bracket bouts beside the Registration ones, and both winner columns of a bracket bout; it hands them to `block-commitments.ts` and `event-commitments.ts`, which key each side with `sideKey`, and reads each team's named members once (`teamRostersOf`, ruling 1106). The Swiss reads stay by Registration: Swiss takes no team (ruling 1108)"
+    },
+    "apps/api/src/modules/referees/block-commitments.ts": {
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "referee rule 8's blocks take each bout's sides from `team-fighters.ts` (`sidesOf`, keyed with `sideKey`), and a completed bracket bout's result from both sides and both winner columns keyed with `sideKey` (`outcomeOf`, through `deriveMatchOutcome`), so a team's members are out with their team; the three hits are its red, blue and winner Registration columns beside their team columns"
     },
     "apps/api/src/modules/referees/board-unit-ends.ts": {
       "verdict": "side-key",
       "hits": 7,
-      "why": "carries each bout's two kinds of side and a bracket bout's two winner columns from the loaders to the units, and reads none of them; `event-commitments.ts` keys them with `sideKey`"
-    },
-    "apps/api/src/modules/referees/event-commitments.ts": {
-      "verdict": "side-key",
-      "hits": 1,
-      "why": "referee rule 8 takes each bout's sides from `team-fighters.ts` (`sidesOf`, keyed with `sideKey`) and keys a bracket bout's winner with `sideKey` from both winner columns (`outOfBracketMs`), so a team's members are out with their team"
+      "why": "carries each bout's two kinds of side and a bracket bout's two winner columns from the loaders to the units, and reads none of them; `block-commitments.ts` keys them with `sideKey`"
     },
     "apps/api/src/modules/referees/team-fighters.ts": {
       "verdict": "side-key",

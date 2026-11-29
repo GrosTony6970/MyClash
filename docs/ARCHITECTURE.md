@@ -2675,7 +2675,11 @@ in the pool.
 referee checker judges it (`referees/event-commitments.ts`: its window is the hull of its Matches'
 planned windows, ADR-017, plus its day and its day slot), each referee's active
 `referee_qualifications`, every commitment of the Event (fights, the blocks one fights in — a Pool, a
-Swiss phase, a bracket from its first bout until one is out (operator, 2026-11-23) — teaching and
+Swiss phase, a bracket from its first bout until one is out (operator, 2026-11-23), each spanned as
+the person page spans it (`referees/block-commitments.ts` over `@myclash/schedule-core`'s
+`blockSpans` and `eliminationEnd`, ruling 1139): a voided bout left out, a Pool no earlier than the
+end of a Pool-phase programme bar it overlaps, a completed bracket bout with no winner a draw —
+teaching and
 attending Workshop sessions, the manual duties the run keeps — never the auto rows it replaces), each
 referee's declared availability, and `pool_assignment_settings`.
 
@@ -2710,7 +2714,8 @@ ruling 1106). Every named member of a team, a Slot holder or a Reserve, fights t
 in a Pool and in the bracket. The board reads the members of every team on it once
 (`teamRostersOf`) into a map of team → Global Persons (`referees/team-fighters.ts`), and the
 checker's commitments give each member each bout of their team, the team's Pool, and its bracket
-until the team is out (`event-commitments.ts`, sides keyed with `sideKey`). A member with no Global
+until the team is out (`event-commitments.ts` and `block-commitments.ts`, sides keyed with
+`sideKey`). A member with no Global
 Person is left out of the map, so the checker cannot see them, nor a Slot with no name. The board
 marks a unit that holds such a team with `uncheckedFighters: true`: a Pool with it on a seat, a
 bracket bout with it on a side (`uncheckedTeam`, one owner). The screens that assign referees then

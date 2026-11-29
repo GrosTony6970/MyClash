@@ -6,10 +6,9 @@
  * is the one place the API builds them, from what the board already loaded:
  *   - a fight is one bout's window, for each person on its two sides: a Fighter, or each named
  *     member of a team, Slot holder or Reserve (ruling 1106; `personIdsByTeam`);
- *   - a fight-pool is the span of a block a person fights in (operator, 2026-11-23): a Pool
- *     (its seats and its bouts' sides) or a Swiss phase across its rounds and pistes —
- *     the hull of its bouts, whoever fights them; or a bracket, from its first bout until the
- *     person is out (`eliminationEnd`), to its last while they are still in;
+ *   - a fight-pool is the span of a block a person fights in (operator, 2026-11-23): a Pool,
+ *     a Swiss phase across its rounds and pistes, or a bracket until the person is out — the
+ *     person page's span from `@myclash/schedule-core`, built in `block-commitments.ts`;
  *   - a referee duty is a Pool's hull for a Pool-scoped row, one bout's window for a
  *     Match-scoped row, with the bouts it covers, its day and its unit's day slot;
  *   - teaching and attending are the Workshop session's own times.
@@ -32,13 +31,18 @@ import type {
   RefereeTarget,
 } from '@myclash/rulesets/scheduling/referee-checker';
 import type { RefereeCommitmentPool } from '@myclash/types';
-import { sideKey } from '@myclash/types/side-key';
-import { eliminationEnd, sessionWindowMs } from '@myclash/schedule-core';
+import { sessionWindowMs } from '@myclash/schedule-core';
+import {
+  groupCommitments,
+  groupIdOf,
+  spanIdOf,
+  unitLabel,
+  type CommitmentInputs,
+} from './block-commitments';
 import { boutWindowMs, unitWindowMs } from './board-unit-ends';
 import { fightersOf, sidesOf, type SideFighters } from './team-fighters';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import type { PoolAssignmentSettings } from './settings.service';
-import type { WorkshopSessionCommitments } from './workshop-sessions';
 
 /** One persisted `referee_assignments` row, as the board reads it. */
 export interface BoardAssignmentRow {
@@ -82,13 +86,6 @@ export function boardClock(
   return { dayOf, slotOf: (unit) => slotById.get(unit.id) ?? null };
 }
 
-export interface CommitmentInputs extends SideFighters {
-  units: readonly AssignmentBoardPool[];
-  clock: BoardClock;
-  assignments: readonly BoardAssignmentRow[];
-  sessions: readonly WorkshopSessionCommitments[];
-}
-
 /** The Discouraged rules' switches, from the Event's referee settings. */
 export function switchesOf(
   settings: Pick<
@@ -112,37 +109,9 @@ export function switchesOf(
   };
 }
 
-/** The data name a screen shows and a confirm stores: the Tournament and the unit's name. */
-export function unitLabel(unit: Pick<AssignmentBoardPool, 'tournamentName' | 'name'>): string {
-  return unit.tournamentName ? `${unit.tournamentName} · ${unit.name}` : unit.name;
-}
-
-/**
- * The group whose fighters make a unit "their own": the Pool, or the Swiss phase (operator,
- * 2026-11-23; it was the Swiss round). A bracket bout belongs to no group: a fighter out of the
- * bracket referees its later rounds as anybody does. One Swiss phase per Tournament.
- */
-export function groupIdOf(unit: AssignmentBoardPool): string | null {
-  if ((unit.kind ?? 'pool') === 'pool') return unit.id;
-  if (unit.kind === 'swiss') return `swiss:${unit.tournamentId}`;
-  return null;
-}
-
-/**
- * The block a unit's fighters are busy for: its group, or its Tournament's bracket. A bracket is a
- * span, never a group: `own_pool_span` fires while the person is still in it, `own_pool` never.
- */
-export function spanIdOf(unit: AssignmentBoardPool): string | null {
-  const group = groupIdOf(unit);
-  if (group !== null) return group;
-  return unit.kind === 'bracket' || unit.kind === 'finals' ? `elim:${unit.tournamentId}` : null;
-}
-
 function poolIdOf(unit: AssignmentBoardPool): string | null {
   return (unit.kind ?? 'pool') === 'pool' ? unit.id : null;
 }
-
-type BoardBout = AssignmentBoardPool['matches'][number];
 
 /** One fight per person per bout: a Fighter, or each named member of a team side. */
 function fightCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
@@ -160,67 +129,6 @@ function fightCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
           label: unitLabel(unit),
         });
       }
-    }
-  }
-  return out;
-}
-
-/**
- * When a bracket ends for one fighter: the end of the bout that put them out, or null while
- * they are still in. A bout the board read no result for is still to fight; a completed bout
- * their side did not win put them out, one with no winner (both out) too. A team's member is
- * out with their team.
- */
-function outOfBracketMs(
-  bouts: readonly BoardBout[],
-  personId: string,
-  fighters: SideFighters,
-): number | null {
-  const own = bouts.flatMap((bout) => {
-    const side = sidesOf(bout, fighters).find((s) => s.people.includes(personId));
-    if (!side) return [];
-    const status = bout.status ?? 'scheduled';
-    const won = sideKey(bout.winnerRegistrationId, bout.winnerTeamId) === side.key;
-    return [
-      {
-        status,
-        outcome: status === 'completed' ? (won ? ('win' as const) : ('loss' as const)) : null,
-        scheduledAt: bout.scheduledAt,
-        durationMinutes: bout.durationMinutes,
-        fallbackEndsAt: null,
-      },
-    ];
-  });
-  const out = eliminationEnd(own);
-  return out === null ? null : Date.parse(out);
-}
-
-/**
- * One fight-pool per person per block, over the hull of every unit of the block: a Pool, a
- * Swiss phase, a bracket. A bracket ends for a person at the bout that put them out.
- */
-function groupCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
-  const groups = new Map<string, { units: AssignmentBoardPool[]; people: Set<string> }>();
-  for (const unit of inputs.units) {
-    const groupId = spanIdOf(unit);
-    if (groupId === null) continue;
-    const group = groups.get(groupId) ?? { units: [], people: new Set<string>() };
-    group.units.push(unit);
-    for (const person of fightersOf(unit, inputs)) group.people.add(person);
-    groups.set(groupId, group);
-  }
-  const out: RefereeCommitment[] = [];
-  for (const [groupId, group] of groups) {
-    const bouts = group.units.flatMap((u) => u.matches);
-    const hull = unitWindowMs({ matches: bouts });
-    const first = group.units[0]!;
-    // A Pool is named by its own name; a Swiss phase and a bracket by their Tournament.
-    const label = (first.kind ?? 'pool') === 'pool' ? unitLabel(first) : first.tournamentName;
-    const bracket = groupId.startsWith('elim:');
-    for (const personId of group.people) {
-      const outMs = bracket && hull ? outOfBracketMs(bouts, personId, inputs) : null;
-      const window = hull && outMs !== null ? { startMs: hull.startMs, endMs: outMs } : hull;
-      out.push({ kind: 'fight-pool', personId, groupId, window, label });
     }
   }
   return out;

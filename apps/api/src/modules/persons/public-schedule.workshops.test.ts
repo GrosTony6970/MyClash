@@ -13,10 +13,7 @@ vi.mock('../schedule/duty-windows', () => ({
   resolvePoolBouts: vi.fn(),
   resolvePhaseBouts: vi.fn(),
 }));
-vi.mock('../schedule/pool-block-ends', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  resolvePoolBlocks: vi.fn(),
-}));
+vi.mock('../schedule/pool-block-ends', () => ({ resolvePoolBlocks: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(resolveDutyWindows).mockResolvedValue(new Map());

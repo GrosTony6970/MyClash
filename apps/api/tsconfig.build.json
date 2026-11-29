@@ -127,6 +127,9 @@
     "src/modules/schedule/schedule-run.fixtures.ts",
     // The person schedule's seeded rows, split out for the same reason.
     "src/modules/persons/public-schedule.fixtures.ts",
+    // Rule 8's board units and inputs (ruling 1139), split out when its test reached the
+    // 400-line cap. Imported by tests and nothing else.
+    "src/modules/referees/block-commitments.fixtures.ts",
     // Staff sign-in's rows and builders, split out when its test reached the
     // 400-line cap (ruling 48 added the exact-username cases). It imports vitest.
     "src/modules/staff/staff.service.login.fixtures.ts",

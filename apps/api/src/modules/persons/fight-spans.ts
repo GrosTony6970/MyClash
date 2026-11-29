@@ -21,7 +21,7 @@ import type { PhaseSpan, PoolSpan, ScheduleMatch } from './public-schedule.servi
  * schedule board's too; this reads what it needs — every bout of those blocks, whoever fights
  * them (`duty-windows.ts`), and the Pool-phase programme bars (`pool-block-ends.ts`).
  *
- * A failed bout read throws (ruling 1138): her schedule fails loud rather than look free.
+ * A failed bout or bar read throws (ruling 1138): her schedule fails loud rather than look free.
  * Plain function taking `db`, no authorization: the schedule service decides who may read.
  */
 export async function fightSpans(
