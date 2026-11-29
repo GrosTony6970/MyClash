@@ -21,6 +21,14 @@ export const queryAnswers = {
     topByDoublesRate: 'Top fighters by doubles rate',
     topByAfterblowRate: 'Top fighters by afterblow rate',
     topByMatchesPlayed: 'Top fighters by matches played',
+    // A team Tournament's (ruling 1110): the team is the entrant.
+    matchingTeams: 'Matching teams',
+    topTeamsByWins: 'Top teams by wins',
+    topTeamsByWinRate: 'Top teams by win rate',
+    topTeamsByDoublesRate: 'Top teams by doubles rate',
+    topTeamsByAfterblowRate: 'Top teams by afterblow rate',
+    topTeamsByMatchesPlayed: 'Top teams by matches played',
+    membersMatching: 'Team members matching "{text}"',
     judgeStatsFor: 'Judge stats for {name}',
     clubComparison: 'Club comparison',
     bracketStatus: 'Bracket status',
@@ -32,6 +40,7 @@ export const queryAnswers = {
     // One title per noun: French agrees the verb with it.
     severalFighters: 'Several fighters match "{text}"',
     severalReferees: 'Several referees match "{text}"',
+    severalTeams: 'Several teams match "{text}"',
   },
   // The note of an answer with no row.
   empty: {
@@ -47,6 +56,8 @@ export const queryAnswers = {
     activePools: 'No active pool matches found',
     schedule: 'No planned schedule is configured for this tournament',
     lagging: 'No pools are currently above the lag threshold',
+    teams: 'No matching teams',
+    teamRanking: 'No teams match the ranking criteria',
   },
   note: {
     minMatches: 'Min {n} matches required for ranking eligibility',
@@ -54,6 +65,12 @@ export const queryAnswers = {
       'Estimate based on fewer than 3 completed matches - accuracy improves after ~5 matches',
     averageOver: 'Average match duration computed over the last 30 completed matches',
     askPrecise: 'Ask again with a more precise name',
+    // A team Match gives no personal stats: a member leads to her team (ruling 1110).
+    noPersonalStats:
+      '{name} fights for {team}: a team match gives no personal stats. Ask about the team.',
+    memberMatches: "{name} fights for {team}: these are the team's matches.",
+    teamNoClub: 'In a team tournament a team has no club or country: ask about the teams.',
+    teamNoStatus: 'In a team tournament a team has no status: ask without one.',
   },
   // A table's column, a card's line, an item's or a metric's label.
   column: {
@@ -63,6 +80,11 @@ export const queryAnswers = {
     lice: 'Lice',
     fighter: 'Fighter',
     fighters: 'Fighters',
+    team: 'Team',
+    teams: 'Teams',
+    member: 'Member',
+    // A member's place on her team: her Seat or Reserve, and Captain.
+    place: 'Place',
     club: 'Club',
     status: 'Status',
     scheduled: 'Scheduled',
@@ -110,6 +132,10 @@ export const queryAnswers = {
     unknownClub: 'Unknown',
     pool: 'Pool',
     referee: 'referee',
+    // The screen says Seat, never Slot. `{place}` is the Seat or the Reserve of the Captain.
+    seat: 'Seat {n}',
+    reserve: 'Reserve',
+    captain: '{place} · Captain',
   },
   // Why a tool call is refused before it runs. `{known}` lists the values the Tournament has.
   check: {

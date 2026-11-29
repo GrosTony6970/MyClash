@@ -186,6 +186,28 @@ describe('TournamentQueryService', () => {
     expect(supabase.queries.some((query) => query.table === 'tournament_query_history')).toBe(true);
   });
 
+  // Ruling 1110: the model is told who enters, so it names a team as `fighter`.
+  it.each(['individual', 'team'])('tells the model the Tournament is %s', async (kind) => {
+    const db = makeSupabase({ entrantKind: kind });
+    const service = new TournamentQueryService(
+      db as never,
+      organizations as never,
+      aiUsage as never,
+      tools,
+    );
+
+    await service.query(tournamentId, userId, { question: 'Top teams', locale: 'en' });
+
+    const pick = aiUsage.generateWithCap.mock.calls[0]![3] as { user: string };
+    expect(JSON.parse(pick.user).tournament).toEqual({
+      id: tournamentId,
+      name: 'Longsword Open',
+      weapon: 'Longsword',
+      entrant_kind: kind,
+    });
+    expect(vi.mocked(tools.execute).mock.calls[0]![0]).toMatchObject({ entrantKind: kind });
+  });
+
   it('returns a clarification when the LLM tool call is invalid', async () => {
     aiUsage.generateWithCap.mockResolvedValueOnce({
       text: '',

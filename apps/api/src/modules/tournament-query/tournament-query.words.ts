@@ -22,6 +22,7 @@ import {
   statusLabelKey,
   type StatusLabelDomain,
 } from '@myclash/types/word-keys';
+import type { EntrantKind } from '../events/tournament-kind';
 import type { RankMetric, ToolResult } from './tournament-query.types';
 
 type KeysOf<Namespace extends string> = Extract<KnownTranslationKey, `${Namespace}.${string}`>;
@@ -31,6 +32,7 @@ export type QueryKey =
   | KeysOf<'queryAnswers'>
   | 'common.unknownName.fighter'
   | 'common.unknownName.referee'
+  | 'common.unknownName.person'
   | SharedWordKey;
 /**
  * The translator an answer is worded with. It carries the language it speaks, so the times of the
@@ -56,6 +58,10 @@ export function columnWords(t: QueryWords) {
     lice: t('queryAnswers.column.lice'),
     fighter: t('queryAnswers.column.fighter'),
     fighters: t('queryAnswers.column.fighters'),
+    team: t('queryAnswers.column.team'),
+    teams: t('queryAnswers.column.teams'),
+    member: t('queryAnswers.column.member'),
+    place: t('queryAnswers.column.place'),
     club: t('queryAnswers.column.club'),
     status: t('queryAnswers.column.status'),
     scheduled: t('queryAnswers.column.scheduled'),
@@ -105,9 +111,37 @@ const METRIC_WORDS: Record<RankMetric, { title: QueryKey; column: QueryKey }> = 
   },
 };
 
-export function metricWords(t: QueryWords, metric: RankMetric) {
+/** A team ranking's title per metric ("Top teams by wins"); its columns are the Fighters'. */
+const TEAM_METRIC_TITLES: Record<RankMetric, QueryKey> = {
+  wins: 'queryAnswers.title.topTeamsByWins',
+  win_rate: 'queryAnswers.title.topTeamsByWinRate',
+  doubles_rate: 'queryAnswers.title.topTeamsByDoublesRate',
+  afterblow_rate: 'queryAnswers.title.topTeamsByAfterblowRate',
+  matches_played: 'queryAnswers.title.topTeamsByMatchesPlayed',
+};
+
+export function metricWords(t: QueryWords, metric: RankMetric, kind: EntrantKind = 'individual') {
   const words = METRIC_WORDS[metric];
-  return { title: t(words.title), column: t(words.column) };
+  const title = kind === 'team' ? TEAM_METRIC_TITLES[metric] : words.title;
+  return { title: t(title), column: t(words.column) };
+}
+
+/**
+ * The heading of one entrant and of the two sides of a bout, Fighter(s) or Team(s) (1110), and
+ * the word of a row nobody named.
+ */
+export function entrantWords(t: QueryWords, kind: EntrantKind) {
+  return kind === 'team'
+    ? {
+        one: t('queryAnswers.column.team'),
+        many: t('queryAnswers.column.teams'),
+        unnamed: t('common.unknownName.person'),
+      }
+    : {
+        one: t('queryAnswers.column.fighter'),
+        many: t('queryAnswers.column.fighters'),
+        unnamed: t('common.unknownName.fighter'),
+      };
 }
 
 /**

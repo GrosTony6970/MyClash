@@ -61,12 +61,13 @@ const expected: Record<string, Record<Reader, boolean>> = {
 };
 
 describe('queryTournamentContext', () => {
-  function readContext(zone: unknown) {
+  function readContext(zone: unknown, kind: unknown = 'individual') {
     const row = {
       id: 't1',
       event_id: eventId,
       name: 'Open',
       weapon: null,
+      entrant_kind: kind,
       events: { organization_id: orgId, timezone: zone },
     };
     const { calls, deps } = setup('admin', { tournaments: { data: row, error: null } });
@@ -76,13 +77,26 @@ describe('queryTournamentContext', () => {
     };
   }
 
-  it('reads the Event zone with the Tournament, by the exact select', async () => {
+  it('reads the Event zone and the kind with the Tournament, by the exact select', async () => {
     const { calls, run } = readContext('America/New_York');
     const context = await run();
-    expect(calls.map((call) => [call.table, call.select])).toEqual([
-      ['tournaments', 'id, event_id, name, weapon, events(organization_id, timezone)'],
+    expect(calls.map((call) => [call.table, call.select, call.eq])).toEqual([
+      [
+        'tournaments',
+        'id, event_id, name, weapon, entrant_kind, events(organization_id, timezone)',
+        [['id', 't1']],
+      ],
     ]);
     expect(context.timeZone).toBe('America/New_York');
+    expect(context.entrantKind).toBe('individual');
+  });
+
+  // Ruling 1110: in a team Tournament the team is the entrant; the tools read the kind here.
+  it('carries a team Tournament as team, and throws on a row read without its kind', async () => {
+    expect((await readContext('Europe/Paris', 'team').run()).entrantKind).toBe('team');
+    await expect(readContext('Europe/Paris', null).run()).rejects.toThrow(
+      "The Tournament's kind was not read",
+    );
   });
 
   it('reads an Event with no usable zone on the zone every reader falls back to', async () => {

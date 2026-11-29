@@ -1,0 +1,182 @@
+import type { RosterMember, TeamRoster } from '../teams/team-roster-read';
+import { contains, namedBest } from './tournament-query.names';
+import { formatMetric, ranked, type RankOptions, type StatLine } from './tournament-query.stats';
+import type { ToolResult } from './tournament-query.types';
+import {
+  columnWords,
+  empty,
+  entrantWords,
+  metricWords,
+  severalPeople,
+  table,
+  type QueryWords,
+} from './tournament-query.words';
+
+/**
+ * The query tools' answers in a team Tournament (ruling 1110): the team is the entrant. A team has
+ * a name and named members (`teamRostersOf`: a Seat or a Reserve, one Captain); it has no club, no
+ * country and no status. A team Match gives no personal stats, so a member is never answered with
+ * her team's numbers: she leads to her team.
+ */
+
+/** The entrant a tool's text names, its side key and name, or the answer that says why not. */
+export type NamedEntrant =
+  { side: string; name: string; notes?: string[] } | { answer: ToolResult };
+
+/** A named member and the team she sits on. */
+interface Seated {
+  member: RosterMember;
+  team: TeamRoster;
+}
+
+/**
+ * `find_fighters` in a team Tournament: one row per named member under her team (Team, Member,
+ * Place), a team with no named member one row of its own. `name_contains` matches a team (all its
+ * members) or a member (her row, which shows her team). A club, a country or the status
+ * `eliminated` is asked of a team that has none: the answer is empty and says so.
+ */
+export function teamListing(
+  rosters: TeamRoster[],
+  args: Record<string, unknown>,
+  max: number,
+  t: QueryWords,
+): ToolResult {
+  if (args['club_name'] || args['country']) {
+    return empty(t, 'queryAnswers.note.teamNoClub', 'find_fighters', args);
+  }
+  if (args['status'] === 'eliminated') {
+    return empty(t, 'queryAnswers.note.teamNoStatus', 'find_fighters', args);
+  }
+  const text = String(args['name_contains'] ?? '').trim();
+  const col = columnWords(t);
+  const rows = [...rosters]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((team) => listedRows(team, text, t))
+    .slice(0, max)
+    .map((row) => ({ [col.team]: row.team, [col.member]: row.member, [col.place]: row.place }));
+  if (rows.length === 0) return empty(t, 'queryAnswers.empty.teams', 'find_fighters', args);
+  return table(
+    t('queryAnswers.title.matchingTeams'),
+    [col.team, col.member, col.place],
+    rows,
+    'find_fighters',
+    args,
+  );
+}
+
+function listedRows(team: TeamRoster, text: string, t: QueryWords) {
+  const whole = text === '' || contains(team.name, text);
+  const members = whole ? team.members : team.members.filter((m) => contains(m.name, text));
+  if (whole && members.length === 0) return [{ team: team.name, member: '', place: '' }];
+  const unnamed = entrantWords(t, 'team').unnamed;
+  return members.map((member) => ({
+    team: team.name,
+    member: member.name || unnamed,
+    place: placeOf(member, t),
+  }));
+}
+
+/** A member's place on her team: her Seat or Reserve, and Captain when she is. */
+function placeOf(member: RosterMember, t: QueryWords): string {
+  const seat =
+    member.position === null
+      ? t('queryAnswers.cell.reserve')
+      : t('queryAnswers.cell.seat', { n: member.position });
+  return member.captain ? t('queryAnswers.cell.captain', { place: seat }) : seat;
+}
+
+/**
+ * The team `fighter` names in `get_fighter_stats` and `find_matches`: a team by its name first.
+ * Else a member: for her stats, no card, a note naming her team (no personal stats from team
+ * bouts); for Matches, her team's, with that note. Members of several teams ask again.
+ */
+export function teamNamed(
+  rosters: TeamRoster[],
+  toolName: 'get_fighter_stats' | 'find_matches',
+  args: Record<string, unknown>,
+  t: QueryWords,
+): NamedEntrant {
+  const text = String(args['fighter'] ?? '').trim();
+  const teams = namedBest(rosters, (team) => team.name, text);
+  if (teams.length === 1) return { side: teams[0]!.teamId, name: teams[0]!.name };
+  if (teams.length > 1) {
+    const team = t('queryAnswers.column.team');
+    const items = teams.map((one) => ({ label: one.name, value: team }));
+    return {
+      answer: severalPeople(t, 'queryAnswers.title.severalTeams', items, text, toolName, args),
+    };
+  }
+  const seated = namedBest(seatsOf(rosters), (seat) => seat.member.name, text);
+  if (seated.length === 0) return { answer: empty(t, 'queryAnswers.empty.teams', toolName, args) };
+  if (toolName === 'get_fighter_stats') {
+    const notes = seated.map((seat) => noteOf(t, 'queryAnswers.note.noPersonalStats', seat));
+    return { answer: membersAnswer(seated, text, notes, toolName, args, t) };
+  }
+  const theirTeams = [...new Set(seated.map((seat) => seat.team))];
+  if (theirTeams.length > 1) {
+    const notes = [t('queryAnswers.note.askPrecise')];
+    return { answer: membersAnswer(seated, text, notes, toolName, args, t) };
+  }
+  const notes = seated.map((seat) => noteOf(t, 'queryAnswers.note.memberMatches', seat));
+  return { side: theirTeams[0]!.teamId, name: theirTeams[0]!.name, notes };
+}
+
+function seatsOf(rosters: TeamRoster[]): Seated[] {
+  return rosters.flatMap((team) => team.members.map((member) => ({ member, team })));
+}
+
+function noteOf(
+  t: QueryWords,
+  key: 'queryAnswers.note.noPersonalStats' | 'queryAnswers.note.memberMatches',
+  seat: Seated,
+) {
+  return t(key, { name: seat.member.name, team: seat.team.name });
+}
+
+/** The members the text names, each with her team. */
+function membersAnswer(
+  seated: Seated[],
+  text: string,
+  notes: string[],
+  toolName: string,
+  args: Record<string, unknown>,
+  t: QueryWords,
+): ToolResult {
+  return {
+    render_hint: 'list',
+    title: t('queryAnswers.title.membersMatching', { text }),
+    items: seated.map((seat) => ({ label: seat.member.name, value: seat.team.name })),
+    metadata: { tool_name: toolName, arguments: args, row_count: seated.length, notes },
+  };
+}
+
+/** `rank_fighters` in a team Tournament: the teams by the metric. A team has no club column. */
+export function teamRanking(
+  rosters: TeamRoster[],
+  stats: Record<string, StatLine>,
+  options: RankOptions,
+  args: Record<string, unknown>,
+  t: QueryWords,
+): ToolResult {
+  const col = columnWords(t);
+  const words = metricWords(t, options.metric, 'team');
+  const rows = ranked(rosters, (team) => team.teamId, stats, options).map((row, index) => ({
+    [col.rank]: index + 1,
+    [col.team]: row.entrant.name,
+    [col.matches]: row.stats.matches,
+    [col.wins]: row.stats.wins,
+    [words.column]: formatMetric(row.stats, options.metric),
+  }));
+  const notes = [t('queryAnswers.note.minMatches', { n: options.minMatches })];
+  if (rows.length === 0) {
+    return empty(t, 'queryAnswers.empty.teamRanking', 'rank_fighters', args, notes);
+  }
+  return table(
+    words.title,
+    [col.rank, col.team, col.matches, col.wins, words.column],
+    rows,
+    'rank_fighters',
+    args,
+    notes,
+  );
+}

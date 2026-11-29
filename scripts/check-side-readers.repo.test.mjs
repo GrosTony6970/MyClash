@@ -11,8 +11,9 @@ import { countSideHits, gate } from './check-side-readers.mjs';
 /**
  * Every `not-yet` line of the ledger. The set may only shrink: a line that a slice resolves leaves
  * this list in the same commit, and a new `not-yet` line is refused even when another one left.
+ * Empty since 1c-2b: every reader is visited, so any `not-yet` line is a new one, and refused.
  */
-const NOT_YET = ['apps/api/src/modules/tournament-query/tournament-query.tools.service.ts'];
+const NOT_YET = [];
 
 const realLedger = () => JSON.parse(readFileSync('scripts/side-readers-ledger.json', 'utf8'));
 

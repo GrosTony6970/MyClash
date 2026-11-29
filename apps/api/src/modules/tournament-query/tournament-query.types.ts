@@ -1,5 +1,6 @@
 import type { Locale } from '@myclash/i18n';
 import type { ToolDefinition } from '../ai-providers/adapters/provider-adapter.interface';
+import type { EntrantKind } from '../events/tournament-kind';
 
 /** The screen's language: it words the whole answer, the summary too (ruling 1140). */
 export type QueryLanguage = Locale;
@@ -25,6 +26,8 @@ export interface TournamentContext extends TournamentToolContext {
   timeZone: string;
   name: string;
   weapon: string | null;
+  /** Who enters: Fighters, or teams (ruling 1110: in a team Tournament the team is the entrant). */
+  entrantKind: EntrantKind;
 }
 
 export interface ToolCall {

@@ -1,13 +1,26 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { SupabaseService } from '../supabase/supabase.service';
 import { matchSummaries } from '../matches/match-summaries';
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { poolTableRows } from '../pool-standings/pool-table-rows';
-import { isDoubleLossBout } from '@myclash/rulesets';
+import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { sideKey } from '@myclash/types/side-key';
+import { contains, namedBest } from './tournament-query.names';
+import {
+  addStats,
+  computeStats,
+  formatMetric,
+  onSide,
+  ranked,
+  rankOptions,
+  zeroStats,
+} from './tournament-query.stats';
+import { teamListing, teamNamed, teamRanking, type NamedEntrant } from './tournament-query.teams';
 import {
   columnWords,
   empty,
+  entrantWords,
   formatDuration,
   formatProjectedFinish,
   formatTime,
@@ -24,7 +37,6 @@ import {
 import type {
   MatchStatus,
   PhaseFilter,
-  RankMetric,
   ToolResult,
   TournamentContext,
   TournamentToolContext,
@@ -214,6 +226,43 @@ export class TournamentQueryToolsService {
     return namedBest(await this.fighters(tournamentId), (fighter) => fighter.display_name, wanted);
   }
 
+  /** The teams of a team Tournament and their named members (`teamRostersOf`, paged). */
+  private async rosters(tournamentId: string): Promise<TeamRoster[]> {
+    try {
+      return await teamRostersOf(this.supabase.service, { tournamentIds: [tournamentId] });
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      throw err;
+    }
+  }
+
+  /**
+   * The one entrant `fighter` names, by the Tournament's kind: a Fighter by her name, or a team by
+   * its name or a member's (`teamNamed`). Else the answer that says why there is none.
+   */
+  private async entrantNamed(
+    tournament: TournamentContext,
+    toolName: 'get_fighter_stats' | 'find_matches',
+    args: Record<string, unknown>,
+    t: QueryWords,
+  ): Promise<NamedEntrant> {
+    if (tournament.entrantKind === 'team') {
+      return teamNamed(await this.rosters(tournament.tournamentId), toolName, args, t);
+    }
+    const named = await this.fightersNamed(tournament.tournamentId, args['fighter']);
+    if (named.length === 0) {
+      const note =
+        toolName === 'get_fighter_stats'
+          ? 'queryAnswers.empty.fighterMatches'
+          : 'queryAnswers.empty.matches';
+      return { answer: empty(t, note, toolName, args) };
+    }
+    if (named.length > 1) {
+      return { answer: severalFighters(t, named, args['fighter'], toolName, args) };
+    }
+    return { side: named[0]!.registration_id, name: named[0]!.display_name };
+  }
+
   private async matches(tournamentId: string): Promise<MatchRow[]> {
     const { data, error } = await this.supabase.service
       .from('vw_tournament_query_matches')
@@ -259,6 +308,10 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
+    if (tournament.entrantKind === 'team') {
+      const rosters = await this.rosters(tournament.tournamentId);
+      return teamListing(rosters, args, limit(args['limit'], 50, 200), t);
+    }
     const rows = (await this.fighters(tournament.tournamentId))
       .filter((fighter) => optionalContains(fighter.display_name, args['name_contains']))
       .filter((fighter) => optionalContains(fighter.club_name, args['club_name']))
@@ -286,29 +339,19 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
-    const named = await this.fightersNamed(tournament.tournamentId, args['fighter']);
-    if (named.length === 0) {
-      return empty(t, 'queryAnswers.empty.fighterMatches', 'get_fighter_stats', args);
-    }
-    if (named.length > 1) {
-      return severalFighters(t, named, args['fighter'], 'get_fighter_stats', args);
-    }
-    const fighterId = named[0]!.registration_id;
+    const named = await this.entrantNamed(tournament, 'get_fighter_stats', args, t);
+    if ('answer' in named) return named.answer;
     const matches = filterPhase(await this.matches(tournament.tournamentId), args['phase']);
-    const relevant = matches.filter(
-      (match) =>
-        match.red_registration_id === fighterId || match.blue_registration_id === fighterId,
-    );
-    const stats = this.computeStats(
-      [fighterId],
-      relevant,
+    const stats = computeStats(
+      [named.side],
+      matches,
       await this.exchanges(tournament.tournamentId),
-    )[fighterId]!; // computeStats seeds every id it is given, so a fighter with no bouts reads zeros.
+    )[named.side]!; // computeStats seeds every id it is given, so an entrant with no bouts reads zeros.
     const col = columnWords(t);
     return {
       render_hint: 'card',
-      // The fighter just found, not a name read off the bouts: with no bouts there is none.
-      title: t('queryAnswers.title.statsFor', { name: named[0]!.display_name }),
+      // The entrant just found, not a name read off the bouts: with no bouts there is none.
+      title: t('queryAnswers.title.statsFor', { name: named.name }),
       card: {
         [col.matches]: stats.matches,
         [col.wins]: stats.wins,
@@ -326,41 +369,42 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
-    let fighterId: string | undefined;
+    let found: { side: string; notes?: string[] } | undefined;
     if (args['fighter']) {
-      const named = await this.fightersNamed(tournament.tournamentId, args['fighter']);
-      if (named.length === 0) return empty(t, 'queryAnswers.empty.matches', 'find_matches', args);
-      if (named.length > 1) return severalFighters(t, named, args['fighter'], 'find_matches', args);
-      fighterId = named[0]!.registration_id;
+      const named = await this.entrantNamed(tournament, 'find_matches', args, t);
+      if ('answer' in named) return named.answer;
+      found = named;
     }
+    const side = found?.side;
     const rows = (await this.matches(tournament.tournamentId))
       .filter((match) => optionalEquals(match.lice_number, args['ring_number']))
       .filter((match) => optionalEquals(match.pool_name, args['pool']))
-      .filter(
-        (match) =>
-          !fighterId ||
-          match.red_registration_id === fighterId ||
-          match.blue_registration_id === fighterId,
-      )
+      .filter((match) => !side || onSide(match, side))
       .filter((match) => this.matchesMatchStatus(match, args['status']))
       .slice(0, limit(args['limit'], 50, 200));
 
-    if (rows.length === 0) return empty(t, 'queryAnswers.empty.matches', 'find_matches', args);
+    // A member's name found her team's bouts: the notes say whose.
+    const notes = found?.notes;
+    if (rows.length === 0) {
+      return empty(t, 'queryAnswers.empty.matches', 'find_matches', args, notes);
+    }
     const codes = await this.codesOf(rows.map((match) => match.match_id));
     const col = columnWords(t);
+    const sides = entrantWords(t, tournament.entrantKind).many;
     return table(
       t('queryAnswers.title.matchingMatches'),
-      [col.match, col.pool, col.lice, col.fighters, col.status, col.scheduled],
+      [col.match, col.pool, col.lice, sides, col.status, col.scheduled],
       rows.map((match) => ({
         [col.match]: codes.get(match.match_id) ?? match.match_number_label ?? '',
         [col.pool]: match.pool_name ?? '',
         [col.lice]: match.lice_name ?? '',
-        [col.fighters]: versus(t, match.red_name, match.blue_name),
+        [sides]: versus(t, match.red_name, match.blue_name),
         [col.status]: statusWord(t, 'match', match.status),
         [col.scheduled]: formatTime(t, match.scheduled_at, tournament.timeZone),
       })),
       'find_matches',
       args,
+      notes,
     );
   }
 
@@ -398,13 +442,16 @@ export class TournamentQueryToolsService {
     // The shared rows key each stat by the ruleset's label; the answer heads it with its word.
     const stats = standings.columns.map((c) => ({ label: c.label, word: standingsHeader(t, c) }));
     const col = columnWords(t);
+    const entrant = entrantWords(t, tournament.entrantKind);
+    // A team has no club: its table has no always-empty Club column (814ae92cd, StandingsTab).
+    const team = tournament.entrantKind === 'team';
     const rows = pools.flatMap((pool) =>
       pool.rows.map((row) => ({
         [col.rank]: row.rank,
         [col.pool]: pool.name,
-        // A person nobody named reads '' in the standings: worded here.
-        [col.fighter]: row.name || t('common.unknownName.fighter'),
-        [col.club]: row.club ?? '',
+        // A side nobody named reads '' in the standings: worded here.
+        [entrant.one]: row.name || entrant.unnamed,
+        ...(team ? {} : { [col.club]: row.club ?? '' }),
         ...Object.fromEntries(
           stats.filter((s) => s.label in row.stats).map((s) => [s.word, row.stats[s.label]!]),
         ),
@@ -412,7 +459,7 @@ export class TournamentQueryToolsService {
     );
     return table(
       t('queryAnswers.title.poolStandings'),
-      [col.rank, col.pool, col.fighter, col.club, ...stats.map((s) => s.word)],
+      [col.rank, col.pool, entrant.one, ...(team ? [] : [col.club]), ...stats.map((s) => s.word)],
       rows,
       'get_pool_standings',
       args,
@@ -462,37 +509,28 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
+    if (tournament.entrantKind === 'team') return this.rankTeams(tournament, args, t);
     const fighters = await this.fighters(tournament.tournamentId);
     const matches = filterPhase(await this.matches(tournament.tournamentId), args['phase']);
-    const stats = this.computeStats(
+    const stats = computeStats(
       fighters.map((fighter) => fighter.registration_id),
       matches,
       await this.exchanges(tournament.tournamentId),
     );
-    const metric = (args['metric'] as RankMetric) ?? 'wins';
-    const minMatches = typeof args['min_matches'] === 'number' ? args['min_matches'] : 3;
-    const order = args['order'] === 'asc' ? 'asc' : 'desc';
+    const options = rankOptions(args, limit(args['limit'], 10, 50));
     const col = columnWords(t);
-    const words = metricWords(t, metric);
-    const rows = fighters
-      .map((fighter) => ({ fighter, stats: stats[fighter.registration_id] }))
-      .filter((row): row is { fighter: FighterRow; stats: ReturnType<typeof zeroStats> } =>
-        Boolean(row.stats && row.stats.matches >= minMatches),
-      )
-      .sort((a, b) => {
-        const delta = metricValue(a.stats, metric) - metricValue(b.stats, metric);
-        return order === 'asc' ? delta : -delta;
-      })
-      .slice(0, limit(args['limit'], 10, 50))
-      .map((row, index) => ({
+    const words = metricWords(t, options.metric);
+    const rows = ranked(fighters, (fighter) => fighter.registration_id, stats, options).map(
+      (row, index) => ({
         [col.rank]: index + 1,
-        [col.fighter]: row.fighter.display_name,
-        [col.club]: row.fighter.club_name ?? '',
+        [col.fighter]: row.entrant.display_name,
+        [col.club]: row.entrant.club_name ?? '',
         [col.matches]: row.stats.matches,
         [col.wins]: row.stats.wins,
-        [words.column]: formatMetric(row.stats, metric),
-      }));
-    const notes = [t('queryAnswers.note.minMatches', { n: minMatches })];
+        [words.column]: formatMetric(row.stats, options.metric),
+      }),
+    );
+    const notes = [t('queryAnswers.note.minMatches', { n: options.minMatches })];
     if (rows.length === 0) {
       return empty(t, 'queryAnswers.empty.ranking', 'rank_fighters', args, notes);
     }
@@ -504,6 +542,25 @@ export class TournamentQueryToolsService {
       args,
       notes,
     );
+  }
+
+  /** `rank_fighters` in a team Tournament: the teams, counted by side key (`teamRanking`). */
+  private async rankTeams(
+    tournament: TournamentContext,
+    args: Record<string, unknown>,
+    t: QueryWords,
+  ) {
+    const [rosters, matches, exchanges] = await Promise.all([
+      this.rosters(tournament.tournamentId),
+      this.matches(tournament.tournamentId),
+      this.exchanges(tournament.tournamentId),
+    ]);
+    const stats = computeStats(
+      rosters.map((team) => team.teamId),
+      filterPhase(matches, args['phase']),
+      exchanges,
+    );
+    return teamRanking(rosters, stats, rankOptions(args, limit(args['limit'], 10, 50)), args, t);
   }
 
   private async getJudgeStats(
@@ -550,6 +607,10 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
+    // A team has no club, and its members' clubs would be personal stats from team bouts (1110).
+    if (tournament.entrantKind === 'team') {
+      return empty(t, 'queryAnswers.note.teamNoClub', 'compare_clubs', args);
+    }
     const clubNames = Array.isArray(args['club_names'])
       ? args['club_names'].filter((club): club is string => typeof club === 'string').slice(0, 5)
       : [];
@@ -557,7 +618,7 @@ export class TournamentQueryToolsService {
       clubNames.some((club) => contains(fighter.club_name, club)),
     );
     if (fighters.length === 0) return empty(t, 'queryAnswers.empty.clubs', 'compare_clubs', args);
-    const stats = this.computeStats(
+    const stats = computeStats(
       fighters.map((fighter) => fighter.registration_id),
       await this.matches(tournament.tournamentId),
       await this.exchanges(tournament.tournamentId),
@@ -599,13 +660,14 @@ export class TournamentQueryToolsService {
       return empty(t, 'queryAnswers.empty.bracket', 'get_bracket_status', args);
     }
     const col = columnWords(t);
+    const sides = entrantWords(t, tournament.entrantKind).many;
     return table(
       t('queryAnswers.title.bracketStatus'),
-      [col.round, col.match, col.fighters, col.status, col.winner],
+      [col.round, col.match, sides, col.status, col.winner],
       rows.map((match) => ({
         [col.round]: match.bracket_round ?? '',
         [col.match]: match.bracket_position ?? match.match_number_label ?? '',
-        [col.fighters]: versus(t, match.red_name, match.blue_name),
+        [sides]: versus(t, match.red_name, match.blue_name),
         [col.status]: statusWord(t, 'match', match.status),
         [col.winner]: winnerName(match),
       })),
@@ -619,8 +681,11 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
-    const [fighters, matches, exchanges] = await Promise.all([
-      this.fighters(tournament.tournamentId),
+    // A team Tournament counts its teams: it holds no Registration (ADR-022).
+    const [entrants, matches, exchanges] = await Promise.all([
+      tournament.entrantKind === 'team'
+        ? this.rosters(tournament.tournamentId)
+        : this.fighters(tournament.tournamentId),
       this.matches(tournament.tournamentId),
       this.exchanges(tournament.tournamentId),
     ]);
@@ -630,7 +695,7 @@ export class TournamentQueryToolsService {
       render_hint: 'summary_stats',
       title: t('queryAnswers.title.tournamentSummary'),
       items: [
-        { label: col.fighters, value: fighters.length },
+        { label: entrantWords(t, tournament.entrantKind).many, value: entrants.length },
         { label: col.matches, value: matches.length },
         { label: col.completedMatches, value: completed.length },
         {
@@ -766,46 +831,6 @@ export class TournamentQueryToolsService {
     );
   }
 
-  private computeStats(
-    registrationIds: string[],
-    matches: MatchRow[],
-    exchanges: ExchangeSummaryRow[],
-  ): Record<string, ReturnType<typeof zeroStats>> {
-    const byMatch = new Map(exchanges.map((row) => [row.match_id, row]));
-    const stats = Object.fromEntries(registrationIds.map((id) => [id, zeroStats()]));
-    for (const match of matches.filter((row) => row.status === 'completed')) {
-      const exchange = byMatch.get(match.match_id);
-      for (const color of ['red', 'blue'] as const) {
-        const id = color === 'red' ? match.red_registration_id : match.blue_registration_id;
-        if (!id || !stats[id]) continue;
-        const ownScore =
-          color === 'red' ? Number(match.red_score ?? 0) : Number(match.blue_score ?? 0);
-        const otherScore =
-          color === 'red' ? Number(match.blue_score ?? 0) : Number(match.red_score ?? 0);
-        stats[id].matches += 1;
-        // A ceiling double loss has no winner, so the two tests below credited
-        // neither side — the bout counted toward `matches` and deflated the win
-        // rate the organiser is shown and the assistant reasons from.
-        const doubleLoss = isDoubleLossBout(match.end_reason ?? null);
-        stats[id].wins += !doubleLoss && match.winner_registration_id === id ? 1 : 0;
-        stats[id].losses +=
-          doubleLoss || (match.winner_registration_id && match.winner_registration_id !== id)
-            ? 1
-            : 0;
-        stats[id].pointsFor += ownScore;
-        stats[id].pointsAgainst += otherScore;
-        stats[id].doubles += Number(exchange?.doubles ?? 0);
-        stats[id].afterblows += Number(exchange?.afterblows ?? 0);
-      }
-    }
-    for (const value of Object.values(stats)) {
-      value.winRate = value.matches > 0 ? value.wins / value.matches : 0;
-      value.doublesRate = value.matches > 0 ? value.doubles / value.matches : 0;
-      value.afterblowRate = value.matches > 0 ? value.afterblows / value.matches : 0;
-    }
-    return stats;
-  }
-
   private matchesFighterStatus(fighter: FighterRow, status: unknown) {
     if (!status || status === 'any') return true;
     if (status === 'active') return !['withdrawn', 'disqualified'].includes(fighter.status);
@@ -821,25 +846,6 @@ export class TournamentQueryToolsService {
     if (filter === 'complete') return match.status === 'completed';
     return true;
   }
-}
-
-/**
- * The items whose name contains the text, case-insensitive. A name that is exactly the text wins
- * over longer names that merely contain it ("Grace Hopper" vs "Grace Hopperton"); two with that
- * same exact name stay a list. The one owner of this rule, for fighters and referees.
- */
-export function namedBest<T>(
-  items: T[],
-  nameOf: (item: T) => string | null | undefined,
-  text: string,
-) {
-  const wanted = text.trim();
-  if (!wanted) return [];
-  const found = items.filter((item) => contains(nameOf(item), wanted));
-  const exact = found.filter(
-    (item) => (nameOf(item) ?? '').trim().toLocaleLowerCase() === wanted.toLocaleLowerCase(),
-  );
-  return exact.length > 0 ? exact : found;
 }
 
 /** The referee rows of each person, in order of first appearance. The person id is never shown. */
@@ -914,47 +920,6 @@ function winnerName(match: MatchRow): string {
   return '';
 }
 
-function zeroStats() {
-  return {
-    matches: 0,
-    wins: 0,
-    losses: 0,
-    pointsFor: 0,
-    pointsAgainst: 0,
-    doubles: 0,
-    afterblows: 0,
-    winRate: 0,
-    doublesRate: 0,
-    afterblowRate: 0,
-  };
-}
-
-function addStats(target: ReturnType<typeof zeroStats>, source?: ReturnType<typeof zeroStats>) {
-  if (!source) return target;
-  target.matches += source.matches;
-  target.wins += source.wins;
-  target.losses += source.losses;
-  target.pointsFor += source.pointsFor;
-  target.pointsAgainst += source.pointsAgainst;
-  target.doubles += source.doubles;
-  target.afterblows += source.afterblows;
-  target.winRate = target.matches > 0 ? target.wins / target.matches : 0;
-  return target;
-}
-
-function metricValue(stats: ReturnType<typeof zeroStats>, metric: RankMetric) {
-  if (metric === 'wins') return stats.wins;
-  if (metric === 'win_rate') return stats.winRate;
-  if (metric === 'doubles_rate') return stats.doublesRate;
-  if (metric === 'afterblow_rate') return stats.afterblowRate;
-  return stats.matches;
-}
-
-function formatMetric(stats: ReturnType<typeof zeroStats>, metric: RankMetric) {
-  if (metric.endsWith('_rate')) return percent(metricValue(stats, metric));
-  return metricValue(stats, metric);
-}
-
 function filterPhase(matches: MatchRow[], phase: unknown) {
   const selected = (phase ?? 'all') as PhaseFilter;
   if (selected === 'pools') return matches.filter((match) => match.phase_type === 'pool');
@@ -965,10 +930,6 @@ function filterPhase(matches: MatchRow[], phase: unknown) {
 
 function optionalContains(value: string | null | undefined, filter: unknown) {
   return !filter || contains(value, String(filter));
-}
-
-function contains(value: string | null | undefined, filter: string) {
-  return (value ?? '').toLocaleLowerCase().includes(filter.toLocaleLowerCase());
 }
 
 function optionalEquals(value: unknown, filter: unknown) {

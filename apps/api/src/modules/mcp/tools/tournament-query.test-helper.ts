@@ -13,6 +13,8 @@ import {
   REG_GRACE_H,
   REG_GRACE_M,
   refereeRows,
+  teamBouts,
+  teamRows,
   tournament as fixture,
   uuid,
 } from '../../tournament-query/tournament-query.tools.fixtures';
@@ -79,6 +81,8 @@ export const world = {
   policy: 'organizers_only',
   referee: false,
   zone: 'Europe/Paris',
+  /** The Tournament's stored kind: 'team' seats the team Tournament's rows (ruling 1110). */
+  entrantKind: 'individual',
 };
 
 /** The projection of the public Tournament gate (`canReadTournament`). */
@@ -106,6 +110,7 @@ function single(table: string, select: string | undefined): unknown {
         event_id: EVENT_ID,
         name: 'Longsword Open',
         weapon: 'longsword',
+        entrant_kind: world.entrantKind,
         events: { organization_id: ORG_ID, timezone: world.zone },
       };
     case 'tournament_query_settings':
@@ -134,6 +139,7 @@ const lists: Record<string, unknown[]> = {
     { tournament_id: TOURNAMENT_ID, match_id: M1, doubles: 1, afterblows: 1 },
   ],
   vw_tournament_query_referees: refereeRows,
+  teams: [],
   event_programme_blocks: [
     {
       event_id: EVENT_ID,
@@ -146,6 +152,18 @@ const lists: Record<string, unknown[]> = {
   ],
 };
 
+/** What the team Tournament holds in place of the individual one's rows. */
+const teamLists: Record<string, unknown[]> = {
+  vw_tournament_query_fighters: [],
+  vw_tournament_query_matches: teamBouts().map((bout) => ({ ...bout, event_id: EVENT_ID })),
+  teams: teamRows(),
+};
+
+function listOf(table: string): unknown[] {
+  if (world.entrantKind === 'team' && table in teamLists) return teamLists[table]!;
+  return lists[table] ?? [];
+}
+
 type Chain = Record<string, ReturnType<typeof vi.fn>> & PromiseLike<unknown>;
 /** Every read the call made, in order. */
 export const chains: { table: string; chain: Chain }[] = [];
@@ -155,7 +173,7 @@ export const assertOrgRole = vi.fn();
 
 function from(table: string): Chain {
   const chain = {} as Chain;
-  for (const key of ['select', 'eq', 'in', 'or', 'order', 'limit']) {
+  for (const key of ['select', 'eq', 'in', 'or', 'order', 'limit', 'gt']) {
     chain[key] = vi.fn().mockReturnValue(chain);
   }
   for (const key of ['insert', 'upsert', 'update', 'delete']) {
@@ -167,8 +185,12 @@ function from(table: string): Chain {
   chain['maybeSingle'] = vi.fn(() =>
     Promise.resolve({ data: single(table, chain['select']!.mock.calls.at(-1)?.[0]), error: null }),
   );
+  // A paged read asks again after the last id (`gt`): that page is empty.
   (chain as { then: PromiseLike<unknown>['then'] }).then = (resolve, reject) =>
-    Promise.resolve({ data: lists[table] ?? [], error: null }).then(resolve, reject);
+    Promise.resolve({
+      data: chain['gt']!.mock.calls.length > 0 ? [] : listOf(table),
+      error: null,
+    }).then(resolve, reject);
   chains.push({ table, chain });
   return chain;
 }
@@ -187,6 +209,7 @@ export function resetHarness(): void {
     policy: 'organizers_only',
     referee: false,
     zone: 'Europe/Paris',
+    entrantKind: 'individual',
   });
   chains.length = 0;
   writes.mockReset();
@@ -194,7 +217,7 @@ export function resetHarness(): void {
 }
 
 type Registered = {
-  config: { inputSchema: Record<string, z.ZodType>; annotations: object };
+  config: { description: string; inputSchema: Record<string, z.ZodType>; annotations: object };
   run: (input: Record<string, unknown>) => Promise<CallToolResult>;
 };
 

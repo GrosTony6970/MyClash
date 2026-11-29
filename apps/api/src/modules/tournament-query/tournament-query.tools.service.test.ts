@@ -267,6 +267,26 @@ describe('TournamentQueryToolsService · the doubles ceiling', () => {
     // Blue lost m-1 (double loss) and m-3 (red won it).
     expect(blue.card).toMatchObject({ Matches: 3, Wins: 0, Losses: 2 });
   });
+
+  it('reads the result as every screen does: a stored winner that is neither side is a draw', async () => {
+    // One owner of a bout's result (`boutOutcomes`): the panel's own rule made both sides lose.
+    const stray = { ...matchRows[2]!, winner_registration_id: 'reg-of-another-bout' };
+    fromMock.mockImplementation((tableName: string) =>
+      awaitableChain({
+        data:
+          tableName === 'vw_tournament_query_matches'
+            ? [stray]
+            : tableName === 'vw_tournament_query_fighters'
+              ? fighterRows
+              : [],
+        error: null,
+      }),
+    );
+
+    const red = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Ada' }, en);
+
+    expect(red.card).toMatchObject({ Matches: 1, Wins: 0, Losses: 0 });
+  });
 });
 
 describe('TournamentQueryToolsService · find_matches names each bout', () => {

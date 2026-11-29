@@ -9,6 +9,9 @@ import {
   poolTables,
   refereeRows,
   fighterRows,
+  teamRows,
+  teamToolTables,
+  teamTournament,
   tournament,
 } from './tournament-query.tools.fixtures';
 import type { ToolResult } from './tournament-query.types';
@@ -175,6 +178,41 @@ describe('every word of an answer comes through its translator', () => {
   });
 });
 
+/** The team Tournament's names: its teams and their members, beside the other names. */
+function teamDataTexts(): Set<string> {
+  const teams = teamRows();
+  const members = teams.flatMap((team) =>
+    team.team_slots.map((slot) => `${slot.persons.given_name} ${slot.persons.family_name}`),
+  );
+  return new Set([...dataTexts(), ...teams.map((team) => team.name!), ...members]);
+}
+
+// Ruling 1110: the team words (Team, Member, Seat, the notes) come through the translator too.
+describe('every word of a team answer comes through its translator', () => {
+  const data = teamDataTexts();
+  const calls: Array<[string, Record<string, unknown>]> = [
+    ...EVERY_TOOL_CALL.map(([name, args]): [string, Record<string, unknown>] =>
+      name === 'get_fighter_stats' ? [name, { fighter: 'Lyon' }] : [name, args],
+    ),
+    ['get_fighter_stats', { fighter: 'Anna Petit' }],
+    ['get_fighter_stats', { fighter: 'a' }],
+    ['find_matches', { fighter: 'Chloé' }],
+    ['find_matches', { fighter: 'Anna' }],
+    ['find_fighters', { club_name: 'Alpha' }],
+    ['find_fighters', { status: 'eliminated' }],
+    ['find_fighters', { name_contains: 'nobody' }],
+    ['rank_fighters', { metric: 'win_rate', min_matches: 99 }],
+  ];
+
+  it.each(calls)('%s %j', async (name, args) => {
+    world(teamToolTables(), standings());
+
+    const result = await service.execute(teamTournament, name, args, marked);
+
+    expect(strayWords(result, data)).toEqual([]);
+  });
+});
+
 describe('a French screen', () => {
   it('reads find_matches in French: title, columns, states and sides', async () => {
     world(
@@ -190,6 +228,20 @@ describe('a French screen', () => {
       ['Ada Lovelace contre Grace Hopper', 'Terminé'],
       ['Grace Hopper contre Ada Lovelace', 'Terminé'],
       ['Ada Lovelace contre Grace Hopper', 'Prévu'],
+    ]);
+  });
+
+  it('reads a team Tournament in French: the teams, the members and their places', async () => {
+    world(teamToolTables(), null);
+
+    const result = await service.execute(teamTournament, 'find_fighters', {}, queryWords('fr'));
+
+    expect(result.title).toBe('Équipes trouvées');
+    expect(result.columns).toEqual(['Équipe', 'Membre', 'Poste']);
+    expect(result.rows?.slice(0, 3).map((row) => row['Poste'])).toEqual([
+      'Place 1 · Capitaine',
+      'Place 2',
+      'Remplaçant',
     ]);
   });
 

@@ -66,7 +66,9 @@ const NEEDED_WEAPON: QueryToolArgSpec = { kind: 'weapon', required: true };
 export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
   {
     name: 'find_fighters',
-    description: 'Find fighters in this tournament matching filters.',
+    description:
+      'Find fighters in this tournament matching filters. In a team tournament: its teams and ' +
+      'their named members, each under her team (a team has no club, country or status).',
     args: {
       club_name: TEXT,
       country: TEXT,
@@ -78,12 +80,16 @@ export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
   },
   {
     name: 'get_fighter_stats',
-    description: 'Aggregated stats for one fighter registration.',
+    description:
+      'Aggregated stats for one fighter registration. In a team tournament: for one team, named ' +
+      'in `fighter`; a team member has no personal stats from team matches.',
     args: { fighter: NEEDED_TEXT, weapon: WEAPON, phase: PHASES },
   },
   {
     name: 'find_matches',
-    description: 'Find matches by lice, pool, fighter, weapon, or status.',
+    description:
+      'Find matches by lice, pool, fighter, weapon, or status. In a team tournament `fighter` ' +
+      "names a team, or a member for her team's matches.",
     args: {
       ring_number: LICE,
       pool: POOL,
@@ -105,7 +111,7 @@ export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
   },
   {
     name: 'rank_fighters',
-    description: 'Rank fighters by a metric.',
+    description: 'Rank fighters by a metric. In a team tournament: rank the teams.',
     args: {
       metric: { kind: 'enum', values: RANK_METRICS, required: true },
       weapon: WEAPON,
@@ -122,7 +128,8 @@ export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
   },
   {
     name: 'compare_clubs',
-    description: 'Compare 2 to 5 clubs across performance metrics.',
+    description:
+      'Compare 2 to 5 clubs across performance metrics. A team tournament has no clubs to compare.',
     args: { club_names: { kind: 'club_list', min: 2, max: 5 }, weapon: WEAPON },
   },
   {

@@ -100,6 +100,8 @@ export class TournamentQueryService {
             id: tournament.tournamentId,
             name: tournament.name,
             weapon: tournament.weapon,
+            // 'team': the team is the entrant, so `fighter` takes a team's name (ruling 1110).
+            entrant_kind: tournament.entrantKind,
           },
           language,
           question: normalizeQuestionAliases(question),

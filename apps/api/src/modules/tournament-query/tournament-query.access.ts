@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import { canReadTournament } from '../../common/auth/competition-visibility';
+import { storedKind } from '../events/tournament-kind';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { TournamentContext } from './tournament-query.types';
@@ -18,6 +19,7 @@ type TournamentRow = {
   event_id: string;
   name: string;
   weapon?: string | null;
+  entrant_kind?: unknown;
   events?: { organization_id?: string | null; timezone?: string | null } | null;
 };
 
@@ -63,7 +65,7 @@ export async function queryTournamentContext(
 ): Promise<TournamentContext> {
   const { data, error } = await supabase.service
     .from('tournaments')
-    .select('id, event_id, name, weapon, events(organization_id, timezone)')
+    .select('id, event_id, name, weapon, entrant_kind, events(organization_id, timezone)')
     .eq('id', tournamentId)
     .maybeSingle();
   if (error) throw new BadRequestException(error.message);
@@ -81,6 +83,8 @@ export async function queryTournamentContext(
     timeZone: zone,
     name: row.name,
     weapon: row.weapon ?? null,
+    // The one reader of the kind: a row read without it throws, never passes for individual.
+    entrantKind: storedKind(row.entrant_kind),
     weapons: row.weapon ? [row.weapon] : [],
     poolNames: [],
     liceNumbers: [],

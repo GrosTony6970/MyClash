@@ -14,6 +14,13 @@ export const queryAnswers = {
     topByDoublesRate: 'Meilleurs combattants par taux de doubles',
     topByAfterblowRate: "Meilleurs combattants par taux d'afterblows",
     topByMatchesPlayed: 'Meilleurs combattants par combats disputés',
+    matchingTeams: 'Équipes trouvées',
+    topTeamsByWins: 'Meilleures équipes par victoires',
+    topTeamsByWinRate: 'Meilleures équipes par taux de victoire',
+    topTeamsByDoublesRate: 'Meilleures équipes par taux de doubles',
+    topTeamsByAfterblowRate: "Meilleures équipes par taux d'afterblows",
+    topTeamsByMatchesPlayed: 'Meilleures équipes par combats disputés',
+    membersMatching: "Membres d'équipe correspondant à « {text} »",
     judgeStatsFor: "Statistiques d'arbitrage de {name}",
     clubComparison: 'Comparaison des clubs',
     bracketStatus: 'État du tableau',
@@ -24,6 +31,7 @@ export const queryAnswers = {
     noResults: 'Aucun résultat',
     severalFighters: 'Plusieurs combattants correspondent à « {text} »',
     severalReferees: 'Plusieurs arbitres correspondent à « {text} »',
+    severalTeams: 'Plusieurs équipes correspondent à « {text} »',
   },
   empty: {
     fighters: 'Aucun combattant trouvé',
@@ -38,6 +46,8 @@ export const queryAnswers = {
     activePools: 'Aucun combat de poule en cours trouvé',
     schedule: "Aucun programme n'est prévu pour ce tournoi",
     lagging: "Aucune poule ne dépasse le seuil de retard pour l'instant",
+    teams: 'Aucune équipe trouvée',
+    teamRanking: 'Aucune équipe ne remplit les critères du classement',
   },
   note: {
     minMatches: 'Combats disputés requis pour être classé : {n} au minimum',
@@ -45,6 +55,13 @@ export const queryAnswers = {
       "Estimation fondée sur moins de 3 combats terminés - elle s'affine après ~5 combats",
     averageOver: 'Durée moyenne calculée sur les 30 derniers combats terminés',
     askPrecise: 'Reposez la question avec un nom plus précis',
+    noPersonalStats:
+      "{name} combat pour {team} : un combat par équipe ne donne pas de statistiques personnelles. Demandez celles de l'équipe.",
+    memberMatches: "{name} combat pour {team} : voici les combats de l'équipe.",
+    teamNoClub:
+      "Dans un tournoi par équipes, une équipe n'a ni club ni pays : posez la question sur les équipes.",
+    teamNoStatus:
+      "Dans un tournoi par équipes, une équipe n'a pas de statut : posez la question sans statut.",
   },
   column: {
     match: 'Combat',
@@ -53,6 +70,10 @@ export const queryAnswers = {
     lice: 'Lice',
     fighter: 'Combattant',
     fighters: 'Combattants',
+    team: 'Équipe',
+    teams: 'Équipes',
+    member: 'Membre',
+    place: 'Poste',
     club: 'Club',
     status: 'Statut',
     scheduled: 'Prévu à',
@@ -99,6 +120,9 @@ export const queryAnswers = {
     unknownClub: 'Inconnu',
     pool: 'Poule',
     referee: 'arbitre',
+    seat: 'Place {n}',
+    reserve: 'Remplaçant',
+    captain: '{place} · Capitaine',
   },
   check: {
     unknownTool: 'Outil inconnu : {name}',

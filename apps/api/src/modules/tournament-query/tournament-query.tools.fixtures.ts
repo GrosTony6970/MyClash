@@ -8,6 +8,10 @@ export function awaitableChain(result: { data: unknown; error: unknown }) {
   for (const key of ['select', 'eq', 'in', 'or', 'order', 'limit']) {
     (chain as unknown as Record<string, unknown>)[key] = vi.fn().mockReturnValue(chain);
   }
+  // A paged read (`readEveryRowById`) asks again after the last id: that page is empty.
+  (chain as unknown as Record<string, unknown>)['gt'] = vi.fn(() =>
+    awaitableChain({ data: [], error: null }),
+  );
   return chain;
 }
 
@@ -32,6 +36,7 @@ export const tournament: TournamentContext = {
   timeZone: 'Europe/Paris',
   name: 'Longsword Open',
   weapon: 'longsword',
+  entrantKind: 'individual',
   weapons: ['longsword'],
   poolNames: ['Pool A'],
   liceNumbers: [1],
@@ -173,6 +178,118 @@ export function everyToolTables(): Record<string, unknown[]> {
     ],
   };
 }
+
+// ── A team Tournament (ruling 1110): the team is the entrant ────────────────────────────────────
+
+export const teamTournament: TournamentContext = { ...tournament, entrantKind: 'team' };
+export const TEAM_LYON = uuid(71);
+export const TEAM_PARIS = uuid(72);
+/** A team with no named member yet. */
+export const TEAM_NANTES = uuid(73);
+const TEAM_NAMES: Record<string, string> = {
+  [TEAM_LYON]: 'Lyon',
+  [TEAM_PARIS]: 'Paris',
+  [TEAM_NANTES]: 'Nantes',
+};
+
+/** One live `team_slots` row as the roster read embeds it; a null position is a Reserve. */
+const seat = (
+  position: number | null,
+  n: number,
+  given: string,
+  family: string,
+  captain = false,
+) => ({
+  position,
+  person_id: uuid(80 + n),
+  is_captain: captain,
+  retired_at: null,
+  persons: {
+    given_name: given,
+    family_name: family,
+    global_person_id: uuid(90 + n),
+    hema_ratings_id: null,
+    global_persons: null,
+  },
+});
+
+const teamRow = (id: string, slots: Array<ReturnType<typeof seat>>) => ({
+  id,
+  tournament_id: tournament.tournamentId,
+  name: TEAM_NAMES[id],
+  slug: TEAM_NAMES[id]!.toLowerCase(),
+  size: 2,
+  seed: null,
+  color: null,
+  logo_url: null,
+  team_slots: slots,
+});
+
+/**
+ * The `teams` rows of the team Tournament: Lyon (Anna Petit on Seat 1, Captain; Bea Roux on Seat 2;
+ * Chloé Blanc a Reserve), Paris (Dora Noir, Captain; Anna Vidal, a second Anna), Nantes (nobody).
+ */
+export const teamRows = () => [
+  teamRow(TEAM_LYON, [
+    seat(1, 1, 'Anna', 'Petit', true),
+    seat(2, 2, 'Bea', 'Roux'),
+    seat(null, 3, 'Chloé', 'Blanc'),
+  ]),
+  teamRow(TEAM_PARIS, [seat(1, 4, 'Dora', 'Noir', true), seat(2, 5, 'Anna', 'Vidal')]),
+  teamRow(TEAM_NANTES, []),
+];
+
+/** A team bout (0284): every Registration column is null, the sides are team ids. */
+export const teamBout = (matchId: string, red: string, blue: string, extra = {}) => ({
+  ...poolBout(matchId, '', ''),
+  red_registration_id: null,
+  blue_registration_id: null,
+  winner_registration_id: null,
+  red_team_id: red,
+  blue_team_id: blue,
+  winner_team_id: red,
+  red_name: TEAM_NAMES[red],
+  blue_name: TEAM_NAMES[blue],
+  ...extra,
+});
+
+export const M4 = uuid(34);
+export const M5 = uuid(35);
+
+/**
+ * The team Tournament's bouts. Lyon wins M1 on the stored winner though Paris scored more (a result
+ * is never a score comparison) and M2 as blue; Lyon v Nantes is still to fight; Paris and Nantes
+ * both lose M4 at the doubles ceiling; Paris wins the bracket bout M5. So Lyon: 3 bouts, 2 wins;
+ * Paris: 4 bouts, 1 win; Nantes: 1 bout, 0 wins.
+ */
+export const teamBouts = () => [
+  teamBout(M1, TEAM_LYON, TEAM_PARIS, { red_score: 1, blue_score: 3 }),
+  teamBout(M2, TEAM_PARIS, TEAM_LYON, { winner_team_id: TEAM_LYON }),
+  teamBout(M3, TEAM_LYON, TEAM_NANTES, { status: 'scheduled', winner_team_id: null }),
+  teamBout(M4, TEAM_PARIS, TEAM_NANTES, { winner_team_id: null, end_reason: 'max_doubles' }),
+  teamBout(M5, TEAM_LYON, TEAM_PARIS, {
+    phase_type: 'single_elim',
+    pool_id: null,
+    pool_name: null,
+    bracket_round: 1,
+    bracket_position: 0,
+    winner_team_id: TEAM_PARIS,
+  }),
+];
+
+/** What each view holds in the team Tournament: no Registration, so no fighters row (ADR-022). */
+export function teamToolTables(): Record<string, unknown[]> {
+  return {
+    ...everyToolTables(),
+    vw_tournament_query_fighters: [],
+    vw_tournament_query_matches: teamBouts(),
+    teams: teamRows(),
+  };
+}
+
+/** The whole select of the one roster reader (`teamRostersOf`), as the tests pin it. */
+export const TEAM_ROSTER_SELECT =
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 // A pool-standings read (by-pool) as the service answers it: UUID ids, and a rank order that the
 // wins-then-points sort would reverse in Pool A (Grace leads with one win, Ada has two).

@@ -194,7 +194,7 @@
     "apps/api/src/modules/mcp/tools/tournament-query.test-helper.ts": {
       "verdict": "no-side-read",
       "hits": 4,
-      "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`) and reads no side; the tools service it drives is its own `not-yet` line (1c-2b)"
+      "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`; the team Tournament's come from the tools' fixtures) and reads no side; the tools service it drives is its own `side-key` line"
     },
     "apps/api/src/modules/me/me-events.service.ts": {
       "verdict": "side-key",
@@ -482,10 +482,15 @@
       "hits": 7,
       "why": "a completed bracket bout is decided with either winner column (`bracketHasChampion`); `resetOwed` reads the grand final by Registration: double elimination refuses a team Tournament (call 2)"
     },
+    "apps/api/src/modules/tournament-query/tournament-query.stats.ts": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the query tools' counts (ruling 1110): a bout's two sides and its winner are keyed by `sideKey` (`sidesOf`, `onSide`, `computeStats`), one rule for a Fighter and a team; a result is `boutOutcomes` over the stored winner and end reason, never the scores"
+    },
     "apps/api/src/modules/tournament-query/tournament-query.tools.service.ts": {
-      "verdict": "not-yet",
-      "hits": 15,
-      "why": "1c: (1c-2b) the assistant's Tournament queries find a Fighter's bouts by Registration (`:268`-`:273`, `:296`-`:310`) and count a Fighter's wins by Registration (`computeStats`, `:696`-`:722`). The bracket table names a bout's winner by side key (`winnerName`, `:855`-`:863`). Their names come from view 0284, which replaced 0193 and names a team side by its team. Not in the design's slice list, put with the rest of a Tournament"
+      "verdict": "side-key",
+      "hits": 6,
+      "why": "the assistant's Tournament queries (1c-2b, ruling 1110): the bout row type declares both kinds of side; a Fighter's or a team's bouts are found and counted by side key through `tournament-query.stats.ts` (`onSide`, `computeStats`); the bracket table names a bout's winner by side key (`winnerName`). Names come from view 0284, which names a team side by its team"
     },
     "apps/api/src/workers/alert-still-wanted.ts": {
       "verdict": "individual-only",

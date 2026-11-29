@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { M1 } from '../../tournament-query/tournament-query.tools.fixtures';
+import { M1, TEAM_ROSTER_SELECT } from '../../tournament-query/tournament-query.tools.fixtures';
 import { QUERY_TOOL_SPECS } from '../../tournament-query/tournament-query.tools';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
 import {
@@ -12,6 +12,7 @@ import {
   readOf,
   resetHarness,
   textOf,
+  TOURNAMENT_ID,
   tools,
   world,
   writes,
@@ -157,6 +158,14 @@ describe('the query panel tools in Claude', () => {
     expect(answer.rows.map((row) => row['Scheduled'])).toEqual(['', '06:00']);
   });
 
+  it('names the team Tournament in the descriptions of the tools whose entrant changes', () => {
+    const registered = tools();
+    for (const name of ['find_fighters', 'get_fighter_stats', 'find_matches', 'rank_fighters']) {
+      expect(registered.get(name)!.config.description, name).toContain('In a team tournament');
+    }
+    expect(registered.get('compare_clubs')!.config.description).toContain('team tournament');
+  });
+
   it('refuses an unknown pool in the panel check words, naming the known pools', async () => {
     const result = await call('find_matches', { pool: 'pool 9' });
 
@@ -164,5 +173,74 @@ describe('the query panel tools in Claude', () => {
     expect(textOf(result)).toBe('Unknown pool: "pool 9". Known pools: Pool A.');
     expect(chains.some((c) => c.table === 'vw_tournament_query_matches')).toBe(false);
     expect(chains.some((c) => c.table === 'vw_tournament_query_fighters')).toBe(false);
+  });
+});
+
+// Ruling 1110: in a team Tournament the team is the entrant, in Claude's English.
+describe('the query panel tools in Claude, in a team Tournament', () => {
+  beforeEach(() => {
+    world.entrantKind = 'team';
+  });
+
+  const parsed = async (name: string, args: Record<string, unknown>) => {
+    const result = await call(name, args);
+    expect(result.isError, textOf(result)).toBeUndefined();
+    expectNoRawIds(result);
+    return JSON.parse(textOf(result)) as {
+      render_hint: string;
+      title: string;
+      columns?: string[];
+      rows?: Record<string, string | number>[];
+      items?: Array<{ label: string; value: string | number }>;
+      card?: Record<string, string | number>;
+      metadata: { notes?: string[] };
+    };
+  };
+
+  it.each(Object.entries({ ...ARGS, get_fighter_stats: { fighter: 'Lyon' } }))(
+    '%s answers with no raw id, and writes nothing',
+    async (name, args) => {
+      const answer = await parsed(name, args);
+
+      // compare_clubs alone has nothing to show: a team has no club.
+      expect(answer.render_hint === 'empty', name).toBe(name === 'compare_clubs');
+      expect(writes).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lists the teams and their members, reading the rosters of this Tournament only', async () => {
+    const answer = await parsed('find_fighters', {});
+
+    expect(answer.columns).toEqual(['Team', 'Member', 'Place']);
+    expect(answer.rows?.slice(0, 3)).toEqual([
+      { Team: 'Lyon', Member: 'Anna Petit', Place: 'Seat 1 · Captain' },
+      { Team: 'Lyon', Member: 'Bea Roux', Place: 'Seat 2' },
+      { Team: 'Lyon', Member: 'Chloé Blanc', Place: 'Reserve' },
+    ]);
+    expect(readOf('teams', TEAM_ROSTER_SELECT)['in']!.mock.calls).toEqual([
+      ['tournament_id', [TOURNAMENT_ID]],
+    ]);
+  });
+
+  it("answers a member's stats with no card and a note naming her team", async () => {
+    const answer = await parsed('get_fighter_stats', { fighter: 'Chloé Blanc' });
+
+    expect(answer.card).toBeUndefined();
+    expect(answer.metadata.notes).toEqual([
+      'Chloé Blanc fights for Lyon: a team match gives no personal stats. Ask about the team.',
+    ]);
+  });
+
+  it('ranks the teams and counts them in the summary', async () => {
+    const ranking = await parsed('rank_fighters', { metric: 'wins', min_matches: 0 });
+    const summary = await parsed('get_tournament_summary', {});
+
+    expect(ranking.title).toBe('Top teams by wins');
+    expect(ranking.rows?.map((row) => [row['Team'], row['Wins']])).toEqual([
+      ['Lyon', 2],
+      ['Paris', 1],
+      ['Nantes', 0],
+    ]);
+    expect(summary.items?.[0]).toEqual({ label: 'Teams', value: 3 });
   });
 });
