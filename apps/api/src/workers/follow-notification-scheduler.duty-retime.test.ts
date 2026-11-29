@@ -7,7 +7,7 @@
  * an id still held is ignored, as on the real queue.
  */
 import { Logger } from '@nestjs/common';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queriedTables } from '../common/testing/supabase-chain';
 import { ALERT_DROPPED, ALERT_SENT, type HeldAlert } from './duty-alert-rings';
 import {
@@ -18,6 +18,10 @@ import {
   NOW,
   setup,
 } from './follow-notification-scheduler.apply.fixtures';
+import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 const HERS = 'follow.referee_starting.duty-1.nina';
 const MINUTE = 60_000;
@@ -152,7 +156,9 @@ describe('a duty that rings for nobody loses the alerts that wait, and keeps one
     await service.scheduleRefereeStarting('duty-1', NOW);
 
     expect(warn.mock.calls).toEqual([
-      ['Referee assignment duty-1: its Matches are unreadable; no follower reminder set: boom'],
+      [
+        'Referee assignment duty-1: its Matches are unreadable; no follower reminder set: the read of matches: no code',
+      ],
     ]);
     expect(set()).toEqual([]);
     expect(gone()).toEqual([]);

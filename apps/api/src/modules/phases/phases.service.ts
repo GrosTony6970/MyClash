@@ -193,6 +193,7 @@ type SeedingResolution =
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { existingPhase } from './existing-phase';
+import { databaseFailed } from '../../common/database-failed';
 
 @Injectable()
 export class PhasesService {
@@ -263,7 +264,7 @@ export class PhasesService {
       .select('weapon, event_id, entrant_kind, events(organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (tournamentError) throw new BadRequestException(tournamentError.message);
+    if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
     const kind = storedKind((tournament as { entrant_kind?: unknown } | null)?.entrant_kind);
     // A team Tournament's Pools are drawn by seed, by rating or at random (rulings 971, 1109);
     // refused fields first.
@@ -420,8 +421,7 @@ export class PhasesService {
       .select('id')
       .single();
 
-    if (phaseError || !phase)
-      throw new BadRequestException(phaseError?.message ?? 'Failed to create phase');
+    if (phaseError || !phase) throw databaseFailed('the write of phases', phaseError ?? {});
     const phaseId = (phase as { id: string }).id;
 
     const createdPools: Array<{ id: string; name: string; matchCount: number }> = [];
@@ -439,8 +439,7 @@ export class PhasesService {
         .select('id')
         .single();
 
-      if (poolError || !pool)
-        throw new BadRequestException(poolError?.message ?? 'Failed to create pool');
+      if (poolError || !pool) throw databaseFailed('the write of pools', poolError ?? {});
       const poolId = (pool as { id: string }).id;
 
       // Insert pool_members — only when this pool has fighters. PostgREST
@@ -454,8 +453,7 @@ export class PhasesService {
             seed: seed + 1,
           })),
         );
-        if (memberRes.error)
-          throw new BadRequestException(memberRes.error.message ?? 'Failed to insert pool members');
+        if (memberRes.error) throw databaseFailed('the write of pool_members', memberRes.error);
 
         // bergerSchedule throws for n < 2 ("Need at least 2 players for a
         // round-robin"). The poolCount cap above prevents this on the
@@ -481,8 +479,7 @@ export class PhasesService {
               blue_score: 0,
             }));
             const matchRes = await this.supabase.service.from('matches').insert(matchInserts);
-            if (matchRes.error)
-              throw new BadRequestException(matchRes.error.message ?? 'Failed to insert matches');
+            if (matchRes.error) throw databaseFailed('the write of matches', matchRes.error);
           }
         }
       }
@@ -639,7 +636,7 @@ export class PhasesService {
     // A switch to team that committed after the kind check above: the database refuses a team
     // Tournament's double elimination (0290), and the door names it as its own check does.
     if (phaseError) {
-      throw entrantKindRefusal(phaseError) ?? new BadRequestException(phaseError.message);
+      throw entrantKindRefusal(phaseError) ?? databaseFailed('the write of phases', phaseError);
     }
     if (!phase) throw new BadRequestException('Failed to create phase');
     const phaseId = (phase as { id: string }).id;
@@ -654,7 +651,7 @@ export class PhasesService {
       );
 
     if (slotInsertError) {
-      throw new BadRequestException(slotInsertError.message);
+      throw databaseFailed('the write of bracket_slots', slotInsertError);
     }
 
     // Single-elim: identify the bronze slot (source_a_type === 'loser_of') and
@@ -711,7 +708,7 @@ export class PhasesService {
       .select('id, entrant_kind, events!inner(organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     let organizationId: string | null = null;
     if (actorUserId !== 'system') {
       const eventEmbed = (tournamentRow as Record<string, unknown> | null)?.['events'];
@@ -776,7 +773,7 @@ export class PhasesService {
     const { error } = await this.supabase.service
       .from('matches')
       .insert(readySlots.map((slot) => placeholderMatchRow(slot, rulesetStamp)));
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
   }
 
   /**
@@ -806,7 +803,7 @@ export class PhasesService {
       .select('config_json')
       .eq('id', phaseId)
       .maybeSingle();
-    if (phaseErr) throw new BadRequestException(phaseErr.message);
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     if (!phaseRow) throw new NotFoundException(`Phase ${phaseId} not found`);
     const config = ((phaseRow as { config_json?: Record<string, unknown> }).config_json ??
       {}) as Record<string, unknown>;
@@ -858,7 +855,7 @@ export class PhasesService {
       .eq('id', phaseId)
       .select('id, config_json')
       .single();
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of phases', updateErr);
 
     await insertAuditLog(this.supabase.service, {
       actorUserId,
@@ -976,7 +973,7 @@ export class PhasesService {
       .in('round', [0, r1Round])
       .order('round', { ascending: true })
       .order('position', { ascending: true });
-    if (slotsErr) throw new BadRequestException(slotsErr.message);
+    if (slotsErr) throw databaseFailed('the read of bracket_slots', slotsErr);
     const slots = (r1Slots ?? []) as Array<{
       id: string;
       round: number;
@@ -1042,7 +1039,7 @@ export class PhasesService {
         .from('bracket_slots')
         .update({ ...seatColumns(kind, 'a', entrantA), ...seatColumns(kind, 'b', entrantB) })
         .eq('id', slot.id);
-      if (updateErr) throw new BadRequestException(updateErr.message);
+      if (updateErr) throw databaseFailed('the write of bracket_slots', updateErr);
 
       // Update any scheduled match for this slot to point to the new fighters.
       const { data: existingMatches } = await this.supabase.service
@@ -1281,7 +1278,7 @@ export class PhasesService {
           ...seatColumns(kind, 'b', update.entrantBId),
         })
         .eq('id', update.slotId);
-      if (slotErr) throw new BadRequestException(slotErr.message);
+      if (slotErr) throw databaseFailed('the write of bracket_slots', slotErr);
 
       // Match row: push whatever sides we know into the placeholder row
       // pre-created at generation (createInitialBracketMatches), inserting
@@ -1521,7 +1518,7 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
-    if (phaseError) throw new BadRequestException(phaseError.message);
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     if (!phase) return { phaseId: null, pools: [] };
 
     const phaseId = (phase as { id: string }).id;
@@ -1534,7 +1531,7 @@ export class PhasesService {
       )
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
 
     const weightedRatings = await this.weightedRatingsForTournament(tournamentId);
     const rows = (data ?? []) as Array<Record<string, unknown>>;
@@ -1767,7 +1764,7 @@ export class PhasesService {
       .eq('id', tournamentId)
       .maybeSingle();
     // A failed read is not "no weapon": that would seed by seed and still say "by rating".
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return (tournament as { weapon?: string | null } | null)?.weapon ?? null;
   }
 
@@ -1923,7 +1920,7 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .in('type', ['single_elim', 'double_elim'])
       .maybeSingle();
-    if (phaseError) throw new BadRequestException(phaseError.message);
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     if (!phase) return null;
 
     const phaseId = (phase as { id: string }).id;
@@ -1935,7 +1932,7 @@ export class PhasesService {
       )
       .eq('phase_id', phaseId)
       .order('round', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of bracket_slots', error);
 
     // Enrich slots so the response shape matches BracketSlotData on
     // the frontend. The projection used to return raw bracket_slots
@@ -2405,7 +2402,7 @@ export class PhasesService {
       .eq('id', phaseId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of phases', error);
     if (!data) throw new NotFoundException(`Phase ${phaseId} not found`);
     return data as Record<string, unknown>;
   }
@@ -2420,7 +2417,7 @@ export class PhasesService {
       )
       .eq('id', poolId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
     if (!data) throw new NotFoundException(`Pool ${poolId} not found`);
     const row = data as Record<string, unknown>;
     const phase = row['phases'] as Record<string, unknown>;
@@ -2473,7 +2470,7 @@ export class PhasesService {
       .select('id, status')
       .eq(column, id)
       .in('status', [...FOUGHT_STATUSES]);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []).map((row) => (row as { id: string }).id);
   }
 
@@ -2604,7 +2601,7 @@ export class PhasesService {
       // just changed is one round trip instead of two, and cannot drift.
       .eq('pool_id', poolId)
       .select('id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
 
     // The time did not move, only the piste, and a queued alert names the piste
     // as well as the time. Frozen at enqueue, it would go on naming the piste
@@ -2637,7 +2634,7 @@ export class PhasesService {
       .select('id, scheduled_at')
       .eq('pool_id', poolId)
       .order('match_number_label', { ascending: true });
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matches = ((matchesData ?? []) as Array<{ id: string; scheduled_at: string | null }>).map(
       (m) => ({ id: m.id, scheduledAt: m.scheduled_at }),
     );
@@ -2692,7 +2689,7 @@ export class PhasesService {
       .from('matches')
       .select('id')
       .eq('pool_id', poolId);
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
 
     let judged: JudgedWrite = { stored: [], matchIds, skippedMatchIds: [] };
@@ -2715,7 +2712,7 @@ export class PhasesService {
         p_match_ids: judged.matchIds,
         p_conflicts: judged.stored,
       });
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the call of replace_match_referee_role', error);
     }
 
     return { poolId, role, refereeId, skippedMatchIds: judged.skippedMatchIds };
@@ -2733,7 +2730,7 @@ export class PhasesService {
       .eq('id', poolId)
       .select('id, name')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of pools', error);
     return data;
   }
 
@@ -2781,7 +2778,7 @@ export class PhasesService {
       .eq('id', teamId)
       .eq('tournament_id', dst.tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of teams', error);
     if (!team) throw new BadRequestException(`Team ${teamId} not found`);
 
     const moved = await this.seatEntrant(dst, poolId, 'team_id', teamId);
@@ -2832,7 +2829,7 @@ export class PhasesService {
           'pool_id',
           stale.map((row) => row['pool_id'] as string),
         );
-      if (delErr) throw new BadRequestException(delErr.message);
+      if (delErr) throw databaseFailed('the write of pool_members', delErr);
     }
 
     // Append at the end (next seed in destination)
@@ -2851,7 +2848,7 @@ export class PhasesService {
       [column]: entrantId,
       seed: nextSeed,
     });
-    if (insErr) throw new BadRequestException(insErr.message);
+    if (insErr) throw databaseFailed('the write of pool_members', insErr);
 
     await this.regeneratePoolMatches(poolId, rulesetStamp);
     for (const sourcePoolId of sourcePoolIds) {
@@ -2876,7 +2873,7 @@ export class PhasesService {
       .delete()
       .eq('pool_id', poolId)
       .eq(poolEntrantColumns(pool.entrantKind).member, entrantId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of pool_members', error);
 
     await this.regeneratePoolMatches(poolId, rulesetStamp);
     await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
@@ -2915,7 +2912,7 @@ export class PhasesService {
       .from('matches')
       .delete()
       .eq('pool_id', poolId);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of matches', delErr);
 
     // Resequence seeds 1..N in current order
     const { data: members } = await this.supabase.service
@@ -2953,7 +2950,7 @@ export class PhasesService {
     }));
     if (matchInserts.length > 0) {
       const { error: insErr } = await this.supabase.service.from('matches').insert(matchInserts);
-      if (insErr) throw new BadRequestException(insErr.message);
+      if (insErr) throw databaseFailed('the write of matches', insErr);
     }
   }
 
@@ -2971,14 +2968,14 @@ export class PhasesService {
       )
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in']);
-    if (regErr) throw new BadRequestException(regErr.message);
+    if (regErr) throw databaseFailed('the read of registrations', regErr);
 
     // 2. Fetch all pool_members for this tournament's pools
     const { data: pooled, error: poolErr } = await this.supabase.service
       .from('pool_members')
       .select('registration_id, pools!inner(phase_id, phases!inner(tournament_id))')
       .eq('pools.phases.tournament_id', tournamentId);
-    if (poolErr) throw new BadRequestException(poolErr.message);
+    if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
     const assignedIds = new Set(
       ((pooled ?? []) as Array<Record<string, unknown>>).map(
         (row) => row['registration_id'] as string,
@@ -3010,7 +3007,7 @@ export class PhasesService {
       .select('entrant_kind')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return storedKind((data as { entrant_kind?: unknown } | null)?.entrant_kind);
   }
 
@@ -3021,13 +3018,13 @@ export class PhasesService {
       .select('id, name, color, logo_url')
       .eq('tournament_id', tournamentId)
       .order('name', { ascending: true });
-    if (teamErr) throw new BadRequestException(teamErr.message);
+    if (teamErr) throw databaseFailed('the read of teams', teamErr);
 
     const { data: pooled, error: poolErr } = await this.supabase.service
       .from('pool_members')
       .select('team_id, pools!inner(phase_id, phases!inner(tournament_id))')
       .eq('pools.phases.tournament_id', tournamentId);
-    if (poolErr) throw new BadRequestException(poolErr.message);
+    if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
     const seated = new Set(
       ((pooled ?? []) as Array<{ team_id: string | null }>).map((row) => row.team_id),
     );
@@ -3055,16 +3052,16 @@ export class PhasesService {
 
     // Cascade by hand — FK cascade is not enabled everywhere in the schema.
     const matchesRes = await this.supabase.service.from('matches').delete().eq('pool_id', poolId);
-    if (matchesRes.error) throw new BadRequestException(matchesRes.error.message);
+    if (matchesRes.error) throw databaseFailed('the write of matches', matchesRes.error);
 
     const membersRes = await this.supabase.service
       .from('pool_members')
       .delete()
       .eq('pool_id', poolId);
-    if (membersRes.error) throw new BadRequestException(membersRes.error.message);
+    if (membersRes.error) throw databaseFailed('the write of pool_members', membersRes.error);
 
     const poolRes = await this.supabase.service.from('pools').delete().eq('id', poolId);
-    if (poolRes.error) throw new BadRequestException(poolRes.error.message);
+    if (poolRes.error) throw databaseFailed('the write of pools', poolRes.error);
 
     // If this was the last pool in the phase, drop the phase too.
     const { data: siblings } = await this.supabase.service
@@ -3107,7 +3104,7 @@ export class PhasesService {
 
     // Order matters: matches → pool_members → pools → phase.
     const matchesRes = await this.supabase.service.from('matches').delete().eq('phase_id', phaseId);
-    if (matchesRes.error) throw new BadRequestException(matchesRes.error.message);
+    if (matchesRes.error) throw databaseFailed('the write of matches', matchesRes.error);
 
     const { data: pools } = await this.supabase.service
       .from('pools')
@@ -3119,14 +3116,14 @@ export class PhasesService {
         .from('pool_members')
         .delete()
         .in('pool_id', poolIds);
-      if (membersRes.error) throw new BadRequestException(membersRes.error.message);
+      if (membersRes.error) throw databaseFailed('the write of pool_members', membersRes.error);
 
       const poolsRes = await this.supabase.service.from('pools').delete().eq('phase_id', phaseId);
-      if (poolsRes.error) throw new BadRequestException(poolsRes.error.message);
+      if (poolsRes.error) throw databaseFailed('the write of pools', poolsRes.error);
     }
 
     const phaseRes = await this.supabase.service.from('phases').delete().eq('id', phaseId);
-    if (phaseRes.error) throw new BadRequestException(phaseRes.error.message);
+    if (phaseRes.error) throw databaseFailed('the write of phases', phaseRes.error);
   }
 
   /**
@@ -3168,8 +3165,7 @@ export class PhasesService {
         })
         .select('id')
         .single();
-      if (phaseError || !phase)
-        throw new BadRequestException(phaseError?.message ?? 'Failed to create phase');
+      if (phaseError || !phase) throw databaseFailed('the write of phases', phaseError ?? {});
       phaseId = (phase as { id: string }).id;
     }
 
@@ -3193,8 +3189,7 @@ export class PhasesService {
       })
       .select('id, name, sort_order')
       .single();
-    if (poolError || !pool)
-      throw new BadRequestException(poolError?.message ?? 'Failed to create pool');
+    if (poolError || !pool) throw databaseFailed('the write of pools', poolError ?? {});
 
     const row = pool as { id: string; name: string; sort_order: number };
     return { id: row.id, name: row.name, sortOrder: row.sort_order };
@@ -3313,7 +3308,7 @@ export class PhasesService {
         )
         .eq('event_id', eventId)
         .in('scope_type', ['pool', 'match']);
-      if (assignErr) throw new BadRequestException(assignErr.message);
+      if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
       assignmentRows = (data ?? []) as unknown as RefereeAssignmentRow[];
     }
     // One skills query for the whole tournament, however many assignments it

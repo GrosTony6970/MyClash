@@ -7,7 +7,7 @@
  * The seeded double applies no write: `pool_members` is seeded as it reads AFTER the change.
  */
 import { BadRequestException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
   writesTo,
@@ -16,6 +16,10 @@ import {
 } from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 const pool = (id: string) => ({
   id,
@@ -152,7 +156,7 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
       // The delete lands, the insert is refused.
       matches: [
         { data: null, error: null },
-        { data: null, error: { message: 'boom' } },
+        { data: null, error: { message: 'boom', code: '23505' } },
       ],
       phases: PHASES,
     });

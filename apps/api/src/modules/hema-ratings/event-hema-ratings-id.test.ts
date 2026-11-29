@@ -14,7 +14,7 @@
  * differ — the roster row's wins. Pool generation and bracket seeding use A
  * alone; the rest use all three.
  */
-import { BadRequestException } from '@nestjs/common';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   mockSupabase,
@@ -246,12 +246,12 @@ describe("bracket seeding by rating rates a fighter by the roster row's id first
     });
   });
 
-  it('answers a 400 when the weapon read is refused: never seed order as "by rating"', async () => {
+  it('fails when the weapon read is refused: never seed order as "by rating"', async () => {
+    quietDatabaseLog();
     const refused = { data: null, error: { message: 'weapon read refused' } as never };
     const { service, supabase } = makeService(bracketOf(refused));
     const reseed = service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'by-rating' });
-    await expect(reseed).rejects.toThrow(BadRequestException);
-    await expect(reseed).rejects.toThrow('weapon read refused');
+    await expect(reseed).rejects.toThrow('the read of tournaments: no code');
     expect(selectsFor(supabase.from, 'tournaments')).toEqual(['weapon']);
     expect(resolveWeightedRatings).not.toHaveBeenCalled();
     expect(supabase.writes).toEqual([]);

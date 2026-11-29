@@ -1,7 +1,8 @@
-import { BadRequestException, NotFoundException, type Logger } from '@nestjs/common';
+import { NotFoundException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { teamRostersOf } from '../teams/team-roster-read';
 import type { GearMemberWho, GearSideWho } from './gear';
+import { databaseFailed } from '../../common/database-failed';
 
 const BOUT_SELECT =
   'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phases!inner(tournament_id, tournaments!inner(weapon, event_id))';
@@ -47,7 +48,7 @@ export async function boutGearSides(
     .select(BOUT_SELECT)
     .eq('id', matchId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of matches', error);
   if (!data) throw new NotFoundException(`Match ${matchId} not found`);
 
   const row = data as unknown as BoutRow;
@@ -141,7 +142,7 @@ async function personsByRegistration(
     .from('registrations')
     .select('id,person_id')
     .in('id', registrationIds);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of registrations', error);
   return new Map(
     ((data ?? []) as Array<{ id: string; person_id: string | null }>).map((row) => [
       row.id,

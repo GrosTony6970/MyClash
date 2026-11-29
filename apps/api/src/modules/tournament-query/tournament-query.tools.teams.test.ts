@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TournamentQueryToolsService } from './tournament-query.tools.service';
 import {
@@ -19,6 +19,10 @@ import {
   tournament,
 } from './tournament-query.tools.fixtures';
 import { queryWords } from './tournament-query.words';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 // Ruling 1110: in a team Tournament the team is the entrant. The words are Claude's English.
 const en = queryWords('en');
@@ -87,10 +91,12 @@ describe('find_fighters in a team Tournament', () => {
     expect(pages[1]!['gt']!.mock.calls).toEqual([['id', TEAM_NANTES]]);
   });
 
-  it('answers a refused roster page as a 400 with the database text', async () => {
+  it('answers a refused roster page in our words, never the database text', async () => {
     fromMock.mockImplementation(() => awaitableChain({ data: null, error: { message: 'boom' } }));
 
-    await expect(run('find_fighters', {})).rejects.toThrow(new BadRequestException('boom'));
+    await expect(run('find_fighters', {})).rejects.toThrow(
+      new OwnWordsError('a paged read of the team rosters: no code'),
+    );
   });
 
   it('matches a member by her name, showing her team, and a team by its name', async () => {

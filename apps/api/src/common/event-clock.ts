@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, DEFAULT_EVENT_TIMEZONE, isIanaZone } from '@myclash/time';
+import { databaseFailed } from './database-failed';
 
 /**
  * An Event's clock: its first day and the zone its wall-clock times are read in. The one owner
@@ -37,7 +38,8 @@ export interface EventClock {
 
 /**
  * The Event's first day and zone, warning on `logger` when the stored zone is unknown.
- * 400 on a read error or a first day that is not a date; 404 when there is no such Event.
+ * A failed read answers through `databaseFailed`; a first day that is not a date is a 400; 404
+ * when there is no such Event.
  */
 export async function readEventClock(
   db: SupabaseClient,
@@ -49,7 +51,7 @@ export async function readEventClock(
     .select('start_date, timezone')
     .eq('id', eventId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of events', error);
   const row = data as { start_date: string | null; timezone: unknown } | null;
   if (!row) throw new NotFoundException('Event not found');
   const firstDay = addDays(row.start_date?.slice(0, 10), 0);

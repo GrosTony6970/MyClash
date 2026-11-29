@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
@@ -8,6 +8,10 @@ import {
   resolvePhaseBouts,
   resolvePoolBouts,
 } from './duty-windows';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * The seeded double, which applies `.in()`, and decoys: another Pool with an
@@ -123,7 +127,7 @@ describe('readDutyStarts', () => {
     const { client } = db({ matches: { data: null, error: { message: 'matches exploded' } } });
 
     await expect(startOf(client, { id: 'd1', matchId: null, poolId: 'pool-a' })).rejects.toThrow(
-      'matches exploded',
+      'the read of matches: no code',
     );
   });
 
@@ -313,7 +317,7 @@ describe('resolveDutyWindows', () => {
       ['d2', { startsAt: null, endsAt: null }],
     ]);
     expect(log.warn).toHaveBeenCalledTimes(1);
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain('matches exploded');
+    expect(String(log.warn.mock.calls[0]?.[0])).toContain('the read of matches: no code');
     expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT_A);
   });
 });
@@ -400,7 +404,7 @@ describe('resolvePoolBouts', () => {
     const log = logger();
 
     await expect(resolvePoolBouts(client, log, EVENT_A, ['pool-x'])).rejects.toThrow(
-      'matches exploded',
+      'the read of matches: no code',
     );
     expect(log.warn).not.toHaveBeenCalled();
   });
@@ -441,7 +445,7 @@ describe('resolvePhaseBouts', () => {
     const log = logger();
 
     await expect(resolvePhaseBouts(client, log, EVENT_A, ['phase-a'])).rejects.toThrow(
-      'matches exploded',
+      'the read of matches: no code',
     );
     expect(log.warn).not.toHaveBeenCalled();
   });

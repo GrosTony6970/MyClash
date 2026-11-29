@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import {
   BOARD_MATCH_SELECT,
@@ -10,6 +12,10 @@ import {
   readSwissRoundNumbers,
   type MatchRow,
 } from './schedule-grid-reads';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * The board's reads past the cut of 1,000 rows (ruling 1138): the bouts are paged by id and put in
@@ -78,11 +84,18 @@ describe('readBoardMatches', () => {
     expect(db.from).not.toHaveBeenCalled();
   });
 
-  it('answers a refused page as a 400 with the database text', async () => {
+  it('answers a refused page in our words, never the database text', async () => {
     const db = mockSupabase({ matches: { data: null, error: { message: 'boom' } } });
     const read = readBoardMatches(db.service as never, ['ph-1']);
+    await expect(read).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(read).rejects.toThrow('a paged read of the schedule board: no code');
+  });
+
+  it('answers a page the database refused by its code as a 400 in our words', async () => {
+    const db = mockSupabase({ matches: { data: null, error: { message: 'boom', code: '22P02' } } });
+    const read = readBoardMatches(db.service as never, ['ph-1']);
     await expect(read).rejects.toBeInstanceOf(BadRequestException);
-    await expect(read).rejects.toThrow('boom');
+    await expect(read).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
   });
 
   describe('the order after paging', () => {
@@ -217,12 +230,25 @@ describe('the lookups by id', () => {
     expect(filtersFor(db.from, view, 'gt')).toEqual([]);
   });
 
-  it('answers a refused lookup as a 400, not a card without its name', async () => {
+  it('fails a refused lookup in our words, not a card without its name', async () => {
     const db = mockSupabase({
       vw_tournament_query_matches: { data: null, error: { message: 'boom' } },
     });
     await expect(readFighterNames(db.service as never, ['m1'])).rejects.toBeInstanceOf(
-      BadRequestException,
+      OwnWordsError,
+    );
+  });
+
+  // The read's own name is the one clue a failed piece leaves in the log (ruling 867).
+  it.each([
+    ['pools', readPools],
+    ['bracket_slots', readBracketSlotSources],
+    ['swiss_rounds', readSwissRoundNumbers],
+    ['vw_tournament_query_matches', readFighterNames],
+  ] as const)('names the read of %s when a piece of it is refused', async (table, read) => {
+    const db = mockSupabase({ [table]: { data: null, error: { message: 'boom' } } });
+    await expect(read(db.service as never, ['x1'])).rejects.toThrow(
+      new OwnWordsError(`the read of ${table}: no code`),
     );
   });
 

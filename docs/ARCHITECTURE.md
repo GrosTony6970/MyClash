@@ -2645,7 +2645,8 @@ Slot holder with no rating do not count. A team with no rated Slot holder has no
 rates nobody, so the order is seed order, as for Fighters. The draw keeps its own team read: a team
 the roster read does not return is unrated, never dropped. Both reads, and the Fighter path's
 Registration reads, are paged by id (`apps/api/src/modules/phases/entrant-reads.ts`); a refused
-page is a 400. A refused read of the Tournament's weapon is a 400 too, never "no weapon". A team
+page fails the draw through `databaseFailed` (§14.2). A refused read of the Tournament's weapon
+fails it too, never "no weapon". A team
 seat, in a Pool or waiting for one, carries the team's rating (`poolSeatOf`, `hemaWeightedRating`).
 The Pools page offers "By rating" for a team Tournament and shows the badge to one decimal, titled
 "Average HEMA rating of the named seat-holders" (ruling 1134); a team with no rating shows none.
@@ -5351,7 +5352,7 @@ The board's reads page past PostgREST's 1,000-row cut (ruling 1138;
 200 Phases at a time, then put back in the board's order in code: by instant (placed before
 unplaced), then label with a missing label last, then id. Its Pools, bracket slots, Swiss rounds
 and Fighter names are read in pieces of 200 ids. The referee inputs page their duties and
-Registrations the same way. A refused page is a 400.
+Registrations the same way. A refused page fails the read through `databaseFailed` (§14.2).
 
 ---
 

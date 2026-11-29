@@ -11,6 +11,7 @@ import { storedKind } from '../events/tournament-kind';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { TournamentContext } from './tournament-query.types';
+import { databaseFailed } from '../../common/database-failed';
 
 export const DEFAULT_RATE_LIMIT = 60;
 
@@ -68,7 +69,7 @@ export async function queryTournamentContext(
     .select('id, event_id, name, weapon, entrant_kind, events(organization_id, timezone)')
     .eq('id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of tournaments', error);
   if (!data) throw tournamentNotFound(tournamentId);
   const row = data as TournamentRow;
   const organizationId = row.events?.organization_id;
@@ -98,7 +99,7 @@ export async function readQuerySettings(supabase: SupabaseService, tournamentId:
     .select('access_policy, rate_limit_per_hour')
     .eq('tournament_id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of tournament_query_settings', error);
   return mapQuerySettings(data as QuerySettingsRow | null);
 }
 

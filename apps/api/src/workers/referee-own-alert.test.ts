@@ -7,7 +7,7 @@
  * an alert that fired is kept with the start it rang for, and that record is the memory.
  */
 import { Logger } from '@nestjs/common';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALERT_DROPPED, ALERT_SENT, type HeldAlert } from './duty-alert-rings';
 import {
   filtersFor,
@@ -18,6 +18,10 @@ import {
 } from '../common/testing/supabase-chain';
 import { holdingQueue } from './follow-notification-scheduler.apply.fixtures';
 import { NotificationSchedulerService } from './notification-scheduler.worker';
+import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 const at = (hhmm: string) => `2026-05-02T${hhmm}:00.000Z`;
 const NOW = new Date(at('09:55'));
@@ -235,7 +239,7 @@ describe('many duties at once: a retime of the bouts hands every locked duty the
     ],
     [
       'matches',
-      'Referee assignment paul-final: its Matches are unreadable; its reminder is left as it was: boom',
+      'Referee assignment paul-final: its Matches are unreadable; its reminder is left as it was: the read of matches: no code',
     ],
   ])('a failed read of %s is said once, and leaves the alert as it was', async (table, said) => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

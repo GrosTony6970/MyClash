@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type` — `import type` erases the DI metadata and
 // the dependency arrives undefined at runtime.
@@ -22,6 +22,7 @@ import {
   readPools,
   readSwissRoundNumbers,
 } from './schedule-grid-reads';
+import { databaseFailed } from '../../common/database-failed';
 
 interface PhaseRow {
   id: string;
@@ -123,7 +124,7 @@ export class ScheduleGridService {
       .from('phases')
       .select('id, type, tournament_id, config_json')
       .in('tournament_id', tournamentIds);
-    if (phasesErr) throw new BadRequestException(phasesErr.message);
+    if (phasesErr) throw databaseFailed('the read of phases', phasesErr);
     const phases = ((phasesData ?? []) as PhaseRow[]).filter((p) => Boolean(p.id));
     if (phases.length === 0) return [];
     const phaseIds = phases.map((p) => p.id);

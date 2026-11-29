@@ -1,8 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventZone, readEventClock } from './event-clock';
+import { OwnWordsError } from './log-reason';
 import { mockSupabase, selectsFor, type TableSeed } from './testing/supabase-chain';
+import { quietDatabaseLog } from './testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 describe('eventZone', () => {
   it('keeps an IANA zone', () => {
@@ -54,10 +59,10 @@ describe('readEventClock', () => {
     await expect(run()).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('is a 400 when the read fails', async () => {
+  it('is a fault in our words when the read fails, never the database’s text', async () => {
     const { run } = read({ data: null, error: { message: 'events exploded' } });
-    await expect(run()).rejects.toThrow(BadRequestException);
-    await expect(run()).rejects.toThrow('events exploded');
+    await expect(run()).rejects.toThrow(OwnWordsError);
+    await expect(run()).rejects.toThrow('the read of events: no code');
   });
 
   for (const startDate of ['next spring', null]) {

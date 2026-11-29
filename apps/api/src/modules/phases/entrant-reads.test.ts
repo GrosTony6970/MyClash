@@ -1,10 +1,13 @@
 /**
  * The reads Pools and brackets draw from (call 7 of slice 1c-2b). PostgREST answers 1000 rows at
  * most and says nothing: the 1001st team, and the 1001st Registration, must still be drawn. A
- * refused page is a 400 with the database's text.
+ * refused page fails through `databaseFailed`: a fault in our words (a scrubbed 500), or a 400
+ * `database_refused` when the database names a refusal; never the database's text.
  */
 import { BadRequestException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import {
   readPoolRegistrations,
@@ -12,6 +15,10 @@ import {
   readTeamsForDraw,
   readTournamentRosters,
 } from './entrant-reads';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 const T = 't-1';
 const id = (i: number) => `r-${String(i).padStart(4, '0')}`;
@@ -89,20 +96,30 @@ describe('readRatedRegistrations', () => {
 });
 
 describe('a refused page', () => {
-  const refused = () =>
+  const refused = (code?: string) =>
     mockSupabase({
-      teams: { data: null, error: { message: 'boom' } as never },
-      registrations: { data: null, error: { message: 'boom' } as never },
+      teams: { data: null, error: { message: 'boom', code } as never },
+      registrations: { data: null, error: { message: 'boom', code } as never },
     });
-
-  it.each([
+  const READS = [
     ['readTeamsForDraw', readTeamsForDraw],
     ['readTournamentRosters', readTournamentRosters],
     ['readPoolRegistrations', readPoolRegistrations],
     ['readRatedRegistrations', readRatedRegistrations],
-  ] as const)('%s answers a 400 with the database text', async (_name, read) => {
+  ] as const;
+
+  it.each(READS)('%s answers a fault in our words, never the database text', async (_n, read) => {
     const error = await read(refused().service as never, T).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as OwnWordsError).message).toBe('a paged read of the entrants: no code');
+  });
+
+  it.each(READS)('%s answers a refusal by its code, as a 400 in our words', async (_n, read) => {
+    const error = await read(refused('22P02').service as never, T).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BadRequestException);
-    expect((error as BadRequestException).message).toBe('boom');
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: DATABASE_REFUSED_MESSAGE,
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BOOM,
   HIS_DUTY,
@@ -7,6 +7,10 @@ import {
   NOW,
   setup,
 } from './follow-notification-scheduler.apply.fixtures';
+import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * What a failed read does to a follower's alerts (rulings 207, 209).
@@ -48,7 +52,12 @@ describe('for one follower nothing is best effort: his alerts were removed just 
     ['scheduleRefereeStarting', 'duty-1', 'referee_assignments', 'assignment duty-1 unreadable'],
     ['scheduleRefereeStarting', 'duty-1', 'persons', 'Roster rows of a referee unreadable: boom'],
     ['scheduleRefereeStarting', 'duty-1', 'follows', 'Followers of a referee unreadable: boom'],
-    ['scheduleRefereeStarting', 'duty-1', 'matches', 'duty-1: its Matches are unreadable: boom'],
+    [
+      'scheduleRefereeStarting',
+      'duty-1',
+      'matches',
+      'duty-1: its Matches are unreadable: the read of matches: no code',
+    ],
     ['scheduleWorkshopStarting', 'session-1', 'workshop_sessions', 'session-1 unreadable: boom'],
     ['scheduleWorkshopStarting', 'session-1', 'workshop_instructors', 'Instructors of a Workshop'],
     ['scheduleWorkshopStarting', 'session-1', 'persons', 'Roster rows of the instructors'],

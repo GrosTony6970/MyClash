@@ -41,6 +41,7 @@ import type {
   TournamentContext,
   TournamentToolContext,
 } from './tournament-query.types';
+import { databaseFailed } from '../../common/database-failed';
 
 type FighterRow = {
   tournament_id: string;
@@ -211,7 +212,7 @@ export class TournamentQueryToolsService {
       .from('vw_tournament_query_fighters')
       .select('*')
       .eq('tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of vw_tournament_query_fighters', error);
     return (data ?? []) as FighterRow[];
   }
 
@@ -231,7 +232,8 @@ export class TournamentQueryToolsService {
     try {
       return await teamRostersOf(this.supabase.service, { tournamentIds: [tournamentId] });
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of the team rosters', err);
       throw err;
     }
   }
@@ -268,7 +270,7 @@ export class TournamentQueryToolsService {
       .from('vw_tournament_query_matches')
       .select('*')
       .eq('tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of vw_tournament_query_matches', error);
     return (data ?? []) as MatchRow[];
   }
 
@@ -277,7 +279,7 @@ export class TournamentQueryToolsService {
       .from('vw_tournament_query_exchange_summary')
       .select('*')
       .eq('tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of vw_tournament_query_exchange_summary', error);
     return (data ?? []) as ExchangeSummaryRow[];
   }
 
@@ -286,7 +288,7 @@ export class TournamentQueryToolsService {
       .from('event_programme_blocks')
       .select('event_id, competition_id, competition_phase, label, start_time, end_time')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_programme_blocks', error);
     return ((data ?? []) as ProgrammeRow[]).filter(
       (row) => !row.competition_id || row.competition_id === tournamentId,
     );
@@ -297,7 +299,7 @@ export class TournamentQueryToolsService {
       .from('vw_tournament_query_referees')
       .select('*')
       .eq('event_id', tournament.eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of vw_tournament_query_referees', error);
     return ((data ?? []) as RefereeRow[]).filter(
       (row) => !row.tournament_id || row.tournament_id === tournament.tournamentId,
     );

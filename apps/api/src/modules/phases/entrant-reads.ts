@@ -1,15 +1,15 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import type { DrawTeam } from './team-pool-draw';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The reads Pools and brackets draw a Tournament's entrants from (call 7 of slice 1c-2b, ruling
  * 1138). PostgREST cuts a read at 1000 rows and says nothing, so each read is paged by id
- * (`readEveryRowById`): the 1001st team or Registration is drawn too. A refused page is a 400 with
- * the database's text, as the Teams list answers it (`teams.service.ts`).
+ * (`readEveryRowById`): the 1001st team or Registration is drawn too. A refused page answers
+ * through `databaseFailed` (a scrubbed 500, or a 400 `database_refused`).
  */
 
 type Row = Record<string, unknown>;
@@ -18,7 +18,7 @@ async function orRefused<T>(read: Promise<T>): Promise<T> {
   try {
     return await read;
   } catch (err) {
-    if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+    if (err instanceof PageReadFailed) throw databaseFailed('a paged read of the entrants', err);
     throw err;
   }
 }

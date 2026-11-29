@@ -10,10 +10,14 @@
  * Postgres replay's to prove.
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 const POOLS: SupabaseRow[] = [
   {
@@ -51,7 +55,11 @@ const unexpected = (): never => {
 };
 
 function makeService(
-  options: { locked?: boolean; rpcError?: { message: string }; noBoard?: boolean } = {},
+  options: {
+    locked?: boolean;
+    rpcError?: { message: string; code?: string };
+    noBoard?: boolean;
+  } = {},
 ) {
   const supabase = mockSupabase({
     pools: { rows: POOLS },
@@ -197,9 +205,9 @@ describe('the per-Pool referee door (ADR-016)', () => {
     },
   );
 
-  it('a failed replace is a 400, and the service writes nothing of its own', async () => {
+  it('a refused replace is a 400, and the service writes nothing of its own', async () => {
     const { service, supabase } = makeService({
-      rpcError: { message: 'violates foreign key constraint' },
+      rpcError: { message: 'violates foreign key constraint', code: '23503' },
     });
     await expect(
       service.setPoolRefereeRoleAssignment('pool-1', 'arbitre_declarant', 'person-7', 'user-1'),

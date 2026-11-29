@@ -7,11 +7,15 @@
  * reordered, and then asserts against the wrong response while still passing.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { RefereeMatchAssignmentsService } from './referee-match-assignments.service';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SettingsService } from './settings.service';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 const fromMock = vi.fn();
 const assertOrgRole = vi.fn();
@@ -378,7 +382,7 @@ describe('RefereeMatchAssignmentsService', () => {
     ]);
   });
 
-  it('answers 400, not a clean board, when the teams cannot be read', async () => {
+  it('fails in our words, not a clean board, when the teams cannot be read', async () => {
     const service = makeService({
       events: eventChain(),
       referee_assignments: chain({ data: [], error: null }),
@@ -386,8 +390,8 @@ describe('RefereeMatchAssignmentsService', () => {
       teams: chain({ data: null, error: { message: 'boom' } }),
     });
 
-    await expect(service.getForEvent('event-1', 'user-1')).rejects.toBeInstanceOf(
-      BadRequestException,
+    await expect(service.getForEvent('event-1', 'user-1')).rejects.toThrow(
+      'a paged read of the team rosters: no code',
     );
   });
 });

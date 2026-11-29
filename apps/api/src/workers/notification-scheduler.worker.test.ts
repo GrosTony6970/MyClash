@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, selectsFor } from '../common/testing/supabase-chain';
 import {
   buildNotificationJobId,
@@ -8,6 +8,10 @@ import {
   NotificationSchedulerService,
   NotificationSchedulerWorker,
 } from './notification-scheduler.worker';
+import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 // Whether an alert is still WANTED when it fires is another question (ruling 213), held in
 // alert-still-wanted.test.ts: here every alert is.
@@ -480,7 +484,7 @@ describe('notification scheduler jobs', () => {
       expect(queue.add).not.toHaveBeenCalled();
       expect(older.remove).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(String(warn.mock.calls[0]?.[0])).toContain('matches exploded');
+      expect(String(warn.mock.calls[0]?.[0])).toContain('the read of matches: no code');
       warn.mockRestore();
     });
   });

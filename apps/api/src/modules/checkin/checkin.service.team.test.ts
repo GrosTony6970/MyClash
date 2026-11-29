@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { BadRequestException } from '@nestjs/common';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { CheckinService } from './checkin.service';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * The desk's next bout for a member of a team (slice 1c-2b, call 13): a Slot holder and a Reserve
@@ -164,13 +169,15 @@ describe('CheckinService.listRoster: a member of a team', () => {
     expect(filtersFor(supabase.from, 'matches', 'or')).toEqual([]);
   });
 
-  it('answers a refused seat page as a 400 with the database text', async () => {
+  it('answers a refused seat page as a 400 in our words, never the database text', async () => {
     const { service } = serviceOver({
       persons: { rows: [person('anna')] },
-      team_slots: { data: null, error: { message: 'boom' } },
+      team_slots: { data: null, error: { message: 'boom', code: '22P02' } },
       matches: { rows: [] },
     });
 
-    await expect(service.listRoster(REQ)).rejects.toThrow(new BadRequestException('boom'));
+    await expect(service.listRoster(REQ)).rejects.toThrow(
+      new BadRequestException({ code: 'database_refused', message: DATABASE_REFUSED_MESSAGE }),
+    );
   });
 });

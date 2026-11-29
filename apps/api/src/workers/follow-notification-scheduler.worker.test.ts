@@ -1,7 +1,11 @@
 import { Logger } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, selectsFor } from '../common/testing/supabase-chain';
 import { FollowNotificationSchedulerService } from './follow-notification-scheduler.worker';
+import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 function makeQueue() {
   return {
@@ -352,7 +356,7 @@ describe('follow notification scheduler — a followed referee starting', () => 
 
     expect(queue.add).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toContain('matches exploded');
+    expect(String(warn.mock.calls[0]?.[0])).toContain('the read of matches: no code');
     warn.mockRestore();
   });
 });

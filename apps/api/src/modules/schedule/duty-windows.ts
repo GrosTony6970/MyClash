@@ -1,9 +1,10 @@
-import { BadRequestException, type Logger } from '@nestjs/common';
+import { type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hullMs, matchWindowMs } from '@myclash/schedule-core';
 import { resolveMatchLengths } from './match-lengths';
 import { resolveNextBoutEnds } from './next-bout-end';
 import { plannedEndIso, plannedLengthOf } from './planned-length';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * When a referee duty happens, worked out from the Matches it covers (ADR-017).
@@ -83,7 +84,7 @@ async function readMatches(
   const pages = await Promise.all(
     chunks.map(async (chunk) => {
       const { data, error } = await db.from('matches').select(columns).in(column, chunk);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of matches', error);
       return (data ?? []) as unknown as Array<{
         id: string;
         pool_id: string | null;

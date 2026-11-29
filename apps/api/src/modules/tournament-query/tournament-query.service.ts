@@ -38,6 +38,7 @@ import type {
   ToolResult,
   TournamentContext,
 } from './tournament-query.types';
+import { databaseFailed } from '../../common/database-failed';
 
 const FEATURE = 'natural_language_query';
 const ESTIMATED_COST_EUR = 0.003;
@@ -192,7 +193,7 @@ export class TournamentQueryService {
       .eq('user_id', actorUserId)
       .order('created_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournament_query_history', error);
     return { queries: data ?? [] };
   }
 
@@ -224,7 +225,7 @@ export class TournamentQueryService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournament_query_settings', error);
     return mapQuerySettings(data as QuerySettingsRow);
   }
 
@@ -239,7 +240,7 @@ export class TournamentQueryService {
       .eq('organization_id', orgId)
       .eq('is_active', true)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_ai_keys', error);
     if (!data) throw noAiProvider();
   }
 

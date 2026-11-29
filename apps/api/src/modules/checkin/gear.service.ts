@@ -20,6 +20,7 @@ import {
   type GearCheckRow,
 } from './gear';
 import { boutGearSides } from './match-gear-read';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The gear table's answer: the roster, and whether the ceiling cut it short. */
 export type GearList = DeskList<GearEntry>;
@@ -126,7 +127,7 @@ export class GearService {
       })
       .select('person_id,weapon_id,result,reason,checked_at')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_gear_checks', error);
     return data;
   }
 
@@ -245,7 +246,7 @@ export class GearService {
         .select('id,weapon')
         .eq('event_id', eventId)
         .in('id', piece);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of tournaments', error);
       for (const row of (data ?? []) as Array<{ id: string; weapon: string | null }>) {
         weapons.set(row.id, row.weapon);
       }
@@ -262,7 +263,7 @@ export class GearService {
       .from('weapon_catalog')
       .select('id,slug,name')
       .in('slug', slugs);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of weapon_catalog', error);
     return new Map(
       ((data ?? []) as Array<{ id: string; slug: string; name: string }>).map((row) => [
         row.slug,
@@ -292,12 +293,12 @@ export class GearService {
     return latestCheckPerWeapon(rows as unknown as GearCheckRow[]);
   }
 
-  /** A refused page is a 400 with the database's text, as every other gear read answers it. */
+  /** A refused page answers through `databaseFailed`, as every other gear read does. */
   private async readEveryRefused<T>(read: () => Promise<T>): Promise<T> {
     try {
       return await read();
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed) throw databaseFailed('a paged read of the gear desk', err);
       throw err;
     }
   }
@@ -309,7 +310,7 @@ export class GearService {
       .eq('event_id', eventId)
       .eq('id', personId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     if (!data) throw new BadRequestException('Person is not on this event roster');
   }
 }

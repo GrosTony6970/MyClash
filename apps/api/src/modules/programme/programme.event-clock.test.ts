@@ -1,5 +1,5 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
   selectsFor,
@@ -8,6 +8,11 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { ProgrammeService } from './programme.service';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * Generate, move a bar, delay the day and delete a bar read a bar's "HH:MM" on the EVENT's clock
@@ -190,13 +195,13 @@ describe('generate on the Event clock', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('is a 400 when the Event read fails, not the 404 it fell into before', async () => {
+  it('fails in our words when the Event read fails, not the 404 it fell into before', async () => {
     const { service } = harness({
       event: { data: null, error: { message: 'events exploded' } },
       bars: [bar({})],
     });
 
-    await expect(service.generate(EVENT, {}, CALLER)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.generate(EVENT, {}, CALLER)).rejects.toBeInstanceOf(OwnWordsError);
   });
 
   // CONTROL: green on HEAD too; held by the falsifier (no row -> 400).
@@ -297,14 +302,12 @@ describe('deleteBlock on the Event clock', () => {
   });
 
   // CONTROL: green on HEAD too; held by the falsifier (read error ignored).
-  it('is a 400 when the Event read fails', async () => {
+  it('fails in our words when the Event read fails', async () => {
     const { service } = harness({
       event: { data: null, error: { message: 'events exploded' } },
       bars: [bar({ id: 'pools' })],
     });
 
-    await expect(service.deleteBlock(EVENT, 'pools', CALLER)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(service.deleteBlock(EVENT, 'pools', CALLER)).rejects.toBeInstanceOf(OwnWordsError);
   });
 });

@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { BadRequestException } from '@nestjs/common';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { CheckinService } from './checkin.service';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * The desk's reads past the cut of 1000 rows (ruling 1138): PostgREST answers 1000 rows at most
@@ -138,12 +143,14 @@ describe('CheckinService.listRoster — the next bout past 1000 rows', () => {
     expect(pieces('registrations')).toEqual([200, 1]);
   });
 
-  it('answers a refused page as a 400 with the database text', async () => {
+  it('answers a refused page as a 400 in our words, never the database text', async () => {
     const { service } = serviceOver({
       persons: { rows: [person('p1')] },
-      registrations: { data: null, error: { message: 'boom' } },
+      registrations: { data: null, error: { message: 'boom', code: '22P02' } },
     });
 
-    await expect(service.listRoster(REQ)).rejects.toThrow(new BadRequestException('boom'));
+    await expect(service.listRoster(REQ)).rejects.toThrow(
+      new BadRequestException({ code: 'database_refused', message: DATABASE_REFUSED_MESSAGE }),
+    );
   });
 });

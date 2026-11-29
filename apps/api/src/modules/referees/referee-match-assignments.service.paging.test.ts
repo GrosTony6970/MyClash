@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { RefereeMatchAssignmentsService } from './referee-match-assignments.service';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * The board's referee inputs past the cut of 1,000 rows (ruling 1138): the duties and the
- * Registrations are paged by id, the Registrations in pieces of 200 Tournaments; a refused page is
- * a 400, never a short list that reads as a clean board.
+ * Registrations are paged by id, the Registrations in pieces of 200 Tournaments; a refused page
+ * fails through `databaseFailed` (a fault in our words, or a 400 `database_refused`), never a
+ * short list that reads as a clean board.
  */
 const nid = (n: number) => `x-${String(n).padStart(4, '0')}`;
 const SETTINGS = {
@@ -120,19 +127,21 @@ describe('RefereeMatchAssignmentsService — past 1000 rows', () => {
     expect(filtersFor(db.from, 'referee_assignments', 'limit')).toEqual(Array(3).fill([1000]));
   });
 
-  it('answers 400, not a clean board, when a page of duties is refused', async () => {
+  it('fails in our words, not a clean board, when a page of duties is refused', async () => {
     const { service } = serviceOver({
       referee_assignments: { data: null, error: { message: 'boom' } },
     });
     const read = service.getForEvent('event-1', 'user-1');
-    await expect(read).rejects.toBeInstanceOf(BadRequestException);
-    await expect(read).rejects.toThrow('boom');
+    await expect(read).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(read).rejects.toThrow('a paged read of referee_assignments: no code');
   });
 
-  it('answers 400 when a page of Registrations is refused', async () => {
-    const { service } = serviceOver({ registrations: { data: null, error: { message: 'boom' } } });
-    await expect(service.getForEvent('event-1', 'user-1')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+  it('answers 400 in our words when the database refuses a page of Registrations', async () => {
+    const { service } = serviceOver({
+      registrations: { data: null, error: { message: 'boom', code: '22P02' } },
+    });
+    const read = service.getForEvent('event-1', 'user-1');
+    await expect(read).rejects.toBeInstanceOf(BadRequestException);
+    await expect(read).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
   });
 });

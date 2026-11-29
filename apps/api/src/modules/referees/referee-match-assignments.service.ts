@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { assertEventMember } from '../../common/auth/event-authz';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
@@ -17,6 +17,7 @@ import {
   type RawRegistrationRow,
   type RefereeMatchAssignmentsPayload,
 } from './referee-match-assignments';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Serves the schedule board what it needs to run the one referee checker
@@ -66,7 +67,7 @@ export class RefereeMatchAssignmentsService {
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
-    if (tournamentErr) throw new BadRequestException(tournamentErr.message);
+    if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
     const tournamentIds = ((tournamentRows ?? []) as Array<{ id: string }>).map((t) => t.id);
     if (tournamentIds.length === 0) {
       return { assignments, registrations: [], teamMembers: [], sides: [], rules };
@@ -85,7 +86,8 @@ export class RefereeMatchAssignmentsService {
 
   /**
    * Every duty of the Event, both scopes, page after page (ruling 1138): PostgREST cuts a read at
-   * 1,000 rows without an error, and a short list reads as a clean board. A refused page is a 400.
+   * 1,000 rows without an error, and a short list reads as a clean board. A refused page answers
+   * through `databaseFailed`.
    */
   private async dutiesOf(eventId: string): Promise<RawRefereeAssignmentRow[]> {
     try {
@@ -102,7 +104,8 @@ export class RefereeMatchAssignmentsService {
       });
       return rows as unknown as RawRefereeAssignmentRow[];
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of referee_assignments', err);
       throw err;
     }
   }
@@ -123,13 +126,13 @@ export class RefereeMatchAssignmentsService {
       );
       return rows as unknown as RawRegistrationRow[];
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed) throw databaseFailed('a paged read of registrations', err);
       throw err;
     }
   }
 
   /**
-   * Every team of the Event with its named members, an empty team too. A refused page is a 400:
+   * Every team of the Event with its named members, an empty team too. A refused page fails:
    * the board then says its referee check is unavailable, never an all-clear read from half a
    * roster.
    */
@@ -137,7 +140,8 @@ export class RefereeMatchAssignmentsService {
     try {
       return await teamRostersOf(this.supabase.service, { tournamentIds });
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of the team rosters', err);
       throw err;
     }
   }

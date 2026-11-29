@@ -19,6 +19,7 @@ import {
   type RosterEntry,
   type RosterPersonRow,
 } from './roster';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The desk's answer: the roster, and whether the ceiling cut it short. */
 export type RosterList = DeskList<RosterEntry>;
@@ -163,7 +164,7 @@ export class CheckinService {
       )
       .select('person_id,state,via,marked_at,reversed_at')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_arrivals', error);
     // The Workshops whose switch is on tick the person in that day's sessions (rulings 540,
     // 543-547). Awaited before the answer, so an Undo the scan overlay offers runs after it.
     await this.workshopTicks('written', staff.event_id, personId, (warn) =>
@@ -216,7 +217,7 @@ export class CheckinService {
       .eq('person_id', personId)
       .select('person_id,state,via,marked_at,reversed_at')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_arrivals', error);
     // The desk's Workshop ticks of the day the undo is pressed go with it (547); a tap stays.
     if (data) {
       const now = new Date().toISOString();
@@ -280,7 +281,7 @@ export class CheckinService {
         .select('person_id,state,via,marked_at,reversed_at')
         .eq('event_id', eventId)
         .in('person_id', piece);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of event_arrivals', error);
       rows.push(...((data ?? []) as unknown as ArrivalRow[]));
     }
     return new Map(rows.map((row) => [row.person_id, row]));
@@ -288,11 +289,12 @@ export class CheckinService {
 
   /** Each person's soonest scheduled bout, alone or in a team (next-bout-read.ts). */
   private async nextMatchByPerson(personIds: string[]) {
-    // A refused page is a 400 with the database's text, as every other desk read answers it.
+    // A refused page answers through `databaseFailed`, as every other desk read does.
     try {
       return await nextMatchesOf(this.supabase.service, personIds);
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of the next bouts', err);
       throw err;
     }
   }
@@ -304,7 +306,7 @@ export class CheckinService {
       .eq('event_id', eventId)
       .eq('id', personId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     // A scan or a stale tab can name someone from another event. Refusing here
     // is what keeps a desk account's reach equal to its own event.
     if (!data) throw new BadRequestException('Person is not on this event roster');

@@ -1,10 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { boutOutcomes, type BoutOutcome } from '@myclash/rulesets';
 import { sideKey } from '@myclash/types/side-key';
 import { READ_PAGE, inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The schedule board's reads (ruling 1138). PostgREST cuts a read at 1,000 rows and says nothing,
@@ -16,7 +16,7 @@ import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
  *   per id, so a piece never reaches the cut);
  * - the names view has one row per bout and no `id`, so it is read in pieces, not paged.
  *
- * A refused read is a 400, never a board missing rows.
+ * A refused read fails through `databaseFailed`, never a board missing rows.
  */
 
 export interface MatchRow {
@@ -122,9 +122,10 @@ export function boardOrder(a: MatchRow, b: MatchRow): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/** A refused page or read answers 400 with PostgREST's own message. */
+/** A refused page or read answers through `databaseFailed`; any other throw passes on. */
 function refused(err: unknown): never {
-  if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+  if (err instanceof PageReadFailed)
+    throw databaseFailed('a paged read of the schedule board', err);
   throw err;
 }
 
@@ -151,15 +152,19 @@ export async function readBoardMatches(
   }
 }
 
-/** The rows of a read that names its ids in an `.in()`, piece after piece. */
+/**
+ * The rows of a read that names its ids in an `.in()`, piece after piece. `what` names the read
+ * ("the read of pools"): the one clue a failed piece leaves in the log (`databaseFailed`).
+ */
 async function readInPieces<T>(
   ids: readonly string[],
-  read: (piece: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  what: string,
+  read: (piece: string[]) => PromiseLike<{ data: T[] | null; error: { code?: string } | null }>,
 ): Promise<T[]> {
   const rows: T[] = [];
   for (const piece of inListChunks(ids)) {
     const { data, error } = await read(piece);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(what, error);
     rows.push(...(data ?? []));
   }
   return rows;
@@ -170,7 +175,7 @@ export async function readPools(
   db: SupabaseClient,
   ids: readonly string[],
 ): Promise<Map<string, PoolRow>> {
-  const rows = await readInPieces<PoolRow>(ids, (piece) =>
+  const rows = await readInPieces<PoolRow>(ids, 'the read of pools', (piece) =>
     db.from('pools').select('id, name, sort_order').in('id', piece).limit(piece.length),
   );
   return new Map(rows.map((p) => [p.id, p]));
@@ -181,7 +186,7 @@ export async function readBracketSlotSources(
   db: SupabaseClient,
   ids: readonly string[],
 ): Promise<Map<string, BracketSlotSourceInfo>> {
-  const rows = await readInPieces<BracketSlotRow>(ids, (piece) =>
+  const rows = await readInPieces<BracketSlotRow>(ids, 'the read of bracket_slots', (piece) =>
     db
       .from('bracket_slots')
       .select('id, round, source_a_type, source_a_ref, source_b_type, source_b_ref')
@@ -207,8 +212,11 @@ export async function readSwissRoundNumbers(
   db: SupabaseClient,
   ids: readonly string[],
 ): Promise<Map<string, number>> {
-  const rows = await readInPieces<{ id: string; round_number: number }>(ids, (piece) =>
-    db.from('swiss_rounds').select('id, round_number').in('id', piece).limit(piece.length),
+  const rows = await readInPieces<{ id: string; round_number: number }>(
+    ids,
+    'the read of swiss_rounds',
+    (piece) =>
+      db.from('swiss_rounds').select('id, round_number').in('id', piece).limit(piece.length),
   );
   return new Map(rows.map((r) => [r.id, r.round_number]));
 }
@@ -221,12 +229,15 @@ export async function readFighterNames(
   db: SupabaseClient,
   matchIds: readonly string[],
 ): Promise<Map<string, { red: string | null; blue: string | null }>> {
-  const rows = await readInPieces<ViewNameRow>(matchIds, (piece) =>
-    db
-      .from('vw_tournament_query_matches')
-      .select('match_id, red_name, blue_name')
-      .in('match_id', piece)
-      .limit(piece.length),
+  const rows = await readInPieces<ViewNameRow>(
+    matchIds,
+    'the read of vw_tournament_query_matches',
+    (piece) =>
+      db
+        .from('vw_tournament_query_matches')
+        .select('match_id, red_name, blue_name')
+        .in('match_id', piece)
+        .limit(piece.length),
   );
   return new Map(
     rows.map((r) => [

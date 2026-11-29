@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
 import {
   filtersFor,
   mockSupabase,
@@ -11,6 +12,10 @@ import {
 } from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietDatabaseLog);
 
 /**
  * Team Longsword spreads its Pools and seeds its bracket by the teams' rating (ruling 1109): the
@@ -256,7 +261,7 @@ describe('a team bracket seeded by rating', () => {
   });
 
   // The weapon read fails for a moment: never seed by seed while saying "by rating".
-  it('answers a 400 when the weapon read is refused, and writes nothing', async () => {
+  it('fails when the weapon read is refused, and writes nothing', async () => {
     const { service, supabase, hemaRatings } = makeService('longsword', {
       ...bracketSeed({}),
       tournaments: { data: null, error: { message: 'weapon read refused' } as never },
@@ -266,8 +271,8 @@ describe('a team bracket seeded by rating', () => {
       .reseedBracketRoundOne('bracket-1', 'actor-1', { strategy: 'by-rating' })
       .catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(BadRequestException);
-    expect((error as BadRequestException).message).toBe('weapon read refused');
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as OwnWordsError).message).toBe('the read of tournaments: no code');
     expect(selectsFor(supabase.from, 'tournaments')).toEqual(['weapon']);
     expect(hemaRatings.resolveWeightedRatings).not.toHaveBeenCalled();
     expect(supabase.writes).toEqual([]);
