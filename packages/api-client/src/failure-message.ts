@@ -66,8 +66,12 @@ import type { ApiFailure } from './request';
  * outside the sign-in, public and health addresses. And a file over its route's
  * limit (`file_too_large`, ruling 207): one reader (`read-upload.ts`) answers it
  * on all fourteen upload routes, with the limit it read under in
- * `details.maxBytes`, so the sentence can name the limit. These
- * five are the exception, not a pattern: each is answered by one check to
+ * `details.maxBytes`, so the sentence can name the limit. And a refusal the
+ * database made of the request's data (`database_refused`, rulings 1145 and
+ * 1147): one helper (`databaseFailed`, the API's `common/database-failed.ts`)
+ * answers it, with a fixed English sentence, wherever a database call fails on
+ * a value or a constraint, so any screen can receive it. These
+ * six are the exception, not a pattern: each is answered by one check to
  * many screens. Another coded refusal belongs in its own screens' mapper.
  *
  * ── An intermediary is not a dead session ──────────────────────────────────
@@ -244,6 +248,10 @@ export function failureMessage(
       // Read-only mode, by its code: every save on every screen (ruling 334).
       if (failure.code === 'read_only_mode') {
         return t('common.apiFailure.readOnlyMode');
+      }
+      // The database refused this request's data, by its code — see the header (ruling 1147).
+      if (failure.code === 'database_refused') {
+        return t('common.apiFailure.databaseRefused');
       }
       // Every rejected field, ahead of `detail`, which is only the first of
       // them. Deliberately not guarded on length: with one entry the join IS

@@ -18,6 +18,8 @@ export const common = {
     readOnlyMode:
       'MyClash est en maintenance. Rien ne peut être enregistré pour le moment. Réessayez plus tard.',
     fileTooLarge: 'Ce fichier dépasse la limite de {mb} Mo.',
+    databaseRefused:
+      'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
   },
   cancel: 'Annuler',
   error: 'Une erreur est survenue.',

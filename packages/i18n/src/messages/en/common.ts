@@ -39,6 +39,9 @@ export const common = {
     // A file over its route's limit, by its code `file_too_large` and the limit the API read
     // under: one reader answers it on every upload route (ruling 207).
     fileTooLarge: 'This file is larger than the {mb} MB limit.',
+    // The database refused the request's data, by its code `database_refused`: one helper
+    // answers it wherever a database call fails on a value or a constraint (rulings 1145, 1147).
+    databaseRefused: 'The database refused this request. Reload the page, then try again.',
   },
   cancel: 'Cancel',
   error: 'Something went wrong.',
