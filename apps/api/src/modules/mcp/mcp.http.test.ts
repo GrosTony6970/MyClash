@@ -72,13 +72,14 @@ describe('the MCP door, over HTTP', () => {
     ]);
   });
 
-  // Ruling 1110: a Match of her team is said as hers, "your team", by both tools that list one.
-  it('tells the model to say "your team" in my_schedule and my_upcoming alike', async () => {
+  // Ruling 1110: a Match of her team is said as hers, "your team", by the three tools that list one.
+  it('tells the model to say "your team" in my_events, my_schedule and my_upcoming alike', async () => {
     const res = await rpc('tools/list');
     const body = (await res.json()) as {
       result: { tools: { name: string; description: string }[] };
     };
     const described = (name: string) => body.result.tools.find((t) => t.name === name)?.description;
+    expect(described('my_events')).toContain('say "your team"');
     expect(described('my_schedule')).toContain('say "your team"');
     expect(described('my_upcoming')).toContain('say "your team"');
   });

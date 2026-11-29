@@ -159,7 +159,9 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
     {
       description:
         'The Events the signed-in person is part of, with their roles, Tournaments, referee ' +
-        'duties and the Workshops they teach.',
+        'duties and the Workshops they teach. A Tournament with a `team` is one the person ' +
+        'plays as a member of a team: say "your team" (`position` is their numbered seat, null ' +
+        'for a Reserve) and give no personal stats for it.',
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => answer('my_events', () => myEvents(caller, deps)),

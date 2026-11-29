@@ -16,6 +16,11 @@ export interface MyEventsAnswer {
       weapon: string | null;
       registered: boolean;
       poolName: string | null;
+      /**
+       * Her team, in a team Tournament she is a member of; null for her own entry. `position` is
+       * her numbered seat, null for a Reserve. A team's bouts are the team's, not hers (ruling 1110).
+       */
+      team: { name: string; position: number | null } | null;
     }[];
     refereeOf: {
       tournamentName: string | null;
@@ -54,6 +59,8 @@ export async function myEvents(caller: McpCaller, deps: McpToolDeps): Promise<My
         weapon: t.weapon,
         registered: t.registered,
         poolName: t.poolName,
+        // Name and seat only: the team's id is a raw id a model has no use for.
+        team: t.team ? { name: t.team.name, position: t.team.position } : null,
       })),
       refereeOf: entry.refereeOf.map((r) => ({
         tournamentName: r.tournamentName,
