@@ -1,10 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { assertEventMember } from '../../common/auth/event-authz';
-import type { TeamMemberPerson } from '@myclash/types/team-view';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
-import { teamRostersOf } from '../teams/team-roster-read';
+import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { teamMemberPersonsOf } from './team-fighters';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -13,6 +12,7 @@ import { SettingsService } from './settings.service';
 import {
   toRefereeMatchAssignments,
   toRegistrationPersons,
+  toSidePeople,
   type RawRefereeAssignmentRow,
   type RawRegistrationRow,
   type RefereeMatchAssignmentsPayload,
@@ -34,6 +34,9 @@ import {
  * Scope is the EVENT, not a tournament. A referee crossing from one tournament's
  * pool to another's bracket is the case most likely to be missed by eye, and a
  * per-tournament read cannot see it.
+ *
+ * The same read lists every side and its people by Person of the Event (`sides`), for the
+ * board's person check (ruling 1105); the board re-reads it when it goes stale (ruling 1138).
  *
  * Rows to payload is in ./referee-match-assignments, which is pure and carries
  * the id-space rule. This file is the query and the authorization.
@@ -66,13 +69,16 @@ export class RefereeMatchAssignmentsService {
     if (tournamentErr) throw new BadRequestException(tournamentErr.message);
     const tournamentIds = ((tournamentRows ?? []) as Array<{ id: string }>).map((t) => t.id);
     if (tournamentIds.length === 0) {
-      return { assignments, registrations: [], teamMembers: [], rules };
+      return { assignments, registrations: [], teamMembers: [], sides: [], rules };
     }
 
+    const registrationRows = await this.registrationsOf(tournamentIds);
+    const rosters = await this.rostersOf(tournamentIds);
     return {
       assignments,
-      registrations: toRegistrationPersons(await this.registrationsOf(tournamentIds)),
-      teamMembers: await this.teamMembersOf(tournamentIds),
+      registrations: toRegistrationPersons(registrationRows),
+      teamMembers: teamMemberPersonsOf(rosters),
+      sides: toSidePeople(registrationRows, rosters),
       rules,
     };
   }
@@ -123,12 +129,13 @@ export class RefereeMatchAssignmentsService {
   }
 
   /**
-   * The named members of every team of the Event, by Global Person. A refused page is a 400: the
-   * board then says its referee check is unavailable, never an all-clear read from half a roster.
+   * Every team of the Event with its named members, an empty team too. A refused page is a 400:
+   * the board then says its referee check is unavailable, never an all-clear read from half a
+   * roster.
    */
-  private async teamMembersOf(tournamentIds: string[]): Promise<TeamMemberPerson[]> {
+  private async rostersOf(tournamentIds: string[]): Promise<TeamRoster[]> {
     try {
-      return teamMemberPersonsOf(await teamRostersOf(this.supabase.service, { tournamentIds }));
+      return await teamRostersOf(this.supabase.service, { tournamentIds });
     } catch (err) {
       if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
       throw err;

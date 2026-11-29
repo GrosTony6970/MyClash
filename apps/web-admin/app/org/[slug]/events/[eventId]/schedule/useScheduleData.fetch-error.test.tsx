@@ -132,6 +132,7 @@ describe('the live referee check on the board', () => {
       assignments: [],
       registrations: [],
       teamMembers: [],
+      sides: [],
       rules: {
         ownPool: true,
         ownPoolSpan: true,

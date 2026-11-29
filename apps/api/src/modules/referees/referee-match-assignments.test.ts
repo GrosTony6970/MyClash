@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   toRefereeMatchAssignments,
   toRegistrationPersons,
+  toSidePeople,
   type RawRefereeAssignmentRow,
   type RawRegistrationRow,
 } from './referee-match-assignments';
@@ -178,6 +179,84 @@ describe('toRegistrationPersons', () => {
 
     expect(toRegistrationPersons(rows)).toEqual([
       { registrationId: 'reg-1', personId: 'gp-1', personName: '' },
+    ]);
+  });
+});
+
+describe('toSidePeople', () => {
+  const member = (personId: string, name: string, position: number | null) => ({
+    personId,
+    position,
+    captain: false,
+    name,
+    globalPersonId: null,
+    hemaRatingsId: null,
+  });
+  const roster = (teamId: string, members: ReturnType<typeof member>[]) => ({
+    teamId,
+    tournamentId: 't-1',
+    name: teamId,
+    slug: teamId,
+    size: 3,
+    seed: null,
+    color: null,
+    logoUrl: null,
+    members,
+  });
+
+  /**
+   * The board's person check keys a human by the Person of the Event, `persons.id`: a Person with
+   * no Global Person is still somebody. The referee lists stay on the Global Person.
+   */
+  it('names a Fighter by her Person of the Event, a Global Person or not', () => {
+    const rows: RawRegistrationRow[] = [
+      { id: 'reg-1', persons: { id: 'p-ada', global_person_id: 'gp-ada', given_name: 'Ada' } },
+      { id: 'reg-2', persons: [{ id: 'p-bea', global_person_id: null, given_name: 'Bea' }] },
+    ];
+
+    expect(toSidePeople(rows, [])).toEqual([
+      { sideId: 'reg-1', people: [{ personId: 'p-ada', personName: 'Ada' }] },
+      { sideId: 'reg-2', people: [{ personId: 'p-bea', personName: 'Bea' }] },
+    ]);
+  });
+
+  /** A Slot holder and a Reserve fight the whole team Match (ruling 1106). */
+  it("names a team's Slot holders and Reserves", () => {
+    const rosters = [
+      roster('team-lyon', [member('p-ann', 'Ann', 1), member('p-res', 'Res', null)]),
+    ];
+
+    expect(toSidePeople([], rosters)).toEqual([
+      {
+        sideId: 'team-lyon',
+        people: [
+          { personId: 'p-ann', personName: 'Ann' },
+          { personId: 'p-res', personName: 'Res' },
+        ],
+      },
+    ]);
+  });
+
+  /**
+   * Every side is listed, a team with nobody named too. Left out, its key would stay unknown to
+   * the board, which would then ask again and again for a list that never names it.
+   */
+  it('lists a team with nobody named, with no people', () => {
+    expect(toSidePeople([], [roster('team-empty', [])])).toEqual([
+      { sideId: 'team-empty', people: [] },
+    ]);
+  });
+
+  /** A Registration whose Person cannot be read names nobody, never a person under ''. */
+  it('lists a Registration whose Person was not read, with no people', () => {
+    const rows: RawRegistrationRow[] = [
+      { id: 'reg-1', persons: null },
+      { id: 'reg-2', persons: { given_name: 'No id' } },
+    ];
+
+    expect(toSidePeople(rows, [])).toEqual([
+      { sideId: 'reg-1', people: [] },
+      { sideId: 'reg-2', people: [] },
     ]);
   });
 });

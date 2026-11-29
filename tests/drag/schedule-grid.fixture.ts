@@ -260,6 +260,21 @@ export const refereeMatchAssignmentsFixture = {
     { registrationId: 'reg-red', personId: REFEREE_PERSON, personName: 'Denis Referee' },
   ],
   teamMembers: [],
+  // Every side the fixtures above put on a bout, by Person of the Event (`p-*`, unlike the
+  // Global Person above). A side the list does not name makes the board read it again (ruling
+  // 1138), and the referee spec counts those reads.
+  sides: [
+    'reg-red',
+    'reg-blue',
+    'reg-red-2',
+    'reg-blue-2',
+    'reg-red-3',
+    'reg-blue-3',
+    ...RUN_MATCH_IDS.flatMap((_, index) => [`reg-red-run-${index}`, `reg-blue-run-${index}`]),
+  ].map((sideId) => ({
+    sideId,
+    people: [{ personId: `p-${sideId}`, personName: sideId }],
+  })),
   rules: {
     ownPool: true,
     ownPoolSpan: true,

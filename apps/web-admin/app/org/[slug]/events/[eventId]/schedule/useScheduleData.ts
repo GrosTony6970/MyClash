@@ -10,12 +10,11 @@ import { detectConflicts, type Conflict } from './conflict-detection';
 import { createRefetchGate, type RefetchGate } from './realtime-refetch-gate';
 import {
   loadBootstrap,
-  loadRefereeConflictInputs,
   loadScheduleAndProgramme,
   type BootstrapSource,
-  type RefereeConflictInputsResult,
   type RefereeCrewConflictsResult,
 } from './schedule-reads';
+import { usePersonSides } from './usePersonSides';
 import { useRefereeCrewConflicts } from './useRefereeCrewConflicts';
 import { buildRefereeConflictRows, type RefereeConflictRow } from './referee-conflict-rows';
 import type { Lice, ProgrammeBlockRow, ScheduleMatch } from './schedule-types';
@@ -63,15 +62,18 @@ const NO_REFEREE_CONFLICTS: RefereeConflictRow[] = [];
  * Event's bouts, which the anonymous channel never carries. 30 s is still a long
  * wait, which is why the gate has to defer a suppressed refetch rather than drop it.
  *
- * Returns that gated re-read, for a change the socket cannot see.
+ * Returns that gated re-read, for a change the socket cannot see. The poll also
+ * calls `onPoll` (the person list's re-read, ruling 1138); a realtime event does not.
+ * `onPoll` must be stable: the realtime effect keeps the callbacks it first saw.
  */
 function useScheduleRealtime(args: {
   eventId: string;
   liceIds: string[];
   refetch: () => Promise<void>;
   isBusy: () => boolean;
+  onPoll: () => void;
 }): () => void {
-  const { eventId, liceIds, refetch, isBusy } = args;
+  const { eventId, liceIds, refetch, isBusy, onPoll } = args;
   const refetchRef = useRef(refetch);
   // eslint-disable-next-line react-hooks/refs -- intentional render-time mirror of latest refetch fn for stable debounced callback
   refetchRef.current = refetch;
@@ -106,7 +108,10 @@ function useScheduleRealtime(args: {
       : 'lice_id=in.(00000000-0000-0000-0000-000000000000)',
     event: '*',
     onEvent: scheduleRefetch,
-    onFallbackPoll: scheduleRefetch,
+    onFallbackPoll: () => {
+      scheduleRefetch();
+      onPoll();
+    },
     fallbackPollMs: 30_000,
   });
   return scheduleRefetch;
@@ -190,9 +195,13 @@ export function useScheduleData(args: {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [programmeBlocks, setProgrammeBlocks] = useState<ProgrammeBlockRow[]>([]);
-  // null while the read is in flight. See the derivation below for why the
-  // refusal is kept rather than collapsed to an empty payload.
-  const [refereeInputs, setRefereeInputs] = useState<RefereeConflictInputsResult | null>(null);
+  // null while the first read is out; re-read when stale (./usePersonSides). A refusal is kept
+  // rather than collapsed to an empty payload: an empty banner reads as "all clear".
+  const { inputs: refereeInputs, reread: rereadPersonSides } = usePersonSides({
+    apiUrl,
+    eventId,
+    matches,
+  });
 
   // Passed into the pure conflict module, which the i18n lint rule cannot reach
   // and which must not carry English of its own.
@@ -271,22 +280,6 @@ export function useScheduleData(args: {
     return () => controller.abort();
   }, [eventId, apiUrl, t, keptDay]);
 
-  // Its own effect, not a fifth bootstrap fetch: a refusal here must not blank
-  // a board the operator can still schedule on. The refusal is stored rather
-  // than dropped — leaving `refereeInputs` at null reads as "still loading"
-  // instead of "unavailable", and an empty banner reads as "all clear".
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadRefereeConflictInputs(apiUrl, eventId, controller.signal).then((result) => {
-      // The board unmounted, or moved to another event. Storing that would
-      // make the banner say the referee check is unavailable for an event
-      // nobody is looking at any more.
-      if (!result.ok && result.failure?.kind === 'aborted') return;
-      setRefereeInputs(result);
-    });
-    return () => controller.abort();
-  }, [apiUrl, eventId]);
-
   // The lagging half. Keyed on `matches` because a moved card moves a pool's
   // window, which is what its answer is computed from.
   const { result: refereeCrewConflicts } = useRefereeCrewConflicts({
@@ -302,6 +295,7 @@ export function useScheduleData(args: {
     liceIds,
     refetch: refetchScheduleAndBlocks,
     isBusy,
+    onPoll: rereadPersonSides,
   });
 
   return {

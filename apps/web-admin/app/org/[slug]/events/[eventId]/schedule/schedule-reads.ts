@@ -1,6 +1,6 @@
 import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import type { ProgrammeBlock, ProgrammePlannerSheet } from '@myclash/types';
-import type { TeamMemberPerson } from '@myclash/types/team-view';
+import type { SidePeople, TeamMemberPerson } from '@myclash/types/team-view';
 import type {
   RefereeReason,
   RefereeSwitches,
@@ -112,6 +112,11 @@ export type RefereeConflictInputs = {
   registrations: RefereeConflictRegistration[];
   /** The named members of the Event's teams, by Global Person. */
   teamMembers: TeamMemberPerson[];
+  /**
+   * Every side of the Event and its people, by Person of the Event (`persons.id`): the person
+   * check's list. The referee half never reads it: the lists above are by Global Person.
+   */
+  sides: SidePeople[];
   /** The Event's amber switches, so the board grades a clash as the server does. */
   rules: RefereeSwitches;
 };
@@ -141,7 +146,8 @@ function isSwitches(value: unknown): value is RefereeSwitches {
 
 /**
  * Who referees what, what each organiser confirmed over, which person each registration
- * belongs to, and the amber switches — what the live check runs the one checker on.
+ * belongs to, and the amber switches — what the live check runs the one checker on — and every
+ * side's people for the person check. `usePersonSides` is its one caller.
  *
  * Deliberately NOT part of `loadBootstrap`. A refusal there blanks the whole
  * board, and this read is an addition to it: the operator can still schedule
@@ -160,15 +166,16 @@ export async function loadRefereeConflictInputs(
     { signal },
   );
   if (!r.ok) return { ok: false, failure: r };
-  // A missing list is no answer either (ruling 1127): read as empty, the duties, the Fighters or
-  // the team members it left out would look all clear. Each field is returned as the narrowed
-  // payload type, so a check dropped here is a compile error.
+  // A missing list is no answer either (ruling 1127): read as empty, the duties, the Fighters,
+  // the team members or the sides it left out would look all clear. Each field is returned as the
+  // narrowed payload type, so a check dropped here is a compile error.
   const body = r.data;
   if (
     !isSwitches(body.rules) ||
     !Array.isArray(body.assignments) ||
     !Array.isArray(body.registrations) ||
-    !Array.isArray(body.teamMembers)
+    !Array.isArray(body.teamMembers) ||
+    !Array.isArray(body.sides)
   ) {
     return { ok: false, failure: null };
   }
@@ -177,6 +184,7 @@ export async function loadRefereeConflictInputs(
     assignments: body.assignments,
     registrations: body.registrations,
     teamMembers: body.teamMembers,
+    sides: body.sides,
     rules: body.rules,
   };
 }
