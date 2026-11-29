@@ -21,6 +21,8 @@ export interface TournamentContext extends TournamentToolContext {
   tournamentId: string;
   eventId: string;
   organizationId: string;
+  /** The IANA zone of the Event's wall clock: the panel's times print in it (ruling 1142). */
+  timeZone: string;
   name: string;
   weapon: string | null;
 }

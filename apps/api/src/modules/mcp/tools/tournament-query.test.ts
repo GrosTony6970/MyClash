@@ -148,6 +148,15 @@ describe('the query panel tools in Claude', () => {
     expect(answer.rows.map((row) => row['Status'])).toEqual(['Completed', 'Scheduled']);
   });
 
+  // Ruling 1142: a bout's time reads on the Event's wall clock, in English for Claude.
+  it('prints a bout time on the Event clock: 10:00Z is 06:00 in New York', async () => {
+    world.zone = 'America/New_York';
+    const result = await call('find_matches', { pool: 'Pool A' });
+
+    const answer = JSON.parse(textOf(result)) as { rows: Record<string, string>[] };
+    expect(answer.rows.map((row) => row['Scheduled'])).toEqual(['', '06:00']);
+  });
+
   it('refuses an unknown pool in the panel check words, naming the known pools', async () => {
     const result = await call('find_matches', { pool: 'pool 9' });
 

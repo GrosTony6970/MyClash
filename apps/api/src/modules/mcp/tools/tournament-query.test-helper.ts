@@ -78,6 +78,7 @@ export const world = {
   tournamentStatus: 'running',
   policy: 'organizers_only',
   referee: false,
+  zone: 'Europe/Paris',
 };
 
 /** The projection of the public Tournament gate (`canReadTournament`). */
@@ -105,7 +106,7 @@ function single(table: string, select: string | undefined): unknown {
         event_id: EVENT_ID,
         name: 'Longsword Open',
         weapon: 'longsword',
-        events: { organization_id: ORG_ID },
+        events: { organization_id: ORG_ID, timezone: world.zone },
       };
     case 'tournament_query_settings':
       return { access_policy: world.policy, rate_limit_per_hour: 60 };
@@ -185,6 +186,7 @@ export function resetHarness(): void {
     tournamentStatus: 'running',
     policy: 'organizers_only',
     referee: false,
+    zone: 'Europe/Paris',
   });
   chains.length = 0;
   writes.mockReset();

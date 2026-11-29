@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import { canReadTournament } from '../../common/auth/competition-visibility';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -16,8 +18,10 @@ type TournamentRow = {
   event_id: string;
   name: string;
   weapon?: string | null;
-  events?: { organization_id?: string | null } | null;
+  events?: { organization_id?: string | null; timezone?: string | null } | null;
 };
+
+const logger = new Logger('TournamentQueryAccess');
 
 export type QuerySettingsRow = {
   access_policy?: string | null;
@@ -59,7 +63,7 @@ export async function queryTournamentContext(
 ): Promise<TournamentContext> {
   const { data, error } = await supabase.service
     .from('tournaments')
-    .select('id, event_id, name, weapon, events(organization_id)')
+    .select('id, event_id, name, weapon, events(organization_id, timezone)')
     .eq('id', tournamentId)
     .maybeSingle();
   if (error) throw new BadRequestException(error.message);
@@ -68,10 +72,13 @@ export async function queryTournamentContext(
   const organizationId = row.events?.organization_id;
   if (!organizationId)
     throw new BadRequestException('Tournament organization could not be resolved');
+  const { zone, unknownZone } = eventZone(row.events?.timezone);
+  if (unknownZone) logger.warn(unknownZoneWarning(row.event_id, row.events?.timezone));
   return {
     tournamentId: row.id,
     eventId: row.event_id,
     organizationId,
+    timeZone: zone,
     name: row.name,
     weapon: row.weapon ?? null,
     weapons: row.weapon ? [row.weapon] : [],

@@ -357,7 +357,7 @@ export class TournamentQueryToolsService {
         [col.lice]: match.lice_name ?? '',
         [col.fighters]: versus(t, match.red_name, match.blue_name),
         [col.status]: statusWord(t, 'match', match.status),
-        [col.scheduled]: formatTime(match.scheduled_at),
+        [col.scheduled]: formatTime(t, match.scheduled_at, tournament.timeZone),
       })),
       'find_matches',
       args,
@@ -670,7 +670,9 @@ export class TournamentQueryToolsService {
         [col.completed]: complete.length,
         [col.remaining]: remaining,
         [col.averageDuration]: avgMs ? formatDuration(t, avgMs) : notAvailable,
-        [col.projectedFinish]: avgMs ? formatProjectedFinish(avgMs * remaining) : notAvailable,
+        [col.projectedFinish]: avgMs
+          ? formatProjectedFinish(t, avgMs * remaining, tournament.timeZone)
+          : notAvailable,
       };
     });
     const notes =

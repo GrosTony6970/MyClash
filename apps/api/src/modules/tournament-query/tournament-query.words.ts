@@ -15,6 +15,7 @@ import {
   type Locale,
   type TranslationValues,
 } from '@myclash/i18n';
+import { formatTime as formatClock } from '@myclash/time';
 import {
   isKnownStatus,
   standingsColumnWordKey,
@@ -31,11 +32,19 @@ export type QueryKey =
   | 'common.unknownName.fighter'
   | 'common.unknownName.referee'
   | SharedWordKey;
-/** The translator an answer is worded with. */
-export type QueryWords = (key: QueryKey, values?: TranslationValues) => string;
+/**
+ * The translator an answer is worded with. It carries the language it speaks, so the times of the
+ * answer print in the same format as its words (ruling 1142).
+ */
+export type QueryWords = ((key: QueryKey, values?: TranslationValues) => string) & {
+  readonly locale: Locale;
+};
 
 export function queryWords(locale: Locale): QueryWords {
-  return createTranslator(messages[locale]);
+  const translate = createTranslator(messages[locale]);
+  return Object.assign((key: QueryKey, values?: TranslationValues) => translate(key, values), {
+    locale,
+  });
 }
 
 /** Every column, card line, item and metric label, worded once per answer. */
@@ -201,17 +210,13 @@ export function formatDuration(t: QueryWords, ms: number) {
   });
 }
 
-export function formatProjectedFinish(msFromNow: number) {
-  return new Date(Date.now() + msFromNow).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+/** A time of day on the Event's wall clock, in the screen's format (ruling 1142). */
+export function formatTime(t: QueryWords, value: string | null | undefined, zone: string) {
+  return formatClock(value, t.locale, undefined, zone);
 }
 
-export function formatTime(value: string | null | undefined) {
-  return value
-    ? new Date(value).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-    : '';
+export function formatProjectedFinish(t: QueryWords, msFromNow: number, zone: string) {
+  return formatTime(t, new Date(Date.now() + msFromNow).toISOString(), zone);
 }
 
 /** How far a lice's next bout is from its planned time. */

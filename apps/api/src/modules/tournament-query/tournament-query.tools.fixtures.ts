@@ -29,6 +29,7 @@ export const tournament: TournamentContext = {
   tournamentId: uuid(100),
   eventId: uuid(101),
   organizationId: uuid(102),
+  timeZone: 'Europe/Paris',
   name: 'Longsword Open',
   weapon: 'longsword',
   weapons: ['longsword'],

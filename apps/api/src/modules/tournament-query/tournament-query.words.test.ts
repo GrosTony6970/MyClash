@@ -22,7 +22,7 @@ vi.mock('../matches/match-summaries', () => ({ matchSummaries: summariesMock }))
  * key with a marker shows any word the tools still write themselves: every title, column, label,
  * cell and note must be a marker or data the Tournament holds.
  */
-const marked: QueryWords = (key) => `«${key}»`;
+const marked: QueryWords = Object.assign((key: string) => `«${key}»`, { locale: 'en' as const });
 const MARKER = /^«[\w.]+»$/;
 
 /**

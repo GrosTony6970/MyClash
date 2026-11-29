@@ -17,7 +17,7 @@ function tournamentRow(selected: string, status: string) {
     event_id: eventId,
     name: 'Longsword Open',
     weapon: 'Longsword',
-    events: { organization_id: orgId },
+    events: { organization_id: orgId, timezone: 'Europe/Paris' },
   };
 }
 
