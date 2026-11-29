@@ -107,19 +107,24 @@ describe('tournament query aliases and tool schemas', () => {
       liceNumbers: [1, 2],
       divisions: ['open'],
     };
+    /** The refusal's sentence; null when the call passes. */
+    const said = (result: ReturnType<typeof validateToolCall>) =>
+      result.ok ? null : result.message;
     const refused = (args: Record<string, unknown>) =>
-      validateToolCall({ name: 'find_matches', arguments: args }, context, en).message;
+      said(validateToolCall({ name: 'find_matches', arguments: args }, context, en));
 
     expect(refused({ weapon: 'Rapier' })).toBe(
       'Unknown weapon: "Rapier". Known weapons: Longsword, Sabre.',
     );
     expect(refused({ ring_number: 9 })).toBe('Unknown lice: "9". Known lice: 1, 2.');
     expect(
-      validateToolCall(
-        { name: 'get_bracket_status', arguments: { weapon: 'Longsword', division: 'x' } },
-        context,
-        en,
-      ).message,
+      said(
+        validateToolCall(
+          { name: 'get_bracket_status', arguments: { weapon: 'Longsword', division: 'x' } },
+          context,
+          en,
+        ),
+      ),
     ).toBe('Unknown division: "x". Known divisions: open.');
     const pools = refused({ pool: 'pool 1' })!;
     expect(pools).toContain('Pool 20, ...');

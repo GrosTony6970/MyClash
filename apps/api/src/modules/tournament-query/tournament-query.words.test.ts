@@ -175,8 +175,7 @@ describe('every word of an answer comes through its translator', () => {
 
     const refused = validateToolCall({ name, arguments: args }, context, marked);
 
-    expect(refused.ok).toBe(false);
-    expect(refused.message).toMatch(MARKER);
+    expect(refused).toEqual({ ok: false, message: expect.stringMatching(MARKER) });
   });
 });
 

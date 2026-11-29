@@ -140,8 +140,7 @@ async function queryTool(
 
   const toolContext = await deps.queryTools.getToolContext(tournament);
   const validation = validateToolCall({ name, arguments: args }, toolContext, english);
-  // validateToolCall words every refusal it makes.
-  if (!validation.ok) return { refusal: validation.message! };
+  if (!validation.ok) return { refusal: validation.message };
   return deps.queryTools.execute(tournament, name, args, english);
 }
 

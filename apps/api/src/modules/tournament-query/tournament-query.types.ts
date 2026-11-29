@@ -69,9 +69,7 @@ export interface QueryEstimateResponse {
   allowed: boolean;
 }
 
-export interface ToolValidationResult {
-  ok: boolean;
-  message?: string;
-}
+/** A tool call's check: it passes, or it is refused with the sentence that says why. */
+export type ToolValidationResult = { ok: true } | { ok: false; message: string };
 
 export type TournamentToolDefinition = ToolDefinition;

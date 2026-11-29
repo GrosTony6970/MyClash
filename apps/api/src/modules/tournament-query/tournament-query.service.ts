@@ -139,7 +139,7 @@ export class TournamentQueryService {
       const response = this.messageResponse(
         'clarification',
         language,
-        validation.message ?? t('queryAnswers.clarification'),
+        validation.message,
         generation.costEur,
       );
       await this.persistHistory(
