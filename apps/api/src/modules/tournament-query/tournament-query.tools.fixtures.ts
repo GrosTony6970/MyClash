@@ -121,6 +121,58 @@ export const poolBout = (matchId: string, red: string, blue: string, extra = {})
   ...extra,
 });
 
+/** Pool A's two bouts, Pool B's one, and a scheduled bout with no stored label and no code. */
+export const namedBouts = () => [
+  poolBout(M1, REG_ADA, REG_GRACE_H),
+  poolBout(M2, REG_GRACE_H, REG_ADA, { pool_id: POOL_B, pool_name: 'Pool B', lice_number: 2 }),
+  poolBout(M3, REG_ADA, REG_GRACE_H, { status: 'scheduled', match_number_label: null }),
+];
+
+/** Every tool, called with arguments the Tournament below answers with rows. */
+export const EVERY_TOOL_CALL: Array<[string, Record<string, unknown>]> = [
+  ['find_fighters', {}],
+  ['get_fighter_stats', { fighter: 'Ada' }],
+  ['find_matches', {}],
+  ['get_pool_standings', {}],
+  ['get_ring_status', {}],
+  ['rank_fighters', { metric: 'wins', min_matches: 0 }],
+  ['get_judge_stats', { judge: 'Jean' }],
+  ['compare_clubs', { club_names: ['Alpha', 'Beta'] }],
+  ['get_bracket_status', { weapon: 'longsword' }],
+  ['get_tournament_summary', {}],
+  ['estimate_pool_completion', {}],
+  ['get_schedule_status', {}],
+  ['find_lagging_pools', { threshold_minutes: 0 }],
+];
+
+/** What each view holds in a Tournament where every tool has rows to show. */
+export function everyToolTables(): Record<string, unknown[]> {
+  const bracketBout = {
+    ...poolBout(M1, REG_ADA, REG_GRACE_H),
+    phase_type: 'single_elim',
+    pool_id: null,
+    pool_name: null,
+    bracket_round: 1,
+    bracket_position: null,
+  };
+  return {
+    vw_tournament_query_fighters: fighterRows,
+    vw_tournament_query_matches: [...namedBouts(), bracketBout],
+    vw_tournament_query_referees: refereeRows,
+    vw_tournament_query_exchange_summary: [
+      { tournament_id: tournament.tournamentId, match_id: M1, doubles: 1, afterblows: 0 },
+    ],
+    event_programme_blocks: [
+      {
+        event_id: tournament.eventId,
+        label: 'Pools',
+        start_time: '2026-11-26T09:00:00Z',
+        end_time: '2026-11-26T12:00:00Z',
+      },
+    ],
+  };
+}
+
 // A pool-standings read (by-pool) as the service answers it: UUID ids, and a rank order that the
 // wins-then-points sort would reverse in Pool A (Grace leads with one win, Ada has two).
 export function poolTables() {

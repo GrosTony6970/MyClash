@@ -23,6 +23,7 @@ import { leagueWorkspace } from './leagueWorkspace.js';
 import { statusHelp } from './statusHelp.js';
 import { organizer } from './organizer.js';
 import { notices } from './notices.js';
+import { queryAnswers } from './queryAnswers.js';
 import { test } from './test.js';
 
 export const fr = {
@@ -42,5 +43,6 @@ export const fr = {
   statusHelp,
   organizer,
   notices,
+  queryAnswers,
   test,
 } as const;

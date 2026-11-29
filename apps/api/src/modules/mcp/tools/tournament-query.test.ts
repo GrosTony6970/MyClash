@@ -134,6 +134,20 @@ describe('the query panel tools in Claude', () => {
     }
   });
 
+  // Ruling 1141: a bout's state reads its word, as on every screen, in English for Claude.
+  it('words each bout state in English, not by its stored code', async () => {
+    const result = await call('find_matches', { pool: 'Pool A' });
+
+    const answer = JSON.parse(textOf(result)) as {
+      title: string;
+      columns: string[];
+      rows: Record<string, string>[];
+    };
+    expect(answer.title).toBe('Matching matches');
+    expect(answer.columns).toEqual(['Match', 'Pool', 'Lice', 'Fighters', 'Status', 'Scheduled']);
+    expect(answer.rows.map((row) => row['Status'])).toEqual(['Completed', 'Scheduled']);
+  });
+
   it('refuses an unknown pool in the panel check words, naming the known pools', async () => {
     const result = await call('find_matches', { pool: 'pool 9' });
 

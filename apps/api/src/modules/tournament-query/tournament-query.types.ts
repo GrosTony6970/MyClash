@@ -1,6 +1,8 @@
+import type { Locale } from '@myclash/i18n';
 import type { ToolDefinition } from '../ai-providers/adapters/provider-adapter.interface';
 
-export type QueryLanguage = 'en' | 'fr';
+/** The screen's language: it words the whole answer, the summary too (ruling 1140). */
+export type QueryLanguage = Locale;
 export type QueryKind = 'result' | 'clarification' | 'refusal';
 export type RenderHint = 'table' | 'list' | 'card' | 'comparison' | 'summary_stats' | 'empty';
 export type PhaseFilter = 'pools' | 'elimination' | 'all';

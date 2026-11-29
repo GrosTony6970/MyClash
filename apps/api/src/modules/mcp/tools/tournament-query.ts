@@ -14,6 +14,7 @@ import {
   type QueryToolSpec,
 } from '../../tournament-query/tournament-query.tools';
 import type { ToolResult, TournamentContext } from '../../tournament-query/tournament-query.types';
+import { queryWords } from '../../tournament-query/tournament-query.words';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { readableTournamentId } from './readable-event';
@@ -41,6 +42,12 @@ function whoMayAsk(policy: string): string {
   }
   return WHO_MAY_ASK[policy as QueryAccessPolicy];
 }
+
+/**
+ * Claude reads the panel's answers as data and writes the reply in its user's language, so the
+ * answers come in English: the same words as the panel's, from the same keys.
+ */
+const english = queryWords('en');
 
 const text = z.string().max(200);
 
@@ -132,10 +139,10 @@ async function queryTool(
   if (refusal) return refusal;
 
   const toolContext = await deps.queryTools.getToolContext(tournament);
-  const validation = validateToolCall({ name, arguments: args }, toolContext);
+  const validation = validateToolCall({ name, arguments: args }, toolContext, english);
   // validateToolCall words every refusal it makes.
   if (!validation.ok) return { refusal: validation.message! };
-  return deps.queryTools.execute(tournament, name, args);
+  return deps.queryTools.execute(tournament, name, args, english);
 }
 
 /**

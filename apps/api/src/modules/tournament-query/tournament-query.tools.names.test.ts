@@ -3,13 +3,14 @@ import { TournamentQueryToolsService } from './tournament-query.tools.service';
 import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
 import {
   awaitableChain,
+  EVERY_TOOL_CALL,
+  everyToolTables,
   fighterRows,
   M1,
   M2,
-  M3,
+  namedBouts,
   poolBout,
   poolTables,
-  POOL_B,
   REG_ADA,
   REG_GRACE_H,
   REG_GRACE_M,
@@ -17,6 +18,10 @@ import {
   tournament,
   uuid,
 } from './tournament-query.tools.fixtures';
+import { queryWords } from './tournament-query.words';
+
+/** The words Claude gets: the English the tests pin. */
+const en = queryWords('en');
 
 const summariesMock = vi.hoisted(() => vi.fn());
 vi.mock('../matches/match-summaries', () => ({ matchSummaries: summariesMock }));
@@ -27,12 +32,8 @@ const poolStandings = { getPoolStandings: vi.fn() };
 
 describe('TournamentQueryToolsService · a fighter, a pool and a judge by name', () => {
   let service: TournamentQueryToolsService;
-  const matchRows = [
-    poolBout(M1, REG_ADA, REG_GRACE_H),
-    poolBout(M2, REG_GRACE_H, REG_ADA, { pool_id: POOL_B, pool_name: 'Pool B', lice_number: 2 }),
-    // No stored label and no code: the Match cell must not fall back to the match id.
-    poolBout(M3, REG_ADA, REG_GRACE_H, { status: 'scheduled', match_number_label: null }),
-  ];
+  // The last has no stored label and no code: the Match cell must not fall back to the match id.
+  const matchRows = namedBouts();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -49,7 +50,12 @@ describe('TournamentQueryToolsService · a fighter, a pool and a judge by name',
   });
 
   it('get_fighter_stats finds one fighter by a piece of the name', async () => {
-    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: 'lovelace' });
+    const result = await service.execute(
+      tournament,
+      'get_fighter_stats',
+      { fighter: 'lovelace' },
+      en,
+    );
 
     expect(result.render_hint).toBe('card');
     expect(result.title).toBe('Stats for Ada Lovelace');
@@ -58,44 +64,45 @@ describe('TournamentQueryToolsService · a fighter, a pool and a judge by name',
   });
 
   it('get_fighter_stats names the fighters when the text fits two, and gives no stats', async () => {
-    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Grace' });
+    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Grace' }, en);
 
     expect(result.render_hint).toBe('list');
     expect(result.title).toBe('Several fighters match "Grace"');
     expect(result.items).toEqual([
       { label: 'Grace Hopper', value: 'Beta' },
-      { label: 'Grace Murray', value: 'registered' },
+      // No club: her Registration's state, in its word.
+      { label: 'Grace Murray', value: 'Registered' },
     ]);
     expect(result.card).toBeUndefined();
     expectNoRawIds(result);
   });
 
   it('get_fighter_stats says so when no fighter has that name', async () => {
-    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Zoe' });
+    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Zoe' }, en);
 
     expect(result.render_hint).toBe('empty');
     expect(result.metadata.notes).toContain('No matches found for this fighter');
   });
 
   it('get_fighter_stats does not take an id for a name', async () => {
-    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: REG_ADA });
+    const result = await service.execute(tournament, 'get_fighter_stats', { fighter: REG_ADA }, en);
 
     expect(result.render_hint).toBe('empty');
   });
 
   it('find_matches filters by the fighter name', async () => {
-    const result = await service.execute(tournament, 'find_matches', { fighter: 'Ada' });
+    const result = await service.execute(tournament, 'find_matches', { fighter: 'Ada' }, en);
 
     expect(result.rows).toHaveLength(3);
-    const none = await service.execute(tournament, 'find_matches', { fighter: 'Zoe' });
+    const none = await service.execute(tournament, 'find_matches', { fighter: 'Zoe' }, en);
     expect(none.render_hint).toBe('empty');
-    const several = await service.execute(tournament, 'find_matches', { fighter: 'Grace' });
+    const several = await service.execute(tournament, 'find_matches', { fighter: 'Grace' }, en);
     expect(several.render_hint).toBe('list');
     expect(several.title).toBe('Several fighters match "Grace"');
   });
 
   it('find_matches filters by the pool name, and shows no id for a bout with no code', async () => {
-    const result = await service.execute(tournament, 'find_matches', { pool: 'Pool B' });
+    const result = await service.execute(tournament, 'find_matches', { pool: 'Pool B' }, en);
 
     expect(result.rows).toHaveLength(1);
     expect(result.rows?.[0]).toMatchObject({ Pool: 'Pool B', Match: '' });
@@ -103,9 +110,14 @@ describe('TournamentQueryToolsService · a fighter, a pool and a judge by name',
   });
 
   it('estimate_pool_completion filters by the pool name', async () => {
-    const result = await service.execute(tournament, 'estimate_pool_completion', {
-      pool: 'Pool A',
-    });
+    const result = await service.execute(
+      tournament,
+      'estimate_pool_completion',
+      {
+        pool: 'Pool A',
+      },
+      en,
+    );
 
     expect(result.rows).toHaveLength(1);
     expect(result.rows?.[0]).toMatchObject({ Pool: 'Pool A', Completed: 1, Remaining: 1 });
@@ -114,55 +126,17 @@ describe('TournamentQueryToolsService · a fighter, a pool and a judge by name',
 
   it('shows no raw id in any tool answer', async () => {
     poolStandings.getPoolStandings.mockResolvedValue(poolTables());
-    const bracketBout = {
-      ...poolBout(M1, REG_ADA, REG_GRACE_H),
-      phase_type: 'single_elim',
-      pool_id: null,
-      pool_name: null,
-      bracket_round: 1,
-      bracket_position: null,
-    };
-    fromMock.mockImplementation((tableName: string) => {
-      const data: Record<string, unknown[]> = {
-        vw_tournament_query_fighters: fighterRows,
-        vw_tournament_query_matches: [...matchRows, bracketBout],
-        vw_tournament_query_referees: refereeRows,
-        vw_tournament_query_exchange_summary: [
-          { tournament_id: tournament.tournamentId, match_id: M1, doubles: 1, afterblows: 0 },
-        ],
-        event_programme_blocks: [
-          {
-            event_id: tournament.eventId,
-            label: 'Pools',
-            start_time: '2026-11-26T09:00:00Z',
-            end_time: '2026-11-26T12:00:00Z',
-          },
-        ],
-      };
-      return awaitableChain({ data: data[tableName] ?? [], error: null });
-    });
-    const calls: Array<[string, Record<string, unknown>]> = [
-      ['find_fighters', {}],
-      ['get_fighter_stats', { fighter: 'Ada' }],
-      ['find_matches', {}],
-      ['get_pool_standings', {}],
-      ['get_ring_status', {}],
-      ['rank_fighters', { metric: 'wins', min_matches: 0 }],
-      ['get_judge_stats', { judge: 'Jean' }],
-      ['compare_clubs', { club_names: ['Alpha', 'Beta'] }],
-      ['get_bracket_status', { weapon: 'longsword' }],
-      ['get_tournament_summary', {}],
-      ['estimate_pool_completion', {}],
-      ['get_schedule_status', {}],
-      ['find_lagging_pools', { threshold_minutes: 0 }],
-    ];
+    const data = everyToolTables();
+    fromMock.mockImplementation((tableName: string) =>
+      awaitableChain({ data: data[tableName] ?? [], error: null }),
+    );
 
-    for (const [name, args] of calls) {
-      const result = await service.execute(tournament, name, args);
+    for (const [name, args] of EVERY_TOOL_CALL) {
+      const result = await service.execute(tournament, name, args, en);
       expect(result.render_hint, name).not.toBe('empty');
       expectNoRawIds(result);
     }
-    const bracket = await service.execute(tournament, 'get_bracket_status', {});
+    const bracket = await service.execute(tournament, 'get_bracket_status', {}, en);
     expect(bracket.rows?.[0]?.['Match']).toBe('');
   });
 });
@@ -194,8 +168,8 @@ describe('TournamentQueryToolsService · the fighter lookup', () => {
   });
 
   it('reads the fighters of this tournament, all columns', async () => {
-    await service.execute(tournament, 'get_fighter_stats', { fighter: 'Ada' });
-    await service.execute(tournament, 'find_matches', { fighter: 'Ada' });
+    await service.execute(tournament, 'get_fighter_stats', { fighter: 'Ada' }, en);
+    await service.execute(tournament, 'find_matches', { fighter: 'Ada' }, en);
 
     expect(fighterChains).toHaveLength(2);
     for (const chain of fighterChains) {
@@ -206,12 +180,22 @@ describe('TournamentQueryToolsService · the fighter lookup', () => {
   });
 
   it('names a fighter with no bouts by the name found, with zeros, never "Unknown fighter"', async () => {
-    const before = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Lovelace' });
+    const before = await service.execute(
+      tournament,
+      'get_fighter_stats',
+      { fighter: 'Lovelace' },
+      en,
+    );
     matches = [poolBout(M1, REG_GRACE_H, REG_GRACE_M, { phase_type: 'pool' })];
-    const elsewhere = await service.execute(tournament, 'get_fighter_stats', {
-      fighter: 'Lovelace',
-      phase: 'elimination',
-    });
+    const elsewhere = await service.execute(
+      tournament,
+      'get_fighter_stats',
+      {
+        fighter: 'Lovelace',
+        phase: 'elimination',
+      },
+      en,
+    );
 
     for (const result of [before, elsewhere]) {
       expect(result.title).toBe('Stats for Ada Lovelace');
@@ -228,7 +212,7 @@ describe('TournamentQueryToolsService · the fighter lookup', () => {
       }),
     ];
 
-    const result = await service.execute(tournament, 'find_matches', { fighter: 'Ada' });
+    const result = await service.execute(tournament, 'find_matches', { fighter: 'Ada' }, en);
 
     expect(result.rows?.map((row) => row['Fighters'])).toEqual(['Ada Lovelace vs Grace Hopper']);
   });
@@ -245,10 +229,15 @@ describe('TournamentQueryToolsService · the fighter lookup', () => {
       },
     ];
 
-    const exact = await service.execute(tournament, 'get_fighter_stats', {
-      fighter: ' grace hopper ',
-    });
-    const loose = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Hopper' });
+    const exact = await service.execute(
+      tournament,
+      'get_fighter_stats',
+      {
+        fighter: ' grace hopper ',
+      },
+      en,
+    );
+    const loose = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Hopper' }, en);
 
     expect(exact.title).toBe('Stats for Grace Hopper');
     expect(loose.render_hint).toBe('list');
@@ -267,9 +256,14 @@ describe('TournamentQueryToolsService · the fighter lookup', () => {
       },
     ];
 
-    const result = await service.execute(tournament, 'get_fighter_stats', {
-      fighter: 'Grace Hopper',
-    });
+    const result = await service.execute(
+      tournament,
+      'get_fighter_stats',
+      {
+        fighter: 'Grace Hopper',
+      },
+      en,
+    );
 
     expect(result.render_hint).toBe('list');
     expect(result.items).toEqual([

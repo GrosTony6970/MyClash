@@ -12948,6 +12948,8 @@ export interface components {
     };
     TournamentQueryDto: {
       question: string;
+      /** @enum {string} */
+      locale: 'en' | 'fr';
     };
     TournamentQuerySettingsDto: {
       /** @enum {string} */

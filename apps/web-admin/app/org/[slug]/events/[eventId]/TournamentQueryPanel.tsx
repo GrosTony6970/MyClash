@@ -74,7 +74,7 @@ export function TournamentQueryPanel(props: {
   readOnly: boolean;
 }) {
   const { apiUrl, tournaments, readOnly } = props;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [selectedTournamentId, setSelectedTournamentId] = useState('');
   const [question, setQuestion] = useState('');
   const [estimate, setEstimate] = useState<Estimate | null>(null);
@@ -98,7 +98,7 @@ export function TournamentQueryPanel(props: {
       void apiRequest<Estimate>(
         apiUrl,
         `/api/v1/tournaments/${activeTournamentId}/query/estimate`,
-        { method: 'POST', signal: controller.signal, body: { question } },
+        { method: 'POST', signal: controller.signal, body: { question, locale } },
       ).then((r) => {
         if (r.ok) setEstimate(r.data);
       });
@@ -107,7 +107,7 @@ export function TournamentQueryPanel(props: {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [apiUrl, activeTournamentId, question]);
+  }, [apiUrl, activeTournamentId, question, locale]);
 
   useEffect(() => {
     if (!activeTournamentId) return;
@@ -142,7 +142,7 @@ export function TournamentQueryPanel(props: {
       const r = await apiRequest<QueryResponse>(
         apiUrl,
         `/api/v1/tournaments/${activeTournamentId}/query`,
-        { method: 'POST', body: { question: nextQuestion } },
+        { method: 'POST', body: { question: nextQuestion, locale } },
       );
       if (!r.ok) {
         // A refused query says whether it was the budget, the key or the

@@ -17,6 +17,10 @@ import {
   tournament,
   uuid,
 } from './tournament-query.tools.fixtures';
+import { queryWords } from './tournament-query.words';
+
+/** The words Claude gets: the English the tests pin. */
+const en = queryWords('en');
 
 const summariesMock = vi.hoisted(() => vi.fn());
 vi.mock('../matches/match-summaries', () => ({ matchSummaries: summariesMock }));
@@ -43,7 +47,7 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
   });
 
   it('aggregates a judge matched by name, in any letter case', async () => {
-    const result = await service.execute(tournament, 'get_judge_stats', { judge: 'jean dup' });
+    const result = await service.execute(tournament, 'get_judge_stats', { judge: 'jean dup' }, en);
 
     expect(result.title).toBe('Judge stats for Jean Dupont');
     expect(result.card).toEqual({ Assignments: 2, Pools: 2, Matches: 2 });
@@ -51,7 +55,12 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
   });
 
   it('aggregates another judge by name', async () => {
-    const result = await service.execute(tournament, 'get_judge_stats', { judge: 'Marie Martin' });
+    const result = await service.execute(
+      tournament,
+      'get_judge_stats',
+      { judge: 'Marie Martin' },
+      en,
+    );
 
     expect(result.title).toBe('Judge stats for Marie Martin');
     expect(result.card).toEqual({ Assignments: 1, Pools: 1, Matches: 0 });
@@ -60,7 +69,7 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
   it('does not fall back to every judge when the name is blank', async () => {
     // A blank filter must not become "matches everyone": contains('') is true
     // for every row.
-    const result = await service.execute(tournament, 'get_judge_stats', { judge: '   ' });
+    const result = await service.execute(tournament, 'get_judge_stats', { judge: '   ' }, en);
 
     expect(result.render_hint).toBe('empty');
     expect(result.metadata?.notes).toContain('No judge assignments found');
@@ -68,14 +77,14 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
   });
 
   it('reports nothing for a judge who is not in this event', async () => {
-    const result = await service.execute(tournament, 'get_judge_stats', { judge: 'Nobody' });
+    const result = await service.execute(tournament, 'get_judge_stats', { judge: 'Nobody' }, en);
 
     expect(result.render_hint).toBe('empty');
     expect(result.metadata?.notes).toContain('No judge assignments found');
   });
 
   it('does not take an id for a name', async () => {
-    const result = await service.execute(tournament, 'get_judge_stats', { judge: GP_JEAN });
+    const result = await service.execute(tournament, 'get_judge_stats', { judge: GP_JEAN }, en);
 
     expect(result.render_hint).toBe('empty');
   });
@@ -104,7 +113,7 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
     });
 
     it('lists each referee by name when the text fits several people', async () => {
-      const result = await service.execute(tournament, 'get_judge_stats', { judge: 'Marie' });
+      const result = await service.execute(tournament, 'get_judge_stats', { judge: 'Marie' }, en);
 
       expect(result.title).toBe('Several referees match "Marie"');
       expect(result.items?.map((item) => item.label)).toEqual(['Marie Curie', 'Marie Dupont']);
@@ -113,9 +122,14 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
     });
 
     it('gives only the numbers of the one person the whole name fits', async () => {
-      const result = await service.execute(tournament, 'get_judge_stats', {
-        judge: ' marie curie ',
-      });
+      const result = await service.execute(
+        tournament,
+        'get_judge_stats',
+        {
+          judge: ' marie curie ',
+        },
+        en,
+      );
 
       expect(result.title).toBe('Judge stats for Marie Curie');
       expect(result.card).toEqual({ Assignments: 2, Pools: 2, Matches: 0 });
@@ -133,7 +147,12 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
         }),
       );
 
-      const result = await service.execute(tournament, 'get_judge_stats', { judge: 'Marie Curie' });
+      const result = await service.execute(
+        tournament,
+        'get_judge_stats',
+        { judge: 'Marie Curie' },
+        en,
+      );
 
       expect(result.title).toBe('Judge stats for Marie Curie');
       expect(result.card).toEqual({ Assignments: 2, Pools: 2, Matches: 0 });
@@ -240,8 +259,8 @@ describe('TournamentQueryToolsService · the doubles ceiling', () => {
     // shown and the one the assistant reasons from. The view carries
     // `end_reason` from migration 0193; before that it could not be seen here
     // at all.
-    const red = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Ada' });
-    const blue = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Hopper' });
+    const red = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Ada' }, en);
+    const blue = await service.execute(tournament, 'get_fighter_stats', { fighter: 'Hopper' }, en);
 
     // Red won m-3, lost m-1 (double loss); m-2 is a draw and counts as neither.
     expect(red.card).toMatchObject({ Matches: 3, Wins: 1, Losses: 1 });
@@ -271,7 +290,7 @@ describe('TournamentQueryToolsService · find_matches names each bout', () => {
     summariesMock.mockResolvedValue(new Map([[M1, { roundCode: 'LSW-P4-M01' }]]));
     const service = new TournamentQueryToolsService(mockSupabase as never, poolStandings as never);
 
-    const result = await service.execute(tournament, 'find_matches', {});
+    const result = await service.execute(tournament, 'find_matches', {}, en);
 
     expect(summariesMock.mock.calls[0]?.[1]).toEqual([M1]);
     expect(result.rows?.map((row) => row['Match'])).toEqual(['LSW-P4-M01']);
@@ -281,7 +300,7 @@ describe('TournamentQueryToolsService · find_matches names each bout', () => {
     summariesMock.mockRejectedValue(new Error('pools: down'));
     const service = new TournamentQueryToolsService(mockSupabase as never, poolStandings as never);
 
-    const result = await service.execute(tournament, 'find_matches', {});
+    const result = await service.execute(tournament, 'find_matches', {}, en);
 
     expect(result.rows?.map((row) => row['Match'])).toEqual(['L1-PD-M01']);
   });

@@ -5,6 +5,7 @@ import type {
   TournamentToolContext,
   TournamentToolDefinition,
 } from './tournament-query.types';
+import type { QueryKey, QueryWords } from './tournament-query.words';
 
 const RANK_METRICS: RankMetric[] = [
   'wins',
@@ -13,18 +14,6 @@ const RANK_METRICS: RankMetric[] = [
   'afterblow_rate',
   'matches_played',
 ];
-
-export function detectQueryLanguage(question: string): 'en' | 'fr' {
-  const normalized = question.toLocaleLowerCase('fr-FR');
-  if (
-    /\b(quel|quelle|quels|quelles|combien|poule|poules|piste|pistes|tireur|tireurs|combattant|combattants|arbitre|arbitres|retard|temps|tableau|combat|combats|sommes-nous)\b/u.test(
-      normalized,
-    )
-  ) {
-    return 'fr';
-  }
-  return 'en';
-}
 
 export function normalizeQuestionAliases(question: string): string {
   return (
@@ -206,32 +195,40 @@ function argSchema(spec: QueryToolArgSpec, context: TournamentToolContext) {
   }
 }
 
+/** The check of a tool call before it runs; `t` words its refusal in the answer's language. */
 export function validateToolCall(
   call: ToolCall,
   context: TournamentToolContext,
+  t: QueryWords,
 ): ToolValidationResult {
   if (!QUERY_TOOL_SPECS.some((spec) => spec.name === call.name)) {
-    return { ok: false, message: `Unknown tool: ${call.name}` };
+    return { ok: false, message: t('queryAnswers.check.unknownTool', { name: call.name }) };
   }
   const args = call.arguments ?? {};
-  const unknown = unknownContextValue(args, context);
+  const unknown = unknownContextValue(args, context, t);
   if (unknown) return { ok: false, message: unknown };
-  if (call.name === 'rank_fighters' && !RANK_METRICS.includes(args['metric'] as RankMetric)) {
-    return { ok: false, message: 'Ranking metric is required' };
+  const refusal = missingArgument(call.name, args);
+  return refusal ? { ok: false, message: t(refusal) } : { ok: true };
+}
+
+/** The refusal of a call without an argument its tool needs, or null. */
+function missingArgument(name: string, args: Record<string, unknown>): QueryKey | null {
+  if (name === 'rank_fighters' && !RANK_METRICS.includes(args['metric'] as RankMetric)) {
+    return 'queryAnswers.check.metricRequired';
   }
-  if (call.name === 'get_fighter_stats' && typeof args['fighter'] !== 'string') {
-    return { ok: false, message: 'fighter is required' };
+  if (name === 'get_fighter_stats' && typeof args['fighter'] !== 'string') {
+    return 'queryAnswers.check.fighterRequired';
   }
-  if (call.name === 'get_judge_stats' && typeof args['judge'] !== 'string') {
-    return { ok: false, message: 'judge is required' };
+  if (name === 'get_judge_stats' && typeof args['judge'] !== 'string') {
+    return 'queryAnswers.check.judgeRequired';
   }
-  if (call.name === 'get_pool_standings' && !args['pool'] && !args['weapon']) {
-    return { ok: false, message: 'Choose a pool or weapon for standings' };
+  if (name === 'get_pool_standings' && !args['pool'] && !args['weapon']) {
+    return 'queryAnswers.check.poolOrWeapon';
   }
-  if (call.name === 'get_bracket_status' && typeof args['weapon'] !== 'string') {
-    return { ok: false, message: 'weapon is required for bracket status' };
+  if (name === 'get_bracket_status' && typeof args['weapon'] !== 'string') {
+    return 'queryAnswers.check.weaponRequired';
   }
-  return { ok: true };
+  return null;
 }
 
 const KNOWN_VALUES_SHOWN = 20;
@@ -240,30 +237,30 @@ const KNOWN_VALUES_SHOWN = 20;
 function unknownContextValue(
   args: Record<string, unknown>,
   context: TournamentToolContext,
+  t: QueryWords,
 ): string | null {
-  const checks: Array<[label: string, arg: string, known: Array<string | number>]> = [
-    ['weapon', 'weapon', context.weapons],
-    ['pool', 'pool', context.poolNames],
-    ['lice', 'ring_number', context.liceNumbers],
-    ['division', 'division', context.divisions],
+  // One sentence per kind: French gives each its gender.
+  const checks: Array<[refusal: QueryKey, arg: string, known: Array<string | number>]> = [
+    ['queryAnswers.check.unknownWeapon', 'weapon', context.weapons],
+    ['queryAnswers.check.unknownPool', 'pool', context.poolNames],
+    ['queryAnswers.check.unknownLice', 'ring_number', context.liceNumbers],
+    ['queryAnswers.check.unknownDivision', 'division', context.divisions],
   ];
-  for (const [label, arg, known] of checks) {
+  for (const [refusal, arg, known] of checks) {
     const value = args[arg];
     // A value of the kind the list holds (names are text, lice are numbers).
     const given = known.length > 0 && typeof value === typeof known[0];
     if (given && !known.includes(value as string | number)) {
-      return unknownValue(label, value as string | number, known);
+      return t(refusal, { value: value as string | number, known: knownValues(known) });
     }
   }
   return null;
 }
 
-/** The refusal of a value the Tournament does not have, with the values it does have (capped). */
-function unknownValue(label: string, value: string | number, known: Array<string | number>) {
+/** The values the Tournament has, capped, for a refusal of a value it does not have. */
+function knownValues(known: Array<string | number>) {
   const shown = known.slice(0, KNOWN_VALUES_SHOWN).join(', ');
-  const more = known.length > KNOWN_VALUES_SHOWN ? ', ...' : '';
-  const plural = label === 'lice' ? 'lice' : `${label}s`;
-  return `Unknown ${label}: "${value}". Known ${plural}: ${shown}${more}.`;
+  return known.length > KNOWN_VALUES_SHOWN ? `${shown}, ...` : shown;
 }
 
 function tool(

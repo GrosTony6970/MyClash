@@ -11,6 +11,10 @@ import {
   tournament,
   uuid,
 } from './tournament-query.tools.fixtures';
+import { queryWords } from './tournament-query.words';
+
+/** The words Claude gets: the English the tests pin. */
+const en = queryWords('en');
 
 const summariesMock = vi.hoisted(() => vi.fn());
 vi.mock('../matches/match-summaries', () => ({ matchSummaries: summariesMock }));
@@ -69,7 +73,7 @@ describe('TournamentQueryToolsService · get_bracket_status names the real winne
   });
 
   it('a team bout not decided has no winner, a decided one names the team that won', async () => {
-    const result = await service.execute(tournament, 'get_bracket_status', {});
+    const result = await service.execute(tournament, 'get_bracket_status', {}, en);
 
     expect(result.rows?.map((row) => [row['Fighters'], row['Winner']])).toEqual([
       ['Les Lions vs Les Ours', ''],

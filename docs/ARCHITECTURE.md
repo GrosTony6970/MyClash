@@ -5442,6 +5442,8 @@ PATCH /api/v1/tournaments/:tournamentId/query/settings
 
 The LLM call receives a narrowed tool schema for the current tournament's weapons, pools, lices, and divisions. It must return exactly one tool call, a clarification, or a refusal. French aliases such as `piste`, `poule`, `tireur`, `combattant`, and `arbitre` normalize to canonical internal terms before tool selection. Both `tireur` and `combattant` are accepted on input even though the UI says `combattant`, because users type either.
 
+The answer is in the screen's language (rulings 1138, 1140). The panel sends `locale` (`en` or `fr`, required: a body without it is a 400) with the question and with its estimate. The screen's language rules the whole answer, whatever the language of the question: titles, columns, cell words, notes, the refusal of a tool call, the clarification and the model's summary. The words are the server-only `queryAnswers` namespace of `@myclash/i18n`, which no browser loads. `queryWords(locale)` in `tournament-query/tournament-query.words.ts` makes the translator; `validateToolCall` and the tools service's `execute` take it. A bout's or a Registration's state reads its word and a standings column its stat's word, through the shared maps of `@myclash/types/word-keys` (ruling 1141); a custom ruleset's own stat keeps its label. Claude gets the English (`queryWords('en')`, §28.5b).
+
 V1 tools cover fighter search/stats, match search, pool standings, lice status, fighter rankings, judge stats, club comparison, bracket status, tournament summary, pool completion estimates, schedule status, and lagging pools with referees.
 
 The tools take a Pool, a fighter or a referee by name, never by id (`pool`, `fighter`, `judge`). An exact full name wins, for a fighter and for a referee alike. When several fighters (or several referees, counted by person) match a name, the answer is a list of names to choose from. A refusal for an unknown weapon, Pool, lice or division lists the known values (at most 20). `get_pool_standings` reads the public Pool tables (`PoolStandingsService`, in the ruleset's order) through `pool-standings/pool-table-rows.ts`, the same rows Claude's `tournament_standings` uses. The tool table is `QUERY_TOOL_SPECS` in `tournament-query/tournament-query.tools.ts`.
@@ -5454,7 +5456,7 @@ The tools take a Pool, a fighter or a referee by name, never by id (`pool`, `fig
 
 **Organizer AI assistant** (`/org/[slug]/events/[eventId]/ai-assistant`) - event setup assistant with persisted draft history, one draft opened by `?draft=` and shown in words, and Apply / Reject (§26.4). Existing tournament, pools, bracket, schedule, and referee pages link into it with prefilled draft type context.
 
-**Natural-language tournament query** (`/org/[slug]/events/[eventId]`) - event hub query panel shown when org AI is configured. Organizer selects a tournament, asks English/French questions, sees rendered table/list/card/comparison/summary/empty results, can inspect tool metadata, rerun recent personal queries, and configure per-tournament access/rate settings.
+**Natural-language tournament query** (`/org/[slug]/events/[eventId]`) - event hub query panel shown when org AI is configured. Organizer selects a tournament, asks English/French questions, sees rendered table/list/card/comparison/summary/empty results in the screen's language, can inspect tool metadata, rerun recent personal queries, and configure per-tournament access/rate settings.
 
 **Super-admin AI settings** (`/admin/ai-settings`) - shared platform BYOK provider/key management for super-admin AI tools only.
 
@@ -5844,7 +5846,8 @@ The rules:
 - **Claude skips three panel steps.** It writes no query history row, checks no AI key and applies
   no per-hour limit. The door passes read-only mode, so a read tool may not write (ruling 985; spec
   call D).
-  Claude does the language work, so the panel's model call has no use here.
+  Claude does the language work, so the panel's model call has no use here. The answers come in
+  English: the panel's words, from the same keys (`queryWords('en')`).
 - **A refusal is one sentence:** "The organiser of (Tournament) lets (who) ask about it, and you
   are not one of them." The "who" follows the setting: organisers; organisers and the Event's
   referees; or organisers, the Event's referees and the people on the Event's roster. Only a

@@ -19,11 +19,11 @@ import {
 } from './tournament-query.access';
 import {
   buildTournamentToolDefinitions,
-  detectQueryLanguage,
   normalizeQuestionAliases,
   validateToolCall,
 } from './tournament-query.tools';
 import { TournamentQueryToolsService } from './tournament-query.tools.service';
+import { queryWords } from './tournament-query.words';
 import type {
   QueryEstimateResponse,
   QueryLanguage,
@@ -73,7 +73,9 @@ export class TournamentQueryService {
     dto: TournamentQueryDto,
   ): Promise<QueryResponse> {
     const question = this.assertQuestion(dto.question);
-    const language = detectQueryLanguage(question);
+    // The screen's language words the whole answer, whatever the question's (ruling 1140).
+    const language = dto.locale;
+    const t = queryWords(language);
     const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     const settings = await readQuerySettings(this.supabase, tournamentId);
     await assertQueryAccess(this.accessDeps(), tournament, actorUserId, settings);
@@ -109,7 +111,7 @@ export class TournamentQueryService {
       const response = this.messageResponse(
         'clarification',
         language,
-        this.clarification(language),
+        t('queryAnswers.clarification'),
         generation.costEur,
       );
       await this.persistHistory(
@@ -124,12 +126,12 @@ export class TournamentQueryService {
       return response;
     }
 
-    const validation = validateToolCall(toolCall, toolContext);
+    const validation = validateToolCall(toolCall, toolContext, t);
     if (!validation.ok) {
       const response = this.messageResponse(
         'clarification',
         language,
-        validation.message ?? this.clarification(language),
+        validation.message ?? t('queryAnswers.clarification'),
         generation.costEur,
       );
       await this.persistHistory(
@@ -144,7 +146,7 @@ export class TournamentQueryService {
       return response;
     }
 
-    const result = await this.tools.execute(tournament, toolCall.name, toolCall.arguments);
+    const result = await this.tools.execute(tournament, toolCall.name, toolCall.arguments, t);
     const summary = await this.maybeSummarize(tournament, question, language, result);
     await this.persistHistory(
       tournament,
@@ -321,12 +323,6 @@ export class TournamentQueryService {
       'If out of scope, refuse briefly.',
       `Answer clarifications/refusals in ${language === 'fr' ? 'French' : 'English'}.`,
     ].join('\n');
-  }
-
-  private clarification(language: QueryLanguage) {
-    return language === 'fr'
-      ? 'Pouvez-vous preciser la poule, la piste, le combattant ou l arme ?'
-      : 'Please specify the pool, lice, fighter, or weapon.';
   }
 
   private assertQuestion(question: string) {

@@ -53,10 +53,12 @@ describe('the panel hides a draft Tournament (ruling 1133)', () => {
   it('answers a draft Tournament as an unknown one on all three routes, reading no setting', async () => {
     organizations.assertOrgRole.mockRejectedValue(new ForbiddenException('no'));
     const { db, service } = build('draft');
-    await expect(service.estimate(tournamentId, userId, { question: 'Top' })).rejects.toThrow(
-      unknown,
-    );
-    await expect(service.query(tournamentId, userId, { question: 'Top' })).rejects.toThrow(unknown);
+    await expect(
+      service.estimate(tournamentId, userId, { question: 'Top', locale: 'en' }),
+    ).rejects.toThrow(unknown);
+    await expect(
+      service.query(tournamentId, userId, { question: 'Top', locale: 'en' }),
+    ).rejects.toThrow(unknown);
     await expect(service.history(tournamentId, userId)).rejects.toThrow(unknown);
     expect(gateReads(db)).toBe(3);
     expect(db.touched).not.toContain('tournament_query_settings');
@@ -66,7 +68,7 @@ describe('the panel hides a draft Tournament (ruling 1133)', () => {
 
   it('lets an org admin into a draft Tournament', async () => {
     const { db, service } = build('draft');
-    const result = await service.estimate(tournamentId, userId, { question: 'Top' });
+    const result = await service.estimate(tournamentId, userId, { question: 'Top', locale: 'en' });
     expect(result.allowed).toBe(true);
     expect(gateReads(db)).toBe(1);
     expect(organizations.assertOrgRole).toHaveBeenCalledWith(orgId, userId, 'admin');
@@ -76,7 +78,7 @@ describe('the panel hides a draft Tournament (ruling 1133)', () => {
     organizations.assertOrgRole.mockRejectedValue(new ForbiddenException('no'));
     const { db, service } = build('published');
     await expect(
-      service.estimate(tournamentId, userId, { question: 'Top' }),
+      service.estimate(tournamentId, userId, { question: 'Top', locale: 'en' }),
     ).resolves.toMatchObject({ allowed: true });
     await expect(service.history(tournamentId, userId)).resolves.toEqual({ queries: [] });
     expect(gateReads(db)).toBe(2);

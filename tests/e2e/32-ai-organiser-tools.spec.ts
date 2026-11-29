@@ -283,7 +283,9 @@ test.describe('AI organiser tools', () => {
       allowed: boolean;
       cap: number | null;
     }>(
-      await api.post(`${base}/estimate`, { data: { question: 'How many fighters are entered?' } }),
+      await api.post(`${base}/estimate`, {
+        data: { question: 'How many fighters are entered?', locale: 'en' },
+      }),
     );
     expect(estimate.estimatedCostEur).toBeGreaterThan(0);
     expect(estimate.allowed, 'no event cap is set, so the query must be allowed').toBe(true);
@@ -301,7 +303,9 @@ test.describe('AI organiser tools', () => {
       summary?: string;
       message?: string;
       costEur: number;
-    }>(await api.post(base, { data: { question: 'How many fighters are entered?' } }));
+    }>(
+      await api.post(base, { data: { question: 'How many fighters are entered?', locale: 'en' } }),
+    );
 
     expect(
       answer.kind,
