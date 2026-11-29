@@ -57,6 +57,10 @@
     "./team-view": {
       "types": "./dist/team-view.d.ts",
       "default": "./dist/team-view.js"
+    },
+    "./word-keys": {
+      "types": "./dist/word-keys.d.ts",
+      "default": "./dist/word-keys.js"
     }
   },
   "scripts": {
