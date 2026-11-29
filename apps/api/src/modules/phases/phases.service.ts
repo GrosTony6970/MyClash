@@ -186,7 +186,7 @@ type SeedingResolution =
       warnings: SeedingWarning[];
       randomSeed?: number;
     }
-  | { ok: false; reason: 'no_pool_data' | 'pools_not_finished'; message: string };
+  | { ok: false; reason: 'no_pool_data' | 'pools_not_finished'; refusal: string };
 // Value import (not `import type`): NestJS DI dependency. Type-only erases the
 // runtime metadata, so poolStandings resolved to `undefined` — which made
 // computePoolGate vacuously "complete" and populateBracket fall back to
@@ -1256,7 +1256,7 @@ export class PhasesService {
           warnings: [],
         };
       }
-      throw new ConflictException(resolved.message);
+      throw new ConflictException(resolved.refusal);
     }
     const { rankings, source, warnings } = resolved;
     const usedRandomSeed = resolved.randomSeed;
@@ -1458,11 +1458,11 @@ export class PhasesService {
       return {
         ok: false,
         reason: 'no_pool_data',
-        message: 'No pool data available — generate pools and play matches first.',
+        refusal: 'No pool data available — generate pools and play matches first.',
       };
     }
     if (!perPool.every((p) => p.status === 'completed')) {
-      return { ok: false, reason: 'pools_not_finished', message: 'Pools have not finished yet' };
+      return { ok: false, reason: 'pools_not_finished', refusal: 'Pools have not finished yet' };
     }
 
     if (strategy === 'by-rating' || strategy === 'random' || strategy === 'by-swiss-rank') {
