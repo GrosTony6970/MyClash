@@ -2,6 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SuggestConfig } from '@myclash/types';
 import { matchWindowMs, type TimeWindowMs } from '@myclash/schedule-core';
+import { databaseFailed } from '../../common/database-failed';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { readProgrammeSheet } from '../programme/programme-sheet';
 import {
   finalRoundsByPhase,
@@ -91,19 +95,30 @@ async function readBracketRounds(
   const roundByMatch = new Map<string, number | null>();
   if (bracketPhaseIds.length === 0) return { roundByMatch, finalRounds: new Map() };
 
-  const { data, error } = await db
-    .from('matches')
-    .select('id, phase_id, bracket_slots(round)')
-    .in('phase_id', bracketPhaseIds)
-    .not('bracket_slot_id', 'is', null);
-  if (error) throw new BadRequestException(error.message);
+  // Paged by id, phase ids in pieces (1145): PostgREST cuts a read at 1000 rows and says nothing,
+  // and a bracket's final round is the highest round of ALL its rows. A phase is never split
+  // across two pieces, so each piece holds whole phases.
+  let data: Array<{ id: string; phase_id: string; bracket_slots: EmbeddedSlot }>;
+  try {
+    data = await readEveryRowInChunks<
+      string,
+      { id: string; phase_id: string; bracket_slots: EmbeddedSlot }
+    >(bracketPhaseIds, (piece, after) => {
+      const query = db
+        .from('matches')
+        .select('id, phase_id, bracket_slots(round)')
+        .in('phase_id', piece)
+        .not('bracket_slot_id', 'is', null)
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
+  } catch (err) {
+    if (err instanceof PageReadFailed) throw databaseFailed('a paged read of bracket matches', err);
+    throw err;
+  }
 
   const rows: BracketRoundRow[] = [];
-  for (const row of (data ?? []) as Array<{
-    id: string;
-    phase_id: string;
-    bracket_slots: EmbeddedSlot;
-  }>) {
+  for (const row of data) {
     const round = roundOf(row.bracket_slots);
     roundByMatch.set(row.id, round);
     rows.push({ phase_id: row.phase_id, round });
@@ -114,14 +129,15 @@ async function readBracketRounds(
 /**
  * Each Match's planned length in minutes, keyed by Match id.
  *
- * Three reads at most, whatever the batch size: the Event's sheet, the phases
- * the Matches sit in, and — only when a bracket is among them — the Matches of
- * those bracket phases, whose rounds decide which of them are finals. An empty
- * batch reads nothing.
+ * The Event's sheet, the phases the Matches sit in, and — only when a bracket
+ * is among them — the Matches of those bracket phases (paged, a page after
+ * page), whose rounds decide which of them are finals. An empty batch reads
+ * nothing.
  *
- * Throws `BadRequestException` when a read fails or a Match names a phase that
- * does not exist: a length invented for a Match whose phase is unknown is the
- * class of defect this helper replaces.
+ * Throws when a read fails (a failed read of the Matches is a database fault in
+ * our words, `databaseFailed`) or a Match names a phase that does not exist: a
+ * length invented for a Match whose phase is unknown is the class of defect
+ * this helper replaces.
  */
 export async function resolveMatchLengths(
   db: SupabaseClient,

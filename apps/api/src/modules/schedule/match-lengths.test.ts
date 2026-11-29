@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
@@ -10,6 +12,8 @@ import { embeddedOne, resolveMatchLengths, resolveMatchWindows } from './match-l
  * the double ignores the projection, so a column deleted from a read leaves the
  * values right and the query wrong.
  */
+
+beforeEach(quietDatabaseLog);
 
 const EVENT = 'event-1';
 // The stored sheet's schema demands a UUID per Tournament row.
@@ -184,9 +188,43 @@ describe('resolveMatchLengths', () => {
 
     expect(lengths.get('semi-a')).toBe(8);
     expect(lengths.get('final')).toBe(10);
-    expect(selectsFor(supabase.from, 'matches')).toEqual(['id, phase_id, bracket_slots(round)']);
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['phase_id', ['p1']]]);
-    expect(filtersFor(supabase.from, 'matches', 'not')).toEqual([['bracket_slot_id', 'is', null]]);
+    // The page, then the empty one after it (paged by id).
+    expect(selectsFor(supabase.from, 'matches')).toEqual(
+      Array(2).fill('id, phase_id, bracket_slots(round)'),
+    );
+    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(Array(2).fill(['phase_id', ['p1']]));
+    expect(filtersFor(supabase.from, 'matches', 'not')).toEqual(
+      Array(2).fill(['bracket_slot_id', 'is', null]),
+    );
+    expect(filtersFor(supabase.from, 'matches', 'order')).toEqual(
+      Array(2).fill(['id', { ascending: true }]),
+    );
+    expect(filtersFor(supabase.from, 'matches', 'limit')).toEqual(Array(2).fill([1000]));
+  });
+
+  it('reads every bracket Match past the cut of 1000, so the final round is the real one', async () => {
+    // 1,001 first-round Matches, then the final: a read cut at 1000 would never see round 2 and
+    // would call the final an ordinary elimination bout.
+    const firstRound = Array.from({ length: 1001 }, (_, i) =>
+      bracketMatch(`m-${String(i).padStart(4, '0')}`, 'p1', 1),
+    );
+    const { client, supabase } = db({
+      event_programme_configs: { rows: sheetRow() },
+      phases: { rows: [phase('p1', 'single_elim')] },
+      matches: { rows: [...firstRound, bracketMatch('m-9999', 'p1', 2)], maxRows: 1000 },
+    });
+
+    const lengths = await resolveMatchLengths(client, EVENT, [
+      { id: 'm-0000', phaseId: 'p1', plannedDurationOverrideMinutes: null },
+      { id: 'm-9999', phaseId: 'p1', plannedDurationOverrideMinutes: null },
+    ]);
+
+    expect(lengths.get('m-0000')).toBe(8);
+    expect(lengths.get('m-9999')).toBe(10);
+    expect(filtersFor(supabase.from, 'matches', 'gt')).toEqual([
+      ['id', 'm-0999'],
+      ['id', 'm-9999'],
+    ]);
   });
 
   it('counts a final round per PHASE, not per Tournament', async () => {
@@ -298,14 +336,17 @@ describe('resolveMatchLengths', () => {
     const { client } = db({
       event_programme_configs: { rows: sheetRow() },
       phases: { rows: [phase('p1', 'single_elim')] },
-      matches: { error: { message: 'matches exploded' } },
+      matches: { data: null, error: { message: 'matches exploded', code: '57014' } },
     });
 
-    await expect(
-      resolveMatchLengths(client, EVENT, [
-        { id: 'm1', phaseId: 'p1', plannedDurationOverrideMinutes: null },
-      ]),
-    ).rejects.toThrow('matches exploded');
+    // A fault in our words: never the database's text.
+    const error = await resolveMatchLengths(client, EVENT, [
+      { id: 'm1', phaseId: 'p1', plannedDurationOverrideMinutes: null },
+    ]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe(
+      'a paged read of bracket matches: query_canceled (57014)',
+    );
   });
 });
 
