@@ -559,13 +559,17 @@ export class StaffingService {
     if (phaseIds.length === 0) return [];
 
     // 2. Pools + matches under these phases.
-    const [{ data: pools }, { data: matches }] = await Promise.all([
-      this.supabase.service.from('pools').select('id, phase_id, name').in('phase_id', phaseIds),
-      this.supabase.service
-        .from('matches')
-        .select(`id, phase_id, match_number_label, ${ROUND_CODE_INPUTS}`)
-        .in('phase_id', phaseIds),
-    ]);
+    // A failed read is not "nothing affected": the save would go ahead over the duties (1159).
+    const [{ data: pools, error: poolsErr }, { data: matches, error: matchesErr }] =
+      await Promise.all([
+        this.supabase.service.from('pools').select('id, phase_id, name').in('phase_id', phaseIds),
+        this.supabase.service
+          .from('matches')
+          .select(`id, phase_id, match_number_label, ${ROUND_CODE_INPUTS}`)
+          .in('phase_id', phaseIds),
+      ]);
+    if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const poolPhase = new Map<string, string>();
     const poolNameById = new Map<string, string>();
     for (const r of (pools ?? []) as Array<{
