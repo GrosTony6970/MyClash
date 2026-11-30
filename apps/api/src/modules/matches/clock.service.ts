@@ -892,7 +892,10 @@ function clockTimeline(rawEvents: readonly TimelineRow[]) {
  * still asks for the status and the mark its door read (`completeOnEnd`). The race, named: a
  * desk's Reset that lands after the save meets that write, and the End is refused for what it is,
  * a press before the Reset (`scored_before_reset`). A read again took the reset row as the one to
- * judge, and could refuse for another reason (T14 review, Minor 1).
+ * judge, and could refuse for another reason (T14 review, Minor 1). The other race: a hit that
+ * completes the bout after the save. The overlay is judged, not the completed row: the End's write
+ * then loses to the completed bout, or, on a level or unfinished-time result, the End is refused
+ * before it. Either way the hit ended the bout, and the End had nothing left to do.
  */
 function judgedBout(
   read: Record<string, unknown>,

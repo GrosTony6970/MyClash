@@ -450,8 +450,8 @@ describe('MatchesService', () => {
     it('appends at the server next sequence when a stale pad sequence collides', async () => {
       // A pad whose local counter reset (mid-match reload / device swap) POSTs
       // sequence 1 while the server already holds 1..12. The offline outbox
-      // treats 400 as a TERMINAL drop, so createExchange must append instead
-      // of rejecting: retry with the server's max(sequence)+1.
+      // gives a 400 one cure, then holds the hit in Review, so createExchange
+      // appends instead of rejecting: retry with the server's max(sequence)+1.
       const appended = { id: 'ex-13', client_uuid: 'uuid-stale', match_id: 'm1', sequence: 13 };
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
