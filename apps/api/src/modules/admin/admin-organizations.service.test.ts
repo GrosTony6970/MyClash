@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { AdminOrganizationsService } from './admin-organizations.service';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
@@ -48,7 +48,7 @@ type ChainResult = { data: unknown; error: unknown };
  *
  * For `const { data, error } = await q` where `q` is the chain itself
  * (no terminal call), we use a real Promise via `Object.assign` but only
- * in the admin service's `listOrganizations` which catches all errors.
+ * in the admin service's `listOrganizations`.
  */
 function makeChain(result: ChainResult) {
   const chain = {
@@ -321,6 +321,7 @@ describe('AdminOrganizationsService', () => {
     });
 
     it('cleans up a newly created auth user when organization creation fails', async () => {
+      quietDatabaseLog();
       const slugCheckChain = makeChain({ data: null, error: null });
       const orgCreateChain = makeChain({ data: null, error: { message: 'insert failed' } });
       let orgCall = 0;
@@ -342,10 +343,80 @@ describe('AdminOrganizationsService', () => {
           },
           'actor',
         ),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(new OwnWordsError('the write of organizations: no code'));
 
       expect(deleteAuthAdminUserMock).toHaveBeenCalledWith('user-new');
       expect(authAdminMock.deleteUser).not.toHaveBeenCalled();
+    });
+
+    /**
+     * Ruling 1160 (a): a failed create is never the 400 "Failed to create organization". A write's
+     * own failure answers through databaseFailed, any other failure in our words; each cleans up.
+     */
+    describe('a failed create', () => {
+      const ORG = { id: 'org-9', name: 'Les Lames', slug: 'les-lames', status: 'active' };
+      const DTO = { name: 'Les Lames', slug: 'les-lames', ownerEmail: 'lea@example.com' };
+      const failure = (call: Promise<unknown>) =>
+        call.then(
+          () => null,
+          (e: unknown) => e,
+        );
+      // The slug check finds nothing; then the insert, the membership and the audit answer these.
+      function tables(orgInsert: ChainResult, member: ChainResult, audit: () => Promise<unknown>) {
+        const cleanup = makeChain({ data: null, error: null });
+        const chains = [makeChain({ data: null, error: null }), makeChain(orgInsert), cleanup];
+        fromMock.mockImplementation((table: string) => {
+          if (table === 'organizations') return chains.shift();
+          if (table === 'organization_members')
+            return { insert: vi.fn().mockResolvedValue(member) };
+          if (table === 'audit_log') return { insert: vi.fn().mockImplementation(audit) };
+          return makeChain({ data: null, error: null });
+        });
+        return cleanup;
+      }
+      const OK = { data: null, error: null };
+
+      beforeEach(() => quietDatabaseLog());
+
+      // The slug is the table's only unique column: a 23505 is the slug taken since the check.
+      it('a slug taken since the check is the 409 "already taken", and the new account is removed', async () => {
+        tables({ data: null, error: { message: 'dup', code: '23505' } }, OK, async () => OK);
+        const refusal = await failure(service.createOrganizationWithOwner(DTO, 'actor'));
+        expect(refusal).toBeInstanceOf(ConflictException);
+        expect((refusal as Error).message).toBe('The slug "les-lames" is already taken');
+        expect(deleteAuthAdminUserMock).toHaveBeenCalledWith('user-new');
+      });
+
+      it('a failed membership is a 500 in our words, and the organisation is removed', async () => {
+        const cleanup = tables(
+          { data: ORG, error: null },
+          { data: null, error: {} },
+          async () => OK,
+        );
+        const fault = await failure(service.createOrganizationWithOwner(DTO, 'actor'));
+        expect(fault).toBeInstanceOf(OwnWordsError);
+        expect((fault as Error).message).toBe('the write of organization_members: no code');
+        expect(cleanup.delete).toHaveBeenCalled();
+        expect(cleanup.eq).toHaveBeenCalledWith('id', 'org-9');
+        expect(deleteAuthAdminUserMock).toHaveBeenCalledWith('user-new');
+      });
+
+      // supabase-js never rejects: the rejecting audit insert is not a real shape, it stands for a
+      // throw that is not the database's (a bug), the only kind that can reach this branch.
+      it('any other failure is a 500 in our words, logged by its kind only', async () => {
+        const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        const cleanup = tables({ data: ORG, error: null }, OK, () =>
+          Promise.reject(new Error('fetch to lea@example.com failed')),
+        );
+        const fault = await failure(service.createOrganizationWithOwner(DTO, 'actor'));
+        expect(fault).toBeInstanceOf(OwnWordsError);
+        expect((fault as Error).message).toBe('the creation of an organization failed');
+        expect(logged.mock.calls.map(([line]) => line)).toEqual([
+          'organization les-lames not created: Error',
+        ]);
+        expect(cleanup.eq).toHaveBeenCalledWith('id', 'org-9');
+        logged.mockRestore();
+      });
     });
 
     it('returns a safe error when internal GoTrue user inspection fails', async () => {
@@ -619,17 +690,18 @@ describe('AdminOrganizationsService', () => {
   });
 
   describe('listOrganizations', () => {
-    it('returns empty array when table does not exist', async () => {
-      // Simulate a DB error — the service catches and returns []
+    it('a missing table is a fault in our words, never an empty list', async () => {
+      quietDatabaseLog();
       fromMock.mockReturnValue(
         makeAwaitableChain({
           data: null,
-          error: { message: 'relation "organizations" does not exist' },
+          error: { message: 'relation "organizations" does not exist', code: '42P01' },
         }),
       );
 
-      const result = await service.listOrganizations({});
-      expect(result).toEqual([]);
+      await expect(service.listOrganizations({})).rejects.toThrow(
+        new OwnWordsError('the read of organizations: undefined_table (42P01)'),
+      );
     });
 
     it('returns mapped org list on success', async () => {
@@ -769,6 +841,90 @@ describe('AdminOrganizationsService', () => {
     });
   });
 
+  /**
+   * Ruling 1158 (A, B): an organisation's failed read is a fault or a refusal in our words, never
+   * an empty list, "not found" or "Could not validate". A missing organisation keeps its 404.
+   */
+  describe('a failed read of the organisations', () => {
+    const FAULT = { data: null, error: { message: 'fetch failed' } };
+    const REFUSED = { data: null, error: { message: 'x', code: '22P02' } };
+    const failure = (call: Promise<unknown>) =>
+      call.then(
+        () => null,
+        (e: unknown) => e,
+      );
+
+    beforeEach(() => quietDatabaseLog());
+
+    it('the list: a fault is a 500 in our words, a refusal the 400 database_refused', async () => {
+      fromMock.mockReturnValue(makeAwaitableChain(FAULT));
+      const fault = await failure(service.listOrganizations({}));
+      expect(fault).toBeInstanceOf(OwnWordsError);
+      expect((fault as Error).message).toBe('the read of organizations: no code');
+      fromMock.mockReturnValue(makeAwaitableChain(REFUSED));
+      expectDatabaseRefusal(await failure(service.listOrganizations({})));
+    });
+
+    it('the detail: a fault is a 500, a refusal a 400, and only a missing row the 404', async () => {
+      fromMock.mockReturnValue(makeChain(FAULT));
+      const fault = await failure(service.getOrganization('org-1'));
+      expect(fault).toBeInstanceOf(OwnWordsError);
+      expect((fault as Error).message).toBe('the read of organizations: no code');
+      fromMock.mockReturnValue(makeChain(REFUSED));
+      expectDatabaseRefusal(await failure(service.getOrganization('org-1')));
+      fromMock.mockReturnValue(makeChain({ data: null, error: null }));
+      expect(await failure(service.getOrganization('org-1'))).toBeInstanceOf(NotFoundException);
+    });
+
+    it('the checks before a delete, a suspension and a new slug answer in our words', async () => {
+      fromMock.mockReturnValue(makeChain(FAULT));
+      const checks = [
+        service.deleteOrganization('org-1', 'actor'),
+        service.suspendOrganization('org-1', 'actor'),
+        service.createOrganizationWithOwner(
+          { name: 'Les Lames', slug: 'les-lames' } as never,
+          'actor',
+        ),
+      ];
+      for (const check of checks) {
+        const fault = await failure(check);
+        expect(fault).toBeInstanceOf(OwnWordsError);
+        expect((fault as Error).message).toBe('the read of organizations: no code');
+      }
+      fromMock.mockReturnValue(makeChain(REFUSED));
+      expectDatabaseRefusal(await failure(service.suspendOrganization('org-1', 'actor')));
+    });
+
+    // A failure that is not the database's (here the account lookup throws) is a 500 too: never
+    // an empty list or "not found", and the log names its kind, never its text.
+    it('any other failure of the list or the detail is a 500 in our words', async () => {
+      const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      listAuthAdminUsersMock.mockRejectedValue(new Error('gotrue said lea@example.com'));
+      const org = {
+        id: 'org-1',
+        name: 'Les Lames',
+        slug: 'les-lames',
+        status: 'active',
+        created_at: '2026-01-01T00:00:00Z',
+        organization_members: [{ user_id: 'u1', role: 'owner', created_at: '2026-01-02' }],
+        events: [],
+      };
+      fromMock.mockReturnValue(makeAwaitableChain({ data: [org], error: null }));
+      const list = await failure(service.listOrganizations({}));
+      expect(list).toBeInstanceOf(OwnWordsError);
+      expect((list as Error).message).toBe('the list of organizations failed');
+      fromMock.mockReturnValue(makeChain({ data: org, error: null }));
+      const detail = await failure(service.getOrganization('org-1'));
+      expect(detail).toBeInstanceOf(OwnWordsError);
+      expect((detail as Error).message).toBe('the detail of an organization failed');
+      expect(logged.mock.calls.map(([line]) => line)).toEqual([
+        'organizations not listed: Error',
+        'organization org-1 not read: Error',
+      ]);
+      logged.mockRestore();
+    });
+  });
+
   describe('getOrganization', () => {
     it('throws NotFoundException when org not found', async () => {
       const chain = makeChain({ data: null, error: null });
@@ -905,14 +1061,20 @@ describe('AdminOrganizationsService', () => {
       ]);
     });
 
+    // A failure that is not the database's is a 500 in our words, logged by its kind only.
     it('deletes nothing when the League read fails', async () => {
+      const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       const { steps, orgChain } = orgDeleteSteps();
       mockLeagues.leaguesHoldingResultsOf.mockRejectedValueOnce(new Error('read failed'));
       await expect(service.deleteOrganization('org-1', 'actor')).rejects.toThrow(
-        'Failed to delete organization',
+        new OwnWordsError('the delete of an organization failed'),
       );
       expect(orgChain.delete).not.toHaveBeenCalled();
       expect(steps).toEqual([]);
+      expect(logged.mock.calls.map(([line]) => line)).toEqual([
+        'organization org-1 not deleted: Error',
+      ]);
+      logged.mockRestore();
     });
 
     /** The delete answers `error`, as PostgREST does; the steps before it run as usual. */

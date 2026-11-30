@@ -13,7 +13,12 @@ import { mailedLink, signInDoor } from '../mail/mailed-link';
 import { RESERVED_SLUGS } from '../organizations/dto/signup.dto';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog, maskEmail } from '../../common/audit-log';
-import { authServerReason, OwnWordsError } from '../../common/log-reason';
+import {
+  authServerReason,
+  databaseReason,
+  logReason,
+  OwnWordsError,
+} from '../../common/log-reason';
 import { databaseFailed } from '../../common/database-failed';
 import { UserDirectoryService } from '../user-directory/user-directory.service';
 import { deleteInstructorPhotosOf } from '../workshops/workshop-instructor-photo';
@@ -171,9 +176,11 @@ export class AdminOrganizationsService {
         .select('id, name, slug, status')
         .single();
 
-      if (orgError || !org) {
-        throw new Error(orgError?.message ?? 'Organization insert returned no row');
+      // The slug is the table's only unique column: a 23505 is the slug taken since the check.
+      if (orgError?.code === '23505') {
+        throw new ConflictException(`The slug "${slug}" is already taken`);
       }
+      if (orgError || !org) throw databaseFailed('the write of organizations', orgError ?? {});
 
       const organization = org as CreateOrganizationResult['organization'];
       createdOrgId = organization.id;
@@ -187,9 +194,7 @@ export class AdminOrganizationsService {
             role: 'owner',
           });
 
-        if (memberError) {
-          throw new Error(`Failed to create owner membership: ${memberError.message}`);
-        }
+        if (memberError) throw databaseFailed('the write of organization_members', memberError);
       }
 
       await this.writeAuditLog(
@@ -240,8 +245,12 @@ export class AdminOrganizationsService {
       };
     } catch (err) {
       await this.cleanupFailedCreate(createdOrgId, owner?.created ? owner.userId : undefined);
-      this.logger.error(`Failed to create organization ${slug}: ${String(err)}`);
-      throw new BadRequestException('Failed to create organization');
+      // A failure is never a 400 "Failed to create": the writes' own through databaseFailed (a
+      // fault a 500, a refusal the 400 database_refused), any other in our words, logged by its
+      // kind only.
+      if (answeredAlready(err)) throw err;
+      this.logger.error(`organization ${slug} not created: ${logReason(err)}`);
+      throw new OwnWordsError('the creation of an organization failed');
     }
   }
 
@@ -258,7 +267,7 @@ export class AdminOrganizationsService {
       if (query.excludePlatform) q = q.eq('is_platform', false) as typeof q;
 
       const { data, error } = await q;
-      if (error) throw error;
+      if (error) throw databaseFailed('the read of organizations', error);
 
       const rows = (data ?? []) as Array<Record<string, unknown>>;
       const userIds = new Set<string>();
@@ -291,10 +300,12 @@ export class AdminOrganizationsService {
           is_protected: org['slug'] === PROTECTED_ORG_SLUG,
         };
       });
-    } catch {
-      // Table not yet created (pre-T-101)
-      this.logger.warn('organizations table not yet available');
-      return [];
+    } catch (err) {
+      // A failure is a 500, never an empty list: the read's own through databaseFailed, any
+      // other in our words, logged by its kind only.
+      if (answeredAlready(err)) throw err;
+      this.logger.error(`organizations not listed: ${logReason(err)}`);
+      throw new OwnWordsError('the list of organizations failed');
     }
   }
 
@@ -314,7 +325,7 @@ export class AdminOrganizationsService {
         .eq('id', id)
         .maybeSingle();
 
-      if (error) throw error;
+      if (error) throw databaseFailed('the read of organizations', error);
       if (!org) throw new NotFoundException(`Organization ${id} not found`);
 
       const members =
@@ -329,29 +340,25 @@ export class AdminOrganizationsService {
       const ownerMember = members.find((member) => member.role === 'owner');
       const ownerUser = ownerMember ? usersById.get(ownerMember.user_id) : null;
 
-      // Fetch recent audit log entries
-      let auditLog: OrgDetail['recent_audit_log'] = [];
-      try {
-        const { data: logs } = await this.supabase.service
-          .from('audit_log')
-          .select('id, actor_user_id, action, entity_type, entity_id, created_at')
-          .eq('entity_type', 'organization')
-          .eq('entity_id', id)
-          .order('created_at', { ascending: false })
-          .limit(20);
-        const rawLogs = (logs ?? []) as Array<
-          Omit<OrgDetail['recent_audit_log'][number], 'actorName' | 'actorEmail'>
-        >;
-        const actorMap = await this.userDirectory.resolveUsers(
-          rawLogs.map((l) => l.actor_user_id).filter((x): x is string => Boolean(x)),
-        );
-        auditLog = rawLogs.map((l) => {
-          const actor = l.actor_user_id ? actorMap.get(l.actor_user_id) : null;
-          return { ...l, actorName: actor?.name ?? null, actorEmail: actor?.email ?? null };
-        });
-      } catch {
-        // audit_log table not yet created
-      }
+      // Recent audit log entries. A failed read is a fault, never "no recent activity".
+      const { data: logs, error: logsError } = await this.supabase.service
+        .from('audit_log')
+        .select('id, actor_user_id, action, entity_type, entity_id, created_at')
+        .eq('entity_type', 'organization')
+        .eq('entity_id', id)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (logsError) throw databaseFailed('the read of audit_log', logsError);
+      const rawLogs = (logs ?? []) as Array<
+        Omit<OrgDetail['recent_audit_log'][number], 'actorName' | 'actorEmail'>
+      >;
+      const actorMap = await this.userDirectory.resolveUsers(
+        rawLogs.map((l) => l.actor_user_id).filter((x): x is string => Boolean(x)),
+      );
+      const auditLog: OrgDetail['recent_audit_log'] = rawLogs.map((l) => {
+        const actor = l.actor_user_id ? actorMap.get(l.actor_user_id) : null;
+        return { ...l, actorName: actor?.name ?? null, actorEmail: actor?.email ?? null };
+      });
 
       const o = org as Record<string, unknown>;
       return {
@@ -378,9 +385,11 @@ export class AdminOrganizationsService {
         recent_audit_log: auditLog,
       };
     } catch (err) {
-      if (err instanceof NotFoundException) throw err;
-      this.logger.warn(`Could not fetch org ${id}: ${String(err)}`);
-      throw new NotFoundException(`Organization ${id} not found`);
+      // A missing organisation is the 404 above. A failure is a 500, never "not found": the
+      // read's own through databaseFailed, any other in our words, logged by its kind only.
+      if (answeredAlready(err)) throw err;
+      this.logger.error(`organization ${id} not read: ${logReason(err)}`);
+      throw new OwnWordsError('the detail of an organization failed');
     }
   }
 
@@ -395,21 +404,23 @@ export class AdminOrganizationsService {
     if (dto.name !== undefined) patch.name = dto.name.trim();
     if (dto.slug !== undefined) {
       const slug = dto.slug.trim().toLowerCase();
-      const { data: existing } = await this.supabase.service
+      const { data: existing, error: slugError } = await this.supabase.service
         .from('organizations')
         .select('id')
         .eq('slug', slug)
         .neq('id', id)
         .maybeSingle();
+      if (slugError) throw databaseFailed('the read of organizations', slugError);
       if (existing) throw new BadRequestException(`Slug "${slug}" is already in use`);
       patch.slug = slug;
     }
     if (Object.keys(patch).length === 0) {
-      const { data } = await this.supabase.service
+      const { data, error } = await this.supabase.service
         .from('organizations')
         .select('id, name, slug')
         .eq('id', id)
         .maybeSingle();
+      if (error) throw databaseFailed('the read of organizations', error);
       if (!data) throw new NotFoundException(`Organization ${id} not found`);
       return data as { id: string; name: string; slug: string };
     }
@@ -465,9 +476,11 @@ export class AdminOrganizationsService {
       this.logger.log(`Organization ${id} hard-deleted by ${actorUserId}`);
       await this.leagues.rerankAfterDelete(leagueIds, `organization ${id}`);
     } catch (err) {
+      // A failure is never a 400 "Failed to delete": the database's own through databaseFailed,
+      // any other in our words, logged by its kind only.
       if (answeredAlready(err)) throw err;
-      this.logger.error(`Failed to delete org ${id}: ${String(err)}`);
-      throw new BadRequestException('Failed to delete organization');
+      this.logger.error(`organization ${id} not deleted: ${logReason(err)}`);
+      throw new OwnWordsError('the delete of an organization failed');
     }
   }
 
@@ -504,24 +517,29 @@ export class AdminOrganizationsService {
     }
 
     try {
-      // Verify the org exists.
-      const { data: org } = await this.supabase.service
+      // Verify the org exists, and read the name and slug the owner's emails carry. One read,
+      // before any write: a failure after the ownership changed would answer a 500 for a change
+      // that was saved.
+      const { data: org, error: orgError } = await this.supabase.service
         .from('organizations')
-        .select('id')
+        .select('id, name, slug')
         .eq('id', orgId)
         .maybeSingle();
+      if (orgError) throw databaseFailed('the read of organizations', orgError);
       if (!org) {
         throw new NotFoundException(`Organization ${orgId} not found`);
       }
+      const { name: orgName, slug: orgSlug } = org as { name: string; slug: string };
 
       const owner = await this.bootstrapOwnerAccount(resolved);
 
       // Find current owner(s) — may be zero.
-      const { data: currentOwners } = await this.supabase.service
+      const { data: currentOwners, error: ownersError } = await this.supabase.service
         .from('organization_members')
         .select('user_id')
         .eq('organization_id', orgId)
         .eq('role', 'owner');
+      if (ownersError) throw databaseFailed('the read of organization_members', ownersError);
       const hadPriorOwner = (currentOwners ?? []).length > 0;
 
       // Demote each (no-op if empty). Skip if the same user already holds
@@ -529,28 +547,33 @@ export class AdminOrganizationsService {
       for (const cur of currentOwners ?? []) {
         const curUserId = (cur as { user_id: string }).user_id;
         if (curUserId === owner.userId) continue;
-        await this.supabase.service
+        const { error: demoteError } = await this.supabase.service
           .from('organization_members')
           .update({ role: 'admin' })
           .eq('organization_id', orgId)
           .eq('user_id', curUserId);
+        if (demoteError) throw databaseFailed('the write of organization_members', demoteError);
       }
 
       // Insert or promote the new owner's membership row.
-      const { data: existingMember } = await this.supabase.service
+      const { data: existingMember, error: memberError } = await this.supabase.service
         .from('organization_members')
         .select('user_id, role')
         .eq('organization_id', orgId)
         .eq('user_id', owner.userId)
         .maybeSingle();
+      if (memberError) throw databaseFailed('the read of organization_members', memberError);
 
       if (existingMember) {
         if ((existingMember as { role: string }).role !== 'owner') {
-          await this.supabase.service
+          const { error: promoteError } = await this.supabase.service
             .from('organization_members')
             .update({ role: 'owner' })
             .eq('organization_id', orgId)
             .eq('user_id', owner.userId);
+          if (promoteError) {
+            throw databaseFailed('the write of organization_members', promoteError);
+          }
         }
       } else {
         const { error: insertErr } = await this.supabase.service
@@ -560,9 +583,7 @@ export class AdminOrganizationsService {
             user_id: owner.userId,
             role: 'owner',
           });
-        if (insertErr) {
-          throw new Error(`Failed to insert owner membership: ${insertErr.message}`);
-        }
+        if (insertErr) throw databaseFailed('the write of organization_members', insertErr);
       }
 
       const action: AssignOwnerResult['action'] = hadPriorOwner
@@ -576,13 +597,6 @@ export class AdminOrganizationsService {
 
       // Send a magic link so the new owner can sign in. If the account
       // was just created, also send the welcome-password email.
-      const { data: orgRow } = await this.supabase.service
-        .from('organizations')
-        .select('name, slug')
-        .eq('id', orgId)
-        .maybeSingle();
-      const orgName = (orgRow as { name?: string } | null)?.name ?? 'your organization';
-      const orgSlug = (orgRow as { slug?: string } | null)?.slug ?? '';
       const magicLinkSent = await this.trySendOwnerMagicLink(
         owner.email,
         owner.displayName,
@@ -609,9 +623,11 @@ export class AdminOrganizationsService {
         action,
       };
     } catch (err) {
+      // A failure is never a 400 "Failed to assign": the database's own through databaseFailed,
+      // any other in our words, logged by its kind only.
       if (answeredAlready(err)) throw err;
-      this.logger.error(`Failed to assign owner for org ${orgId}: ${String(err)}`);
-      throw new BadRequestException('Failed to assign ownership');
+      this.logger.error(`organization ${orgId} owner not assigned: ${logReason(err)}`);
+      throw new OwnWordsError('the owner assignment of an organization failed');
     }
   }
 
@@ -713,9 +729,11 @@ export class AdminOrganizationsService {
       await this.writeAuditLog(actorUserId, action, 'organization', id, { status });
       this.logger.log(`Organization ${id} status → ${status} by ${actorUserId}`);
     } catch (err) {
+      // A failure is never a 400 "Failed to …": the database's own through databaseFailed, any
+      // other in our words, logged by its kind only.
       if (answeredAlready(err)) throw err;
-      this.logger.error(`Failed to update org ${id} status: ${String(err)}`);
-      throw new BadRequestException(`Failed to ${action} organization`);
+      this.logger.error(`organization ${id} status not changed: ${logReason(err)}`);
+      throw new OwnWordsError('the status change of an organization failed');
     }
   }
 
@@ -766,7 +784,7 @@ export class AdminOrganizationsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error) throw new BadRequestException('Could not validate organization deletion');
+    if (error) throw databaseFailed('the read of organizations', error);
     if (!data) throw new NotFoundException(`Organization ${id} not found`);
     if ((data as { slug?: string }).slug === PROTECTED_ORG_SLUG) {
       throw new BadRequestException('The MyClash HQ organization cannot be deleted');
@@ -780,7 +798,7 @@ export class AdminOrganizationsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error) throw new BadRequestException('Could not validate organization suspension');
+    if (error) throw databaseFailed('the read of organizations', error);
     if (!data) throw new NotFoundException(`Organization ${id} not found`);
     if ((data as { slug?: string }).slug === PROTECTED_ORG_SLUG) {
       throw new BadRequestException('The MyClash HQ organization cannot be suspended');
@@ -798,7 +816,7 @@ export class AdminOrganizationsService {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (error) throw new BadRequestException('Could not validate organization slug');
+    if (error) throw databaseFailed('the read of organizations', error);
     if (data) throw new ConflictException(`The slug "${slug}" is already taken`);
   }
 
@@ -901,7 +919,7 @@ export class AdminOrganizationsService {
       return true;
     } catch (err) {
       this.logger.warn(
-        `Could not send organizer magic link for ${maskEmail(email)}: ${String(err)}`,
+        `Could not send organizer magic link for ${maskEmail(email)}: ${logReason(err)}`,
       );
       return false;
     }
@@ -929,17 +947,19 @@ export class AdminOrganizationsService {
       });
     } catch (err) {
       this.logger.warn(
-        `Could not send owner welcome-password email to ${maskEmail(email)}: ${String(err)}`,
+        `Could not send owner welcome-password email to ${maskEmail(email)}: ${logReason(err)}`,
       );
     }
   }
 
   private async cleanupFailedCreate(orgId?: string, newUserId?: string): Promise<void> {
     if (orgId) {
-      try {
-        await this.supabase.service.from('organizations').delete().eq('id', orgId);
-      } catch {
-        this.logger.warn(`Could not clean up organization ${orgId} after failed creation`);
+      // PostgREST answers a failure, it does not throw: the error is the only trace of it.
+      const { error } = await this.supabase.service.from('organizations').delete().eq('id', orgId);
+      if (error) {
+        this.logger.warn(
+          `Could not clean up organization ${orgId} after failed creation: ${databaseReason(error)}`,
+        );
       }
     }
 
@@ -955,7 +975,7 @@ export class AdminOrganizationsService {
         }
       } catch (err) {
         this.logger.warn(
-          `Could not clean up organizer user ${newUserId} after failed creation: ${String(err)}`,
+          `Could not clean up organizer user ${newUserId} after failed creation: ${logReason(err)}`,
         );
       }
     }
