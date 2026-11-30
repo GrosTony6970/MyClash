@@ -1047,8 +1047,10 @@ describe('AdminOrganizationsService', () => {
     }
 
     it('reads the Leagues of the club before the delete, and ranks them again after it', async () => {
-      const { steps } = orgDeleteSteps();
+      const { steps, orgChain } = orgDeleteSteps();
       await service.deleteOrganization('org-1', 'actor');
+      // Ruling 1168: the one organisations read is the check; no "<deleted>" placeholder is made.
+      expect(orgChain.select.mock.calls).toEqual([['slug']]);
       expect(steps).toEqual([
         'read organization org-1',
         // Its Workshops' instructor photos go before the cascade takes their lines (3.6).

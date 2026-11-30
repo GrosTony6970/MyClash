@@ -458,9 +458,6 @@ export class AdminOrganizationsService {
     try {
       await this.ensureOrganizationCanBeDeleted(id);
 
-      // Ensure a <deleted> placeholder org exists for data preservation
-      await this.ensureDeletedPlaceholder();
-
       // Read before the delete: the cascade takes the club's Events and the League results that
       // name the Leagues they fed (ruling 233).
       const leagueIds = await this.leagues.leaguesHoldingResultsOf('organization', id);
@@ -754,26 +751,6 @@ export class AdminOrganizationsService {
     if (error) {
       // audit_log table not yet created (pre-T-101) — non-fatal
       this.logger.warn(`Could not write audit log for ${action} on ${entityType}:${entityId}`);
-    }
-  }
-
-  private async ensureDeletedPlaceholder(): Promise<void> {
-    try {
-      const { data } = await this.supabase.service
-        .from('organizations')
-        .select('id')
-        .eq('slug', '__deleted__')
-        .maybeSingle();
-
-      if (!data) {
-        await this.supabase.service.from('organizations').insert({
-          name: '<Deleted Organizations>',
-          slug: '__deleted__',
-          status: 'suspended',
-        });
-      }
-    } catch {
-      // Table not yet created — skip
     }
   }
 
