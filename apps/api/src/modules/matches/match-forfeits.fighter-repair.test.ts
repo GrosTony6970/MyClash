@@ -206,16 +206,16 @@ describe('the repair of a Fighter’s black card forfeit', () => {
     expect(opened.status.calls).toEqual([]);
   });
 
-  it('a stamp and a settle that fail are reported: the bout is completed, so it is done', async () => {
+  it('a stamp that fails is reported, and the Fighter is settled', async () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { db, status, repair } = door('pool');
     refuseFirstUpdate(db, 'match_forfeits');
-    status.settle.mockRejectedValueOnce(new Error('a blip'));
 
     await expect(repair()).resolves.toBeUndefined();
 
     expect(writesTo(db, 'matches')).toHaveLength(1);
-    expect(captureApiException).toHaveBeenCalledTimes(2);
+    expect(captureApiException).toHaveBeenCalledTimes(1);
+    expect(status.calls).toHaveLength(1);
   });
 
   it('a completion that fails is an error: nothing after it runs', async () => {
@@ -325,6 +325,26 @@ describe('a hand forfeit pressed again (ruling 1211)', () => {
     expect(again.status.calls).toEqual([]);
   });
 
+  it('a reserve took the place and the settle of the first press failed: pressed again, it settles', async () => {
+    const again = door('single_elim', { red_registration_id: 'reg-zoe' }, [HAND]);
+
+    await expect(again.press()).rejects.toThrow('must belong to the current match');
+
+    expect(again.db.writes).toEqual([]);
+    expect(again.status.calls.map(({ input }) => input.registrationId)).toEqual(['reg-paul']);
+  });
+
+  it('a Fighter of another bout, pressed here, settles nobody', async () => {
+    const again = door('single_elim', {}, [HAND]);
+
+    await expect(again.press({ forfeitingRegistrationId: 'reg-luc' })).rejects.toThrow(
+      'must belong to the current match',
+    );
+
+    expect(again.db.writes).toEqual([]);
+    expect(again.status.calls).toEqual([]);
+  });
+
   it('a locked bout is refused before the repair', async () => {
     const again = door('pool', { locked_at: '2026-11-30T10:00:00.000Z' }, [HAND]);
 
@@ -343,13 +363,32 @@ describe('a hand forfeit pressed again (ruling 1211)', () => {
     expect(captureApiException).not.toHaveBeenCalled();
   });
 
-  it('a settle that fails after the completion is reported: the press is done', async () => {
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    const again = door('pool', {}, [HAND]);
+  // Ruling 1212, from the first press to the one that repairs it.
+  it('the settle of the first press failed: it is an error, and the second press settles and hands on', async () => {
+    const first = door('pool', {}, []);
+    first.status.settle.mockRejectedValueOnce(new Error('a blip'));
+    await expect(first.press()).rejects.toThrow('a blip');
+    const bout = boutWrites(first)[0] as Record<string, unknown>;
+    const kept = { ...(inserts(first)[0]?.row as object), id: 'forfeit-1', voided_at: null };
+
+    const again = door('pool', bout, [kept]);
+    await expect(again.press()).rejects.toThrow('Match is already closed');
+
+    expect(boutWrites(again)).toEqual([]);
+    expect(
+      again.status.calls.map(({ input }) => [input.registrationId, input.completedBout]),
+    ).toEqual([['reg-paul', { matchId: 'match-1', unitId: 'phase-1' }]]);
+  });
+
+  it.each([
+    ['still in play', {}],
+    ['completed', { ...completed, end_reason: 'forfeit' }],
+  ])('a settle that fails again over a bout %s is an error again', async (_, over) => {
+    const again = door('pool', over, [HAND]);
     again.status.settle.mockRejectedValueOnce(new Error('a blip'));
 
-    await expect(again.press()).resolves.toMatchObject({ id: 'forfeit-1' });
+    await expect(again.press()).rejects.toThrow('a blip');
 
-    expect(captureApiException).toHaveBeenCalledTimes(1);
+    expect(captureApiException).not.toHaveBeenCalled();
   });
 });

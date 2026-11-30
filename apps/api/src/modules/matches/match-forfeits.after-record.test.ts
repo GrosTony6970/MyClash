@@ -20,7 +20,7 @@ vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn
  * bout are saved: a failure is reported once (door `matches/forfeit`), the forfeit stands and the
  * door answers. Thrown, it answered 500 over a saved forfeit, and the panel's second press met
  * "Match is already closed". The completion of the bout itself still throws: a bout in play under
- * its record is no success.
+ * its record is no success. So does the status settle (ruling 1212, `match-forfeits.settle.test.ts`).
  */
 
 const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed' };
@@ -147,17 +147,6 @@ describe('the forfeit door answers done when a step after its record fails', () 
       ],
     ]);
     expect(status.calls).toHaveLength(1);
-  });
-
-  it('the status settle', async () => {
-    const { db, status, forfeit } = door('pool');
-    const fault = new Error('the database is away');
-    status.settle.mockRejectedValueOnce(fault);
-
-    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
-
-    expect(reports()).toEqual([[fault, DOOR]]);
-    expect(updates(db, 'matches')).toEqual([expect.objectContaining({ status: 'completed' })]);
   });
 
   it('the hand-on of a bracket bout: the stamp and the settle still run', async () => {

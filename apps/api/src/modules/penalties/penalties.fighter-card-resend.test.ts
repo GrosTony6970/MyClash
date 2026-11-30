@@ -337,6 +337,20 @@ describe('a Fighter’s black card sent again over its record and a bout in play
     }
   });
 
+  it('its settle fails after the completion: an error the pad sends again, and that send settles', async () => {
+    const again = resendDoor({ forfeit: CUT_SHORT });
+    again.status.settle.mockRejectedValueOnce(new Error('a blip'));
+    await expect(send(again)).rejects.toThrow('a blip');
+
+    const then = resendDoor({ bout: AFTER_THE_CARD, forfeit: CUT_SHORT });
+    await expect(send(then)).resolves.toMatchObject(ANSWERED);
+
+    expect(then.status.calls.map(({ input }) => input.completedBout)).toEqual([
+      { matchId: 'm1', unitId: 'phase-1' },
+      undefined,
+    ]);
+  });
+
   it('a completion that fails again is an error the pad sends again', async () => {
     const again = resendDoor({ forfeit: CUT_SHORT });
     refuseFirstUpdate(again.db, 'matches');

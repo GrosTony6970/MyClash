@@ -309,15 +309,13 @@ export class MatchForfeitsService {
       stampResultingState(this.supabase.service, forfeit.id as string, matchId),
     );
 
-    // After every write of the door. Its Pool bouts follow the status, and the last Pool bout a
-    // forfeit ends fills the bracket (ruling 109). A team has no status to settle: it hands its
-    // bout to the completion owner itself (call 13), or the last Pool bout a team forfeit ends
-    // never closes the Pool.
+    // After every write of the door: a settle that fails leaves the forfeit whole, and is an error
+    // (ruling 1212), so nobody takes the Fighter for settled; a second press repairs it. Its Pool
+    // bouts follow the status, and the last Pool bout a forfeit ends fills the bracket (ruling
+    // 109). A team has no status to settle: it hands its bout to the completion owner itself (call
+    // 13), or the last Pool bout a team forfeit ends never closes the Pool.
     if (side.kind === 'team') await this.handOnOrReported(matchId);
-    else
-      await this.orReported(matchId, 'the status settle', () =>
-        this.settleFighterOf(forfeit, actor, phase),
-      );
+    else await this.settleFighterOf(forfeit, actor, phase);
     return { ...forfeit, downstream_match_ids: downstreamIds };
   }
 
@@ -325,8 +323,9 @@ export class MatchForfeitsService {
    * A step after the record and its completed bout are saved (ruling 1205): its failure is logged
    * and reported, the forfeit stands and the door answers done. Thrown, the door answered 500 over
    * a saved forfeit, and its second press met "Match is already closed". NOT for `completeMatch`:
-   * a bout still in play under its record is no success to answer. A retry is not asked for, so the
-   * step waits for the next door that runs it: any settle of the Fighter, a second press.
+   * a bout still in play under its record is no success to answer. Nor for the status settle
+   * (ruling 1212): a disqualification lost in silence is none either. A retry is not asked for, so
+   * the step waits for the next door that runs it: a second press, a resent card.
    */
   private async orReported(
     matchId: string,
@@ -436,6 +435,10 @@ export class MatchForfeitsService {
    * repeat. A bout that ended otherwise, or voided, is left alone, and so is a bout a reserve took
    * the Fighter's place in: it was never to be completed.
    *
+   * No mark says a step is missing: every retry runs them all. The settle works the status out from
+   * what is live, so one already done moves nothing, and one that fails is an error, sent again
+   * (ruling 1212); the other two are reported.
+   *
    * THE RACE, left open: a send still running between its record and the reserve it seats. A second
    * one then completes the bout as forfeited, and the first seats the reserve on it. The forfeit
    * panel holds its button while a press runs.
@@ -459,9 +462,7 @@ export class MatchForfeitsService {
         stampResultingState(this.supabase.service, record['id'] as string, matchId),
       );
     }
-    await this.orReported(matchId, 'the status settle', () =>
-      this.settleFighterOf(record, actor, phase),
-    );
+    await this.settleFighterOf(record, actor, phase);
     return true;
   }
 
@@ -905,6 +906,11 @@ export class MatchForfeitsService {
     if (wasCompleted) await this.assertNoStartedDependents(matchId);
     // Judged by side (`sidesOf`) and kind: a team bout's Registration columns are both null.
     if (!isSideOfBout(sideKindsOf(match), side)) {
+      // A retry whose first send seated a reserve, so its Fighter left the bout: it settles them.
+      if (side.kind === 'registration') {
+        const active = await this.loadActiveForfeit(matchId);
+        await this.settleIfTheirs(active, side.id, actor, this.phase(match));
+      }
       throw new BadRequestException(
         side.kind === 'team'
           ? 'The forfeiting team must be a side of the current match'

@@ -128,7 +128,7 @@
     "apps/api/src/modules/matches/forfeit-side.ts": {
       "verdict": "side-key",
       "hits": 10,
-      "why": "the forfeiting side of a forfeit, a Registration or a team: read from its two fields by `named-side.ts` (`:20`-`:27`), written in the column of its kind with the winner through `winnerColumns` (`:30`-`:36`); the team repair builds both side keys with `sideKey`, and `TEAM_REPAIR_RECORD_COLUMNS` (`:89`) names both kinds of each side column it reads; a completed bout is compared with its record by their winners' side keys (`holdsResultOf`)"
+      "why": "the forfeiting side of a forfeit, a Registration or a team: read from its two fields by `named-side.ts` (`:20`-`:27`), written in the column of its kind with the winner through `winnerColumns` (`:30`-`:36`); the team repair builds both side keys with `sideKey`, and `REPAIR_RECORD_COLUMNS` (`:106`) names both kinds of each side column it reads; a completed bout is compared with its record by their winners' side keys (`holdsResultOf`)"
     },
     "apps/api/src/modules/matches/forfeit-void.ts": {
       "verdict": "side-key",
@@ -143,7 +143,7 @@
     "apps/api/src/modules/matches/match-forfeits.service.ts": {
       "verdict": "side-key",
       "hits": 46,
-      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:907`) and writes both sides through `forfeitSideColumns` (`:238`); a re-advance reads the restored winner by `sideKey` (`:859`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back (guarded `:266`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
+      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:908`) and writes both sides through `forfeitSideColumns` (`:238`); a re-advance reads the restored winner by `sideKey` (`:860`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back (guarded `:266`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
       "verdict": "no-side-read",
