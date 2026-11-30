@@ -18,6 +18,8 @@ const mockOrgs = { assertOrgRole: vi.fn() };
 const CALLER = 'user-1';
 const READER = { userId: CALLER, staff: null };
 import { ProgrammeService, decidePoolAffinity } from './programme.service';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type { ProgrammeConfigDto, SaveProgrammeDto } from './dto/programme.dto';
 import { PROGRAMME_CONFIG_DEFAULTS } from './dto/programme.dto';
 import {
@@ -52,7 +54,7 @@ const fromMock = vi.fn();
 function answerRowCount(_fn: string, args: { p_rows: unknown[] }) {
   return Promise.resolve({
     data: args.p_rows.length as unknown,
-    error: null as { message: string } | null,
+    error: null as { code?: string; message: string } | null,
   });
 }
 const rpcMock = vi.fn(answerRowCount);
@@ -389,7 +391,11 @@ describe('ProgrammeService', () => {
    */
   describe('saveBlocks cannot destroy the programme it is replacing', () => {
     it('does not delete anything when the write is refused', async () => {
-      const upsertChain = makeChain({ data: null, error: { message: 'deadlock detected' } });
+      quietDatabaseLog();
+      const upsertChain = makeChain({
+        data: null,
+        error: { code: '40P01', message: 'deadlock detected' },
+      });
       const deleteChain = makeChain({ data: null, error: null });
       fromMock
         .mockReturnValueOnce(ownBarRead())
@@ -397,8 +403,12 @@ describe('ProgrammeService', () => {
         .mockReturnValueOnce(upsertChain)
         .mockReturnValueOnce(deleteChain);
 
-      await expect(service.saveBlocks('event-1', programmeDto(), CALLER)).rejects.toThrow(
-        /deadlock detected/,
+      const answer = await service
+        .saveBlocks('event-1', programmeDto(), CALLER)
+        .catch((e: unknown) => e);
+      expect(answer).toBeInstanceOf(OwnWordsError);
+      expect((answer as Error).message).toBe(
+        'the write of event_programme_blocks: deadlock_detected (40P01)',
       );
 
       // The point of the slice: the previous programme is still there.
@@ -1287,14 +1297,18 @@ describe('ProgrammeService', () => {
       );
     // The bout write — Supabase rejects with an error in the response
     // body. Service must surface it, not silently ignore.
+    quietDatabaseLog();
     rpcMock.mockResolvedValueOnce({
       data: null,
-      error: { message: 'mock FK violation on lice_id' },
+      error: { code: '23503', message: 'mock FK violation on lice_id' },
     });
 
-    await expect(service.generate('event-1', {}, CALLER)).rejects.toThrow(
-      /mock FK violation on lice_id/,
-    );
+    const answer = await service.generate('event-1', {}, CALLER).catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(BadRequestException);
+    expect((answer as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
   });
 
   // ── Bug-fix coverage: missing-matches diagnostics ───────────────────────────
@@ -1816,7 +1830,7 @@ describe('ProgrammeService', () => {
       /** The day's bars. Defaults to the moved one alone, so nothing cascades onto it. */
       dayBlocks?: Array<{ id: string; label: string; start_time: string; end_time: string }>;
       /** Make the batched shift write fail, to test the count's honesty. */
-      updateError?: { message: string };
+      updateError?: { code?: string; message: string };
       /** Answer the batched write with only these ids, as a partial persist would. */
       persistedIds?: string[];
     }) {
@@ -1999,12 +2013,17 @@ describe('ProgrammeService', () => {
         },
         eventStartDate: '2026-06-02',
         matches: [{ id: 'match-after', scheduled_at: at(2026, 6, 2, 9, 15) }],
-        updateError: { message: 'deadlock detected' },
+        updateError: { code: '40P01', message: 'deadlock detected' },
       });
+      quietDatabaseLog();
 
-      await expect(
-        service.moveBlock('event-1', 'block-1', { newStartTime: '10:00' }, CALLER),
-      ).rejects.toThrow(/Failed to shift 1 match\(es\): deadlock detected/);
+      const answer = await service
+        .moveBlock('event-1', 'block-1', { newStartTime: '10:00' }, CALLER)
+        .catch((e: unknown) => e);
+      expect(answer).toBeInstanceOf(OwnWordsError);
+      expect((answer as Error).message).toBe(
+        'the call of programme_retime_bouts: deadlock_detected (40P01)',
+      );
     });
 
     it('shifts later matches backward by Δ when the block moves backward', async () => {
@@ -2749,9 +2768,12 @@ describe('ProgrammeService', () => {
         .mockReturnValueOnce(failingMatchesChain)
         .mockReturnValueOnce(blockDeleteChain); // would fire if not aborted
 
-      await expect(service.deleteBlock('event-3', 'block-3', CALLER)).rejects.toThrow(
-        /Failed to unschedule matches/i,
-      );
+      quietDatabaseLog();
+      const answer = await service
+        .deleteBlock('event-3', 'block-3', CALLER)
+        .catch((e: unknown) => e);
+      expect(answer).toBeInstanceOf(OwnWordsError);
+      expect((answer as Error).message).toBe('the write of matches: no code');
       // The block delete chain was never consumed — fromMock should have
       // exactly the queued calls used through the matches step (5 total).
       expect(fromMock).toHaveBeenCalledTimes(5);

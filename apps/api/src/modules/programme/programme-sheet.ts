@@ -1,7 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SuggestConfig } from '@myclash/types';
 import { storedProgrammeConfigSchema } from './dto/programme.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The Event's planner sheet, read for planning (ADR-018). The planner's GET,
@@ -24,7 +24,7 @@ export async function readProgrammeSheet(
     .select('config_json')
     .eq('event_id', eventId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of event_programme_configs', error);
   const row = data as { config_json: unknown } | null;
   return storedProgrammeConfigSchema.parse(row?.config_json ?? {});
 }

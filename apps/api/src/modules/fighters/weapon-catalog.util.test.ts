@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { resolveCatalogWeapon, type CatalogWeaponClient } from './weapon-catalog.util';
 
 /**
@@ -47,10 +49,11 @@ describe('resolveCatalogWeapon', () => {
     );
   });
 
-  it('surfaces a DB error as BadRequestException', async () => {
+  it('answers a failed read as a fault in our words, not as an unknown weapon', async () => {
+    quietDatabaseLog();
     const client = clientWith(null, { message: 'boom' });
-    await expect(resolveCatalogWeapon(client, 'Longsword')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    const answer = await resolveCatalogWeapon(client, 'Longsword').catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the read of weapon_catalog: no code');
   });
 });

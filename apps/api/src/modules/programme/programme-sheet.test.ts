@@ -1,5 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { PROGRAMME_CONFIG_DEFAULTS } from './dto/programme.dto';
 import { readProgrammeSheet } from './programme-sheet';
 
@@ -30,8 +31,11 @@ describe('readProgrammeSheet', () => {
   });
 
   it('surfaces a failed read instead of planning on the defaults', async () => {
+    quietDatabaseLog();
     const { db } = client({ data: null, error: { message: 'timeout' } });
 
-    await expect(readProgrammeSheet(db, 'event-1')).rejects.toBeInstanceOf(BadRequestException);
+    const answer = await readProgrammeSheet(db, 'event-1').catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the read of event_programme_configs: no code');
   });
 });

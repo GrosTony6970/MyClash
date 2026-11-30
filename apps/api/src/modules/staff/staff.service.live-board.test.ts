@@ -1,6 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import {
   ORG,
   EVENT,
@@ -131,13 +133,21 @@ describe('StaffService.getLiveBoard', () => {
   it('fails the board when the sheet cannot be read, rather than timing bouts on a guess', async () => {
     // The same policy as the board's other reads (bouts, history, accounts): the
     // browser keeps the last board it had and shows the refresh error.
+    quietDatabaseLog();
     const { svc } = build(
       boardTables({
-        event_programme_configs: { data: null, error: { message: 'statement timeout' } },
+        event_programme_configs: {
+          data: null,
+          error: { code: '57014', message: 'canceling statement due to statement timeout' },
+        },
       }),
     );
 
-    await expect(svc.getLiveBoard(req, EVENT)).rejects.toThrow('statement timeout');
+    const answer = await svc.getLiveBoard(req, EVENT).catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe(
+      'the read of event_programme_configs: query_canceled (57014)',
+    );
   });
 
   describe('each bout at its own planned length (ADR-018)', () => {

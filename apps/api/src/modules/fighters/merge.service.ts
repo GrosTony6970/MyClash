@@ -4,6 +4,7 @@ import { FollowNotificationSchedulerService } from '../../workers/follow-notific
 import { removeFollowersOfProfile } from '../follows/followers-removal';
 import { maskAuditPayload } from '../../common/audit-log';
 import type { MergeFightersDto } from './dto/fighters.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * A database function's answer: its refusal (P0001) is a 400 and its not-found (P0002) a 404,
@@ -45,7 +46,7 @@ export class FighterMergeService {
       .eq('action', 'fighter.merge')
       .order('created_at', { ascending: false })
       .limit(25);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of audit_log', error);
     return data ?? [];
   }
 
