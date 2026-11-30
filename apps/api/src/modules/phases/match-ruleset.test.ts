@@ -77,7 +77,7 @@ describe('matchRulesetForTournament', () => {
     const supabase = stampAnswering({ data: null, error: { message: 'connection reset' } });
 
     await expect(matchRulesetForTournament(supabase.service as never, 't1')).rejects.toThrow(
-      /^The ruleset of Tournament t1 was not read: connection reset$/,
+      /^The ruleset of Tournament t1 was not read: no code$/,
     );
     expect(supabase.from).not.toHaveBeenCalled();
   });
@@ -95,7 +95,7 @@ describe('matchRulesetForTournament', () => {
     const supabase = stamped({ ruleset_code: 'TF_v1' });
 
     await expect(matchRulesetForTournament(supabase.service as never, 't-gone')).rejects.toThrow(
-      'The ruleset of Tournament t-gone was not read: Tournament t-gone was not found',
+      'The ruleset of Tournament t-gone was not read: no_data_found (P0002)',
     );
   });
 });
@@ -123,7 +123,7 @@ describe('matchRulesetForPhase', () => {
     );
 
     await expect(matchRulesetForPhase(supabase.service as never, 'phase-1')).rejects.toThrow(
-      /^The ruleset of phase phase-1 was not read: connection reset$/,
+      /^The ruleset of phase phase-1 was not read: no code$/,
     );
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe('matchRulesetForBout', () => {
     );
 
     await expect(matchRulesetForBout(supabase.service as never, 'm1')).rejects.toThrow(
-      /^The ruleset of bout m1 was not read: connection reset$/,
+      /^The ruleset of bout m1 was not read: no code$/,
     );
     expect(supabase.rpc).not.toHaveBeenCalled();
   });

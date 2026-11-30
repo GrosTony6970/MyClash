@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   filtersFor,
@@ -25,6 +26,10 @@ const raw = (over: Record<string, unknown> = {}) => ({
   status: 'confirmed',
   global_persons: { given_name: 'Marc', family_name: 'Lefevre' },
   ...over,
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const SKILLS = new Map([
@@ -156,6 +161,22 @@ describe('fetchRefereeSkillIndex', () => {
     const index = await fetchRefereeSkillIndex(sb.client, ['a']);
     expect([...index.keys()]).toEqual(['a']);
   });
+
+  // Display only: the role chips fall back to the id. Ruling 1162: not in silence.
+  it('degrades to no skills when the query fails, and says so in our words', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const sb = supabaseFor({
+      referee_skills: {
+        data: null,
+        error: { code: '57014', message: 'canceling statement due to statement timeout' },
+      },
+    });
+
+    await expect(fetchRefereeSkillIndex(sb.client, ['a'])).resolves.toEqual(new Map());
+    expect(warn.mock.calls.map(([line]) => line)).toEqual([
+      'the read of referee_skills failed, the roles are shown by their id: query_canceled (57014)',
+    ]);
+  });
 });
 
 describe('fetchRefereeAssignmentIndex', () => {
@@ -257,12 +278,17 @@ describe('fetchRefereeAssignmentIndex', () => {
     ).toEqual(['Marc Lefevre']);
   });
 
-  it('degrades to no referees rather than throwing when the query fails', async () => {
+  it('degrades to no referees rather than throwing when the query fails, and says so', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     // Canned: an error is not a row set, and the filters are not what this
-    // asserts.
+    // asserts. No code: a fetch that failed.
     const sb = supabaseFor({
       referee_assignments: { data: null, error: { message: 'boom' } },
     });
     await expect(fetchRefereeAssignmentIndex(sb.client, 'ev1')).resolves.toEqual([]);
+    // Our words only: the database's message ('boom') is never logged (ruling 1162).
+    expect(warn.mock.calls.map(([line]) => line)).toEqual([
+      'the read of referee_assignments failed, the crews are shown empty: no code',
+    ]);
   });
 });

@@ -76,7 +76,7 @@ describe('restampAfterInsert', () => {
     expect(supabase.rpc.mock.calls).toEqual([STAMP_OF_T1]);
     expect(logger.warn).toHaveBeenCalledWith(
       'New bouts were not re-stamped with the ruleset in force: ' +
-        'The bouts of t1 did not take its ruleset: the database is away',
+        'The bouts of t1 did not take its ruleset: no code',
     );
   });
 
@@ -89,7 +89,9 @@ describe('restampAfterInsert', () => {
     await restampAfterInsert(supabase.service as never, { phaseId: 'pools' }, logger);
 
     expect(supabase.rpc).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('the database is away'));
+    expect(logger.warn).toHaveBeenCalledWith(
+      'New bouts were not re-stamped with the ruleset in force: Phase pools was not read: no code',
+    );
   });
 
   it('logs a phase that is not found, and stamps nothing', async () => {

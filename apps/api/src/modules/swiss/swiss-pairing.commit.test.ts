@@ -166,7 +166,7 @@ describe('SwissPairingService — committing a round', () => {
     });
     const { service } = serviceOver(supabase as ReturnType<typeof commitDb>);
 
-    await expect(service.commitNextRound('p1')).rejects.toThrow(/was not read: connection reset/);
+    await expect(service.commitNextRound('p1')).rejects.toThrow(/was not read: no code$/);
     expect(commits(supabase as ReturnType<typeof commitDb>)).toEqual([]);
   });
 

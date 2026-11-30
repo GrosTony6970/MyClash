@@ -132,7 +132,7 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
     });
 
     await expect(service.removePoolMember('pool-1', 'reg-1', 'user-1')).rejects.toThrow(
-      'The ruleset of phase phase-1 was not read: connection reset',
+      'The ruleset of phase phase-1 was not read: no code',
     );
     expect(supabase.writes).toEqual([]);
   });

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseReason, logReason, OwnWordsError } from '../../common/log-reason';
 
 /**
  * The rules stamped onto every generated `matches` row: the copy of its Tournament's rules it is
@@ -33,8 +34,8 @@ async function stampOf(supabase: SupabaseClient, tournamentId: string): Promise<
   // A failed call is not a Tournament with no ruleset: read as one, every bout generated was
   // stamped TF_v1, and a club formula Tournament was scored with it.
   if (error || typeof id !== 'string') {
-    throw new Error(
-      `The ruleset of Tournament ${tournamentId} was not read: ${error?.message ?? 'no copy'}`,
+    throw new OwnWordsError(
+      `The ruleset of Tournament ${tournamentId} was not read: ${error ? databaseReason(error) : 'no copy'}`,
     );
   }
   return { match_rules_id: id };
@@ -71,7 +72,9 @@ export async function restampUnstartedMatches(
 ): Promise<void> {
   const { error } = await supabase.rpc('stamp_match_rules', { p_tournament_id: tournamentId });
   if (error && error.code !== NO_TOURNAMENT) {
-    throw new Error(`The bouts of ${tournamentId} did not take its ruleset: ${error.message}`);
+    throw new OwnWordsError(
+      `The bouts of ${tournamentId} did not take its ruleset: ${databaseReason(error)}`,
+    );
   }
 }
 
@@ -97,8 +100,7 @@ export async function restampAfterInsert(
   try {
     await restampUnstartedMatches(supabase, await tournamentIdOf(supabase, where));
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    logger.warn(`New bouts were not re-stamped with the ruleset in force: ${reason}`);
+    logger.warn(`New bouts were not re-stamped with the ruleset in force: ${logReason(err)}`);
   }
 }
 
@@ -113,8 +115,9 @@ async function tournamentIdOf(
     .select('tournament_id')
     .eq('id', where.phaseId)
     .maybeSingle();
-  if (error) throw new Error(`Phase ${where.phaseId} was not read: ${error.message}`);
-  if (!data) throw new Error(`Phase ${where.phaseId} was not found`);
+  if (error)
+    throw new OwnWordsError(`Phase ${where.phaseId} was not read: ${databaseReason(error)}`);
+  if (!data) throw new OwnWordsError(`Phase ${where.phaseId} was not found`);
   return (data as { tournament_id: string }).tournament_id;
 }
 
@@ -140,13 +143,17 @@ export async function tournamentOfBout(supabase: SupabaseClient, matchId: string
     .select('phases(tournament_id)')
     .eq('id', matchId)
     .maybeSingle();
-  if (error) throw new Error(`The ruleset of bout ${matchId} was not read: ${error.message}`);
+  if (error) {
+    throw new OwnWordsError(
+      `The ruleset of bout ${matchId} was not read: ${databaseReason(error)}`,
+    );
+  }
   const phase = (data as { phases?: unknown } | null)?.phases;
   const tournamentId = (
     (Array.isArray(phase) ? phase[0] : phase) as { tournament_id?: unknown } | null
   )?.tournament_id;
   if (typeof tournamentId !== 'string') {
-    throw new Error(`The ruleset of bout ${matchId} was not read: no Tournament`);
+    throw new OwnWordsError(`The ruleset of bout ${matchId} was not read: no Tournament`);
   }
   return tournamentId;
 }
@@ -161,10 +168,14 @@ export async function matchRulesetForPhase(
     .select('tournament_id')
     .eq('id', phaseId)
     .maybeSingle();
-  if (error) throw new Error(`The ruleset of phase ${phaseId} was not read: ${error.message}`);
+  if (error) {
+    throw new OwnWordsError(
+      `The ruleset of phase ${phaseId} was not read: ${databaseReason(error)}`,
+    );
+  }
   const tournamentId = (data as { tournament_id?: unknown } | null)?.tournament_id;
   if (typeof tournamentId !== 'string') {
-    throw new Error(`The ruleset of phase ${phaseId} was not read: no Tournament`);
+    throw new OwnWordsError(`The ruleset of phase ${phaseId} was not read: no Tournament`);
   }
   return stampOf(supabase, tournamentId);
 }
