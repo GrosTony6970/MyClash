@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import {
+  mockSupabase,
+  supabaseChain,
+  writesTo,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { MatchesService } from './matches.service';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 
@@ -15,6 +22,9 @@ import { withStampedRules } from '../phases/match-rules.fixtures';
 const ORGANISER = 'a0000000-0000-4000-8000-000000000004';
 const CLOSED = [{ id: 'request-1' }];
 const RESET = { confirmation: 'RESET MATCH', reason: 'replay the bout' };
+
+/** What supabase-js answers when the fetch itself failed: no code. */
+const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: '', hint: '' };
 
 function setup(status: string, over: Record<string, TableSeed> = {}) {
   const supabase = mockSupabase(
@@ -100,26 +110,28 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
   });
 
   it('hits that could not be voided still count: no request is closed', async () => {
+    quietDatabaseLog();
     const s = setup('running', {
       exchanges: { data: null, error: { message: 'the database is away' } },
     });
 
-    await expect(s.service.resetMatch('match-1', RESET, { userId: ORGANISER })).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      s.service.resetMatch('match-1', RESET, { userId: ORGANISER }),
+    ).rejects.toBeInstanceOf(OwnWordsError);
 
     expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
     expect(s.frozen.tellClosedByReset).not.toHaveBeenCalled();
   });
 
-  it('protests that could not be voided stop the reset with a 400, before its line and the bout', async () => {
+  it('protests that could not be voided stop the reset as a fault, before its line and the bout', async () => {
+    quietDatabaseLog();
     const s = setup('running', {
       match_protests: { data: null, error: { message: 'the database is away' } },
     });
 
-    await expect(s.service.resetMatch('match-1', RESET, { userId: ORGANISER })).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      s.service.resetMatch('match-1', RESET, { userId: ORGANISER }),
+    ).rejects.toBeInstanceOf(OwnWordsError);
 
     // No `reset_match` line and no bout put back: a resend runs the whole reset again.
     expect(s.supabase.writes.map((write) => write.table)).toEqual([
@@ -131,6 +143,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
 
   // The close is saved by then, and a second reset finds no request left to tell about.
   it('a later step that fails still tells who asked: their requests are closed', async () => {
+    quietDatabaseLog();
     const s = setup('running', {
       match_events: [
         { data: null, error: null },
@@ -139,7 +152,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
     });
 
     await expect(s.service.resetMatch('match-1', RESET, { userId: ORGANISER })).rejects.toThrow(
-      'sequence conflict',
+      'the write of match_events: no code',
     );
 
     expect(s.frozen.tellClosedByReset.mock.calls).toEqual([[CLOSED]]);
@@ -156,5 +169,35 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
     expect(writesTo(s.supabase, 'exchanges')).toEqual([]);
     expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
     expect(s.frozen.tellClosedByReset).not.toHaveBeenCalled();
+  });
+
+  // Read as "not completed", a blip let the reset of a completed bout go on without its
+  // un-completion: the bout was wiped and the bracket kept naming its old winner.
+  it("a blip on the read of the bout's status stops the reset before any write", async () => {
+    quietDatabaseLog();
+    const s = setup('completed');
+    const real = s.supabase.service.from;
+    s.supabase.service.from = vi.fn((table: string) => {
+      const chain = real(table);
+      if (table !== 'matches') return chain;
+      const { select } = chain;
+      chain.select = vi.fn((columns: string) =>
+        columns === 'status'
+          ? supabaseChain({
+              data: null,
+              error: FETCH_FAILED,
+            })
+          : select(columns),
+      ) as never;
+      return chain;
+    }) as never;
+
+    await expect(s.service.resetMatch('match-1', RESET, { userId: ORGANISER })).rejects.toEqual(
+      new OwnWordsError('the read of matches: no code'),
+    );
+
+    expect(s.completion.onMatchUncompleted).not.toHaveBeenCalled();
+    expect(s.supabase.writes).toEqual([]);
+    expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
   });
 });

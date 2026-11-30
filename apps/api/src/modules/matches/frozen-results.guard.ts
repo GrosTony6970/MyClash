@@ -16,6 +16,7 @@ import {
   type ResetCause,
 } from './answered-requests';
 import { eventResultsFrozen } from './event-results-frozen';
+import { databaseFailed } from '../../common/database-failed';
 
 export type ExchangeEditRequestType = 'void_exchange' | 'revert_void_exchange';
 export type ExchangeEditRequestStatus = 'pending' | 'approved' | 'rejected';
@@ -161,7 +162,7 @@ export class FrozenResultsGuard {
     if (error) {
       const duplicate = await this.findPendingRequest(input.exchange.id, input.requestType);
       if (duplicate) return { pendingReview: true, requestId: duplicate.id, status: 'pending' };
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of exchange_edit_requests', error);
     }
 
     const requestId = (data as { id: string }).id;
@@ -173,7 +174,7 @@ export class FrozenResultsGuard {
     let query = this.supabase.service.from('exchange_edit_requests').select('*');
     if (status !== 'all') query = query.eq('status', status);
     const { data, error } = await query.order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of exchange_edit_requests', error);
     return (data ?? []) as ExchangeEditRequestRow[];
   }
 
@@ -183,7 +184,8 @@ export class FrozenResultsGuard {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (error || !data) throw new BadRequestException(`Exchange edit request ${id} not found`);
+    if (error) throw databaseFailed('the read of exchange_edit_requests', error);
+    if (!data) throw new BadRequestException(`Exchange edit request ${id} not found`);
     const request = data as ExchangeEditRequestRow;
     if (request.status !== 'pending') throw new BadRequestException('Request is already reviewed');
     return request;
@@ -206,7 +208,7 @@ export class FrozenResultsGuard {
       .eq('id', id)
       .eq('status', 'pending')
       .select('id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of exchange_edit_requests', error);
     if (!data?.length) throw new BadRequestException('Request is already reviewed');
   }
 
@@ -268,13 +270,19 @@ export class FrozenResultsGuard {
     await tellResetRequests(this.closure, closed);
   }
 
+  /**
+   * The Event's state, read down from a bout. A failed read is a fault (`databaseFailed`), never
+   * "not found": every queued hit, card and protest asks this, and the pad holds a 400 in Review
+   * where it sends a 500 again (ruling 1148). A row truly missing keeps its 400.
+   */
   private async getEventStateForMatch(matchId: string): Promise<EventFreezeState> {
     const { data: match, error: matchError } = await this.supabase.service
       .from('matches')
       .select('id, phase_id')
       .eq('id', matchId)
       .maybeSingle();
-    if (matchError || !match) throw new BadRequestException(`Match ${matchId} not found`);
+    if (matchError) throw databaseFailed('the read of matches', matchError);
+    if (!match) throw new BadRequestException(`Match ${matchId} not found`);
 
     const phaseId = (match as { phase_id: string }).phase_id;
     const { data: phase, error: phaseError } = await this.supabase.service
@@ -282,7 +290,8 @@ export class FrozenResultsGuard {
       .select('id, tournament_id')
       .eq('id', phaseId)
       .maybeSingle();
-    if (phaseError || !phase) throw new BadRequestException(`Phase ${phaseId} not found`);
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
+    if (!phase) throw new BadRequestException(`Phase ${phaseId} not found`);
 
     return this.getEventStateForTournament((phase as { tournament_id: string }).tournament_id);
   }
@@ -293,9 +302,8 @@ export class FrozenResultsGuard {
       .select('id, event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (tournamentError || !tournament) {
-      throw new BadRequestException(`Tournament ${tournamentId} not found`);
-    }
+    if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
+    if (!tournament) throw new BadRequestException(`Tournament ${tournamentId} not found`);
 
     const eventId = (tournament as { event_id: string }).event_id;
     const { data: event, error: eventError } = await this.supabase.service
@@ -303,7 +311,8 @@ export class FrozenResultsGuard {
       .select('id, status')
       .eq('id', eventId)
       .maybeSingle();
-    if (eventError || !event) throw new BadRequestException(`Event ${eventId} not found`);
+    if (eventError) throw databaseFailed('the read of events', eventError);
+    if (!event) throw new BadRequestException(`Event ${eventId} not found`);
 
     return { eventId, status: (event as { status: string }).status };
   }
@@ -322,13 +331,15 @@ export class FrozenResultsGuard {
     exchangeId: string,
     requestType: ExchangeEditRequestType,
   ): Promise<{ id: string } | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('exchange_edit_requests')
       .select('id')
       .eq('exchange_id', exchangeId)
       .eq('request_type', requestType)
       .eq('status', 'pending')
       .maybeSingle();
+    // A failed read is not "none waits": the request would be filed twice.
+    if (error) throw databaseFailed('the read of exchange_edit_requests', error);
     return (data as { id: string } | null) ?? null;
   }
 
@@ -348,6 +359,6 @@ export class FrozenResultsGuard {
       entityId,
       payload,
     });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of audit_log', error);
   }
 }

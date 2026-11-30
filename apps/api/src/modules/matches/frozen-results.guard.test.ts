@@ -1,6 +1,13 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { mockSupabase, writesTo } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import {
+  mockSupabase,
+  selectsFor,
+  writesTo,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { FrozenResultsGuard } from './frozen-results.guard';
 
 /**
@@ -15,7 +22,7 @@ const EVENT = 'e0000000-0000-4000-8000-000000000001';
 const BOUT = 'b0000000-0000-4000-8000-000000000001';
 const EXCHANGE = { id: 'c0000000-0000-4000-8000-000000000001', match_id: BOUT, voided: false };
 
-function setup(status: string) {
+function setup(status: string, over: Record<string, TableSeed> = {}) {
   const db = mockSupabase({
     matches: { rows: [{ id: BOUT, phase_id: 'phase-1' }] },
     phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1' }] },
@@ -24,9 +31,16 @@ function setup(status: string) {
     platform_roles: { rows: [{ user_id: SUPER_ADMIN, role: 'super_admin' }] },
     exchange_edit_requests: { rows: [], returning: { id: 'request-1' } },
     audit_log: { rows: [] },
+    ...over,
   });
   return { db, guard: new FrozenResultsGuard(db as never, {} as never) };
 }
+
+/** What supabase-js answers when the fetch itself failed: no code. */
+const FETCH_FAILED = {
+  data: null,
+  error: { code: '', message: 'TypeError: fetch failed', details: '', hint: '' },
+};
 
 const askToVoid = (guard: FrozenResultsGuard, userId: string) =>
   guard.guardExchangeMutation({
@@ -122,6 +136,60 @@ describe('FrozenResultsGuard', () => {
     const { db, guard } = setup('archived');
     expect(await askToVoid(guard, SUPER_ADMIN)).toBeNull();
     expect(writesTo(db, 'exchange_edit_requests')).toEqual([]);
+  });
+});
+
+/**
+ * The plan's call 8, ruling 1148: every queued hit, card and protest asks the guard. A blip on its
+ * reads was folded into a fixed "… not found" 400: the pad gave the hit its one cure, then held it
+ * in Review. A fault is a 500 now, which the pad sends again by itself; a row truly missing keeps
+ * its 400.
+ */
+describe('FrozenResultsGuard: a failed read is not "not found"', () => {
+  it.each([
+    ['matches', 'id, phase_id'],
+    ['phases', 'id, tournament_id'],
+    ['tournaments', 'id, event_id'],
+    ['events', 'id, status'],
+  ])('a blip on the read of %s is a fault', async (table, columns) => {
+    quietDatabaseLog();
+    const { db, guard } = setup('running', { [table]: FETCH_FAILED });
+
+    await expect(guard.assertExchangeCreationAllowed(BOUT, ORGANISER)).rejects.toEqual(
+      new OwnWordsError(`the read of ${table}: no code`),
+    );
+    expect(selectsFor(db.from, table)).toEqual([columns]);
+  });
+
+  it('a Match that is not there is still a 400 "not found"', async () => {
+    const { guard } = setup('running', { matches: { rows: [] } });
+
+    await expect(guard.assertExchangeCreationAllowed(BOUT, ORGANISER)).rejects.toEqual(
+      new BadRequestException(`Match ${BOUT} not found`),
+    );
+  });
+
+  it('a blip on the read of the waiting requests files no second request', async () => {
+    quietDatabaseLog();
+    const { db, guard } = setup('archived', { exchange_edit_requests: FETCH_FAILED });
+
+    await expect(askToVoid(guard, ORGANISER)).rejects.toEqual(
+      new OwnWordsError('the read of exchange_edit_requests: no code'),
+    );
+    expect(writesTo(db, 'exchange_edit_requests')).toEqual([]);
+  });
+
+  it('a blip on the read of a request under review is a fault; a missing one is not found', async () => {
+    quietDatabaseLog();
+    const blip = setup('archived', { exchange_edit_requests: FETCH_FAILED });
+    await expect(blip.guard.loadPendingRequest('request-1')).rejects.toEqual(
+      new OwnWordsError('the read of exchange_edit_requests: no code'),
+    );
+
+    const missing = setup('archived');
+    await expect(missing.guard.loadPendingRequest('request-1')).rejects.toEqual(
+      new BadRequestException('Exchange edit request request-1 not found'),
+    );
   });
 });
 

@@ -7,6 +7,8 @@ import {
   selectsFor,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import {
   EVENT,
   LICE,
@@ -365,8 +367,8 @@ describe('MatchPlacementService.placeMatches', () => {
 
   it('refreshes what committed and reports the row the database refused', async () => {
     // `Promise.all` would leave the rows before the rejection written and every
-    // alert stale. The database explains itself in the message — 0197's trigger
-    // on a foreign Lice, 0196's CHECK on a planned length — so it is carried out.
+    // alert stale. The refusal (0196's CHECK on a planned length) is said in our
+    // words; a blip is `match-placement.write-faults.test.ts`'s.
     //
     // A canned QUEUE for `matches`, not a seeded table: the seeded double has no
     // way to fail a write, and failing one is the whole case. The order is the
@@ -377,16 +379,17 @@ describe('MatchPlacementService.placeMatches', () => {
         { data: [poolMatch('m-1'), poolMatch('m-2')], error: null },
         { data: [], error: null },
         { data: null, error: null },
-        { data: null, error: { message: 'matches_planned_duration_check' } },
+        { data: null, error: { code: '23514', message: 'matches_planned_duration_check' } },
       ],
     });
+    quietDatabaseLog();
 
     await expect(
       service.placeMatches(EVENT, [
         { matchId: 'm-1', liceId: LICE, scheduledAt: at('10:00') },
         { matchId: 'm-2', liceId: LICE, scheduledAt: at('10:20') },
       ]),
-    ).rejects.toThrow(/matches_planned_duration_check/);
+    ).rejects.toThrow(`First failure: ${DATABASE_REFUSED_MESSAGE}`);
 
     // The row that landed still moved, so its fighters' alerts are refreshed
     // before the throw — and the one that did not is left out.

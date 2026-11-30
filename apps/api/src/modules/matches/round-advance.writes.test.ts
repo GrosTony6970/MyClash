@@ -1,5 +1,8 @@
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { selectsFor, supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import {
   BOUT,
@@ -112,6 +115,30 @@ describe('a round advance that fails half way', () => {
     await expect(sent).rejects.not.toBeInstanceOf(HttpException);
     expect(recompute).not.toHaveBeenCalled();
   });
+
+  // Ruling 1148: a blip on a queued "Start round N+1" is a fault, which the pad sends again by
+  // itself; as a 400 the pad held it in Review at once.
+  it('is a fault, before the bout moves, when its own row meets a blip', async () => {
+    quietDatabaseLog();
+    const { db, scoring, recompute } = series();
+    const real = db.service.from;
+    db.service.from = vi.fn((table: string) => {
+      const chain = real(table);
+      if (table !== 'match_events') return chain;
+      chain.insert = vi.fn(() =>
+        Promise.resolve({
+          error: { code: '', message: 'TypeError: fetch failed', details: '', hint: '' },
+        }),
+      ) as never;
+      return chain;
+    }) as never;
+
+    await expect(scoring.advanceRound(BOUT, STAFF, advance('10:05:00'))).rejects.toEqual(
+      new OwnWordsError('the write of match_events: no code'),
+    );
+    wroteNothing(db);
+    expect(recompute).not.toHaveBeenCalled();
+  });
 });
 
 describe('two writers on one round advance', () => {
@@ -179,10 +206,12 @@ describe('"Start round N+1" of the pad of before, with no id', () => {
   });
 
   it('is refused as before when its row cannot be written, and is not tried again', async () => {
+    quietDatabaseLog();
     const { db, scoring } = series();
     collide(db, 1);
 
-    await expect(scoring.advanceRound(BOUT, STAFF)).rejects.toThrow('duplicate key value');
+    // A refusal, in our words: the 23505 a press with no id meets is no collision of the queue.
+    await expect(scoring.advanceRound(BOUT, STAFF)).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
     wroteNothing(db);
   });
 

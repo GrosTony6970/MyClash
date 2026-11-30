@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { ScoringService } from './scoring.service';
 import { builtInResolver } from './built-in-resolver.fixtures';
 import type { RulesetResolver } from './ruleset-resolver.service';
@@ -647,6 +648,7 @@ describe('ScoringService — best-of rounds', () => {
     // sudden death, with a skull on the pad and the End refused until someone
     // led. The row is written FIRST: the bout row has not moved, so the round
     // still waits and the next press does the whole advance again.
+    quietDatabaseLog();
     const failingInsert = thenableResult(null);
     (failingInsert['insert'] as ReturnType<typeof vi.fn>).mockReturnValue({
       ...failingInsert,
@@ -665,7 +667,8 @@ describe('ScoringService — best-of rounds', () => {
       .mockReturnValueOnce(thenableResult({ sequence: 4 }))
       .mockReturnValueOnce(failingInsert);
 
-    await expect(service.advanceRound('m1')).rejects.toThrow(/insert refused/);
+    // No code: a fault (a 500), in our words.
+    await expect(service.advanceRound('m1')).rejects.toThrow('the write of match_events: no code');
     // The chain reset never happened, so the clock must not have been reset
     // either — the round is still the one the operator was on.
     expect(clock.clockAction).not.toHaveBeenCalled();

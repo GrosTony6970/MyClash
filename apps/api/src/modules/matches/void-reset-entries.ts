@@ -1,5 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The tables a reset voids beside the hits, in this order. */
 const RESET_ENTRY_TABLES = ['match_penalties', 'match_protests'] as const;
@@ -11,7 +11,7 @@ const RESET_ENTRY_TABLES = ['match_penalties', 'match_protests'] as const;
  * One owner for both reset paths, `MatchesService.resetMatch` and `revertMatchToUnplayed`, as
  * `unplayedMatchColumns` is for what "unplayed" means. The hits are voided apart: `resetMatch`
  * closes the edit requests that wait on them before this runs. Each write is checked; there is no
- * transaction: a failed void throws a 400 and the reset stops there.
+ * transaction: a failed void throws (`databaseFailed`) and the reset stops there.
  */
 export async function voidResetEntries(
   supabase: SupabaseService['service'],
@@ -24,6 +24,6 @@ export async function voidResetEntries(
       .update({ voided: true, voided_reason: reason })
       .eq('match_id', matchId)
       .eq('voided', false);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the write of ${table}`, error);
   }
 }

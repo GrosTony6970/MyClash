@@ -12,6 +12,7 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedLengthOf } from '../schedule/planned-length';
 import { findLiceCollisions, liceCollisionMessage } from './lice-occupancy';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Putting a Match on a piste at a time — every door, one owner.
@@ -178,7 +179,7 @@ export class MatchPlacementService {
           .from('matches')
           .select('id, phase_id, planned_duration_override_minutes')
           .in('id', chunk);
-        if (error) throw new BadRequestException(error.message);
+        if (error) throw databaseFailed('the read of matches', error);
         return (data ?? []) as StoredMatch[];
       }),
     );
@@ -208,7 +209,7 @@ export class MatchPlacementService {
       .in('lice_id', liceIds)
       .not('scheduled_at', 'is', null)
       .not('status', 'eq', 'voided');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return ((data ?? []) as OccupantRow[]).filter((row) => !stored.has(row.id));
   }
 
@@ -261,9 +262,10 @@ export class MatchPlacementService {
    *
    * `allSettled`, not `all`: a batch that stops at the first rejection leaves
    * the rows before it written and the fighters' alerts stale for all of them.
-   * The rejection's own message is carried out, because the database explains
-   * itself there — 0197's trigger on a foreign Lice and 0196's CHECK on a
-   * planned length both arrive as text.
+   * A failed row answers through `databaseFailed`: a fault fails the batch as a
+   * fault (a 500), and a refusal (0197's trigger on a foreign Lice, 0196's CHECK
+   * on a planned length: backstops the checks above run first) says how many
+   * rows landed, with our sentence, never the database's text.
    */
   private async write(placements: readonly MatchPlacement[]): Promise<void> {
     const updatedAt = new Date().toISOString();
@@ -284,7 +286,7 @@ export class MatchPlacementService {
           .from('matches')
           .update(updates)
           .eq('id', placement.matchId as string);
-        if (error) throw new Error(error.message);
+        if (error) throw databaseFailed('the write of matches', error);
       }),
     );
 
@@ -293,14 +295,17 @@ export class MatchPlacementService {
       .map((placement) => placement.matchId as string);
     if (committed.length > 0) await this.matchAlerts.refresh(committed);
 
-    const failed = results.filter((result) => result.status === 'rejected');
-    if (failed.length > 0) {
-      const first = failed[0] as PromiseRejectedResult;
+    const failed = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    const fault = failed.find((result) => !(result.reason instanceof BadRequestException));
+    if (fault) throw fault.reason;
+    const first = failed[0];
+    if (first) {
+      // A refusal from `databaseFailed`: its message is our fixed sentence.
       throw new BadRequestException(
         `${rows.length - failed.length}/${rows.length} placements applied. ` +
-          `Reload the schedule before retrying. First failure: ${
-            (first.reason as Error)?.message ?? String(first.reason)
-          }`,
+          `Reload the schedule before retrying. First failure: ${(first.reason as Error).message}`,
       );
     }
   }

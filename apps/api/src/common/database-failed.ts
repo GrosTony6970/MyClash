@@ -1,5 +1,6 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
+import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import { databaseReason, unreadable } from './log-reason';
 import { captureApiException } from './observability/sentry';
 
@@ -47,6 +48,21 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
   }
   logger.error(`${what} failed: ${reason}`);
   return unreadable(what, { code });
+}
+
+/** The sentence of a sequence collision: ours, as `DATABASE_REFUSED_MESSAGE`. */
+export const SEQUENCE_TAKEN_MESSAGE =
+  "Another entry already holds this number on the bout's sheet.";
+
+/**
+ * The refusal a pad's hit, card or protest meets when its number is taken: a 23505 on the table's
+ * `UNIQUE(match_id, sequence)`, mapped by the call site BEFORE `databaseFailed` (ruling 1148, the
+ * plan's call 6). A 400, so the pad's cure reads the sheet again and sends once more; its code names
+ * the reason when the entry is held in Review. Logged as a refusal, in our words.
+ */
+export function sequenceTaken(what: string): BadRequestException {
+  logger.warn(`${what} refused: the sequence is taken (23505)`);
+  return new BadRequestException({ code: SEQUENCE_TAKEN_CODE, message: SEQUENCE_TAKEN_MESSAGE });
 }
 
 /**

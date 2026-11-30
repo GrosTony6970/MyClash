@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import { mockSupabase } from '../../common/testing/supabase-chain';
-import { dependentClosure } from './bracket-dependents';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
+import { clearDependentPairing, dependentClosure } from './bracket-dependents';
 import { doubleElimBracket, singleElimBracket } from '@myclash/rules/scheduling';
+
+/** What supabase-js answers when the fetch itself failed: no code. */
+const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: '', hint: '' };
 
 /**
  * The closure is driven by the REAL generators rather than hand-built slot rows.
@@ -294,5 +300,56 @@ describe('dependentClosure', () => {
     await expect(
       dependentClosure(supabaseFor({ slots, matches, phase }), 'match-0'),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+/**
+ * The pad's Reset and clock Reopen of a completed bracket bout reach this write (sent at once,
+ * never queued). Ruling 1148: a blip is a fault (a 500), a refusal our sentence; never the
+ * database's text.
+ */
+describe('clearDependentPairing', () => {
+  it('empties both sides of the dependent bout, scoped to it', async () => {
+    const db = mockSupabase({ matches: { rows: [{ id: 'match-2' }] } });
+
+    await clearDependentPairing(db.service as never, 'match-2');
+
+    const [written] = writesTo(db, 'matches');
+    expect(written?.row).toEqual({
+      red_registration_id: null,
+      red_team_id: null,
+      blue_registration_id: null,
+      blue_team_id: null,
+    });
+    expect(scopedTo(written, 'id')).toBe('match-2');
+  });
+
+  it('a blip is a fault, in our words', async () => {
+    quietDatabaseLog();
+    const db = mockSupabase({
+      matches: {
+        data: null,
+        error: FETCH_FAILED,
+      },
+    });
+
+    await expect(clearDependentPairing(db.service as never, 'match-2')).rejects.toEqual(
+      new OwnWordsError('the write of matches: no code'),
+    );
+  });
+
+  it('a refusal is a 400 in our words', async () => {
+    quietDatabaseLog();
+    const checkFailed = {
+      code: '23514',
+      message: 'new row for relation "matches" violates check constraint',
+      details: '',
+      hint: null,
+    };
+    const db = mockSupabase({ matches: { data: null, error: checkFailed } });
+
+    await expect(clearDependentPairing(db.service as never, 'match-2')).rejects.toEqual(
+      new BadRequestException({ code: 'database_refused', message: DATABASE_REFUSED_MESSAGE }),
+    );
   });
 });

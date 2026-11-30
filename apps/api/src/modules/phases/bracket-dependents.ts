@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 import { hasBeenFought } from '../matches/fought-match';
 import { buildSelfRef, type PhaseConfig } from './bracket-refs';
 import { loadMatch, loadPhase, loadSlot } from './bracket-downstream';
@@ -235,5 +236,5 @@ export async function clearDependentPairing(supabase: Client, matchId: string): 
     .from('matches')
     .update({ ...clearedSeat('red'), ...clearedSeat('blue') })
     .eq('id', matchId);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the write of matches', error);
 }

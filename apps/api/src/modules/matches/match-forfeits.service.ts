@@ -25,6 +25,7 @@ import {
   teamForfeitRules,
 } from '../penalties/forfeit-rules-in-force';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
 // silently injects undefined (see di-wiring.regression.test.ts).
 import { MatchCompletionService } from '../phases/match-completion.service';
@@ -1156,7 +1157,7 @@ export class MatchForfeitsService {
 
   private async insertForfeit(row: Row): Promise<Row> {
     const { data, error } = await insertForfeit(this.supabase.service, row);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of match_forfeits', error);
     return data ?? row;
   }
 

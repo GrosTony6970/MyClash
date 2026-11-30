@@ -58,6 +58,10 @@
       "types": "./dist/sentry-trace-propagation.d.ts",
       "default": "./dist/sentry-trace-propagation.js"
     },
+    "./sequence-taken": {
+      "types": "./dist/sequence-taken.d.ts",
+      "default": "./dist/sequence-taken.js"
+    },
     "./side-key": {
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"

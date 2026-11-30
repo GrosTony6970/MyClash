@@ -8,10 +8,14 @@ import {
   writesTo,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { DATABASE_REFUSED_MESSAGE, SEQUENCE_TAKEN_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { MatchesService } from './matches.service';
 import { rulesOf, withStampedRules } from '../phases/match-rules.fixtures';
+
+/** What supabase-js answers when the fetch itself failed: no code. */
+const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: '', hint: '' };
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -295,6 +299,19 @@ describe('MatchesService', () => {
   });
 
   const NEW_EXCHANGE = { data: null, error: null };
+  /** A 23505 as PostgREST sends it: the retry reads its code (the plan's call 7). */
+  const UUID_TAKEN = {
+    code: '23505',
+    message: 'duplicate key value violates unique constraint "exchanges_client_uuid_key"',
+    details: 'Key (client_uuid)=(uuid-abc) already exists.',
+    hint: null,
+  };
+  const SEQUENCE_TAKEN = {
+    code: '23505',
+    message: 'duplicate key value violates unique constraint "exchanges_match_id_sequence_key"',
+    details: 'Key (match_id, sequence)=(m1, 1) already exists.',
+    hint: null,
+  };
 
   describe('createExchange — idempotency', () => {
     it('returns existing exchange when client_uuid already exists (no duplicate insert)', async () => {
@@ -371,7 +388,7 @@ describe('MatchesService', () => {
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
           NEW_EXCHANGE,
-          { data: null, error: { message: 'duplicate key value violates unique constraint' } },
+          { data: null, error: UUID_TAKEN },
           { data: null, error: { message: 'connection reset' } },
         ],
         ...scorableMatch({ status: 'running', back_in_play_at: null }),
@@ -387,7 +404,7 @@ describe('MatchesService', () => {
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
           NEW_EXCHANGE,
-          { data: null, error: { message: 'duplicate key value violates unique constraint' } },
+          { data: null, error: UUID_TAKEN },
           { data: OTHER_BOUTS_HIT, error: null },
         ],
         ...scorableMatch({ status: 'running', back_in_play_at: null }),
@@ -439,13 +456,7 @@ describe('MatchesService', () => {
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
           NEW_EXCHANGE, // client_uuid fresh
-          {
-            data: null,
-            error: {
-              message:
-                'duplicate key value violates unique constraint "exchanges_match_id_sequence"',
-            },
-          },
+          { data: null, error: SEQUENCE_TAKEN },
           NEW_EXCHANGE, // still not a client_uuid dup
           { data: { sequence: 12 }, error: null }, // server max(sequence)
           { data: appended, error: null }, // the retry
@@ -489,6 +500,129 @@ describe('MatchesService', () => {
       expect(selectsFor(supabase.from, 'exchanges')).toEqual(['*', '*', '*', 'sequence']);
       expect(writesTo(supabase, 'exchanges')).toHaveLength(1);
       expect(mockScoring.recomputeMatchScore).not.toHaveBeenCalled();
+    });
+
+    // Ruling 1148, the plan's call 6: the collision left after the server's own tries says so.
+    // Still a 400: the pad's cure reads the sheet and sends once more, then holds it by this code.
+    it('a sequence still taken after three appends is a 400 coded sequence_taken', async () => {
+      quietDatabaseLog();
+      const { service: exchangeService, supabase } = makeService({
+        exchanges: [
+          NEW_EXCHANGE, // client_uuid fresh
+          { data: null, error: SEQUENCE_TAKEN },
+          NEW_EXCHANGE, // still not a client_uuid dup
+          { data: { sequence: 12 }, error: null },
+          { data: null, error: SEQUENCE_TAKEN },
+          { data: { sequence: 13 }, error: null },
+          { data: null, error: SEQUENCE_TAKEN },
+          { data: { sequence: 14 }, error: null },
+          { data: null, error: SEQUENCE_TAKEN },
+        ],
+        ...scorableMatch(),
+      });
+
+      const refused = await exchangeService.createExchange('m1', HIT_AGAIN).then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+      expect(refused).toBeInstanceOf(BadRequestException);
+      expect((refused as BadRequestException).getResponse()).toEqual({
+        code: 'sequence_taken',
+        message: SEQUENCE_TAKEN_MESSAGE,
+      });
+      const rows = writesTo(supabase, 'exchanges').map((write) => write.row);
+      expect(rows.map((row) => (row as { sequence: number }).sequence)).toEqual([1, 13, 14, 15]);
+      expect(mockScoring.recomputeMatchScore).not.toHaveBeenCalled();
+    });
+
+    // The plan's call 7: by the code, not the text. Postgres speaks the server's language, and a
+    // server set to German says neither "unique" nor "duplicate".
+    it('appends by the code of the collision, whatever language its text is in', async () => {
+      const appended = { id: 'ex-13', client_uuid: 'uuid-abc', match_id: 'm1', sequence: 13 };
+      const { service: exchangeService, supabase } = makeService({
+        exchanges: [
+          NEW_EXCHANGE,
+          {
+            data: null,
+            error: {
+              ...SEQUENCE_TAKEN,
+              message:
+                'doppelter Schlüsselwert verletzt Unique-Constraint »exchanges_match_id_sequence_key«',
+            },
+          },
+          NEW_EXCHANGE,
+          { data: { sequence: 12 }, error: null },
+          { data: appended, error: null },
+        ],
+        ...scorableMatch(),
+      });
+
+      await expect(exchangeService.createExchange('m1', HIT_AGAIN)).resolves.toBe(appended);
+      expect(writesTo(supabase, 'exchanges')[1]?.row).toMatchObject({ sequence: 13 });
+    });
+
+    // Ruling 1148: a blip on the insert is a fault (a 500), which the pad sends again by itself.
+    // As a 400 it took the pad's one cure, then went to Review.
+    it('a blip on the insert is a fault at once, tried no other way', async () => {
+      quietDatabaseLog();
+      const { service: exchangeService, supabase } = makeService({
+        exchanges: [
+          NEW_EXCHANGE,
+          {
+            data: null,
+            error: FETCH_FAILED,
+          },
+        ],
+        ...scorableMatch(),
+      });
+
+      await expect(exchangeService.createExchange('m1', HIT_AGAIN)).rejects.toEqual(
+        new OwnWordsError('the write of exchanges: no code'),
+      );
+      expect(selectsFor(supabase.from, 'exchanges')).toEqual(['*', '*']);
+      expect(writesTo(supabase, 'exchanges')).toHaveLength(1);
+      expect(mockScoring.recomputeMatchScore).not.toHaveBeenCalled();
+    });
+
+    it('a refusal of the insert that is no collision is a 400 database_refused, at once', async () => {
+      quietDatabaseLog();
+      const boutGone = {
+        code: '23503',
+        message:
+          'insert or update on table "exchanges" violates foreign key constraint "exchanges_match_id_fkey"',
+        details: 'Key (match_id)=(m1) is not present in table "matches".',
+        hint: null,
+      };
+      const { service: exchangeService, supabase } = makeService({
+        exchanges: [NEW_EXCHANGE, { data: null, error: boutGone }],
+        ...scorableMatch(),
+      });
+
+      const refused = exchangeService.createExchange('m1', HIT_AGAIN);
+
+      await expect(refused).rejects.toBeInstanceOf(BadRequestException);
+      await expect(refused).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
+      expect(writesTo(supabase, 'exchanges')).toHaveLength(1);
+    });
+
+    it("a blip on the read of the bout's lock is a fault, before any write", async () => {
+      quietDatabaseLog();
+      const { service: exchangeService, supabase } = makeService({
+        exchanges: [NEW_EXCHANGE],
+        matches: {
+          data: null,
+          error: FETCH_FAILED,
+        },
+      });
+
+      await expect(
+        exchangeService.createExchange('m1', HIT_AGAIN, { staffAccountId: 'staff-1' }),
+      ).rejects.toEqual(new OwnWordsError('the read of matches: no code'));
+      expect(selectsFor(supabase.from, 'matches')).toEqual([
+        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, side_order, locked_at',
+      ]);
+      expect(supabase.writes).toEqual([]);
     });
 
     it('rejects new exchange creation when event results are frozen', async () => {
@@ -646,6 +780,25 @@ describe('MatchesService', () => {
       await expect(voidService.voidExchange('nonexistent', {})).rejects.toThrow(NotFoundException);
     });
 
+    // The plan's call 8: the pad's remembered undo takes a 404 as a verdict and drops the undo
+    // (`settle-undone.ts`). A blip on this read answered 404, so the hit stayed and the undo was
+    // lost. A fault (a 500) keeps the undo, and the pad asks again.
+    it('a blip on the read of the hit is a fault, never "not found"', async () => {
+      quietDatabaseLog();
+      const { service: voidService, supabase } = makeService({
+        exchanges: {
+          data: null,
+          error: FETCH_FAILED,
+        },
+      });
+
+      await expect(
+        voidService.voidExchange('ex-1', {}, { staffAccountId: 'staff-1' }),
+      ).rejects.toEqual(new OwnWordsError('the read of exchanges: no code'));
+      expect(selectsFor(supabase.from, 'exchanges')).toEqual(['id, match_id, voided, sequence']);
+      expect(supabase.writes).toEqual([]);
+    });
+
     it('creates a pending review request instead of voiding when event results are frozen', async () => {
       const exchange = { id: 'ex-1', match_id: 'm1', voided: false };
       const pending = { pendingReview: true, requestId: 'request-1', status: 'pending' };
@@ -679,6 +832,27 @@ describe('MatchesService', () => {
   });
 
   describe('revertVoidExchange', () => {
+    it('a blip on the read of the hit is a fault, and a missing hit is still "not found"', async () => {
+      quietDatabaseLog();
+      const blip = makeService({
+        exchanges: {
+          data: null,
+          error: FETCH_FAILED,
+        },
+      });
+      await expect(
+        blip.service.revertVoidExchange('ex-1', { userId: 'organizer-1' }),
+      ).rejects.toEqual(new OwnWordsError('the read of exchanges: no code'));
+      expect(selectsFor(blip.supabase.from, 'exchanges')).toEqual([
+        'id, match_id, voided, sequence, recorded_at',
+      ]);
+
+      const missing = makeService({ exchanges: { rows: [] } });
+      await expect(
+        missing.service.revertVoidExchange('ex-1', { userId: 'organizer-1' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
     it('creates a pending review request instead of reverting when event results are frozen', async () => {
       const exchange = { id: 'ex-1', match_id: 'm1', voided: true };
       const pending = { pendingReview: true, requestId: 'request-1', status: 'pending' };
@@ -1288,9 +1462,10 @@ describe('MatchesService', () => {
         ],
       });
 
+      quietDatabaseLog();
       await expect(
         resetService.resetMatch('match-1', { confirmation: 'RESET MATCH', reason: 'replay' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toEqual(new OwnWordsError('the write of match_events: no code'));
     });
 
     it('swapFighterSide toggles visual side order only', async () => {

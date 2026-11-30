@@ -1,6 +1,14 @@
-import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { StaffService, STAFF_COOKIE_NAME } from './staff.service';
 import {
   mockSupabase,
@@ -168,8 +176,22 @@ const ASSIGNMENT_DECOYS = [
  */
 type PointerSeed = 'found' | 'missing' | { error: string };
 
+/** What supabase-js answers when the fetch itself failed (`message` is the blip's text): no code. */
+const fetchFailed = (message = 'TypeError: fetch failed') => ({
+  data: null,
+  error: { code: '', message, details: '', hint: '' },
+});
+
+/** PostgREST's PGRST116: two rows where one is read (`maybeSingle`), a refusal. */
+const TWO_ROWS = {
+  code: 'PGRST116',
+  message: 'JSON object requested, multiple (or no) rows returned',
+  details: 'The result contains 2 rows',
+  hint: null,
+};
+
 function pointerSeed(id: string, seed: PointerSeed): TableSeed {
-  if (typeof seed === 'object') return { data: null, error: { message: seed.error } };
+  if (typeof seed === 'object') return fetchFailed(seed.error);
   const decoy = { id: `${id}-elsewhere`, match_id: OTHER_MATCH };
   return { rows: seed === 'found' ? [decoy, { id, match_id: MATCH }] : [decoy] };
 }
@@ -193,6 +215,10 @@ interface BuildOpts {
   penalty?: PointerSeed;
   protest?: PointerSeed;
   forfeit?: PointerSeed;
+  /** Tables whose read fails as a blip does (no code). */
+  faults?: readonly string[];
+  /** Tables whose read the database refuses: two rows where one is read (PGRST116). */
+  refused?: readonly string[];
 }
 
 function build(opts: BuildOpts = {}) {
@@ -209,6 +235,8 @@ function build(opts: BuildOpts = {}) {
   if (opts.penalty) tables['match_penalties'] = pointerSeed('penalty-1', opts.penalty);
   if (opts.protest) tables['match_protests'] = pointerSeed('protest-1', opts.protest);
   if (opts.forfeit) tables['match_forfeits'] = pointerSeed('forfeit-1', opts.forfeit);
+  for (const table of opts.faults ?? []) tables[table] = fetchFailed();
+  for (const table of opts.refused ?? []) tables[table] = { data: null, error: TWO_ROWS };
 
   const getAuthUser = vi.fn().mockResolvedValue(opts.authUser ?? null);
   const supabase = { ...mockSupabase(tables), getAuthUser };
@@ -573,11 +601,67 @@ describe('authorizeExchangeScoring', () => {
     expect(queriedTables(from)).not.toContain('matches');
   });
 
-  it('surfaces a driver error rather than reporting not-found', async () => {
+  it('surfaces a driver error rather than reporting not-found: a fault, in our words', async () => {
+    quietDatabaseLog();
     const { svc } = build({ exchange: { error: 'connection reset' } });
-    await expect(svc.authorizeExchangeScoring(staffRequest(), 'x')).rejects.toThrow(
-      /connection reset/,
+    await expect(svc.authorizeExchangeScoring(staffRequest(), 'x')).rejects.toEqual(
+      new OwnWordsError('the read of exchanges: no code'),
     );
+  });
+});
+
+/**
+ * Ruling 1148: a blip on a read of the authz is a fault (a 500), which the pad's queue sends
+ * again by itself and the pad's undo asks again. As a 400 (the database's text), the queue held a
+ * press in Review at once, and the undo took it as a verdict and dropped it.
+ */
+describe('a failed read of the authz is a fault', () => {
+  it.each(['event_staff_accounts', 'matches', 'event_staff_lice_assignments'])(
+    'a queued write of a tablet: the read of %s',
+    async (table) => {
+      quietDatabaseLog();
+      const { svc } = build({ faults: [table] });
+      await expect(
+        svc.authorizeMatchScoring(staffRequest(), MATCH, 'leave-to-handler'),
+      ).rejects.toEqual(new OwnWordsError(`the read of ${table}: no code`));
+    },
+  );
+
+  it('a queued write of a signed-in scorekeeper: the read of matches', async () => {
+    quietDatabaseLog();
+    const { svc, assertOrgRole } = build({ userId: 'user-1', faults: ['matches'] });
+    await expect(
+      svc.authorizeMatchScoring(bareRequest(), MATCH, 'leave-to-handler'),
+    ).rejects.toEqual(new OwnWordsError('the read of matches: no code'));
+    expect(assertOrgRole).not.toHaveBeenCalled();
+  });
+
+  it("a tablet's undo of a hit: the read of the Event", async () => {
+    quietDatabaseLog();
+    const { svc } = build({ exchange: 'found', faults: ['events'] });
+    await expect(svc.authorizeExchangeScoring(staffRequest(), 'exchange-1')).rejects.toEqual(
+      new OwnWordsError('the read of events: no code'),
+    );
+  });
+
+  it.each([
+    ['match_penalties', { penalty: { error: 'connection reset' } }],
+    ['match_protests', { protest: { error: 'connection reset' } }],
+  ] as const)("a tablet's undo of an entry: the read of %s", async (table, seed) => {
+    quietDatabaseLog();
+    const { svc, from } = build(seed);
+    await expect(svc.authorizeEntryScoring(staffRequest(), table, 'entry-1')).rejects.toEqual(
+      new OwnWordsError(`the read of ${table}: no code`),
+    );
+    expect(queriedTables(from)).not.toContain('matches');
+  });
+
+  it('a refusal the read meets stays a 400, in our words', async () => {
+    quietDatabaseLog();
+    const { svc } = build({ refused: ['event_staff_lice_assignments'] });
+    const refused = svc.authorizeMatchScoring(staffRequest(), MATCH, 'leave-to-handler');
+    await expect(refused).rejects.toBeInstanceOf(BadRequestException);
+    await expect(refused).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
   });
 });
 

@@ -36,6 +36,7 @@ import { takeLevelStep, type LateLevelPress } from './level-step';
 import { endRefusal } from './level-at-time-refusal';
 import { isOver } from '../../common/live-status';
 import { unreadable } from '../../common/log-reason';
+import { databaseFailed } from '../../common/database-failed';
 import { eventResultsFrozen } from './event-results-frozen';
 import {
   againOnCollision,
@@ -221,7 +222,7 @@ export class ClockService {
       .order('occurred_at', { ascending: true })
       .order('sequence', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_events', error);
 
     return this.computeClockState(matchId, events ?? []);
   }
@@ -557,7 +558,7 @@ export class ClockService {
     });
     if (!error) return sequence;
     if (step.press && error.code === UNIQUE_VIOLATION) throw new ClockRowCollided();
-    throw new BadRequestException(error.message);
+    throw databaseFailed('the write of match_events', error);
   }
 
   /**
@@ -799,7 +800,7 @@ export class ClockService {
       staff_account_id: actor?.staffAccountId ?? null,
       occurred_at: new Date().toISOString(),
     });
-    if (insertErr) throw new BadRequestException(insertErr.message);
+    if (insertErr) throw databaseFailed('the write of match_events', insertErr);
     return this.getClockState(matchId);
   }
 

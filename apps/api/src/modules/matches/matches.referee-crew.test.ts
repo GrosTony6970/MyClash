@@ -9,7 +9,9 @@
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { lastFunctionParams } from '../../common/testing/migration-function';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { MatchesService } from './matches.service';
 
@@ -20,7 +22,9 @@ const unexpected = (): never => {
   throw new Error('expected a refusal');
 };
 
-function makeService(options: { locked?: boolean; rpcError?: { message: string } } = {}) {
+function makeService(
+  options: { locked?: boolean; rpcError?: { code: string; message: string } } = {},
+) {
   const supabase = mockSupabase({
     matches: { rows: [{ id: 'match-1', phases: { tournaments: { event_id: 'event-1' } } }] },
     referee_assignments: {
@@ -131,10 +135,13 @@ describe('the per-bout referee door (ADR-016)', () => {
     },
   );
 
-  it('a failed replace is a 400', async () => {
-    const { service } = makeService({ rpcError: { message: 'violates foreign key constraint' } });
-    await expect(
-      service.setRefereeRoleAssignment('match-1', 'arbitre_declarant', 'person-1'),
-    ).rejects.toThrow(new BadRequestException('violates foreign key constraint'));
+  it('a replace the database refuses is a 400, in our words', async () => {
+    quietDatabaseLog();
+    const { service } = makeService({
+      rpcError: { code: '23503', message: 'violates foreign key constraint' },
+    });
+    const refused = service.setRefereeRoleAssignment('match-1', 'arbitre_declarant', 'person-1');
+    await expect(refused).rejects.toBeInstanceOf(BadRequestException);
+    await expect(refused).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
   });
 });

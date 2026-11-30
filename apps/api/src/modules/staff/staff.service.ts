@@ -664,7 +664,7 @@ export class StaffService {
       })
       .eq('event_id', staff.event_id)
       .eq('id', staff.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_staff_accounts', error);
     await this.recordDeviceSyncReport(String(staff.event_id), dto);
     return { ok: true, otherTablets: await this.countOtherTablets(String(staff.event_id), dto) };
   }
@@ -703,7 +703,7 @@ export class StaffService {
       .update({ needs_attention: true, needs_attention_reason: dto.reason })
       .eq('event_id', staff.event_id)
       .eq('id', staff.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_staff_accounts', error);
     return { ok: true };
   }
 
@@ -1109,7 +1109,7 @@ export class StaffService {
       .select('match_id')
       .eq('id', exchangeId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of exchanges', error);
     if (!data) throw new NotFoundException('Exchange not found');
     return this.authorizeMatchScoring(
       req,
@@ -1129,7 +1129,7 @@ export class StaffService {
       .select('match_id')
       .eq('id', entryId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     if (!data) {
       throw new NotFoundException(
         table === 'match_penalties' ? 'Penalty not found' : 'Protest not found',
@@ -1630,7 +1630,7 @@ export class StaffService {
       )
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     if (!data) throw new NotFoundException('Match not found');
     const row = data as unknown as {
       lice_id: string | null;
@@ -1732,7 +1732,7 @@ export class StaffService {
       .select('id,organization_id,slug,name,status,start_date,end_date,timezone')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException('Event not found');
     return data as EventRow;
   }
@@ -1778,7 +1778,7 @@ export class StaffService {
       .eq('event_id', eventId)
       .eq('id', accountId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_accounts', error);
     if (!data) throw new NotFoundException('Staff account not found');
     return data as StaffAccountRow;
   }
@@ -1799,7 +1799,7 @@ export class StaffService {
       .eq('staff_account_id', staffAccountId)
       .eq('lice_id', liceId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_lice_assignments', error);
     return Boolean(data);
   }
 

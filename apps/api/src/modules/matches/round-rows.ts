@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 import { ClockRowCollided } from './late-press';
 import { nextSequence } from './timeline-sequence';
 
@@ -85,5 +86,5 @@ export async function writeRoundRow(
   });
   if (!error) return sequence;
   if (late && error.code === UNIQUE_VIOLATION) throw new ClockRowCollided();
-  throw new BadRequestException(error.message);
+  throw databaseFailed('the write of match_events', error);
 }

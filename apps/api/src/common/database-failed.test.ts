@@ -2,7 +2,12 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiExceptionFilter } from './api-exception.filter';
-import { DATABASE_REFUSED_MESSAGE, databaseFailed } from './database-failed';
+import {
+  DATABASE_REFUSED_MESSAGE,
+  SEQUENCE_TAKEN_MESSAGE,
+  databaseFailed,
+  sequenceTaken,
+} from './database-failed';
 import { OwnWordsError } from './log-reason';
 
 // A database message that repeats a value it was given: it must reach neither the caller nor a log.
@@ -108,5 +113,30 @@ describe('databaseFailed: what a failed database call answers', () => {
     databaseFailed('the read of pools', dbError('08006'));
     const lines = [...warn.mock.calls, ...error.mock.calls].flat().join('\n');
     expect(lines).not.toMatch(/duplicate|anna/);
+  });
+});
+
+describe('sequenceTaken: a pad entry whose number is taken (ruling 1148, call 6)', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is a 400 coded sequence_taken, in our words, logged as a refusal', () => {
+    const { status, body } = answered(sequenceTaken('the write of exchanges'));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      status: 400,
+      detail: SEQUENCE_TAKEN_MESSAGE,
+      code: 'sequence_taken',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'the write of exchanges refused: the sequence is taken (23505)',
+    );
   });
 });
