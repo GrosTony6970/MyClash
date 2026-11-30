@@ -5,6 +5,7 @@ import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { AIProvidersService } from './ai-providers.service';
 import { encryptAiKey } from './ai-key-crypto';
 import { prepareCall } from './ai-meter';
+import type * as Registry from './model-registry';
 
 // ── Adapter mocks ──────────────────────────────────────────────────────────
 const mockGenerate = vi.fn();
@@ -27,6 +28,12 @@ vi.mock('./adapters/google.adapter', () => ({
   GoogleAdapter: vi.fn(function () {
     return { generate: mockGenerate };
   }),
+}));
+
+// Every call is estimated at €0.05: Marc's numbers for the budget boundary (ruling 1165).
+vi.mock('./model-registry', async (importOriginal) => ({
+  ...(await importOriginal<typeof Registry>()),
+  estimateMaxCostEur: () => 0.05,
 }));
 
 // ── Supabase mock ──────────────────────────────────────────────────────────
@@ -155,6 +162,56 @@ describe('AIProvidersService', () => {
     });
     await expect(service.prepare('org-1', REQUEST)).rejects.toMatchObject({ status: 402 });
     expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
+  // The cost hint's read: the key's provider and model, never the secret it would decrypt.
+  it('activeModel reads the active key’s model without its secret', async () => {
+    const keys = chain({ data: { provider: 'anthropic', model: 'claude-opus-5-5' }, error: null });
+    fromMock.mockReturnValue(keys);
+    expect((await service.activeModel('org-1'))?.id).toBe('claude-opus-5-5');
+    expect(keys['select']).toHaveBeenCalledWith('provider, model');
+    expect(keys['eq']).toHaveBeenCalledWith('is_active', true);
+
+    fromMock.mockReturnValue(chain({ data: null, error: null }));
+    expect(await service.activeModel('org-1')).toBeNull();
+  });
+
+  // Ruling 1165, with Marc's numbers: a €5.00 key budget, a call estimated at €0.05.
+  describe.each([
+    ['the organisation key', 'organization_ai_keys', 'ai_usage_log'],
+    ['the Fighter key', 'fighter_ai_keys', 'fighter_ai_usage_log'],
+  ])('the budget of %s counts this call', (_key, keyTable, usageTable) => {
+    it.each([
+      ['refuses a call that would go over it (4.98 + 0.05)', '4.98', false],
+      ['allows a call that stays under it (4.90 + 0.05)', '4.90', true],
+      ['allows a call that lands exactly on it (4.95 + 0.05)', '4.95', true],
+    ])('%s', async (_case, spent, runs) => {
+      fromMock.mockImplementation((table: string) => {
+        if (table === keyTable)
+          return chain({ data: activeKeyRow('sk', { budget: 5 }), error: null });
+        if (table === usageTable) {
+          const usage = chain({ data: [{ cost_eur: spent }], error: null });
+          usage['single'] = vi.fn().mockResolvedValue({ data: { id: 'usage-1' }, error: null });
+          return usage;
+        }
+        return chain({ data: null, error: null });
+      });
+      mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0 });
+
+      const call =
+        keyTable === 'fighter_ai_keys'
+          ? service.generateForFighter('gp-1', REQUEST)
+          : service.prepare('org-1', REQUEST).then((p) => service.run(p, OWNER, 'nlq'));
+      const outcome = await call.then(
+        () => 'ran',
+        (e: { status?: number; message?: string }) => [e.status, e.message],
+      );
+
+      expect(outcome).toEqual(
+        runs ? 'ran' : [402, "This call would go over your key's AI budget."],
+      );
+      expect(mockGenerate).toHaveBeenCalledTimes(runs ? 1 : 0);
+    });
   });
 
   // The whole pending row, once per scope (the mocks ignore columns): the organisation's.

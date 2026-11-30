@@ -5449,7 +5449,7 @@ generateWithCap(orgId, eventId, feature, request): Promise<GenerationResult>
 getUsageSummary(eventId): Promise<{ totalSpendEur, cap, remainingEur, callCount }>
 ```
 
-`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum >= cap`; otherwise runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
+`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum + estimate > cap` (ruling 1165: every budget refuses a call that would take its spend over it, and a call that lands exactly on it runs). The platform's monthly budget counts the organisations' keys AND the platform key (`AIUsageService.platformMonthlySpend`, which `GET admin/ai-settings` also answers as `spentMtdEur`; ruling 1167), and it stops the platform key's own calls too (`assertPlatformBudget`, ruling 1171). A `failed` row is not counted as a call, but its cost is summed. Otherwise it runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
 
 **API endpoint:**
 

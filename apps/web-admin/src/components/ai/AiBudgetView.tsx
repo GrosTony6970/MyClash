@@ -26,6 +26,8 @@ export function AiBudgetView({
 
   const ratio = budgetEur && budgetEur > 0 ? spentEur / budgetEur : 0;
   const near = ratio >= 0.8 && ratio < 1;
+  // A display of the ceiling, not the per-call rule: a call is refused earlier, when the spend
+  // plus its own estimate would go over the budget (ruling 1165).
   const reached = budgetEur != null && spentEur >= budgetEur;
 
   async function save() {

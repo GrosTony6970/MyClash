@@ -37,11 +37,12 @@ import type {
   ToolCall,
   ToolResult,
   TournamentContext,
+  TournamentToolContext,
 } from './tournament-query.types';
+import type { GenerationRequest } from '../ai-providers/adapters/provider-adapter.interface';
 import { databaseFailed } from '../../common/database-failed';
 
 const FEATURE = 'natural_language_query';
-const ESTIMATED_COST_EUR = 0.003;
 
 @Injectable()
 export class TournamentQueryService {
@@ -57,7 +58,7 @@ export class TournamentQueryService {
     actorUserId: string,
     dto: TournamentQueryDto,
   ): Promise<QueryEstimateResponse> {
-    this.assertQuestion(dto.question);
+    const question = this.assertQuestion(dto.question);
     const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     await assertQueryAccess(
       this.accessDeps(),
@@ -65,12 +66,22 @@ export class TournamentQueryService {
       actorUserId,
       await readQuerySettings(this.supabase, tournamentId),
     );
-    const usage = await this.aiUsage.getUsageSummary(tournament.eventId);
+    // The hint prices the question's first call, the one the Ask reserves, and compares it with
+    // the Event cap only: a summary call may follow, and the key's, the organisation's and the
+    // platform's budgets are checked when the question is asked.
+    const { request } = await this.questionRequest(tournament, dto.locale, question);
+    const [estimate, usage] = await Promise.all([
+      this.aiUsage.estimateCall(tournament.organizationId, request),
+      this.aiUsage.getUsageSummary(tournament.eventId),
+    ]);
+    // No active key: no price to show, and the Ask answers the named `noAiProvider` refusal.
+    const estimatedCostEur = estimate ?? 0;
     return {
-      estimatedCostEur: ESTIMATED_COST_EUR,
+      estimatedCostEur,
       currentSpend: usage.totalSpendEur,
       cap: usage.cap,
-      allowed: usage.cap === null || usage.totalSpendEur + ESTIMATED_COST_EUR <= usage.cap,
+      allowed:
+        estimate === null || usage.cap === null || usage.totalSpendEur + estimate <= usage.cap,
     };
   }
 
@@ -89,30 +100,12 @@ export class TournamentQueryService {
     await this.assertOrganizerAIKey(tournament.organizationId);
     await this.assertRateLimit(tournamentId, actorUserId, settings.rateLimitPerHour);
 
-    const toolContext = await this.tools.getToolContext(tournament);
+    const { request, toolContext } = await this.questionRequest(tournament, language, question);
     const generation = await this.aiUsage.generateWithCap(
       tournament.organizationId,
       tournament.eventId,
       FEATURE,
-      {
-        system: this.systemPrompt(language),
-        user: JSON.stringify({
-          tournament: {
-            id: tournament.tournamentId,
-            name: tournament.name,
-            weapon: tournament.weapon,
-            // 'team': the team is the entrant, so `fighter` takes a team's name (ruling 1110).
-            entrant_kind: tournament.entrantKind,
-          },
-          language,
-          question: normalizeQuestionAliases(question),
-        }),
-        model: 'default',
-        maxTokens: 900,
-        temperature: 0.1,
-        tools: buildTournamentToolDefinitions(toolContext),
-        toolChoice: 'required',
-      },
+      request,
     );
 
     const toolCall = generation.toolCall as ToolCall | undefined;
@@ -231,6 +224,35 @@ export class TournamentQueryService {
 
   private accessDeps() {
     return { supabase: this.supabase, organizations: this.organizations };
+  }
+
+  /** The question's call, built once for the Ask and for its cost hint, so the hint prices it. */
+  private async questionRequest(
+    tournament: TournamentContext,
+    language: QueryLanguage,
+    question: string,
+  ): Promise<{ request: GenerationRequest; toolContext: TournamentToolContext }> {
+    const toolContext = await this.tools.getToolContext(tournament);
+    const request: GenerationRequest = {
+      system: this.systemPrompt(language),
+      user: JSON.stringify({
+        tournament: {
+          id: tournament.tournamentId,
+          name: tournament.name,
+          weapon: tournament.weapon,
+          // 'team': the team is the entrant, so `fighter` takes a team's name (ruling 1110).
+          entrant_kind: tournament.entrantKind,
+        },
+        language,
+        question: normalizeQuestionAliases(question),
+      }),
+      model: 'default',
+      maxTokens: 900,
+      temperature: 0.1,
+      tools: buildTournamentToolDefinitions(toolContext),
+      toolChoice: 'required',
+    };
+    return { request, toolContext };
   }
 
   private async assertOrganizerAIKey(orgId: string) {

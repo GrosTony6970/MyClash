@@ -1683,8 +1683,9 @@ export const admin = {
     eyebrow: 'AI',
     dashboardTitle: 'AI Dashboard',
     dashboardDescription: 'Monitor platform AI consumption, budget, and keys.',
-    spendMtd: 'Spend (this month)',
-    spendMtdDetail: 'Current month',
+    // The number the platform budget counts (ruling 1167); it holds the next one.
+    spendMtd: 'Spend against the platform budget this month (organisations + platform key)',
+    organisationsSpendMtd: "Organisations' spend this month",
     budgetCeiling: 'Monthly ceiling',
     utilization: 'Utilization',
     keysTitle: 'API Keys',

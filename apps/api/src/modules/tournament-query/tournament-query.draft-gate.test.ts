@@ -18,6 +18,7 @@ describe('the panel hides a draft Tournament (ruling 1133)', () => {
   let aiUsage: {
     generateWithCap: ReturnType<typeof vi.fn>;
     getUsageSummary: ReturnType<typeof vi.fn>;
+    estimateCall: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -25,12 +26,20 @@ describe('the panel hides a draft Tournament (ruling 1133)', () => {
     aiUsage = {
       generateWithCap: vi.fn(),
       getUsageSummary: vi.fn(async () => ({ totalSpendEur: 0.42, cap: 5 })),
+      estimateCall: vi.fn(async () => 0.01),
     };
   });
 
   function build(tournamentStatus: string) {
     const db = makeSupabase({ tournamentStatus, answers: REFEREE_WORLD });
-    const tools = {} as TournamentQueryToolsService;
+    const tools = {
+      getToolContext: vi.fn(async () => ({
+        weapons: [],
+        poolNames: [],
+        liceNumbers: [],
+        divisions: [],
+      })),
+    } as unknown as TournamentQueryToolsService;
     const service = new TournamentQueryService(
       db as never,
       organizations as never,

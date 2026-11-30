@@ -24,6 +24,7 @@ import {
   type UpdateKeyInput,
 } from '../ai-providers/ai-key-store';
 import { meteredCall, prepareCall } from '../ai-providers/ai-meter';
+import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { UUID_SHAPE as UUID_RE } from '../../common/uuid-shape';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -43,6 +44,11 @@ const PLATFORM_SCOPE: AiKeyScopeConfig = {
 /** Platform-wide global ceiling config (keys live in `platform_ai_keys`). */
 export type PlatformAIConfig = {
   monthlyBudgetEur: number | null;
+  /**
+   * This month's spend against that ceiling: the organisations' keys plus the platform key
+   * (`AIUsageService.platformMonthlySpend`, the number the budget check reads, ruling 1167).
+   */
+  spentMtdEur: number;
   updatedAt: string | null;
 };
 
@@ -55,6 +61,7 @@ export class PlatformAISettingsService implements OnModuleInit {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly flags: AdminFeatureFlagsService,
+    private readonly usage: AIUsageService,
   ) {}
 
   onModuleInit() {
@@ -113,6 +120,7 @@ export class PlatformAISettingsService implements OnModuleInit {
     const row = data as { monthly_budget_eur: number | string | null; updated_at: string } | null;
     return {
       monthlyBudgetEur: numOrNull(row?.monthly_budget_eur),
+      spentMtdEur: await this.usage.platformMonthlySpend(),
       updatedAt: row?.updated_at ?? null,
     };
   }
@@ -180,14 +188,16 @@ export class PlatformAISettingsService implements OnModuleInit {
     if (!active) throw new NotFoundException('No super admin AI provider configured');
     const prepared = prepareCall(active, request);
 
-    // Per-key monthly budget (calendar-month UTC). Pre-call gate (may overshoot
-    // by one call, like the other budget gates).
+    // Per-key monthly budget (calendar-month UTC), then the platform's monthly budget, which the
+    // platform key's own calls count toward and are stopped by (ruling 1171). Each refuses a call
+    // whose estimate would take the spend over it (ruling 1165).
     if (active.monthlyBudgetEur !== null) {
       const spent = await this.keys.keyMonthlySpend(active.id);
-      if (spent >= active.monthlyBudgetEur) {
-        throw new BudgetExceededException('platform-key', active.monthlyBudgetEur, spent);
+      if (spent + prepared.estimateEur > active.monthlyBudgetEur) {
+        throw new BudgetExceededException('platform-key');
       }
     }
+    await this.usage.assertPlatformBudget(prepared.estimateEur);
 
     return meteredCall(
       { supabase: this.supabase, scope: PLATFORM_SCOPE },

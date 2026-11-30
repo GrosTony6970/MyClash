@@ -1687,8 +1687,9 @@ export const admin = {
     eyebrow: 'IA',
     dashboardTitle: 'Tableau de bord IA',
     dashboardDescription: 'Suivez la consommation, le budget et les clés IA de la plateforme.',
-    spendMtd: 'Dépenses (ce mois)',
-    spendMtdDetail: 'Mois en cours',
+    spendMtd:
+      'Dépenses comptées dans le budget de la plateforme ce mois-ci (organisations + clé de la plateforme)',
+    organisationsSpendMtd: 'Dépenses des organisations ce mois-ci',
     budgetCeiling: 'Plafond mensuel',
     utilization: 'Utilisation',
     keysTitle: 'Clés API',

@@ -3,6 +3,7 @@ import { AiKeyStore, type AiKeyScopeConfig } from './ai-key-store';
 import { encryptAiKey } from './ai-key-crypto';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { mockSupabase } from '../../common/testing/supabase-chain';
 
 const AI_KEY_SECRET = 'b'.repeat(64);
 const SECRET_BUF = Buffer.from(AI_KEY_SECRET, 'hex');
@@ -184,6 +185,24 @@ describe('AiKeyStore', () => {
       ai_usage_log: [{ data: [{ cost_eur: '4.00' }, { cost_eur: '0.25' }], error: null }],
     });
     await expect(store().keyMonthlySpend('k1')).resolves.toBe(4.25);
+  });
+
+  // Ruling 1166: a failed call that may have been billed keeps its estimate, and every budget
+  // counts it. A pending call counts at its estimate the same way. The simulated table filters.
+  it('keyMonthlySpend sums every status, a failed call’s estimate included', async () => {
+    const now = new Date().toISOString();
+    const db = mockSupabase({
+      ai_usage_log: {
+        rows: [
+          { organization_ai_key_id: 'k1', called_at: now, cost_eur: '1.00', status: 'done' },
+          { organization_ai_key_id: 'k1', called_at: now, cost_eur: '0.05', status: 'failed' },
+          { organization_ai_key_id: 'k1', called_at: now, cost_eur: '0.10', status: 'pending' },
+          { organization_ai_key_id: 'k2', called_at: now, cost_eur: '9.00', status: 'done' },
+        ],
+      },
+    });
+    const spent = await new AiKeyStore(db as never, SECRET_BUF, ORG_SCOPE).keyMonthlySpend('k1');
+    expect(spent).toBeCloseTo(1.15, 12);
   });
 
   it('keyMonthlySpend surfaces a query error instead of reporting zero spend', async () => {

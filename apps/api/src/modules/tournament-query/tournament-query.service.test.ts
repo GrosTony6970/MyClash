@@ -16,6 +16,7 @@ describe('TournamentQueryService', () => {
   let aiUsage: {
     generateWithCap: ReturnType<typeof vi.fn>;
     getUsageSummary: ReturnType<typeof vi.fn>;
+    estimateCall: ReturnType<typeof vi.fn>;
   };
   let tools: TournamentQueryToolsService;
 
@@ -36,6 +37,7 @@ describe('TournamentQueryService', () => {
         remainingEur: 4.58,
         callCount: 2,
       })),
+      estimateCall: vi.fn(async () => 0.0123),
     };
     tools = {
       getToolContext: vi.fn(async () => ({
@@ -72,7 +74,7 @@ describe('TournamentQueryService', () => {
     });
 
     expect(result.allowed).toBe(true);
-    expect(result.estimatedCostEur).toBeGreaterThan(0);
+    expect(result.estimatedCostEur).toBe(0.0123);
     expect(aiUsage.generateWithCap).not.toHaveBeenCalled();
     expect(organizations.assertOrgRole).toHaveBeenCalledWith(orgId, userId, 'admin');
   });

@@ -18,6 +18,7 @@ import {
   type UpdateKeyInput,
 } from './ai-key-store';
 import { meteredCall, prepareCall, type PreparedCall } from './ai-meter';
+import { resolveModel, type ModelInfo } from './model-registry';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed } from '../../common/database-failed';
@@ -244,16 +245,33 @@ export class AIProvidersService implements OnModuleInit {
 
   // ── Shared internals ───────────────────────────────────────────────────────
 
+  /** The key's monthly budget refuses a call that would go over it (ruling 1165). */
   private async assertKeyBudget(
     store: AiKeyStore,
-    { active }: PreparedCall,
+    { active, estimateEur }: PreparedCall,
     scope: 'organization-key' | 'fighter-key',
   ): Promise<void> {
     if (active.monthlyBudgetEur === null) return;
     const spent = await store.keyMonthlySpend(active.id);
-    if (spent >= active.monthlyBudgetEur) {
-      throw new BudgetExceededException(scope, active.monthlyBudgetEur, spent);
+    if (spent + estimateEur > active.monthlyBudgetEur) {
+      throw new BudgetExceededException(scope);
     }
+  }
+
+  /**
+   * The organisation's active key's provider and model, without decrypting the key: for a cost
+   * hint that runs as the organiser types. `null` when the organisation has no active key.
+   */
+  async activeModel(orgId: string): Promise<ModelInfo | null> {
+    const { data, error } = await this.supabase.service
+      .from('organization_ai_keys')
+      .select('provider, model')
+      .eq('organization_id', orgId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of organization_ai_keys', error);
+    const row = data as { provider: AIProvider; model: string | null } | null;
+    return row ? resolveModel(row.provider, row.model) : null;
   }
 }
 

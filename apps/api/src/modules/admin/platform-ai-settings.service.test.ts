@@ -2,6 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlatformAISettingsService } from './platform-ai-settings.service';
 import { encryptAiKey } from '../ai-providers/ai-key-crypto';
 import { estimateMaxCostEur, getDefaultModel } from '../ai-providers/model-registry';
+import { AIUsageService } from '../ai-usage/ai-usage.service';
+import type * as Registry from '../ai-providers/model-registry';
+
+// Every call is estimated at €0.05: Marc's numbers for the budget boundary (ruling 1165).
+vi.mock('../ai-providers/model-registry', async (importOriginal) => ({
+  ...(await importOriginal<typeof Registry>()),
+  estimateMaxCostEur: () => 0.05,
+}));
 
 // Adapters are constructed in onModuleInit — mock them so generate() never hits
 // a real provider.
@@ -71,11 +79,44 @@ function activeKeyRow(rawKey: string, budget: number | null = null) {
   };
 }
 
+// The real budget owner over the same tables: the platform budget's check and its screen number.
 function makeService() {
-  const service = new PlatformAISettingsService(mockSupabase as never, mockFlags as never);
+  const usage = new AIUsageService({} as never, mockSupabase as never, mockFlags as never);
+  const service = new PlatformAISettingsService(mockSupabase as never, mockFlags as never, usage);
   service.onModuleInit();
   return service;
 }
+
+/** A usage table: its spend rows on a read, the pending row's id on the meter's insert. */
+function usageTable(spent: string) {
+  const usage = chain({ data: [{ cost_eur: spent }], error: null });
+  usage['single'] = vi.fn().mockResolvedValue({ data: { id: 'usage-1' }, error: null });
+  return usage;
+}
+
+/** One €5.00 limit (the platform key's own, or the platform's), and the spend on each table. */
+function platformWorld(
+  limit: 'key' | 'platform',
+  spent: { organizations: string; platformKey: string },
+) {
+  fromMock.mockImplementation((table: string) => {
+    if (table === 'platform_ai_keys')
+      return chain({ data: activeKeyRow('sk', limit === 'key' ? 5 : null), error: null });
+    if (table === 'platform_ai_settings')
+      return chain({ data: { monthly_budget_eur: limit === 'platform' ? 5 : null }, error: null });
+    if (table === 'ai_usage_log') return usageTable(spent.organizations);
+    if (table === 'platform_ai_usage_log') return usageTable(spent.platformKey);
+    return chain({ data: null, error: null });
+  });
+}
+
+const RANKING = { system: 's', user: 'u', model: 'default', maxTokens: 10, temperature: 0 };
+const META = { actorUserId: null, feature: 'super_admin_data_quality' };
+const ranAt = (service: PlatformAISettingsService) =>
+  service.generate(RANKING, META).then(
+    () => 'ran',
+    (e: { status?: number; message?: string }) => [e.status, e.message],
+  );
 
 describe('PlatformAISettingsService', () => {
   beforeEach(() => {
@@ -90,8 +131,44 @@ describe('PlatformAISettingsService', () => {
     );
     await expect(makeService().getConfig()).resolves.toEqual({
       monthlyBudgetEur: 10,
+      spentMtdEur: 0,
       updatedAt: '2026-05-11T00:00:00Z',
     });
+  });
+
+  // Ruling 1167: the screens read the number the check reads, the platform key's spend included.
+  it('getConfig answers the platform month spend: the organisations’ keys + the platform key', async () => {
+    platformWorld('platform', { organizations: '1.25', platformKey: '0.50' });
+    await expect(makeService().getConfig()).resolves.toMatchObject({ spentMtdEur: 1.75 });
+  });
+
+  // Ruling 1165, with Marc's numbers: a €5.00 limit, a call estimated at €0.05. The platform
+  // key's own budget, then the platform budget, which stops the platform key too (ruling 1171).
+  describe.each([
+    ['the platform key’s own budget', 'key', "This call would go over your key's AI budget."],
+    ['the platform budget', 'platform', "This call would go over the platform's AI budget."],
+  ] as const)('%s counts this call', (_name, limit, sentence) => {
+    it.each([
+      ['refuses a call that would go over it (4.98 + 0.05)', '4.98', false],
+      ['allows a call that stays under it (4.90 + 0.05)', '4.90', true],
+      ['allows a call that lands exactly on it (4.95 + 0.05)', '4.95', true],
+    ])('%s', async (_case, spent, runs) => {
+      platformWorld(limit, { organizations: '0', platformKey: spent });
+      mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0 });
+
+      expect(await ranAt(makeService())).toEqual(runs ? 'ran' : [402, sentence]);
+      expect(mockGenerate).toHaveBeenCalledTimes(runs ? 1 : 0);
+    });
+  });
+
+  // Ruling 1167 on the platform key's own path: the organisations' spend counts toward it too.
+  it('stops the platform key when the organisations’ spend fills the platform budget', async () => {
+    platformWorld('platform', { organizations: '4.98', platformKey: '0' });
+    expect(await ranAt(makeService())).toEqual([
+      402,
+      "This call would go over the platform's AI budget.",
+    ]);
+    expect(mockGenerate).not.toHaveBeenCalled();
   });
 
   it('updateBudget upserts the config row', async () => {

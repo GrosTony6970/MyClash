@@ -9,6 +9,8 @@ import { getPublicApiUrl } from '@/lib/api-url';
 
 interface PlatformAIConfig {
   monthlyBudgetEur: number | null;
+  /** The number the platform budget check reads: the organisations' keys + the platform key. */
+  spentMtdEur: number;
   updatedAt: string | null;
 }
 
@@ -61,7 +63,9 @@ export default function AdminAIDashboardPage() {
     return () => controller.abort();
   }, [apiUrl, t]);
 
-  const spent = rollup?.total.costEur ?? 0;
+  // Against the ceiling: the platform budget's own number (ruling 1167), never the rollup, which
+  // is the organisations' usage report and leaves the platform key out.
+  const spent = config?.spentMtdEur ?? 0;
   const ceiling = config?.monthlyBudgetEur ?? null;
   const utilization = ceiling && ceiling > 0 ? Math.round((spent / ceiling) * 100) : null;
 
@@ -79,11 +83,11 @@ export default function AdminAIDashboardPage() {
         </div>
       )}
 
-      <StatsGrid cols={3} className="mb-10">
+      <StatsGrid cols={4} className="mb-10">
+        <MetricCard label={t('admin.aiSettings.spendMtd')} value={eur(spent)} />
         <MetricCard
-          label={t('admin.aiSettings.spendMtd')}
-          value={eur(spent)}
-          detail={t('admin.aiSettings.spendMtdDetail')}
+          label={t('admin.aiSettings.organisationsSpendMtd')}
+          value={eur(rollup?.total.costEur ?? 0)}
         />
         <MetricCard
           label={t('admin.aiSettings.budgetCeiling')}
