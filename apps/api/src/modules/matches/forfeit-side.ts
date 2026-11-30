@@ -83,6 +83,22 @@ export async function completeFromRecord(deps: BoutDeps, bout: Row, record: Row)
 }
 
 /**
+ * Whether a completed bout still holds the result of its live record: its winner and its end
+ * reason. Not a bout that ended on the board under a record its send cut short.
+ */
+export const holdsResultOf = (bout: Row, record: Row): boolean =>
+  bout['status'] === 'completed' &&
+  bout['end_reason'] === forfeitEndReason(record['reason'] as string) &&
+  winnerOfRow(bout) === winnerOfRow(record);
+
+const winnerOfRow = (row: Row): string | null =>
+  sideKey(row['winner_registration_id'] as string | null, row['winner_team_id'] as string | null);
+
+/** A record that kept no result: only a completed bout is ever stamped on it. */
+export const keptNoResult = (record: Row): boolean =>
+  Object.keys((record['resulting_match_state'] as Row | null) ?? {}).length === 0;
+
+/**
  * What a repair reads of a record (`repairTeamForfeit`, `completeFromRecord`, the Fighter's
  * `repairFighterForfeit`): a caller that reads a record to hand it over selects these, and a column
  * a repair starts reading goes here.
@@ -106,8 +122,7 @@ export async function repairTeamForfeit(
   const bout = await readBout(deps.db, matchId);
   if (!bout || bout['status'] === 'voided') return;
   if (bout['status'] !== 'completed') await completeFromRecord(deps, bout, record);
-  const kept = (record['resulting_match_state'] as Row | null) ?? {};
-  if (Object.keys(kept).length === 0) {
+  if (keptNoResult(record)) {
     await stampResultingState(deps.db, record['id'] as string, matchId);
   }
   await completion.onMatchCompleted(matchId);

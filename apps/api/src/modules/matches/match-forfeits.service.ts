@@ -54,7 +54,9 @@ import {
   completeFromRecord,
   forfeitingSideOf,
   forfeitSideColumns,
+  holdsResultOf,
   isTeamRecord,
+  keptNoResult,
   repairTeamForfeit,
   TEAM_FIGHTER_PART,
   type ForfeitingSide,
@@ -426,12 +428,13 @@ export class MatchForfeitsService {
   }
 
   /**
-   * A Fighter's forfeit a send cut short (rulings 1208, 1211): its record stands and its bout was
-   * never completed. The card door's resend and the forfeit door's retries ask it here; false when
-   * there was nothing to complete. The bout is completed from the record, then what the door does after a
-   * completed bout (stamp, hand-on, settle), each reported when it fails: only a bout in play under
-   * its record is asked for again. A bout already completed, or voided, is left alone, and so is a
-   * bout a reserve took the Fighter's place in: it was never to be completed.
+   * A Fighter's forfeit a send cut short (rulings 1208, 1211). The card door's resend and the
+   * forfeit door's retries ask it here; false when there was nothing to repair. A bout still in
+   * play is completed from its record. Then, as after a first send: handed on, stamped, settled.
+   * A completed bout that still holds the record's result gets those too, as a team's does: its
+   * completion may have landed with its answer lost, and no step after it ran. Each is safe to
+   * repeat. A bout that ended otherwise, or voided, is left alone, and so is a bout a reserve took
+   * the Fighter's place in: it was never to be completed.
    *
    * THE RACE, left open: a send still running between its record and the reserve it seats. A second
    * one then completes the bout as forfeited, and the first seats the reserve on it. The forfeit
@@ -439,7 +442,8 @@ export class MatchForfeitsService {
    */
   private async repairFighterForfeit(record: Row, match: Row, actor: Actor): Promise<boolean> {
     const matchId = record['match_id'] as string;
-    if (match['status'] === 'completed' || match['status'] === 'voided') return false;
+    const completed = match['status'] === 'completed';
+    if (match['status'] === 'voided' || (completed && !holdsResultOf(match, record))) return false;
     const fighterId = record['forfeiting_registration_id'] as string;
     if (!isSideOfBout(sideKindsOf(match), { kind: 'registration', id: fighterId })) {
       this.logger.log(
@@ -448,11 +452,13 @@ export class MatchForfeitsService {
       return false;
     }
     const phase = this.phase(match);
-    await completeFromRecord(this.boutDeps, match, record);
+    if (!completed) await completeFromRecord(this.boutDeps, match, record);
     if (isElimination(phase)) await this.handOnOrReported(matchId);
-    await this.orReported(matchId, 'the stamp of its result', () =>
-      stampResultingState(this.supabase.service, record['id'] as string, matchId),
-    );
+    if (!completed || keptNoResult(record)) {
+      await this.orReported(matchId, 'the stamp of its result', () =>
+        stampResultingState(this.supabase.service, record['id'] as string, matchId),
+      );
+    }
     await this.orReported(matchId, 'the status settle', () =>
       this.settleFighterOf(record, actor, phase),
     );
@@ -461,10 +467,9 @@ export class MatchForfeitsService {
 
   /**
    * What a retry repairs of its first send: the team repair when a live team record stands on the
-   * bout. Else the repair of the Fighter's forfeit, a bout still in play completed from its record
-   * (ruling 1211); with nothing to complete, the settle of the Fighter whose record it is. The two
-   * repairs complete the bout through one owner (`completeFromRecord`); a team's also stamps and
-   * hands on a completed bout, as it has no settle to do it.
+   * bout. Else the repair of the Fighter's forfeit (ruling 1211); with nothing to repair, the settle
+   * of the Fighter whose record it is. The two repairs complete the bout through one owner
+   * (`completeFromRecord`); a Fighter's settles too, and a Pool or Swiss bout is handed on there.
    *
    * A repair runs for any live record, whichever side sent again, and a team's before the side
    * check of a closed bout. Safe: it writes only what that record already decided (completes a bout

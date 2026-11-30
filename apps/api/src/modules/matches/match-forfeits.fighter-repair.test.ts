@@ -94,7 +94,7 @@ function door(
         { forfeitingRegistrationId: 'reg-paul', reason: 'voluntary', ...over } as never,
         actor,
       ),
-    repair: () => service.repairCardForfeit(RECORD, actor),
+    repair: (over: object = {}) => service.repairCardForfeit({ ...RECORD, ...over }, actor),
   };
 }
 
@@ -144,12 +144,54 @@ describe('the repair of a Fighter’s black card forfeit', () => {
     expect(status.calls[0]?.input.completedBout).toBeUndefined();
   });
 
-  it.each(['completed', 'voided'])('leaves a %s bout alone', async (status) => {
-    const opened = door('pool', { status });
+  // Its completion landed and its answer was lost: no step after it ran.
+  const HELD = { ...completed, ended_at: '2026-11-30T10:00:00.000Z' };
+
+  it('a completed bout that holds its result: stamped and settled, never completed again', async () => {
+    const { db, completion, status, repair } = door('pool', HELD);
+
+    await repair();
+
+    expect(writesTo(db, 'matches')).toEqual([]);
+    expect(writesTo(db, 'match_forfeits').map((write) => Object.keys(write.row as object))).toEqual(
+      [['resulting_match_state', 'updated_at']],
+    );
+    expect(status.calls.map(({ input }) => input.completedBout)).toEqual([
+      { matchId: 'match-1', unitId: 'phase-1' },
+    ]);
+    expect(completion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+
+  it('a completed bracket bout that holds its result is handed on', async () => {
+    const { db, completion, repair } = door('single_elim', HELD);
+
+    await repair();
+
+    expect(completion.onMatchCompleted).toHaveBeenCalledWith('match-1');
+    expect(writesTo(db, 'matches')).toEqual([]);
+  });
+
+  it('a record that kept its result is not stamped again', async () => {
+    const opened = door('single_elim', HELD);
+
+    await opened.repair({ resulting_match_state: completed });
+
+    expect(opened.db.writes).toEqual([]);
+    expect(opened.completion.onMatchCompleted).toHaveBeenCalledWith('match-1');
+  });
+
+  it.each([
+    ['voided', { status: 'voided' }],
+    ['ended on the board', { ...HELD, end_reason: 'first_to_points' }],
+    ['won by the other Fighter', { ...HELD, winner_registration_id: 'reg-paul' }],
+    ['still to be decided', { ...HELD, winner_registration_id: null }],
+  ])('leaves alone a bout %s', async (_, over) => {
+    const opened = door('single_elim', over);
 
     await opened.repair();
 
     expect(opened.db.writes).toEqual([]);
+    expect(opened.completion.onMatchCompleted).not.toHaveBeenCalled();
     expect(opened.status.calls).toEqual([]);
   });
 
@@ -245,7 +287,7 @@ describe('a hand forfeit pressed again (ruling 1211)', () => {
     expect(again.status.calls.map(({ input }) => input.registrationId)).toEqual(['reg-paul']);
   });
 
-  it('a completed bout: nothing is written, the press is refused, its Fighter is settled', async () => {
+  it('a bout completed otherwise: nothing is written, the press is refused, its Fighter is settled', async () => {
     const again = door('pool', { status: 'completed' }, [HAND]);
 
     await expect(again.press()).rejects.toThrow('Match is already closed');
@@ -253,6 +295,23 @@ describe('a hand forfeit pressed again (ruling 1211)', () => {
     expect(again.db.writes).toEqual([]);
     expect(again.status.calls).toHaveLength(1);
   });
+
+  it.each(['reg-paul', 'reg-marc'])(
+    'a completed bout that holds its result, pressed for %s: stamped and settled with it, then refused',
+    async (forfeitingRegistrationId) => {
+      const again = door('pool', { ...completed, end_reason: 'forfeit' }, [HAND]);
+
+      await expect(again.press({ forfeitingRegistrationId })).rejects.toThrow(
+        'Match is already closed',
+      );
+
+      expect(boutWrites(again)).toEqual([]);
+      expect(writesTo(again.db, 'match_forfeits')).toHaveLength(1);
+      expect(
+        again.status.calls.map(({ input }) => [input.registrationId, input.completedBout]),
+      ).toEqual([['reg-paul', { matchId: 'match-1', unitId: 'phase-1' }]]);
+    },
+  );
 
   it('a reserve took the Fighter’s place: the reserve’s bout is left alone', async () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementationOnce(() => undefined);

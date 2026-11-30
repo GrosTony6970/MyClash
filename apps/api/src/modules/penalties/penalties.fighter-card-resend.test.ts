@@ -96,13 +96,18 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
     ]);
   });
 
-  it('its forfeit stands and ended the bout: nothing is written', async () => {
-    const again = resendDoor({ bout: AFTER_THE_CARD, forfeit: { created_at: SAVED_AT } });
+  it('its forfeit stands and ended the bout: nothing is written, its bout is handed on again', async () => {
+    const ended = { created_at: SAVED_AT, winner_registration_id: 'reg-red', winner_team_id: null };
+    const again = resendDoor({ bout: AFTER_THE_CARD, forfeit: ended });
 
     await expect(send(again)).resolves.toMatchObject(ANSWERED);
 
     nothingForfeited(again);
-    expect(again.status.calls).toHaveLength(1);
+    // The record's settle hands its Pool bout on (ruling 109), then the card's.
+    expect(again.status.calls.map(({ input }) => input.completedBout)).toEqual([
+      { matchId: 'm1', unitId: 'phase-1' },
+      undefined,
+    ]);
     expect(filtersFor(again.db.from, 'match_forfeits', 'gte')).toEqual([]);
   });
 
