@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { OrganizationsService } from './organizations.service';
 
 /**
@@ -155,8 +156,11 @@ describe('OrganizationsService.listPublic', () => {
     expect(fromMock).toHaveBeenCalledWith('organizations');
   });
 
-  it('surfaces a query error as a 400', async () => {
+  it('surfaces a failed query as a fault in our words, never an empty page', async () => {
+    quietDatabaseLog();
     mockTables({ orgs: { data: null, error: { message: 'boom' }, count: null } });
-    await expect(service.listPublic({})).rejects.toThrow(BadRequestException);
+    const answer = await service.listPublic({}).catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe('the read of organizations: no code');
   });
 });

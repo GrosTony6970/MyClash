@@ -11,6 +11,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { RegistrationsService } from './registrations.service';
 import { mockSupabase, type ChainResult } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 const REFUSED: ChainResult = {
   data: null,
@@ -58,10 +60,34 @@ describe('a Registration in a team Tournament', () => {
     expect(await refusalOf(queued)).toMatchObject({ reason: 'entrant_kind_mismatch' });
   });
 
-  it('leaves any other refused insert a 400, as before', async () => {
+  it('answers any other refused insert as the 400 database_refused, by both doors', async () => {
+    quietDatabaseLog();
     const other: ChainResult = { data: null, error: { code: '23503', message: 'fk' } as never };
-    await expect(
-      service([other]).create('t1', { personId: 'anna', bibNumber: 7 }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    const entry = service([other]).create('t1', { personId: 'anna', bibNumber: 7 });
+    const queued = service([{ data: null, error: null }, other]).addToWaitlist('t1', {
+      personId: 'anna',
+    });
+    for (const door of [entry, queued]) {
+      const error = await door.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toEqual({
+        code: 'database_refused',
+        message: 'The database refused this request.',
+      });
+    }
+  });
+
+  it('answers an insert that failed for no reason of the request as a fault, by both doors', async () => {
+    quietDatabaseLog();
+    const lost: ChainResult = { data: null, error: { message: 'fetch failed' } as never };
+    const entry = service([lost]).create('t1', { personId: 'anna', bibNumber: 7 });
+    const queued = service([{ data: null, error: null }, lost]).addToWaitlist('t1', {
+      personId: 'anna',
+    });
+    for (const door of [entry, queued]) {
+      const error = await door.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(OwnWordsError);
+      expect((error as Error).message).toBe('the write of registrations: no code');
+    }
   });
 });

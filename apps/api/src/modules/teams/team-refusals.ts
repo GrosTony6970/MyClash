@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { personName } from '../referees/referee-match-assignments';
 
@@ -53,8 +54,8 @@ export function teamInBouts(): ConflictException {
 
 /**
  * What a refused insert or save of a team answers: the name taken in the Tournament (409
- * `team_name_taken`), the Tournament of the other kind (409, `entrantKindRefusal`), else a 400
- * with the database's text.
+ * `team_name_taken`), the Tournament of the other kind (409, `entrantKindRefusal`), else what
+ * `databaseFailed` answers.
  */
 export function teamWriteRefusal(error: NonNullable<DbError>): Error {
   if (error.code === UNIQUE_VIOLATION && error.message?.includes(NAME_KEY)) {
@@ -63,7 +64,7 @@ export function teamWriteRefusal(error: NonNullable<DbError>): Error {
       message: 'Another team of this Tournament has this name.',
     });
   }
-  return entrantKindRefusal(error) ?? new BadRequestException(error.message);
+  return entrantKindRefusal(error) ?? databaseFailed('the write of teams', error);
 }
 
 /**
@@ -74,7 +75,7 @@ export function teamWriteRefusal(error: NonNullable<DbError>): Error {
 export function teamDeleteRefusal(error: NonNullable<DbError>): Error {
   return error.code === FOREIGN_KEY_VIOLATION
     ? teamInBouts()
-    : new BadRequestException(error.message);
+    : databaseFailed('the write of teams', error);
 }
 
 // ── The members write (0291 `replace_team_members`, slice 1c-2a call 4) ─────────
@@ -161,7 +162,7 @@ export async function teamMembersRefusal(
     return memberRefusal('team_member_elsewhere', await clashOf(save));
   }
   const reason = reasonOf(error);
-  if (!reason) return new BadRequestException(error.message);
+  if (!reason) return databaseFailed('the call of replace_team_members', error);
   return memberRefusal(reason, await paramsOf(save, reason, detailOf(error.details)));
 }
 

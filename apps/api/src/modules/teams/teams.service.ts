@@ -26,6 +26,7 @@ import {
   teamWriteRefusal,
   tournamentFull,
 } from './team-refusals';
+import { databaseFailed } from '../../common/database-failed';
 
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
 
@@ -99,7 +100,7 @@ export class TeamsService {
    * Two names that slug alike ("Lyon Blades", "Lyon-Blades"), saved at once, can also pick the
    * same slug: the second insert is refused by `teams_tournament_slug_key`. That insert reads the
    * slugs again and tries once more, with the slug the other team left free. A third save at the
-   * same moment that loses twice answers a 400 with the database's text.
+   * same moment that loses twice answers the 400 `database_refused`.
    */
   async create(tournamentId: string, dto: CreateTeamDto): Promise<TeamView> {
     const tournament = await this.tournamentOf(tournamentId);
@@ -223,19 +224,20 @@ export class TeamsService {
       .eq('tournament_id', tournamentId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of teams', error);
     if (!data) throw new NotFoundException(`Team ${teamId} not found`);
     return { url };
   }
 
   // ── Reads ──────────────────────────────────────────────────────────────────
 
-  /** The rosters (`teamRostersOf`); a refused page is a 400 with the database's text. */
+  /** The rosters (`teamRostersOf`); a failed page is what `databaseFailed` answers. */
   private async rosters(scope: RosterScope) {
     try {
       return await teamRostersOf(this.supabase.service, scope);
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of the team rosters', err);
       throw err;
     }
   }
@@ -246,7 +248,7 @@ export class TeamsService {
       .select('max_participants, team_default_size, entrant_kind')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     return data as TournamentRow;
   }
@@ -257,7 +259,7 @@ export class TeamsService {
       .from('teams')
       .select('slug')
       .eq('tournament_id', tournamentId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of teams', error);
     return ((data ?? []) as Array<{ slug: string }>).map((row) => row.slug);
   }
 
@@ -269,7 +271,7 @@ export class TeamsService {
       .eq('id', teamId)
       .eq('tournament_id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of teams', error);
     if (!data) throw new NotFoundException(`Team ${teamId} not found`);
     return data as TeamRow;
   }
@@ -286,7 +288,7 @@ export class TeamsService {
       .or(`red_team_id.eq.${teamId},blue_team_id.eq.${teamId}`)
       .in('status', [...FOUGHT_STATUSES])
       .limit(1);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []).length > 0;
   }
 
@@ -311,7 +313,7 @@ export class TeamsService {
       .select('id')
       .or(`red_team_id.eq.${teamId},blue_team_id.eq.${teamId}`)
       .limit(1);
-    if (bouts.error) throw new BadRequestException(bouts.error.message);
+    if (bouts.error) throw databaseFailed('the read of matches', bouts.error);
     if ((bouts.data ?? []).length > 0) return true;
 
     const slots = await this.supabase.service
@@ -319,7 +321,7 @@ export class TeamsService {
       .select('id')
       .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`)
       .limit(1);
-    if (slots.error) throw new BadRequestException(slots.error.message);
+    if (slots.error) throw databaseFailed('the read of bracket_slots', slots.error);
     return (slots.data ?? []).length > 0;
   }
 }

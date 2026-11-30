@@ -22,6 +22,7 @@ import type {
   UpdateOrganizationDto,
 } from './dto/organizations.dto';
 import { roleAtLeast, rolesAtLeast, type OrgRole } from '@myclash/types';
+import { databaseFailed } from '../../common/database-failed';
 
 /** Page size for the public organiser directory, and its hard cap. */
 const DEFAULT_PUBLIC_ORG_PAGE = 24;
@@ -68,7 +69,7 @@ export class OrganizationsService {
       .select('*, organization_members(user_id, role)')
       .order('created_at', { ascending: false });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     return data ?? [];
   }
 
@@ -87,7 +88,7 @@ export class OrganizationsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     if (!data) throw new NotFoundException(`Organization ${id} not found`);
     return data;
   }
@@ -105,7 +106,7 @@ export class OrganizationsService {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     if (!data) throw new NotFoundException(`Organization "${slug}" not found`);
     if (!(await hasPlatformTier(this.supabase, userId, 'platform_viewer'))) {
       await this.assertOrgRole((data as { id: string }).id, userId, 'read_only');
@@ -130,7 +131,7 @@ export class OrganizationsService {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     const org = data as {
       id: string;
       name: string;
@@ -195,7 +196,7 @@ export class OrganizationsService {
     if (term) q = q.ilike('name', `%${term}%`) as typeof q;
 
     const { data, error, count } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
 
     const rows = (data ?? []) as Array<{
       id: string;
@@ -238,7 +239,7 @@ export class OrganizationsService {
       .from('organization_follows')
       .select('followed_organization_id')
       .in('followed_organization_id', orgIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_follows', error);
 
     const counts = new Map<string, number>();
     for (const row of (data ?? []) as Array<{ followed_organization_id: string }>) {
@@ -260,7 +261,7 @@ export class OrganizationsService {
       .in('organization_id', orgIds)
       .in('status', ['published', 'running'])
       .neq('event_kind', 'test');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
 
     const counts = new Map<string, number>();
     for (const row of (data ?? []) as Array<{ organization_id: string }>) {
@@ -280,7 +281,7 @@ export class OrganizationsService {
       .from('events')
       .select('id, start_date')
       .eq('organization_id', orgId);
-    if (eventsError) throw new BadRequestException(eventsError.message);
+    if (eventsError) throw databaseFailed('the read of events', eventsError);
 
     const eventRows = (events ?? []) as Array<{ id: string; start_date?: string | null }>;
     const eventIds = eventRows.map((event) => event.id);
@@ -296,7 +297,7 @@ export class OrganizationsService {
         .from('tournaments')
         .select('id')
         .in('event_id', eventIds);
-      if (tournamentsError) throw new BadRequestException(tournamentsError.message);
+      if (tournamentsError) throw databaseFailed('the read of tournaments', tournamentsError);
 
       const tournamentIds = ((tournaments ?? []) as Array<{ id: string }>).map(
         (tournament) => tournament.id,
@@ -308,7 +309,8 @@ export class OrganizationsService {
           .from('registrations')
           .select('id')
           .in('tournament_id', tournamentIds);
-        if (registrationsError) throw new BadRequestException(registrationsError.message);
+        if (registrationsError)
+          throw databaseFailed('the read of registrations', registrationsError);
         fighterParticipations = (registrations ?? []).length;
       }
 
@@ -317,7 +319,7 @@ export class OrganizationsService {
         .select('id')
         .eq('active', true)
         .in('event_id', eventIds);
-      if (refereesError) throw new BadRequestException(refereesError.message);
+      if (refereesError) throw databaseFailed('the read of referee_qualifications', refereesError);
       refereeParticipations = (referees ?? []).length;
     }
 
@@ -352,7 +354,7 @@ export class OrganizationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizations', error);
 
     // Auto-add creator as owner
     await this.supabase.service.from('organization_members').insert({
@@ -383,7 +385,7 @@ export class OrganizationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizations', error);
     return data;
   }
 
@@ -427,7 +429,7 @@ export class OrganizationsService {
       .from('organizations')
       .update({ logo_url: url, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of organizations', updateError);
 
     return { url };
   }
@@ -443,7 +445,7 @@ export class OrganizationsService {
       .select('user_id, role, created_at')
       .eq('organization_id', orgId)
       .order('created_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_members', error);
 
     const rows = (data ?? []) as Array<{ user_id: string; role: string; created_at: string }>;
     const resolved =
@@ -488,7 +490,7 @@ export class OrganizationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
     return data;
   }
 
@@ -514,7 +516,7 @@ export class OrganizationsService {
       .delete()
       .eq('organization_id', orgId)
       .eq('user_id', targetUserId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
     return { removed: true };
   }
 

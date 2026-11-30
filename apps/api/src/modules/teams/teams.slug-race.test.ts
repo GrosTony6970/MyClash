@@ -12,6 +12,7 @@ import {
   writesTo,
   type ChainResult,
 } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { TeamsService } from './teams.service';
 
 const T_A = '55555555-5555-4555-8555-555555555555';
@@ -63,16 +64,20 @@ describe('a create that loses its slug to a team saved meanwhile', () => {
     expect(selectsFor(db.from, 'teams')).toEqual(['slug', TEAM_COLUMNS, 'slug', TEAM_COLUMNS]);
   });
 
-  it('tries once only: a slug lost twice is a 400 with its text', async () => {
+  it('tries once only: a slug lost twice is the 400 database_refused, not its text', async () => {
+    quietDatabaseLog();
     const { db, teams } = setup([
       { data: [], error: null },
       slugRace,
       { data: [], error: null },
       slugRace,
     ]);
-    await expect(teams.create(T_A, { name: 'Lyon-Blades' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    const error = await teams.create(T_A, { name: 'Lyon-Blades' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
     expect(writesTo(db, 'teams')).toHaveLength(2);
   });
 });

@@ -19,6 +19,7 @@ import {
   REGISTRATION_STATUS_TRANSITIONS,
   type CreateRegistrationDto,
 } from './dto/registrations.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * A written registration row plus the identity notice for THIS write. The row
@@ -71,7 +72,7 @@ export class RegistrationsService {
       .eq('tournament_id', tournamentId)
       .order('bib_number', { ascending: true, nullsFirst: false });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     return data ?? [];
   }
 
@@ -116,7 +117,7 @@ export class RegistrationsService {
       .eq('tournaments.event_id', eventId)
       .order('bib_number', { ascending: true, nullsFirst: false });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     // PostgREST auto-types the joined `tournaments` as an array even when the
     // FK is many-to-one — runtime returns a single object. Cast via unknown
     // and handle either shape.
@@ -182,7 +183,7 @@ export class RegistrationsService {
         throw new BadRequestException('This person is already registered in this tournament');
       }
       // A team Tournament takes no Registration (the kind trigger, 0281).
-      throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+      throw entrantKindRefusal(error) ?? databaseFailed('the write of registrations', error);
     }
     return { ...(data as Record<string, unknown>), mintedIdentity };
   }
@@ -275,7 +276,7 @@ export class RegistrationsService {
           'This person is already registered or on the waitlist for this tournament',
         );
       }
-      throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+      throw entrantKindRefusal(error) ?? databaseFailed('the write of registrations', error);
     }
     return { ...(data as Record<string, unknown>), mintedIdentity };
   }
@@ -496,7 +497,7 @@ export class RegistrationsService {
       .delete()
       .eq('id', registrationId);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of registrations', error);
 
     if (existing) {
       const row = existing as {
@@ -552,7 +553,7 @@ export class RegistrationsService {
       .eq('id', dto.personId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     if (!person) throw new NotFoundException(`Person ${dto.personId} not found`);
 
     const p = person as {

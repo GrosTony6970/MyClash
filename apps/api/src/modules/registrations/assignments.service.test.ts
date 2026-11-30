@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AssignmentsService, BLOCKING_MATCH_STATUSES } from './assignments.service';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 // A bout's name is `assignments.bout-names.test.ts`'s: here no name comes back, so each
 // bout keeps the label the read gave it and these cases hold what they are about.
@@ -195,17 +197,23 @@ describe('AssignmentsService.getEventAssignments', () => {
       if (tableName === 'vw_tournament_query_matches') {
         return awaitableChain({
           data: null,
-          error: { message: 'column vw_tournament_query_matches.nope does not exist' },
+          error: {
+            code: '42703',
+            message: 'column vw_tournament_query_matches.nope does not exist',
+          },
         });
       }
       return awaitableChain({ data: [], error: null });
     });
+    quietDatabaseLog();
 
-    await expect(service.getEventAssignments('event-1', 'person-1')).rejects.toMatchObject({
-      response: expect.objectContaining({
-        message: expect.stringContaining('does not exist'),
-      }),
-    });
+    const answer = await service
+      .getEventAssignments('event-1', 'person-1')
+      .catch((e: unknown) => e);
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe(
+      'the read of vw_tournament_query_matches: undefined_column (42703)',
+    );
   });
 
   it('flags hasBlockingMatch when the person is the referee on a running match', async () => {

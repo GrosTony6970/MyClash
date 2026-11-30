@@ -13,6 +13,8 @@ import {
   type ChainResult,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { PersonsService } from './persons.service';
 
 const EVENT = 'event-1';
@@ -111,6 +113,7 @@ describe('a plain delete of a Person on a team', () => {
   });
 
   it('names no team when the read after the race fails, and still says person_in_team', async () => {
+    quietDatabaseLog();
     const readFailed: ChainResult = { data: null, error: { message: 'connection reset' } };
     const { service } = setup([{ data: [], error: null }, readFailed], KEY_FAILED);
 
@@ -122,7 +125,28 @@ describe('a plain delete of a Person on a team', () => {
     });
   });
 
-  it('answers a 400 with the text for any other refused delete', async () => {
+  it('answers any other refused delete as the 400 database_refused, never its text', async () => {
+    quietDatabaseLog();
+    const other: ChainResult = {
+      data: null,
+      error: {
+        code: '23503',
+        message: 'update or delete on table "persons" violates foreign key constraint "x_fkey"',
+      },
+    };
+    const { service } = setup({ rows: [] }, other);
+
+    const error = await failureOf(service.deletePerson(ANNA, EVENT));
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
+  });
+
+  it('answers a delete that failed for no reason of the request as a fault in our words', async () => {
+    quietDatabaseLog();
     const other: ChainResult = {
       data: null,
       error: { code: '42501', message: 'permission denied' },
@@ -131,17 +155,19 @@ describe('a plain delete of a Person on a team', () => {
 
     const error = await failureOf(service.deletePerson(ANNA, EVENT));
 
-    expect(error).toBeInstanceOf(BadRequestException);
-    expect((error as BadRequestException).message).toBe('permission denied');
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe('the write of persons: insufficient_privilege (42501)');
   });
 
-  it('answers a 400 when the team read fails: never a delete on a read it could not make', async () => {
+  it('answers a fault when the team read fails: never a delete on a read it could not make', async () => {
+    quietDatabaseLog();
     const readFailed: ChainResult = { data: null, error: { message: 'connection reset' } };
     const { supabase, service } = setup(readFailed);
 
     const error = await failureOf(service.deletePerson(ANNA, EVENT));
 
-    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe('the read of team_slots: no code');
     expect(supabase.writes).toEqual([]);
   });
 });

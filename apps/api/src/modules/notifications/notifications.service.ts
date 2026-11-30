@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { SubscribeDto, UpdateNotificationPreferencesDto } from './dto/notifications.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface SubscriptionResponse {
   id: string;
@@ -79,9 +80,7 @@ export class NotificationsService {
       .select('id, endpoint')
       .single();
 
-    if (error) {
-      throw new BadRequestException(error.message);
-    }
+    if (error) throw databaseFailed('the write of push_subscriptions', error);
 
     return data as SubscriptionResponse;
   }
@@ -94,9 +93,7 @@ export class NotificationsService {
       .eq('user_id', userId)
       .eq('endpoint', endpoint);
 
-    if (error) {
-      throw new BadRequestException(error.message);
-    }
+    if (error) throw databaseFailed('the write of push_subscriptions', error);
 
     return { deleted: true };
   }
@@ -128,7 +125,7 @@ export class NotificationsService {
       .eq('user_id', userId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of notification_preferences', error);
     return this.mapPreferences(data as Record<string, unknown> | null);
   }
 
@@ -168,7 +165,7 @@ export class NotificationsService {
       )
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of notification_preferences', error);
     // Double cast: a concatenated select string defeats Supabase's literal type
     // inference, which then resolves the row type to GenericStringError.
     return this.mapPreferences(data as unknown as Record<string, unknown> | null);

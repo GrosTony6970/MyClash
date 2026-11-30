@@ -1,5 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { ClubsService } from './clubs.service';
 
 const fromMock = vi.fn();
@@ -17,7 +19,11 @@ const mockSupabase = {
   },
 };
 
-type ChainResult = { data?: unknown; error?: { message: string } | null; count?: number | null };
+type ChainResult = {
+  data?: unknown;
+  error?: { code?: string; message: string } | null;
+  count?: number | null;
+};
 
 function makeChain(result: ChainResult = { data: null, error: null }) {
   const chain = {
@@ -157,6 +163,37 @@ describe('ClubsService', () => {
     expect(cleanupPersons.update).toHaveBeenCalledWith({ club_id: null });
     expect(cleanupFighterClubs.delete).toHaveBeenCalled();
     expect(deleteChain.delete).toHaveBeenCalled();
+  });
+
+  it('cleanup names the write that failed, in our words, and deletes no club', async () => {
+    quietDatabaseLog();
+    fromMock
+      .mockReturnValueOnce(makeAwaitableChain({ data: null, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ data: null, error: { message: 'reset' } }))
+      .mockReturnValueOnce(makeAwaitableChain({ data: null, error: null }));
+
+    const error = await service.deleteClub('club-1', 'cleanup').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe('the write of persons: no code');
+    expect(fromMock.mock.calls.map(([table]) => table)).toEqual([
+      'global_persons',
+      'persons',
+      'fighter_clubs',
+    ]);
+  });
+
+  it('a safe delete names the count that failed, in our words', async () => {
+    quietDatabaseLog();
+    fromMock
+      .mockReturnValueOnce(makeAwaitableChain({ count: 0, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ count: 0, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ count: null, error: { message: 'reset' } }));
+
+    const error = await service.deleteClub('club-1', 'safe').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe('the read of fighter_clubs: no code');
   });
 
   it('rejects unknown delete modes', async () => {
@@ -346,6 +383,43 @@ describe('ClubsService', () => {
     });
   });
 
+  it.each([
+    ['global_persons', 0],
+    ['persons', 1],
+    ['fighter_clubs', 2],
+    ['clubs', 3],
+  ])('a link whose write of %s fails names that table', async (table, failing) => {
+    quietDatabaseLog();
+    const logged = vi.mocked(Logger.prototype.error);
+    // A queue left by an earlier case would answer first: start from none.
+    fromMock
+      .mockReset()
+      .mockReturnValueOnce(
+        makeChain({
+          data: { id: 'request-1', proposed_club_id: 'club-new', status: 'pending' },
+          error: null,
+        }),
+      )
+      .mockReturnValueOnce(makeChain({ data: { id: 'club-existing' }, error: null }));
+    for (let i = 0; i < 4; i += 1) {
+      const error = i === failing ? { message: 'reset' } : null;
+      fromMock.mockReturnValueOnce(makeAwaitableChain({ data: null, error }));
+    }
+
+    const error = await service
+      .linkReviewRequest('request-1', 'club-existing')
+      .catch((e: unknown) => e);
+
+    expect((error as Error).message).toBe(`the write of ${table}: no code`);
+    expect(logged).toHaveBeenCalledWith(`the write of ${table} failed: no code`);
+    expect(fromMock.mock.calls.slice(2).map(([name]) => name)).toEqual([
+      'global_persons',
+      'persons',
+      'fighter_clubs',
+      'clubs',
+    ]);
+  });
+
   // ── Bulk verify / unverify / archive / safe-delete ──────────────────────
 
   it('bulk-verifies a batch of clubs and writes a single batch audit row', async () => {
@@ -448,6 +522,33 @@ describe('ClubsService', () => {
     expect(updateChain.update).toHaveBeenCalledTimes(2);
   });
 
+  it("bulk-update says our refusal sentence or one fixed sentence per failed row, never the database's text", async () => {
+    // club-1 is refused (a value too long: our refusal sentence), club-2 fails (no code: the one
+    // fixed sentence; the fault is in the log), club-3 is written; then the batch's audit row.
+    quietDatabaseLog();
+    const tooLong = 'value too long for type character varying(2): "FRANCE"';
+    fromMock
+      .mockReturnValueOnce(makeAwaitableChain({ error: { code: '22001', message: tooLong } }))
+      .mockReturnValueOnce(makeAwaitableChain({ error: { message: 'fetch failed: FRANCE' } }))
+      .mockReturnValueOnce(makeAwaitableChain({ error: null }))
+      .mockReturnValue(makeAwaitableChain({ error: null }));
+
+    const result = await service.bulkUpdate(
+      ['club-1', 'club-2', 'club-3'],
+      { ids: ['club-1', 'club-2', 'club-3'], countryCode: 'FRANCE' },
+      'actor',
+    );
+
+    expect(result).toEqual({
+      succeeded: 1,
+      failed: 2,
+      errors: [
+        { id: 'club-1', message: 'The database refused this request.' },
+        { id: 'club-2', message: 'This club could not be changed.' },
+      ],
+    });
+  });
+
   it('bulk safe-delete surfaces still-referenced rows as per-row errors and keeps the batch alive', async () => {
     // Sequence per id:
     //   - safe path → 3 countReferences chains (global_persons, persons, fighter_clubs)
@@ -474,7 +575,26 @@ describe('ClubsService', () => {
 
     expect(result.succeeded).toBe(1);
     expect(result.failed).toBe(1);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]?.id).toBe('club-2');
+    expect(result.errors).toEqual([
+      { id: 'club-2', message: 'Club is still referenced and cannot be safely deleted' },
+    ]);
+  });
+
+  it('bulk archive says one fixed sentence for a row that failed, not the fault in our words', async () => {
+    quietDatabaseLog();
+    // A queue left by an earlier case would answer first: start from none.
+    fromMock
+      .mockReset()
+      .mockReturnValue(makeAwaitableChain({ data: null, error: null }))
+      .mockReturnValueOnce(makeChain({ data: null, error: { message: 'reset' } }))
+      .mockReturnValueOnce(makeChain({ data: { id: 'club-2' }, error: null }));
+
+    const result = await service.bulkArchive(['club-1', 'club-2'], 'actor');
+
+    expect(result).toEqual({
+      succeeded: 1,
+      failed: 1,
+      errors: [{ id: 'club-1', message: 'This club could not be changed.' }],
+    });
   });
 });
