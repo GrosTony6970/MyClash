@@ -90,12 +90,16 @@ export const budgets = [
   // Raised on 2026-11-28 (operator, ruling 1122, 2026-11-27: "web-admin has 651 B left; 1c-2a adds
   // ~20 EN/FR sentences; raise to 475 KiB in the task that goes over; no behaviour trimmed"): the
   // Teams dialog's member words measured 481,478 against 470 KiB (481,280).
+  // Raised on 2026-11-30 (operator, ruling 1130, 2026-11-28: 500 KiB, in its own commit naming 1130
+  // when a gate goes red): the AI spending-limit refusal words (rulings 1172-1173, EN+FR) measured
+  // 486,590 against 475 KiB (486,400), 190 bytes over. 500 KiB (512,000) keeps the guard against a
+  // library on every page.
   {
     name: 'web-admin every page load',
     type: 'page-load',
     root: join('apps', 'web-admin'),
     app: 'web-admin',
-    budgetBytes: 475 * 1024,
+    budgetBytes: 500 * 1024,
   },
 ];
 
