@@ -35,7 +35,6 @@ import { startCopyOf } from './start-copy';
 import { takeLevelStep, type LateLevelPress } from './level-step';
 import { endRefusal } from './level-at-time-refusal';
 import { isOver } from '../../common/live-status';
-import { unreadable } from '../../common/log-reason';
 import { databaseFailed } from '../../common/database-failed';
 import { eventResultsFrozen } from './event-results-frozen';
 import {
@@ -66,16 +65,17 @@ import { CLOCK_ACTIONS_FROM, foldClock } from '@myclash/rules';
 /**
  * Asked by an End once every refusal of its door has passed: what did the sheet do to the bout
  * (`ScoringService.sheetEnds`)? `ended`: the sheet's score ended it, and the End writes nothing.
- * `rescored`: the sheet's score was saved over a stale row, and the End reads the row again before
- * it judges. `unchanged`: the row holds the sheet's score. Given by the clock's HTTP doors only;
- * the server's own Ends (a cap, a forfeit) decide on their own. Asked HERE and not before the
- * door: a queued End made before a Reopen, on an Event that is over, or on a locked bout must meet
- * its refusal first. It throws before the door writes anything.
+ * `{ rescored }`: the sheet's score was saved over a stale row; it is the score saved, which the
+ * End lays over the row its door read (`judgedBout`). `unchanged`: the row holds the sheet's
+ * score. Given by the clock's HTTP doors only; the server's own Ends (a cap, a forfeit) decide on
+ * their own. Asked HERE and not before the door: a queued End made before a Reopen, on an Event
+ * that is over, or on a locked bout must meet its refusal first. It throws before the door writes
+ * anything.
  */
 export type SheetEnds = (
   matchId: string,
   at?: string,
-) => Promise<'ended' | 'rescored' | 'unchanged'>;
+) => Promise<'ended' | 'unchanged' | { rescored: { red_score: number; blue_score: number } }>;
 
 export type ClockAction =
   | 'start'
@@ -254,16 +254,9 @@ export class ClockService {
     causedAt?: string,
     sheetEnds?: SheetEnds,
   ): Promise<ClockState> {
-    // Verify match exists
-    const { data: match } = await this.supabase.service
-      .from('matches')
-      .select(BOUT_COLUMNS)
-      .eq('id', matchId)
-      .maybeSingle();
-
-    if (!match) throw new NotFoundException(`Match ${matchId} not found`);
-    // The bout's row as the rules below read it: one cast, here.
-    const row = match as unknown as Record<string, unknown>;
+    // The bout's row as the rules below read it.
+    const row = await this.boutRow(matchId);
+    const match = row;
     // Before every other rule: the caller learns the bout was won, never a transition error.
     const completed = (match as { status?: string }).status === 'completed';
     if (completed && action !== 'end' && actor?.keepsCompleted) throw boutCompleted();
@@ -304,7 +297,7 @@ export class ClockService {
     // Every refusal of this door has passed: an End asks the sheet first (`SheetEnds`).
     const sheet = action === 'end' && sheetEnds ? await sheetEnds(matchId) : 'unchanged';
     if (sheet === 'ended') return this.getClockState(matchId);
-    const judged = await this.judgedBout(matchId, row, sheet);
+    const judged = judgedBout(row, sheet);
 
     // What ending the clock would do — resolved BEFORE the event row is
     // written, because it can refuse and a refusal must leave the timeline as
@@ -395,9 +388,7 @@ export class ClockService {
       return this.finishSavedPress(matchId, action, press);
     // Before the reads that judge the press (S11): a row written meanwhile collides with it.
     const sequence = await nextSequence(db, matchId);
-    const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
-    const match = data as unknown as Record<string, unknown>;
+    const match = await this.boutRow(matchId);
     if (isOver(eventStatusOf(match))) throw eventResultsFrozen();
 
     const current = await this.getClockState(matchId);
@@ -414,7 +405,7 @@ export class ClockService {
     // Every refusal of a late press has passed (`placeLatePress`): an End asks the sheet first.
     const sheet = action === 'end' && sheetEnds ? await sheetEnds(matchId, at) : 'unchanged';
     if (sheet === 'ended') return this.getClockState(matchId);
-    const judged = await this.judgedBout(matchId, match, sheet);
+    const judged = judgedBout(match, sheet);
     const ending =
       action === 'end'
         ? timeLimitResult(judged, current.levelResolutionSteps, elapsedAt(current, at))
@@ -435,23 +426,16 @@ export class ClockService {
   }
 
   /**
-   * The row an End judges: the one its door read, or, when the sheet's score was just saved over
-   * it (`rescored`), the row as it reads now (ruling 1156). Only the result is judged from it: the
-   * End's write still asks for the status and the mark its door read (`completeOnEnd`). A failed
-   * read is a fault, before any clock row: the pad sends the End again.
+   * The bout's row as a clock door reads it first (`BOUT_COLUMNS`). A blip is a fault (a 500 the
+   * pad sends again), never "no such bout"; a bout that is not there is a 404.
    */
-  private async judgedBout(
-    matchId: string,
-    read: Record<string, unknown>,
-    sheet: Awaited<ReturnType<SheetEnds>>,
-  ): Promise<Record<string, unknown>> {
-    if (sheet !== 'rescored') return read;
+  private async boutRow(matchId: string): Promise<Record<string, unknown>> {
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(BOUT_COLUMNS)
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw unreadable('the read of matches', error);
+    if (error) throw databaseFailed('the read of matches', error);
     if (!data) throw new NotFoundException(`Match ${matchId} not found`);
     return data as unknown as Record<string, unknown>;
   }
@@ -479,7 +463,13 @@ export class ClockService {
     const current = await this.getClockState(matchId);
     const last = await lastTimelineRow(db, matchId);
     if (!last || last.client_uuid !== press.clientUuid) return current;
-    const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
+    const { data, error } = await db
+      .from('matches')
+      .select(BOUT_COLUMNS)
+      .eq('id', matchId)
+      .maybeSingle();
+    // A blip is a fault, never "nothing to finish": the resend would be answered "saved".
+    if (error) throw databaseFailed('the read of matches', error);
     const match = data as unknown as Record<string, unknown> | null;
     if (!match || !savedPressSpeaksForBout(match, last.occurred_at)) return current;
     const at = last.occurred_at;
@@ -778,11 +768,12 @@ export class ClockService {
     reason?: string,
     actor?: { userId?: string; staffAccountId?: string; canOverrideLocked?: boolean },
   ): Promise<ClockState> {
-    const { data: match } = await this.supabase.service
+    const { data: match, error } = await this.supabase.service
       .from('matches')
       .select('id, locked_at')
       .eq('id', matchId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of matches', error);
     if (!match) throw new NotFoundException(`Match ${matchId} not found`);
     if ((match as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
       throw matchLocked();
@@ -892,6 +883,22 @@ function clockTimeline(rawEvents: readonly TimelineRow[]) {
     clockRows.push(e);
   }
   return { clockRows, roundZeros, levelResolutionSteps };
+}
+
+/**
+ * The row an End judges: the one its door read, with the score the sheet's save just wrote laid
+ * over it (`rescored`, ruling 1156). One snapshot, never a read again: the save changed only the
+ * two scores (a bout it ended answers `ended`). Only the result is judged from it; the End's write
+ * still asks for the status and the mark its door read (`completeOnEnd`). The race, named: a
+ * desk's Reset that lands after the save meets that write, and the End is refused for what it is,
+ * a press before the Reset (`scored_before_reset`). A read again took the reset row as the one to
+ * judge, and could refuse for another reason (T14 review, Minor 1).
+ */
+function judgedBout(
+  read: Record<string, unknown>,
+  sheet: 'unchanged' | { rescored: { red_score: number; blue_score: number } },
+): Record<string, unknown> {
+  return sheet === 'unchanged' ? read : { ...read, ...sheet.rescored };
 }
 
 /**

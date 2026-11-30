@@ -1554,8 +1554,9 @@ export class ScoringService {
    * When the row's score is not the sheet's (a score write that failed after a hit, a forfeit's
    * void, the score of an override put back by a Reopen, ruling 332), the sheet's score is saved
    * first. A save that ends the bout answers `ended`: the End adds nothing. One that does not
-   * answers `rescored`, and the door reads the row again before it judges. A failed read or save
-   * throws, before the door writes any clock row: a 500, and the pad sends the End again.
+   * answers the score it saved (`rescored`), which the door lays over the row it read: no read
+   * again. A failed read or save throws, before the door writes any clock row: a 500, and the pad
+   * sends the End again.
    *
    * A row that holds the sheet's score is the End's to decide, as before, but for one board: a
    * bout that counts down and ended with both out of points keeps a board of 0 - 0, which names
@@ -1578,7 +1579,8 @@ export class ScoringService {
       score.redScore !== bout.stored.redScore || score.blueScore !== bout.stored.blueScore;
     if (!stale && !(decision.isOver && isLevelBout(m))) return 'unchanged';
     await this.recomputeSingleFight(matchId, m, bout, causedAt, 'throw');
-    return decision.isOver ? 'ended' : 'rescored';
+    if (decision.isOver) return 'ended';
+    return { rescored: { red_score: score.redScore, blue_score: score.blueScore } };
   };
 
   private startCount(): StartCountDeps {

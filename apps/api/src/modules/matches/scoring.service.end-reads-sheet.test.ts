@@ -143,10 +143,10 @@ describe('ScoringService — what an End asks the sheet', () => {
   });
 
   // Ruling 1156: a row that is not its sheet's (a score write failed) is never judged.
-  it("saves the sheet's score over a row that is not its own, and the door reads it again", async () => {
+  it("saves the sheet's score over a row that is not its own, and answers the score saved", async () => {
     const { sheetEnds, written } = await sheetEndsOf(reopened('pool'), LEVEL);
 
-    await expect(sheetEnds(BOUT)).resolves.toBe('rescored');
+    await expect(sheetEnds(BOUT)).resolves.toEqual({ rescored: { red_score: 1, blue_score: 1 } });
     expect(written()?.row).toMatchObject({ red_score: 1, blue_score: 1 });
     expect(written()?.row).not.toHaveProperty('status');
   });

@@ -163,7 +163,7 @@ describe('the End judges the sheet, at both doors (rulings 1156, 1157)', () => {
   });
 
   it.each(DOORS)(
-    '%s: the save lands below the cap, the door reads the row again: Red wins on time',
+    '%s: the save lands below the cap, the door lays it over its read: Red wins on time',
     async (door) => {
       const t = endOn(rules(7));
 
@@ -176,12 +176,8 @@ describe('the End judges the sheet, at both doors (rulings 1156, 1157)', () => {
         winner_registration_id: 'red',
         end_reason: 'time_limit',
       });
-      expect(selectsFor(t.db.from, 'matches')).toEqual([
-        BOUT_COLUMNS,
-        MATCH_ROW_SELECT,
-        BOUT_COLUMNS,
-        'id',
-      ]);
+      // No read again: one snapshot, the door's read and the score the save wrote.
+      expect(selectsFor(t.db.from, 'matches')).toEqual([BOUT_COLUMNS, MATCH_ROW_SELECT, 'id']);
       expect(t.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
     },
   );
@@ -198,18 +194,38 @@ describe('the End judges the sheet, at both doors (rulings 1156, 1157)', () => {
     expect(writesTo(t.db, 'matches')).toEqual([]);
   });
 
-  it.each(DOORS)('%s: the read again after the save that fails is a 500', async (door) => {
-    const t = endOn(rules(7));
-    t.failRead(BOUT_COLUMNS, 2, FETCH_FAILED);
+  // T14 review, Minor 1: a desk's Reset lands between the save and the End's write. The End
+  // judges the row its door read with the saved score, and its write meets the Reset: refused for
+  // what it is. A read again judged the reset row (0 - 0, not started) and refused for another.
+  it.each(DOORS)(
+    '%s: a Reset after the save refuses the End as a press before it',
+    async (door) => {
+      // A bracket bout: level at time, it may not end (a draw is no result there).
+      const bracket = {
+        phases: { type: 'single_elim', tournaments: { events: { status: 'running' } } },
+      };
+      const t = endOn({ ...rules(7), ...bracket });
+      const scorer = t.db.service.from;
+      t.db.service.from = vi.fn((table: string) => {
+        const chain = scorer(table);
+        if (table !== 'matches') return chain;
+        const { update } = chain;
+        chain.update = vi.fn((columns: Record<string, unknown>) => {
+          const written = update(columns);
+          if ('red_score' in columns) {
+            t.bouts[0] = { ...t.bouts[0], status: 'scheduled', red_score: 0, blue_score: 0 };
+          }
+          return written;
+        }) as never;
+        return chain;
+      }) as never;
 
-    const error = await thrown(t.doors[door]());
+      const error = await thrown(t.doors[door]());
 
-    expect(error).toBeInstanceOf(OwnWordsError);
-    expect((error as Error).message).toBe('the read of matches: no code');
-    // The sheet's score is saved; no clock row, and the bout is not completed.
-    expect(writesTo(t.db, 'matches').map((w) => w.row)).toEqual([
-      { red_score: 5, blue_score: 4, updated_at: NOW },
-    ]);
-    expect(writesTo(t.db, 'match_events')).toEqual([]);
-  });
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getResponse()).toMatchObject({ code: 'scored_before_reset' });
+      // The End's row is taken back: the reset bout keeps a clean timeline.
+      expect(writesTo(t.db, 'match_events').map((w) => w.op)).toEqual(['insert', 'delete']);
+    },
+  );
 });

@@ -6,6 +6,7 @@ import {
   timeIsFinished,
   type LevelStep,
 } from '@myclash/rulesets';
+import { databaseFailed } from '../../common/database-failed';
 import { isOver } from '../../common/live-status';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { ClockService, ClockState } from './clock.service';
@@ -137,7 +138,13 @@ export function lateLevelPressOf(body: {
 }
 
 async function readBout(db: Database, matchId: string): Promise<Record<string, unknown>> {
-  const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
+  const { data, error } = await db
+    .from('matches')
+    .select(BOUT_COLUMNS)
+    .eq('id', matchId)
+    .maybeSingle();
+  // A blip is a fault (the pad sends the step again), never "no such bout".
+  if (error) throw databaseFailed('the read of matches', error);
   if (!data) throw new NotFoundException(`Match ${matchId} not found`);
   return data as unknown as Record<string, unknown>;
 }
