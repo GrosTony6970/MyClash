@@ -8,6 +8,8 @@ import {
   writesTo,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { MatchesService } from './matches.service';
 import { rulesOf, withStampedRules } from '../phases/match-rules.fixtures';
 
@@ -465,6 +467,28 @@ describe('MatchesService', () => {
       // writes rather than by which chain variable happened to receive it.
       expect(writesTo(supabase, 'exchanges')[1]?.row).toMatchObject({ sequence: 13 });
       expect(mockScoring.recomputeMatchScore).toHaveBeenCalledWith('m1', undefined);
+    });
+
+    // Ruling 1153: a read of the next sequence that fails is a fault (a 500 the pad sends again),
+    // never sequence 1, which collided again and filed the hit in Review.
+    it('a failed read of the next sequence is a fault, and nothing more is written', async () => {
+      quietDatabaseLog();
+      const { service: exchangeService, supabase } = makeService({
+        exchanges: [
+          NEW_EXCHANGE,
+          { data: null, error: { code: '23505', message: 'duplicate key value' } },
+          NEW_EXCHANGE,
+          { data: null, error: { code: '', message: 'TypeError: fetch failed' } },
+        ],
+        ...scorableMatch(),
+      });
+
+      await expect(exchangeService.createExchange('m1', HIT_AGAIN)).rejects.toEqual(
+        new OwnWordsError('the read of exchanges: no code'),
+      );
+      expect(selectsFor(supabase.from, 'exchanges')).toEqual(['*', '*', '*', 'sequence']);
+      expect(writesTo(supabase, 'exchanges')).toHaveLength(1);
+      expect(mockScoring.recomputeMatchScore).not.toHaveBeenCalled();
     });
 
     it('rejects new exchange creation when event results are frozen', async () => {

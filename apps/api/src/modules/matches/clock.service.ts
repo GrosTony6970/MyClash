@@ -35,6 +35,7 @@ import { startCopyOf } from './start-copy';
 import { takeLevelStep, type LateLevelPress } from './level-step';
 import { endRefusal } from './level-at-time-refusal';
 import { isOver } from '../../common/live-status';
+import { unreadable } from '../../common/log-reason';
 import { eventResultsFrozen } from './event-results-frozen';
 import {
   againOnCollision,
@@ -62,13 +63,18 @@ import type { LevelStep } from '@myclash/rulesets';
 import { CLOCK_ACTIONS_FROM, foldClock } from '@myclash/rules';
 
 /**
- * Asked by an End once every refusal of its door has passed: did the sheet end the bout? True
- * when it did, and the End then writes nothing (`ScoringService.sheetEndedLevelBout`). Given by
- * the clock's HTTP doors only; the server's own Ends (a cap, a forfeit) decide on their own.
- * Asked HERE and not before the door: a queued End made before a Reopen, on an Event that is
- * over, or on a locked bout must meet its refusal first.
+ * Asked by an End once every refusal of its door has passed: what did the sheet do to the bout
+ * (`ScoringService.sheetEnds`)? `ended`: the sheet's score ended it, and the End writes nothing.
+ * `rescored`: the sheet's score was saved over a stale row, and the End reads the row again before
+ * it judges. `unchanged`: the row holds the sheet's score. Given by the clock's HTTP doors only;
+ * the server's own Ends (a cap, a forfeit) decide on their own. Asked HERE and not before the
+ * door: a queued End made before a Reopen, on an Event that is over, or on a locked bout must meet
+ * its refusal first. It throws before the door writes anything.
  */
-export type SheetEnds = (matchId: string, at?: string) => Promise<boolean>;
+export type SheetEnds = (
+  matchId: string,
+  at?: string,
+) => Promise<'ended' | 'rescored' | 'unchanged'>;
 
 export type ClockAction =
   | 'start'
@@ -294,10 +300,10 @@ export class ClockService {
     if (action === 'reset_clock' && current.levelResolutionSteps > 0) {
       throw resetAfterLevelStep();
     }
-    // Every refusal of this door has passed: an End may ask the sheet first (`SheetEnds`).
-    if (action === 'end' && sheetEnds && (await sheetEnds(matchId))) {
-      return this.getClockState(matchId);
-    }
+    // Every refusal of this door has passed: an End asks the sheet first (`SheetEnds`).
+    const sheet = action === 'end' && sheetEnds ? await sheetEnds(matchId) : 'unchanged';
+    if (sheet === 'ended') return this.getClockState(matchId);
+    const judged = await this.judgedBout(matchId, row, sheet);
 
     // What ending the clock would do — resolved BEFORE the event row is
     // written, because it can refuse and a refusal must leave the timeline as
@@ -306,7 +312,7 @@ export class ClockService {
     // looking at. See `endRefusal` for what a refusal says.
     const ending =
       action === 'end'
-        ? timeLimitResult(row, current.levelResolutionSteps, current.totalActiveMs)
+        ? timeLimitResult(judged, current.levelResolutionSteps, current.totalActiveMs)
         : null;
     if (ending && 'refuse' in ending) throw endRefusal(ending.refuse);
 
@@ -404,13 +410,13 @@ export class ClockService {
       fits: (VALID_TRANSITIONS[current.status] ?? []).includes(action),
       clockStatus: current.status,
     });
-    // Every refusal of a late press has passed (`placeLatePress`): an End may ask the sheet first.
-    if (action === 'end' && sheetEnds && (await sheetEnds(matchId, at))) {
-      return this.getClockState(matchId);
-    }
+    // Every refusal of a late press has passed (`placeLatePress`): an End asks the sheet first.
+    const sheet = action === 'end' && sheetEnds ? await sheetEnds(matchId, at) : 'unchanged';
+    if (sheet === 'ended') return this.getClockState(matchId);
+    const judged = await this.judgedBout(matchId, match, sheet);
     const ending =
       action === 'end'
-        ? timeLimitResult(match, current.levelResolutionSteps, elapsedAt(current, at))
+        ? timeLimitResult(judged, current.levelResolutionSteps, elapsedAt(current, at))
         : null;
     if (ending && 'refuse' in ending) throw endRefusal(ending.refuse);
     const copy = action === 'start' ? startCopyOf(match, press, this.logger) : null;
@@ -425,6 +431,28 @@ export class ClockService {
       at,
       sequence,
     });
+  }
+
+  /**
+   * The row an End judges: the one its door read, or, when the sheet's score was just saved over
+   * it (`rescored`), the row as it reads now (ruling 1156). Only the result is judged from it: the
+   * End's write still asks for the status and the mark its door read (`completeOnEnd`). A failed
+   * read is a fault, before any clock row: the pad sends the End again.
+   */
+  private async judgedBout(
+    matchId: string,
+    read: Record<string, unknown>,
+    sheet: Awaited<ReturnType<SheetEnds>>,
+  ): Promise<Record<string, unknown>> {
+    if (sheet !== 'rescored') return read;
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .select(BOUT_COLUMNS)
+      .eq('id', matchId)
+      .maybeSingle();
+    if (error) throw unreadable('the read of matches', error);
+    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    return data as unknown as Record<string, unknown>;
   }
 
   /**

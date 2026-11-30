@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { writesTo } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import type { SheetEnds } from './clock.service';
 import {
   BOUT as PRESSED_BOUT,
@@ -19,7 +21,9 @@ import {
 } from './scoring.service.corrections.fixtures';
 
 /**
- * An End on a bout whose board reads level asks the sheet first.
+ * An End asks the sheet first: a row that is not its sheet's takes the sheet's score (ruling
+ * 1156, `scoring.service.end-saves-sheet.test.ts` through the real clock), and a level board the
+ * sheet ended takes the sheet's end.
  *
  * A bout counts down from 5. Red strikes for 3 and blue answers with an afterblow of 3: both
  * are out of points, blue less far below zero, and blue wins with the board at 0 - 0 (operator,
@@ -73,8 +77,12 @@ const reopened = (type: 'pool' | 'single_elim', board: Record<string, unknown> =
   });
 
 /** The `SheetEnds` the scoring door hands the clock, as the clock would ask it. */
-async function sheetEndsOf(bout: Record<string, unknown>, sheet: Array<Record<string, unknown>>) {
-  const t = setup(bout, sheet, RUNNING_EVENT);
+async function sheetEndsOf(
+  bout: Record<string, unknown>,
+  sheet: Array<Record<string, unknown>>,
+  records: Array<Record<string, unknown>> = [],
+) {
+  const t = setup(bout, sheet, RUNNING_EVENT, [], records);
   const clock = t.clock as typeof t.clock & { clockAction: ReturnType<typeof vi.fn> };
   clock.clockAction = vi.fn().mockResolvedValue({ status: 'ended' });
   await t.service.clockAction(BOUT, 'end');
@@ -82,13 +90,13 @@ async function sheetEndsOf(bout: Record<string, unknown>, sheet: Array<Record<st
   return { ...t, sheetEnds };
 }
 
-describe('ScoringService — what an End on a level board asks the sheet', () => {
+describe('ScoringService — what an End asks the sheet', () => {
   it.each(['pool', 'single_elim'] as const)(
     'a reopened %s bout the sheet ends goes to the fighter less far below zero',
     async (type) => {
       const { sheetEnds, written, matchCompletion } = await sheetEndsOf(reopened(type), BOTH_OUT);
 
-      await expect(sheetEnds(BOUT)).resolves.toBe(true);
+      await expect(sheetEnds(BOUT)).resolves.toBe('ended');
 
       expect(written()?.row).toMatchObject({ status: 'completed', winner_registration_id: 'blue' });
       expect(matchCompletion.onMatchCompleted).toHaveBeenCalledWith(BOUT);
@@ -112,20 +120,69 @@ describe('ScoringService — what an End on a level board asks the sheet', () =>
   });
 
   it('leaves a bout level at time to the End', async () => {
-    const { sheetEnds, written } = await sheetEndsOf(reopened('pool'), LEVEL);
+    // The sheet reads 1 - 1, as the row does.
+    const { sheetEnds, written } = await sheetEndsOf(
+      reopened('pool', { red_score: 1, blue_score: 1 }),
+      LEVEL,
+    );
 
-    await expect(sheetEnds(BOUT)).resolves.toBe(false);
+    await expect(sheetEnds(BOUT)).resolves.toBe('unchanged');
     expect(written()).toBeUndefined();
   });
 
-  it('leaves a board with a leader to the End', async () => {
+  it('leaves a board with a leader that its sheet holds to the End, and writes nothing', async () => {
+    // First to 7: Red struck once for 3, and the row reads Red 3 - Blue 0 as its sheet does.
+    const running = { status: 'running', winner_registration_id: null, end_reason: null };
     const { sheetEnds, written } = await sheetEndsOf(
+      storedBout({ ...running, red_score: 3, blue_score: 0 }),
+      [hit(1, 'red', 3)],
+    );
+
+    await expect(sheetEnds(BOUT)).resolves.toBe('unchanged');
+    expect(written()).toBeUndefined();
+  });
+
+  // Ruling 1156: a row that is not its sheet's (a score write failed) is never judged.
+  it("saves the sheet's score over a row that is not its own, and the door reads it again", async () => {
+    const { sheetEnds, written } = await sheetEndsOf(reopened('pool'), LEVEL);
+
+    await expect(sheetEnds(BOUT)).resolves.toBe('rescored');
+    expect(written()?.row).toMatchObject({ red_score: 1, blue_score: 1 });
+    expect(written()?.row).not.toHaveProperty('status');
+  });
+
+  it("gives a board with a leader that is not its sheet's the sheet's end", async () => {
+    const { sheetEnds, written, matchCompletion } = await sheetEndsOf(
       reopened('pool', { red_score: 1, blue_score: 0 }),
       BOTH_OUT,
     );
 
-    await expect(sheetEnds(BOUT)).resolves.toBe(false);
-    expect(written()).toBeUndefined();
+    await expect(sheetEnds(BOUT)).resolves.toBe('ended');
+    expect(written()?.row).toMatchObject({ status: 'completed', winner_registration_id: 'blue' });
+    expect(matchCompletion.onMatchCompleted).toHaveBeenCalledWith(BOUT);
+  });
+
+  // Ruling 1157: an override's score on a completed bout is the record's, and the End is not asked.
+  it('writes no score on a completed bout a record holds', async () => {
+    const held = storedBout({ end_reason: 'override', red_score: 6, blue_score: 0 });
+    const { sheetEnds, db } = await sheetEndsOf(held, LEVEL, [
+      { id: 'f1', match_id: BOUT, voided_at: null },
+    ]);
+
+    await expect(sheetEnds(BOUT)).resolves.toBe('unchanged');
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a row read that fails is a fault, never "no bout"', async () => {
+    quietDatabaseLog();
+    const { sheetEnds, db } = await sheetEndsOf(reopened('pool'), LEVEL);
+    db.service.from = vi.fn(() =>
+      supabaseChain({ data: null, error: { code: '', message: 'fetch failed' } }),
+    ) as never;
+
+    await expect(sheetEnds(BOUT)).rejects.toEqual(
+      new OwnWordsError('the read of matches: no code'),
+    );
   });
 });
 
@@ -141,7 +198,7 @@ describe('ClockService — a late End asks the sheet only after its refusals', (
 
   it('writes nothing when the sheet ended the bout', async () => {
     const { db, clock } = clockSetup(RUNNING);
-    const sheetEnds = vi.fn().mockResolvedValue(true);
+    const sheetEnds = vi.fn().mockResolvedValue('ended');
 
     await clock.latePress(PRESSED_BOUT, 'end', press('10:30:00'), undefined, sheetEnds);
 
@@ -151,7 +208,7 @@ describe('ClockService — a late End asks the sheet only after its refusals', (
 
   it('refuses an End pressed before the bout was put back in play, and asks nothing', async () => {
     const { clock } = clockSetup(RUNNING, { back_in_play_at: at('10:40:00') });
-    const sheetEnds = vi.fn().mockResolvedValue(true);
+    const sheetEnds = vi.fn().mockResolvedValue('ended');
 
     const refusal = await refusalOf(
       clock.latePress(PRESSED_BOUT, 'end', press('10:30:00'), undefined, sheetEnds),
@@ -163,7 +220,7 @@ describe('ClockService — a late End asks the sheet only after its refusals', (
 
   it('refuses an End on an Event that is over, and asks nothing', async () => {
     const { clock } = clockSetup(RUNNING, {}, 'completed');
-    const sheetEnds = vi.fn().mockResolvedValue(true);
+    const sheetEnds = vi.fn().mockResolvedValue('ended');
 
     const refusal = await refusalOf(
       clock.latePress(PRESSED_BOUT, 'end', press('10:30:00'), undefined, sheetEnds),
@@ -175,7 +232,7 @@ describe('ClockService — a late End asks the sheet only after its refusals', (
 
   it('refuses the desk End on a locked bout, and asks nothing', async () => {
     const { clock } = clockSetup(RUNNING, { locked_at: at('10:20:00') });
-    const sheetEnds = vi.fn().mockResolvedValue(true);
+    const sheetEnds = vi.fn().mockResolvedValue('ended');
 
     const refusal = await refusalOf(
       clock.clockAction(PRESSED_BOUT, 'end', undefined, undefined, false, undefined, sheetEnds),

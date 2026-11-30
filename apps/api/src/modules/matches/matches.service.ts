@@ -13,6 +13,7 @@ import { DEFAULT_EVENT_TIMEZONE, dayStartUtcIso } from '@myclash/time';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { matchSummaries } from './match-summaries';
 import { ScoringService } from './scoring.service';
 import { FrozenResultsGuard } from './frozen-results.guard';
@@ -965,21 +966,41 @@ export class MatchesService {
       addExchanges: [replacement],
     });
 
-    await this.supabase.service
+    // Checked BEFORE the insert (ruling 1153): nothing is saved yet, so a failed void stops here.
+    const voided = await this.supabase.service
       .from('exchanges')
       .update({ voided: true, voided_reason: dto.reason ?? 'edited' })
       .eq('id', exchangeId);
+    if (voided.error) throw databaseFailed('the write of exchanges', voided.error);
 
     const { data, error } = await this.supabase.service
       .from('exchanges')
       .insert(replacement)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) {
+      await this.putVoidBack(matchId, exchangeId);
+      throw new BadRequestException(error.message);
+    }
     await this.scoring.recomputeMatchScore(matchId);
     // The hit a waiting request asked to void is gone, and another counts (ruling 254).
     await this.frozenResults?.closeAnswered(exchangeId, 'edit', context);
     return data;
+  }
+
+  /**
+   * An edit whose replacement was not saved: its void is taken back, so the old hit counts again
+   * and no hit is lost (two writes, no transaction). Then the bout is scored from its sheet: a
+   * pad's hit may have scored it while the old hit was void. A failed put-back is logged and
+   * reported, and the old hit stays void (named under the plan's races).
+   */
+  private async putVoidBack(matchId: string, exchangeId: string): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('exchanges')
+      .update({ voided: false, voided_reason: null })
+      .eq('id', exchangeId);
+    if (error) reportDatabaseFault('the write of exchanges', error, 'matches/exchange-edit');
+    await this.scoring.recomputeMatchScore(matchId);
   }
 
   async swapFighterColor(matchId: string, context?: MatchActor) {
@@ -1317,14 +1338,16 @@ export class MatchesService {
     return data as Record<string, unknown>;
   }
 
+  /** The bout's next free sequence. A failed read is a fault, never 1 (ruling 1153). */
   private async nextExchangeSequence(matchId: string): Promise<number> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('exchanges')
       .select('sequence')
       .eq('match_id', matchId)
       .order('sequence', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of exchanges', error);
     return ((data as { sequence?: number } | null)?.sequence ?? 0) + 1;
   }
 
