@@ -21,6 +21,7 @@ import {
 import { resolveModel } from './model-registry';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 const ORG_SCOPE: AiKeyScopeConfig = {
   keyTable: 'organization_ai_keys',
@@ -99,11 +100,13 @@ export class AIProvidersService implements OnModuleInit {
   // ── Organization config (budget ceiling + flags) ───────────────────────────
 
   async getProviderConfig(orgId: string): Promise<OrgAIConfig | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('organization_ai_settings')
       .select('monthly_budget_eur, ai_features_disabled, organizer_chat_disabled, updated_at')
       .eq('organization_id', orgId)
       .maybeSingle();
+    // A fault is not "no ceiling, nothing switched off": the admin would save over it.
+    if (error) throw databaseFailed('the read of organization_ai_settings', error);
     const hasKey = await this.orgKeys.hasActiveKey(orgId);
     if (!data && !hasKey) return null;
     const row = data as {
@@ -131,7 +134,7 @@ export class AIProvidersService implements OnModuleInit {
       },
       { onConflict: 'organization_id' },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw databaseFailed('the write of organization_ai_settings', error);
   }
 
   /**
@@ -154,7 +157,7 @@ export class AIProvidersService implements OnModuleInit {
     const { error } = await this.supabase.service
       .from('organization_ai_settings')
       .upsert(updates, { onConflict: 'organization_id' });
-    if (error) throw new Error(error.message);
+    if (error) throw databaseFailed('the write of organization_ai_settings', error);
   }
 
   // ── Organization generate (active key + per-key budget) ────────────────────
@@ -210,7 +213,10 @@ export class AIProvidersService implements OnModuleInit {
     if (!active) throw new NotFoundException('No AI provider configured for this fighter');
     await this.assertKeyBudget(this.fighterKeys, active, 'fighter-key');
     const result = await this.runAdapter(active, request);
-    await this.supabase.service.from('fighter_ai_usage_log').insert({
+    // The usage row is what the key's monthly budget sums (`keyMonthlySpend`, read by
+    // `assertKeyBudget` above): an unmetered call lets the next ones spend past the budget the
+    // Fighter set. So a failed write fails the call, though the text was already generated.
+    const { error: usageError } = await this.supabase.service.from('fighter_ai_usage_log').insert({
       fighter_ai_key_id: active.id,
       global_person_id: globalPersonId,
       feature,
@@ -221,6 +227,7 @@ export class AIProvidersService implements OnModuleInit {
       cost_eur: result.costEur,
       created_at: new Date().toISOString(),
     });
+    if (usageError) throw databaseFailed('the write of fighter_ai_usage_log', usageError);
     return result;
   }
 

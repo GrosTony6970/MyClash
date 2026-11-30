@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { AIProvidersService } from './ai-providers.service';
 import { encryptAiKey } from './ai-key-crypto';
 
@@ -241,5 +244,76 @@ describe('AIProvidersService', () => {
         cost_eur: 0.02,
       }),
     );
+  });
+
+  // Ruling 1161: the AI settings read dropped its error, the two writes threw the database's
+  // text, and a Fighter's usage write dropped its error.
+  describe('a failed read or write of the AI settings and usage', () => {
+    const FAULT = { data: null, error: { message: 'fetch to lea@example.com failed' } };
+    const failure = (call: Promise<unknown>) =>
+      call.then(
+        () => null,
+        (e: unknown) => e,
+      );
+    async function expectFault(call: Promise<unknown>, message: string) {
+      const fault = await failure(call);
+      expect(fault).toBeInstanceOf(OwnWordsError);
+      expect((fault as Error).message).toBe(message);
+    }
+
+    beforeEach(() => quietDatabaseLog());
+
+    it('a failed settings read is a fault, never "no ceiling, nothing switched off"', async () => {
+      fromMock.mockImplementation((table: string) =>
+        table === 'organization_ai_settings' ? chain(FAULT) : chain({ data: null, error: null }),
+      );
+      await expectFault(
+        service.getProviderConfig('org-1'),
+        'the read of organization_ai_settings: no code',
+      );
+    });
+
+    it('a failed ceiling or switch write answers in our words, a refusal the 400', async () => {
+      fromMock.mockReturnValue(chain(FAULT));
+      await expectFault(
+        service.updateBudget('org-1', 20),
+        'the write of organization_ai_settings: no code',
+      );
+      await expectFault(
+        service.updateFlags('org-1', { aiFeaturesDisabled: true }),
+        'the write of organization_ai_settings: no code',
+      );
+      fromMock.mockReturnValue(chain({ data: null, error: { message: 'x', code: '23514' } }));
+      const refused = await failure(service.updateBudget('org-1', -1));
+      expect(refused).toBeInstanceOf(BadRequestException);
+      expect((refused as BadRequestException).getResponse()).toMatchObject({
+        code: 'database_refused',
+      });
+    });
+
+    // The usage row is what the key's monthly budget sums: an unmetered call would let the next
+    // ones spend past it, so a failed write fails the call.
+    it("a failed write of a Fighter's usage fails the call, never an unmetered one", async () => {
+      fromMock.mockImplementation((table: string) => {
+        if (table === 'fighter_ai_keys')
+          return chain({ data: activeKeyRow('sk-fighter', { id: 'fk1' }), error: null });
+        if (table === 'fighter_ai_usage_log') return chain(FAULT);
+        return chain({ data: null, error: null });
+      });
+      mockGenerate.mockResolvedValue({
+        text: 'insight',
+        inputTokens: 2,
+        outputTokens: 3,
+        costEur: 1,
+      });
+      await expectFault(
+        service.generateForFighter(
+          'gp-1',
+          { system: 's', user: 'u', model: 'default', maxTokens: 10, temperature: 0 },
+          'fighter_insight',
+        ),
+        'the write of fighter_ai_usage_log: no code',
+      );
+    });
   });
 });
