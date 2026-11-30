@@ -208,11 +208,13 @@ describe('every retry of the forfeit door settles', () => {
     expect(status.calls).toEqual([]);
   });
 
-  it('a forfeit sent again on a bout back in play answers its record, and settles', async () => {
+  it('a forfeit sent again on a bout still in play completes it (ruling 1211), answers its record, and settles', async () => {
     const { db, forfeit, status } = bout(ASKS, [ownRecord]);
     await expect(forfeit('injury', false)).resolves.toMatchObject({ id: 'ff-m1' });
     expect(inserted(db)).toEqual([]);
-    expect(settles(status)).toEqual([{ fighter: 'reg-red@tournament-1', after: [] }]);
+    expect(settles(status)).toEqual([
+      { fighter: 'reg-red@tournament-1', after: ['matches:update', 'match_forfeits:update'] },
+    ]);
   });
 });
 

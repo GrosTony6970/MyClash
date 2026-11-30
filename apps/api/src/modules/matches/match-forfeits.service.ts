@@ -207,8 +207,8 @@ export class MatchForfeitsService {
     const phase = this.phase(match);
     const active = await this.existingRecord(matchId, dto);
     if (active) {
-      // A retry: its first send may have stopped after the record, before the settle.
-      await this.repairRetry(active, side, actor, phase);
+      // A retry: its first send may have stopped after the record, before the bout or the settle.
+      await this.repairRetry(active, side, actor, match);
       return active;
     }
 
@@ -421,26 +421,31 @@ export class MatchForfeitsService {
   /** What the card door's resend repairs of the live record its black card made, of either side. */
   async repairCardForfeit(record: Row, actor: Actor): Promise<void> {
     if (isTeamRecord(record)) return this.repairTeamForfeit(record);
-    return this.repairFighterForfeit(record, actor);
+    const match = await this.loadMatch(record['match_id'] as string);
+    if (match) await this.repairFighterForfeit(record, match, actor);
   }
 
   /**
-   * A Fighter's black card forfeit a send cut short (ruling 1208): its record stands and its bout
-   * was never completed. The bout is completed from the record, then what the door does after a
+   * A Fighter's forfeit a send cut short (rulings 1208, 1211): its record stands and its bout was
+   * never completed. The card door's resend and the forfeit door's retries ask it here; false when
+   * there was nothing to complete. The bout is completed from the record, then what the door does after a
    * completed bout (stamp, hand-on, settle), each reported when it fails: only a bout in play under
    * its record is asked for again. A bout already completed, or voided, is left alone, and so is a
    * bout a reserve took the Fighter's place in: it was never to be completed.
+   *
+   * THE RACE, left open: a send still running between its record and the reserve it seats. A second
+   * one then completes the bout as forfeited, and the first seats the reserve on it. The forfeit
+   * panel holds its button while a press runs.
    */
-  private async repairFighterForfeit(record: Row, actor: Actor): Promise<void> {
+  private async repairFighterForfeit(record: Row, match: Row, actor: Actor): Promise<boolean> {
     const matchId = record['match_id'] as string;
-    const match = await this.loadMatch(matchId);
-    if (!match || match['status'] === 'completed' || match['status'] === 'voided') return;
+    if (match['status'] === 'completed' || match['status'] === 'voided') return false;
     const fighterId = record['forfeiting_registration_id'] as string;
     if (!isSideOfBout(sideKindsOf(match), { kind: 'registration', id: fighterId })) {
       this.logger.log(
         `The forfeit of bout ${matchId} completes nothing: its Fighter left the bout`,
       );
-      return;
+      return false;
     }
     const phase = this.phase(match);
     await completeFromRecord(this.boutDeps, match, record);
@@ -451,13 +456,17 @@ export class MatchForfeitsService {
     await this.orReported(matchId, 'the status settle', () =>
       this.settleFighterOf(record, actor, phase),
     );
+    return true;
   }
 
   /**
    * What a retry repairs of its first send: the team repair when a live team record stands on the
-   * bout, else the settle of the Fighter whose record it is.
+   * bout. Else the repair of the Fighter's forfeit, a bout still in play completed from its record
+   * (ruling 1211); with nothing to complete, the settle of the Fighter whose record it is. The two
+   * repairs complete the bout through one owner (`completeFromRecord`); a team's also stamps and
+   * hands on a completed bout, as it has no settle to do it.
    *
-   * The team repair runs for any live team record, whichever side sent again, and before the side
+   * A repair runs for any live record, whichever side sent again, and a team's before the side
    * check of a closed bout. Safe: it writes only what that record already decided (completes a bout
    * still in play from it, stamps a missing result, hands the bout on), each step a no-op once
    * done, and the completion owner is safe twice. A resend names no new result, so the side that
@@ -467,10 +476,12 @@ export class MatchForfeitsService {
     active: Row | null,
     side: ForfeitingSide,
     actor: Actor,
-    phase: { id: string; type: string; swissRoundId: string | null },
+    match: Row,
   ): Promise<void> {
-    if (isTeamRecord(active)) await this.repairTeamForfeit(active);
-    else if (side.kind === 'registration') await this.settleIfTheirs(active, side.id, actor, phase);
+    if (isTeamRecord(active)) return this.repairTeamForfeit(active);
+    if (active && (await this.repairFighterForfeit(active, match, actor))) return;
+    if (side.kind !== 'registration') return;
+    await this.settleIfTheirs(active, side.id, actor, this.phase(match));
   }
 
   /**
@@ -878,7 +889,7 @@ export class MatchForfeitsService {
     if (match['status'] === 'voided' || (wasCompleted && !isOverrideReason(dto.reason))) {
       // A retry of a forfeit whose first send closed the bout and stopped there: a Fighter's
       // settles; a team's is repaired (its stamp, its hand-on).
-      await this.repairRetry(await this.loadActiveForfeit(matchId), side, actor, this.phase(match));
+      await this.repairRetry(await this.loadActiveForfeit(matchId), side, actor, match);
       throw new BadRequestException('Match is already closed');
     }
     // `loadMatch` selects *, so locked_at is already on the row — no extra read.
@@ -1069,8 +1080,7 @@ export class MatchForfeitsService {
     if (match['status'] !== 'scheduled' || !match['bracket_slot_id']) return null;
 
     // Read after the record is written (ruling 1162): a read that fails is reported, and the bout
-    // is forfeited with no reserve. Thrown, it left a live record over a bout never completed,
-    // which the door's retry ("already recorded") does not repair.
+    // is forfeited with no reserve. Thrown, it left a live record over a bout never completed.
     const { data: slot, error } = await this.supabase.service
       .from('bracket_slots')
       .select(
