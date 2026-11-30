@@ -11,6 +11,7 @@ import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
+import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
 
 /**
  * Ruling 1162: a bracket's build, edit, delete and read dropped the error of nine calls. A
@@ -18,8 +19,8 @@ import { withStampedRules } from './match-rules.fixtures';
  * count), and a failed write looked done. Each case fails one call as PostgREST answers it
  * (`{ data: null, error }`, resolved).
  *
- * Two reads stay best-effort, logged in our words: the fighters' names and the pistes' names
- * only paint the bracket. The bouts and the Tournament's kind are what it decides with.
+ * One read stays best-effort, logged in our words: the pistes' names only paint the bracket. The
+ * bouts, the fighters' names (the final ranking skips a nameless side) and the kind are strict.
  */
 
 const T = 'tournament-1';
@@ -187,7 +188,7 @@ describe('the bout count of a bracket delete is read before the delete', () => {
   });
 });
 
-describe('getTournamentBracket — strict for what it decides with, best-effort for names', () => {
+describe('getTournamentBracket — strict for what it decides with, best-effort for piste names', () => {
   const BOUT: SupabaseRow = {
     id: 'm-1',
     bracket_slot_id: 's-1',
@@ -272,24 +273,52 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
     );
   });
 
-  it.each([
-    {
-      read: 'registrations',
-      fields: { redFighterName: null, blueFighterName: null, liceName: 'Piste A' },
-    },
-    {
-      read: 'lices',
-      fields: { redFighterName: 'Ada Liddell', blueFighterName: 'Ben Morel', liceName: null },
-    },
-  ])('a failed read of $read shows the bracket without those names, logged', async (c) => {
+  // Not a display read: the final ranking skips a side with no name, so a nameless bracket
+  // ranks nobody (review T13e, I1).
+  it('a failed read of the fighters is a fault, not a bracket of nameless sides', async () => {
+    quietDatabaseLog();
+    const { service } = makeService(seed({ registrations: TIMEOUT }));
+
+    await expect(service.getTournamentBracket(T)).rejects.toThrow(
+      new OwnWordsError('the read of registrations: query_canceled (57014)'),
+    );
+  });
+
+  it('a failed read of the fighters is a fault for the placements, never an empty ranking', async () => {
+    quietDatabaseLog();
+    const placements = (over: Record<string, TableSeed>) => {
+      const { service, supabase } = makeService(seed(over));
+      const standings = { getPoolStandings: vi.fn(() => Promise.resolve({ rows: [] })) };
+      return new TournamentPlacementService(supabase as never, service, standings as never);
+    };
+
+    // The fixture ranks: Ada won the final.
+    await expect(placements({}).getTournamentPlacements(T)).resolves.toMatchObject({
+      decided: true,
+      ordered: [
+        { entrantId: 'reg-1', place: 1 },
+        { entrantId: 'reg-2', place: 2 },
+      ],
+    });
+    await expect(placements({ registrations: TIMEOUT }).getTournamentPlacements(T)).rejects.toThrow(
+      new OwnWordsError('the read of registrations: query_canceled (57014)'),
+    );
+  });
+
+  it('a failed read of the pistes shows the bracket without piste names, logged', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { service } = makeService(seed({ [c.read]: TIMEOUT }));
+    const { service } = makeService(seed({ lices: TIMEOUT }));
 
     const bracket = await service.getTournamentBracket(T);
 
-    expect(bracket?.slots[0]).toMatchObject({ ...c.fields, winnerRegistrationId: 'reg-1' });
+    expect(bracket?.slots[0]).toMatchObject({
+      redFighterName: 'Ada Liddell',
+      blueFighterName: 'Ben Morel',
+      liceName: null,
+      winnerRegistrationId: 'reg-1',
+    });
     expect(warn.mock.calls.map(([line]) => line)).toEqual([
-      `the read of ${c.read} failed, the bracket is shown without it: query_canceled (57014)`,
+      'the read of lices failed, the bracket is shown without piste names: query_canceled (57014)',
     ]);
   });
 });

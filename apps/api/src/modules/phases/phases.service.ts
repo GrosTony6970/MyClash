@@ -2075,14 +2075,14 @@ export class PhasesService {
     );
     const regById = new Map<string, RegistrationEmbed<Club>>();
     if (regIds.length > 0) {
-      const regRows = this.shownWithout(
-        'the read of registrations',
-        await this.supabase.service
-          .from('registrations')
-          .select('id, persons(given_name, family_name, clubs(name))')
-          .in('id', regIds),
-      );
-      for (const r of regRows as RegRow[]) {
+      const { data: regRows, error: regErr } = await this.supabase.service
+        .from('registrations')
+        .select('id, persons(given_name, family_name, clubs(name))')
+        .in('id', regIds);
+      // Strict: the final ranking skips a side with no name (`final-ranking-core.ts`), so a
+      // nameless bracket ranks nobody, and a League recompute would delete its results.
+      if (regErr) throw databaseFailed('the read of registrations', regErr);
+      for (const r of (regRows ?? []) as RegRow[]) {
         const person = Array.isArray(r.persons) ? (r.persons[0] ?? null) : r.persons;
         const clubsEmbed = person?.clubs ?? null;
         const club = Array.isArray(clubsEmbed) ? (clubsEmbed[0] ?? null) : clubsEmbed;
@@ -2117,11 +2117,18 @@ export class PhasesService {
       weapon = row?.weapon ?? null;
       const eventId = row?.event_id ?? null;
       if (eventId) {
-        const liceRows = this.shownWithout(
-          'the read of lices',
-          await this.supabase.service.from('lices').select('id, name').eq('event_id', eventId),
-        );
-        for (const l of liceRows as Array<{ id: string; name: string | null }>) {
+        const { data: liceRows, error: liceErr } = await this.supabase.service
+          .from('lices')
+          .select('id, name')
+          .eq('event_id', eventId);
+        // Best-effort, logged (ruling 1162): a piste name only paints a card, nothing decides
+        // with it, so a fault shows the bracket without them rather than taking the page down.
+        if (liceErr) {
+          this.logger.warn(
+            `the read of lices failed, the bracket is shown without piste names: ${databaseReason(liceErr)}`,
+          );
+        }
+        for (const l of (liceRows ?? []) as Array<{ id: string; name: string | null }>) {
           if (l.name) liceNameById.set(l.id, l.name);
         }
         assignmentIndex = await fetchRefereeAssignmentIndex(this.supabase.service, eventId);
@@ -2285,23 +2292,6 @@ export class PhasesService {
       poolsCompleted,
       seedingDrift,
     };
-  }
-
-  /**
-   * The rows of a read the bracket only paints (the fighters' and the pistes' names): a fault
-   * shows the bracket without them, logged in our words, rather than taking the page down
-   * (ruling 1162; the HEMA ratings' `bestEffort` is the same split). What the bracket decides
-   * with (its slots, its bouts and who won them, the Tournament's kind) is read strict.
-   */
-  private shownWithout(
-    what: string,
-    result: { data: unknown[] | null; error: { code?: string } | null },
-  ): unknown[] {
-    if (!result.error) return result.data ?? [];
-    this.logger.warn(
-      `${what} failed, the bracket is shown without it: ${databaseReason(result.error)}`,
-    );
-    return [];
   }
 
   /**
