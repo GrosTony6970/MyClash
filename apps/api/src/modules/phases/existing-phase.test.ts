@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
@@ -46,14 +46,28 @@ describe('existingPhase', () => {
 
   // The database's text can repeat a value the read was given: the code in words only.
   it('throws on a failed read, never "none", and logs it in our words', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const failed = { message: 'reset near lea@example.com', code: '08006' };
     const supabase = db({ phases: { data: null, error: failed } });
     const fault = await existingPhase(supabase.service as unknown as SupabaseClient, 't-1', [
       'pool',
     ]).catch((e: unknown) => e);
     expect(fault).toBeInstanceOf(OwnWordsError);
-    expect((fault as Error).message).toBe('existing phase read failed: connection_failure (08006)');
-    expect(warn.mock.calls).toEqual([['existing phase read failed: connection_failure (08006)']]);
+    expect((fault as Error).message).toBe('the read of phases: connection_failure (08006)');
+    expect(error.mock.calls).toEqual([['the read of phases failed: connection_failure (08006)']]);
+  });
+
+  // Two Pool phases (PGRST116 on the one-row read): the answer the other Pool-phase reads give.
+  it('answers two phases with the 400 database_refused, as the other reads of the phase do', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const twoRows = { message: 'multiple rows', code: 'PGRST116' };
+    const supabase = db({ phases: { data: null, error: twoRows } });
+    const refused = await existingPhase(supabase.service as unknown as SupabaseClient, 't-1', [
+      'pool',
+    ]).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toMatchObject({
+      code: 'database_refused',
+    });
   });
 });

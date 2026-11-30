@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import {
   filtersFor,
@@ -713,11 +714,12 @@ describe('PhasesService', () => {
     // beside the first; no unique index stops it, and the app could not repair it after.
     describe('a failed read of the existing phase refuses, and nothing is written', () => {
       const failedRead = { phases: { data: null, error: { message: 'connection reset' } } };
+      beforeEach(() => quietDatabaseLog());
 
       it('Generate Pools', async () => {
         const { service, supabase } = makeService(failedRead);
         await expect(service.generatePools('tournament-1', { poolCount: 2 })).rejects.toThrow(
-          'existing phase read failed: no code',
+          'the read of phases: no code',
         );
         expect(supabase.writes).toEqual([]);
       });
@@ -729,7 +731,7 @@ describe('PhasesService', () => {
           tournaments: { rows: [{ id: 'tournament-1', ...TF }] },
         });
         await expect(service.generateBracket('tournament-1', {} as never)).rejects.toThrow(
-          'existing phase read failed: no code',
+          'the read of phases: no code',
         );
         expect(supabase.writes).toEqual([]);
       });
@@ -740,7 +742,7 @@ describe('PhasesService', () => {
           tournaments: { rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' } }] },
         });
         await expect(service.addEmptyPool('tournament-1', 'user-1')).rejects.toThrow(
-          'existing phase read failed: no code',
+          'the read of phases: no code',
         );
         expect(supabase.writes).toEqual([]);
       });
