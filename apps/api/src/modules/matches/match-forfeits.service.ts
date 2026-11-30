@@ -108,8 +108,9 @@ export interface VoidOptions {
 interface ReserveSeat {
   slotId: string;
   matchId: string;
-  /** Side A of the slot, the red side of the bout. */
-  onA: boolean;
+  /** Each asked of its own row: a colour swap (0294) moves the bout's sides, not its slot's. */
+  slotSide: 'registration_a_id' | 'registration_b_id';
+  boutSide: 'red_registration_id' | 'blue_registration_id';
   forfeitingId: string;
 }
 
@@ -1172,11 +1173,14 @@ export class MatchForfeitsService {
     );
     if (!replacementId) return null;
 
-    const forfeitsOnA = bracketSlot['registration_a_id'] === forfeitingRegistrationId;
-    const seat = {
+    const names = (row: Row, column: string) => row[column] === forfeitingRegistrationId;
+    const seat: ReserveSeat = {
       slotId: bracketSlot['id'] as string,
       matchId: match['id'] as string,
-      onA: forfeitsOnA,
+      slotSide: names(bracketSlot, 'registration_a_id') ? 'registration_a_id' : 'registration_b_id',
+      boutSide: names(match, 'red_registration_id')
+        ? 'red_registration_id'
+        : 'blue_registration_id',
       forfeitingId: forfeitingRegistrationId,
     };
     return (await this.seatReserve(seat, replacementId)) ? replacementId : null;
@@ -1250,28 +1254,22 @@ export class MatchForfeitsService {
    * reported (1205).
    */
   private async nameOnSlot(seat: ReserveSeat, fromId: string, toId: string): Promise<SeatWrite> {
-    const updated_at = new Date().toISOString();
     const { data, error } = await this.supabase.service
       .from('bracket_slots')
-      .update(
-        seat.onA
-          ? { registration_a_id: toId, updated_at }
-          : { registration_b_id: toId, updated_at },
-      )
+      .update({ [seat.slotSide]: toId, updated_at: new Date().toISOString() })
       .eq('id', seat.slotId)
-      .eq(seat.onA ? 'registration_a_id' : 'registration_b_id', fromId)
+      .eq(seat.slotSide, fromId)
       .select('id');
     return this.seatWritten('the write of bracket_slots', data, error);
   }
 
   /** The same on the bout, which must still wait to be fought. */
   private async nameOnBout(seat: ReserveSeat, fromId: string, toId: string): Promise<SeatWrite> {
-    const side = seat.onA ? 'red_registration_id' : 'blue_registration_id';
     const { data, error } = await this.supabase.service
       .from('matches')
-      .update({ [side]: toId, updated_at: new Date().toISOString() })
+      .update({ [seat.boutSide]: toId, updated_at: new Date().toISOString() })
       .eq('id', seat.matchId)
-      .eq(side, fromId)
+      .eq(seat.boutSide, fromId)
       .eq('status', 'scheduled')
       .select('id');
     return this.seatWritten('the write of matches', data, error);
