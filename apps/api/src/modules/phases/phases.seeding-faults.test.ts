@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
   writesTo,
@@ -80,6 +80,10 @@ const NONE: ChainResult = { data: null, error: null };
 
 const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 function makeService(seed: Record<string, TableSeed>) {
   const supabase = mockSupabase(
     ...withStampedRules({
@@ -92,23 +96,32 @@ function makeService(seed: Record<string, TableSeed>) {
       ...seed,
     }),
   );
+  // The one place a populate advances its byes (step 10 of `populateBracket`).
+  const bracketAdvance = { advanceByeSlots: vi.fn(() => Promise.resolve()) };
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     orgs as never,
+    bracketAdvance as never,
   );
-  return { service, supabase };
+  return { service, supabase, advanceByeSlots: bracketAdvance.advanceByeSlots };
 }
 
 describe('populateBracket — a failed database call stops the seeding (ruling 1162)', () => {
   it('seeds both slots when every call answers (the fixture the cases below break)', async () => {
-    const { service, supabase } = makeService({});
+    const { service, supabase, advanceByeSlots } = makeService({});
 
     const result = await service.populateBracket(T, {}, 'system');
 
     expect(result).toMatchObject({ slotsSeeded: 2, source: 'registration-seed' });
     expect(writesTo(supabase, 'bracket_slots')).toHaveLength(2);
+    // The config goes first, then the slots; the byes advance after both.
+    expect(supabase.writes.map((write) => write.table).slice(0, 2)).toEqual([
+      'phases',
+      'bracket_slots',
+    ]);
+    expect(advanceByeSlots).toHaveBeenCalledWith('bracket-1');
   });
 
   it('a failed "has a Round-1 bout started" read is a fault, and no slot is written', async () => {
@@ -187,24 +200,31 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     },
   ])('a failed write of a bout is a fault ($write)', async ({ matches }) => {
     quietDatabaseLog();
-    const { service, supabase } = makeService({ matches });
+    const { service, supabase, advanceByeSlots } = makeService({ matches });
 
     await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
       new OwnWordsError('the write of matches: no code'),
     );
-    expect(writesTo(supabase, 'phases')).toEqual([]);
+    // The draw's config is stored first, so the next populate draws the same bracket.
+    expect(writesTo(supabase, 'phases')).toHaveLength(1);
+    expect(advanceByeSlots).not.toHaveBeenCalled();
   });
 
-  it('a failed write of the seeding config is a fault: the auto-hook would draw again its own way', async () => {
+  // Written after the slots, a failed config write left a bracket that looked seeded with its
+  // byes never advanced, and the auto-hook after the last Pool bout only logs (review T13e, I2).
+  it('a failed write of the seeding config writes no slot and no bout: nothing looks seeded', async () => {
     quietDatabaseLog();
     // The bracket phase, the pool phase (none), then the config write fails.
-    const { service, supabase } = makeService({
+    const { service, supabase, advanceByeSlots } = makeService({
       phases: [{ data: bracket(), error: null }, NONE, NO_ANSWER, NONE],
     });
 
-    await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the write of phases: no code'),
-    );
+    await expect(
+      service.populateBracket(T, {}, 'system', { silentIfGateNotMet: true }),
+    ).rejects.toThrow(new OwnWordsError('the write of phases: no code'));
+    expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
+    expect(writesTo(supabase, 'matches')).toEqual([]);
+    expect(advanceByeSlots).not.toHaveBeenCalled();
     expect(writesTo(supabase, 'audit_log')).toEqual([]);
   });
 });
@@ -282,7 +302,7 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
     expect(writesTo(supabase, 'phases')).toEqual([]);
   });
 
-  it('a failed read of the config is a fault: the write after it would wipe the bracket shape', async () => {
+  it('a failed read of the config is a fault, read before any write: nothing is written', async () => {
     quietDatabaseLog();
     const { service, supabase } = makeService({
       phases: [PHASE_WITH_ORG, NO_ANSWER, NONE],
@@ -291,7 +311,8 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
     await expect(
       service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' }),
     ).rejects.toThrow(new OwnWordsError('the read of phases: no code'));
-    expect(writesTo(supabase, 'phases')).toEqual([]);
+    // No slot or bout rewritten, and no config write to wipe the bracket's shape.
+    expect(supabase.writes).toEqual([]);
   });
 
   it('a failed write of the config is a fault', async () => {

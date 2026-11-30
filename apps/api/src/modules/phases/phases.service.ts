@@ -1039,6 +1039,17 @@ export class PhasesService {
     );
     const planBySlotId = new Map(plan.map((p) => [p.slotId, p]));
 
+    // The config the strategy is stamped into, read before any write: a fault here writes nothing.
+    // A fault is not an empty config either: the write after the slots would wipe the bracket's shape.
+    const { data: phaseRow, error: phaseErr } = await this.supabase.service
+      .from('phases')
+      .select('config_json')
+      .eq('id', phaseId)
+      .maybeSingle();
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
+    const config = ((phaseRow as { config_json?: Record<string, unknown> })?.config_json ??
+      {}) as Record<string, unknown>;
+
     for (const slot of slots) {
       const entrantA = planBySlotId.get(slot.id)?.entrantAId ?? null;
       const entrantB = planBySlotId.get(slot.id)?.entrantBId ?? null;
@@ -1084,15 +1095,6 @@ export class PhasesService {
     }
 
     // Persist the chosen strategy in config_json for future reference.
-    const { data: phaseRow, error: phaseErr } = await this.supabase.service
-      .from('phases')
-      .select('config_json')
-      .eq('id', phaseId)
-      .maybeSingle();
-    // A fault is not an empty config: the write below would wipe the bracket's shape.
-    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
-    const config = ((phaseRow as { config_json?: Record<string, unknown> })?.config_json ??
-      {}) as Record<string, unknown>;
     config['seedingStrategy'] = dto.strategy;
     if (usedRandomSeed !== undefined) {
       config['seedingRandomSeed'] = usedRandomSeed;
@@ -1291,9 +1293,32 @@ export class PhasesService {
     const { rankings, source, warnings } = resolved;
     const usedRandomSeed = resolved.randomSeed;
 
-    // 7. Compute the plan + apply per-slot updates + match upsert.
+    // 7. Compute the plan.
     const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
     const plan = buildR1SeedingPlan(rankings, slots);
+
+    // 8. Persist seeding mode + topN on the phase config so the
+    //    auto-hook can reapply with the operator's last choice, and the PRNG
+    //    seed so it reproduces this draw exactly (and a contested draw can be
+    //    replayed). Written FIRST, before any slot: a failure here writes
+    //    nothing, and a failure in the slots below leaves the seed stored, so
+    //    the next populate draws the same bracket and then advances the byes.
+    //    Written last, its failure left a bracket that looked seeded with its
+    //    byes never advanced (step 10 is the only place they advance).
+    config['populateSeedingMode'] = seedingMode;
+    if (seedingMode === 'top-n-per-pool' && dto.topNPerPool !== undefined) {
+      config['populateTopNPerPool'] = dto.topNPerPool;
+    }
+    if (usedRandomSeed !== undefined) {
+      config['seedingRandomSeed'] = usedRandomSeed;
+    }
+    const { error: configErr } = await this.supabase.service
+      .from('phases')
+      .update({ config_json: config })
+      .eq('id', phaseId);
+    if (configErr) throw databaseFailed('the write of phases', configErr);
+
+    // 9. Apply per-slot updates + match upsert.
     let slotsSeeded = 0;
     const slotPosById = new Map<string, number>(slots.map((s) => [s.id, s.position]));
     for (const update of plan) {
@@ -1359,30 +1384,12 @@ export class PhasesService {
       if (bothSidesKnown) slotsSeeded++;
     }
 
-    // 8. Persist seeding mode + topN on the phase config so the
-    //    auto-hook can reapply with the operator's last choice.
-    config['populateSeedingMode'] = seedingMode;
-    if (seedingMode === 'top-n-per-pool' && dto.topNPerPool !== undefined) {
-      config['populateTopNPerPool'] = dto.topNPerPool;
-    }
-    // Persist the PRNG seed so the auto-hook reapplying this draw reproduces
-    // it exactly, and so the draw can be replayed if it is ever contested.
-    if (usedRandomSeed !== undefined) {
-      config['seedingRandomSeed'] = usedRandomSeed;
-    }
-    // Strict, though the slots are written: unsaved, the auto-hook would redo the draw its own way.
-    const { error: configErr } = await this.supabase.service
-      .from('phases')
-      .update({ config_json: config })
-      .eq('id', phaseId);
-    if (configErr) throw databaseFailed('the write of phases', configErr);
-
-    // 9. Advance bye slots so single-side R1 slots cascade.
+    // 10. Advance bye slots so single-side R1 slots cascade.
     if (this.bracketAdvance) {
       await this.bracketAdvance.advanceByeSlots(phaseId);
     }
 
-    // 10. Audit log.
+    // 11. Audit log.
     await insertAuditLog(this.supabase.service, {
       actorUserId,
       action: 'phase.bracket_populated',
