@@ -23,7 +23,7 @@ import {
  */
 
 const RECORD_SELECT =
-  'id, match_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state';
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state';
 
 /** The read of a forfeit taken back since the card was saved. */
 const TAKEN_BACK_SELECT = 'id';

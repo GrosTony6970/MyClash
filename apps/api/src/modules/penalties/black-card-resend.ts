@@ -1,0 +1,82 @@
+import { HttpException, Logger } from '@nestjs/common';
+import { BLACK_CARD_REASONS } from '@myclash/rulesets';
+import { logReason } from '../../common/log-reason';
+import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
+import type { MatchForfeitsService } from '../matches/match-forfeits.service';
+import type { SupabaseService } from '../supabase/supabase.service';
+import type { CardSide } from './card-side';
+import { takenBackSinceCard } from './taken-back-since-card';
+
+const logger = new Logger('BlackCardResend');
+
+type Client = SupabaseService['service'];
+type Row = Record<string, unknown>;
+type Actor = { userId?: string; staffAccountId?: string; canOverrideLocked?: boolean };
+
+export interface BlackCardDeps {
+  db: Client;
+  forfeits: MatchForfeitsService;
+}
+
+/** The live forfeit a black card of this side made on the bout, or null. */
+async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Promise<Row | null> {
+  const { data, error } = await db
+    .from('match_forfeits')
+    // What the repair reads of it: the record goes to `repairCardForfeit` as read.
+    .select(REPAIR_RECORD_COLUMNS)
+    .eq('match_id', matchId)
+    .eq(side.kind === 'team' ? 'forfeiting_team_id' : 'forfeiting_registration_id', side.id)
+    .in('reason', BLACK_CARD_REASONS)
+    .is('voided_at', null);
+  // Read as none, a resend forfeited the bout again over a record a first send left half done.
+  if (error) throw new Error(`The forfeit of the black card was not read: ${error.message}`);
+  return ((data ?? []) as unknown as Row[])[0] ?? null;
+}
+
+/**
+ * The forfeit of a live black card sent again, a Fighter's (ruling 1207) or a team's: its first
+ * send may have saved the card and stopped before its forfeit was whole, and the tablet's resend
+ * is the only send left to finish it. A live forfeit of the card is repaired (`repairCardForfeit`,
+ * ruling 1208). With none, a bout not completed is forfeited now (`forfeit`), unless a forfeit of
+ * the bout (either side, any reason) was taken back at or after the card was saved: that take-back
+ * is an organiser's, and a resend never undoes it. So:
+ * - the first send stopped before its forfeit: no take-back since the card, the resend forfeits;
+ * - it stopped between the record and the bout: the resend completes the bout from the record;
+ * - its forfeit ran and was taken back: the resend leaves the bout as the organiser left it;
+ * - a later black card, after an earlier forfeit was taken back before it: that take-back is older
+ *   than the later card, so the later card forfeits on its first send and on its resend;
+ * - a forfeit made before the card, then taken back after it (the other side's, a withdrawal, an
+ *   earlier card's): the bout is back in play by the organiser's hand, so the resend forfeits
+ *   nothing either.
+ * Each is safe to repeat: the database allows one live record per bout.
+ *
+ * A REFUSAL of a Fighter's forfeit (an Event over, a lock, a reserve in the Fighter's place, a bout
+ * closed meanwhile) stops nothing: the card is saved, and its resend must be answered, or the pad
+ * holds a card the server has (ruling 240). A fault goes on: a 500, and the pad sends again.
+ */
+export async function forfeitOnResend(
+  deps: BlackCardDeps,
+  bout: { id: string; status: string | null },
+  card: { side: CardSide; savedAt: string },
+  actor: Actor,
+  forfeit: () => Promise<void>,
+): Promise<void> {
+  const record = await liveCardForfeit(deps.db, bout.id, card.side);
+  if (record) return deps.forfeits.repairCardForfeit(record, actor);
+  if (bout.status === 'completed') return;
+  if (await takenBackSinceCard(deps.db, bout.id, card.savedAt)) {
+    logger.log(
+      `A resend of the black card of ${card.side.kind} ${card.side.id} saved at ${card.savedAt} forfeits nothing: a forfeit of bout ${bout.id} was taken back since`,
+    );
+    return;
+  }
+  try {
+    await forfeit();
+  } catch (refusal) {
+    if (card.side.kind === 'team') throw refusal;
+    if (!(refusal instanceof HttpException) || refusal.getStatus() >= 500) throw refusal;
+    logger.warn(
+      `A resend of a black card on bout ${bout.id} forfeits nothing: ${logReason(refusal)}`,
+    );
+  }
+}

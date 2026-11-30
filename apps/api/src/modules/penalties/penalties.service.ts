@@ -61,8 +61,8 @@ import {
   type CardSide,
 } from './card-side';
 import { cardAndForfeitRules, teamForfeitRules } from './forfeit-rules-in-force';
-import { forfeitOnResend } from './fighter-black-card-resend';
-import { forfeitForTeamBlackCard, replayTeamBlackCard, type TeamCardDeps } from './team-black-card';
+import { forfeitOnResend, type BlackCardDeps } from './black-card-resend';
+import { forfeitForTeamBlackCard, replayTeamBlackCard } from './team-black-card';
 import {
   answerPayload,
   reviewChanged,
@@ -1058,7 +1058,7 @@ export class PenaltiesService {
     const note = dto.reason ?? 'Black card';
     if (reach && side.kind === 'team') {
       const card = { teamId: side.id, note, rules: reach.forfeitRules };
-      await forfeitForTeamBlackCard(this.teamCardDeps(), match, card, context ?? {}, causedAt);
+      await forfeitForTeamBlackCard(this.blackCardDeps(), match, card, context ?? {}, causedAt);
     } else if (reach) {
       const card = { registrationId: side.id, id: String((data as Row)['id']), note };
       await this.fighterBlackCard(match, card, reach, context, causedAt);
@@ -1125,7 +1125,7 @@ export class PenaltiesService {
     return this.forfeits;
   }
 
-  private teamCardDeps(): TeamCardDeps {
+  private blackCardDeps(): BlackCardDeps {
     return { db: this.supabase.service, forfeits: this.forfeitsOrThrow() };
   }
 
@@ -1610,7 +1610,8 @@ export class PenaltiesService {
    * Fighter's status, which the settle works out again: the first send wrote the card, then
    * failed with a 500, or was refused on a bout already over, and the tablet sends it again by
    * itself. Both are safe to repeat. Before them, its forfeit: one the first send did not write
-   * is written now (ruling 1207, `forfeitOnResend`), at `causedAt`.
+   * is written now (ruling 1207, `forfeitOnResend`), at `causedAt`, and one whose bout it did not
+   * complete completes it (ruling 1208).
    *
    * A team's black card has neither: its resend finishes the team's forfeit of the Match
    * (`replayTeamBlackCard`), whose first send may have stopped after the card. `causedAt` is the
@@ -1626,14 +1627,15 @@ export class PenaltiesService {
         note: (stored['reason'] as string | null) ?? 'Black card',
         savedAt: stored['recorded_at'] as string,
       };
-      await replayTeamBlackCard(this.teamCardDeps(), match, card, context ?? {}, causedAt);
+      await replayTeamBlackCard(this.blackCardDeps(), match, card, context ?? {}, causedAt);
       return stored;
     }
     const tournamentId = String(stored['tournament_id']);
     const reach = await this.blackCardReach(match, side);
     const note = (stored['reason'] as string | null) ?? 'Black card';
-    const card = { registrationId: side.id, note, savedAt: stored['recorded_at'] as string };
-    await forfeitOnResend(this.supabase.service, match, card, () =>
+    const card = { registrationId: side.id, note };
+    const resent = { side, savedAt: stored['recorded_at'] as string };
+    await forfeitOnResend(this.blackCardDeps(), match, resent, context ?? {}, () =>
       this.forfeitOfFighterCard(match, card, reach, context, causedAt),
     );
     await this.syncReviewUnlessDisqualifying(tournamentId, side.id, String(stored['id']), reach);

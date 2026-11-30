@@ -619,7 +619,7 @@ describe('PenaltiesService', () => {
       { recomputeMatchScore: vi.fn() } as never,
       undefined,
       undefined,
-      undefined,
+      {} as never,
       undefined,
       fighterStatusDouble(),
     );
@@ -872,7 +872,7 @@ describe('PenaltiesService', () => {
       { recomputeMatchScore: vi.fn() } as never,
       undefined,
       undefined,
-      undefined,
+      {} as never,
       undefined,
       status,
     );

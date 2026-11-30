@@ -51,6 +51,7 @@ import {
 } from './fighter-bouts';
 import { isOut } from './fighter-cause';
 import {
+  completeFromRecord,
   forfeitingSideOf,
   forfeitSideColumns,
   isTeamRecord,
@@ -100,6 +101,10 @@ interface Inheritance {
 export interface VoidOptions {
   settledByCaller?: boolean;
 }
+
+/** A bracket phase: the bout's winner goes to the next bout it feeds. */
+const isElimination = (phase: { type: string }) =>
+  phase.type === 'single_elim' || phase.type === 'double_elim';
 
 /**
  * A forfeit's own effect on its Fighter, stored once at its insert and read by the status settle.
@@ -409,8 +414,43 @@ export class MatchForfeitsService {
    * completed one stamped when its record kept no result, then the bout handed on. The forfeit
    * door's retries call it, and the card door's resend.
    */
-  async repairTeamForfeit(record: Row): Promise<void> {
+  private async repairTeamForfeit(record: Row): Promise<void> {
     await repairTeamForfeit(this.boutDeps, this.completionOrThrow(), record);
+  }
+
+  /** What the card door's resend repairs of the live record its black card made, of either side. */
+  async repairCardForfeit(record: Row, actor: Actor): Promise<void> {
+    if (isTeamRecord(record)) return this.repairTeamForfeit(record);
+    return this.repairFighterForfeit(record, actor);
+  }
+
+  /**
+   * A Fighter's black card forfeit a send cut short (ruling 1208): its record stands and its bout
+   * was never completed. The bout is completed from the record, then what the door does after a
+   * completed bout (stamp, hand-on, settle), each reported when it fails: only a bout in play under
+   * its record is asked for again. A bout already completed, or voided, is left alone, and so is a
+   * bout a reserve took the Fighter's place in: it was never to be completed.
+   */
+  private async repairFighterForfeit(record: Row, actor: Actor): Promise<void> {
+    const matchId = record['match_id'] as string;
+    const match = await this.loadMatch(matchId);
+    if (!match || match['status'] === 'completed' || match['status'] === 'voided') return;
+    const fighterId = record['forfeiting_registration_id'] as string;
+    if (!isSideOfBout(sideKindsOf(match), { kind: 'registration', id: fighterId })) {
+      this.logger.log(
+        `The forfeit of bout ${matchId} completes nothing: its Fighter left the bout`,
+      );
+      return;
+    }
+    const phase = this.phase(match);
+    await completeFromRecord(this.boutDeps, match, record);
+    if (isElimination(phase)) await this.handOnOrReported(matchId);
+    await this.orReported(matchId, 'the stamp of its result', () =>
+      stampResultingState(this.supabase.service, record['id'] as string, matchId),
+    );
+    await this.orReported(matchId, 'the status settle', () =>
+      this.settleFighterOf(record, actor, phase),
+    );
   }
 
   /**
@@ -635,7 +675,7 @@ export class MatchForfeitsService {
    * `forfeit-void.ts`.
    *
    * THE RACE (G2.1, ruling 1145): two writers on one bout, this take-back and a
-   * team black card's resend (`replayTeamBlackCard`). The resend completes a
+   * black card's resend (`forfeitOnResend`). The resend completes a
    * bout still in play from a live record of its card, and stops when a forfeit
    * of the bout was taken back since the card. So the record is voided BEFORE
    * the bout is put back: no moment shows a bout back in play under a live
@@ -981,9 +1021,7 @@ export class MatchForfeitsService {
     if (ctx.wasCompleted) await this.bracketAdvance?.clearDownstreamOf(match['id'] as string);
 
     const downstreamIds: string[] = [];
-    if (phase.type === 'single_elim' || phase.type === 'double_elim') {
-      await this.handOnOrReported(match['id'] as string);
-    }
+    if (isElimination(phase)) await this.handOnOrReported(match['id'] as string);
 
     // The matches this one FEEDS — resolved after advancement has filled them,
     // by the same ref algebra advancement used. This used to push the match's

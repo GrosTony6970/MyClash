@@ -1,7 +1,13 @@
 import { ConflictException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
-import { filtersFor, supabaseChain, writesTo } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  selectsFor,
+  supabaseChain,
+  writesTo,
+} from '../../common/testing/supabase-chain';
+import { refuseFirstUpdate } from '../matches/match-forfeits.team.fixtures';
 import {
   AFTER_THE_CARD,
   FORFEIT,
@@ -15,8 +21,12 @@ import {
  * Ruling 1207. A Fighter's black card is saved, and its forfeit fails on a blip: the pad keeps the
  * card and sends it again. The resend answered the saved card and left the bout in play under a
  * black card that should have ended it. Now it writes the missing forfeit, as a team's resend does:
- * never twice, and never over a take-back made at or after the card (ruling 1111).
+ * never twice, and never over a take-back made at or after the card (ruling 1111). A forfeit whose
+ * record was saved and whose bout was not completed completes it (ruling 1208).
  */
+
+const RECORD_SELECT =
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state';
 
 const ENDS_THE_BOUT: CardPath = { first: 'match', second: 'match' };
 const SAVED_AT = '2026-10-20T10:00:00.000Z';
@@ -92,15 +102,8 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
     await expect(send(again)).resolves.toMatchObject(ANSWERED);
 
     nothingForfeited(again);
+    expect(again.status.calls).toHaveLength(1);
     expect(filtersFor(again.db.from, 'match_forfeits', 'gte')).toEqual([]);
-  });
-
-  it('its forfeit stands and the bout is still in play: no second record is written', async () => {
-    const again = resendDoor({ forfeit: { created_at: SAVED_AT } });
-
-    await expect(send(again)).resolves.toMatchObject(ANSWERED);
-
-    nothingForfeited(again);
   });
 
   it('its forfeit was taken back after the card: nothing is written, and it says so', async () => {
@@ -113,7 +116,13 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
     expect(filtersFor(again.db.from, 'match_forfeits', 'gte')).toEqual([
       ['voided_at', '2026-10-20T09:59:55.000Z'],
     ]);
-    expect(filtersFor(again.db.from, 'match_forfeits', 'eq')).toEqual([['match_id', 'm1']]);
+    // The live read's two, then the take-back read's one: it names no Fighter.
+    expect(filtersFor(again.db.from, 'match_forfeits', 'eq')).toEqual([
+      ['match_id', 'm1'],
+      ['forfeiting_registration_id', 'reg-blue'],
+      ['match_id', 'm1'],
+    ]);
+    expect(selectsFor(again.db.from, 'match_forfeits')).toEqual([RECORD_SELECT, 'id']);
     expect(log).toHaveBeenCalledWith(
       `A resend of the black card of registration reg-blue saved at ${SAVED_AT} forfeits nothing: a forfeit of bout m1 was taken back since`,
     );
@@ -136,18 +145,25 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
     nothingForfeited(again);
   });
 
-  it('a blip on the read of the take-backs is an error the pad sends again: nothing is forfeited', async () => {
-    const again = resendDoor();
-    const seeded = again.db.from.getMockImplementation()!;
-    again.db.from.mockImplementation((table: string) =>
-      table === 'match_forfeits'
-        ? supabaseChain({ data: null, error: { message: 'connection lost' } })
-        : seeded(table),
-    );
+  it.each([
+    [1, 'The forfeit of the black card was not read'],
+    [2, 'The taken-back forfeits of the bout were not read'],
+  ])(
+    'a blip on read %i of the forfeits is an error the pad sends again: nothing is forfeited',
+    async (nth, words) => {
+      const again = resendDoor();
+      const seeded = again.db.from.getMockImplementation()!;
+      let reads = 0;
+      again.db.from.mockImplementation((table: string) =>
+        table === 'match_forfeits' && ++reads === nth
+          ? supabaseChain({ data: null, error: { message: 'connection lost' } })
+          : seeded(table),
+      );
 
-    await expect(send(again)).rejects.toThrow('The taken-back forfeits of the bout were not read');
-    nothingForfeited(again);
-  });
+      await expect(send(again)).rejects.toThrow(words);
+      nothingForfeited(again);
+    },
+  );
 
   it('a forfeit that fails again is an error the pad sends again', async () => {
     const again = resendDoor();
@@ -172,5 +188,107 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
       'A resend of a black card on bout m1 forfeits nothing: ConflictException',
     );
     warned.mockRestore();
+  });
+});
+
+describe('a Fighter’s black card sent again over its record and a bout in play (ruling 1208)', () => {
+  /** The record the first send wrote: reg-red wins 0 to 5, no result kept. */
+  const CUT_SHORT = {
+    created_at: SAVED_AT,
+    reason: 'black_card_1',
+    forfeiting_team_id: null,
+    winner_registration_id: 'reg-red',
+    winner_team_id: null,
+    forfeiting_score: 0,
+    opponent_score: 5,
+    resulting_match_state: {},
+  };
+  const completedByTheRecord = (opened: ReturnType<typeof door>) => {
+    expect(rows(opened, 'match_forfeits', 'insert')).toEqual([]);
+    expect(rows(opened, 'matches', 'update')).toEqual([
+      expect.objectContaining({
+        status: 'completed',
+        winner_registration_id: 'reg-red',
+        red_score: 5,
+        blue_score: 0,
+        end_reason: 'black_card',
+      }),
+    ]);
+  };
+
+  it('the bout was not completed: the resend completes it from the record, stamps it and settles', async () => {
+    const first = door();
+    refuseFirstUpdate(first.db, 'matches');
+    await expect(send(first)).rejects.toThrow('was not completed by its forfeit');
+    const record = rows(first, 'match_forfeits', 'insert')[0] as Record<string, unknown>;
+
+    const again = resendDoor({ forfeit: { ...CUT_SHORT, ...record } });
+    await expect(send(again)).resolves.toMatchObject(ANSWERED);
+
+    expect(rows(again, 'match_forfeits', 'insert')).toEqual([]);
+    expect(rows(again, 'matches', 'update')).toEqual([
+      expect.objectContaining({
+        status: 'completed',
+        winner_registration_id: 'reg-red',
+        end_reason: 'black_card',
+      }),
+    ]);
+    expect(rows(again, 'match_forfeits', 'update')).toEqual([
+      expect.objectContaining({ resulting_match_state: expect.anything() }),
+    ]);
+    // The record's own settle hands its Pool bout on (ruling 109), then the card's.
+    expect(again.status.calls.map(({ input }) => input.completedBout)).toEqual([
+      { matchId: 'm1', unitId: 'phase-1' },
+      undefined,
+    ]);
+    expect(again.status.calls[0]?.input).toMatchObject({
+      registrationId: 'reg-blue',
+      tournamentId: 'tournament-1',
+    });
+  });
+
+  it('the rules of now end nothing: the record still decides', async () => {
+    const again = resendDoor({ forfeit: CUT_SHORT }, { first: 'none', second: 'none' });
+
+    await expect(send(again)).resolves.toMatchObject(ANSWERED);
+
+    completedByTheRecord(again);
+  });
+
+  it('a reserve took the Fighter’s place: their bout is left alone, and it says so', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const again = resendDoor({ forfeit: CUT_SHORT, bout: { blue_registration_id: 'reg-zoe' } });
+
+    await expect(send(again)).resolves.toMatchObject(ANSWERED);
+
+    nothingForfeited(again);
+    expect(log).toHaveBeenCalledWith(
+      'The forfeit of bout m1 completes nothing: its Fighter left the bout',
+    );
+    log.mockRestore();
+  });
+
+  it('the other Fighter’s record, another reason, another bout: not its own to repair', async () => {
+    for (const over of [
+      { forfeiting_registration_id: 'reg-red' },
+      { reason: 'injury' },
+      { match_id: 'm7' },
+    ]) {
+      const again = resendDoor({ forfeit: { ...CUT_SHORT, ...over } });
+      vi.spyOn(again.forfeits, 'createForfeit').mockResolvedValueOnce({} as never);
+      const repair = vi.spyOn(again.forfeits, 'repairCardForfeit');
+
+      await send(again);
+
+      expect(repair).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a completion that fails again is an error the pad sends again', async () => {
+    const again = resendDoor({ forfeit: CUT_SHORT });
+    refuseFirstUpdate(again.db, 'matches');
+
+    await expect(send(again)).rejects.toThrow('was not completed by its forfeit');
+    expect(again.status.calls).toEqual([]);
   });
 });
