@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { personEmailMatchesUser } from '../auth/person-email-match';
 import { SupabaseService } from '../supabase/supabase.service';
 import { profileOfRosterAddress, profileOfRosterHemaId } from './roster-row-tiers';
@@ -260,7 +261,7 @@ export class GlobalPersonResolverService {
       .single();
     if (!error) return { id: (data as { id: string }).id, created: true, mintReason };
     if (!email || !/duplicate key|unique/i.test(error.message)) {
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of global_persons', error);
     }
     const holder = await this.profileByExactEmail(email);
     if (!holder) {

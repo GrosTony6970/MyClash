@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
 import { IN_LIST_MAX } from '../../common/postgrest-in-list';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { readArchivedRows, type ReadChain } from './archive-read';
 import type { ArchiveRow } from './archive.table-spec';
 
@@ -35,13 +37,16 @@ function pageOf(rows: ArchiveRow[], read: Read, cap: number): ArchiveRow[] {
   return past.slice(start, Math.min(end + 1, start + read.count, start + cap));
 }
 
+/** What PostgREST answers a failed page: its text, and its code when it has one. */
+type PageError = { message: string; code?: string };
+
 /**
  * A table that answers as PostgREST does (`pageOf`). `between` runs after each read: a write that
  * lands while the download goes on.
  */
 function fakeDb(
   rows: ArchiveRow[],
-  { cap = 1000, error = null as { message: string } | null, between = () => {} } = {},
+  { cap = 1000, error = null as PageError | null, between = () => {} } = {},
 ) {
   const reads: Read[] = [];
   const from = (): ReadChain => {
@@ -165,11 +170,36 @@ describe('readArchivedRows', () => {
     expect(reads).toEqual([]);
   });
 
-  it('fails the archive when a read fails, with PostgREST’s message', async () => {
-    const { from } = fakeDb([], { error: { message: 'column does not exist' } });
-    const read = readArchivedRows(from, 'exchanges', 'match_id', ['m']);
-    await expect(read).rejects.toBeInstanceOf(BadRequestException);
-    await expect(read).rejects.toThrow('column does not exist');
+  it('fails the archive when a page fails, in our words and naming the table', async () => {
+    quietDatabaseLog();
+    const fault = { message: 'column does not exist', code: '42703' };
+    // A table read by key, and one read by offset (`readOrder`): each names its own table.
+    const byKey = readArchivedRows(fakeDb([], { error: fault }).from, 'exchanges', 'match_id', [
+      'm',
+    ]);
+    await expect(byKey).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(byKey).rejects.toThrow('a paged read of exchanges: undefined_column (42703)');
+    const byOffset = readArchivedRows(
+      fakeDb([], { error: fault }).from,
+      'event_referee_days',
+      'event_id',
+      ['event-1'],
+    );
+    await expect(byOffset).rejects.toThrow(
+      'a paged read of event_referee_days: undefined_column (42703)',
+    );
+  });
+
+  it('a page the database refuses is the 400 database_refused, without its text', async () => {
+    quietDatabaseLog();
+    const refused = { message: 'invalid input syntax for type uuid: "m"', code: '22P02' };
+    const read = readArchivedRows(fakeDb([], { error: refused }).from, 'exchanges', 'match_id', [
+      'm',
+    ]);
+    await expect(read).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'database_refused', message: 'The database refused this request.' },
+    });
   });
 
   it('a page that breaks the paging (a row twice) is the server’s fault, not a 400', async () => {

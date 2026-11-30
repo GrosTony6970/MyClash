@@ -10,7 +10,7 @@
  * Only the board's row read is stubbed: the bar read, the commitments, the engine and the
  * checker are the real ones.
  */
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import type { AssignmentResult } from '@myclash/rulesets/scheduling';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -19,6 +19,8 @@ import {
   selectsFor,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { AssignmentBoardService, type ManualAssignmentDto } from './assignment-board.service';
 
 const RULES = {
@@ -185,9 +187,12 @@ describe('the referee board under a Pool bar (call 19 (b))', () => {
     ]);
   });
 
-  it('fails the board with a 400 when the bars cannot be read, never an empty map', async () => {
+  it('fails the board when the bars cannot be read, never an empty map', async () => {
+    quietDatabaseLog();
     build({ data: null, error: { message: 'bars exploded' } });
-    await expect(service.getBoard('event-1')).rejects.toBeInstanceOf(BadRequestException);
-    await expect(service.preview('event-1')).rejects.toThrow('bars exploded');
+    await expect(service.getBoard('event-1')).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(service.preview('event-1')).rejects.toThrow(
+      'the read of event_programme_blocks: no code',
+    );
   });
 });

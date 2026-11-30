@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { barInstant } from '../../common/event-clock';
 import type * as EventClock from '../../common/event-clock';
+import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { resolvePoolBlocks } from './pool-block-ends';
 
 // The real clock, watched: which owner places a bar is part of what is tested.
@@ -89,13 +91,14 @@ describe('resolvePoolBlocks', () => {
   });
 
   // Ruling 1138: read as "no bar", every Pool would end at its last bout and look free.
-  it('fails a failed read with a 400 naming the Event, never an empty map', async () => {
+  it('fails a failed read in our words, never an empty map', async () => {
+    quietDatabaseLog();
     const { client } = db({ data: null, error: { message: 'blocks exploded' } });
 
     const read = resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long']);
 
-    await expect(read).rejects.toBeInstanceOf(BadRequestException);
-    await expect(read).rejects.toThrow(`The Pool bars of event ${EVENT}: blocks exploded`);
+    await expect(read).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(read).rejects.toThrow('the read of event_programme_blocks: no code');
   });
 
   // Through `barInstant`, the one owner of "a bar → instants", as the programme lays it.

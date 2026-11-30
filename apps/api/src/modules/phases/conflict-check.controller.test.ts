@@ -1,8 +1,10 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { ConflictCheckController } from './conflict-check.controller';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { assertTournamentMember } from '../../common/auth/event-authz';
 import type * as RequestUser from '../../common/auth/request-user';
 import type {
@@ -93,9 +95,10 @@ describe('ConflictCheckController', () => {
   });
 
   it('fails when the Tournament read fails, rather than answering an unchecked all-clear', async () => {
+    quietDatabaseLog();
     const { controller } = build({ tournaments: { data: null, error: { message: 'boom' } } });
-    await expect(controller.checkConflicts(TOURNAMENT, req)).rejects.toBeInstanceOf(
-      BadRequestException,
+    await expect(controller.checkConflicts(TOURNAMENT, req)).rejects.toThrow(
+      new OwnWordsError('the read of tournaments: no code'),
     );
   });
 

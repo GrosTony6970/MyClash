@@ -6,6 +6,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { assertCanManageEvent, assertCanManageLice } from '../../common/auth/event-authz';
 import { assertCanReadEvent } from '../../common/auth/event-read-gate';
 import type { CreateLiceDto, UpdateLiceDto } from './dto/lices.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -36,7 +37,7 @@ export class LicesService {
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of lices', error);
     return data ?? [];
   }
 
@@ -62,7 +63,7 @@ export class LicesService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of lices', error);
     return data;
   }
 
@@ -87,7 +88,7 @@ export class LicesService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of lices', error);
     if (!data) throw new NotFoundException(`Lice ${liceId} not found`);
     return data;
   }
@@ -140,7 +141,7 @@ export class LicesService {
     await assertCanManageLice(this.authz, liceId, userId);
     const { error } = await this.supabase.service.from('lices').delete().eq('id', liceId);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of lices', error);
   }
 
   /**

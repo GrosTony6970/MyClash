@@ -3,6 +3,7 @@ import { storedKind } from '../events/tournament-kind';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { buildSelfRef, type PhaseConfig } from './bracket-refs';
 import { clearedSeat } from './seat-columns';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * "What depends on this match?", answered once.
@@ -207,7 +208,7 @@ async function deleteUnplayedSlotMatch(supabase: Client, slotId: string): Promis
   if (ids.length === 0) return;
 
   const removed = await supabase.from('matches').delete().in('id', ids);
-  if (removed.error) throw new BadRequestException(removed.error.message);
+  if (removed.error) throw databaseFailed('the write of matches', removed.error);
 }
 
 // ── Loaders ─────────────────────────────────────────────────────────────────

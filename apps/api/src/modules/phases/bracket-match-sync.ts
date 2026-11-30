@@ -1,9 +1,10 @@
-import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { hasBeenFought } from '../matches/fought-match';
 import { sidesOf } from '../matches/bout-sides';
 import { matchRulesetForPhase, restampAfterInsert } from './match-ruleset';
 import { boutSidesOfSlot, type SlotSides } from './seat-columns';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * "What should this slot's `matches` row say?", answered in one place.
@@ -124,7 +125,7 @@ export async function syncMatchToSlot(
       .from('matches')
       .update(boutSidesOfSlot(slot))
       .eq('id', existing.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     return;
   }
 
@@ -170,5 +171,5 @@ async function insertMatchForSlot(
     await syncMatchToSlot(supabase, slot, opts);
     return;
   }
-  throw new BadRequestException(error.message);
+  throw databaseFailed('the write of matches', error);
 }

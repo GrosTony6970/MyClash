@@ -5,6 +5,7 @@ import { MailService } from '../mail/mail.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { PassService } from './pass.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /** Result of one mail-out, as the organiser's button reports it. */
 export interface PassMailOutResult {
@@ -92,7 +93,7 @@ export class PassEmailService {
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     const orgId = (data as { organization_id: string } | null)?.organization_id;
     if (!orgId) throw new BadRequestException('Event not found');
     // Mailing a credential to the whole roster is an organiser act, not an
@@ -115,7 +116,7 @@ export class PassEmailService {
       .select('id,given_name,family_name,email,claimed_by_user_id')
       .eq('event_id', eventId)
       .is('claimed_by_user_id', null);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as Array<{ id: string; given_name: string; email: string | null }>;
   }
 
@@ -124,7 +125,7 @@ export class PassEmailService {
       .from('event_passes')
       .select('person_id')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_passes', error);
     return new Set(((data ?? []) as Array<{ person_id: string }>).map((row) => row.person_id));
   }
 
@@ -168,7 +169,7 @@ export class PassEmailService {
       .select('name,slug')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     const event = data as { name: string; slug: string } | null;
     if (!event) throw new BadRequestException('Event not found');
     return event;

@@ -11,7 +11,6 @@
  * row Claire corrected from Léa's address to Tom's stops being Léa's. What the rule then frees is
  * tested beside it (`auth/claimed-row-release.test.ts`).
  */
-import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImportDecision } from '@myclash/types';
 import {
@@ -20,6 +19,8 @@ import {
   writesTo,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claimed-person-sync';
 import { CsvImportService } from './csv-import.service';
 import type { CreatePersonDto } from './dto/persons.dto';
@@ -100,9 +101,10 @@ describe('the organiser adds a row to the roster', () => {
   });
 
   it('hands nothing when the row is not saved', async () => {
+    quietDatabaseLog();
     const seed = { ...emptyRoster, persons: [{ data: [] }, { error: { message: 'boom' } }] };
-    await expect(service(seed).createPerson(OPEN, LEA, 'u-claire')).rejects.toBeInstanceOf(
-      BadRequestException,
+    await expect(service(seed).createPerson(OPEN, LEA, 'u-claire')).rejects.toThrow(
+      new OwnWordsError('the write of persons: no code'),
     );
     expect(sync).not.toHaveBeenCalled();
   });
@@ -141,10 +143,11 @@ describe('the organiser edits a row of the roster', () => {
   });
 
   it('hands nothing when the edit is not saved', async () => {
+    quietDatabaseLog();
     const seed = { persons: { error: { message: 'boom' } } };
     await expect(
       service(seed).updatePerson('p-lea-open', { email: 'lea@example.com' }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toThrow(new OwnWordsError('the write of persons: no code'));
     expect(sync).not.toHaveBeenCalled();
     expect(release).not.toHaveBeenCalled();
   });

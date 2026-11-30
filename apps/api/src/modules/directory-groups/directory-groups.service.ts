@@ -7,6 +7,7 @@
  * follow-state (FollowsService) so the page renders in a couple of round-trips.
  */
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { applyReachable, isReachableEmbed } from '../fighters/directory-predicate';
 import { isFieldPublic } from '../fighters/public-visibility';
 import { type FollowState, FollowsService } from '../follows/follows.service';
@@ -117,7 +118,7 @@ export class DirectoryGroupsService {
       .insert({ owner_user_id: userId, name })
       .select('id, name, sort_order, created_at, updated_at')
       .single();
-    if (error) throw this.translateWriteError(error);
+    if (error) throw this.translateWriteError(error, 'directory_groups');
     return this.mapGroup(data as Record<string, unknown>, 0);
   }
 
@@ -138,7 +139,7 @@ export class DirectoryGroupsService {
       .eq('owner_user_id', userId)
       .select('id, name, sort_order, created_at, updated_at')
       .single();
-    if (error) throw this.translateWriteError(error);
+    if (error) throw this.translateWriteError(error, 'directory_groups');
 
     const memberCount = await this.countMembers(groupId);
     return this.mapGroup(data as Record<string, unknown>, memberCount);
@@ -173,7 +174,7 @@ export class DirectoryGroupsService {
         { group_id: groupId, global_person_id: globalPersonId },
         { onConflict: 'group_id,global_person_id', ignoreDuplicates: true },
       );
-    if (error) throw this.translateWriteError(error);
+    if (error) throw this.translateWriteError(error, 'directory_group_members');
 
     const ctx = await this.loadCardContext([globalPersonId], userId).catch((err: unknown) => {
       this.logger.warn(
@@ -292,11 +293,15 @@ export class DirectoryGroupsService {
     };
   }
 
-  /** Map a unique-violation on (owner, lower(name)) to a 409. */
-  private translateWriteError(error: { code?: string; message?: string }): Error {
-    if (error.code === '23505' || /duplicate key|unique/i.test(error.message ?? '')) {
-      return new ConflictException('group_name_in_use');
-    }
-    return new ConflictException(error.message ?? 'Could not save group');
+  /**
+   * A unique-violation on (owner, lower(name)) is the 409 the screen reads as "name in use"; any
+   * other failure answers in our words (`databaseFailed`), never as a 409.
+   */
+  private translateWriteError(
+    error: { code?: string },
+    table: 'directory_groups' | 'directory_group_members',
+  ): Error {
+    if (error.code === '23505') return new ConflictException('group_name_in_use');
+    return databaseFailed(`the write of ${table}`, error);
   }
 }

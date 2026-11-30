@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { hashPassToken, looksLikePassToken, mintPassToken, passExpiryFor } from './pass-token';
+import { databaseFailed } from '../../common/database-failed';
 
 /** What the participant's device is handed. The raw token exists only here and there. */
 export interface IssuedPass {
@@ -62,7 +63,7 @@ export class PassService {
       },
       { onConflict: 'event_id,person_id' },
     );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_passes', error);
 
     return { token, expiresAt };
   }
@@ -87,7 +88,7 @@ export class PassService {
       .eq('token_hash', hashPassToken(token))
       .eq('event_id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_passes', error);
 
     const pass = data as {
       id: string;
@@ -127,7 +128,7 @@ export class PassService {
       .select('expires_at,persons(given_name,family_name),events(name,slug,start_date)')
       .eq('token_hash', hashPassToken(token))
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_passes', error);
 
     const row = data as {
       expires_at: string | null;
@@ -174,7 +175,7 @@ export class PassService {
       .select('end_date')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     return (data as { end_date: string | null } | null)?.end_date ?? null;
   }
 }

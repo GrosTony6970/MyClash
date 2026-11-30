@@ -11,6 +11,7 @@ import { embeddedOne, resolveMatchLengths, type Embedded } from './match-lengths
 import { plannedLengthOf, sheetRestFor } from './planned-length';
 import { layRun, shiftRun, type LaidBout, type RunBout } from './lay-run';
 import type { ScheduleRunDto } from './dto/schedule-run.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 interface RunRow {
   id: string;
@@ -66,7 +67,7 @@ export class ScheduleRunService {
       .from('matches')
       .select('id, phase_id, pool_id, lice_id, scheduled_at, phases!inner(tournament_id)')
       .in('id', dto.matchIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     // `as unknown as`, like the membership read next door: the builder is
     // untyped, and the embed makes the two shapes disagree either way.
     const placed = ((data ?? []) as unknown as RunRow[]).filter(

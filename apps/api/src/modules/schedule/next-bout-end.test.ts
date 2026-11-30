@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { resolveNextBoutEnds } from './next-bout-end';
 
 /**
@@ -209,6 +210,7 @@ describe('resolveNextBoutEnds', () => {
   });
 
   it('gives every bout no end, and says so, when a read fails', async () => {
+    quietDatabaseLog();
     const { client } = db({ bars: { data: null, error: { message: 'blocks exploded' } } });
     const log = logger();
 
@@ -220,7 +222,11 @@ describe('resolveNextBoutEnds', () => {
     ]);
     expect(log.warn).toHaveBeenCalledTimes(1);
     expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT);
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain('blocks exploded');
+    // Our words, never the database's text.
+    expect(String(log.warn.mock.calls[0]?.[0])).toContain(
+      'the read of event_programme_blocks: no code',
+    );
+    expect(String(log.warn.mock.calls[0]?.[0])).not.toContain('blocks exploded');
   });
 
   it("gives every bout no end, and says so, when the Event's first day cannot be read", async () => {

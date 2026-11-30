@@ -320,6 +320,7 @@ describe('resolveMatchLengths', () => {
   });
 
   it('refuses a failed phase read rather than inventing a length', async () => {
+    quietDatabaseLog();
     const { client } = db({
       event_programme_configs: { rows: sheetRow() },
       phases: { error: { message: 'phases exploded' } },
@@ -329,7 +330,7 @@ describe('resolveMatchLengths', () => {
       resolveMatchLengths(client, EVENT, [
         { id: 'm1', phaseId: 'p1', plannedDurationOverrideMinutes: null },
       ]),
-    ).rejects.toThrow('phases exploded');
+    ).rejects.toThrow(new OwnWordsError('the read of phases: no code'));
   });
 
   it('refuses a failed bracket read rather than inventing a length', async () => {

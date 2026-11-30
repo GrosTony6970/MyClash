@@ -1,6 +1,6 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RosterPersonRow } from './roster';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The roster as an event-day desk sees it — shared by check-in and gear check.
@@ -66,7 +66,7 @@ export async function queryEventRoster(
   if (personIds) query = query.in('id', [...personIds]) as unknown as typeof query;
 
   const { data, error } = await query;
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of persons', error);
 
   const rows = (data ?? []) as unknown as RosterPersonRow[];
   return { people: rows.slice(0, limit), truncated: rows.length > limit };

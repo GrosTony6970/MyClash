@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PoolStandingsService } from './pool-standings.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { selectsFor } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 
 const fromMock = vi.fn();
 const mockSupabase = { service: { from: fromMock } };
@@ -173,6 +174,7 @@ describe('PoolStandingsService', () => {
   });
 
   it('throws if the matches query errors (never silently zeroes standings)', async () => {
+    quietDatabaseLog();
     const tournamentChain = makeChain({
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
@@ -181,7 +183,7 @@ describe('PoolStandingsService', () => {
     const poolsChain = makeAwaitableChain({ data: [], error: null });
     const matchesChain = makeAwaitableChain({
       data: null,
-      error: { message: 'column matches.scoring_payload does not exist' },
+      error: { message: 'column matches.scoring_payload does not exist', code: '42703' },
     });
     fromMock
       .mockReturnValueOnce(tournamentChain)
@@ -189,8 +191,8 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(poolsChain)
       .mockReturnValueOnce(matchesChain);
 
-    const service = makeService();
-    await expect(service.getPoolStandings('t-1', 'overall')).rejects.toThrow(/does not exist/);
+    const standings = makeService().getPoolStandings('t-1', 'overall');
+    await expect(standings).rejects.toThrow('the read of matches: undefined_column (42703)');
   });
 
   it('marks a pool completed and tallies W/points from completed matches', async () => {

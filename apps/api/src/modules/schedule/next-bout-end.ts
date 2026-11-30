@@ -2,6 +2,7 @@ import { BadRequestException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { zonedDay, zonedToUtcIso } from '@myclash/time';
 import { barDay, readEventClock } from '../../common/event-clock';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Where a bout ends when its planned length cannot be known — a FALLBACK only
@@ -54,7 +55,7 @@ async function readBarRows(
     .select('day_index, start_time')
     .eq('event_id', eventId)
     .in('block_type', ['break', 'admin']);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of event_programme_blocks', error);
   return (data ?? []) as Array<{ day_index: number; start_time: string }>;
 }
 
@@ -71,7 +72,7 @@ async function readPisteRows(
     .not('scheduled_at', 'is', null)
     // A voided bout keeps its piste and time on the row, and never happens.
     .not('status', 'eq', 'voided');
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of matches', error);
   return (data ?? []) as Array<{ lice_id: string; scheduled_at: string }>;
 }
 

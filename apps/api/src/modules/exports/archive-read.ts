@@ -15,13 +15,13 @@
  * offset: a write to one of them during the download can shift its page. They hold a few rows per
  * Event, far from one page, and are written by an organiser at a desk, not by a pad.
  */
-import { BadRequestException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
 import type { ArchiveRow } from './archive.table-spec';
 import { readOrderFor, type ArchiveTableName } from './archive.tables';
 
-type ReadResult = { data: ArchiveRow[] | null; error: { message: string } | null };
+type ReadResult = { data: ArchiveRow[] | null; error: { message: string; code?: string } | null };
 
 /** The slice of the PostgREST builder a paged read uses. */
 export type ReadChain = PromiseLike<ReadResult> & {
@@ -67,8 +67,8 @@ async function readPiece(
       });
       return rows;
     } catch (err) {
-      // A refused read is the request's fault (400), as before; a broken page is ours (500).
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      // A failed page answers in our words: a refusal is a 400, a fault a 500 (databaseFailed).
+      if (err instanceof PageReadFailed) throw databaseFailed(`a paged read of ${table}`, err);
       throw err;
     }
   }
@@ -76,14 +76,14 @@ async function readPiece(
   for (;;) {
     let query = filtered();
     for (const key of order) query = query.order(key);
-    const page = await answered(query.range(rows.length, rows.length + READ_PAGE - 1));
+    const page = await answered(query.range(rows.length, rows.length + READ_PAGE - 1), table);
     if (page.length === 0) return rows;
     rows.push(...page);
   }
 }
 
-async function answered(query: ReadChain): Promise<ArchiveRow[]> {
+async function answered(query: ReadChain, table: ArchiveTableName): Promise<ArchiveRow[]> {
   const { data, error } = await query;
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed(`a paged read of ${table}`, error);
   return data ?? [];
 }

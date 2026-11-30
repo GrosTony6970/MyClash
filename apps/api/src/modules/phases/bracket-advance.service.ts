@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { sideKey } from '@myclash/types/side-key';
 import type { EntrantKind } from '../events/tournament-kind';
 import { sidesOf } from '../matches/bout-sides';
@@ -31,6 +31,7 @@ import {
   type SeatColumns,
   type SlotSides,
 } from './seat-columns';
+import { databaseFailed } from '../../common/database-failed';
 
 @Injectable()
 export class BracketAdvanceService {
@@ -192,7 +193,7 @@ export class BracketAdvanceService {
       .eq('id', slotId)
       .select('id, registration_a_id, registration_b_id, team_a_id, team_b_id')
       .maybeSingle();
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of bracket_slots', updateError);
     if (!persisted) throw new NotFoundException(`Bracket slot ${slotId} not found`);
     const stored = sidesOfSlot(persisted as SlotSides);
     this.logger.log(
@@ -306,7 +307,7 @@ export class BracketAdvanceService {
       .eq('id', slotId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of bracket_slots', error);
     if (!data) throw new NotFoundException(`Bracket slot ${slotId} not found`);
   }
 

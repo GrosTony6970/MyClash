@@ -1,5 +1,6 @@
 import { BadRequestException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
 import { barDay, barInstant, readEventClock } from '../../common/event-clock';
 
 /**
@@ -42,10 +43,10 @@ function barEdge(day: string, time: string, zone: string): string | null {
 
 /**
  * The Pool-phase bars of these Tournaments, keyed by Tournament id. No Tournament reads
- * nothing. A failed read, or a bar that cannot be placed on the Event's clock, is a 400
- * naming the Event (ruling 1138): read as "no bar", every Pool would end at its last bout
- * and its Fighters would look free while the bar still runs. An Event that is gone is a 404
- * (`readEventClock`).
+ * nothing. A failed read is refused or a fault (`databaseFailed`), and a bar that cannot be
+ * placed on the Event's clock is a 400 naming the Event (ruling 1138): read as "no bar", every
+ * Pool would end at its last bout and its Fighters would look free while the bar still runs. An
+ * Event that is gone is a 404 (`readEventClock`).
  */
 export async function resolvePoolBlocks(
   db: SupabaseClient,
@@ -65,9 +66,7 @@ export async function resolvePoolBlocks(
       .eq('competition_phase', 'pool')
       .in('competition_id', [...tournamentIds]),
   ]);
-  if (error) {
-    throw new BadRequestException(`The Pool bars of event ${eventId}: ${error.message}`);
-  }
+  if (error) throw databaseFailed('the read of event_programme_blocks', error);
   for (const row of (data ?? []) as BarRow[]) {
     const day = barDay(firstDay, row.day_index);
     const start = day && barEdge(day, row.start_time, zone);

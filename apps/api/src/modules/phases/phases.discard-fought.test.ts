@@ -7,6 +7,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -214,6 +215,7 @@ describe('a forced "generate Pools again" over fought bouts', () => {
 
   // The close is saved by then: who asked is told whatever the delete answers.
   it('a delete that fails is an error, and who asked is still told', async () => {
+    quietDatabaseLog();
     letIn(OWNER);
     const s = pools(true, [
       { data: POOL_PHASE, error: null },
@@ -222,7 +224,7 @@ describe('a forced "generate Pools again" over fought bouts', () => {
 
     const { thrown } = await refusal(generate(s, OWNER, 1));
 
-    expect((thrown as Error).message).toBe('the phase stayed');
+    expect((thrown as Error).message).toBe('the write of phases: no code');
     // Stopped AT the delete: unchecked, the generation went on over the old bouts.
     expect(writesTo(s.supabase, 'phases').map((write) => write.op)).toEqual(['delete']);
     expect(s.frozen.tellClosedByReset.mock.calls).toEqual([[CLOSED]]);

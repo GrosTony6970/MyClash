@@ -3,8 +3,9 @@
  * organiser deletes Anna while the database drops the connection on that read. MyClash cannot tell
  * whether Anna is registered, so it deletes nothing and says why.
  */
-import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PersonsService } from './persons.service';
 
@@ -13,6 +14,7 @@ const ANNA = 'person-anna';
 
 describe("a Person's delete when the Registration read fails", () => {
   it('stops with the error and deletes nothing', async () => {
+    quietDatabaseLog();
     const supabase = mockSupabase({
       registrations: { data: null, error: { message: 'connection reset' } },
       team_slots: { rows: [] },
@@ -25,8 +27,8 @@ describe("a Person's delete when the Registration read fails", () => {
       (e: unknown) => e,
     );
 
-    expect(error).toBeInstanceOf(BadRequestException);
-    expect((error as BadRequestException).message).toBe('connection reset');
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as OwnWordsError).message).toBe('the read of registrations: no code');
     expect(selectsFor(supabase.from, 'registrations')).toEqual(['id']);
     expect(filtersFor(supabase.from, 'registrations', 'eq')).toEqual([['person_id', ANNA]]);
     expect(supabase.writes).toEqual([]);

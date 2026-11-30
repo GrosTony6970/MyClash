@@ -152,7 +152,7 @@ export async function resolveMatchLengths(
 
   const phaseIds = [...new Set(inputs.map((input) => input.phaseId))];
   const phasesRes = await db.from('phases').select('id, type, tournament_id').in('id', phaseIds);
-  if (phasesRes.error) throw new BadRequestException(phasesRes.error.message);
+  if (phasesRes.error) throw databaseFailed('the read of phases', phasesRes.error);
   const phases = new Map(((phasesRes.data ?? []) as PhaseRow[]).map((phase) => [phase.id, phase]));
 
   for (const id of phaseIds) {

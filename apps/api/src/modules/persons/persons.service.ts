@@ -29,6 +29,7 @@ import { EVENT_IMPORT_COLUMNS } from './csv-columns';
 import type { CsvRow } from './csv-import.service';
 import { detectDuplicate, importDuplicateReason, personNameKey } from './duplicate-guard';
 import type { CreatePersonDto, UpdatePersonDto } from './dto/persons.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /** A profile as the import's matcher reads it. */
 type GlobalPersonRow = {
@@ -60,7 +61,7 @@ export class PersonsService {
       .order('family_name', { ascending: true })
       .order('given_name', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []).map((p) => this.mapPerson(p as Record<string, unknown>));
   }
 
@@ -73,7 +74,7 @@ export class PersonsService {
       .eq('id', personId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     if (!data) throw new NotFoundException(`Person ${personId} not found`);
     return this.mapPerson(data as Record<string, unknown>);
   }
@@ -230,7 +231,7 @@ export class PersonsService {
       .select(`*, clubs ( name )`)
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of persons', error);
     return { ...(await this.savedRow(data as Record<string, unknown>)), mintedIdentity };
   }
 
@@ -256,7 +257,7 @@ export class PersonsService {
       .select(`*, clubs ( name )`)
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of persons', error);
     if (!data) throw new NotFoundException(`Person ${personId} not found`);
     // An edit may leave the row with an address that is not its holder's: asked before the sync.
     await freeRowOfAnotherAddress({ supabase: this.supabase, logger: this.logger }, data);
@@ -274,7 +275,7 @@ export class PersonsService {
       .eq('person_id', personId)
       .limit(1);
     // A failed read is no answer: deleting on it could take a Person who has Registrations.
-    if (regsError) throw new BadRequestException(regsError.message);
+    if (regsError) throw databaseFailed('the read of registrations', regsError);
 
     if (regs && regs.length > 0) {
       throw new BadRequestException(

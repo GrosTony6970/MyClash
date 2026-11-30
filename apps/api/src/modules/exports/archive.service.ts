@@ -43,6 +43,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
+import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import type {
   ArchiveInclude,
@@ -56,8 +57,9 @@ import type {
   RestoreResult,
 } from './archive.types';
 
-type QueryResult<T> = { data: T | null; error: { message: string } | null };
-type QueryListResult = { data: ArchiveRow[] | null; error: { message: string } | null };
+type QueryError = { message: string; code?: string };
+type QueryResult<T> = { data: T | null; error: QueryError | null };
+type QueryListResult = { data: ArchiveRow[] | null; error: QueryError | null };
 type QueryChain = PromiseLike<QueryListResult> & {
   select: (columns?: string, options?: Record<string, unknown>) => QueryChain;
   eq: (column: string, value: unknown) => QueryChain;
@@ -771,9 +773,13 @@ export class ArchiveService {
     );
   }
 
-  private async getRequiredRow(table: string, id: string, label: string): Promise<ArchiveRow> {
+  private async getRequiredRow(
+    table: 'events' | 'tournaments',
+    id: string,
+    label: string,
+  ): Promise<ArchiveRow> {
     const { data, error } = await this.db().from(table).select('*').eq('id', id).maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     if (!data) throw new NotFoundException(`${label} ${id} not found`);
     return data;
   }
@@ -798,9 +804,9 @@ export class ArchiveService {
    * A kind trigger's refusal (an entrant or a phase the Tournament's kind does not take) is the
    * named 409 the doors answer, not the trigger's raw text.
    */
-  private async insertRows(table: string, rows: ArchiveRow[]): Promise<void> {
+  private async insertRows(table: ArchiveTableName, rows: ArchiveRow[]): Promise<void> {
     const { error } = await this.db().from(table).insert(rows).select('*');
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error) throw entrantKindRefusal(error) ?? databaseFailed(`the write of ${table}`, error);
   }
 
   private async uniqueEventSlug(orgId: string, desired: string): Promise<string> {

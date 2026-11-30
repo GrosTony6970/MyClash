@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { BracketAdvanceService } from './bracket-advance.service';
 import { buildSelfRef, grandFinalEndsBracket, resolveLoser } from './bracket-refs';
 import { singleElimBracket } from '@myclash/rules/scheduling';
 import { selectsFor, supabaseRpc } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { rulesOf } from './match-rules.fixtures';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -564,9 +565,9 @@ describe('BracketAdvanceService.advanceByeSlots', () => {
 // row actually persisted: the service was issuing
 // `update(...).eq(...)` without `.select()` and without checking the
 // returned `error`, so an FK violation or a stale slotId was swallowed.
-// These tests pin the contract: zero-rows → NotFoundException, supabase
-// error → BadRequestException. The Nest exception filter then surfaces
-// a 4xx instead of a lying 200.
+// These tests pin the contract: zero-rows → NotFoundException, a supabase
+// error → databaseFailed (a refusal 400, a fault 500). The Nest exception
+// filter then surfaces an error instead of a lying 200.
 
 // ── advanceFromSlot — fails loud ──────────────────────────────────────────────
 //
@@ -1066,18 +1067,19 @@ describe('BracketAdvanceService.overrideSlot — fails loud', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('throws BadRequestException with the supabase message on error', async () => {
+  it('answers a refused write with our 400, never the database text', async () => {
+    quietDatabaseLog();
     const mockSupabase = makeOverrideMock({
       data: null,
-      error: { message: 'violates foreign key constraint' },
+      error: { message: 'violates foreign key constraint', code: '23503' },
     });
     const service = new BracketAdvanceService(mockSupabase as never);
 
     await expect(
       service.overrideSlot('slot-1', fighter('orphan-reg-a'), fighter('reg-b')),
-    ).rejects.toThrow(/violates foreign key constraint/);
-    await expect(
-      service.overrideSlot('slot-1', fighter('orphan-reg-a'), fighter('reg-b')),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'database_refused', message: 'The database refused this request.' },
+    });
   });
 });

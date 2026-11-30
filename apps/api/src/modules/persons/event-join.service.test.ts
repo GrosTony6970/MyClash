@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventJoinService } from './event-join.service';
 
@@ -275,16 +269,7 @@ describe('EventJoinService — an account joins an Event by itself (rulings 516,
     });
   });
 
-  it('a database fault with nothing found keeps its own error, never "ask the organiser"', async () => {
-    const fault = new BadRequestException('connection reset');
-    createPerson.mockRejectedValue(fault);
-    const { joins } = service({
-      events: [ok(OPEN_EVENT)],
-      global_persons: [ok([PROFILE])],
-      persons: [ok([]), ok([]), ok([]), ok([])],
-    });
-    await expect(joins.join('ev-1', ACCOUNT, READER, {})).rejects.toBe(fault);
-  });
+  // A refusal or a fault inside the add: event-join.create-fault.test.ts, through the real add.
 });
 
 /**

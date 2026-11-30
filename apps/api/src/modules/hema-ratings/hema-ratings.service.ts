@@ -678,7 +678,7 @@ export class HemaRatingsService {
       )
       .not('hema_ratings_id', 'is', null)
       .order('family_name', { ascending: true });
-    if (personsErr) throw new BadRequestException(personsErr.message);
+    if (personsErr) throw databaseFailed('the read of global_persons', personsErr);
 
     type Row = {
       id: string;
@@ -749,7 +749,7 @@ export class HemaRatingsService {
       .select('id, synced_at, fighter_count')
       .order('synced_at', { ascending: false })
       .limit(capped);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of hema_ratings_snapshots', error);
     return ((data ?? []) as Array<{ id: string; synced_at: string; fighter_count: number }>).map(
       (row) => ({ id: row.id, syncedAt: row.synced_at, fighterCount: row.fighter_count }),
     );
@@ -789,7 +789,7 @@ export class HemaRatingsService {
       .select('id, hema_ratings_id')
       .eq('id', globalPersonId)
       .maybeSingle();
-    if (personErr) throw new BadRequestException(personErr.message);
+    if (personErr) throw databaseFailed('the read of global_persons', personErr);
     if (!person) throw new NotFoundException(`Global person ${globalPersonId} not found`);
     const hemaRatingsId = (person as { hema_ratings_id: string | null }).hema_ratings_id;
     if (!hemaRatingsId) {

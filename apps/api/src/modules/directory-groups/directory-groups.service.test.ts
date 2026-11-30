@@ -3,11 +3,13 @@
  *
  * Covers the bits with real logic:
  *   ✓ compact stats win-rate derivation (rounding + div-by-zero → null)
- *   ✓ duplicate group name → ConflictException (23505 mapping)
+ *   ✓ duplicate group name → ConflictException (23505 mapping); any other failure in our words
  *   (reachability, privacy and failed reads: directory-groups.privacy.test.ts)
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ConflictException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { MemberStatsService } from './member-stats.service';
 import { DirectoryGroupsService } from './directory-groups.service';
 
@@ -16,7 +18,7 @@ function makeChain(result: unknown) {
     maybeSingle: vi.fn().mockResolvedValue(result),
     single: vi.fn().mockResolvedValue(result),
   };
-  for (const key of ['select', 'eq', 'in', 'order', 'insert', 'update', 'delete', 'upsert']) {
+  for (const key of ['select', 'eq', 'in', 'is', 'order', 'insert', 'update', 'delete', 'upsert']) {
     chain[key] = vi.fn().mockReturnValue(chain);
   }
   return chain;
@@ -85,5 +87,44 @@ describe('DirectoryGroupsService', () => {
       makeChain({ data: null, error: { code: '23505', message: 'duplicate key' } }),
     );
     await expect(service.createGroup('user-1', 'Rivals')).rejects.toThrow(ConflictException);
+  });
+
+  /**
+   * The screen reads any 409 as "name in use" (web-public `useDirectoryGroups.ts`), so only a
+   * unique violation may answer one. Any other failure answers in our words.
+   */
+  it('answers "name in use" for a unique violation only, read from its code', async () => {
+    quietDatabaseLog();
+    from.mockReturnValue(makeChain({ data: null, error: { code: '23505', message: 'x' } }));
+    await expect(service.createGroup('user-1', 'Rivals')).rejects.toMatchObject({
+      status: 409,
+      response: { message: 'group_name_in_use' },
+    });
+
+    from.mockReturnValue(makeChain({ data: null, error: { code: '23514', message: 'x' } }));
+    await expect(service.createGroup('user-1', 'Rivals')).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'database_refused', message: 'The database refused this request.' },
+    });
+
+    from.mockReturnValue(makeChain({ data: null, error: { message: 'fetch failed' } }));
+    const fault = service.createGroup('user-1', 'Rivals');
+    await expect(fault).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(fault).rejects.toThrow('the write of directory_groups: no code');
+  });
+
+  it("names the members' table when adding a member fails", async () => {
+    quietDatabaseLog();
+    from.mockImplementation((table: string) => {
+      if (table === 'directory_groups') return makeChain({ data: { id: 'g-1' }, error: null });
+      if (table === 'global_persons') {
+        return makeChain({ data: { id: 'gp-1', deleted_at: null }, error: null });
+      }
+      // The members' upsert is awaited as it is: its answer is the builder's own.
+      return { upsert: vi.fn().mockResolvedValue({ error: { message: 'fetch failed' } }) };
+    });
+    const fault = service.addMember('user-1', 'g-1', { globalPersonId: 'gp-1' });
+    await expect(fault).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(fault).rejects.toThrow('the write of directory_group_members: no code');
   });
 });

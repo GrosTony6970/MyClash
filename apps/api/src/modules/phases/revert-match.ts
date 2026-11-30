@@ -1,9 +1,9 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { nextSequence } from '../matches/timeline-sequence';
 import { unplayedMatchColumns } from '../matches/unplayed-match-columns';
 import { voidResetEntries } from '../matches/void-reset-entries';
 import { matchRulesetForBout } from './match-ruleset';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Put one bout back to unplayed, from outside MatchesService.
@@ -54,7 +54,7 @@ export async function revertMatchToUnplayed(
     .update({ voided: true, voided_reason: reason })
     .eq('match_id', matchId)
     .eq('voided', false);
-  if (voidedExchanges.error) throw new BadRequestException(voidedExchanges.error.message);
+  if (voidedExchanges.error) throw databaseFailed('the write of exchanges', voidedExchanges.error);
 
   await voidResetEntries(supabase, matchId, reason);
 
@@ -64,7 +64,7 @@ export async function revertMatchToUnplayed(
     .from('matches')
     .update(unplayedMatchColumns(ruleset))
     .eq('id', matchId);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the write of matches', error);
 }
 
 /** A `reset_match` row at the next sequence for the bout (`nextSequence`). */
@@ -84,5 +84,5 @@ async function insertResetEvent(
     staff_account_id: actor.staffAccountId ?? null,
     occurred_at: new Date().toISOString(),
   });
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the write of match_events', error);
 }
