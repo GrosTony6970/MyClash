@@ -280,6 +280,9 @@ export class ExportsService {
         )
         .eq('event_id', eventId),
     ]);
+    // A fault is not an empty Event: the file would download as `{ event: null, tournaments: [] }`.
+    if (eventRes.error) throw databaseFailed('the read of events', eventRes.error);
+    if (tournamentsRes.error) throw databaseFailed('the read of tournaments', tournamentsRes.error);
 
     return {
       event: eventRes.data,

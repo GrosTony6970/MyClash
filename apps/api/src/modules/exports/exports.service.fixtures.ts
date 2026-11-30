@@ -18,7 +18,12 @@ export interface Recorded {
   filters: { op: string; column: string; value: unknown }[];
 }
 
-export function makeService(data: TableData, error: { message: string } | null = null) {
+/** `failure` answers every read, or only the reads of `failingTable` when one is named. */
+export function makeService(
+  data: TableData,
+  failure: { message: string } | null = null,
+  failingTable?: string,
+) {
   const recorded: Recorded[] = [];
 
   const supabase = {
@@ -26,6 +31,7 @@ export function makeService(data: TableData, error: { message: string } | null =
       from(table: string) {
         const entry: Recorded = { table, select: '', filters: [] };
         recorded.push(entry);
+        const error = failingTable && failingTable !== table ? null : failure;
 
         const rows = (data[table as keyof TableData] ?? []) as Row[] | Row | null;
         const listResult = { data: Array.isArray(rows) ? rows : [], error };

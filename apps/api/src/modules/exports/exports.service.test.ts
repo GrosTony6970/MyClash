@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { ExportsController } from './exports.controller';
 import { ExportsService } from './exports.service';
 
 import { BASE, MATCH_ROWS, makeService, type Row } from './exports.service.fixtures';
@@ -213,13 +214,15 @@ describe('ExportsService — HEMA Ratings submission', () => {
 
   it('throws in our words instead of exporting an empty file when a query fails', async () => {
     quietDatabaseLog();
-    const { service } = makeService(BASE, { message: 'column lea@example.com does not exist' });
+    // Only the Event's read fails: this is the one test that guards it (`fetchOne`).
+    const { service } = makeService(
+      BASE,
+      { message: 'column lea@example.com does not exist' },
+      'events',
+    );
     const failure = await service.previewHemaRatingsSubmission('event-1').catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(OwnWordsError);
-    // The Event and its Tournaments are read side by side: either read's failure is the answer.
-    expect(['the read of events: no code', 'the read of tournaments: no code']).toContain(
-      (failure as Error).message,
-    );
+    expect((failure as Error).message).toBe('the read of events: no code');
   });
 
   it('names the zip after the event slug', async () => {
@@ -300,5 +303,38 @@ describe('ExportsService — HEMA Ratings submission', () => {
       const preview = await service.previewHemaRatingsSubmission('event-1');
       expect(preview.counts.fighters).toBe(2);
     });
+  });
+});
+
+// Ruling 1161: both reads dropped their error, so a fault downloaded `{ event: null, tournaments: [] }`.
+describe('ExportsService — the full event JSON', () => {
+  const FAULT = { message: 'column lea@example.com does not exist' };
+
+  it('a failed read of the Event or its Tournaments is a fault in our words', async () => {
+    quietDatabaseLog();
+    for (const [table, message] of [
+      ['events', 'the read of events: no code'],
+      ['tournaments', 'the read of tournaments: no code'],
+    ]) {
+      const { service } = makeService(BASE, FAULT, table);
+      const failure = await service.generateEventJson('event-1').catch((e: unknown) => e);
+      expect(failure).toBeInstanceOf(OwnWordsError);
+      expect((failure as Error).message).toBe(message);
+    }
+  });
+
+  it('the download sends no file when a read fails', async () => {
+    quietDatabaseLog();
+    const { service } = makeService(BASE, FAULT, 'tournaments');
+    const archives = { assertEventAdmin: vi.fn(async () => ({})) };
+    const controller = new ExportsController(service, {} as never, archives as never, {} as never);
+    const reply = { header: vi.fn(() => reply), send: vi.fn(() => reply) };
+
+    const failure = await controller
+      .fullJson('event-1', { headers: {} } as never, reply as never)
+      .catch((e: unknown) => e);
+
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect(reply.send).not.toHaveBeenCalled();
   });
 });
