@@ -10,6 +10,7 @@ import type {
   ToolCall,
   ToolDefinition,
 } from './provider-adapter.interface';
+import { classifiedCall } from './ai-call-failure';
 import { findModel, getDefaultModel } from '../model-registry';
 
 function mapTools(tools: ToolDefinition[]): OpenAI.ChatCompletionTool[] {
@@ -62,7 +63,8 @@ function mapStopReason(r: string | null | undefined): GenerationStopReason {
 @Injectable()
 export class OpenAIAdapter implements ProviderAdapter {
   async generate(apiKey: string, request: GenerationRequest): Promise<GenerationResult> {
-    const client = new OpenAI({ apiKey });
+    // No retry (ruling 1170): each attempt is its own metered call (`ai-call-failure.ts`).
+    const client = new OpenAI({ apiKey, maxRetries: 0 });
     const model = findModel('openai', request.model);
     const supportsTemperature = model?.supportsTemperature ?? true;
     const messages: OpenAI.ChatCompletionMessageParam[] = request.messages
@@ -71,18 +73,22 @@ export class OpenAIAdapter implements ProviderAdapter {
           { role: 'system', content: request.system },
           { role: 'user', content: request.user ?? '' },
         ];
-    const response = await client.chat.completions.create({
-      model: request.model,
-      max_tokens: request.maxTokens,
-      ...(supportsTemperature ? { temperature: request.temperature } : {}),
-      messages,
-      ...(request.tools?.length
-        ? {
-            tools: mapTools(request.tools),
-            tool_choice: request.toolChoice === 'required' ? 'required' : 'auto',
-          }
-        : {}),
-    });
+    const response = await classifiedCall(
+      () =>
+        client.chat.completions.create({
+          model: request.model,
+          max_tokens: request.maxTokens,
+          ...(supportsTemperature ? { temperature: request.temperature } : {}),
+          messages,
+          ...(request.tools?.length
+            ? {
+                tools: mapTools(request.tools),
+                tool_choice: request.toolChoice === 'required' ? 'required' : 'auto',
+              }
+            : {}),
+        }),
+      (error) => (error instanceof OpenAI.APIError ? error.status : undefined),
+    );
 
     const choice = response.choices[0];
     const text = choice?.message?.content ?? '';

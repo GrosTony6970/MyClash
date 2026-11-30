@@ -8,15 +8,13 @@ import { createHash } from 'crypto';
 import type {
   AIProvider,
   GenerationRequest,
-  GenerationResult,
 } from '../ai-providers/adapters/provider-adapter.interface';
 import { parseModelJson } from '../../common/model-json';
-import { UUID_SHAPE as UUID_RE } from '../../common/uuid-shape';
 import { getCheapestModel } from '../ai-providers/model-registry';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 import type { DataQualityFindingStatus } from './dto/data-quality.dto';
-import { PlatformAISettingsService } from './platform-ai-settings.service';
+import { PlatformAISettingsService, toActorUuid } from './platform-ai-settings.service';
 import { databaseFailed } from '../../common/database-failed';
 
 type FindingType =
@@ -46,19 +44,6 @@ type AIRanking = {
 };
 
 const FALLBACK_AI_SUMMARY = 'AI summary unavailable.';
-
-/**
- * Coerce an actor identifier to a value the UUID `actor_user_id`
- * columns (scans, usage log) will accept. The daily cron has no human
- * actor, and the controller falls back to the string 'unknown' when
- * identity is unresolved — neither is a UUID, and Postgres rejects the
- * insert outright ("invalid input syntax for type uuid"). Anything that
- * isn't a UUID is stored as NULL; both columns are nullable FKs to
- * auth.users, and NULL already means "no linked user".
- */
-function toActorUuid(actorUserId: string | null): string | null {
-  return actorUserId && UUID_RE.test(actorUserId) ? actorUserId : null;
-}
 
 /**
  * Cap how many candidates we feed to the LLM ranker — one paid call each.
@@ -993,21 +978,18 @@ export class AIDataQualityService {
 
     const findings = [];
     for (const candidate of candidates) {
-      const { ranking, usage, keyId } = await this.rankCandidate(candidate, activeKey.provider);
-      await this.logUsage(actorUserId, activeKey.provider, usage, keyId ?? activeKey.id);
+      const ranking = await this.rankCandidate(candidate, activeKey.provider, actorUserId);
       findings.push(this.toFindingRow(scanId, candidate, ranking));
     }
     return findings;
   }
 
+  /** One paid call, metered by the platform key's own door before it runs (ruling 1164). */
   private async rankCandidate(
     candidate: Candidate,
     provider: AIProvider,
-  ): Promise<{
-    ranking: AIRanking;
-    usage: Pick<GenerationResult, 'inputTokens' | 'outputTokens' | 'costEur'>;
-    keyId?: string;
-  }> {
+    actorUserId: string,
+  ): Promise<AIRanking> {
     const request: GenerationRequest = {
       system:
         'You review MyClash platform data-quality candidates. Return strict JSON only with confidence, severity, explanation, and recommendedAction. Do not ask to auto-edit records.',
@@ -1025,16 +1007,11 @@ export class AIDataQualityService {
       temperature: 0.1,
     };
 
-    const result = await this.platformAI.generate(request);
-    return {
-      ranking: this.parseAIRanking(result.text, candidate),
-      usage: {
-        inputTokens: result.inputTokens,
-        outputTokens: result.outputTokens,
-        costEur: result.costEur,
-      },
-      keyId: result.keyId,
-    };
+    const result = await this.platformAI.generate(request, {
+      actorUserId,
+      feature: 'super_admin_data_quality',
+    });
+    return this.parseAIRanking(result.text, candidate);
   }
 
   private parseAIRanking(text: string, candidate: Candidate): AIRanking {
@@ -1062,24 +1039,6 @@ export class AIDataQualityService {
         recommendedAction: 'Review deterministic evidence manually.',
       };
     }
-  }
-
-  private async logUsage(
-    actorUserId: string,
-    provider: string,
-    usage: Pick<GenerationResult, 'inputTokens' | 'outputTokens' | 'costEur'>,
-    keyId?: string,
-  ): Promise<void> {
-    await this.supabase.service.from('platform_ai_usage_log').insert({
-      actor_user_id: toActorUuid(actorUserId),
-      feature: 'super_admin_data_quality',
-      provider,
-      platform_ai_key_id: keyId ?? null,
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      cost_eur: usage.costEur,
-      created_at: new Date().toISOString(),
-    });
   }
 
   private toFindingRow(scanId: string, candidate: Candidate, ranking: AIRanking) {

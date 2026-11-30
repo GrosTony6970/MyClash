@@ -107,7 +107,7 @@ describe('AIDataQualityService', () => {
     expect(generateMock).not.toHaveBeenCalled();
   });
 
-  it('creates deterministic duplicate findings, AI-ranks them, and logs platform usage', async () => {
+  it('creates deterministic duplicate findings, AI-ranks them on the metered platform key', async () => {
     const scanInsert = chain({ id: 'scan-1' });
     const findingsUpsert = chain(null);
     const scanUpdate = chain(null);
@@ -186,12 +186,13 @@ describe('AIDataQualityService', () => {
     expect(result.findingCount).toBeGreaterThanOrEqual(2);
     expect(generateMock).toHaveBeenCalled();
     expect(findingsUpsert.upsert).toHaveBeenCalled();
-    expect(usageInsert.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        feature: 'super_admin_data_quality',
-        actor_user_id: actorUuid,
-      }),
-    );
+    // The platform key's door meters each call before it runs (ruling 1164): the scan names who
+    // started it and the feature, and writes no usage row of its own.
+    expect(generateMock).toHaveBeenCalledWith(expect.anything(), {
+      actorUserId: actorUuid,
+      feature: 'super_admin_data_quality',
+    });
+    expect(usageInsert.insert).not.toHaveBeenCalled();
     const persisted = findingsUpsert.upsert.mock.calls[0]?.[0] as Array<{
       finding_type: string;
       evidence_json?: { reasons?: string[] };

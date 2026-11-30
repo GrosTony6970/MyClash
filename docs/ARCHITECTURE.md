@@ -5408,7 +5408,7 @@ Shared AI layer required by all AI-powered features (NLQ, Recap Generator, etc.)
 
 **`organization_ai_settings`** — one row per org, stores provider name + AES-256-GCM ciphertext + IV. RLS: owner/admin read; writes via service_role only.
 
-**`ai_usage_log`** — one row per LLM call with `event_id`, `organization_id`, `feature`, token counts, and `cost_eur`. Indexed on `event_id` and `organization_id`. RLS: owner/admin read.
+**`ai_usage_log`** — one row per LLM call with `event_id`, `organization_id`, `feature`, token counts, `cost_eur` and `status` (`pending`, `done`, `failed`; migration `0292`, no default). Indexed on `event_id` and `organization_id`. RLS on, no rule since `0274`: only the API reads and writes it. The API writes the row as `pending`, holding the call's estimated maximum cost, BEFORE the provider is called (rulings 1163, 1164: no row, no call), then sets `done` with the real cost, or `failed` at 0 (the provider refused it) or still at the estimate (a timeout or a lost connection, which the provider may have billed; ruling 1166). The one writer is `meteredCall` (`ai-providers/ai-meter.ts`), for the Fighter and platform usage tables too.
 
 **`events.ai_spend_cap_eur`** — nullable `NUMERIC(10,4)` column added via migration `0029_ai_infrastructure.sql`. NULL = no cap.
 
@@ -5422,7 +5422,8 @@ Shared AI layer required by all AI-powered features (NLQ, Recap Generator, etc.)
 saveKey(orgId, provider, rawKey): Promise<void>        // AES-256-GCM encrypt + upsert
 deleteKey(orgId): Promise<void>
 getProviderConfig(orgId): Promise<{ provider, hasKey: true, updatedAt } | null>
-generate(orgId, request): Promise<GenerationResult>    // decrypt key → adapter → normalised result
+prepare(orgId, request): Promise<PreparedCall>         // decrypt key, resolve model, estimate, key budget
+run(prepared, { eventId, organizationId }, feature)    // pending usage row → adapter → done / failed
 ```
 
 **Encryption:** AES-256-GCM via Node `crypto`. Secret derived from `AI_KEY_SECRET` env var (32-byte hex, 64 chars). Module init throws `Error('AI_KEY_SECRET env var is required')` if absent. IV is 12 random bytes generated per save; auth tag appended to ciphertext; both stored as base64.
@@ -5448,7 +5449,7 @@ generateWithCap(orgId, eventId, feature, request): Promise<GenerationResult>
 getUsageSummary(eventId): Promise<{ totalSpendEur, cap, remainingEur, callCount }>
 ```
 
-`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum >= cap`; otherwise calls `AIProvidersService.generate()` and inserts one usage log row.
+`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum >= cap`; otherwise runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
 
 **API endpoint:**
 
@@ -5494,7 +5495,7 @@ Organizer BYOK keys are event/org scoped and must never power platform-super-adm
 
 **`platform_ai_settings`** - singleton row (`setting_key = 'super_admin'`) with provider, AES-256-GCM ciphertext, IV, updater, and updated timestamp. RLS on, no policy since migration `0247`: nobody reads or writes it through PostgREST; the API reads and writes it through guarded super-admin routes.
 
-**`platform_ai_usage_log`** - platform-level LLM usage rows with `feature = 'super_admin_data_quality'`, provider, token counts, cost, and actor. This avoids weakening `ai_usage_log.event_id` and keeps event spend caps org-scoped.
+**`platform_ai_usage_log`** - platform-level LLM usage rows with `feature = 'super_admin_data_quality'`, provider, model, token counts, cost, `status` and actor (`model` and `status` since `0292`; written by the same meter as `ai_usage_log`, before the call). This avoids weakening `ai_usage_log.event_id` and keeps event spend caps org-scoped.
 
 **`ai_data_quality_scans`** - manual scan history with actor, status, candidate/finding counts, errors, and timestamps.
 

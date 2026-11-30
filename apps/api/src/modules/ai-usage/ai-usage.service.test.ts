@@ -4,8 +4,12 @@ import { AIUsageService } from './ai-usage.service';
 import { BudgetExceededException } from './budget-exceeded.exception';
 import { SpendCapExceededException } from './spend-cap.exception';
 
+// `run` is the paid call (metered by `AIProvidersService`); `prepare` resolves the key and prices
+// the call before any budget is checked.
 const mockProviderGenerate = vi.fn();
-const mockAIProviders = { generate: mockProviderGenerate };
+const mockPrepare = vi.fn();
+const mockAIProviders = { prepare: mockPrepare, run: mockProviderGenerate };
+const PREPARED = { estimateEur: 0.05 };
 
 const mockIsEnabled = vi.fn();
 const mockFlags = { isEnabled: mockIsEnabled };
@@ -57,6 +61,7 @@ describe('AIUsageService.generateWithCap', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsEnabled.mockResolvedValue(false);
+    mockPrepare.mockResolvedValue(PREPARED);
     service = new AIUsageService(
       mockAIProviders as never,
       mockSupabase as never,
@@ -101,26 +106,24 @@ describe('AIUsageService.generateWithCap', () => {
     expect(mockProviderGenerate).not.toHaveBeenCalled();
   });
 
-  it('inserts usage log row after successful generation', async () => {
-    const insertChain = makeChain({ data: null, error: null });
+  // The meter writes the usage row, before the call (ruling 1163): this door writes none of its own.
+  it('runs the prepared call, metered to the Event and the organisation', async () => {
+    const usageChain = makeChain({ data: null, error: null });
     fromMock.mockImplementation((table: string) => {
       if (table === 'events') return makeChain({ data: { ai_spend_cap_eur: null }, error: null });
-      if (table === 'ai_usage_log') return insertChain;
+      if (table === 'ai_usage_log') return usageChain;
       return makeChain({ data: null, error: null });
     });
     mockProviderGenerate.mockResolvedValue(fakeResult);
 
     await service.generateWithCap('org-1', 'event-1', 'nlq', baseRequest);
-    expect(insertChain.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event_id: 'event-1',
-        organization_id: 'org-1',
-        feature: 'nlq',
-        input_tokens: 10,
-        output_tokens: 5,
-        cost_eur: 0.001,
-      }),
+    expect(mockPrepare).toHaveBeenCalledWith('org-1', baseRequest);
+    expect(mockProviderGenerate).toHaveBeenCalledWith(
+      PREPARED,
+      { eventId: 'event-1', organizationId: 'org-1' },
+      'nlq',
     );
+    expect(usageChain.insert).not.toHaveBeenCalled();
   });
 
   it('throws ServiceUnavailableException when disable_ai_features is on', async () => {

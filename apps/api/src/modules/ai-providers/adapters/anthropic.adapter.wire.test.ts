@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALWAYS_ON_THINKING_HEADROOM, AnthropicAdapter } from './anthropic.adapter';
+import { AnthropicAdapter } from './anthropic.adapter';
+import { ALWAYS_ON_THINKING_HEADROOM } from '../model-registry';
+import { AiCallFailure } from './ai-call-failure';
 import {
   anthropicMessagesRoute,
+  droppedConnectionRoute,
   recordFetch,
+  statusRoute,
   unauthorizedRoute,
   type WireRecorder,
 } from './wire-recorder.fixtures';
@@ -252,6 +256,30 @@ describe('AnthropicAdapter on the wire', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain('401');
     expect((error as Error).message).not.toContain(KEY);
+    expect(wire.requests).toHaveLength(1);
+  });
+
+  // Rulings 1166 and 1170: the SDK sends each attempt once (it retries 529, 524 and a dropped
+  // connection by default), and the failure says whether the provider answered it.
+  it.each([
+    ['an overload the provider answered (529)', statusRoute(529), true],
+    ['a Cloudflare timeout (524)', statusRoute(524), false],
+    ['a dropped connection', droppedConnectionRoute, false],
+  ])('sends %s once, and classifies it', async (_case, route, answered) => {
+    useWire({ 'POST /v1/messages': route });
+
+    const error = await new AnthropicAdapter()
+      .generate(KEY, {
+        system: 's',
+        user: 'u',
+        model: 'claude-sonnet-5-5',
+        maxTokens: 10,
+        temperature: 0,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(AiCallFailure);
+    expect((error as AiCallFailure).answered).toBe(answered);
     expect(wire.requests).toHaveLength(1);
   });
 });

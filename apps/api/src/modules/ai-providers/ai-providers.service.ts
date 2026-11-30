@@ -15,10 +15,9 @@ import {
   type AiKeyListItem,
   type AiKeyScopeConfig,
   type CreateKeyInput,
-  type ResolvedActiveKey,
   type UpdateKeyInput,
 } from './ai-key-store';
-import { resolveModel } from './model-registry';
+import { meteredCall, prepareCall, type PreparedCall } from './ai-meter';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed } from '../../common/database-failed';
@@ -160,13 +159,34 @@ export class AIProvidersService implements OnModuleInit {
     if (error) throw databaseFailed('the write of organization_ai_settings', error);
   }
 
-  // ── Organization generate (active key + per-key budget) ────────────────────
+  // ── Organization generate: prepare, then the caller's budgets, then run ────
 
-  async generate(orgId: string, request: GenerationRequest): Promise<GenerationResult> {
+  /**
+   * The organisation's active key, the model and the call's estimate, resolved once, and the
+   * key's own budget checked. The caller checks its other budgets with the same estimate, then
+   * calls `run` (`AIUsageService.generateWithCap`).
+   */
+  async prepare(orgId: string, request: GenerationRequest): Promise<PreparedCall> {
     const active = await this.orgKeys.resolveActiveKey(orgId);
     if (!active) throw new NotFoundException('No AI provider configured for this organization');
-    await this.assertKeyBudget(this.orgKeys, active, 'organization-key');
-    return this.runAdapter(active, request);
+    const prepared = prepareCall(active, request);
+    await this.assertKeyBudget(this.orgKeys, prepared, 'organization-key');
+    return prepared;
+  }
+
+  /** Runs a prepared call, metered to the Event and the organisation that pay for it. */
+  run(
+    prepared: PreparedCall,
+    owner: { eventId: string; organizationId: string },
+    feature: string,
+  ): Promise<GenerationResult> {
+    return meteredCall(
+      { supabase: this.supabase, scope: ORG_SCOPE },
+      prepared,
+      { event_id: owner.eventId, organization_id: owner.organizationId },
+      feature,
+      this.adapters[prepared.active.provider],
+    );
   }
 
   // ── Per-fighter BYOK (fighter_ai_keys) ─────────────────────────────────────
@@ -211,31 +231,22 @@ export class AIProvidersService implements OnModuleInit {
   ): Promise<GenerationResult> {
     const active = await this.fighterKeys.resolveActiveKey(globalPersonId);
     if (!active) throw new NotFoundException('No AI provider configured for this fighter');
-    await this.assertKeyBudget(this.fighterKeys, active, 'fighter-key');
-    const result = await this.runAdapter(active, request);
-    // The usage row is what the key's monthly budget sums (`keyMonthlySpend`, read by
-    // `assertKeyBudget` above): an unmetered call lets the next ones spend past the budget the
-    // Fighter set. So a failed write fails the call, though the text was already generated.
-    const { error: usageError } = await this.supabase.service.from('fighter_ai_usage_log').insert({
-      fighter_ai_key_id: active.id,
-      global_person_id: globalPersonId,
+    const prepared = prepareCall(active, request);
+    await this.assertKeyBudget(this.fighterKeys, prepared, 'fighter-key');
+    return meteredCall(
+      { supabase: this.supabase, scope: FIGHTER_SCOPE },
+      prepared,
+      { global_person_id: globalPersonId },
       feature,
-      provider: result.provider ?? active.provider,
-      model: result.model ?? null,
-      input_tokens: result.inputTokens,
-      output_tokens: result.outputTokens,
-      cost_eur: result.costEur,
-      created_at: new Date().toISOString(),
-    });
-    if (usageError) throw databaseFailed('the write of fighter_ai_usage_log', usageError);
-    return result;
+      this.adapters[active.provider],
+    );
   }
 
   // ── Shared internals ───────────────────────────────────────────────────────
 
   private async assertKeyBudget(
     store: AiKeyStore,
-    active: ResolvedActiveKey,
+    { active }: PreparedCall,
     scope: 'organization-key' | 'fighter-key',
   ): Promise<void> {
     if (active.monthlyBudgetEur === null) return;
@@ -243,20 +254,6 @@ export class AIProvidersService implements OnModuleInit {
     if (spent >= active.monthlyBudgetEur) {
       throw new BudgetExceededException(scope, active.monthlyBudgetEur, spent);
     }
-  }
-
-  private async runAdapter(
-    active: ResolvedActiveKey,
-    request: GenerationRequest,
-  ): Promise<GenerationResult> {
-    const adapter = this.adapters[active.provider];
-    // Resolve the model centrally: a concrete id in the request wins; otherwise
-    // fall back to the key's stored model, then the provider's registry default.
-    const requested = request.model && request.model !== 'default' ? request.model : active.model;
-    const resolved = resolveModel(active.provider, requested);
-    const result = await adapter.generate(active.apiKey, { ...request, model: resolved.id });
-    // Surface the resolved model + provider + key id so callers can meter usage.
-    return { ...result, model: resolved.id, provider: active.provider, keyId: active.id };
   }
 }
 

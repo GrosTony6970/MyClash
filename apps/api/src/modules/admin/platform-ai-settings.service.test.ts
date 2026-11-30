@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlatformAISettingsService } from './platform-ai-settings.service';
 import { encryptAiKey } from '../ai-providers/ai-key-crypto';
+import { estimateMaxCostEur, getDefaultModel } from '../ai-providers/model-registry';
 
 // Adapters are constructed in onModuleInit — mock them so generate() never hits
 // a real provider.
@@ -111,26 +112,41 @@ describe('PlatformAISettingsService', () => {
     });
   });
 
-  it('generate resolves the active platform key and returns its keyId', async () => {
-    fromMock.mockImplementation((table: string) =>
-      table === 'platform_ai_keys'
-        ? chain({ data: activeKeyRow('sk-super-admin'), error: null })
-        : chain({ data: null, error: null }),
-    );
+  // The whole pending row, once per scope (the mocks ignore columns): the platform's, with the
+  // `model` 0292 added, and an actor that is not a UUID stored as no actor.
+  it('generate writes the platform key’s pending row first and returns its keyId', async () => {
+    const insert = vi.fn(() => chain({ data: { id: 'usage-1' }, error: null }));
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'platform_ai_keys')
+        return chain({ data: activeKeyRow('sk-super-admin'), error: null });
+      if (table === 'platform_ai_usage_log')
+        return { ...chain({ data: null, error: null }), insert };
+      return chain({ data: null, error: null });
+    });
     mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0.01 });
+    const request = { system: 's', user: 'u', model: 'default', maxTokens: 10, temperature: 0 };
 
-    const result = await makeService().generate({
-      system: 's',
-      user: 'u',
-      model: 'default',
-      maxTokens: 10,
-      temperature: 0,
+    const result = await makeService().generate(request, {
+      actorUserId: 'unknown',
+      feature: 'super_admin_data_quality',
     });
     expect(result.text).toBe('ok');
     expect(result.keyId).toBe('p1');
     expect(mockGenerate).toHaveBeenCalledWith(
       'sk-super-admin',
       expect.objectContaining({ user: 'u' }),
+    );
+    expect(insert).toHaveBeenCalledWith({
+      actor_user_id: null,
+      platform_ai_key_id: 'p1',
+      feature: 'super_admin_data_quality',
+      provider: 'openai',
+      model: 'gpt-6.1-sol',
+      status: 'pending',
+      cost_eur: estimateMaxCostEur(getDefaultModel('openai'), { ...request, model: 'gpt-6.1-sol' }),
+    });
+    expect(insert.mock.invocationCallOrder[0]).toBeLessThan(
+      mockGenerate.mock.invocationCallOrder[0]!,
     );
   });
 
@@ -144,13 +160,10 @@ describe('PlatformAISettingsService', () => {
       return chain({ data: null, error: null });
     });
     await expect(
-      makeService().generate({
-        system: 's',
-        user: 'u',
-        model: 'default',
-        maxTokens: 1,
-        temperature: 0,
-      }),
+      makeService().generate(
+        { system: 's', user: 'u', model: 'default', maxTokens: 1, temperature: 0 },
+        { actorUserId: null, feature: 'super_admin_data_quality' },
+      ),
     ).rejects.toMatchObject({ status: 402 });
     expect(mockGenerate).not.toHaveBeenCalled();
   });

@@ -1,17 +1,11 @@
 import type { ChatMessage } from '../ai-providers/adapters/provider-adapter.interface';
+// The one token estimator: the cost estimate of every paid call counts with it too.
+import { estTokens } from '../ai-providers/model-registry';
 
 // Cap the input transcript so long conversations don't silently exceed the
 // model context window (or run up per-turn cost). Well under the 200k model
 // limit, leaving ample room for the system prompt + output.
 export const MAX_CONTEXT_TOKENS = 60_000;
-
-/** Cheap token estimate (~4 chars/token) covering content + tool call/result JSON. */
-export function estTokens(m: ChatMessage): number {
-  let chars = (m.content ?? '').length;
-  if (m.toolCalls?.length) chars += JSON.stringify(m.toolCalls).length;
-  if (m.toolResults?.length) chars += JSON.stringify(m.toolResults).length;
-  return Math.ceil(chars / 4);
-}
 
 /**
  * Keep the most recent slice of the transcript within the context budget,

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OpenAIAdapter } from './openai.adapter';
+import { AiCallFailure } from './ai-call-failure';
 import {
+  droppedConnectionRoute,
   recordFetch,
+  statusRoute,
   unauthorizedRoute,
   type CannedResponse,
   type WireRecorder,
@@ -241,6 +244,30 @@ describe('OpenAIAdapter on the wire', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain('401');
     expect((error as Error).message).not.toContain(KEY);
+    expect(wire.requests).toHaveLength(1);
+  });
+
+  // Rulings 1166 and 1170: the SDK sends each attempt once (it retries a 503, a 524 and a dropped
+  // connection by default), and the failure says whether the provider answered it.
+  it.each([
+    ['an outage the provider answered (503)', statusRoute(503), true],
+    ['a Cloudflare timeout (524)', statusRoute(524), false],
+    ['a dropped connection', droppedConnectionRoute, false],
+  ])('sends %s once, and classifies it', async (_case, route, answered) => {
+    useWire({ 'POST /v1/chat/completions': route });
+
+    const error = await new OpenAIAdapter()
+      .generate(KEY, {
+        system: 's',
+        user: 'u',
+        model: 'gpt-6.1-sol',
+        maxTokens: 10,
+        temperature: 0,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(AiCallFailure);
+    expect((error as AiCallFailure).answered).toBe(answered);
     expect(wire.requests).toHaveLength(1);
   });
 });

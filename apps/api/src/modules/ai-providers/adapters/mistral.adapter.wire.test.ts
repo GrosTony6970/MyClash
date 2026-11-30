@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MistralAdapter } from './mistral.adapter';
+import { AiCallFailure } from './ai-call-failure';
 import {
+  droppedConnectionRoute,
   recordFetch,
+  statusRoute,
   unauthorizedRoute,
   type CannedResponse,
   type WireRecorder,
@@ -228,6 +231,32 @@ describe('MistralAdapter on the wire', () => {
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain('401');
     expect((error as Error).message).not.toContain(KEY);
+    expect(wire.requests).toHaveLength(1);
+  });
+
+  // Rulings 1166 and 1170: the client sends each attempt once, and the failure says whether the
+  // provider answered it. A 200 the SDK's schema refuses was answered AND billed: unanswered, so
+  // the meter keeps its estimate.
+  it.each([
+    ['an outage the provider answered (503)', statusRoute(503), true],
+    ['a Cloudflare timeout (524)', statusRoute(524), false],
+    ['a dropped connection', droppedConnectionRoute, false],
+    ['a 200 that fails the SDK’s schema', () => ({ body: { choices: 'not a list' } }), false],
+  ])('sends %s once, and classifies it', async (_case, route, answered) => {
+    useWire({ 'POST /v1/chat/completions': route });
+
+    const error = await new MistralAdapter()
+      .generate(KEY, {
+        system: 's',
+        user: 'u',
+        model: 'mistral-medium-3.5',
+        maxTokens: 10,
+        temperature: 0,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(AiCallFailure);
+    expect((error as AiCallFailure).answered).toBe(answered);
     expect(wire.requests).toHaveLength(1);
   });
 });

@@ -39,7 +39,10 @@ export class AIUsageService {
       throw new ServiceUnavailableException('AI features are disabled for this organization');
     }
 
-    // 1. Monthly budgets (calendar-month UTC), checked platform → org → event.
+    // 1. The key, the model and the call's estimate, resolved once; the key's own budget.
+    const prepared = await this.providers.prepare(orgId, request);
+
+    // 2. Monthly budgets (calendar-month UTC), checked platform → org → event.
     // Pre-call gates (may overshoot by one call, like the per-event cap).
     const monthStart = currentMonthStartIso();
     const platformBudget = await this.platformMonthlyBudget();
@@ -56,7 +59,7 @@ export class AIUsageService {
       }
     }
 
-    // 2. Per-event spend cap.
+    // 3. Per-event spend cap.
     const { data: eventData } = await this.supabase.service
       .from('events')
       .select('ai_spend_cap_eur')
@@ -80,24 +83,8 @@ export class AIUsageService {
       }
     }
 
-    // 3. Generate
-    const result = await this.providers.generate(orgId, request);
-
-    // 4. Log usage (model + provider power the consumption dashboard breakdown;
-    // organization_ai_key_id attributes spend to the specific key that served it)
-    await this.supabase.service.from('ai_usage_log').insert({
-      event_id: eventId,
-      organization_id: orgId,
-      feature,
-      input_tokens: result.inputTokens,
-      output_tokens: result.outputTokens,
-      cost_eur: result.costEur,
-      model: result.model ?? null,
-      provider: result.provider ?? null,
-      organization_ai_key_id: result.keyId ?? null,
-    });
-
-    return result;
+    // 4. Generate, metered: the pending usage row is written before the call (ruling 1163).
+    return this.providers.run(prepared, { eventId, organizationId: orgId }, feature);
   }
 
   private async platformMonthlyBudget(): Promise<number | null> {

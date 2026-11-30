@@ -1,4 +1,8 @@
-import type { AIProvider } from './adapters/provider-adapter.interface';
+import type {
+  AIProvider,
+  ChatMessage,
+  GenerationRequest,
+} from './adapters/provider-adapter.interface';
 
 /**
  * Single source of truth for the AI models MyClash offers per provider.
@@ -216,6 +220,52 @@ export function resolveModel(
     if (found) return found;
   }
   return getDefaultModel(provider);
+}
+
+/**
+ * Added to `max_tokens` on a model that cannot turn thinking off. It is a cap, not a charge:
+ * only the tokens the model writes are billed.
+ */
+export const ALWAYS_ON_THINKING_HEADROOM = 4096;
+
+/**
+ * The most output tokens one request can be billed for: its `maxTokens`, plus the thinking
+ * headroom on an `always_on` model. The Anthropic adapter sends this as `max_tokens`; the
+ * estimate below prices it, so the two cannot disagree.
+ */
+export function maxOutputTokens(model: ModelInfo | undefined, maxTokens: number): number {
+  return maxTokens + (model?.anthropicThinking === 'always_on' ? ALWAYS_ON_THINKING_HEADROOM : 0);
+}
+
+/** Cheap token estimate (~4 chars/token) covering content + tool call/result JSON. */
+export function estTokens(m: ChatMessage): number {
+  let chars = (m.content ?? '').length;
+  if (m.toolCalls?.length) chars += JSON.stringify(m.toolCalls).length;
+  if (m.toolResults?.length) chars += JSON.stringify(m.toolResults).length;
+  return Math.ceil(chars / 4);
+}
+
+/**
+ * The most a call can cost, in EUR, before it runs (ruling 1163): what its pending usage row
+ * reserves, and what every budget adds to the spend to decide whether the call may start.
+ *
+ * Output: the billable maximum (`maxOutputTokens`) at the output price. Input: the whole request
+ * the provider bills (the system prompt, the user prompt or every message of the transcript, and
+ * the tool definitions as JSON) at about four characters a token, at the input price. Four
+ * characters a token is an estimate, not a ceiling: a prompt of short tokens costs a little more.
+ */
+export function estimateMaxCostEur(model: ModelInfo, request: GenerationRequest): number {
+  // An adapter sends `user` only when there is no transcript.
+  const promptChars =
+    request.system.length +
+    (request.messages ? 0 : (request.user ?? '').length) +
+    (request.tools?.length ? JSON.stringify(request.tools).length : 0);
+  const transcriptTokens = (request.messages ?? []).reduce((sum, m) => sum + estTokens(m), 0);
+  const inputTokens = Math.ceil(promptChars / 4) + transcriptTokens;
+  return (
+    inputTokens * model.pricing.input +
+    maxOutputTokens(model, request.maxTokens) * model.pricing.output
+  );
 }
 
 /** UI-facing view of a model (no pricing). */

@@ -9,13 +9,8 @@ import type {
   ToolCall,
   ToolDefinition,
 } from './provider-adapter.interface';
-import { findModel, getDefaultModel, type ModelInfo } from '../model-registry';
-
-/**
- * Added to `max_tokens` on a model that cannot turn thinking off. It is a cap, not a charge:
- * only the tokens the model writes are billed.
- */
-export const ALWAYS_ON_THINKING_HEADROOM = 4096;
+import { classifiedCall } from './ai-call-failure';
+import { findModel, getDefaultModel, maxOutputTokens, type ModelInfo } from '../model-registry';
 
 /** The request fields that keep thinking out of the reply (see `ModelInfo.anthropicThinking`). */
 function thinkingFields(
@@ -81,8 +76,8 @@ function mapStopReason(r: string | null | undefined): GenerationStopReason {
  * Anthropic. Sentry 11 registers neither unless `enableOpenTelemetrySetup` is on, so today it is
  * inert; `openTelemetry: false` keeps it off whatever gets registered later.
  */
-function createClient(apiKey: string): Anthropic {
-  return new Anthropic({ apiKey, openTelemetry: false });
+function createClient(apiKey: string, options: { maxRetries?: number } = {}): Anthropic {
+  return new Anthropic({ apiKey, openTelemetry: false, ...options });
 }
 
 /**
@@ -96,9 +91,7 @@ function buildParams(
   const forceTool = request.toolChoice === 'required' && !model?.rejectsForcedToolChoice;
   return {
     model: request.model,
-    max_tokens:
-      request.maxTokens +
-      (model?.anthropicThinking === 'always_on' ? ALWAYS_ON_THINKING_HEADROOM : 0),
+    max_tokens: maxOutputTokens(model, request.maxTokens),
     system: request.system,
     messages: request.messages
       ? mapMessages(request.messages)
@@ -116,9 +109,13 @@ function buildParams(
 @Injectable()
 export class AnthropicAdapter implements ProviderAdapter {
   async generate(apiKey: string, request: GenerationRequest): Promise<GenerationResult> {
-    const client = createClient(apiKey);
+    // No retry (ruling 1170): each attempt is its own metered call (`ai-call-failure.ts`).
+    const client = createClient(apiKey, { maxRetries: 0 });
     const model = findModel('anthropic', request.model);
-    const response = await client.messages.create(buildParams(request, model));
+    const response = await classifiedCall(
+      () => client.messages.create(buildParams(request, model)),
+      (error) => (error instanceof Anthropic.APIError ? error.status : undefined),
+    );
 
     const textBlocks = response.content.filter((b): b is Anthropic.TextBlock => b.type === 'text');
     const text = textBlocks.map((b) => b.text).join('');

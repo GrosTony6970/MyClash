@@ -23,8 +23,9 @@ import {
   type CreateKeyInput,
   type UpdateKeyInput,
 } from '../ai-providers/ai-key-store';
-import { resolveModel } from '../ai-providers/model-registry';
+import { meteredCall, prepareCall } from '../ai-providers/ai-meter';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
+import { UUID_SHAPE as UUID_RE } from '../../common/uuid-shape';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 
@@ -163,12 +164,21 @@ export class PlatformAISettingsService implements OnModuleInit {
 
   // ── Generate (uses the active platform key) ────────────────────────────────
 
-  async generate(request: GenerationRequest): Promise<GenerationResult> {
+  /**
+   * One paid call on the platform key, metered to `platform_ai_usage_log` before it runs (ruling
+   * 1164). `actorUserId` is whoever started it, when a person did: the cron has none, and an
+   * unresolved identity arrives as 'unknown'.
+   */
+  async generate(
+    request: GenerationRequest,
+    meta: { actorUserId: string | null; feature: string },
+  ): Promise<GenerationResult> {
     if (await this.flags.isEnabled('disable_ai_features')) {
       throw new ServiceUnavailableException('AI features are temporarily disabled');
     }
     const active = await this.keys.resolveActiveKey(null);
     if (!active) throw new NotFoundException('No super admin AI provider configured');
+    const prepared = prepareCall(active, request);
 
     // Per-key monthly budget (calendar-month UTC). Pre-call gate (may overshoot
     // by one call, like the other budget gates).
@@ -179,12 +189,27 @@ export class PlatformAISettingsService implements OnModuleInit {
       }
     }
 
-    const adapter = this.adapters[active.provider];
-    const requested = request.model && request.model !== 'default' ? request.model : active.model;
-    const resolved = resolveModel(active.provider, requested);
-    const result = await adapter.generate(active.apiKey, { ...request, model: resolved.id });
-    return { ...result, model: resolved.id, provider: active.provider, keyId: active.id };
+    return meteredCall(
+      { supabase: this.supabase, scope: PLATFORM_SCOPE },
+      prepared,
+      { actor_user_id: toActorUuid(meta.actorUserId) },
+      meta.feature,
+      this.adapters[active.provider],
+    );
   }
+}
+
+/**
+ * Coerce an actor identifier to a value the UUID `actor_user_id`
+ * columns (scans, usage log) will accept. The daily cron has no human
+ * actor, and the controller falls back to the string 'unknown' when
+ * identity is unresolved — neither is a UUID, and Postgres rejects the
+ * insert outright ("invalid input syntax for type uuid"). Anything that
+ * isn't a UUID is stored as NULL; both columns are nullable FKs to
+ * auth.users, and NULL already means "no linked user".
+ */
+export function toActorUuid(actorUserId: string | null): string | null {
+  return actorUserId && UUID_RE.test(actorUserId) ? actorUserId : null;
 }
 
 function numOrNull(v: unknown): number | null {
