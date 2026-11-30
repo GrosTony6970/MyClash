@@ -168,7 +168,7 @@ export function teamCardBout(setup: Setup = {}) {
       } as never,
       { staffAccountId: 'staff-1' },
     );
-  return { db, completion, status, forfeits, service, send };
+  return { db, completion, scoring, status, forfeits, service, send };
 }
 
 type Db = ReturnType<typeof teamCardBout>['db'];

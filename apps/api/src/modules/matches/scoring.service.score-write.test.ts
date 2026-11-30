@@ -23,6 +23,9 @@ vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn
  * recompute logs the fault in our words, reports it, and answers. It stops before every
  * after-effect: on the deciding hit, the clock's End would judge the old row and give the bout to
  * whoever led before the hit. The bout stays in play, and its next scoring action heals it.
+ *
+ * Ruling 1213: a black card's resend forfeits on what the recompute left, and is sent again on a
+ * fault, so it asks for one (`throw`).
  */
 const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: '', hint: '' };
 
@@ -225,5 +228,40 @@ describe('a score write that fails is reported, and the recompute answers (rulin
       expect.objectContaining({ rounds_json: null, red_round_wins: 0, red_score: 6 }),
     ]);
     expectReportedOnce();
+  });
+});
+
+describe('a recompute asked to throw is an error, never "scored" (ruling 1213)', () => {
+  it.each([
+    ['a single fight', ROW_5_4, DECIDING],
+    ['a series', series(), ROUND_1],
+    [
+      'a round put back in play',
+      series({ rounds_json: [WON_7_6], red_round_wins: 1, awaiting_round_advance: true }),
+      ROUND_1.filter((row) => row.id !== 'e3'),
+    ],
+  ])('a failed write on %s', async (_, bout, sheet) => {
+    const t = scoreOn(bout, sheet, 1);
+
+    await expect(t.service.recomputeMatchScore(BOUT, undefined, 'throw')).rejects.toEqual(
+      new OwnWordsError('the write of the Match score: no code'),
+    );
+
+    expect(t.failed).toHaveLength(1);
+    expect(captureApiException).not.toHaveBeenCalled();
+    expect(t.clock.clockAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['throw', new OwnWordsError('the read of matches: no code')],
+    ['report', null],
+  ] as const)('a bout not read, asked to %s', async (failed, fault) => {
+    const t = scoreOn(ROW_5_4, DECIDING, 0);
+    t.db.service.from = vi.fn(() => supabaseChain({ data: null, error: FETCH_FAILED })) as never;
+
+    const asked = t.service.recomputeMatchScore(BOUT, undefined, failed);
+
+    if (fault) await expect(asked).rejects.toEqual(fault);
+    else await expect(asked).resolves.toEqual({ redScore: 0, blueScore: 0 });
   });
 });

@@ -53,8 +53,9 @@ export async function replayTeamBlackCard(
   causedAt?: string,
 ): Promise<void> {
   const resent = { side: { kind: 'team' as const, id: card.teamId }, savedAt: card.savedAt };
-  await forfeitOnResend(deps, bout, resent, actor, async () => {
+  const forfeit = async () => {
     const rules = await teamForfeitRules(deps.db, bout.tournamentId);
     await forfeitForTeamBlackCard(deps, bout, { ...card, rules }, actor, causedAt);
-  });
+  };
+  await forfeitOnResend(deps, bout, resent, actor, forfeit, causedAt);
 }

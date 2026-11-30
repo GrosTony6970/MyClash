@@ -1126,7 +1126,24 @@ export class PenaltiesService {
   }
 
   private blackCardDeps(): BlackCardDeps {
-    return { db: this.supabase.service, forfeits: this.forfeitsOrThrow() };
+    return {
+      db: this.supabase.service,
+      forfeits: this.forfeitsOrThrow(),
+      rescore: (bout, causedAt) => this.rescoreOnResend(bout, causedAt),
+    };
+  }
+
+  /**
+   * The score of a resent black card's bout, from its sheet, by the recompute a first send asks
+   * (ruling 1213). As a resent hit's (`scoreReplayedHit`): not a voided bout's, whose sheet stays,
+   * nor one of an Event that is over, whose results are frozen.
+   */
+  private async rescoreOnResend(
+    bout: { id: string; status: string | null },
+    causedAt?: string,
+  ): Promise<void> {
+    if (bout.status === 'voided' || (await this.frozenResults?.isEventOver(bout.id))) return;
+    await this.scoring?.recomputeMatchScore(bout.id, causedAt, 'throw');
   }
 
   private settleCardOf(
@@ -1636,9 +1653,8 @@ export class PenaltiesService {
     const note = (stored['reason'] as string | null) ?? 'Black card';
     const card = { registrationId: side.id, note };
     const resent = { side, savedAt: stored['recorded_at'] as string };
-    await forfeitOnResend(this.blackCardDeps(), match, resent, context ?? {}, () =>
-      this.forfeitOfFighterCard(match, card, reach, context, causedAt),
-    );
+    const forfeit = () => this.forfeitOfFighterCard(match, card, reach, context, causedAt);
+    await forfeitOnResend(this.blackCardDeps(), match, resent, context ?? {}, forfeit, causedAt);
     await this.syncReviewUnlessDisqualifying(tournamentId, side.id, String(stored['id']), reach);
     await this.settleCardOf(tournamentId, side.id, reach, context);
     return stored;

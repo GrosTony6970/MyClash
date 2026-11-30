@@ -133,8 +133,8 @@ type Id = string | null;
 const SCORE_WRITE = 'the write of the Match score';
 
 /**
- * What a failed score write does (`writeMatchScore`): reported beside a save that landed, or
- * thrown by the End, which must not judge the bout on the row the write left.
+ * What a failed score write does (`writeMatchScore`): reported beside a save that landed, or thrown
+ * by the End and by a black card's resend, which must not judge the bout on the row the write left.
  */
 type FailedScoreWrite = 'report' | 'throw';
 
@@ -205,12 +205,17 @@ export class ScoringService {
    * tablet kept it in a queue (`scoredAtServer`). If it decides the bout or
    * closes a round, the clock is stopped at that time, not at the time the
    * queue arrives. Every other caller is a person with a network: now.
+   *
+   * `failed`: `throw` for a caller that goes on to what the score decides and is sent again on a
+   * fault (a black card's resend, ruling 1213): the bout not read, or its score not written, is
+   * then an error, never "scored".
    */
   async recomputeMatchScore(
     matchId: string,
     causedAt?: string,
+    failed: FailedScoreWrite = 'report',
   ): Promise<{ redScore: number; blueScore: number }> {
-    return this.recompute(matchId, causedAt, 'judge');
+    return this.recompute(matchId, causedAt, 'judge', failed);
   }
 
   /**
@@ -232,8 +237,9 @@ export class ScoringService {
     matchId: string,
     causedAt: string | undefined,
     result: ResultCheck,
+    failed: FailedScoreWrite = 'report',
   ): Promise<{ redScore: number; blueScore: number }> {
-    const m = await this.loadMatchRow(matchId);
+    const m = await this.loadMatchRow(matchId, failed === 'throw' ? 'fault' : 'gone');
     if (!m) {
       this.logger.error(`Cannot recompute score for match ${matchId}: not found`);
       return { redScore: 0, blueScore: 0 };
@@ -243,7 +249,7 @@ export class ScoringService {
       this.logger.log(`Match ${matchId} keeps the result of its forfeit record beside its sheet`);
       return { redScore: Number(m['red_score'] ?? 0), blueScore: Number(m['blue_score'] ?? 0) };
     }
-    return this.recomputeFromSheet(matchId, m, causedAt, result);
+    return this.recomputeFromSheet(matchId, m, causedAt, result, failed);
   }
 
   /** The sheet's half of `recomputeMatchScore`: a single fight, or a series' open round. */
@@ -252,6 +258,7 @@ export class ScoringService {
     m: Record<string, unknown>,
     causedAt: string | undefined,
     result: ResultCheck,
+    failed: FailedScoreWrite,
   ): Promise<{ redScore: number; blueScore: number }> {
     const bout = await this.loadBout(m);
     const { match, matchFormat } = bout;
@@ -259,9 +266,9 @@ export class ScoringService {
     // Best-of-N (bestOf > 1) runs the round lifecycle instead of the single-fight
     // path below. bestOf = 1 falls through to the exact existing behaviour.
     if (getEffectiveBestOf(match, matchFormat) > 1) {
-      return this.recomputeBestOfRounds({ matchId, ...bout, matchRow: m, causedAt });
+      return this.recomputeBestOfRounds({ matchId, ...bout, matchRow: m, causedAt, failed });
     }
-    return this.recomputeSingleFight(matchId, m, bout, causedAt, 'report', result);
+    return this.recomputeSingleFight(matchId, m, bout, causedAt, failed, result);
   }
 
   /**
@@ -348,7 +355,8 @@ export class ScoringService {
    * pad never resends an undo the server holds, a resent colour swap swaps back). The bout stays
    * in play on its old row, and its next hit or End writes the score again from the sheet.
    *
-   * `throw`: the End's save (`sheetEnds`). Always a fault (a 500 the pad sends again), even for a
+   * `throw`: the End's save (`sheetEnds`) and a black card's resend (ruling 1213). Always a fault
+   * (a 500 the pad sends again), even for a
    * refusal code: the database refusing our own derived score is our fault, and a 400 would file
    * the End in Review. Not reported here: the filter reports the 500.
    */
@@ -1026,6 +1034,7 @@ export class ScoringService {
     penaltyRows: Record<string, unknown>[];
     matchRow: Record<string, unknown>;
     causedAt?: string;
+    failed: FailedScoreWrite;
   }): Promise<{ redScore: number; blueScore: number }> {
     const { matchId, match, ruleset, config, afterblowMode, matchFormat, rawRows, penaltyRows } =
       args;
@@ -1061,8 +1070,8 @@ export class ScoringService {
     let justCompleted = false;
 
     if (snapshots.reopens) {
-      const at = args.causedAt;
-      return this.reopenClosedRound({ matchId, match, matchRow, updates, openRed, openBlue, at });
+      const open = { openRed, openBlue, at: args.causedAt, failed: args.failed };
+      return this.reopenClosedRound({ matchId, match, matchRow, updates, ...open });
     }
 
     if (!currentAlreadyClosed && ev.autoOver) {
@@ -1095,7 +1104,7 @@ export class ScoringService {
 
     // A failed write stops before the clock and the Leagues, as a single fight's does.
     const open = { redScore: openRed, blueScore: openBlue };
-    if (!(await this.writeMatchScore(matchId, updates))) return open;
+    if (!(await this.writeMatchScore(matchId, updates, args.failed))) return open;
     const awaiting = updates['awaiting_round_advance'] === true;
     await this.stopSeriesClock(matchId, justCompleted, awaiting, args.causedAt);
     await this.rescoreLeagues(matchId, justCompleted || match.status === 'completed');
@@ -1151,6 +1160,7 @@ export class ScoringService {
     openBlue: number;
     /** The mark of the round put back in play (`backInPlayColumns`): none is now. */
     at?: string;
+    failed: FailedScoreWrite;
   }): Promise<{ redScore: number; blueScore: number }> {
     const { matchId, match, matchRow, updates, openRed, openBlue } = args;
     const popped = popLastClosedRoundColumns(
@@ -1164,7 +1174,7 @@ export class ScoringService {
     }
     // Named (plan "Races"): a failed write after a clinched series was un-completed leaves the
     // bout completed with its next slot cleared; reported, and the organiser reopens again.
-    await this.writeMatchScore(matchId, updates);
+    await this.writeMatchScore(matchId, updates, args.failed);
     return { redScore: openRed, blueScore: openBlue };
   }
 

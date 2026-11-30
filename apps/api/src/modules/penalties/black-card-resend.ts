@@ -15,6 +15,8 @@ type Actor = { userId?: string; staffAccountId?: string; canOverrideLocked?: boo
 export interface BlackCardDeps {
   db: Client;
   forfeits: MatchForfeitsService;
+  /** The score from the sheet, as a card's first send asks it; a failure is an error. */
+  rescore: (bout: { id: string; status: string | null }, causedAt?: string) => Promise<void>;
 }
 
 /** The live forfeit a black card of this side made on the bout, or null. */
@@ -57,6 +59,15 @@ function refusalReason(refusal: HttpException): string {
  * - the card was given on a finished bout, and the bout reopened after it: the same.
  * Each is safe to repeat: the database allows one live record per bout.
  *
+ * Before a forfeit, the score is worked out from the sheet, as the first send does before its own
+ * (ruling 1213): that send may have stopped at it, and the bout then reads without the card's
+ * points. Not over a live record (its result is stored), a completed bout, or a bout put back in
+ * play since: the sheet would end it again over the organiser's hand. Left open, of a best-of bout:
+ * the card's points can put a closed round back, and that write sets the mark this resend stops at
+ * (`back_in_play_at`). A forfeit that then fails, or that write landing with its answer lost, leaves
+ * the next resend to stop for good: a log line, the card on record, and an organiser forfeits by
+ * hand.
+ *
  * A REFUSAL of the forfeit (an Event over, a lock, a reserve in the Fighter's place, a bout closed
  * meanwhile) is logged and stops nothing: the card is saved, and its resend must be answered, or the
  * pad holds a card the server has (rulings 240, 1210). A fault goes on: a 500, and the pad sends
@@ -68,6 +79,7 @@ export async function forfeitOnResend(
   card: { side: CardSide; savedAt: string },
   actor: Actor,
   forfeit: () => Promise<void>,
+  causedAt?: string,
 ): Promise<void> {
   const record = await liveCardForfeit(deps.db, bout.id, card.side);
   if (record) return deps.forfeits.repairCardForfeit(record, actor);
@@ -79,6 +91,7 @@ export async function forfeitOnResend(
     );
     return;
   }
+  await deps.rescore(bout, causedAt);
   try {
     await forfeit();
   } catch (refusal) {
