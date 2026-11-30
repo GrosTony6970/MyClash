@@ -584,7 +584,9 @@ export class MatchCompletionService {
       );
     }
     if (!tournamentId || !this.notifications) return;
-    await tellBracketNotFilled(
+    // Not waited for (hard rule 3): this runs inside the pad's save, and the queue's client
+    // retries for minutes when Redis is down. The notice never throws (`tellBracketNotFilled`).
+    void tellBracketNotFilled(
       {
         supabase: this.supabase,
         notifications: this.notifications,

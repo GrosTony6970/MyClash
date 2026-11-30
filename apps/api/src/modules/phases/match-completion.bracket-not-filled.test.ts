@@ -121,18 +121,19 @@ function completion(
     sendImmediate: vi.fn(() => Promise.resolve()),
   },
 ) {
-  const frozen = { assertResultMutationAllowed: vi.fn(() => Promise.resolve()) };
-  const config = { get: vi.fn(() => 'myclash.test') };
   const service = new MatchCompletionService(
     supabase as never,
-    frozen as never,
+    { assertResultMutationAllowed: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     phases as never,
     undefined,
     undefined,
     notifications as never,
-    config as never,
+    { get: vi.fn(() => 'myclash.test') } as never,
   );
+  // The completion does not wait for the notice (hard rule 3): its sends land on the next turn.
+  const complete = service.onMatchCompleted.bind(service);
+  service.onMatchCompleted = (id) => complete(id).then(() => new Promise((ok) => setImmediate(ok)));
   return { service, sendImmediate: notifications.sendImmediate, errors: errorLinesOf(service) };
 }
 

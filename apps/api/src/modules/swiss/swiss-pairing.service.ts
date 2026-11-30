@@ -138,8 +138,10 @@ export class SwissPairingService {
     // AFTER scheduling, so the message can name the piste. Swallowed on
     // failure for the same reason `scheduleRound` is: this runs inside
     // MatchCompletionService, which is documented as never throwing, and an
-    // un-notified round is recoverable where an unpaired one is not.
-    await this.notifyRoundPublished(roundId, roundNumber);
+    // un-notified round is recoverable where an unpaired one is not. Not waited
+    // for (hard rule 3): the pad's save runs this, and the queue's client
+    // retries for minutes when Redis is down. It never throws.
+    void this.notifyRoundPublished(roundId, roundNumber);
 
     this.logger.log(
       `swiss round ${roundNumber} committed phase=${phaseId} matches=${matchIds.length} bye=${plan.byeRegistrationId ?? 'none'}`,
