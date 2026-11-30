@@ -12,6 +12,7 @@ import { AdminFeatureFlagsService } from '../admin/admin-feature-flags.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { PublicReader } from '../../common/auth/competition-visibility';
 import { CONTENT_TYPES, type ContentTypeDef } from './content-type.interface';
+import { databaseFailed } from '../../common/database-failed';
 
 interface GeneratedRow {
   content_type: string;
@@ -146,7 +147,7 @@ export class GeneratedContentService {
       .eq('locale', locale);
     if (published) write = write.eq('generated_at', row.generated_at);
     const { data, error } = await write.select('*').maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of ai_generated_content', error);
     if (!data && !published) throw new NotFoundException('No generated content to publish');
     if (!data) {
       throw new ConflictException('A newer text was generated meanwhile. Read it, then publish.');
@@ -214,7 +215,7 @@ export class GeneratedContentService {
       )
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to store content');
+    if (error || !data) throw databaseFailed('the write of ai_generated_content', error ?? {});
     return this.view(data as GeneratedRow);
   }
 

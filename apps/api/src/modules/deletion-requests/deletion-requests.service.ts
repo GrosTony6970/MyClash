@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ export class DeletionRequestsService {
         .eq('id', targetId)
         .maybeSingle();
 
-      if (eventErr) throw new BadRequestException(eventErr.message);
+      if (eventErr) throw databaseFailed('the read of events', eventErr);
       if (!eventRow) throw new NotFoundException(`Event ${targetId} not found`);
 
       const ev = eventRow as { id: string; organization_id: string; status: string };
@@ -86,7 +87,7 @@ export class DeletionRequestsService {
         .eq('id', targetId)
         .maybeSingle();
 
-      if (tournErr) throw new BadRequestException(tournErr.message);
+      if (tournErr) throw databaseFailed('the read of tournaments', tournErr);
       if (!tournRow) throw new NotFoundException(`Tournament ${targetId} not found`);
 
       const tourn = tournRow as { id: string; event_id: string; status: string };
@@ -109,7 +110,7 @@ export class DeletionRequestsService {
           .eq('phases.tournament_id', targetId)
           .neq('status', 'scheduled');
 
-        if (matchErr) throw new BadRequestException(matchErr.message);
+        if (matchErr) throw databaseFailed('the read of matches', matchErr);
 
         if ((count ?? 0) === 0) {
           throw new BadRequestException(
@@ -125,7 +126,7 @@ export class DeletionRequestsService {
         .eq('id', tourn.event_id)
         .maybeSingle();
 
-      if (evErr) throw new BadRequestException(evErr.message);
+      if (evErr) throw databaseFailed('the read of events', evErr);
       if (!evRow) throw new NotFoundException(`Event for tournament ${targetId} not found`);
 
       organizationId = (evRow as { organization_id: string }).organization_id;
@@ -153,7 +154,7 @@ export class DeletionRequestsService {
       if ((insertErr as unknown as { code?: string }).code === '23505') {
         throw new ConflictException('A pending deletion request already exists for this target.');
       }
-      throw new BadRequestException(insertErr.message);
+      throw databaseFailed('the write of deletion_requests', insertErr);
     }
 
     return this.map(inserted as Record<string, unknown>);
@@ -169,7 +170,7 @@ export class DeletionRequestsService {
       .eq('id', requestId)
       .maybeSingle();
 
-    if (fetchErr) throw new BadRequestException(fetchErr.message);
+    if (fetchErr) throw databaseFailed('the read of deletion_requests', fetchErr);
     if (!row) throw new NotFoundException(`Deletion request ${requestId} not found`);
 
     const req = row as Record<string, unknown>;
@@ -188,7 +189,7 @@ export class DeletionRequestsService {
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
       .eq('id', requestId);
 
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of deletion_requests', updateErr);
   }
 
   // ── listForOrganization ───────────────────────────────────────────────────────
@@ -210,7 +211,7 @@ export class DeletionRequestsService {
 
     const { data, error } = await q;
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of deletion_requests', error);
     return (data ?? []).map((r) => this.map(r as Record<string, unknown>));
   }
 
@@ -231,7 +232,7 @@ export class DeletionRequestsService {
         .eq('id', targetId)
         .maybeSingle();
 
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of events', error);
       if (!evRow) throw new NotFoundException(`Event ${targetId} not found`);
       organizationId = (evRow as { organization_id: string }).organization_id;
     } else {
@@ -241,7 +242,7 @@ export class DeletionRequestsService {
         .eq('id', targetId)
         .maybeSingle();
 
-      if (tournErr) throw new BadRequestException(tournErr.message);
+      if (tournErr) throw databaseFailed('the read of tournaments', tournErr);
       if (!tournRow) throw new NotFoundException(`Tournament ${targetId} not found`);
 
       const { data: evRow, error: evErr } = await this.supabase.service
@@ -250,7 +251,7 @@ export class DeletionRequestsService {
         .eq('id', (tournRow as { event_id: string }).event_id)
         .maybeSingle();
 
-      if (evErr) throw new BadRequestException(evErr.message);
+      if (evErr) throw databaseFailed('the read of events', evErr);
       if (!evRow) throw new NotFoundException(`Event for tournament ${targetId} not found`);
       organizationId = (evRow as { organization_id: string }).organization_id;
     }
@@ -265,7 +266,7 @@ export class DeletionRequestsService {
       .eq('status', 'pending')
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of deletion_requests', error);
     if (!data) return null;
     return this.map(data as Record<string, unknown>);
   }

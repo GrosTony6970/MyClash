@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import {
@@ -7,6 +7,7 @@ import {
   type FeedbackSummary,
   type RespondentRole,
 } from './event-feedback';
+import { databaseFailed } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -108,7 +109,7 @@ export class EventFeedbackService {
       },
       { onConflict: 'event_id,respondent_person_id' },
     );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_feedback', error);
   }
 
   /**
@@ -132,7 +133,7 @@ export class EventFeedbackService {
       .from('event_feedback')
       .select('respondent_role, rating, comment, is_attributed, persons(given_name, family_name)')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_feedback', error);
 
     const rows: FeedbackRow[] = ((data ?? []) as Row[]).map((row) => {
       const attributed = row['is_attributed'] === true;

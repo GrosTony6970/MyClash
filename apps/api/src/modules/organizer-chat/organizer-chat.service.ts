@@ -18,6 +18,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { ORGANIZER_CHAT_TOOLS, isWriteTool } from './organizer-chat.tools';
 import { OrganizerChatToolsService } from './organizer-chat.tools.service';
 import { trimTranscript } from './organizer-chat.transcript';
+import { databaseFailed } from '../../common/database-failed';
 
 const FEATURE = 'organizer_chat';
 const MAX_TURNS = 6;
@@ -95,7 +96,8 @@ export class OrganizerChatService {
       })
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to create chat');
+    if (error || !data)
+      throw databaseFailed('the write of organizer_chat_conversations', error ?? {});
     return this.view(data as ConversationRow, []);
   }
 
@@ -107,7 +109,7 @@ export class OrganizerChatService {
       .eq('event_id', eventId)
       .order('updated_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_chat_conversations', error);
     return ((data ?? []) as ConversationRow[]).map((row) => ({
       id: row.id,
       eventId: row.event_id,
@@ -135,7 +137,8 @@ export class OrganizerChatService {
       .eq('event_id', eventId)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to rename chat');
+    if (error || !data)
+      throw databaseFailed('the write of organizer_chat_conversations', error ?? {});
     const messages = await this.loadMessages(conversationId);
     return this.view(data as ConversationRow, messages);
   }
@@ -150,7 +153,7 @@ export class OrganizerChatService {
       .delete()
       .eq('id', conversationId)
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizer_chat_conversations', error);
     return { deleted: true, id: conversationId };
   }
 
@@ -336,7 +339,7 @@ export class OrganizerChatService {
       .select('id, organization_id, name')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     const event = data as EventRow;
     await this.organizations.assertOrgRole(event.organization_id, userId, 'admin');
@@ -369,7 +372,7 @@ export class OrganizerChatService {
       .eq('organization_id', orgId)
       .eq('is_active', true)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_ai_keys', error);
     if (!data) throw new NotFoundException('No AI provider configured for this organization');
   }
 
@@ -383,7 +386,7 @@ export class OrganizerChatService {
       .eq('id', conversationId)
       .eq('event_id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_chat_conversations', error);
     if (!data) throw new NotFoundException(`Conversation ${conversationId} not found`);
     return data as ConversationRow;
   }
@@ -395,7 +398,7 @@ export class OrganizerChatService {
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .limit(200);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_chat_messages', error);
     return (data ?? []) as MessageRow[];
   }
 
@@ -423,7 +426,7 @@ export class OrganizerChatService {
       })
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to store message');
+    if (error || !data) throw databaseFailed('the write of organizer_chat_messages', error ?? {});
     return data as MessageRow;
   }
 
@@ -440,7 +443,7 @@ export class OrganizerChatService {
       .select('id, conversation_id')
       .eq('id', draftId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_ai_assistant_drafts', error);
     const row = data as { conversation_id?: string | null } | null;
     if (!row || row.conversation_id !== conversationId) {
       throw new BadRequestException('Proposal does not belong to this conversation');

@@ -15,7 +15,9 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, writesTo } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { ArchiveService } from './archive.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 
@@ -304,6 +306,7 @@ describe('archive restore penalty pins', () => {
   });
 
   it('fails the restore on a failed plan read, before anything is written', async () => {
+    quietDatabaseLog();
     build(RULESETS, { data: null, error: { message: 'connection reset' } });
     await expect(
       service.restoreArchiveCopy(
@@ -314,7 +317,7 @@ describe('archive restore penalty pins', () => {
         'u-admin-a',
         { targetOrganizationId: 'org-a', confirmation: CONFIRMATION },
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toThrow(new OwnWordsError('the read of referee_compensation_plans: no code'));
     expect(writesTo(db, 'events')).toEqual([]);
     expect(writesTo(db, 'referee_compensation_event_settings')).toEqual([]);
   });

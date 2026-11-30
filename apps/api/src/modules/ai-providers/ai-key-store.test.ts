@@ -204,4 +204,31 @@ describe('AiKeyStore', () => {
     await store().activate('org-1', 'k9');
     expect(rpcMock).toHaveBeenCalledWith('set_active_org_ai_key', { p_org: 'org-1', p_key: 'k9' });
   });
+
+  // One store serves three scopes: a failure names the scope's own table or function.
+  it("names the scope's own table and function when a call fails, never the database text", async () => {
+    quietDatabaseLog();
+    const failed = { data: null, error: { message: 'boom' } };
+    const fault = (call: Promise<unknown>) => call.catch((e: unknown) => (e as Error).message);
+    // Each table's answers in the order the calls below ask: the list, then the delete (which
+    // reads whether the key is active first), then a list whose spend read fails.
+    setQueue({
+      organization_ai_keys: [
+        failed,
+        { data: { is_active: false }, error: null },
+        failed,
+        { data: [{ id: 'k1' }], error: null },
+      ],
+      ai_usage_log: [failed],
+    });
+    expect(await fault(store().list('org-1'))).toBe('the read of organization_ai_keys: no code');
+    expect(await fault(store().delete('org-1', 'k1'))).toBe(
+      'the write of organization_ai_keys: no code',
+    );
+    expect(await fault(store().list('org-1'))).toBe('the read of ai_usage_log: no code');
+    rpcMock.mockResolvedValueOnce({ error: { message: 'boom' } });
+    expect(await fault(store().activate('org-1', 'k9'))).toBe(
+      'the call of set_active_org_ai_key: no code',
+    );
+  });
 });

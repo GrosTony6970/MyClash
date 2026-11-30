@@ -20,6 +20,7 @@ import type {
   UpdatePlanDto,
   UpsertEventSettingsDto,
 } from './dto/compensation.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 const FINALS_LABEL_RE = /FINAL|^F$|GOLD|BRONZE|3RD/i;
 
@@ -89,7 +90,7 @@ export class CompensationService {
       )
       .order('created_at', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_compensation_plans', error);
     return (data ?? []).map((r) => this.mapPlan(r as Record<string, unknown>));
   }
 
@@ -112,7 +113,7 @@ export class CompensationService {
       .select('*, referee_compensation_role_rates(*), referee_compensation_tiers(*)')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_compensation_plans', error);
     return this.mapPlan(data as Record<string, unknown>);
   }
 
@@ -133,7 +134,7 @@ export class CompensationService {
       .select('*, referee_compensation_role_rates(*), referee_compensation_tiers(*)')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_compensation_plans', error);
     return this.mapPlan(data as Record<string, unknown>);
   }
 
@@ -147,7 +148,7 @@ export class CompensationService {
       .delete()
       .eq('id', planId);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_compensation_plans', error);
   }
 
   async upsertRoleRates(
@@ -173,7 +174,7 @@ export class CompensationService {
           tokens_per_match: r.tokensPerMatch,
         })),
       );
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of referee_compensation_role_rates', error);
     }
 
     return this.getPlanWithDetails(planId);
@@ -199,7 +200,7 @@ export class CompensationService {
           amount: t.amount,
         })),
       );
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of referee_compensation_tiers', error);
     }
 
     return this.getPlanWithDetails(planId);
@@ -214,7 +215,7 @@ export class CompensationService {
       .eq('event_id', eventId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_compensation_event_settings', error);
     if (!data) return null;
 
     const r = data as Record<string, unknown>;
@@ -246,7 +247,7 @@ export class CompensationService {
       .select('*, referee_compensation_plans(name)')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_compensation_event_settings', error);
     const r = data as Record<string, unknown>;
     const planRecord = r['referee_compensation_plans'] as Record<string, string> | null;
     return {
@@ -283,7 +284,7 @@ export class CompensationService {
       .select('id, person_id, scope_type, role, pool_id, lice_id, match_id')
       .eq('event_id', eventId);
 
-    if (assignErr) throw new BadRequestException(assignErr.message);
+    if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
     if (!assignments || assignments.length === 0) {
       return {
         planId: plan.id,
@@ -528,7 +529,7 @@ export class CompensationService {
       { onConflict: 'event_id,person_id' },
     );
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_compensation_payments', error);
   }
 
   // ── Private helpers ────────────────────────────────────────────────────────
@@ -540,7 +541,7 @@ export class CompensationService {
       .eq('id', planId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_compensation_plans', error);
     if (!data) throw new NotFoundException(`Compensation plan ${planId} not found`);
     return this.mapPlan(data as Record<string, unknown>);
   }

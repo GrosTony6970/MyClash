@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AIProvidersService } from '../ai-providers/ai-providers.service';
 import { AdminFeatureFlagsService } from '../admin/admin-feature-flags.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -9,6 +9,7 @@ import type {
 import { sumAndCount } from '../../common/pg-aggregate';
 import { BudgetExceededException } from './budget-exceeded.exception';
 import { SpendCapExceededException } from './spend-cap.exception';
+import { databaseFailed } from '../../common/database-failed';
 
 @Injectable()
 export class AIUsageService {
@@ -231,7 +232,7 @@ export class AIUsageService {
       if (opts.fromIso) q = q.gte('called_at', opts.fromIso);
       if (opts.toIso) q = q.lte('called_at', opts.toIso);
       const { data, error } = await q;
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of ai_usage_log', error);
       const batch = (data ?? []) as UsageRow[];
       rows.push(...batch);
       if (batch.length < PAGE) return { rows, truncated: false };

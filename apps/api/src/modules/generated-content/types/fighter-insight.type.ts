@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { MemberStatsService } from '../../directory-groups/member-stats.service';
 import {
   isReachable,
@@ -7,6 +7,7 @@ import {
 } from '../../fighters/directory-predicate';
 import { SupabaseService } from '../../supabase/supabase.service';
 import type { ContentTypeDef } from '../content-type.interface';
+import { databaseFailed } from '../../../common/database-failed';
 
 /**
  * Personalized AI performance insight for a fighter, in /me. Runs on the
@@ -45,7 +46,7 @@ export class FighterInsightType implements ContentTypeDef {
       .select('id')
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     const mine = (data as { id: string } | null)?.id ?? null;
     if (!mine || mine !== entityId) {
       throw new ForbiddenException('You can only generate your own insight');

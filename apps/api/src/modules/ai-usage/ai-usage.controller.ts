@@ -1,18 +1,11 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  NotFoundException,
-  Param,
-  ParseUUIDPipe,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AIUsageService } from './ai-usage.service';
+import { databaseFailed } from '../../common/database-failed';
 
 @ApiTags('ai-usage')
 @ApiBearerAuth()
@@ -42,7 +35,7 @@ export class AIUsageController {
       .eq('id', eventId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     const orgId = (data as { organization_id?: string } | null)?.organization_id;
     if (!orgId) throw new NotFoundException(`Event ${eventId} not found`);
     return orgId;

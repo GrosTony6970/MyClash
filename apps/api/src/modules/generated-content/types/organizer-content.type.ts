@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { SupabaseService } from '../../supabase/supabase.service';
 import type { ContentTypeDef, GenScope } from '../content-type.interface';
+import { databaseFailed } from '../../../common/database-failed';
 
 interface EventRow {
   id: string;
@@ -32,7 +33,7 @@ export class OrganizerContentType implements ContentTypeDef {
       .select('id, name, city, start_date, end_date, organization_id')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return data as EventRow;
   }

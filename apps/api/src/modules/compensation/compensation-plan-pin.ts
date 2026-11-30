@@ -1,5 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Whether an Event of `organizationId` may use a referee compensation plan
@@ -23,7 +23,7 @@ export async function pinnableCompensationPlan(
     .select('organization_id, built_in, public_visibility')
     .eq('id', planId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of referee_compensation_plans', error);
   const plan = data as {
     organization_id?: string | null;
     built_in?: boolean;

@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { computeFinalRanking, rankingBracketShape } from '@myclash/types';
 import { canReadTournament, type PublicReader } from '../../../common/auth/competition-visibility';
 import { EventsService } from '../../events/events.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { SupabaseService } from '../../supabase/supabase.service';
 import type { ContentTypeDef, GenScope } from '../content-type.interface';
+import { databaseFailed } from '../../../common/database-failed';
 
 interface TournamentRow {
   id: string;
@@ -36,7 +37,7 @@ export class TournamentRecapType implements ContentTypeDef {
       .select('id, name, weapon, ruleset_code, event_id, slug, events(slug, organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     return data as unknown as TournamentRow;
   }

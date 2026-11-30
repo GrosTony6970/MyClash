@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Following an ORGANISER.
@@ -41,7 +42,7 @@ export class OrganizationFollowsService {
       )
       .eq('follower_user_id', userId)
       .order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_follows', error);
 
     type Row = {
       followed_organization_id: string;
@@ -96,7 +97,7 @@ export class OrganizationFollowsService {
         { follower_user_id: userId, followed_organization_id: organizationId },
         { onConflict: 'follower_user_id,followed_organization_id', ignoreDuplicates: true },
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_follows', error);
     return { following: true };
   }
 
@@ -107,7 +108,7 @@ export class OrganizationFollowsService {
       .delete()
       .eq('follower_user_id', userId)
       .eq('followed_organization_id', organizationId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_follows', error);
     return { following: false };
   }
 
@@ -126,7 +127,7 @@ export class OrganizationFollowsService {
       .from('organization_follows')
       .select('id', { count: 'exact', head: true })
       .eq('followed_organization_id', organizationId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_follows', error);
     return count ?? 0;
   }
 
@@ -145,7 +146,7 @@ export class OrganizationFollowsService {
       .eq('followed_organization_id', organizationId)
       .eq('notify_new_event', true)
       .limit(MAX_FOLLOWER_FANOUT + 1);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_follows', error);
 
     const ids = ((data ?? []) as Array<{ follower_user_id: string }>).map(
       (row) => row.follower_user_id,

@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { sumAndCount } from '../../common/pg-aggregate';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { AIProvider } from './adapters/provider-adapter.interface';
@@ -97,7 +98,7 @@ export class AiKeyStore {
       .order('created_at', { ascending: true });
     query = this.ownerEq(query, ownerId);
     const { data, error } = await query;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     const rows = (data ?? []) as KeyRow[];
     const spend = await this.keySpendThisMonth(rows.map((r) => r.id));
     return rows.map((r) => ({
@@ -119,7 +120,7 @@ export class AiKeyStore {
       .select('id', { count: 'exact', head: true });
     query = this.ownerEq(query, ownerId);
     const { count, error } = await query;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     return count ?? 0;
   }
 
@@ -154,7 +155,7 @@ export class AiKeyStore {
       .insert(row)
       .select('id')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the write of ${this.cfg.keyTable}`, error);
     const id = (data as { id: string }).id;
     if (shouldActivate) await this.activate(ownerId, id);
 
@@ -190,7 +191,7 @@ export class AiKeyStore {
     let query = this.supabase.service.from(this.cfg.keyTable).update(patch).eq('id', id);
     query = this.ownerEq(query, ownerId);
     const { error } = await query;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the write of ${this.cfg.keyTable}`, error);
 
     const found = (await this.list(ownerId)).find((k) => k.id === id);
     if (!found) throw new NotFoundException('Key not found');
@@ -206,7 +207,7 @@ export class AiKeyStore {
     let del = this.supabase.service.from(this.cfg.keyTable).delete().eq('id', id);
     del = this.ownerEq(del, ownerId);
     const { error } = await del;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the write of ${this.cfg.keyTable}`, error);
     if (!wasActive) return;
 
     let q = this.supabase.service
@@ -228,7 +229,7 @@ export class AiKeyStore {
           ? { p_org: ownerId, p_key: id }
           : { p_gpid: ownerId, p_key: id };
     const { error } = await this.supabase.service.rpc(this.cfg.setActiveFn, args);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the call of ${this.cfg.setActiveFn}`, error);
   }
 
   async hasActiveKey(ownerId: string | null): Promise<boolean> {
@@ -318,7 +319,7 @@ export class AiKeyStore {
         .in(this.cfg.usageKeyColumn, ids)
         .gte(this.cfg.usageTimeColumn, currentMonthStartIso())
         .range(offset, offset + PAGE - 1);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed(`the read of ${this.cfg.usageTable}`, error);
       const batch = (data ?? []) as Record<string, unknown>[];
       for (const r of batch) {
         const key = r[this.cfg.usageKeyColumn] as string | null;
