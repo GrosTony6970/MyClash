@@ -25,7 +25,7 @@ import {
   teamForfeitRules,
 } from '../penalties/forfeit-rules-in-force';
 import { SupabaseService } from '../supabase/supabase.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { logReason } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
@@ -76,6 +76,9 @@ import type { SideColumns } from './winner-columns';
  */
 type Actor = { userId?: string; staffAccountId?: string; canOverrideLocked?: boolean };
 type Row = Record<string, unknown>;
+
+/** The door a forfeit's after-write failures are reported under: the panel's, and a black card's. */
+const FORFEIT_DOOR = 'matches/forfeit';
 
 /** What a forfeit did to its Fighter at its time (`match_forfeits.fighter_outcome`, 0240). */
 type FighterOutcome = 'withdrawn' | 'disqualified' | null;
@@ -448,20 +451,23 @@ export class MatchForfeitsService {
     const parentId = (forfeit['parent_forfeit_id'] as string | null) ?? null;
 
     // Served by 0178's `match_forfeits_parent_forfeit_id_idx`.
-    const { count } = await this.supabase.service
+    const { count, error } = await this.supabase.service
       .from('match_forfeits')
       .select('id', { count: 'exact', head: true })
       .eq('parent_forfeit_id', forfeit['id'] as string)
       .is('voided_at', null);
+    // Read as none, a root told the organiser its void reopens no bout.
+    if (error) throw databaseFailed('the read of match_forfeits', error);
     const childCount = count ?? 0;
 
     let parentActive = false;
     if (parentId) {
-      const { data } = await this.supabase.service
+      const { data, error: parentError } = await this.supabase.service
         .from('match_forfeits')
         .select('voided_at')
         .eq('id', parentId)
         .maybeSingle();
+      if (parentError) throw databaseFailed('the read of match_forfeits', parentError);
       const parent = data as Row | null;
       parentActive = !!parent && parent['voided_at'] == null;
     }
@@ -678,11 +684,13 @@ export class MatchForfeitsService {
 
   /** The record a take-back names, when it still stands. */
   private async standingForfeit(forfeitId: string, actor: Actor, opts: VoidOptions): Promise<Row> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('match_forfeits')
       .select('*')
       .eq('id', forfeitId)
       .maybeSingle();
+    // Read as "not found", a blip was a 404: a verdict that dropped the pad's undo of a black card.
+    if (error) throw databaseFailed('the read of match_forfeits', error);
     if (!data) throw new NotFoundException(`Forfeit ${forfeitId} not found`);
     const forfeit = data as Row;
     if (forfeit['voided_at']) {
@@ -841,11 +849,13 @@ export class MatchForfeitsService {
    */
   private async assertVoidable(matchId: string, actor: Actor): Promise<void> {
     await this.frozenResults?.assertResultMutationAllowed(matchId, actor.userId);
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('matches')
       .select('locked_at')
       .eq('id', matchId)
       .maybeSingle();
+    // Read as "not locked", a blip let a PIN scorer take back a result the lock holds.
+    if (error) throw databaseFailed('the read of matches', error);
     if ((data as Row | null)?.['locked_at'] && !actor.canOverrideLocked) {
       throw matchLocked();
     }
@@ -885,11 +895,13 @@ export class MatchForfeitsService {
    */
   private async assertNoneStarted(matchIds: string[], message: string): Promise<void> {
     if (matchIds.length === 0) return;
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('matches')
       .select('id, status, started_at')
       .in('id', matchIds)
       .not('status', 'eq', 'voided');
+    // Read as "none fought", a blip let a void or an override rewrite a result built on.
+    if (error) throw databaseFailed('the read of matches', error);
     const started = (data ?? []).some((row) =>
       hasBeenFought(
         String((row as Row)['status']),
@@ -962,7 +974,7 @@ export class MatchForfeitsService {
       this.logger.error(
         `The bouts fed by forfeited bout ${matchId} were not read: ${logReason(fault)}`,
       );
-      captureApiException(fault, { door: 'matches/forfeit' });
+      captureApiException(fault, { door: FORFEIT_DOOR });
       return [];
     }
   }
@@ -984,13 +996,20 @@ export class MatchForfeitsService {
     // "unplayed a moment ago, according to a snapshot".
     if (match['status'] !== 'scheduled' || !match['bracket_slot_id']) return null;
 
-    const { data: slot } = await this.supabase.service
+    // Read after the record is written (ruling 1162): a read that fails is reported, and the bout
+    // is forfeited with no reserve. Thrown, it left a live record over a bout never completed,
+    // which the door's retry ("already recorded") does not repair.
+    const { data: slot, error } = await this.supabase.service
       .from('bracket_slots')
       .select(
         'id, phase_id, round, source_a_type, source_b_type, registration_a_id, registration_b_id',
       )
       .eq('id', match['bracket_slot_id'] as string)
       .maybeSingle();
+    if (error) {
+      reportDatabaseFault('the read of bracket_slots', error, FORFEIT_DOOR);
+      return null;
+    }
     const bracketSlot = slot as Row | null;
     if (!bracketSlot || bracketSlot['round'] !== 1) return null;
     if (
@@ -1034,10 +1053,16 @@ export class MatchForfeitsService {
     tournamentId: string,
     phaseId: string,
   ): Promise<string | null> {
-    const { data: slots } = await this.supabase.service
+    // Read after the record is written, as the slot above: a read that fails is reported, and no
+    // reserve is named. Read as "no slot holds anyone", it named a Fighter already in the bracket.
+    const { data: slots, error } = await this.supabase.service
       .from('bracket_slots')
       .select('registration_a_id, registration_b_id')
       .eq('phase_id', phaseId);
+    if (error) {
+      reportDatabaseFault('the read of bracket_slots', error, FORFEIT_DOOR);
+      return null;
+    }
     const used = new Set<string>();
     for (const slot of slots ?? []) {
       const row = slot as Row;
@@ -1045,12 +1070,16 @@ export class MatchForfeitsService {
       if (typeof row['registration_b_id'] === 'string') used.add(row['registration_b_id']);
     }
 
-    const { data: registrations } = await this.supabase.service
+    const { data: registrations, error: registrationsError } = await this.supabase.service
       .from('registrations')
       .select('id, status, seed, bib_number')
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in', 'done'])
       .order('seed', { ascending: true, nullsFirst: false });
+    if (registrationsError) {
+      reportDatabaseFault('the read of registrations', registrationsError, FORFEIT_DOOR);
+      return null;
+    }
 
     for (const registration of registrations ?? []) {
       const row = registration as Row;
@@ -1130,18 +1159,20 @@ export class MatchForfeitsService {
     if (isBlackCardReason(reason)) return kept;
 
     if (rules.disqualifyBeforeFirstBout) {
-      const { count } = await this.supabase.service
+      const { count, error } = await this.supabase.service
         .from('matches')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'completed')
         .neq('id', matchId)
         .or(`red_registration_id.eq.${registrationId},blue_registration_id.eq.${registrationId}`);
+      // Read as none, a blip disqualified a Fighter who had fought.
+      if (error) throw databaseFailed('the read of matches', error);
       if ((count ?? 0) === 0) return { state: 'disqualified', stored: 'disqualified' };
     }
 
     const threshold = rules.disqualifyAfter;
     if (threshold !== 'off') {
-      const { count } = await this.supabase.service
+      const { count, error } = await this.supabase.service
         .from('match_forfeits')
         .select('id', { count: 'exact', head: true })
         .eq('tournament_id', tournamentId)
@@ -1154,6 +1185,8 @@ export class MatchForfeitsService {
         .eq('auto_created', false)
         .eq('under_out_status', false)
         .is('voided_at', null);
+      // Read as none, a blip counted the Fighter's forfeits from zero.
+      if (error) throw databaseFailed('the read of match_forfeits', error);
       if ((count ?? 0) + 1 >= threshold) return { state: 'disqualified', stored: state };
     }
 
@@ -1180,22 +1213,26 @@ export class MatchForfeitsService {
     return data ?? row;
   }
 
+  /** Read before any write. Read as none, a blip took a resend for a new forfeit. */
   private async loadActiveForfeit(matchId: string): Promise<Row | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('match_forfeits')
       .select('*')
       .eq('match_id', matchId)
       .is('voided_at', null)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of match_forfeits', error);
     return (data as Row | null) ?? null;
   }
 
+  /** Read before any write. Read as none, a blip was a 404 "Match not found". */
   private async loadMatch(matchId: string): Promise<Row | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('matches')
       .select('*, phases(id, type, tournament_id, config_json)')
       .eq('id', matchId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of matches', error);
     return (data as Row | null) ?? null;
   }
 

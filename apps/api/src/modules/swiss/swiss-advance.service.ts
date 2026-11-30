@@ -5,6 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
 import { hasBeenFought } from '../matches/fought-match';
 // Value imports, not `import type`: Nest needs the runtime classes for DI
@@ -87,6 +88,8 @@ export class SwissAdvanceService {
       }
     } catch (err) {
       this.logger.warn(`swiss auto-advance after match ${matchId} failed: ${describe(err)}`);
+      // The next round was not paired: nobody at the venue is told by the bout that finished.
+      captureApiException(err, { door: 'swiss/auto-advance' });
     }
   }
 

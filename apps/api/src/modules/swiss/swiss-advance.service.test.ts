@@ -1,11 +1,14 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { captureApiException } from '../../common/observability/sentry';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SwissPairingService } from './swiss-pairing.service';
 import type { SwissRoundStateService } from './swiss-round-state.service';
 import { DEFAULT_SWISS_POINTS, DEFAULT_SWISS_TIEBREAK_CHAIN } from './dto/swiss-config.dto';
 import { SwissAdvanceService } from './swiss-advance.service';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 const as = (supabase: { service: unknown }): SupabaseService =>
   supabase as unknown as SupabaseService;
@@ -270,21 +273,26 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('swallows a pairing failure instead of failing the completion that triggered it', async () => {
+  it('swallows a pairing failure instead of failing the completion that triggered it, and reports it', async () => {
     // The bout is already scored. Throwing here would lose it to a pairing bug.
+    const failure = new Error('pairing exploded');
     const supabase = mockSupabase({
       matches: swissMatchRow(),
       phases: { data: { config_json: config() }, error: null },
       swiss_rounds: roundsAhead(0),
     });
     const pairing = {
-      commitNextRound: vi.fn().mockRejectedValue(new Error('pairing exploded')),
+      commitNextRound: vi.fn().mockRejectedValue(failure),
     } as unknown as SwissPairingService;
+    vi.mocked(captureApiException).mockClear();
     await expect(
       new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
         'm1',
       ),
     ).resolves.toBeUndefined();
+    expect(vi.mocked(captureApiException).mock.calls).toEqual([
+      [failure, { door: 'swiss/auto-advance' }],
+    ]);
   });
 
   it('swallows a non-Error rejection too', async () => {
