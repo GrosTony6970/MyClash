@@ -5,8 +5,10 @@ import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 import {
   mockSupabase,
+  selectsFor,
   supabaseChain,
   writesTo,
+  type RecordedWrite,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from './fighter-status.fixtures';
@@ -174,12 +176,20 @@ describe('the forfeit door answers done when a step after its record fails', () 
   });
 });
 
-describe('a no-show’s reserve, when a write after the record fails', () => {
-  const COMPLETED = expect.objectContaining({
-    status: 'completed',
-    winner_registration_id: 'reg-marc',
-  });
+const COMPLETED = expect.objectContaining({
+  status: 'completed',
+  winner_registration_id: 'reg-marc',
+});
+const ZOE_ON_BOUT = expect.objectContaining({ red_registration_id: 'reg-zoe' });
+const PAUL_ON_BOUT = expect.objectContaining({ red_registration_id: 'reg-paul' });
+const slotNames = (db: Db) => updates(db, 'bracket_slots').map((row) => row['registration_a_id']);
+/** Whether a recorded write would match `row`, by every `.eq` that scoped it. */
+const wouldWrite = (write: RecordedWrite, row: Row) =>
+  write.filters.every(({ args: [column, value] }) => row[column as string] === value);
+const writeNaming = (db: Db, table: string, column: string, id: string) =>
+  writesTo(db, table).find((write) => (write.row as Row)[column] === id)!;
 
+describe('a no-show’s reserve, when a write after the record fails', () => {
   it('the reserve’s stamp on the record: the reserve keeps the place', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
     blipOnWrite(db, 'match_forfeits', (row) => 'replacement_registration_id' in row);
@@ -187,42 +197,170 @@ describe('a no-show’s reserve, when a write after the record fails', () => {
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
     expect(reports()).toEqual([blip('the write of match_forfeits')]);
-    expect(updates(db, 'matches')).toEqual([
-      expect.objectContaining({ red_registration_id: 'reg-zoe' }),
-    ]);
+    expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT]);
   });
 
-  it('the slot’s write: it is put back, and the bout is forfeited with no reserve', async () => {
+  it('the slot’s write: it is put back, the bout is never touched, and is forfeited', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
     blipOnWrite(db, 'bracket_slots', (row) => row['registration_a_id'] === 'reg-zoe');
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
     expect(reports()).toEqual([blip('the write of bracket_slots')]);
-    expect(updates(db, 'bracket_slots')).toEqual([
-      expect.objectContaining({ registration_a_id: 'reg-paul' }),
-    ]);
-    expect(updates(db, 'matches')).toEqual([
-      expect.objectContaining({ red_registration_id: 'reg-paul' }),
-      COMPLETED,
-    ]);
+    expect(slotNames(db)).toEqual(['reg-paul']);
+    expect(updates(db, 'matches')).toEqual([COMPLETED]);
   });
 
-  it('the bout’s write: the slot is put back, so both name Paul, and the bout is forfeited', async () => {
+  it('the bout’s write: both are put back, so both name Paul, and the bout is forfeited', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
     blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
     expect(reports()).toEqual([blip('the write of matches')]);
-    expect(updates(db, 'bracket_slots').map((row) => row['registration_a_id'])).toEqual([
-      'reg-zoe',
-      'reg-paul',
-    ]);
-    expect(updates(db, 'matches')).toEqual([
-      expect.objectContaining({ red_registration_id: 'reg-paul' }),
-      COMPLETED,
-    ]);
+    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
+    expect(updates(db, 'matches')).toEqual([PAUL_ON_BOUT, COMPLETED]);
+  });
+
+  it('a put-back of the bout that fails too still puts the slot back', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    blipOnWrite(db, 'matches', (row) => 'red_registration_id' in row);
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
+    expect(reports()).toEqual([blip('the write of matches'), blip('the write of matches')]);
+  });
+
+  it('a put-back of the slot that fails too still put the bout back', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
+    blipOnWrite(db, 'bracket_slots', (row) => row['registration_a_id'] === 'reg-paul');
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(updates(db, 'matches')).toEqual([PAUL_ON_BOUT, COMPLETED]);
+  });
+
+  it('a put-back of the bout undoes this reserve’s seat only', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
+
+    await forfeit();
+
+    const putBack = writeNaming(db, 'matches', 'red_registration_id', 'reg-paul');
+    const bout = { id: 'match-1', status: 'scheduled', red_registration_id: 'reg-zoe' };
+    expect(wouldWrite(putBack, bout)).toBe(true);
+    // Another reserve seated since, another bout, or a bout that started: it writes nothing.
+    expect(wouldWrite(putBack, { ...bout, red_registration_id: 'reg-luc' })).toBe(false);
+    expect(wouldWrite(putBack, { ...bout, id: 'match-2' })).toBe(false);
+    expect(wouldWrite(putBack, { ...bout, status: 'running' })).toBe(false);
+  });
+
+  it('a put-back of the slot undoes this reserve’s seat only', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
+
+    await forfeit();
+
+    const putBack = writeNaming(db, 'bracket_slots', 'registration_a_id', 'reg-paul');
+    const slot = { id: 'slot-1', registration_a_id: 'reg-zoe' };
+    expect(wouldWrite(putBack, slot)).toBe(true);
+    expect(wouldWrite(putBack, { ...slot, registration_a_id: 'reg-luc' })).toBe(false);
+    expect(wouldWrite(putBack, { ...slot, id: 'slot-2' })).toBe(false);
+  });
+});
+
+describe('a no-show’s reserve takes the place only of a bout that waits to be fought', () => {
+  const NONE = { data: [], error: null };
+
+  /** The write of the reserve on `table` matches no row; a read of the bout then answers `read`. */
+  function unmatched(db: Db, table: string, column: string, read?: unknown) {
+    const seeded = db.from.getMockImplementation()!;
+    db.from.mockImplementation((name: string) => {
+      const chain = seeded(name);
+      const { update, select } = chain;
+      if (name === table) {
+        chain.update = vi.fn((row: Row) => {
+          const write = update(row as never);
+          return row[column] === 'reg-zoe' ? supabaseChain(NONE) : write;
+        }) as never;
+      }
+      if (name === 'matches') {
+        chain.select = vi.fn((columns: string) =>
+          columns === 'status' ? supabaseChain(read as never) : select(columns),
+        ) as never;
+      }
+      return chain;
+    });
+  }
+
+  it('a bout still waiting: the reserve is on the slot and the bout, which is not completed', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(slotNames(db)).toEqual(['reg-zoe']);
+    expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT]);
+    const onBout = writeNaming(db, 'matches', 'red_registration_id', 'reg-zoe');
+    const bout = { id: 'match-1', status: 'scheduled', red_registration_id: 'reg-paul' };
+    expect(wouldWrite(onBout, bout)).toBe(true);
+    expect(wouldWrite(onBout, { ...bout, status: 'completed' })).toBe(false);
+    expect(wouldWrite(onBout, { ...bout, red_registration_id: 'reg-luc' })).toBe(false);
+    const onSlot = writeNaming(db, 'bracket_slots', 'registration_a_id', 'reg-zoe');
+    expect(wouldWrite(onSlot, { id: 'slot-1', registration_a_id: 'reg-paul' })).toBe(true);
+    expect(wouldWrite(onSlot, { id: 'slot-1', registration_a_id: 'reg-luc' })).toBe(false);
+    expect(selectsFor(db.from, 'matches')).toContain('id');
+    expect(selectsFor(db.from, 'bracket_slots')).toContain('id');
+    expect(reports()).toEqual([]);
+  });
+
+  it('a second send completed it: nobody is seated, the slot is put back, the bout is forfeited', async () => {
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    unmatched(db, 'matches', 'red_registration_id', { data: { status: 'completed' }, error: null });
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
+    // Asked on the bout once, and not put back on it: its names are as they were.
+    expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, COMPLETED]);
+    expect(updates(db, 'match_forfeits')).not.toContainEqual(
+      expect.objectContaining({ replacement_registration_id: 'reg-zoe' }),
+    );
+    expect(warned).toHaveBeenCalledWith(
+      'No reserve was seated on bout match-1: it no longer waits to be fought',
+    );
+    expect(reports()).toEqual([]);
+    warned.mockRestore();
+  });
+
+  it.each([
+    ['still waits (its side was renamed)', { data: { status: 'scheduled' }, error: null }],
+    ['is gone', { data: null, error: null }],
+    ['cannot be read', { data: null, error: FETCH_FAILED }],
+  ])('no row matched and the bout %s: reported as a failed write', async (_, read) => {
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    unmatched(db, 'matches', 'red_registration_id', read);
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(reports()).toEqual([blip('the write of matches')]);
+    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+  });
+
+  it('its slot names another Fighter: nothing is seated or undone, and it is reported', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    unmatched(db, 'bracket_slots', 'registration_a_id');
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(slotNames(db)).toEqual(['reg-zoe']);
+    expect(updates(db, 'matches')).toEqual([COMPLETED]);
+    expect(reports()).toEqual([blip('the write of bracket_slots')]);
   });
 });
 

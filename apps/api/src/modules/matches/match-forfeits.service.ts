@@ -104,6 +104,18 @@ export interface VoidOptions {
   settledByCaller?: boolean;
 }
 
+/** The place a reserve takes: a side of a first-round slot and of its bout. */
+interface ReserveSeat {
+  slotId: string;
+  matchId: string;
+  /** Side A of the slot, the red side of the bout. */
+  onA: boolean;
+  forfeitingId: string;
+}
+
+/** What a write of a reserve's seat did: `unmatched` is no row, so nothing written. */
+type SeatWrite = 'named' | 'unmatched' | 'failed';
+
 /** A bracket phase: the bout's winner goes to the next bout it feeds. */
 const isElimination = (phase: { type: string }) =>
   phase.type === 'single_elim' || phase.type === 'double_elim';
@@ -439,9 +451,9 @@ export class MatchForfeitsService {
    * what is live, so one already done moves nothing, and one that fails is an error, sent again
    * (ruling 1212); the other two are reported.
    *
-   * THE RACE, left open: a send still running between its record and the reserve it seats. A second
-   * one then completes the bout as forfeited, and the first seats the reserve on it. The forfeit
-   * panel holds its button while a press runs.
+   * THE RACE: a send still running between its record and the reserve it seats (`seatReserve`).
+   * This one then completes the bout as forfeited, and the first seats nobody. The forfeit panel
+   * holds its button while a press runs.
    */
   private async repairFighterForfeit(record: Row, match: Row, actor: Actor): Promise<boolean> {
     const matchId = record['match_id'] as string;
@@ -1123,47 +1135,105 @@ export class MatchForfeitsService {
       slotId: bracketSlot['id'] as string,
       matchId: match['id'] as string,
       onA: forfeitsOnA,
+      forfeitingId: forfeitingRegistrationId,
     };
-    if (await this.seatFighter(seat, replacementId)) return replacementId;
-    // Put back, as a write whose answer was lost may have landed: the slot and the bout name the
-    // Fighter who forfeits, and the bout is forfeited with no reserve.
-    await this.seatFighter(seat, forfeitingRegistrationId);
-    return null;
+    return (await this.seatReserve(seat, replacementId)) ? replacementId : null;
   }
 
   /**
-   * The Fighter of one side, on the slot and on the bout: false, and reported, when a write fails
-   * (after the record: ruling 1205). The fighter, and nothing else. This used to reset
-   * status/scores/winner as well, because it ran AFTER `completeMatch` and had to undo it — which
-   * made it an un-completion outside `MatchCompletionService`. The bout is now never completed in
-   * the first place, so there is nothing to put back.
+   * The reserve in the place of the Fighter who forfeits, on the slot then on the bout: false when
+   * it could not be, and the bout is then forfeited with no reserve. The fighter, and nothing else:
+   * the bout is never completed by now, so there is nothing to put back but the names.
+   *
+   * Every write replaces one named Fighter by another (`nameOnSlot`, `nameOnBout`), so it never
+   * takes a place another request gave: the reserve only where the Fighter who forfeits still is, a
+   * put-back only where THIS reserve is. A write whose answer was lost may have landed, so the one
+   * that failed is put back, with the slot before it; a put-back that finds nothing to undo writes
+   * nothing. The bout is put back only when its own write failed: a slot's failure never touched it.
+   *
+   * THE RACE: a second send of the forfeit completes the bout between the record and this seat
+   * (`repairFighterForfeit`). Only a bout still waiting to be fought takes the reserve. Left open: a
+   * second send that read the bout before this seat and completes it after it, two writes a few
+   * milliseconds apart; and a bout started between a seat whose answer was lost and its put-back.
    */
-  private async seatFighter(
-    seat: { slotId: string; matchId: string; onA: boolean },
-    registrationId: string,
-  ): Promise<boolean> {
+  private async seatReserve(seat: ReserveSeat, reserveId: string): Promise<boolean> {
+    const { forfeitingId } = seat;
+    const onSlot = await this.nameOnSlot(seat, forfeitingId, reserveId);
+    if (onSlot === 'named') {
+      const onBout = await this.nameOnBout(seat, forfeitingId, reserveId);
+      if (onBout === 'named') return true;
+      if (onBout === 'failed') await this.nameOnBout(seat, reserveId, forfeitingId);
+      else await this.sayWhyNotSeated(seat.matchId);
+    } else if (onSlot === 'unmatched') {
+      // Its slot names another: a write we did not make, so not ours to undo.
+      reportDatabaseFault('the write of bracket_slots', {}, FORFEIT_DOOR);
+      return false;
+    }
+    await this.nameOnSlot(seat, reserveId, forfeitingId);
+    return false;
+  }
+
+  /**
+   * No row of the bout took the reserve. A bout no longer waiting to be fought is the race above:
+   * logged in our words. Anything else (deleted, its side renamed, or still waiting as far as the
+   * read says) is not explained by it: reported as a write that failed.
+   */
+  private async sayWhyNotSeated(matchId: string): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .select('status')
+      .eq('id', matchId)
+      .maybeSingle();
+    const status = (data as Row | null)?.['status'];
+    if (typeof status === 'string' && status !== 'scheduled') {
+      this.logger.warn(`No reserve was seated on bout ${matchId}: it no longer waits to be fought`);
+      return;
+    }
+    reportDatabaseFault('the write of matches', error ?? {}, FORFEIT_DOOR);
+  }
+
+  /**
+   * One Fighter for another on a side of the slot, where `fromId` still is. A write that fails is
+   * reported (1205).
+   */
+  private async nameOnSlot(seat: ReserveSeat, fromId: string, toId: string): Promise<SeatWrite> {
     const updated_at = new Date().toISOString();
-    const slot = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('bracket_slots')
       .update(
         seat.onA
-          ? { registration_a_id: registrationId, updated_at }
-          : { registration_b_id: registrationId, updated_at },
+          ? { registration_a_id: toId, updated_at }
+          : { registration_b_id: toId, updated_at },
       )
-      .eq('id', seat.slotId);
-    if (slot.error) {
-      reportDatabaseFault('the write of bracket_slots', slot.error, FORFEIT_DOOR);
-      return false;
-    }
-    const bout = await this.supabase.service
+      .eq('id', seat.slotId)
+      .eq(seat.onA ? 'registration_a_id' : 'registration_b_id', fromId)
+      .select('id');
+    return this.seatWritten('the write of bracket_slots', data, error);
+  }
+
+  /** The same on the bout, which must still wait to be fought. */
+  private async nameOnBout(seat: ReserveSeat, fromId: string, toId: string): Promise<SeatWrite> {
+    const side = seat.onA ? 'red_registration_id' : 'blue_registration_id';
+    const { data, error } = await this.supabase.service
       .from('matches')
-      .update({
-        [seat.onA ? 'red_registration_id' : 'blue_registration_id']: registrationId,
-        updated_at,
-      })
-      .eq('id', seat.matchId);
-    if (bout.error) reportDatabaseFault('the write of matches', bout.error, FORFEIT_DOOR);
-    return !bout.error;
+      .update({ [side]: toId, updated_at: new Date().toISOString() })
+      .eq('id', seat.matchId)
+      .eq(side, fromId)
+      .eq('status', 'scheduled')
+      .select('id');
+    return this.seatWritten('the write of matches', data, error);
+  }
+
+  private seatWritten(
+    what: string,
+    data: unknown[] | null,
+    error: { code?: string } | null,
+  ): SeatWrite {
+    if (error) {
+      reportDatabaseFault(what, error, FORFEIT_DOOR);
+      return 'failed';
+    }
+    return (data ?? []).length > 0 ? 'named' : 'unmatched';
   }
 
   private async findNextReplacementRegistration(
