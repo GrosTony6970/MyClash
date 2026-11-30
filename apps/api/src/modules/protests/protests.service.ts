@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed, sequenceTaken } from '../../common/database-failed';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
 import { cardSideColumns } from '../penalties/card-side';
@@ -64,7 +65,7 @@ export class ProtestsService {
       .select('*')
       .eq('match_id', matchId)
       .order('sequence', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_protests', error);
     return data ?? [];
   }
 
@@ -105,14 +106,16 @@ export class ProtestsService {
       })
       .select('*')
       .single();
-    if (error) {
+    // By the database's code, never its text (the plan's call 7).
+    if (error?.code === '23505') {
       // Two sends of one tap at once: the second meets the first's row.
-      if (error.message.includes('unique') || error.message.includes('duplicate')) {
-        const raced = await this.savedProtestOf(matchId, dto.clientUuid);
-        if (raced) return raced;
-      }
-      throw new BadRequestException(error.message);
+      const raced = await this.savedProtestOf(matchId, dto.clientUuid);
+      if (raced) return raced;
+      // A fresh `client_uuid`: the table's other unique key, UNIQUE(match_id, sequence). A 400
+      // the pad cures by reading the sheet and sending once more (call 6).
+      throw sequenceTaken('the write of match_protests');
     }
+    if (error) throw databaseFailed('the write of match_protests', error);
     return data;
   }
 
@@ -123,7 +126,7 @@ export class ProtestsService {
       .select('*')
       .eq('id', protestId)
       .maybeSingle();
-    if (readError) throw new BadRequestException(readError.message);
+    if (readError) throw databaseFailed('the read of match_protests', readError);
     if (!found) throw new NotFoundException(`Protest ${protestId} not found`);
     const protest = found as Row;
     const bout = await this.boutOf(protest['match_id'] as string);
@@ -163,7 +166,7 @@ export class ProtestsService {
       .select(BOUT_SELECT)
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     if (!data) throw new NotFoundException(`Match ${matchId} not found`);
     const row = data as unknown as BoutEmbed;
     return {

@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { storedKind } from '../events/tournament-kind';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { buildSelfRef, type PhaseConfig } from './bracket-refs';
@@ -135,7 +134,7 @@ async function clearFedSides(supabase: Client, downstream: Downstream): Promise<
     if (Object.keys(patch).length === 0) continue;
 
     const { error } = await supabase.from('bracket_slots').update(patch).eq('id', slot.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of bracket_slots', error);
   }
 }
 

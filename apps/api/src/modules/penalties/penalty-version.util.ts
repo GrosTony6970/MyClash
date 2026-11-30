@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PenaltyCard } from '@myclash/rulesets';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -167,7 +168,7 @@ export async function pinnablePenaltyRuleset(
     .select('version, built_in, public_visibility, owner_organization_id')
     .eq('id', rulesetId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of penalty_rulesets', error);
   const ruleset = data as {
     version?: string | null;
     built_in?: boolean;

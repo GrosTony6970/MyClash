@@ -13,7 +13,6 @@
  * settings row is dropped, and counted, when the target club may not use the
  * plan.
  */
-import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, writesTo } from '../../common/testing/supabase-chain';
@@ -249,14 +248,15 @@ describe('archive restore penalty pins', () => {
   });
 
   it('fails the restore on a failed ruleset read, before anything is written', async () => {
-    build({ data: null, error: { message: 'connection reset' } });
+    quietDatabaseLog();
+    build({ data: null, error: { code: '', message: 'TypeError: fetch failed' } });
     await expect(
       service.restoreArchiveCopy(
         archive('tournament', [tournament('t-own', PRIVATE_A)]),
         'u-admin-a',
         { targetEventId: 'event-a', confirmation: CONFIRMATION },
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toThrow(new OwnWordsError('the read of penalty_rulesets: no code'));
     expect(writesTo(db, 'tournaments')).toEqual([]);
   });
 

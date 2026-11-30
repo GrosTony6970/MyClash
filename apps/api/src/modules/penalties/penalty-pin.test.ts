@@ -16,6 +16,8 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { loadPinnablePenaltyRulesetVersion } from './penalty-version.util';
 
@@ -93,14 +95,18 @@ describe('loadPinnablePenaltyRulesetVersion', () => {
 
   it('refuses on a failed read, and does not call it a verdict', async () => {
     // The old loader pinned no version when its read failed.
+    quietDatabaseLog();
     const db = mockSupabase({
-      penalty_rulesets: { data: null, error: { message: 'connection reset' } },
+      penalty_rulesets: {
+        data: null,
+        error: { code: '', message: 'TypeError: fetch failed' },
+      },
     });
     const error = await loadPinnablePenaltyRulesetVersion(db as never, PRIVATE_A, 'org-a').catch(
       (caught: unknown) => caught,
     );
-    expect(error).toBeInstanceOf(BadRequestException);
-    expect((error as BadRequestException).message).toBe('connection reset');
+    // A fault, in our words: a 500, never the database's text in a 400 (ruling 1147).
+    expect(error).toEqual(new OwnWordsError('the read of penalty_rulesets: no code'));
   });
 
   it('reads every column the decision needs', async () => {

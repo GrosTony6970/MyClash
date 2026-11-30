@@ -180,7 +180,14 @@ describe('ProtestsService.createProtest', () => {
     const { service } = setup({
       protests: [
         { data: null, error: null },
-        { data: null, error: { message: 'duplicate key value violates unique constraint' } },
+        {
+          data: null,
+          error: {
+            code: '23505',
+            message:
+              'duplicate key value violates unique constraint "match_protests_client_uuid_key"',
+          },
+        },
         { data: saved(), error: null },
       ],
     });

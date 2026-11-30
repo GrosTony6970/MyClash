@@ -81,6 +81,13 @@ describe('PenaltiesService', () => {
     reason: 'direct referee decision',
     occurredAt: '2026-05-05T10:00:00.000Z',
   };
+  /** Two sends of one card at once: the second meets the first's row (PostgREST's shape). */
+  const UUID_TAKEN = {
+    code: '23505',
+    message: 'duplicate key value violates unique constraint "match_penalties_client_uuid_key"',
+    details: '',
+    hint: '',
+  };
   /** A bout of match-1 ready for a card; `cards` is what the card table answers. */
   const cardDoor = (cards: TableState[string]) => {
     const supabase = fakeSupabase({
@@ -117,7 +124,7 @@ describe('PenaltiesService', () => {
   it("refuses it on the race path too, when another bout's card took the id first", async () => {
     const { service, supabase, recomputeMatchScore } = cardDoor({
       maybeSingles: [null, OTHER_BOUTS_CARD],
-      insertError: { message: 'duplicate key value violates unique constraint' },
+      insertError: UUID_TAKEN,
     });
 
     await expect(
@@ -133,7 +140,7 @@ describe('PenaltiesService', () => {
   it('a failed read on the race path is an error too', async () => {
     const { service, supabase } = cardDoor({
       maybeSingles: [null, FAILED_READ],
-      insertError: { message: 'duplicate key value violates unique constraint' },
+      insertError: UUID_TAKEN,
     });
 
     await expect(
