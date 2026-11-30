@@ -27,6 +27,7 @@ import { meteredCall, prepareCall } from '../ai-providers/ai-meter';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { UUID_SHAPE as UUID_RE } from '../../common/uuid-shape';
+import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 
@@ -99,11 +100,13 @@ export class PlatformAISettingsService implements OnModuleInit {
 
   /** Active key's id + provider (no decrypt) — for callers that pick a model. */
   async getActiveKeyInfo(): Promise<{ id: string; provider: AIProvider } | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('platform_ai_keys')
       .select('id, provider')
       .eq('is_active', true)
       .maybeSingle();
+    // A failed read is a fault, not "no key configured" (a 400 that tells the operator to add one).
+    if (error) throw databaseFailed('the read of platform_ai_keys', error);
     if (!data) return null;
     const row = data as { id: string; provider: AIProvider };
     return { id: row.id, provider: row.provider };
@@ -112,11 +115,13 @@ export class PlatformAISettingsService implements OnModuleInit {
   // ── Global monthly ceiling (config-only row) ───────────────────────────────
 
   async getConfig(): Promise<PlatformAIConfig> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('platform_ai_settings')
       .select('monthly_budget_eur, updated_at')
       .eq('setting_key', SETTING_KEY)
       .maybeSingle();
+    // A fault is not "no ceiling": the operator would save over the one that is set.
+    if (error) throw databaseFailed('the read of platform_ai_settings', error);
     const row = data as { monthly_budget_eur: number | string | null; updated_at: string } | null;
     return {
       monthlyBudgetEur: numOrNull(row?.monthly_budget_eur),
@@ -135,7 +140,7 @@ export class PlatformAISettingsService implements OnModuleInit {
       },
       { onConflict: 'setting_key' },
     );
-    if (error) throw new Error(error.message);
+    if (error) throw databaseFailed('the write of platform_ai_settings', error);
   }
 
   // ── Model-sync support (registry ↔ live drift) ─────────────────────────────

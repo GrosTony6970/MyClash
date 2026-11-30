@@ -107,11 +107,13 @@ export class AIUsageService {
   }
 
   private async assertEventCap(eventId: string, estimateEur: number): Promise<void> {
-    const { data: eventData } = await this.supabase.service
+    const { data: eventData, error } = await this.supabase.service
       .from('events')
       .select('ai_spend_cap_eur')
       .eq('id', eventId)
       .maybeSingle();
+    // A cap that cannot be read is not "no cap": the call is refused before it is paid.
+    if (error) throw databaseFailed('the read of events', error);
     const cap = (eventData as { ai_spend_cap_eur: number | null } | null)?.ai_spend_cap_eur ?? null;
     if (cap === null) return;
     const { total: spent } = await sumAndCount(
@@ -137,15 +139,19 @@ export class AIUsageService {
     return numOrNull((data as { monthly_budget_eur: unknown } | null)?.monthly_budget_eur);
   }
 
-  /** One read for both the org monthly budget and the per-org AI kill-switch. */
+  /**
+   * One read for both the org monthly budget and the per-org AI kill-switch. A failed read refuses
+   * the call: an organisation that switched AI off is never read as "on", nor a budget as "none".
+   */
   private async orgAiSettings(
     orgId: string,
   ): Promise<{ budget: number | null; aiDisabled: boolean }> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('organization_ai_settings')
       .select('monthly_budget_eur, ai_features_disabled')
       .eq('organization_id', orgId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of organization_ai_settings', error);
     const row = data as { monthly_budget_eur?: unknown; ai_features_disabled?: boolean } | null;
     return {
       budget: numOrNull(row?.monthly_budget_eur),
@@ -197,6 +203,9 @@ export class AIUsageService {
       ),
     ]);
 
+    // A cap that cannot be read is not "no cap": the meter, and the query panel's hint, would
+    // say a question fits.
+    if (eventRes.error) throw databaseFailed('the read of events', eventRes.error);
     const cap =
       (eventRes.data as { ai_spend_cap_eur: number | null } | null)?.ai_spend_cap_eur ?? null;
     const totalSpendEur = usage.total;
@@ -235,7 +244,13 @@ export class AIUsageService {
   ): Promise<Bucket[]> {
     const ids = buckets.map((b) => b.key).filter((k) => k && k !== 'unknown');
     if (ids.length === 0) return buckets;
-    const { data } = await this.supabase.service.from(table).select('id, name').in('id', ids);
+    // Strict, as the usage read is (`fetchUsageRows`): the dashboard fails rather than shows
+    // buckets with no names.
+    const { data, error } = await this.supabase.service
+      .from(table)
+      .select('id, name')
+      .in('id', ids);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     const names = new Map<string, string>();
     for (const row of (data ?? []) as { id: string; name: string }[]) {
       names.set(row.id, row.name);

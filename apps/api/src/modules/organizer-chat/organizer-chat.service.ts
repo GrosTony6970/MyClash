@@ -364,12 +364,14 @@ export class OrganizerChatService {
     }
     // Per-org override: an org can turn the chatbot off for itself even when the
     // platform flag is on (org can only further restrict, never bypass a global
-    // kill-switch). generateWithCap already enforces the org-level AI disable.
-    const { data } = await this.supabase.service
+    // kill-switch). generateWithCap already enforces the org-level AI disable. A failed read
+    // refuses the message: a chat the organisation switched off is never read as "on".
+    const { data, error } = await this.supabase.service
       .from('organization_ai_settings')
       .select('organizer_chat_disabled')
       .eq('organization_id', orgId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of organization_ai_settings', error);
     if ((data as { organizer_chat_disabled?: boolean } | null)?.organizer_chat_disabled) {
       throw new ServiceUnavailableException(
         'The organizer chatbot is disabled for this organization',

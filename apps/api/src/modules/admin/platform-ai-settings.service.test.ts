@@ -3,6 +3,8 @@ import { PlatformAISettingsService } from './platform-ai-settings.service';
 import { encryptAiKey } from '../ai-providers/ai-key-crypto';
 import { estimateMaxCostEur, getDefaultModel } from '../ai-providers/model-registry';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type * as Registry from '../ai-providers/model-registry';
 
 // Every call is estimated at €0.05: Marc's numbers for the budget boundary (ruling 1165).
@@ -169,6 +171,39 @@ describe('PlatformAISettingsService', () => {
       "This call would go over the platform's AI budget.",
     ]);
     expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
+  // A fault is never "no key", "no ceiling" or a save with the database's own words (ruling 1162).
+  describe('a failed read or write of the platform AI settings', () => {
+    const FAULT = { data: null, error: { message: 'connection to db.internal refused' } };
+    beforeEach(() => quietDatabaseLog());
+
+    it('the active key read answers a fault, not "no key"', async () => {
+      fromMock.mockReturnValue(chain(FAULT));
+      await expect(makeService().getActiveKeyInfo()).rejects.toThrow(
+        new OwnWordsError('the read of platform_ai_keys: no code'),
+      );
+    });
+
+    it('the ceiling read answers a fault, not "no ceiling"', async () => {
+      fromMock.mockReturnValue(chain(FAULT));
+      await expect(makeService().getConfig()).rejects.toThrow(
+        new OwnWordsError('the read of platform_ai_settings: no code'),
+      );
+    });
+
+    it('the ceiling write answers in our words, a refusal as the 400', async () => {
+      fromMock.mockReturnValue({ upsert: () => chain(FAULT) });
+      await expect(makeService().updateBudget(5)).rejects.toThrow(
+        new OwnWordsError('the write of platform_ai_settings: no code'),
+      );
+      fromMock.mockReturnValue({
+        upsert: () => chain({ data: null, error: { message: 'x', code: '23514' } }),
+      });
+      await expect(makeService().updateBudget(-1)).rejects.toMatchObject({
+        response: { code: 'database_refused' },
+      });
+    });
   });
 
   it('updateBudget upserts the config row', async () => {

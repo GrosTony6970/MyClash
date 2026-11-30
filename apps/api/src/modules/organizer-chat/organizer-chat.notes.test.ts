@@ -1,6 +1,8 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, writesTo } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { SpendCapExceededException } from '../ai-usage/spend-cap.exception';
 import { OrganizerChatService } from './organizer-chat.service';
@@ -13,10 +15,10 @@ import { OrganizerChatService } from './organizer-chat.service';
 
 const EVENT = 'event-1';
 
-function chatWorld(generateWithCap = vi.fn()) {
+function chatWorld(generateWithCap = vi.fn(), settings: TableSeed = { rows: [] }) {
   const supabase = mockSupabase({
     events: { rows: [{ id: EVENT, organization_id: 'org-1', name: 'Spring Open' }] },
-    organization_ai_settings: { rows: [] },
+    organization_ai_settings: settings,
     organization_ai_keys: { rows: [{ id: 'k1', organization_id: 'org-1', is_active: true }] },
     organizer_chat_conversations: { rows: [{ id: 'chat-1', event_id: EVENT, title: null }] },
     organizer_chat_messages: { rows: [], returning: { id: 'm-1' } },
@@ -99,6 +101,23 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
     );
     await service.sendMessage(EVENT, 'chat-1', 'user-1', 'How many pools?', 'en');
     expect(lastNote(supabase)).toBe("This call would go over this Event's AI cap.");
+  });
+
+  // Ruling 1162: a chat the organisation switched off is never read as "on" on a blip.
+  it('refuses the message, before any call, when the chat switch cannot be read', async () => {
+    quietDatabaseLog();
+    const generateWithCap = vi.fn();
+    const { service } = chatWorld(generateWithCap, {
+      data: null,
+      error: { message: 'relation down' },
+    });
+    const failure = await service.sendMessage(EVENT, 'chat-1', 'user-1', 'Hi', 'fr').then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the read of organization_ai_settings: no code');
+    expect(generateWithCap).not.toHaveBeenCalled();
   });
 
   it('says a confirmed and a dismissed proposal in French', async () => {

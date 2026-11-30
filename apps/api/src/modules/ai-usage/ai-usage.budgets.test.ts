@@ -116,6 +116,49 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
     expect(await serviceIn('platform', 1.25, 0.5).platformMonthlySpend()).toBeCloseTo(1.75, 12);
   });
 
+  // A switch or a limit that cannot be read refuses the call before it is paid (ruling 1162): an
+  // organisation that switched AI off is never read as "on", a cap never as "none".
+  it.each([
+    ['the organisation’s settings', 'organization_ai_settings'],
+    ['the Event’s cap', 'events'],
+  ])('refuses the call when %s cannot be read', async (_case, table) => {
+    quietDatabaseLog();
+    const db = mockSupabase({
+      organization_ai_settings: { data: null, error: null },
+      platform_ai_settings: { data: null, error: null },
+      events: { data: null, error: null },
+      [table]: { data: null, error: { message: 'relation down' } },
+    });
+    const failure = await outcome(
+      new AIUsageService(providers as never, db as never, flags as never),
+    );
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe(`the read of ${table}: no code`);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('answers a fault, not "no cap", when the Event meter cannot read the cap', async () => {
+    quietDatabaseLog();
+    const db = mockSupabase({
+      events: { data: null, error: { message: 'relation down' } },
+      ai_usage_log: { rows: [] },
+    });
+    const service = new AIUsageService(providers as never, db as never, flags as never);
+    await expect(service.getUsageSummary('event-1')).rejects.toThrow('the read of events: no code');
+  });
+
+  it('fails the usage report rather than show buckets with no names', async () => {
+    quietDatabaseLog();
+    const db = mockSupabase({
+      ai_usage_log: {
+        rows: [{ organization_id: 'org-1', event_id: 'e1', cost_eur: 1, status: 'done' }],
+      },
+      events: { data: null, error: { message: 'relation down' } },
+    });
+    const service = new AIUsageService(providers as never, db as never, flags as never);
+    await expect(service.getOrgUsageRollup('org-1')).rejects.toThrow('the read of events: no code');
+  });
+
   // A budget that cannot be read is not "no budget": the call is refused before it is paid.
   it('refuses the call when the platform budget cannot be read', async () => {
     quietDatabaseLog();
