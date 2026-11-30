@@ -71,18 +71,19 @@ export class BracketAdvanceService {
       }
 
       const selfRef = buildSelfRef(slot.round, slot.position, phase.type as string, config);
-      // The SLOT is authoritative for who is in a bracket match — populate and
-      // advancement both write it before the matches row, so the row can lag.
-      // Reading the pairing from the match alone is what froze play-in double
-      // elims: the seeded side was null there, so the loser resolved to null
-      // and nothing was ever fed into the losers bracket. Each side by its key.
+      // Who lost is the bout's other side: its two sides are who fought it. The slot can name
+      // another, a reserve's seat cut short (`MatchForfeitsService.seatReserve`), and an entrant who
+      // never fought is not sent on as its loser. A bout with a side empty asks its SLOT — populate
+      // and advancement both write it before the matches row, so the row can lag. Reading the
+      // pairing from the match alone is what froze play-in double elims: the seeded side was null
+      // there, so the loser resolved to null and nothing was ever fed into the losers bracket. Each
+      // side by its key.
       const slotSides = sidesOfSlot(slot);
       const boutSides = sidesOf(match);
-      const loser = resolveLoser(
-        winner,
-        slotSides.a ?? boutSides.red,
-        slotSides.b ?? boutSides.blue,
-      );
+      const whole = boutSides.red !== null && boutSides.blue !== null;
+      const loser = whole
+        ? resolveLoser(winner, boutSides.red, boutSides.blue)
+        : resolveLoser(winner, slotSides.a ?? boutSides.red, slotSides.b ?? boutSides.blue);
 
       return await this.advanceFromSlot(slot.phase_id, kindOfPhase(phase), selfRef, winner, loser);
     } catch (err) {

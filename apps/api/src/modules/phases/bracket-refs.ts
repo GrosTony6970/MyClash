@@ -50,8 +50,8 @@ export function buildSelfRef(
  * whenever the winner wasn't red, so a null red side silently
  * produced a null loser and every downstream `loser of {ref}` stalled forever.
  *
- * Callers must therefore source the pairing from the bracket SLOT, which is
- * authoritative, rather than the matches row, which can legitimately lag it.
+ * Callers must therefore hand over a whole pairing: the bout's own two sides, and the bracket SLOT
+ * for one the matches row lacks (the row can legitimately lag it).
  */
 export function resolveLoser(
   winner: string,

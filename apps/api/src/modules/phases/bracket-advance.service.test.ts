@@ -145,7 +145,7 @@ describe('resolveLoser', () => {
    * used to resolve the loser to `red` (null) whenever the winner wasn't red —
    * silently, so every `loser of WBR1Px` ref went unfilled and the whole losers
    * bracket froze. Returning null when the winner is neither side makes the bad
-   * input unusable instead of quietly wrong; callers must pass the SLOT pairing.
+   * input unusable instead of quietly wrong; callers must pass a whole pairing.
    */
   it('returns null when the winner matches neither side, rather than guessing red', () => {
     expect(rl({ winner: 'seed-id', red: null, blue: 'play-in-winner-id' })).toBeNull();

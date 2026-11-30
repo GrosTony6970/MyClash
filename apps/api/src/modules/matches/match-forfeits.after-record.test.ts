@@ -200,7 +200,18 @@ describe('a no-show’s reserve, when a write after the record fails', () => {
     expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT]);
   });
 
-  it('the slot’s write: it is put back, the bout is never touched, and is forfeited', async () => {
+  it('the bout’s write: it is put back, its slot is never touched, and it is forfeited', async () => {
+    const { db, forfeit } = door('single_elim', 'scheduled');
+    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
+
+    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
+
+    expect(reports()).toEqual([blip('the write of matches')]);
+    expect(slotNames(db)).toEqual([]);
+    expect(updates(db, 'matches')).toEqual([PAUL_ON_BOUT, COMPLETED]);
+  });
+
+  it('the slot’s write: both are put back, so both name Paul, and the bout is forfeited', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
     blipOnWrite(db, 'bracket_slots', (row) => row['registration_a_id'] === 'reg-zoe');
 
@@ -208,38 +219,31 @@ describe('a no-show’s reserve, when a write after the record fails', () => {
 
     expect(reports()).toEqual([blip('the write of bracket_slots')]);
     expect(slotNames(db)).toEqual(['reg-paul']);
-    expect(updates(db, 'matches')).toEqual([COMPLETED]);
+    expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, PAUL_ON_BOUT, COMPLETED]);
   });
 
-  it('the bout’s write: both are put back, so both name Paul, and the bout is forfeited', async () => {
+  it('a put-back of the slot that fails too still puts the bout back', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
-    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
+    blipOnWrite(db, 'bracket_slots', () => true);
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
-    expect(reports()).toEqual([blip('the write of matches')]);
-    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
-    expect(updates(db, 'matches')).toEqual([PAUL_ON_BOUT, COMPLETED]);
+    expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, PAUL_ON_BOUT, COMPLETED]);
+    expect(reports()).toEqual([
+      blip('the write of bracket_slots'),
+      blip('the write of bracket_slots'),
+    ]);
   });
 
-  it('a put-back of the bout that fails too still puts the slot back', async () => {
+  it('a put-back of the bout that fails too still put the slot back', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
-    blipOnWrite(db, 'matches', (row) => 'red_registration_id' in row);
+    blipOnWrite(db, 'bracket_slots', (row) => row['registration_a_id'] === 'reg-zoe');
+    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-paul');
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
-    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
-    expect(reports()).toEqual([blip('the write of matches'), blip('the write of matches')]);
-  });
-
-  it('a put-back of the slot that fails too still put the bout back', async () => {
-    const { db, forfeit } = door('single_elim', 'scheduled');
-    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
-    blipOnWrite(db, 'bracket_slots', (row) => row['registration_a_id'] === 'reg-paul');
-
-    await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
-
-    expect(updates(db, 'matches')).toEqual([PAUL_ON_BOUT, COMPLETED]);
+    expect(slotNames(db)).toEqual(['reg-paul']);
+    expect(reports()).toEqual([blip('the write of bracket_slots'), blip('the write of matches')]);
   });
 
   it('a put-back of the bout undoes this reserve’s seat only', async () => {
@@ -259,7 +263,7 @@ describe('a no-show’s reserve, when a write after the record fails', () => {
 
   it('a put-back of the slot undoes this reserve’s seat only', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
-    blipOnWrite(db, 'matches', (row) => row['red_registration_id'] === 'reg-zoe');
+    blipOnWrite(db, 'bracket_slots', (row) => row['registration_a_id'] === 'reg-zoe');
 
     await forfeit();
 
@@ -295,11 +299,13 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
     });
   }
 
-  it('a bout still waiting: the reserve is on the slot and the bout, which is not completed', async () => {
+  it('a bout still waiting: the reserve is on the bout then on its slot, and it is not completed', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
+    const seats = db.writes.filter(({ table }) => ['matches', 'bracket_slots'].includes(table));
+    expect(seats.map(({ table }) => table)).toEqual(['matches', 'bracket_slots']);
     expect(slotNames(db)).toEqual(['reg-zoe']);
     expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT]);
     const onBout = writeNaming(db, 'matches', 'red_registration_id', 'reg-zoe');
@@ -315,14 +321,14 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
     expect(reports()).toEqual([]);
   });
 
-  it('a second send completed it: nobody is seated, the slot is put back, the bout is forfeited', async () => {
+  it('a second send completed it: nobody is seated, its slot is never touched', async () => {
     const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { db, forfeit } = door('single_elim', 'scheduled');
     unmatched(db, 'matches', 'red_registration_id', { data: { status: 'completed' }, error: null });
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
-    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
+    expect(slotNames(db)).toEqual([]);
     // Asked on the bout once, and not put back on it: its names are as they were.
     expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, COMPLETED]);
     expect(updates(db, 'match_forfeits')).not.toContainEqual(
@@ -347,19 +353,19 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
     expect(reports()).toEqual([blip('the write of matches')]);
-    expect(slotNames(db)).toEqual(['reg-zoe', 'reg-paul']);
+    expect(slotNames(db)).toEqual([]);
     expect(warned).not.toHaveBeenCalled();
     warned.mockRestore();
   });
 
-  it('its slot names another Fighter: nothing is seated or undone, and it is reported', async () => {
+  it('its slot names another Fighter: the slot is left alone, the bout put back, and it is reported', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
     unmatched(db, 'bracket_slots', 'registration_a_id');
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
     expect(slotNames(db)).toEqual(['reg-zoe']);
-    expect(updates(db, 'matches')).toEqual([COMPLETED]);
+    expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, PAUL_ON_BOUT, COMPLETED]);
     expect(reports()).toEqual([blip('the write of bracket_slots')]);
   });
 });

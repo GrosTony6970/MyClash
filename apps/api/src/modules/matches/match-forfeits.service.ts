@@ -1183,35 +1183,46 @@ export class MatchForfeitsService {
   }
 
   /**
-   * The reserve in the place of the Fighter who forfeits, on the slot then on the bout: false when
+   * The reserve in the place of the Fighter who forfeits, on the bout then on its slot: false when
    * it could not be, and the bout is then forfeited with no reserve. The fighter, and nothing else:
    * the bout is never completed by now, so there is nothing to put back but the names.
    *
-   * Every write replaces one named Fighter by another (`nameOnSlot`, `nameOnBout`), so it never
+   * The bout decides, so it is written first: the slot never names a reserve its bout does not hold
+   * (the reserve would be sent on as the loser of a bout they never fought).
+   *
+   * Every write replaces one named Fighter by another (`nameOnBout`, `nameOnSlot`), so it never
    * takes a place another request gave: the reserve only where the Fighter who forfeits still is, a
    * put-back only where THIS reserve is. A write whose answer was lost may have landed, so the one
-   * that failed is put back, with the slot before it; a put-back that finds nothing to undo writes
-   * nothing. The bout is put back only when its own write failed: a slot's failure never touched it.
+   * that failed is put back, with the bout before it; a put-back that finds nothing to undo writes
+   * nothing. The slot is put back only when its own write failed: a bout's failure never touched it.
    *
    * THE RACE: a second send of the forfeit completes the bout between the record and this seat
-   * (`repairFighterForfeit`). Only a bout still waiting to be fought takes the reserve. Left open: a
-   * second send that read the bout before this seat and completes it after it, two writes a few
-   * milliseconds apart; and a bout started between a seat whose answer was lost and its put-back.
+   * (`repairFighterForfeit`). Only a bout still waiting to be fought takes the reserve. Left open:
+   * - a second send that read the bout before this seat and completes it after it, two writes a few
+   *   milliseconds apart: the reserve's bout is then completed as forfeited, its loser the reserve.
+   *   A completion conditional on the Fighter's side would close it;
+   * - a bout started between the bout's write and its put-back keeps the reserve's name;
+   * - the API restarted between the two writes: the bout holds the reserve and its slot still names
+   *   the Fighter who left. The bout decides who lost it (`BracketAdvanceService`); the bracket
+   *   shows the Fighter until an organiser sets the slot, and filling the bracket again writes the
+   *   slot's Fighter back on the bout.
    */
   private async seatReserve(seat: ReserveSeat, reserveId: string): Promise<boolean> {
     const { forfeitingId } = seat;
-    const onSlot = await this.nameOnSlot(seat, forfeitingId, reserveId);
-    if (onSlot === 'named') {
-      const onBout = await this.nameOnBout(seat, forfeitingId, reserveId);
-      if (onBout === 'named') return true;
-      if (onBout === 'failed') await this.nameOnBout(seat, reserveId, forfeitingId);
-      else await this.sayWhyNotSeated(seat.matchId);
-    } else if (onSlot === 'unmatched') {
-      // Its slot names another: a write we did not make, so not ours to undo.
-      reportDatabaseFault('the write of bracket_slots', {}, FORFEIT_DOOR);
+    const onBout = await this.nameOnBout(seat, forfeitingId, reserveId);
+    if (onBout === 'unmatched') {
+      await this.sayWhyNotSeated(seat.matchId);
       return false;
     }
-    await this.nameOnSlot(seat, reserveId, forfeitingId);
+    if (onBout === 'named') {
+      const onSlot = await this.nameOnSlot(seat, forfeitingId, reserveId);
+      if (onSlot === 'named') return true;
+      // Its slot names another: a write we did not make, so not ours to undo.
+      if (onSlot === 'unmatched') {
+        reportDatabaseFault('the write of bracket_slots', {}, FORFEIT_DOOR);
+      } else await this.nameOnSlot(seat, reserveId, forfeitingId);
+    }
+    await this.nameOnBout(seat, reserveId, forfeitingId);
     return false;
   }
 
