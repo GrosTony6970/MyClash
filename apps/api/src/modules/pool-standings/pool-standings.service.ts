@@ -134,7 +134,7 @@ export class PoolStandingsService {
     }
 
     // 3. Pools + members.
-    const { data: pools } = await this.supabase.service
+    const { data: pools, error: poolsError } = await this.supabase.service
       .from('pools')
       .select(
         // `persons` has no `display_name` column — that lives on
@@ -145,6 +145,7 @@ export class PoolStandingsService {
       )
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });
+    if (poolsError) throw databaseFailed('the read of pools', poolsError);
     const poolRows = (pools ?? []) as unknown as PoolWithMembers[];
     const withSide = withSideOf(poolRows);
 

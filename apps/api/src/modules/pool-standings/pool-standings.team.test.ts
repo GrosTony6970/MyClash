@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mockSupabase, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import {
+  mockSupabase,
+  selectsFor,
+  type SupabaseRow,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import type { TeamEmbed } from '../matches/side-label';
 import { PoolStandingsService } from './pool-standings.service';
@@ -39,7 +46,7 @@ const bout = (id: string, red: string, blue: string, over: SupabaseRow): Supabas
   ...over,
 });
 
-function makeService() {
+function makeService(over: Record<string, TableSeed> = {}) {
   const supabase = mockSupabase({
     tournaments: {
       rows: [{ id: 't-team', ruleset_code: 'TF_v1', ruleset_version: '1.0.0', ruleset_config: {} }],
@@ -83,6 +90,7 @@ function makeService() {
         },
       ],
     },
+    ...over,
   });
   return { service: new PoolStandingsService(supabase as never, resolver as never), supabase };
 }
@@ -152,5 +160,17 @@ describe('getPoolStandings — a Pool of teams', () => {
     expect(selectsFor(supabase.from, 'match_forfeits')).toEqual([
       'forfeiting_registration_id, forfeiting_team_id',
     ]);
+  });
+
+  // Ruling 1160 (b): the Pools read dropped its error, so a fault read as a phase with no Pools.
+  it('a failed read of the Pools is a fault, never a phase with no Pools', async () => {
+    quietDatabaseLog();
+    const { service } = makeService({
+      pools: { data: null, error: { message: 'connection reset' } },
+    });
+
+    await expect(service.getPoolStandings('t-team', 'by-pool')).rejects.toThrow(
+      new OwnWordsError('the read of pools: no code'),
+    );
   });
 });

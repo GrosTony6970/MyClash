@@ -89,6 +89,23 @@ describe('pinnableCompensationPlan', () => {
   });
 });
 
+// Ruling 1160 (b): the list read the organiser's clubs and dropped the error, so a fault hid
+// every plan of her own clubs and listed only the built-in and the shared ones.
+describe('the list of plans', () => {
+  it("a failed read of the organiser's clubs is a fault, never a shorter list", async () => {
+    quietDatabaseLog();
+    const failing = mockSupabase({
+      organization_members: { data: null, error: { message: 'connection reset' } },
+      referee_compensation_plans: { data: [], error: null },
+    });
+    const listing = new CompensationService({ service: failing.service } as never);
+    await expect(listing.listPlans('u-admin-a')).rejects.toThrow(
+      new OwnWordsError('the read of organization_members: no code'),
+    );
+    expect(selectsFor(failing.from, 'organization_members')).toEqual(['organization_id']);
+  });
+});
+
 describe("an Event's compensation settings save", () => {
   async function refusal(planId: string, userId: string) {
     const error = await service

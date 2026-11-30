@@ -216,7 +216,8 @@ export class AiKeyStore {
       .order('updated_at', { ascending: false })
       .limit(1);
     q = this.ownerEq(q, ownerId);
-    const { data } = await q.maybeSingle();
+    const { data, error: nextError } = await q.maybeSingle();
+    if (nextError) throw databaseFailed(`the read of ${this.cfg.keyTable}`, nextError);
     const next = (data as { id: string } | null)?.id;
     if (next) await this.activate(ownerId, next);
   }
@@ -239,7 +240,8 @@ export class AiKeyStore {
       .eq('is_active', true)
       .limit(1);
     query = this.ownerEq(query, ownerId);
-    const { data } = await query.maybeSingle();
+    const { data, error } = await query.maybeSingle();
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     return Boolean(data);
   }
 
@@ -250,7 +252,8 @@ export class AiKeyStore {
       .select('id, provider, model, api_key_enc, api_key_iv, monthly_budget_eur')
       .eq('is_active', true);
     query = this.ownerEq(query, ownerId);
-    const { data } = await query.maybeSingle();
+    const { data, error } = await query.maybeSingle();
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     return this.rowToResolved(data);
   }
 
@@ -261,7 +264,8 @@ export class AiKeyStore {
       .select('id, provider, model, api_key_enc, api_key_iv, monthly_budget_eur')
       .eq('id', id);
     query = this.ownerEq(query, ownerId);
-    const { data } = await query.maybeSingle();
+    const { data, error } = await query.maybeSingle();
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     return this.rowToResolved(data);
   }
 
@@ -336,14 +340,16 @@ export class AiKeyStore {
   private async isActive(ownerId: string | null, id: string): Promise<boolean> {
     let query = this.supabase.service.from(this.cfg.keyTable).select('is_active').eq('id', id);
     query = this.ownerEq(query, ownerId);
-    const { data } = await query.maybeSingle();
+    const { data, error } = await query.maybeSingle();
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     return Boolean((data as { is_active?: boolean } | null)?.is_active);
   }
 
   private async getProvider(ownerId: string | null, id: string): Promise<AIProvider> {
     let query = this.supabase.service.from(this.cfg.keyTable).select('provider').eq('id', id);
     query = this.ownerEq(query, ownerId);
-    const { data } = await query.maybeSingle();
+    const { data, error } = await query.maybeSingle();
+    if (error) throw databaseFailed(`the read of ${this.cfg.keyTable}`, error);
     const provider = (data as { provider?: AIProvider } | null)?.provider;
     if (!provider) throw new NotFoundException('Key not found');
     return provider;

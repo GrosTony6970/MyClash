@@ -231,4 +231,37 @@ describe('AiKeyStore', () => {
       'the call of set_active_org_ai_key: no code',
     );
   });
+
+  // Ruling 1160 (b): each of these reads dropped its error, so a fault read as "no key", "not
+  // active" or "nothing to promote". Each is now a 500 in our words.
+  it('a failed read of the keys is a fault, never "no key"', async () => {
+    quietDatabaseLog();
+    const failed = { data: null, error: { message: 'connection reset' } };
+    const fault = (call: Promise<unknown>) =>
+      call.then(
+        () => 'answered',
+        (e: unknown) => (e instanceof OwnWordsError ? e.message : String(e)),
+      );
+    const READ = 'the read of organization_ai_keys: no code';
+    // The answers in the order the calls below ask for them.
+    setQueue({
+      organization_ai_keys: [
+        failed, // hasActiveKey
+        failed, // resolveActiveKey
+        failed, // resolveKeyById
+        failed, // delete: is the key active?
+        { data: { is_active: true }, error: null }, // delete: it is
+        { error: null }, // delete: the delete
+        failed, // delete: which key to promote
+        failed, // update: the stored provider
+      ],
+    });
+    expect(await fault(store().hasActiveKey('org-1'))).toBe(READ);
+    expect(await fault(store().resolveActiveKey('org-1'))).toBe(READ);
+    expect(await fault(store().resolveKeyById('org-1', 'k1'))).toBe(READ);
+    expect(await fault(store().delete('org-1', 'k1'))).toBe(READ);
+    expect(await fault(store().delete('org-1', 'k1'))).toBe(READ);
+    expect(await fault(store().update('org-1', 'k1', { model: 'claude-sonnet-5' }))).toBe(READ);
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
 });

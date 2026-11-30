@@ -253,7 +253,7 @@
     "apps/api/src/modules/auth/auth.service.ts:1960",
     "apps/api/src/modules/auth/auth.service.ts:2065",
     "apps/api/src/modules/auth/guest-sessions.controller.ts:70",
-    "apps/api/src/modules/compensation/compensation.service.ts:264",
+    "apps/api/src/modules/compensation/compensation.service.ts:267",
     "apps/api/src/modules/deletion-requests/deletion-requests.service.ts:220",
     "apps/api/src/modules/deletion-requests/deletion-requests.service.ts:53",
     "apps/api/src/modules/event-stats/event-stats.service.ts:106",

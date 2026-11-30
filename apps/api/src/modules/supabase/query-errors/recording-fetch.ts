@@ -16,9 +16,11 @@ import { buildRecord, type QueryErrorRecorder } from './recorder';
  * comes back to its caller as `status 0, code '', message 'TypeError: Body is
  * unusable'` instead of the real error.
  *
- * That would silently break every `error.code === '23505'` branch in the repo —
- * bracket-match-sync, swiss-pairing, deletion-requests, weapons-admin and
- * directory-groups all switch on it, and their message-regex fallbacks fail too.
+ * That would silently break every branch in the repo that switches on `error.code`
+ * — the 23505 races in bracket-match-sync, deletion-requests, weapons-admin and
+ * directory-groups, the Swiss refusals (P0001, P0002) — and every one that reads
+ * `error.message` too: the "duplicate key" fallbacks in bracket-match-sync and
+ * weapons-admin, the Swiss refusals' names.
  * A diagnostic that breaks the paths it exists to observe is worse than none.
  *
  * So: clone first, read the clone, and only when the response is not ok.

@@ -73,10 +73,13 @@ export class CompensationService {
 
   async listPlans(userId: string): Promise<CompensationPlan[]> {
     // Get org IDs the user belongs to for filtering
-    const { data: memberships } = await this.supabase.service
+    const { data: memberships, error: membershipsError } = await this.supabase.service
       .from('organization_members')
       .select('organization_id')
       .eq('user_id', userId);
+    if (membershipsError) {
+      throw databaseFailed('the read of organization_members', membershipsError);
+    }
 
     const orgIds = (memberships ?? []).map((m: Record<string, string>) => m['organization_id']);
 
