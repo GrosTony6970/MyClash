@@ -18,6 +18,8 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { ORGANIZER_CHAT_TOOLS, isWriteTool } from './organizer-chat.tools';
 import { OrganizerChatToolsService } from './organizer-chat.tools.service';
 import { trimTranscript } from './organizer-chat.transcript';
+import { chatWords, failedTurnNote } from './organizer-chat.words';
+import type { Locale } from '@myclash/i18n';
 import { databaseFailed } from '../../common/database-failed';
 
 const FEATURE = 'organizer_chat';
@@ -162,8 +164,10 @@ export class OrganizerChatService {
     conversationId: string,
     userId: string,
     content: string,
+    locale: Locale,
     onEvent?: (e: ChatStreamEvent) => void,
   ) {
+    const t = chatWords(locale);
     const event = await this.assertOrgAccess(eventId, userId);
     await this.assertChatEnabled(event.organization_id);
     await this.assertAIConfigured(event.organization_id);
@@ -191,13 +195,9 @@ export class OrganizerChatService {
           toolChoice: 'auto',
         });
       } catch (e) {
-        // Spend cap / kill-switch / provider error — end the turn gracefully.
-        const note =
-          e instanceof ServiceUnavailableException
-            ? 'AI features are currently disabled.'
-            : e instanceof Error && e.name === 'SpendCapExceededException'
-              ? 'The AI spend cap for this event has been reached.'
-              : 'The assistant could not complete this request right now.';
+        // A spending limit, a kill-switch or a failed call ends the turn with a note, in the
+        // screen's language; a spending limit is found by its code and names the limit.
+        const note = failedTurnNote(e, t);
         await this.insertMessage(conversationId, { role: 'assistant', content: note });
         onEvent?.({ type: 'notice', content: note });
         break;
@@ -260,27 +260,39 @@ export class OrganizerChatService {
     return this.getConversation(eventId, conversationId, userId);
   }
 
-  async confirmProposal(eventId: string, conversationId: string, draftId: string, userId: string) {
+  async confirmProposal(
+    eventId: string,
+    conversationId: string,
+    draftId: string,
+    userId: string,
+    locale: Locale,
+  ) {
     await this.assertOrgAccess(eventId, userId);
     await this.loadConversation(eventId, conversationId);
     await this.assertDraftInConversation(conversationId, draftId);
     const applied = await this.assistant.applyDraft(eventId, draftId, userId);
     await this.insertMessage(conversationId, {
       role: 'assistant',
-      content: 'Done — the proposed action was applied.',
+      content: chatWords(locale)('chatNotes.applied'),
     });
     await this.touchConversation(conversationId);
     return { applied, conversation: await this.getConversation(eventId, conversationId, userId) };
   }
 
-  async rejectProposal(eventId: string, conversationId: string, draftId: string, userId: string) {
+  async rejectProposal(
+    eventId: string,
+    conversationId: string,
+    draftId: string,
+    userId: string,
+    locale: Locale,
+  ) {
     await this.assertOrgAccess(eventId, userId);
     await this.loadConversation(eventId, conversationId);
     await this.assertDraftInConversation(conversationId, draftId);
     await this.assistant.updateDraft(eventId, draftId, userId, { status: 'rejected' });
     await this.insertMessage(conversationId, {
       role: 'assistant',
-      content: 'The proposed action was dismissed.',
+      content: chatWords(locale)('chatNotes.dismissed'),
     });
     await this.touchConversation(conversationId);
     return this.getConversation(eventId, conversationId, userId);

@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -22,6 +23,11 @@ import {
   SendMessageDto,
 } from './dto/organizer-chat.dto';
 import { OrganizerChatService, type ChatStreamEvent } from './organizer-chat.service';
+import { defaultLocale, isSupportedLocale, type Locale } from '@myclash/i18n';
+
+/** A decision's note is said in `?locale=`, the screen's language; English when it names none. */
+const noteLocale = (locale: string | undefined): Locale =>
+  isSupportedLocale(locale) ? locale : defaultLocale;
 
 @ApiTags('organizer-chat')
 @ApiBearerAuth()
@@ -97,7 +103,7 @@ export class OrganizerChatController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    return this.chat.sendMessage(eventId, conversationId, userId, dto.content);
+    return this.chat.sendMessage(eventId, conversationId, userId, dto.content, dto.locale);
   }
 
   @Post('conversations/:conversationId/messages/stream')
@@ -141,6 +147,7 @@ export class OrganizerChatController {
         conversationId,
         userId,
         dto.content,
+        dto.locale,
         (e: ChatStreamEvent) => send(e),
       );
       send({ type: 'done', conversation });
@@ -165,9 +172,10 @@ export class OrganizerChatController {
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Param('draftId', ParseUUIDPipe) draftId: string,
     @Req() req: FastifyRequest,
+    @Query('locale') locale?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    return this.chat.confirmProposal(eventId, conversationId, draftId, userId);
+    return this.chat.confirmProposal(eventId, conversationId, draftId, userId, noteLocale(locale));
   }
 
   @Post('conversations/:conversationId/proposals/:draftId/reject')
@@ -177,8 +185,9 @@ export class OrganizerChatController {
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Param('draftId', ParseUUIDPipe) draftId: string,
     @Req() req: FastifyRequest,
+    @Query('locale') locale?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    return this.chat.rejectProposal(eventId, conversationId, draftId, userId);
+    return this.chat.rejectProposal(eventId, conversationId, draftId, userId, noteLocale(locale));
   }
 }

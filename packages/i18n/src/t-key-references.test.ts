@@ -102,6 +102,10 @@ const ROOTS = [
   // namespace there as a whole literal, in the screen's language, and Claude gets the English.
   // Only this directory: no template in it may start with a dotted prefix.
   'apps/api/src/modules/tournament-query',
+  // The organiser chat's notes (rulings 1172, 1173): the API words every key of the chatNotes
+  // namespace there as a whole literal, in the language of the screen that sent the message.
+  // Only this directory: no template in it may start with a dotted prefix.
+  'apps/api/src/modules/organizer-chat',
 ];
 
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);

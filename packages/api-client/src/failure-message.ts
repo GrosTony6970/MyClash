@@ -74,9 +74,12 @@ import type { ApiFailure } from './request';
  * file store made of a file (`storage_refused`): one helper (`storageFailed`,
  * the API's `common/storage-answer.ts`) answers it, with a fixed English
  * sentence, wherever the store refuses an uploaded image for what the file
- * is (its size, its type, a name already taken), on any upload screen. These
- * seven are the exception, not a pattern: each is answered by one check to
- * many screens. Another coded refusal belongs in its own screens' mapper.
+ * is (its size, its type, a name already taken), on any upload screen. And a
+ * refusal by an AI spending limit (`ai_budget_exceeded`, rulings 1172 and
+ * 1173): one code for the key's, the organisation's and the platform's budgets
+ * and the Event's cap, answered to every AI screen, with the limit in
+ * `details.limit`, so the sentence names the limit. These eight are the
+ * exception, not a pattern: each is answered by one check to many screens. Another coded refusal belongs in its own screens' mapper.
  *
  * ── An intermediary is not a dead session ──────────────────────────────────
  * The API fills `detail` AND `code` on every problem+json body it sends, so a
@@ -236,7 +239,25 @@ function codedRefusalMessage(
   if (failure.code === 'storage_refused') {
     return t('common.apiFailure.storageRefused');
   }
+  // An AI spending limit refused the call, by its code, said by which limit (rulings 1172, 1173).
+  if (failure.code === 'ai_budget_exceeded') {
+    return aiBudgetMessage(failure.details?.['limit'], t);
+  }
   return null;
+}
+
+/** One sentence per limit, whole literal keys (the i18n sweep reads them as text). */
+const AI_BUDGET_KEYS = new Map<unknown, string>([
+  ['key', 'common.apiFailure.aiBudgetExceeded.key'],
+  ['organization', 'common.apiFailure.aiBudgetExceeded.organization'],
+  ['platform', 'common.apiFailure.aiBudgetExceeded.platform'],
+  ['event', 'common.apiFailure.aiBudgetExceeded.event'],
+]);
+
+/** The limit's sentence; `null` for a limit this client does not know, which keeps `detail`. */
+function aiBudgetMessage(limit: unknown, t: Translate): string | null {
+  const key = AI_BUDGET_KEYS.get(limit);
+  return key ? t(key) : null;
 }
 
 export function failureMessage(

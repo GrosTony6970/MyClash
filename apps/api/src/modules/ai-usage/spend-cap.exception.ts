@@ -1,18 +1,13 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { aiBudgetRefusal } from './budget-exceeded.exception';
 
 /**
  * An Event's AI cap refused a call: the Event's spend plus this call's estimate would go over it
- * (ruling 1165). No amount and no id in the sentence.
+ * (ruling 1165). The same code as every AI spending refusal, with `details.limit` `event` (rulings
+ * 1172, 1173). No amount and no id in the sentence.
  */
 export class SpendCapExceededException extends HttpException {
   constructor() {
-    super(
-      {
-        statusCode: HttpStatus.PAYMENT_REQUIRED,
-        error: 'Spend cap exceeded',
-        message: "This call would go over this Event's AI cap.",
-      },
-      HttpStatus.PAYMENT_REQUIRED,
-    );
+    super(aiBudgetRefusal('event'), HttpStatus.PAYMENT_REQUIRED);
   }
 }

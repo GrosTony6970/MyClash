@@ -248,7 +248,7 @@ describe('OrganizerChatService.rejectProposal', () => {
     );
 
     await expect(
-      service.rejectProposal(EVENT, 'chat-1', 'draft-1', 'user-1'),
+      service.rejectProposal(EVENT, 'chat-1', 'draft-1', 'user-1', 'en'),
     ).rejects.toMatchObject({
       response: { code: 'draft_closed', message: 'This draft is already applied.' },
     });

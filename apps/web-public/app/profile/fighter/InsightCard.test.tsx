@@ -64,6 +64,41 @@ describe('the insight card while a newer draft waits behind a shown insight (rul
     );
   });
 
+  // Ruling 1163's own story: Marc's key budget would be gone over. His French screen says which
+  // limit, in French, not "could not generate" and not the API's English.
+  it('says a refused generation by its code, in the reader’s language', async () => {
+    vi.mocked(fetchRenewingLogin).mockReset();
+    vi.mocked(fetchRenewingLogin)
+      .mockResolvedValueOnce(new Response('null', { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 402,
+            detail: "This call would go over your key's AI budget.",
+            code: 'ai_budget_exceeded',
+            details: { limit: 'key' },
+          }),
+          { status: 402, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      );
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(
+        <I18nProvider locale="fr">
+          <InsightCard apiUrl="http://api.test" />
+        </I18nProvider>,
+      );
+    });
+
+    await act(async () => {
+      document.body.querySelector('button')!.click();
+    });
+
+    expect(document.body.textContent).toContain('Cet appel dépasserait le budget IA de votre clé.');
+  });
+
   it('a draft with nothing shown: Show only, no note', async () => {
     await open({ status: 'draft', publishedAt: null });
 

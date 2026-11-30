@@ -214,7 +214,8 @@ export default function EventChatPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ content }),
+          // The screen's language: the chat writes its notes in it (ruling 1172).
+          body: JSON.stringify({ content, locale }),
         },
       );
       if (!res.ok) {
@@ -269,7 +270,7 @@ export default function EventChatPage() {
     try {
       const r = await apiRequest<ConversationView | { conversation: ConversationView }>(
         apiUrl,
-        `/api/v1/events/${eventId}/chat/conversations/${active.id}/proposals/${draftId}/${decision}`,
+        `/api/v1/events/${eventId}/chat/conversations/${active.id}/proposals/${draftId}/${decision}?locale=${locale}`,
         { method: 'POST' },
       );
       if (!r.ok) {

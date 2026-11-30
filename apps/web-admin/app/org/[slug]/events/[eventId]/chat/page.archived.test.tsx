@@ -118,6 +118,14 @@ describe('a send the server refuses', () => {
     ]);
     expect(document.body.textContent).toContain('This event is archived');
     expect(document.body.textContent).not.toContain('Could not send');
+    // The screen's language rides with the message: the chat writes its notes in it (ruling 1172).
+    const streamed = vi
+      .mocked(fetch)
+      .mock.calls.find(([url]) => String(url).endsWith('/messages/stream'));
+    expect(JSON.parse(String(streamed?.[1]?.body))).toEqual({
+      content: 'Add a third pool',
+      locale: 'en',
+    });
   });
 });
 
@@ -148,7 +156,7 @@ describe('a proposal closed in another tab (ruling 994)', () => {
         '/api/v1/events/ev1/chat/conversations/c-1': conversation,
       },
       {
-        [`POST /api/v1/events/ev1/chat/conversations/c-1/proposals/d-1/${decision}`]:
+        [`POST /api/v1/events/ev1/chat/conversations/c-1/proposals/d-1/${decision}?locale=en`]:
           refused(closed),
       },
     );
@@ -191,7 +199,10 @@ describe('a Confirm the server refuses for any reason', () => {
         ...READS,
         '/api/v1/events/ev1/chat/conversations/c-1': () => (stopped ? closed : CONVERSATION),
       },
-      { 'POST /api/v1/events/ev1/chat/conversations/c-1/proposals/d-1/confirm': refused(refusal) },
+      {
+        'POST /api/v1/events/ev1/chat/conversations/c-1/proposals/d-1/confirm?locale=en':
+          refused(refusal),
+      },
     );
     stopped = true;
     const live = () => [...document.body.querySelectorAll('button')].map((b) => b.textContent);
@@ -223,7 +234,10 @@ describe('a proposal whose schedule collides at Apply', () => {
     page = await openEventPage(
       <EventChatPage />,
       { '/api/v1/events/ev1': { id: 'ev1', name: 'Open 2026', status: 'running' }, ...READS },
-      { 'POST /api/v1/events/ev1/chat/conversations/c-1/proposals/d-1/confirm': refused(busy) },
+      {
+        'POST /api/v1/events/ev1/chat/conversations/c-1/proposals/d-1/confirm?locale=en':
+          refused(busy),
+      },
     );
     const confirm = [...document.body.querySelectorAll('button')].find(
       (b) => b.textContent === 'Confirm & apply',

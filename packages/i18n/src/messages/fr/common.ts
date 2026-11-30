@@ -21,6 +21,12 @@ export const common = {
     databaseRefused:
       'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
     storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',
+    aiBudgetExceeded: {
+      key: 'Cet appel dépasserait le budget IA de votre clé.',
+      organization: "Cet appel dépasserait le budget IA de l'organisation.",
+      platform: 'Cet appel dépasserait le budget IA de la plateforme.',
+      event: 'Cet appel dépasserait le plafond IA de cet événement.',
+    },
   },
   cancel: 'Annuler',
   error: 'Une erreur est survenue.',

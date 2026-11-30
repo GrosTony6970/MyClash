@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { AI_BUDGET_EXCEEDED_CODE, type AiBudgetLimit } from '@myclash/types/ai-budget-exceeded';
 
 export type BudgetScope =
   'organization' | 'platform' | 'organization-key' | 'platform-key' | 'fighter-key';
@@ -6,28 +7,39 @@ export type BudgetScope =
 /**
  * A monthly AI budget refused a call: the spend so far plus this call's estimate would go over it
  * (ruling 1165). Not "the budget is reached": a call can be refused under it. No amount and no id
- * in the sentence. Distinct from SpendCapExceededException (the per-Event cap) but shares the 402
- * status so clients can treat all budget/cap stops uniformly.
+ * in the sentence. It shares the 402, the code `ai_budget_exceeded` and `details.limit` with
+ * SpendCapExceededException (the per-Event cap), so every screen says which limit refused, in its
+ * reader's language (rulings 1172, 1173).
  */
 export class BudgetExceededException extends HttpException {
   constructor(scope: BudgetScope) {
-    super(
-      {
-        statusCode: HttpStatus.PAYMENT_REQUIRED,
-        error: 'Budget exceeded',
-        message: SENTENCES[scope],
-      },
-      HttpStatus.PAYMENT_REQUIRED,
-    );
+    super(aiBudgetRefusal(LIMITS[scope]), HttpStatus.PAYMENT_REQUIRED);
   }
 }
 
-const KEY_SENTENCE = "This call would go over your key's AI budget.";
+const LIMITS: Record<BudgetScope, AiBudgetLimit> = {
+  'organization-key': 'key',
+  'fighter-key': 'key',
+  'platform-key': 'key',
+  organization: 'organization',
+  platform: 'platform',
+};
 
-const SENTENCES: Record<BudgetScope, string> = {
-  'organization-key': KEY_SENTENCE,
-  'fighter-key': KEY_SENTENCE,
-  'platform-key': KEY_SENTENCE,
+/** The English of each limit; a screen says its own words, found by `code` and `limit`. */
+const SENTENCES: Record<AiBudgetLimit, string> = {
+  key: "This call would go over your key's AI budget.",
   organization: "This call would go over the organisation's AI budget.",
   platform: "This call would go over the platform's AI budget.",
+  event: "This call would go over this Event's AI cap.",
 };
+
+/** The refusal's body: the filter passes `code` on and `limit` under `details`. */
+export function aiBudgetRefusal(limit: AiBudgetLimit) {
+  return {
+    statusCode: HttpStatus.PAYMENT_REQUIRED,
+    error: limit === 'event' ? 'Spend cap exceeded' : 'Budget exceeded',
+    code: AI_BUDGET_EXCEEDED_CODE,
+    message: SENTENCES[limit],
+    limit,
+  };
+}

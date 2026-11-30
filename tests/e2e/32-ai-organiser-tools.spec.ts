@@ -172,6 +172,7 @@ test.describe('AI organiser tools', () => {
             content:
               `Create a tournament named "E2E Chat Reject" with slug "${rejectSlug}", ` +
               'weapon Longsword. Propose it now.',
+            locale: 'en',
           },
         }),
       );
@@ -219,6 +220,7 @@ test.describe('AI organiser tools', () => {
             content:
               `Now create a tournament named "E2E Chat Confirm" with slug "${confirmSlug}", ` +
               'weapon Longsword. Propose it now.',
+            locale: 'en',
           },
         }),
       );

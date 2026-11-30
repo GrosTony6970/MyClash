@@ -13392,6 +13392,8 @@ export interface components {
     };
     SendMessageDto: {
       content: string;
+      /** @enum {string} */
+      locale: 'en' | 'fr';
     };
     FollowByGlobalPersonDto: {
       /** Format: uuid */
@@ -26649,7 +26651,9 @@ export interface operations {
   };
   OrganizerChatController_confirmProposal: {
     parameters: {
-      query?: never;
+      query: {
+        locale: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -26670,7 +26674,9 @@ export interface operations {
   };
   OrganizerChatController_rejectProposal: {
     parameters: {
-      query?: never;
+      query: {
+        locale: string;
+      };
       header?: never;
       path: {
         eventId: string;

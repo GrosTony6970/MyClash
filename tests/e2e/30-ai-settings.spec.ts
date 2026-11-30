@@ -219,7 +219,7 @@ test.describe('AI settings', () => {
 
       const send = await api.post(
         `events/${eventId}/chat/conversations/${conversationId}/messages`,
-        { data: { content: 'Is the chatbot switched off?' } },
+        { data: { content: 'Is the chatbot switched off?', locale: 'en' } },
       );
       expect(send.status(), 'organizerChatDisabled must refuse the assistant turn').toBe(503);
 

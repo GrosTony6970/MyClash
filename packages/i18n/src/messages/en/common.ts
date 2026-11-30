@@ -45,6 +45,14 @@ export const common = {
     // The file store refused an uploaded file (its size, its type, a name already taken), by its
     // code `storage_refused`: one helper answers it on every image upload.
     storageRefused: 'The file store refused this file. Try another file.',
+    // An AI spending limit refused a call, by its code `ai_budget_exceeded`, said by which limit
+    // (`details.limit`, rulings 1172, 1173). The organiser chat's note says the same words.
+    aiBudgetExceeded: {
+      key: "This call would go over your key's AI budget.",
+      organization: "This call would go over the organisation's AI budget.",
+      platform: "This call would go over the platform's AI budget.",
+      event: "This call would go over this Event's AI cap.",
+    },
   },
   cancel: 'Cancel',
   error: 'Something went wrong.',
