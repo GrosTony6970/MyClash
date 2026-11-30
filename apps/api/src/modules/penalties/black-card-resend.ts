@@ -5,7 +5,7 @@ import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { CardSide } from './card-side';
-import { takenBackSinceCard } from './taken-back-since-card';
+import { putBackSinceCard } from './taken-back-since-card';
 
 const logger = new Logger('BlackCardResend');
 
@@ -38,8 +38,9 @@ async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Pro
  * send may have saved the card and stopped before its forfeit was whole, and the tablet's resend
  * is the only send left to finish it. A live forfeit of the card is repaired (`repairCardForfeit`,
  * ruling 1208). With none, a bout not completed is forfeited now (`forfeit`), unless a forfeit of
- * the bout (either side, any reason) was taken back at or after the card was saved: that take-back
- * is an organiser's, and a resend never undoes it. So:
+ * the bout (either side, any reason) was taken back, or the bout or a round of it put back in play
+ * (ruling 1209), at or after the card was saved (`putBackSinceCard`): that is an organiser's hand,
+ * and a resend never undoes it. So:
  * - the first send stopped before its forfeit: no take-back since the card, the resend forfeits;
  * - it stopped between the record and the bout: the resend completes the bout from the record;
  * - its forfeit ran and was taken back: the resend leaves the bout as the organiser left it;
@@ -47,7 +48,8 @@ async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Pro
  *   than the later card, so the later card forfeits on its first send and on its resend;
  * - a forfeit made before the card, then taken back after it (the other side's, a withdrawal, an
  *   earlier card's): the bout is back in play by the organiser's hand, so the resend forfeits
- *   nothing either.
+ *   nothing either;
+ * - the card was given on a finished bout, and the bout reopened after it: the same.
  * Each is safe to repeat: the database allows one live record per bout.
  *
  * A REFUSAL of a Fighter's forfeit (an Event over, a lock, a reserve in the Fighter's place, a bout
@@ -56,7 +58,7 @@ async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Pro
  */
 export async function forfeitOnResend(
   deps: BlackCardDeps,
-  bout: { id: string; status: string | null },
+  bout: { id: string; status: string | null; backInPlayAt: string | null },
   card: { side: CardSide; savedAt: string },
   actor: Actor,
   forfeit: () => Promise<void>,
@@ -64,9 +66,10 @@ export async function forfeitOnResend(
   const record = await liveCardForfeit(deps.db, bout.id, card.side);
   if (record) return deps.forfeits.repairCardForfeit(record, actor);
   if (bout.status === 'completed') return;
-  if (await takenBackSinceCard(deps.db, bout.id, card.savedAt)) {
+  const stop = await putBackSinceCard(deps.db, bout, card.savedAt);
+  if (stop) {
     logger.log(
-      `A resend of the black card of ${card.side.kind} ${card.side.id} saved at ${card.savedAt} forfeits nothing: a forfeit of bout ${bout.id} was taken back since`,
+      `A resend of the black card of ${card.side.kind} ${card.side.id} saved at ${card.savedAt} forfeits nothing: ${stop}`,
     );
     return;
   }

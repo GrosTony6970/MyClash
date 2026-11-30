@@ -19,7 +19,8 @@ import {
 
 /**
  * A team black card sent again after an organiser took a forfeit of its bout back (rulings 1111,
- * 1132). A resend never undoes a take-back made at or after the card was saved.
+ * 1132), or the bout was put back in play (ruling 1209). A resend never undoes either, made at or
+ * after the card was saved.
  */
 
 const RECORD_SELECT =
@@ -143,6 +144,59 @@ describe('a team black card sent again after its forfeit was taken back', () => 
     );
     expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
     expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+});
+
+describe('a team black card sent again after its bout was put back in play (ruling 1209)', () => {
+  // The card was given on the finished bout, its answer lost; the organiser reopened the bout.
+  it.each([
+    ['after the card', '2026-11-25T10:05:00.000Z'],
+    ['a few seconds before it, on a clock a little behind', '2026-11-25T09:59:57.000Z'],
+  ])('%s: nothing is forfeited, the card is answered, and it says so', async (_, at) => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const again = teamCardBout({ bout: { back_in_play_at: at }, cards: [cardOf()] });
+
+    await expect(again.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
+
+    expect(again.db.writes).toEqual([]);
+    expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      `A resend of the black card of team team-red saved at ${CARD_SAVED_AT} forfeits nothing: bout m1 was put back in play since`,
+    );
+    log.mockRestore();
+  });
+
+  it('an older moment does not stop it: the resend forfeits', async () => {
+    const again = teamCardBout({
+      bout: { back_in_play_at: '2026-11-25T09:59:53.000Z' },
+      cards: [cardOf()],
+    });
+
+    await again.send(BLACK_CARD);
+
+    expect(written(again.db, 'match_forfeits', 'insert')).toHaveLength(1);
+  });
+
+  it('a live forfeit of the card, written after it, is still finished', async () => {
+    // A Reopen voids the live forfeits: one still live came after the bout was put back in play.
+    const again = teamCardBout({
+      bout: { back_in_play_at: '2026-11-25T10:05:00.000Z' },
+      cards: [cardOf()],
+      forfeits: [{ ...RECORD, resulting_match_state: {} }],
+    });
+
+    await again.send(BLACK_CARD);
+
+    expect(written(again.db, 'match_forfeits', 'insert')).toEqual([]);
+    expect(again.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
+  });
+
+  it('the first send never asks: a card on a bout just reopened forfeits', async () => {
+    const first = teamCardBout({ bout: { back_in_play_at: '2099-01-01T00:00:00.000Z' } });
+
+    await first.send(BLACK_CARD);
+
+    expect(written(first.db, 'match_forfeits', 'insert')).toHaveLength(1);
   });
 });
 

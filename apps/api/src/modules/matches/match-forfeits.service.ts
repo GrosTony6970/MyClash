@@ -941,10 +941,10 @@ export class MatchForfeitsService {
    * The bout must still be holding the result this record produced.
    *
    * `assertVoidable` asks whether the ACTOR may void. This asks whether there is
-   * still the same thing to void. Two routes put a forfeited bout back in play
-   * with its record active, reset and the clock's reopen (`PATCH /status` no
-   * longer does, ruling 338), and one taken back so and then fought to a finish is
-   * `completed` again, so no status-shaped check notices. Restoring
+   * still the same thing to void. A bout a reserve took the Fighter's place in is
+   * never completed by its record, and is then fought under it to a finish of its
+   * own, so no status-shaped check notices. (A reset, a Reopen and a correction
+   * void the live record before they put a bout back in play.) Restoring
    * `previous_match_state` over it writes the pre-forfeit snapshot straight over
    * a real played result and the scores are gone.
    *

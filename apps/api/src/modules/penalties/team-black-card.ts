@@ -16,6 +16,8 @@ type Actor = { userId?: string; staffAccountId?: string; canOverrideLocked?: boo
 export interface TeamCardBout {
   id: string;
   status: string | null;
+  /** When it was last put back in play (`matches.back_in_play_at`): null when never. */
+  backInPlayAt: string | null;
   tournamentId: string;
 }
 

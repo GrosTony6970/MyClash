@@ -1455,7 +1455,7 @@ export class PenaltiesService {
     const { data: matchData, error: matchError } = await this.supabase.service
       .from('matches')
       .select(
-        'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, ' +
+        'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, ' +
           BOUT_CARD_PIN,
       )
       .eq('id', matchId)
@@ -1514,6 +1514,7 @@ export class PenaltiesService {
       penaltyRulesetId:
         cardPinOf(match) ?? (await loadBuiltInPenaltyRulesetId(this.supabase.service)),
       status: (match['status'] as string | null) ?? null,
+      backInPlayAt: (match['back_in_play_at'] as string | null) ?? null,
       currentRound: (match['current_round'] as number | null) ?? 1,
       awaitingRoundAdvance: (match['awaiting_round_advance'] as boolean | null) ?? false,
     };
@@ -2041,6 +2042,8 @@ interface MatchContext extends BoutSideKinds {
   id: string;
   /** Null on a row read with no status: `assertBoutTakes` judges `scheduled` only. */
   status: string | null;
+  /** When it was last put back in play: a black card's resend asks (ruling 1209). */
+  backInPlayAt: string | null;
   lockedAt: string | null;
   tournamentId: string;
   eventId: string;

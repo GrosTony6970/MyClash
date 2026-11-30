@@ -191,6 +191,54 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
   });
 });
 
+describe('a Fighter’s black card sent again after its bout was put back in play (ruling 1209)', () => {
+  const putBackAt = (back_in_play_at: string) => resendDoor({ bout: { back_in_play_at } });
+
+  it.each([
+    ['after the card', '2026-10-20T10:05:00.000Z'],
+    ['as the database writes the time', '2026-10-20 10:05:00+00'],
+    ['a few seconds before it, on a clock a little behind', '2026-10-20T09:59:57.000Z'],
+  ])(
+    '%s: nothing is forfeited, the card is answered and settled, and it says so',
+    async (_, at) => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const again = putBackAt(at);
+
+      await expect(send(again)).resolves.toMatchObject(ANSWERED);
+
+      nothingForfeited(again);
+      expect(again.status.calls).toHaveLength(1);
+      expect(log).toHaveBeenCalledWith(
+        `A resend of the black card of registration reg-blue saved at ${SAVED_AT} forfeits nothing: bout m1 was put back in play since`,
+      );
+      log.mockRestore();
+    },
+  );
+
+  it('an older moment does not stop it: the resend forfeits', async () => {
+    const again = putBackAt('2026-10-20T09:59:54.000Z');
+
+    await send(again);
+
+    expect(rows(again, 'match_forfeits', 'insert')).toHaveLength(1);
+  });
+
+  it('the first send never asks: a card on a bout just reopened forfeits', async () => {
+    const first = door({ cards: [], bout: { back_in_play_at: '2099-01-01T00:00:00.000Z' } });
+
+    await send(first);
+
+    expect(rows(first, 'match_forfeits', 'insert')).toHaveLength(1);
+  });
+
+  it('a time that cannot be read is an error, never "never put back"', async () => {
+    const again = putBackAt('not a time');
+
+    await expect(send(again)).rejects.toThrow('when bout m1 was last put back in play');
+    nothingForfeited(again);
+  });
+});
+
 describe('a Fighter’s black card sent again over its record and a bout in play (ruling 1208)', () => {
   /** The record the first send wrote: reg-red wins 0 to 5, no result kept. */
   const CUT_SHORT = {

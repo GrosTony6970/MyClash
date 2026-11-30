@@ -310,10 +310,11 @@ export async function rulesetsOfBoutsPutBack(
 }
 
 /**
- * Which of these bouts are mid-bout ('running' or 'paused'), so must not be rewritten: a reset and
- * the clock's reopen put a forfeited bout back in play with its record still live. Restoring the
- * snapshot over one would wipe its score. A bout put back and fought to a finish is 'completed'
- * again; the caller pairs this with `recordedResultDiverged` for that case.
+ * Which of these bouts are mid-bout ('running' or 'paused'), so must not be rewritten: a bout whose
+ * forfeit was cut short before it was completed, or one a reserve took the place in, is fought under
+ * a live record. (A reset, a Reopen and a correction void the record first.) Restoring the snapshot
+ * over one would wipe its score. One fought to a finish is 'completed' again; the caller pairs this
+ * with `recordedResultDiverged` for that case.
  */
 export async function liveMatchIds(db: Client, matchIds: string[]): Promise<Set<string>> {
   if (matchIds.length === 0) return new Set();
