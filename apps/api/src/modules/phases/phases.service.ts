@@ -195,7 +195,7 @@ import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { existingPhase } from './existing-phase';
 import { databaseFailed } from '../../common/database-failed';
-import { logReason } from '../../common/log-reason';
+import { databaseReason, logReason } from '../../common/log-reason';
 
 @Injectable()
 export class PhasesService {
@@ -664,10 +664,11 @@ export class PhasesService {
       ) as { id: string } | undefined;
       if (bronzeSlot) {
         configJson['bronzeSlotId'] = bronzeSlot.id;
-        await this.supabase.service
+        const { error: bronzeErr } = await this.supabase.service
           .from('phases')
           .update({ config_json: configJson })
           .eq('id', phaseId);
+        if (bronzeErr) throw databaseFailed('the write of phases', bronzeErr);
       }
     }
 
@@ -806,12 +807,14 @@ export class PhasesService {
       {}) as Record<string, unknown>;
 
     // Refuse if the final or bronze match has already completed.
-    const { data: completed } = await this.supabase.service
+    const { data: completed, error: completedErr } = await this.supabase.service
       .from('matches')
       .select('id')
       .eq('phase_id', phaseId)
       .eq('status', 'completed')
       .limit(1);
+    // A fault is not "none completed": the lock would let the edit through.
+    if (completedErr) throw databaseFailed('the read of matches', completedErr);
     if ((completed ?? []).length > 0) {
       throw new ConflictException(
         'Bracket configuration is locked because at least one match has completed.',
@@ -879,6 +882,9 @@ export class PhasesService {
    * The slot is taken from the generator rather than hand-written here: the
    * advancement ref strings must agree EXACTLY with what it emits, and a
    * second copy of them is a silent permanent stall waiting to happen.
+   *
+   * A read of the reset slot that fails is a fault, not "no reset slot yet": a second one would
+   * be made (ruling 1162).
    */
   private async syncGrandFinalResetSlot(
     phaseId: string,
@@ -891,22 +897,23 @@ export class PhasesService {
     const bracketSize = config['bracketSize'];
     if (typeof wbRounds !== 'number' || typeof lbRounds !== 'number') return;
     const resetRound = wbRounds + lbRounds + 2;
-
     if (!enabled) {
-      await this.supabase.service
+      const { error: deleteErr } = await this.supabase.service
         .from('bracket_slots')
         .delete()
         .eq('phase_id', phaseId)
         .eq('round', resetRound);
+      if (deleteErr) throw databaseFailed('the write of bracket_slots', deleteErr);
       return;
     }
 
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingErr } = await this.supabase.service
       .from('bracket_slots')
       .select('id')
       .eq('phase_id', phaseId)
       .eq('round', resetRound)
       .limit(1);
+    if (existingErr) throw databaseFailed('the read of bracket_slots', existingErr);
     if ((existing ?? []).length > 0) return;
     if (typeof fighterCount !== 'number' || typeof bracketSize !== 'number') return;
 
@@ -917,7 +924,7 @@ export class PhasesService {
     const reset = regenerated.slots.find((s) => s.section === 'RESET');
     if (!reset) return;
 
-    await this.supabase.service.from('bracket_slots').insert({
+    const { error: insertErr } = await this.supabase.service.from('bracket_slots').insert({
       phase_id: phaseId,
       round: reset.round,
       position: reset.position,
@@ -927,6 +934,7 @@ export class PhasesService {
       source_b_ref: reset.awaySource,
       ...EMPTY_SLOT_SIDES,
     });
+    if (insertErr) throw databaseFailed('the write of bracket_slots', insertErr);
   }
 
   /**
@@ -1891,10 +1899,12 @@ export class PhasesService {
     // because referee_assignments_scope_check forbids a null match_id at
     // scope_type='match'. Migration 0179 makes those FKs CASCADE, so the DB is
     // now the one owner of this cleanup and every other delete path gets it too.
-    const { data: matchRows } = await this.supabase.service
+    const { data: matchRows, error: matchesErr } = await this.supabase.service
       .from('matches')
       .select('id')
       .eq('phase_id', phaseId);
+    // Read before the delete, so a fault stops it: the audit trail would count no bout gone.
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matchIds = ((matchRows ?? []) as Array<{ id: string }>).map((m) => m.id);
 
     // Drop the phase — bracket_slots, matches, and match_events cascade.
@@ -1925,10 +1935,12 @@ export class PhasesService {
   ): Promise<void> {
     const { organizationId, actorUserId, confirmed } = by;
     await this.assertForceRegenerationAllowed(phaseId, organizationId, actorUserId, confirmed);
-    const { data: doomed } = await this.supabase.service
+    const { data: doomed, error: doomedErr } = await this.supabase.service
       .from('matches')
       .select('id, status')
       .eq('phase_id', phaseId);
+    // Read before the delete, so a fault stops it: the audit trail would count no bout gone.
+    if (doomedErr) throw databaseFailed('the read of matches', doomedErr);
     const doomedRows = (doomed ?? []) as Array<{ status: string }>;
 
     await this.deletePhaseAndBouts(phaseId, actorUserId);
@@ -2007,12 +2019,15 @@ export class PhasesService {
       }
     >();
     if (slotIds.length > 0) {
-      const { data: matchRows } = await this.supabase.service
+      const { data: matchRows, error: matchesErr } = await this.supabase.service
         .from('matches')
         .select(
           'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, lice_id, scheduled_at',
         )
         .in('bracket_slot_id', slotIds);
+      // Strict: who won each bout ranks the Tournament (`tournament-placement`), and a fault is
+      // not "no bout played".
+      if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
       for (const m of (matchRows ?? []) as Array<{
         id: string;
         bracket_slot_id: string;
@@ -2053,11 +2068,14 @@ export class PhasesService {
     );
     const regById = new Map<string, RegistrationEmbed<Club>>();
     if (regIds.length > 0) {
-      const { data: regRows } = await this.supabase.service
-        .from('registrations')
-        .select('id, persons(given_name, family_name, clubs(name))')
-        .in('id', regIds);
-      for (const r of (regRows ?? []) as RegRow[]) {
+      const regRows = this.shownWithout(
+        'the read of registrations',
+        await this.supabase.service
+          .from('registrations')
+          .select('id, persons(given_name, family_name, clubs(name))')
+          .in('id', regIds),
+      );
+      for (const r of regRows as RegRow[]) {
         const person = Array.isArray(r.persons) ? (r.persons[0] ?? null) : r.persons;
         const clubsEmbed = person?.clubs ?? null;
         const club = Array.isArray(clubsEmbed) ? (clubsEmbed[0] ?? null) : clubsEmbed;
@@ -2076,11 +2094,13 @@ export class PhasesService {
     let entrantKind: unknown;
     let weapon: string | null = null;
     if (rawSlots.length > 0) {
-      const { data: tournamentRow } = await this.supabase.service
+      const { data: tournamentRow, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
         .select('event_id, entrant_kind, weapon')
         .eq('id', tournamentId)
         .maybeSingle();
+      // Strict: the seeding drift judges by the kind, and a guessed one could raise a false banner.
+      if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
       const row = tournamentRow as {
         event_id: string | null;
         entrant_kind?: unknown;
@@ -2090,11 +2110,11 @@ export class PhasesService {
       weapon = row?.weapon ?? null;
       const eventId = row?.event_id ?? null;
       if (eventId) {
-        const { data: liceRows } = await this.supabase.service
-          .from('lices')
-          .select('id, name')
-          .eq('event_id', eventId);
-        for (const l of (liceRows ?? []) as Array<{ id: string; name: string | null }>) {
+        const liceRows = this.shownWithout(
+          'the read of lices',
+          await this.supabase.service.from('lices').select('id, name').eq('event_id', eventId),
+        );
+        for (const l of liceRows as Array<{ id: string; name: string | null }>) {
           if (l.name) liceNameById.set(l.id, l.name);
         }
         assignmentIndex = await fetchRefereeAssignmentIndex(this.supabase.service, eventId);
@@ -2258,6 +2278,23 @@ export class PhasesService {
       poolsCompleted,
       seedingDrift,
     };
+  }
+
+  /**
+   * The rows of a read the bracket only paints (the fighters' and the pistes' names): a fault
+   * shows the bracket without them, logged in our words, rather than taking the page down
+   * (ruling 1162; the HEMA ratings' `bestEffort` is the same split). What the bracket decides
+   * with (its slots, its bouts and who won them, the Tournament's kind) is read strict.
+   */
+  private shownWithout(
+    what: string,
+    result: { data: unknown[] | null; error: { code?: string } | null },
+  ): unknown[] {
+    if (!result.error) return result.data ?? [];
+    this.logger.warn(
+      `${what} failed, the bracket is shown without it: ${databaseReason(result.error)}`,
+    );
+    return [];
   }
 
   /**
