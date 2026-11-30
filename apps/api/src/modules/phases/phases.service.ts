@@ -984,12 +984,14 @@ export class PhasesService {
     // Refuse if any R1 match has started.
     const slotIds = slots.map((s) => s.id);
     if (slotIds.length > 0) {
-      const { data: blockingMatches } = await this.supabase.service
+      const { data: blockingMatches, error: blockingErr } = await this.supabase.service
         .from('matches')
         .select('id, bracket_slot_id, status')
         .in('bracket_slot_id', slotIds)
         .not('status', 'eq', 'scheduled')
         .not('status', 'eq', 'voided');
+      // A fault is not "none started": the reseed would move the fighters of a bout under way.
+      if (blockingErr) throw databaseFailed('the read of matches', blockingErr);
       if ((blockingMatches ?? []).length > 0) {
         throw new ConflictException({
           message: 'Cannot reseed Round 1 — at least one match has already started.',
@@ -1039,11 +1041,13 @@ export class PhasesService {
       if (updateErr) throw databaseFailed('the write of bracket_slots', updateErr);
 
       // Update any scheduled match for this slot to point to the new fighters.
-      const { data: existingMatches } = await this.supabase.service
+      const { data: existingMatches, error: matchReadErr } = await this.supabase.service
         .from('matches')
         .select('id, status')
         .eq('bracket_slot_id', slot.id)
         .eq('status', 'scheduled');
+      // A fault is not "no bout yet": a second bout would be made for the slot.
+      if (matchReadErr) throw databaseFailed('the read of matches', matchReadErr);
       if (entrantA && entrantB) {
         const sides = {
           ...seatColumns(kind, 'red', entrantA),
@@ -1051,9 +1055,13 @@ export class PhasesService {
         };
         if ((existingMatches ?? []).length > 0) {
           const matchId = (existingMatches![0] as { id: string }).id;
-          await this.supabase.service.from('matches').update(sides).eq('id', matchId);
+          const { error: matchErr } = await this.supabase.service
+            .from('matches')
+            .update(sides)
+            .eq('id', matchId);
+          if (matchErr) throw databaseFailed('the write of matches', matchErr);
         } else {
-          await this.supabase.service.from('matches').insert({
+          const { error: matchErr } = await this.supabase.service.from('matches').insert({
             phase_id: phaseId,
             bracket_slot_id: slot.id,
             ...sides,
@@ -1062,23 +1070,30 @@ export class PhasesService {
             red_score: 0,
             blue_score: 0,
           });
+          if (matchErr) throw databaseFailed('the write of matches', matchErr);
         }
       }
     }
 
     // Persist the chosen strategy in config_json for future reference.
-    const { data: phaseRow } = await this.supabase.service
+    const { data: phaseRow, error: phaseErr } = await this.supabase.service
       .from('phases')
       .select('config_json')
       .eq('id', phaseId)
       .maybeSingle();
+    // A fault is not an empty config: the write below would wipe the bracket's shape.
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     const config = ((phaseRow as { config_json?: Record<string, unknown> })?.config_json ??
       {}) as Record<string, unknown>;
     config['seedingStrategy'] = dto.strategy;
     if (usedRandomSeed !== undefined) {
       config['seedingRandomSeed'] = usedRandomSeed;
     }
-    await this.supabase.service.from('phases').update({ config_json: config }).eq('id', phaseId);
+    const { error: configErr } = await this.supabase.service
+      .from('phases')
+      .update({ config_json: config })
+      .eq('id', phaseId);
+    if (configErr) throw databaseFailed('the write of phases', configErr);
 
     await insertAuditLog(this.supabase.service, {
       actorUserId,
@@ -1132,7 +1147,7 @@ export class PhasesService {
     warnings: SeedingWarning[];
   }> {
     // 1. Bracket phase + auth context (joined via tournaments + events).
-    const { data: bracketPhase } = await this.supabase.service
+    const { data: bracketPhase, error: bracketPhaseErr } = await this.supabase.service
       .from('phases')
       .select(
         'id, type, config_json, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))',
@@ -1140,6 +1155,8 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .in('type', ['single_elim', 'double_elim'])
       .maybeSingle();
+    // A fault is not "no bracket": the organiser would be told to generate one.
+    if (bracketPhaseErr) throw databaseFailed('the read of phases', bracketPhaseErr);
     if (!bracketPhase) {
       if (options?.silentIfGateNotMet) {
         return {
@@ -1180,13 +1197,15 @@ export class PhasesService {
     //    stay empty and the play-in can't be played (its winners never reach
     //    the round-1 "winner of R0Px" slots). Power-of-two brackets have no
     //    round-0 slots, so [0, 1] is a no-op for them.
-    const { data: seedSlots } = await this.supabase.service
+    const { data: seedSlots, error: seedSlotsErr } = await this.supabase.service
       .from('bracket_slots')
       .select('id, round, position, source_a_ref, source_b_ref')
       .eq('phase_id', phaseId)
       .in('round', [0, 1])
       .order('round', { ascending: true })
       .order('position', { ascending: true });
+    // A fault is not "no Round-1 slot": the started check below would then look at nothing.
+    if (seedSlotsErr) throw databaseFailed('the read of bracket_slots', seedSlotsErr);
     const slots = (
       (seedSlots ?? []) as Array<{
         id: string;
@@ -1206,12 +1225,14 @@ export class PhasesService {
     // 5. Refuse if any R1 match has already started.
     if (slots.length > 0) {
       const slotIds = slots.map((s) => s.id);
-      const { data: blockingMatches } = await this.supabase.service
+      const { data: blockingMatches, error: blockingErr } = await this.supabase.service
         .from('matches')
         .select('id, bracket_slot_id, status')
         .in('bracket_slot_id', slotIds)
         .not('status', 'eq', 'scheduled')
         .not('status', 'eq', 'voided');
+      // A fault is not "none started": the populate would reseed a bracket under way.
+      if (blockingErr) throw databaseFailed('the read of matches', blockingErr);
       if ((blockingMatches ?? []).length > 0) {
         if (options?.silentIfGateNotMet) {
           return {
@@ -1298,18 +1319,21 @@ export class PhasesService {
       const bothSidesKnown = !!update.entrantAId && !!update.entrantBId;
 
       if (Object.keys(knownSides).length > 0) {
-        const { data: existingMatch } = await this.supabase.service
+        const { data: existingMatch, error: matchReadErr } = await this.supabase.service
           .from('matches')
           .select('id, status')
           .eq('bracket_slot_id', update.slotId)
           .maybeSingle();
+        // A fault is not "no bout yet": a second bout would be made for the slot.
+        if (matchReadErr) throw databaseFailed('the read of matches', matchReadErr);
         if (existingMatch) {
-          await this.supabase.service
+          const { error: updateErr } = await this.supabase.service
             .from('matches')
             .update(knownSides)
             .eq('id', (existingMatch as { id: string }).id);
+          if (updateErr) throw databaseFailed('the write of matches', updateErr);
         } else if (bothSidesKnown) {
-          await this.supabase.service.from('matches').insert({
+          const { error: insertErr } = await this.supabase.service.from('matches').insert({
             phase_id: phaseId,
             bracket_slot_id: update.slotId,
             ...seatColumns(kind, 'red', update.entrantAId),
@@ -1320,6 +1344,7 @@ export class PhasesService {
             blue_score: 0,
             match_number_label: String(slotPosById.get(update.slotId) ?? ''),
           });
+          if (insertErr) throw databaseFailed('the write of matches', insertErr);
         }
       }
       // Counts slots seeded on BOTH sides, i.e. playable now — unchanged.
@@ -1337,7 +1362,12 @@ export class PhasesService {
     if (usedRandomSeed !== undefined) {
       config['seedingRandomSeed'] = usedRandomSeed;
     }
-    await this.supabase.service.from('phases').update({ config_json: config }).eq('id', phaseId);
+    // Strict, though the slots are written: unsaved, the auto-hook would redo the draw its own way.
+    const { error: configErr } = await this.supabase.service
+      .from('phases')
+      .update({ config_json: config })
+      .eq('id', phaseId);
+    if (configErr) throw databaseFailed('the write of phases', configErr);
 
     // 9. Advance bye slots so single-side R1 slots cascade.
     if (this.bracketAdvance) {
@@ -1595,12 +1625,14 @@ export class PhasesService {
     const select = opts.withRatings
       ? 'id, seed, bib_number, persons(hema_ratings_id, global_persons(hema_ratings_id))'
       : 'id, seed, bib_number';
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select(select)
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in', 'done'])
       .order('seed', { ascending: true, nullsFirst: false });
+    // A fault is not "nobody to seed": the bracket would be filled with empty slots.
+    if (error) throw databaseFailed('the read of registrations', error);
     return ((data ?? []) as unknown as Array<Record<string, unknown>>).map((row) => {
       // registrations.person_id is a plain FK, so `persons` embeds as an
       // object, not an array (see the embed-flip trap in the docs).
