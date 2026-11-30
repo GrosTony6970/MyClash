@@ -61,6 +61,7 @@ import {
   type CardSide,
 } from './card-side';
 import { cardAndForfeitRules, teamForfeitRules } from './forfeit-rules-in-force';
+import { forfeitOnResend } from './fighter-black-card-resend';
 import { forfeitForTeamBlackCard, replayTeamBlackCard, type TeamCardDeps } from './team-black-card';
 import {
   answerPayload,
@@ -1077,24 +1078,7 @@ export class PenaltiesService {
     context?: PenaltyActor,
     causedAt?: string,
   ): Promise<void> {
-    const { blackCount, scope } = await this.blackCardScope(match, card.registrationId, reach);
-
-    // A card given on a bout already over ends nothing: that bout is decided. What the card
-    // does to the Fighter is the settle's below, and their other Pool bouts follow (ruling 57).
-    if (scope !== 'none' && match.status !== 'completed') {
-      await this.forfeitsOrThrow().createForfeit(
-        match.id,
-        {
-          forfeitingRegistrationId: card.registrationId,
-          reason: blackCount >= 2 ? 'black_card_2' : 'black_card_1',
-          canContinue: true,
-          note: card.note,
-        },
-        context,
-        causedAt,
-        { rules: reach.forfeitRules, cardEffect: scope },
-      );
-    }
+    await this.forfeitOfFighterCard(match, card, reach, context, causedAt);
 
     // A 2nd card that disqualifies opens no "second black card" review: there is nothing left
     // to ask (ruling 86).
@@ -1106,6 +1090,33 @@ export class PenaltiesService {
     );
     // The card is a cause: what it does to the Fighter is the status settle's to work out.
     await this.settleCardOf(match.tournamentId, card.registrationId, reach, context);
+  }
+
+  /** The forfeit of its bout a Fighter's black card makes, as far as the Tournament's rules say. */
+  private async forfeitOfFighterCard(
+    match: MatchContext,
+    card: { registrationId: string; note: string },
+    reach: BlackCardReach,
+    context?: PenaltyActor,
+    causedAt?: string,
+  ): Promise<void> {
+    const { blackCount, scope } = await this.blackCardScope(match, card.registrationId, reach);
+
+    // A card given on a bout already over ends nothing: that bout is decided. What the card
+    // does to the Fighter is the settle's, and their other Pool bouts follow (ruling 57).
+    if (scope === 'none' || match.status === 'completed') return;
+    await this.forfeitsOrThrow().createForfeit(
+      match.id,
+      {
+        forfeitingRegistrationId: card.registrationId,
+        reason: blackCount >= 2 ? 'black_card_2' : 'black_card_1',
+        canContinue: true,
+        note: card.note,
+      },
+      context,
+      causedAt,
+      { rules: reach.forfeitRules, cardEffect: scope },
+    );
   }
 
   /** A black card's forfeit is the forfeits service's: Nest always provides it. */
@@ -1313,8 +1324,8 @@ export class PenaltiesService {
   /**
    * What decides how far a black card reaches, but its count: the Tournament's card rules of now,
    * and the forfeit rules they hold. Read before the card is written: a read that fails, or rules
-   * that do not parse, then leave no card saved with no forfeit, which the tablet's resend would
-   * not repair (it sends the card again on a server error).
+   * that do not parse, then leave no card saved with no forfeit. The tablet's resend writes a
+   * missing forfeit (ruling 1207), but rules that do not parse would stop that resend too.
    */
   private async blackCardReach(match: MatchContext, side: CardSide): Promise<BlackCardReach> {
     // A team's are its penalty ruleset's own, never the Tournament's stored changes (call 1).
@@ -1598,7 +1609,8 @@ export class PenaltiesService {
    * failed on the review, and the tablet's retry is the only send left to repair it. So is its
    * Fighter's status, which the settle works out again: the first send wrote the card, then
    * failed with a 500, or was refused on a bout already over, and the tablet sends it again by
-   * itself. Both are safe to repeat.
+   * itself. Both are safe to repeat. Before them, its forfeit: one the first send did not write
+   * is written now (ruling 1207, `forfeitOnResend`), at `causedAt`.
    *
    * A team's black card has neither: its resend finishes the team's forfeit of the Match
    * (`replayTeamBlackCard`), whose first send may have stopped after the card. `causedAt` is the
@@ -1619,6 +1631,11 @@ export class PenaltiesService {
     }
     const tournamentId = String(stored['tournament_id']);
     const reach = await this.blackCardReach(match, side);
+    const note = (stored['reason'] as string | null) ?? 'Black card';
+    const card = { registrationId: side.id, note, savedAt: stored['recorded_at'] as string };
+    await forfeitOnResend(this.supabase.service, match, card, () =>
+      this.forfeitOfFighterCard(match, card, reach, context, causedAt),
+    );
     await this.syncReviewUnlessDisqualifying(tournamentId, side.id, String(stored['id']), reach);
     await this.settleCardOf(tournamentId, side.id, reach, context);
     return stored;

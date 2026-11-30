@@ -6,7 +6,7 @@ import {
   supabaseChain,
   writesTo,
 } from '../../common/testing/supabase-chain';
-import { TAKE_BACK_SKEW_MS } from './team-black-card';
+import { TAKE_BACK_SKEW_MS } from './taken-back-since-card';
 import {
   BLACK_CARD,
   CARD_SAVED_AT,
@@ -139,7 +139,7 @@ describe('a team black card sent again after its forfeit was taken back', () => 
     );
 
     await expect(again.send(BLACK_CARD)).rejects.toThrow(
-      'The taken-back forfeits of the team were not read: connection lost',
+      'The taken-back forfeits of the bout were not read: connection lost',
     );
     expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
     expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();

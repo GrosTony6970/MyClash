@@ -600,6 +600,8 @@ describe('PenaltiesService', () => {
       matches: {
         maybeSingle: {
           id: 'match-2',
+          // Ended by its forfeit: the resend has none to write (ruling 1207).
+          status: 'completed',
           red_registration_id: 'reg-red',
           blue_registration_id: 'reg-blue',
           phase_id: 'phase-1',
@@ -844,6 +846,13 @@ describe('PenaltiesService', () => {
   it('settles again when the tablet sends that black card again', async () => {
     const supabase = fakeSupabase({
       ...DISQUALIFYING_TOURNAMENT,
+      // Ended by its forfeit: the resend has none to write (ruling 1207).
+      matches: {
+        maybeSingle: {
+          ...(DISQUALIFYING_TOURNAMENT.matches?.maybeSingle as object),
+          status: 'completed',
+        },
+      },
       match_penalties: {
         maybeSingle: {
           id: 'penalty-1',

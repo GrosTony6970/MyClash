@@ -65,7 +65,11 @@ describe('a black card settles its Fighter', () => {
 describe('every retry of a card door settles', () => {
   it('the tablet’s re-send of a black card settles again, and writes no status', async () => {
     const saved = blackCard({ client_uuid: 'card-uuid', causes_match_forfeit: true });
-    const opened = cardPath({ first: 'tournament', second: 'tournament' }, { cards: [saved] });
+    // Its forfeit ended the bout: the resend has none to write (ruling 1207).
+    const opened = cardPath(
+      { first: 'tournament', second: 'tournament' },
+      { cards: [saved], bout: { status: 'completed' } },
+    );
 
     await expect(sendCard(opened)).resolves.toMatchObject({ id: 'card-black' });
 

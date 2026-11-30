@@ -98,6 +98,7 @@ function bout(story: Story) {
       rows: [{ id: 'entry-1', group_number: 3, ref_number: '6', sanctions: ['yellow', 'red'] }],
     },
     match_penalties: { rows: story.cards ?? [], returning: { id: 'card-new' } },
+    match_forfeits: { rows: [] },
     match_events: { rows: [] },
     registrations: { rows: [{ id: 'reg-blue', status: 'confirmed' }] },
   });
@@ -198,8 +199,8 @@ const PRICE_COLUMNS =
   'id, yellow_card_points, red_card_points, black_card_points, first_black_card_forfeit, second_black_card_forfeit, forfeit_rules';
 
 describe('a card whose rules cannot be read is an error, never a default', () => {
-  // Before the card is written: written first, a black card would stand with no forfeit, and the
-  // tablet's resend answers the saved card and creates none.
+  // Before the card is written: written first, a black card would stand with no forfeit, until a
+  // resend of the tablet whose own read of the rules answers (ruling 1207).
   it.each<[string, string, string, Partial<Story>, string]>([
     [
       'the Tournament pin',
@@ -303,6 +304,7 @@ describe('how far a black card reaches is the Tournament’s of now', () => {
       card: 'black',
       voided: false,
       causes_match_forfeit: true,
+      recorded_at: '2026-10-20T10:00:00.000Z',
     };
     const again = bout({ ...story, cards: [saved] });
 

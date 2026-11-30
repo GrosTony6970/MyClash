@@ -75,6 +75,7 @@ export const blackCard = (over: Record<string, unknown> = {}) => ({
   registration_id: 'reg-blue',
   card: 'black',
   voided: false,
+  recorded_at: '2026-10-06T10:00:00.000Z',
   ...over,
 });
 
