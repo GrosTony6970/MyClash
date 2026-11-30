@@ -52,6 +52,8 @@
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;
+ *   - the colour swap (0294, `lib/swap-sides-probe.mjs`): a bout's Fighters, stored score and every
+ *     hit swap in one call, a second gives them back, a held or gone bout is refused whole;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -70,6 +72,7 @@ import {
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
+import { swapSidesCases } from './lib/swap-sides-probe.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -89,7 +92,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 136;
+const EXPECTED_CHECKS = 150;
 const ROLLBACK = new Error('rollback');
 
 const CLUB = 'ca5c0000-0000-4000-8000-000000000001';
@@ -369,6 +372,7 @@ try {
     await photoAccountCases({ tryAndRollBack, check });
     await teamKindRaces({ databaseUrl, watch: sql, check, event: EVENT });
     await teamRosterCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await swapSidesCases({ sql, check });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);
@@ -383,7 +387,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, the colour swap moves a bout's Fighters and every hit with them in one call.`,
     );
   }
 } catch (error) {

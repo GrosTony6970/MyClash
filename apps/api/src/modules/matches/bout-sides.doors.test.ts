@@ -93,17 +93,26 @@ const RUNNING = {
 };
 
 function scoringSetup(sides: SupabaseRow) {
-  const db = mockSupabase({
-    exchanges: { rows: [SAVED_HIT] },
-    match_penalties: { rows: [SAVED_CARD] },
-    matches: { rows: [{ ...RUNNING, ...sides }] },
-    match_events: { rows: [] },
-    phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1' }] },
-    tournaments: { rows: [{ id: 'tournament-1', event_id: 'event-1', penalty_ruleset_id: null }] },
-    events: { rows: [{ id: 'event-1', organization_id: 'org-1', penalty_ruleset_id: null }] },
-    penalty_rulesets: { rows: [] },
-  });
-  const scoring = { recomputeMatchScore: vi.fn(), assertNoRecordHolds: vi.fn() };
+  const db = mockSupabase(
+    {
+      exchanges: { rows: [SAVED_HIT] },
+      match_penalties: { rows: [SAVED_CARD] },
+      matches: { rows: [{ ...RUNNING, ...sides }] },
+      match_events: { rows: [] },
+      phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1' }] },
+      tournaments: {
+        rows: [{ id: 'tournament-1', event_id: 'event-1', penalty_ruleset_id: null }],
+      },
+      events: { rows: [{ id: 'event-1', organization_id: 'org-1', penalty_ruleset_id: null }] },
+      penalty_rulesets: { rows: [] },
+    },
+    { swap_exchange_sides: () => ({ data: { id: 'm1' }, error: null }) },
+  );
+  const scoring = {
+    recomputeMatchScore: vi.fn(),
+    recomputeAfterColourSwap: vi.fn(),
+    assertNoRecordHolds: vi.fn(),
+  };
   const matches = new MatchesService(
     db as never,
     scoring as never,
@@ -196,6 +205,7 @@ describe('the colour swap of a bout waiting for a Fighter', () => {
     expect(await refusalOf(swap())).toEqual(SIDE_MISSING);
 
     expect(db.writes).toEqual([]);
+    expect(db.rpc).not.toHaveBeenCalled();
     expect(scoring.assertNoRecordHolds).not.toHaveBeenCalled();
     expect(selectsFor(db.from, 'matches')).toEqual([LOCK_READ]);
   });
@@ -204,7 +214,7 @@ describe('the colour swap of a bout waiting for a Fighter', () => {
     const { db, swap } = scoringSetup(TEAMS);
 
     expect(await refusalOf(swap())).toBeNull();
-    expect(writesTo(db, 'matches').map((write) => write.op)).toEqual(['update']);
+    expect(db.rpc.mock.calls).toEqual([['swap_exchange_sides', { p_match_id: 'm1' }]]);
   });
 });
 

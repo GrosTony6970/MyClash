@@ -58,9 +58,13 @@ import type {
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { MatchPlacementService } from './match-placement.service';
 import { voidResetEntries } from './void-reset-entries';
+import { forfeitHoldsMatch } from './forfeit-end-reason';
 
 /** Postgres: a unique key refused the row. */
 const UNIQUE_VIOLATION = '23505';
+
+/** 0294's refusal of a bout a live forfeit record holds, by its prefix. */
+const HELD_BY_FORFEIT = 'match_held_by_forfeit:';
 
 /**
  * Structurally `ScoringActor`. Kept local so this service does not import
@@ -1018,35 +1022,20 @@ export class MatchesService {
     // A bout waiting for a Fighter swaps nobody (operator, 2026-11-24).
     assertBothSides(sidesOf(match));
     await this.scoring.assertNoRecordHolds(matchId);
-    // Each side moves whole, a Registration or a team (0282). Cards and protests name their side,
-    // not its colour, so they follow it.
-    const updates = {
-      red_registration_id: match.blue_registration_id,
-      blue_registration_id: match.red_registration_id,
-      red_team_id: match.blue_team_id,
-      blue_team_id: match.red_team_id,
-      updated_at: new Date().toISOString(),
-    };
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .update(updates)
-      .eq('id', matchId)
-      .select('*')
-      .single();
-    if (error) throw databaseFailed('the write of matches', error);
-    const { data: exchanges, error: exchangeError } = await this.supabase.service
-      .from('exchanges')
-      .select('id, first_striker_color')
-      .eq('match_id', matchId);
-    if (exchangeError) throw databaseFailed('the read of exchanges', exchangeError);
-    const flipPayload = flippedColours((exchanges ?? []) as ColorRow[]);
-    if (flipPayload.length > 0) {
-      const { error: flipErr } = await this.supabase.service
-        .from('exchanges')
-        .upsert(flipPayload, { onConflict: 'id' });
-      if (flipErr) throw databaseFailed('the write of exchanges', flipErr);
+    // One call, one transaction (0294, ruling 1193): each side moves whole, a Registration or a
+    // team, with its stored score, and every hit moves with its Fighter, its colour and its points.
+    // It succeeds whole or changes nothing. Cards and protests name their side, so they follow it.
+    // It asks again whether a forfeit holds the bout, once it holds the row: a forfeit saved since
+    // the question above is refused as that question refuses.
+    const { data, error } = await this.supabase.service.rpc('swap_exchange_sides', {
+      p_match_id: matchId,
+    });
+    if (error?.code === 'P0001' && error.message?.startsWith(HELD_BY_FORFEIT)) {
+      throw forfeitHoldsMatch();
     }
-    await this.scoring.recomputeMatchScore(matchId);
+    if (error) throw databaseFailed('the call of swap_exchange_sides', error);
+    // A finished bout stays finished, with its winner (ruling 1206).
+    await this.scoring.recomputeAfterColourSwap(matchId);
     return data;
   }
 
@@ -1385,26 +1374,5 @@ export class MatchesService {
   }
 }
 
-type ColorRow = { id: string; first_striker_color: string | null };
-
 /** What an exchange is priced under: no default, so a caller that loses the unit cannot compile. */
 type BoutPricing = { afterblowMode: AfterblowMode; scoringUnit: ScoringUnit };
-
-/**
- * The colour swap's rows, for ONE upsert on `id`: each hit maps to its own next
- * colour (some red to blue, some blue to red), so a single `.update().eq()`
- * cannot do it. A hit with no striker colour is left out.
- */
-function flippedColours(exchanges: ColorRow[]): Array<{ id: string; first_striker_color: string }> {
-  return exchanges
-    .map((row) => {
-      const next =
-        row.first_striker_color === 'red'
-          ? 'blue'
-          : row.first_striker_color === 'blue'
-            ? 'red'
-            : null;
-      return next ? { id: row.id, first_striker_color: next } : null;
-    })
-    .filter((row): row is { id: string; first_striker_color: string } => row !== null);
-}

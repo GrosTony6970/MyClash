@@ -50,7 +50,7 @@ import {
 } from './reopen-match-columns';
 import { endedAtOf } from './ended-at';
 import { endRefusal } from './level-at-time-refusal';
-import { endedByForfeitRecord } from './forfeit-end-reason';
+import { endedByForfeitRecord, forfeitHoldsMatch } from './forfeit-end-reason';
 import { againOnCollision, elapsedAt, eventStatusOf } from './late-press';
 import { nextSequence } from './timeline-sequence';
 import { advanceRound, type LateRoundPress } from './round-advance';
@@ -138,6 +138,9 @@ const SCORE_WRITE = 'the write of the Match score';
  */
 type FailedScoreWrite = 'report' | 'throw';
 
+/** Whether a recompute judges a finished bout's result again (`judge`) or keeps it (`keep`, 1206). */
+type ResultCheck = 'judge' | 'keep';
+
 /** Map a `matches` row, its copy embedded (`BOUT_RULES`), to the ruleset's own type. */
 function rulesetMatch(
   m: Record<string, unknown>,
@@ -207,6 +210,29 @@ export class ScoringService {
     matchId: string,
     causedAt?: string,
   ): Promise<{ redScore: number; blueScore: number }> {
+    return this.recompute(matchId, causedAt, 'judge');
+  }
+
+  /**
+   * The colour swap's recompute (ruling 1206). A swap moves each Fighter with her hits, so it
+   * never changes who won: a finished bout stays finished, with its winner, and the bracket it fed
+   * is not touched. The score is still derived from the sheet; only the correction's question
+   * ("does the result still stand?") is not asked, since it hands back any bout ended on time in a
+   * running Event, changed or not (`correctionOutcome`). A series has no such question here: a
+   * swap leaves its closed rounds as they were, and it never reopens its open round.
+   */
+  async recomputeAfterColourSwap(
+    matchId: string,
+  ): Promise<{ redScore: number; blueScore: number }> {
+    return this.recompute(matchId, undefined, 'keep');
+  }
+
+  /** `recomputeMatchScore`'s body; `result` says whether a finished bout's result is judged. */
+  private async recompute(
+    matchId: string,
+    causedAt: string | undefined,
+    result: ResultCheck,
+  ): Promise<{ redScore: number; blueScore: number }> {
     const m = await this.loadMatchRow(matchId);
     if (!m) {
       this.logger.error(`Cannot recompute score for match ${matchId}: not found`);
@@ -217,14 +243,15 @@ export class ScoringService {
       this.logger.log(`Match ${matchId} keeps the result of its forfeit record beside its sheet`);
       return { redScore: Number(m['red_score'] ?? 0), blueScore: Number(m['blue_score'] ?? 0) };
     }
-    return this.recomputeFromSheet(matchId, m, causedAt);
+    return this.recomputeFromSheet(matchId, m, causedAt, result);
   }
 
   /** The sheet's half of `recomputeMatchScore`: a single fight, or a series' open round. */
   private async recomputeFromSheet(
     matchId: string,
     m: Record<string, unknown>,
-    causedAt?: string,
+    causedAt: string | undefined,
+    result: ResultCheck,
   ): Promise<{ redScore: number; blueScore: number }> {
     const bout = await this.loadBout(m);
     const { match, matchFormat } = bout;
@@ -234,7 +261,7 @@ export class ScoringService {
     if (getEffectiveBestOf(match, matchFormat) > 1) {
       return this.recomputeBestOfRounds({ matchId, ...bout, matchRow: m, causedAt });
     }
-    return this.recomputeSingleFight(matchId, m, bout, causedAt);
+    return this.recomputeSingleFight(matchId, m, bout, causedAt, 'report', result);
   }
 
   /**
@@ -248,6 +275,7 @@ export class ScoringService {
     bout: LoadedBout,
     causedAt?: string,
     failed: FailedScoreWrite = 'report',
+    result: ResultCheck = 'judge',
   ): Promise<{ redScore: number; blueScore: number }> {
     const { match } = bout;
     const scored = this.scoreSingleFight(bout, bout);
@@ -272,9 +300,12 @@ export class ScoringService {
     }
 
     // A bout that was ALREADY completed: the score just moved under a result
-    // somebody recorded. `correctionOutcome` owns what happens to that result.
+    // somebody recorded. `correctionOutcome` owns what happens to that result,
+    // unless a colour swap asks (ruling 1206: the result follows the Fighter).
     const correction =
-      match.status === 'completed' ? await this.correctionOrNone(bout, scored) : null;
+      match.status === 'completed' && result === 'judge'
+        ? await this.correctionOrNone(bout, scored)
+        : null;
     const outcome = correction?.outcome ?? { kind: 'unchanged' };
     // The side effects of an un-completion run BEFORE the row write, because
     // `onMatchUncompleted` can REFUSE and there is no transaction to undo a
@@ -1486,7 +1517,7 @@ export class ScoringService {
   async assertNoRecordHolds(matchId: string): Promise<void> {
     const m = await this.loadMatchRow(matchId);
     if (m && (await this.heldByLiveRecord(m))) {
-      throw new BadRequestException('A forfeit holds this match: take the forfeit back first');
+      throw forfeitHoldsMatch();
     }
   }
 

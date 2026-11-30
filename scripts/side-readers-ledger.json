@@ -153,8 +153,8 @@
     },
     "apps/api/src/modules/matches/matches.service.ts": {
       "verdict": "side-key",
-      "hits": 14,
-      "why": "the manual completion writes its winner by side through `status-winner.ts` (`:284`-`:290`); `swapFighterColor` moves each side whole, Registration and team (`:978`-`:984`). The manual create names its sides by Registration (`:195`) and refuses a team Tournament first (`manual-bout-kind.ts`, `:155`, call 8). The hit door and the lock read take both kinds of each side and judge them by `sidesOf` (`:711`-`:729`, `:1285`)"
+      "hits": 10,
+      "why": "the manual completion writes its winner by side through `status-winner.ts` (`:311`); `swapFighterColor` reads no side of its own: one call of 0294's `swap_exchange_sides` moves each side whole (`:1019`-`:1040`). The manual create names its sides by Registration (`:208`-`:209`) and refuses a team Tournament first (`manual-bout-kind.ts`, `:168`, call 8). The hit door and the lock read take both kinds of each side and judge them by `sidesOf` (`:737`-`:755`, `:1331`)"
     },
     "apps/api/src/modules/matches/named-side.ts": {
       "verdict": "side-key",
@@ -846,6 +846,11 @@
       "hits": 10,
       "why": "`fighter_blow_value_stats` counts blows by Registration and now reads only bouts with no team on either side (`:58`-`:59`)"
     },
+    "packages/db/migrations/0294_swap_exchange_sides.sql": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "the colour swap moves each side whole, its Registration and its team together (`:63`-`:66`), so a team bout and an individual bout swap alike; it compares no side, and the winner columns name a side, so they stay"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -944,6 +949,11 @@
       "verdict": "no-side-read",
       "hits": 2,
       "why": "writes one forfeit row to probe the draw CHECK; reads no side"
+    },
+    "scripts/lib/swap-sides-probe.mjs": {
+      "verdict": "no-side-read",
+      "hits": 7,
+      "why": "probes 0294's colour swap: reads back each side's Registration and team columns of an individual and a team bout and compares them with the seed's ids; keys no side"
     },
     "scripts/lib/swiss-probe-kit.mjs": {
       "verdict": "individual-only",
