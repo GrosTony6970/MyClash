@@ -86,7 +86,7 @@ export class BracketAdvanceService {
 
       await this.advanceFromSlot(slot.phase_id, kindOfPhase(phase), selfRef, winner, loser);
     } catch (err) {
-      this.logger.error(`Bracket advance failed for match ${matchId}: ${String(err)}`);
+      this.logger.error(`Bracket advance failed for match ${matchId}: ${logReason(err)}`);
     }
   }
 
@@ -242,7 +242,7 @@ export class BracketAdvanceService {
     };
     const { winnerRef, loserRef } = fed;
 
-    const { data: downstream } = await this.supabase.service
+    const { data: downstream, error } = await this.supabase.service
       .from('bracket_slots')
       .select(
         'id, round, position, phase_id, source_a_type, source_a_ref, source_b_type, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
@@ -252,6 +252,8 @@ export class BracketAdvanceService {
         `source_a_ref.eq.${winnerRef},source_b_ref.eq.${winnerRef},source_a_ref.eq.${loserRef},source_b_ref.eq.${loserRef}`,
       );
 
+    // A blip is not "nothing fed": the advance would end in silence.
+    if (error) throw databaseFailed('the read of bracket_slots', error);
     if (!downstream?.length) return;
 
     for (const rawSlot of downstream) {
