@@ -195,6 +195,7 @@ import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { existingPhase } from './existing-phase';
 import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 
 @Injectable()
 export class PhasesService {
@@ -1384,12 +1385,14 @@ export class PhasesService {
   private async loadPoolSeedingContext(
     tournamentId: string,
   ): Promise<{ hasPoolPhase: boolean; perPool: PerPoolStandings | null }> {
-    const { data: poolPhase } = await this.supabase.service
+    const { data: poolPhase, error: poolPhaseError } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
+    // A fault is not "no pool phase": that would seed the bracket from the Registrations.
+    if (poolPhaseError) throw databaseFailed('the read of phases', poolPhaseError);
     if (!poolPhase) return { hasPoolPhase: false, perPool: null };
     if (!this.poolStandings) return { hasPoolPhase: true, perPool: null };
     // Need per-pool data to (a) check completion + (b) feed the snake builder
@@ -2184,7 +2187,7 @@ export class PhasesService {
       perPool: poolGate.perPool,
     }).catch((error: unknown) => {
       this.logger.warn(
-        `Seeding-drift check failed for tournament ${tournamentId}: ${String(error)}`,
+        `Seeding-drift check failed for tournament ${tournamentId}: ${logReason(error)}`,
       );
       return {
         state: 'not-applicable',

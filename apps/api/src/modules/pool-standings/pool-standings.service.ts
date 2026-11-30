@@ -120,12 +120,13 @@ export class PoolStandingsService {
     };
 
     // 2. Pool phase for this tournament.
-    const { data: phase } = await this.supabase.service
+    const { data: phase, error: phaseError } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     const phaseId = (phase as { id?: string } | null)?.id;
     if (!phaseId) {
       return mode === 'overall'

@@ -717,7 +717,7 @@ describe('PhasesService', () => {
       it('Generate Pools', async () => {
         const { service, supabase } = makeService(failedRead);
         await expect(service.generatePools('tournament-1', { poolCount: 2 })).rejects.toThrow(
-          'existing phase read failed: connection reset',
+          'existing phase read failed: no code',
         );
         expect(supabase.writes).toEqual([]);
       });
@@ -729,7 +729,7 @@ describe('PhasesService', () => {
           tournaments: { rows: [{ id: 'tournament-1', ...TF }] },
         });
         await expect(service.generateBracket('tournament-1', {} as never)).rejects.toThrow(
-          'existing phase read failed: connection reset',
+          'existing phase read failed: no code',
         );
         expect(supabase.writes).toEqual([]);
       });
@@ -740,7 +740,7 @@ describe('PhasesService', () => {
           tournaments: { rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' } }] },
         });
         await expect(service.addEmptyPool('tournament-1', 'user-1')).rejects.toThrow(
-          'existing phase read failed: connection reset',
+          'existing phase read failed: no code',
         );
         expect(supabase.writes).toEqual([]);
       });

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
 import { existingPhase } from './existing-phase';
 
 const PHASES = [
@@ -43,12 +44,16 @@ describe('existingPhase', () => {
     expect(found).toBeNull();
   });
 
-  it('throws on a failed read, never "none", and logs it', async () => {
+  // The database's text can repeat a value the read was given: the code in words only.
+  it('throws on a failed read, never "none", and logs it in our words', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const supabase = db({ phases: { data: null, error: { message: 'connection reset' } } });
-    await expect(
-      existingPhase(supabase.service as unknown as SupabaseClient, 't-1', ['pool']),
-    ).rejects.toThrow('existing phase read failed: connection reset');
-    expect(warn).toHaveBeenCalledWith('existing phase read failed: connection reset');
+    const failed = { message: 'reset near lea@example.com', code: '08006' };
+    const supabase = db({ phases: { data: null, error: failed } });
+    const fault = await existingPhase(supabase.service as unknown as SupabaseClient, 't-1', [
+      'pool',
+    ]).catch((e: unknown) => e);
+    expect(fault).toBeInstanceOf(OwnWordsError);
+    expect((fault as Error).message).toBe('existing phase read failed: connection_failure (08006)');
+    expect(warn.mock.calls).toEqual([['existing phase read failed: connection_failure (08006)']]);
   });
 });

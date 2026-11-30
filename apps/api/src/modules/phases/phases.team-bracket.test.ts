@@ -10,6 +10,8 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -204,6 +206,27 @@ describe('populateBracket — a team Tournament', () => {
       expect(queriedTables(supabase.from)).not.toContain('registrations');
     },
   );
+
+  // Ruling 1162: the pool phase read dropped its error, so a fault read as "no Pools" and the
+  // bracket was seeded from the teams' own seeds.
+  it('a failed read of the pool phase stops the populate, never seeds from the teams', async () => {
+    quietDatabaseLog();
+    const { service, supabase } = makeService({
+      // The bracket phase, then the pool phase.
+      phases: [
+        { data: BRACKET, error: null },
+        { data: null, error: { message: 'connection reset' } },
+      ],
+      bracket_slots: { rows: R1_SLOTS },
+      matches: { rows: [SLOT_1_BOUT] },
+      teams: { rows: [team('team-a', 1, '07'), team('team-b', 2, '08')] },
+    });
+
+    await expect(service.populateBracket(TEAM_T, {}, 'system')).rejects.toThrow(
+      new OwnWordsError('the read of phases: no code'),
+    );
+    expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
+  });
 
   it('draws a random bracket that its stored seed replays', async () => {
     const teams = [

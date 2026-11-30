@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseReason, OwnWordsError } from '../../common/log-reason';
 
 const logger = new Logger('ExistingPhase');
 
@@ -27,8 +28,10 @@ export async function existingPhase(
     .in('type', [...types])
     .maybeSingle();
   if (error) {
-    logger.warn(`existing phase read failed: ${error.message}`);
-    throw new Error(`existing phase read failed: ${error.message}`);
+    // The code in words, never the database's text: it can repeat a value the read was given.
+    const reason = databaseReason(error);
+    logger.warn(`existing phase read failed: ${reason}`);
+    throw new OwnWordsError(`existing phase read failed: ${reason}`);
   }
   return (data as { id: string } | null) ?? null;
 }

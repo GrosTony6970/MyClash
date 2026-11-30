@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import {
   mockSupabase,
   selectsFor,
@@ -114,7 +115,7 @@ function makeService(seed: Record<string, TableSeed>, kind: 'team' | 'individual
     undefined,
     poolStandings as never,
   );
-  return { service, supabase };
+  return { service, supabase, poolStandings };
 }
 
 describe('getTournamentBracket — a team bracket', () => {
@@ -197,6 +198,27 @@ describe('getTournamentBracket — a team bracket', () => {
       changedSlotIds: [],
       blockingMatchIds: [],
     });
+  });
+
+  // Ruling 1162: the warning logged the error's own text (`String(err)`), which can name a person.
+  it('a failed seeding diff loses only the banner, and is logged by its kind', async () => {
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, poolStandings } = makeService({ bracket_slots: { rows: TEAM_SLOTS } }, 'team');
+    poolStandings.getPoolStandings.mockImplementation((_id, mode) =>
+      mode === 'overall'
+        ? Promise.reject(new Error('standings for lea@example.com failed'))
+        : Promise.resolve({
+            pools: [{ poolId: 'p1', poolName: 'A', status: 'completed', rows: [] }],
+          }),
+    );
+
+    const result = await service.getTournamentBracket(T);
+
+    expect(result!.seedingDrift.state).toBe('not-applicable');
+    expect(warned.mock.calls.map(([line]) => line)).toEqual([
+      'Seeding-drift check failed for tournament tournament-1: Error',
+    ]);
+    warned.mockRestore();
   });
 });
 

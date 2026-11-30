@@ -17,10 +17,9 @@ import { buildRecord, type QueryErrorRecorder } from './recorder';
  * unusable'` instead of the real error.
  *
  * That would silently break every branch in the repo that switches on `error.code`
- * — the 23505 races in bracket-match-sync, deletion-requests, weapons-admin and
- * directory-groups, the Swiss refusals (P0001, P0002) — and every one that reads
- * `error.message` too: the "duplicate key" fallbacks in bracket-match-sync and
- * weapons-admin, the Swiss refusals' names.
+ * (for example a 23505 race, or a database function's P0001 / P0002 refusal) and
+ * every one that reads `error.message` (for example a "duplicate key" fallback).
+ * There are many; `git grep` finds them, a list kept here would not stay true.
  * A diagnostic that breaks the paths it exists to observe is worse than none.
  *
  * So: clone first, read the clone, and only when the response is not ok.

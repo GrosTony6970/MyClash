@@ -173,4 +173,16 @@ describe('getPoolStandings — a Pool of teams', () => {
       new OwnWordsError('the read of pools: no code'),
     );
   });
+
+  // Ruling 1161: the pool phase read dropped its error too, so a fault read as "no pool phase".
+  it('a failed read of the pool phase is a fault, never empty standings', async () => {
+    quietDatabaseLog();
+    const { service } = makeService({
+      phases: { data: null, error: { message: 'connection reset' } },
+    });
+
+    await expect(service.getPoolStandings('t-team', 'overall')).rejects.toThrow(
+      new OwnWordsError('the read of phases: no code'),
+    );
+  });
 });
