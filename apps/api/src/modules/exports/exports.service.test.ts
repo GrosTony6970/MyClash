@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { ExportsService } from './exports.service';
 
 import { BASE, MATCH_ROWS, makeService, type Row } from './exports.service.fixtures';
@@ -120,9 +123,17 @@ describe('ExportsService — the full event CSV', () => {
     expect(rows.slice(1).map((row) => row[3])).toEqual([1, 3, 2]);
   });
 
-  it('fails the download when the read fails, instead of sending an empty file', async () => {
-    const { service } = pagedExchanges([], { message: 'column does not exist' });
-    await expect(service.generateFullCsvRows('event-1')).rejects.toThrow(/Export query .* failed/);
+  // Ruling 1160 (c): the 500 carried the database's sentence, and the log with it. Our words now.
+  it('fails the download when the read fails, in our words, instead of sending an empty file', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { service } = pagedExchanges([], { message: 'column lea@example.com does not exist' });
+    const failure = await service.generateFullCsvRows('event-1').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the read of exchanges: no code');
+    expect(logged.mock.calls.map(([line]) => line)).toEqual([
+      'the read of exchanges failed: no code',
+    ]);
+    logged.mockRestore();
   });
 });
 
@@ -200,10 +211,14 @@ describe('ExportsService — HEMA Ratings submission', () => {
     expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'voided_at', value: null });
   });
 
-  it('throws instead of exporting an empty file when a query fails', async () => {
-    const { service } = makeService(BASE, { message: 'column does not exist' });
-    await expect(service.previewHemaRatingsSubmission('event-1')).rejects.toThrow(
-      /Export query .* failed/,
+  it('throws in our words instead of exporting an empty file when a query fails', async () => {
+    quietDatabaseLog();
+    const { service } = makeService(BASE, { message: 'column lea@example.com does not exist' });
+    const failure = await service.previewHemaRatingsSubmission('event-1').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    // The Event and its Tournaments are read side by side: either read's failure is the answer.
+    expect(['the read of events: no code', 'the read of tournaments: no code']).toContain(
+      (failure as Error).message,
     );
   });
 

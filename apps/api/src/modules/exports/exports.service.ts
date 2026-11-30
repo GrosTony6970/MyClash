@@ -11,6 +11,7 @@
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { allowsRatingsExport, asEventKind } from '@myclash/types';
 import { FORFEIT_REASONS } from '@myclash/rulesets';
+import { databaseFailed } from '../../common/database-failed';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { createStoredZip } from '../../common/stored-zip';
 import { FULL_CSV_HEADER, fullCsvRow } from './full-event-csv';
@@ -301,9 +302,7 @@ export class ExportsService {
     build: (query: QueryChain) => PromiseLike<QueryListResult>,
   ): Promise<Row[]> {
     const { data, error } = await build(this.chain(table));
-    if (error) {
-      throw new InternalServerErrorException(`Export query on "${table}" failed: ${error.message}`);
-    }
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return data ?? [];
   }
 
@@ -347,9 +346,7 @@ export class ExportsService {
     build: (query: QueryChain) => PromiseLike<QuerySingleResult>,
   ): Promise<Row | null> {
     const { data, error } = await build(this.chain(table));
-    if (error) {
-      throw new InternalServerErrorException(`Export query on "${table}" failed: ${error.message}`);
-    }
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return data ?? null;
   }
 
@@ -360,7 +357,7 @@ export class ExportsService {
 
 // ── Module helpers ────────────────────────────────────────────────────────────
 
-type QueryError = { message: string } | null;
+type QueryError = { message: string; code?: string } | null;
 type QueryListResult = { data: Row[] | null; error: QueryError };
 type QuerySingleResult = { data: Row | null; error: QueryError };
 
