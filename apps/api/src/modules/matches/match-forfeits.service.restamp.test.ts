@@ -83,7 +83,7 @@ function forfeitsOver(db: ReturnType<typeof seeded>) {
     db as never,
     none,
     none,
-    { clearDownstreamOf } as never,
+    { clearDownstreamOf, findDownstreamMatchIds: vi.fn(async () => []) } as never,
     none,
     scoring as never,
     fighterStatusDouble(),

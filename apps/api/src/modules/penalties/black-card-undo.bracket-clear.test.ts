@@ -7,7 +7,7 @@ import { mockSupabase, supabaseChain, writesTo } from '../../common/testing/supa
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { MatchForfeitsService } from '../matches/match-forfeits.service';
 import { buildSelfRef } from '../phases/bracket-refs';
-import { clearDownstreamOf } from '../phases/bracket-downstream';
+import { clearDownstreamOf, findDownstreamMatchIds } from '../phases/bracket-downstream';
 import { BLACK_CARD_UNDO_REFUSED } from './black-card-undo';
 import { PenaltiesService } from './penalties.service';
 import { SCORER, setup } from './penalties.void-black-card.fixtures';
@@ -65,6 +65,8 @@ function undoOver(bracket: ReturnType<typeof bracketOf>) {
   const { db, scoring, status } = setup();
   const bracketAdvance = {
     clearDownstreamOf: (matchId: string) => clearDownstreamOf(bracket.service as never, matchId),
+    findDownstreamMatchIds: (matchId: string) =>
+      findDownstreamMatchIds(bracket.service as never, matchId),
   };
   const forfeits = new MatchForfeitsService(
     db as never,

@@ -5,6 +5,8 @@ import type { BlackCardEffect } from '@myclash/rulesets';
 import { CLUB_START_FORFEIT_RULES, type ForfeitRules } from '@myclash/types/forfeit-rules';
 import { PenaltiesService } from './penalties.service';
 import { fighterStatusDouble, forfeitsOver } from '../matches/fighter-status.fixtures';
+import { MatchForfeitsService } from '../matches/match-forfeits.service';
+import type { FighterStatusService } from '../matches/fighter-status.service';
 
 /** The seeded bout of `penalties.void-black-card*.test.ts`: a black card, its forfeit, its Fighter. */
 export const SCORER = 'a0000000-0000-4000-8000-000000000001';
@@ -41,6 +43,8 @@ export interface Seed {
   /** Every call on the reviews table answers an error. */
   reviewsFault?: boolean;
   eventStatus?: string;
+  /** The bouts the card's bout feeds, as the bracket answers them when the take-back runs. */
+  fed?: string[];
   /** Opt-in: a card sent through the real forfeit path (`penalties.card-effect.test.ts`). */
   cardPath?: CardPath;
 }
@@ -166,6 +170,23 @@ function cardPathTables(path: CardPath | undefined): Record<string, TableSeed> {
 const stamped = (path: CardPath | undefined, id: (row: Record<string, unknown>) => string) =>
   path ? { returning: (row: Record<string, unknown>) => ({ id: id(row) }) } : {};
 
+/** The forfeit service over a bracket whose bout feeds `fed`: the take-back reads them now. */
+function feedingForfeits(db: unknown, status: FighterStatusService, fed: string[]) {
+  const bracketAdvance = {
+    findDownstreamMatchIds: async () => fed,
+    clearDownstreamOf: async () => {},
+  };
+  return new MatchForfeitsService(
+    db as never,
+    undefined,
+    undefined,
+    bracketAdvance as never,
+    undefined,
+    undefined,
+    status,
+  );
+}
+
 export function setup(seed: Seed = {}) {
   const event = { organization_id: 'org-1', status: seed.eventStatus ?? 'running' };
   const path = seed.cardPath;
@@ -195,7 +216,7 @@ export function setup(seed: Seed = {}) {
   };
   // One settle for both services: a story reads every settle of its doors, in order.
   const status = fighterStatusDouble(undefined, () => db.writes);
-  const forfeits = forfeitsOver(db, status);
+  const forfeits = seed.fed ? feedingForfeits(db, status, seed.fed) : forfeitsOver(db, status);
   const service = new PenaltiesService(
     db as never,
     scoring as never,

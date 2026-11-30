@@ -139,7 +139,7 @@ describe('PenaltiesService.voidPenalty: a black card that cannot be taken back w
     [
       'a bout this one feeds was fought',
       {
-        forfeit: { downstream_match_ids: ['m2'] },
+        fed: ['m2'],
         laterBout: { status: 'completed', started_at: '2026-10-06T10:30:00.000Z' },
       },
     ],

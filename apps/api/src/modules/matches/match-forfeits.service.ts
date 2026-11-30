@@ -26,6 +26,8 @@ import {
 } from '../penalties/forfeit-rules-in-force';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
 // silently injects undefined (see di-wiring.regression.test.ts).
 import { MatchCompletionService } from '../phases/match-completion.service';
@@ -586,7 +588,7 @@ export class MatchForfeitsService {
    * a winner — so it re-advances (`readvanceIfDecided`) exactly where the owner
    * would revert. The owner would also refuse through the whole dependent
    * closure, where this has its own narrower and already-tested guard in
-   * `assertNoneStarted` over `downstream_match_ids`. Consolidating would change
+   * `assertNoneStarted` over the bouts it feeds, read when it runs. Consolidating would change
    * behaviour and buy nothing; only `stampVoided` is shared, via
    * `forfeit-void.ts`.
    *
@@ -619,9 +621,9 @@ export class MatchForfeitsService {
     await this.assertVoidable(matchId, actor);
     await this.assertMatchStillHoldsRecordedResult(matchId, forfeit);
 
-    const downstreamIds = Array.isArray(forfeit['downstream_match_ids'])
-      ? (forfeit['downstream_match_ids'] as string[])
-      : [];
+    // The bouts this one feeds, read now (ruling 1205), never the list the record stored: a read
+    // that failed after the forfeit left that list empty, and the guard would then see nothing.
+    const downstreamIds = (await this.bracketAdvance?.findDownstreamMatchIds(matchId)) ?? [];
     await this.assertNoneStarted(
       downstreamIds,
       'Cannot void forfeit after a dependent match has started',
@@ -940,12 +942,29 @@ export class MatchForfeitsService {
     // then handed it to a started-check whose set includes 'completed', and
     // completeMatch had just set this very match to completed. Every bracket
     // forfeit and every bracket override was therefore permanently unvoidable
-    // — the guard fired on the match being voided. This list has exactly one
-    // reader (that guard), so the self-id served no other purpose.
-    downstreamIds.push(
-      ...((await this.bracketAdvance?.findDownstreamMatchIds(match['id'] as string)) ?? []),
-    );
+    // — the guard fired on the match being voided. The list is the record's
+    // own: the take-back reads the fed bouts again when it runs.
+    downstreamIds.push(...(await this.fedBoutsOrReported(match['id'] as string)));
     return downstreamIds;
+  }
+
+  /**
+   * The bouts this one feeds, for the forfeit's record. Read after the forfeit and its bout are
+   * saved (ruling 1205): a read that fails is logged and reported, the record keeps an empty list,
+   * and the door answers done. Thrown, it answered 500 over a saved forfeit, and the forfeit
+   * panel's second press met "Match is already closed". Nothing trusts the list: the take-back
+   * reads the fed bouts again when it runs (`voidForfeit`).
+   */
+  private async fedBoutsOrReported(matchId: string): Promise<string[]> {
+    try {
+      return (await this.bracketAdvance?.findDownstreamMatchIds(matchId)) ?? [];
+    } catch (fault) {
+      this.logger.error(
+        `The bouts fed by forfeited bout ${matchId} were not read: ${logReason(fault)}`,
+      );
+      captureApiException(fault, { door: 'matches/forfeit' });
+      return [];
+    }
   }
 
   private async tryReplaceMainRoundOneFighter(

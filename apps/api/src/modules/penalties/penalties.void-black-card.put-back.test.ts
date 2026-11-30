@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import {
   scopedTo,
   supabaseChain,
@@ -38,6 +39,7 @@ function doors(seed: Seed = {}) {
     clearDownstreamOf: vi.fn(async (_matchId: string) => {
       clearedAfter.push(db.writes.length);
     }),
+    findDownstreamMatchIds: vi.fn(async (_matchId: string) => [] as string[]),
   };
   const forfeits = new MatchForfeitsService(
     db as never,
@@ -142,6 +144,7 @@ describe('a take-back whose put-back fails', () => {
   });
 
   it('a clear that fails too is a fault in our words, never the database’s', async () => {
+    quietDatabaseLog();
     const first = doors();
     refuseUpdate(first.db, 'matches', 1, { message: 'a lock' });
     refuseUpdate(first.db, 'match_forfeits', 2, { code: '08006', message: 'host db-7 went away' });

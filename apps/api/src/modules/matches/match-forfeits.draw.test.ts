@@ -190,7 +190,7 @@ describe('a forfeit draw taken back', () => {
       db as never,
       none,
       none,
-      { clearDownstreamOf: vi.fn() } as never,
+      { clearDownstreamOf: vi.fn(), findDownstreamMatchIds: vi.fn(async () => []) } as never,
       none,
       { recomputeMatchScore: vi.fn() } as never,
       fighterStatusDouble(),

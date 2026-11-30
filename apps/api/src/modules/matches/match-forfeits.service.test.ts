@@ -238,6 +238,8 @@ describe('MatchForfeitsService', () => {
     expect(status.calls[0]!.writesBefore.map((write) => write.table)).toContain('matches');
   });
 
+  // Ruling 1205: the bouts it feeds are read when the void runs. The record's own list is empty
+  // here, as a read that failed after the forfeit left it: the guard still sees the bout.
   it('rejects void when a downstream dependent match has started', async () => {
     const supabase = mockSupabase({
       match_forfeits: {
@@ -245,24 +247,31 @@ describe('MatchForfeitsService', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
-            downstream_match_ids: ['downstream-1'],
+            downstream_match_ids: [],
             voided_at: null,
           },
         ],
       },
       matches: { rows: [{ id: 'downstream-1', status: 'running' }] },
     });
+    const bracketAdvance = {
+      findDownstreamMatchIds: vi.fn(async () => ['downstream-1']),
+      clearDownstreamOf: vi.fn(async () => {}),
+    };
     const service = new MatchForfeitsService(
       supabase as never,
       undefined as never,
       undefined,
-      undefined,
+      bracketAdvance as never,
       undefined,
       undefined,
       fighterStatusDouble(),
     );
 
     await expect(service.voidForfeit('forfeit-1')).rejects.toThrow(BadRequestException);
+    expect(bracketAdvance.findDownstreamMatchIds).toHaveBeenCalledWith('match-1');
+    expect(bracketAdvance.clearDownstreamOf).not.toHaveBeenCalled();
+    expect(supabase.writes).toEqual([]);
   });
 
   /**
