@@ -35,6 +35,11 @@ export const notices = {
     title: 'Results published',
     body: '{tournament} results are now published.',
   },
+  // To the organisers: the bracket did not fill itself after the last Pool or Swiss bout.
+  bracketNotFilled: {
+    title: 'Bracket not filled',
+    body: 'The bracket of {tournament} could not be filled. Press “Auto-populate bracket” to finish it.',
+  },
   swissRound: {
     title: '{tournament} — round {round}',
     subject: '{tournament}: round {round} pairings',

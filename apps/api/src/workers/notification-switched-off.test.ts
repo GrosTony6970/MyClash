@@ -191,6 +191,20 @@ describe('the main switch turned off', () => {
     expect(log).not.toHaveBeenCalledWith(skipped('spar_flag_raised'));
   });
 
+  // Ruling 1177: to the club's admins, like the safety flag. She turned every notice off.
+  it('a bracket that could not fill itself still arrives, by email', async () => {
+    const bracket = {
+      ...notice('bracket_not_filled'),
+      title: 'Bracket not filled',
+      url: 'https://admin.example.test/org/club/events/e/bracket?tournamentId=t',
+    };
+    expect(await sent(bracket, tables({ enabled: false }))).toEqual({ phone: 0, email: 1 });
+    expect(mail.sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'lea@example.com', title: 'Bracket not filled' }),
+    );
+    expect(log).not.toHaveBeenCalledWith(skipped('bracket_not_filled'));
+  });
+
   it('a bout alert queued before she switched off: no phone alert', async () => {
     // A timed alert carries no address: it never had an email to fall back to.
     const alert: ScheduledNotificationJob = {

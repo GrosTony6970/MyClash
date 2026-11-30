@@ -32,6 +32,7 @@ import {
   type SlotSides,
 } from './seat-columns';
 import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 
 @Injectable()
 export class BracketAdvanceService {
@@ -122,14 +123,20 @@ export class BracketAdvanceService {
   /**
    * Called after seeds are populated at bracket generation time — advances bye slots immediately.
    * The seeded side of a bye is side A, a Registration or a team; a bye with no seed placed waits.
+   *
+   * A failure reaches the caller (ruling 1162): the populate's. An organiser's click gets an error
+   * and retries; the auto-populate after the last Pool bout reports it and tells the organisers
+   * (ruling 1176). Swallowed here, the bye fighters waited with nobody told.
    */
   async advanceByeSlots(phaseId: string): Promise<void> {
     try {
-      const { data: byeSlots } = await this.supabase.service
+      const { data: byeSlots, error } = await this.supabase.service
         .from('bracket_slots')
         .select('id, round, position, source_b_type, registration_a_id, team_a_id')
         .eq('phase_id', phaseId)
         .eq('source_b_type', 'bye');
+      // A fault is not "no bye": the byes would never advance.
+      if (error) throw databaseFailed('the read of bracket_slots', error);
 
       if (!byeSlots?.length) return;
 
@@ -152,7 +159,8 @@ export class BracketAdvanceService {
         await this.advanceFromSlot(phaseId, kind, selfRef, seeded, null);
       }
     } catch (err) {
-      this.logger.error(`Bye advancement failed for phase ${phaseId}: ${String(err)}`);
+      this.logger.error(`Bye advancement failed for phase ${phaseId}: ${logReason(err)}`);
+      throw err;
     }
   }
 

@@ -1,10 +1,12 @@
 import {
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   Logger,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 // Value imports, not `import type`: Nest needs the runtime classes for DI metadata.
@@ -12,6 +14,10 @@ import { BracketAdvanceService } from './bracket-advance.service';
 import { PhasesService } from './phases.service';
 import { SwissAdvanceService } from '../swiss/swiss-advance.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
+import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
+import { captureApiException } from '../../common/observability/sentry';
+import { logReason, unreadable } from '../../common/log-reason';
+import { tellBracketNotFilled } from './bracket-not-filled-notice';
 import { FrozenResultsGuard, type ExchangeEditRequestRow } from '../matches/frozen-results.guard';
 import { clearDependentPairing, dependentClosure, type DependentBout } from './bracket-dependents';
 import { restampAfterInsert } from './match-ruleset';
@@ -80,6 +86,10 @@ export class MatchCompletionService {
     @Optional() private readonly phases?: PhasesService,
     @Optional() private readonly swissAdvance?: SwissAdvanceService,
     @Optional() private readonly tournamentCompletion?: TournamentCompletionService,
+    // Ruling 1176: who tells the organisers of a bracket that could not fill itself, and the
+    // domain its link names.
+    @Optional() private readonly notifications?: NotificationSchedulerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -520,30 +530,69 @@ export class MatchCompletionService {
    * After a POOL match completes, try to auto-populate the bracket. Gated by
    * populateBracket itself: a silent no-op if the pools aren't all complete or
    * any round-1 match has already started.
+   *
+   * A failure is caught here, always: a scoring pad waits on this completion (hard rule 3).
+   * It is reported, and the Event's organisers are told (ruling 1176): nothing retries a
+   * populate by itself, and only their click on "Auto-populate bracket" finishes it.
    */
   private async maybePopulateBracket(matchId: string): Promise<void> {
     if (!this.phases) return;
+    let tournamentId: string | undefined;
     try {
-      const { data } = await this.supabase.service
+      const { data, error } = await this.supabase.service
         .from('matches')
         .select('phases!inner(type, tournament_id)')
         .eq('id', matchId)
         .maybeSingle();
+      // Ruling 1162: a fault is not "not a Pool bout". It names no Tournament, so nobody is told.
+      if (error) throw unreadable('the read of matches', error);
       const phaseEmbed = (data as { phases?: unknown } | null)?.phases;
       // Many-to-one embeds are objects; normalize defensively (embed-flip gotcha).
       const phase = Array.isArray(phaseEmbed) ? phaseEmbed[0] : phaseEmbed;
       const type = (phase as { type?: string } | null)?.type;
-      const tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
       // A SWISS match can also be the one that fills a bracket: in a
       // Swiss → elimination tournament the cut is taken from the Swiss
       // standings, so the last Swiss bout is what makes the bracket seedable.
       // populateBracket's own gate makes this a no-op until the phase is
       // actually finished, so calling it on every Swiss completion is safe.
-      if ((type !== 'pool' && type !== 'swiss') || !tournamentId) return;
+      if (type !== 'pool' && type !== 'swiss') return;
+      tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
+      if (!tournamentId) return;
       await this.phases.populateBracket(tournamentId, {}, 'system', { silentIfGateNotMet: true });
-    } catch (err) {
-      this.logger.warn(`Auto-populate after pool match ${matchId} failed: ${describe(err)}`);
+    } catch (fault) {
+      await this.bracketNotFilled(matchId, tournamentId, fault);
     }
+  }
+
+  /**
+   * Ruling 1176: log, report, tell. Never throws, not even when the report does. Only a fault is
+   * reported, as the exception filter does: a 4xx refusal (a bracket type a team cannot use, a
+   * value the database refused) is the organiser's to fix, so it is logged and told, not reported.
+   */
+  private async bracketNotFilled(
+    matchId: string,
+    tournamentId: string | undefined,
+    fault: unknown,
+  ): Promise<void> {
+    this.logger.error(`Auto-populate after bout ${matchId} failed: ${logReason(fault)}`);
+    const status = fault instanceof HttpException ? fault.getStatus() : 500;
+    try {
+      if (status >= 500) captureApiException(fault, { door: 'phases/auto-populate' });
+    } catch (cause) {
+      this.logger.error(
+        `Auto-populate after bout ${matchId} was not reported: ${logReason(cause)}`,
+      );
+    }
+    if (!tournamentId || !this.notifications) return;
+    await tellBracketNotFilled(
+      {
+        supabase: this.supabase,
+        notifications: this.notifications,
+        logger: this.logger,
+        domain: this.config?.get<string>('DOMAIN', 'myclash.localhost') ?? 'myclash.localhost',
+      },
+      tournamentId,
+    );
   }
 }
 

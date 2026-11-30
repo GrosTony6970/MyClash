@@ -347,7 +347,7 @@
     "apps/api/src/modules/persons/public-schedule.service.ts:517",
     "apps/api/src/modules/phases/bracket-advance.service.test.ts:217",
     "apps/api/src/modules/phases/bracket-advance.service.test.ts:684",
-    "apps/api/src/modules/phases/bracket-advance.service.ts:222",
+    "apps/api/src/modules/phases/bracket-advance.service.ts:230",
     "apps/api/src/modules/phases/phases.service.test.ts:3440",
     "apps/api/src/modules/phases/phases.service.ts:1136",
     "apps/api/src/modules/phases/phases.service.ts:1465",

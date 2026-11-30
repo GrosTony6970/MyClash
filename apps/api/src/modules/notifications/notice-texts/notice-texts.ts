@@ -117,6 +117,14 @@ export function resultsPublished(tournament: string): NoticeEmailText {
   });
 }
 
+/** To the Event's organisers: the bracket the last Pool or Swiss bout should have filled is not (ruling 1176). */
+export function bracketNotFilled(tournament: string): NoticeEmailText {
+  return withSubject({
+    title: bilingual('notices.bracketNotFilled.title'),
+    body: bilingual('notices.bracketNotFilled.body', { tournament }),
+  });
+}
+
 /** The Swiss round message, but for its body: that is one of the three lines below. */
 export function swissRound(tournament: string, round: number): Omit<NoticeEmailText, 'body'> {
   return {

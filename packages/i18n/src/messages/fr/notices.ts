@@ -32,6 +32,10 @@ export const notices = {
     title: 'Résultats publiés',
     body: '{tournament} : les résultats sont publiés.',
   },
+  bracketNotFilled: {
+    title: 'Tableau non rempli',
+    body: "Le tableau de {tournament} n'a pas pu être rempli. Appuyez sur « Remplir le tableau » pour le terminer.",
+  },
   swissRound: {
     title: '{tournament} — ronde {round}',
     subject: '{tournament} : appariements de la ronde {round}',
