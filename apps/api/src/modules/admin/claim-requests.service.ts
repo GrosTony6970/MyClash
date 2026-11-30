@@ -185,9 +185,7 @@ export class ClaimRequestsService {
     )
       .select('id, email')
       .maybeSingle();
-    if (error) {
-      throw new ServiceUnavailableException(error.message);
-    }
+    if (error) throw databaseFailed('the write of global_persons', error);
     return data as { email?: string | null } | null;
   }
 
@@ -231,7 +229,7 @@ export class ClaimRequestsService {
         decision_reason: reason,
       })
       .eq('id', requestId);
-    if (error) throw new ServiceUnavailableException(error.message);
+    if (error) throw databaseFailed('the write of global_person_claim_requests', error);
   }
 
   /**
