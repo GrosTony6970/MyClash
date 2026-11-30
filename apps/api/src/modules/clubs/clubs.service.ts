@@ -311,9 +311,7 @@ export class ClubsService {
       .map((name) => `${prefix}/${name}`);
     if (keys.length > 0) {
       const { error: removeError } = await bucket.remove(keys);
-      if (removeError && !/not found/iu.test(removeError.message)) {
-        throw storageFailed('the removal of club logo files', removeError);
-      }
+      if (removeError) throw storageFailed('the removal of club logo files', removeError);
     }
 
     const { data: updated, error: updateError } = await this.supabase.service

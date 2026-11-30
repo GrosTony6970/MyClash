@@ -742,9 +742,7 @@ export class LeaguesService {
       .map((name) => `${prefix}/${name}`);
     if (keys.length > 0) {
       const { error: removeError } = await bucket.remove(keys);
-      if (removeError && !/not found/iu.test(removeError.message)) {
-        throw storageFailed('the removal of league logo files', removeError);
-      }
+      if (removeError) throw storageFailed('the removal of league logo files', removeError);
     }
 
     const { error: updateError } = await this.supabase.service
