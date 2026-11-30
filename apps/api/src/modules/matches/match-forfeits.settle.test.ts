@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CLUB_START_FORFEIT_RULES,
   FFAMHE_FORFEIT_RULES,
@@ -166,18 +166,11 @@ describe('a forfeit settles its Fighter, after its own writes', () => {
     expect(status.calls[0]!.input.completedBout).toEqual({ matchId: 'm1', unitId: 'round-2' });
   });
 
-  it('a settle that fails is a server error, never the 400 of a refused forfeit', async () => {
-    const { forfeit, status } = bout(ASKS);
-    status.settle.mockRejectedValueOnce(new Error('the database is away'));
-    const failure = await forfeit('injury', false).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure).not.toBeInstanceOf(BadRequestException);
-  });
-
-  it('settles last: a settle that fails leaves the forfeit whole, for its retry to settle', async () => {
+  it('settles last: a settle that fails leaves the forfeit whole, and the door answers', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { db, forfeit, status } = bout(ASKS);
     status.settle.mockRejectedValueOnce(new Error('the database is away'));
-    await forfeit('injury', false).catch(() => undefined);
+    await expect(forfeit('injury', false)).resolves.toMatchObject({ match_id: 'm1' });
     // Its record, and the result it produced stamped on it.
     expect(inserted(db).map((row) => row['match_id'])).toEqual(['m1']);
     expect(status.settle).toHaveBeenCalledTimes(1);

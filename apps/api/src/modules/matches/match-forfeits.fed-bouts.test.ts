@@ -89,7 +89,7 @@ describe('the forfeit door, when the read of the bouts it feeds fails (ruling 12
 
     expect(forfeit).toMatchObject({ id: 'forfeit-1', downstream_match_ids: [] });
     expect(logged).toHaveBeenCalledWith(
-      'The bouts fed by forfeited bout qf-1 were not read: the read of matches: no code',
+      'After the forfeit of bout qf-1, the read of the bouts it feeds failed: the read of matches: no code',
     );
     expect(captureApiException).toHaveBeenCalledTimes(1);
     expect(captureApiException).toHaveBeenCalledWith(fault, { door: 'matches/forfeit' });

@@ -290,23 +290,59 @@ export class MatchForfeitsService {
     }
 
     if (downstreamIds.length > 0) {
-      await this.supabase.service
+      const { error } = await this.supabase.service
         .from('match_forfeits')
         .update({ downstream_match_ids: downstreamIds, updated_at: now })
         .eq('id', forfeit.id as string);
+      if (error) reportDatabaseFault('the write of match_forfeits', error, FORFEIT_DOOR);
     }
 
     // Last, once every branch above has had its say about the matches row.
-    await stampResultingState(this.supabase.service, forfeit.id as string, matchId);
+    await this.orReported(matchId, 'the stamp of its result', () =>
+      stampResultingState(this.supabase.service, forfeit.id as string, matchId),
+    );
 
-    // After every write of the door: a settle that fails leaves the forfeit whole, and the
-    // retry ("Match is already closed") settles. Its Pool bouts follow the status, and the
-    // last Pool bout a forfeit ends fills the bracket (ruling 109). A team has no status to
-    // settle: it hands its bout to the completion owner itself (call 13), or the last Pool bout
-    // a team forfeit ends never closes the Pool.
-    if (side.kind === 'team') await this.completionOrThrow().onMatchCompleted(matchId);
-    else await this.settleFighterOf(forfeit, actor, phase);
+    // After every write of the door. Its Pool bouts follow the status, and the last Pool bout a
+    // forfeit ends fills the bracket (ruling 109). A team has no status to settle: it hands its
+    // bout to the completion owner itself (call 13), or the last Pool bout a team forfeit ends
+    // never closes the Pool.
+    if (side.kind === 'team') await this.handOnOrReported(matchId);
+    else
+      await this.orReported(matchId, 'the status settle', () =>
+        this.settleFighterOf(forfeit, actor, phase),
+      );
     return { ...forfeit, downstream_match_ids: downstreamIds };
+  }
+
+  /**
+   * A step after the record and its completed bout are saved (ruling 1205): its failure is logged
+   * and reported, the forfeit stands and the door answers done. Thrown, the door answered 500 over
+   * a saved forfeit, and its second press met "Match is already closed". NOT for `completeMatch`:
+   * a bout still in play under its record is no success to answer. A retry is not asked for, so the
+   * step waits for the next door that runs it: any settle of the Fighter, a second press.
+   */
+  private async orReported(
+    matchId: string,
+    step: string,
+    work: () => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await work();
+    } catch (fault) {
+      this.reportAfterRecord(matchId, step, fault);
+    }
+  }
+
+  private reportAfterRecord(matchId: string, step: string, fault: unknown): void {
+    this.logger.error(`After the forfeit of bout ${matchId}, ${step} failed: ${logReason(fault)}`);
+    captureApiException(fault, { door: FORFEIT_DOOR });
+  }
+
+  /** The bout handed to the completion owner, after the record. */
+  private handOnOrReported(matchId: string): Promise<void> {
+    return this.orReported(matchId, 'the hand-on of its bout', async () =>
+      this.matchCompletion?.onMatchCompleted(matchId),
+    );
   }
 
   /**
@@ -927,13 +963,14 @@ export class MatchForfeitsService {
     ctx: { wasCompleted: boolean; replacementRegistrationId: string | null; now: string },
   ): Promise<string[]> {
     if (ctx.replacementRegistrationId) {
-      await this.supabase.service
+      const { error } = await this.supabase.service
         .from('match_forfeits')
         .update({
           replacement_registration_id: ctx.replacementRegistrationId,
           updated_at: ctx.now,
         })
         .eq('id', forfeitId);
+      if (error) reportDatabaseFault('the write of match_forfeits', error, FORFEIT_DOOR);
       return [];
     }
 
@@ -945,7 +982,7 @@ export class MatchForfeitsService {
 
     const downstreamIds: string[] = [];
     if (phase.type === 'single_elim' || phase.type === 'double_elim') {
-      await this.matchCompletion?.onMatchCompleted(match['id'] as string);
+      await this.handOnOrReported(match['id'] as string);
     }
 
     // The matches this one FEEDS — resolved after advancement has filled them,
@@ -971,10 +1008,7 @@ export class MatchForfeitsService {
     try {
       return (await this.bracketAdvance?.findDownstreamMatchIds(matchId)) ?? [];
     } catch (fault) {
-      this.logger.error(
-        `The bouts fed by forfeited bout ${matchId} were not read: ${logReason(fault)}`,
-      );
-      captureApiException(fault, { door: FORFEIT_DOOR });
+      this.reportAfterRecord(matchId, 'the read of the bouts it feeds', fault);
       return [];
     }
   }
@@ -1026,27 +1060,51 @@ export class MatchForfeitsService {
     if (!replacementId) return null;
 
     const forfeitsOnA = bracketSlot['registration_a_id'] === forfeitingRegistrationId;
-    await this.supabase.service
+    const seat = {
+      slotId: bracketSlot['id'] as string,
+      matchId: match['id'] as string,
+      onA: forfeitsOnA,
+    };
+    if (await this.seatFighter(seat, replacementId)) return replacementId;
+    // Put back, as a write whose answer was lost may have landed: the slot and the bout name the
+    // Fighter who forfeits, and the bout is forfeited with no reserve.
+    await this.seatFighter(seat, forfeitingRegistrationId);
+    return null;
+  }
+
+  /**
+   * The Fighter of one side, on the slot and on the bout: false, and reported, when a write fails
+   * (after the record: ruling 1205). The fighter, and nothing else. This used to reset
+   * status/scores/winner as well, because it ran AFTER `completeMatch` and had to undo it — which
+   * made it an un-completion outside `MatchCompletionService`. The bout is now never completed in
+   * the first place, so there is nothing to put back.
+   */
+  private async seatFighter(
+    seat: { slotId: string; matchId: string; onA: boolean },
+    registrationId: string,
+  ): Promise<boolean> {
+    const updated_at = new Date().toISOString();
+    const slot = await this.supabase.service
       .from('bracket_slots')
       .update(
-        forfeitsOnA
-          ? { registration_a_id: replacementId, updated_at: new Date().toISOString() }
-          : { registration_b_id: replacementId, updated_at: new Date().toISOString() },
+        seat.onA
+          ? { registration_a_id: registrationId, updated_at }
+          : { registration_b_id: registrationId, updated_at },
       )
-      .eq('id', bracketSlot['id'] as string);
-
-    // The fighter, and nothing else. This used to reset status/scores/winner as
-    // well, because it ran AFTER `completeMatch` and had to undo it — which made
-    // it an un-completion outside `MatchCompletionService`. The bout is now
-    // never completed in the first place, so there is nothing to put back and
-    // the guard above is the only thing deciding it.
-    const side = forfeitsOnA ? 'red_registration_id' : 'blue_registration_id';
-    await this.supabase.service
+      .eq('id', seat.slotId);
+    if (slot.error) {
+      reportDatabaseFault('the write of bracket_slots', slot.error, FORFEIT_DOOR);
+      return false;
+    }
+    const bout = await this.supabase.service
       .from('matches')
-      .update({ [side]: replacementId, updated_at: new Date().toISOString() })
-      .eq('id', match['id'] as string);
-
-    return replacementId;
+      .update({
+        [seat.onA ? 'red_registration_id' : 'blue_registration_id']: registrationId,
+        updated_at,
+      })
+      .eq('id', seat.matchId);
+    if (bout.error) reportDatabaseFault('the write of matches', bout.error, FORFEIT_DOOR);
+    return !bout.error;
   }
 
   private async findNextReplacementRegistration(

@@ -142,8 +142,8 @@
     },
     "apps/api/src/modules/matches/match-forfeits.service.ts": {
       "verdict": "side-key",
-      "hits": 40,
-      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:780`) and writes both sides through `forfeitSideColumns` (`:225`); a re-advance reads the restored winner by `sideKey` (`:732`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap (guarded `:253`) and the status settle"
+      "hits": 45,
+      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:851`) and writes both sides through `forfeitSideColumns` (`:231`); a re-advance reads the restored winner by `sideKey` (`:803`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back (guarded `:259`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
       "verdict": "no-side-read",

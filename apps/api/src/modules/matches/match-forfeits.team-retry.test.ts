@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import { selectsFor } from '../../common/testing/supabase-chain';
 import {
   BOUT_SIDE_SELECT,
@@ -50,10 +51,12 @@ describe('a team forfeit sent again after a send cut short', () => {
   });
 
   it('the stamp failed: the resend stamps the completed bout and hands it on', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const first = teamBout();
     refuseFirstUpdate(first.db, 'match_forfeits');
-    await expect(first.forfeit()).rejects.toThrow(/did not keep its result/);
-    expect(first.completion.onMatchCompleted).not.toHaveBeenCalled();
+    // Answered done, and reported (ruling 1205's shape): a second press still repairs it.
+    await expect(first.forfeit()).resolves.toMatchObject({ forfeiting_team_id: 'team-red' });
+    expect(first.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
 
     const completed = {
       status: 'completed',

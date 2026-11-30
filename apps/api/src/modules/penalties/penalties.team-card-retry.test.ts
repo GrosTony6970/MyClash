@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import {
   filtersFor,
   queriedTables,
@@ -98,11 +99,13 @@ describe('a team black card sent again after a send cut short', () => {
     ]);
   });
 
-  it('the result was not kept: the resend stamps the completed bout and hands it on', async () => {
+  it('the result was not kept: a resend stamps the completed bout and hands it on', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const first = teamCardBout();
     refuseFirstUpdate(first.db, 'match_forfeits');
-    await expect(first.send(BLACK_CARD)).rejects.toThrow(/did not keep its result/);
-    expect(first.completion.onMatchCompleted).not.toHaveBeenCalled();
+    // The card is answered (ruling 1205's shape); its answer can still be lost on the way.
+    await expect(first.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
+    expect(first.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
 
     const again = teamCardBout({
       bout: ENDED_BY_THE_CARD,
