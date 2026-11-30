@@ -1,6 +1,5 @@
 import { HttpException, Logger } from '@nestjs/common';
 import { BLACK_CARD_REASONS } from '@myclash/rulesets';
-import { logReason } from '../../common/log-reason';
 import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -33,6 +32,12 @@ async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Pro
   return ((data ?? []) as unknown as Row[])[0] ?? null;
 }
 
+/** A refusal in a log's words: its status, its code when it has one, and its words, which are ours. */
+function refusalReason(refusal: HttpException): string {
+  const body = refusal.getResponse() as { code?: string };
+  return `${refusal.getStatus()} ${body.code ?? 'no code'}, ${refusal.message}`;
+}
+
 /**
  * The forfeit of a live black card sent again, a Fighter's (ruling 1207) or a team's: its first
  * send may have saved the card and stopped before its forfeit was whole, and the tablet's resend
@@ -52,9 +57,10 @@ async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Pro
  * - the card was given on a finished bout, and the bout reopened after it: the same.
  * Each is safe to repeat: the database allows one live record per bout.
  *
- * A REFUSAL of a Fighter's forfeit (an Event over, a lock, a reserve in the Fighter's place, a bout
- * closed meanwhile) stops nothing: the card is saved, and its resend must be answered, or the pad
- * holds a card the server has (ruling 240). A fault goes on: a 500, and the pad sends again.
+ * A REFUSAL of the forfeit (an Event over, a lock, a reserve in the Fighter's place, a bout closed
+ * meanwhile) is logged and stops nothing: the card is saved, and its resend must be answered, or the
+ * pad holds a card the server has (rulings 240, 1210). A fault goes on: a 500, and the pad sends
+ * again.
  */
 export async function forfeitOnResend(
   deps: BlackCardDeps,
@@ -76,10 +82,9 @@ export async function forfeitOnResend(
   try {
     await forfeit();
   } catch (refusal) {
-    if (card.side.kind === 'team') throw refusal;
     if (!(refusal instanceof HttpException) || refusal.getStatus() >= 500) throw refusal;
     logger.warn(
-      `A resend of a black card on bout ${bout.id} forfeits nothing: ${logReason(refusal)}`,
+      `A resend of a black card on bout ${bout.id} forfeits nothing: ${refusalReason(refusal)}`,
     );
   }
 }

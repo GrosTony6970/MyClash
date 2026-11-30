@@ -185,7 +185,7 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
     nothingForfeited(again);
     expect(again.status.calls).toHaveLength(1);
     expect(warned).toHaveBeenCalledWith(
-      'A resend of a black card on bout m1 forfeits nothing: ConflictException',
+      'A resend of a black card on bout m1 forfeits nothing: 409 event_results_frozen, Event results are frozen',
     );
     warned.mockRestore();
   });

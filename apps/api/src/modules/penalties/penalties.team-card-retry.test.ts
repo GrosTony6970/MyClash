@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
   filtersFor,
@@ -7,6 +7,7 @@ import {
   supabaseChain,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { refuseFirstUpdate } from '../matches/match-forfeits.team.fixtures';
 import {
   BLACK_CARD,
@@ -152,6 +153,98 @@ describe('a team black card sent again after a send cut short', () => {
     expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
     expect(again.status.settle).not.toHaveBeenCalled();
     expect(queriedTables(again.db.from)).not.toContain('tournament_penalty_reviews');
+  });
+});
+
+/**
+ * Ruling 1210: a card the server holds is answered whatever its forfeit answers, as a Fighter's is
+ * (ruling 240), or the pad holds a saved card as refused. A fault is sent again.
+ */
+describe('a team black card sent again whose forfeit is refused', () => {
+  const warnings = () => vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  const answeredAndLogged = async (
+    again: ReturnType<typeof teamCardBout>,
+    refusal: string,
+  ): Promise<void> => {
+    const warned = warnings();
+    await expect(again.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
+
+    expect(written(again.db, 'matches', 'update')).toEqual([]);
+    expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledWith(
+      `A resend of a black card on bout m1 forfeits nothing: ${refusal}`,
+    );
+    warned.mockRestore();
+  };
+
+  it.each([
+    [
+      'a locked bout',
+      { locked_at: '2026-11-25T10:01:00.000Z' },
+      '400 match_locked, Match is locked',
+    ],
+    ['a voided bout', { status: 'voided' }, '400 no code, Match is already closed'],
+  ])('%s: the card is answered, and it says so', async (_, bout, refusal) => {
+    await answeredAndLogged(teamCardBout({ bout, cards: [cardOf()] }), refusal);
+  });
+
+  it('an Event over: the same', async () => {
+    const again = teamCardBout({ cards: [cardOf()] });
+    vi.spyOn(again.forfeits, 'createForfeit').mockRejectedValueOnce(
+      new ConflictException({ code: 'event_results_frozen', message: 'Event results are frozen' }),
+    );
+
+    await answeredAndLogged(again, '409 event_results_frozen, Event results are frozen');
+  });
+
+  it('a record the database refuses: the same, with the code', async () => {
+    quietDatabaseLog();
+    const again = teamCardBout({ cards: [cardOf()] });
+    const seeded = again.db.from.getMockImplementation()!;
+    again.db.from.mockImplementation((name: string) => {
+      const chain = seeded(name);
+      if (name === 'match_forfeits')
+        chain.insert = vi.fn(() =>
+          supabaseChain({ data: null, error: { code: '23514', message: 'a check' } }),
+        ) as never;
+      return chain;
+    });
+
+    await answeredAndLogged(again, '400 database_refused, The database refused this request.');
+  });
+
+  it('a lost connection on its forfeit is an error the pad sends again', async () => {
+    quietDatabaseLog();
+    const again = teamCardBout({ cards: [cardOf()] });
+    const seeded = again.db.from.getMockImplementation()!;
+    again.db.from.mockImplementation((name: string) => {
+      const chain = seeded(name);
+      if (name === 'match_forfeits')
+        chain.insert = vi.fn(() =>
+          supabaseChain({ data: null, error: { code: '', message: 'TypeError: fetch failed' } }),
+        ) as never;
+      return chain;
+    });
+
+    await expect(again.send(BLACK_CARD)).rejects.toThrow('the write of match_forfeits: no code');
+    expect(written(again.db, 'matches', 'update')).toEqual([]);
+  });
+
+  it('a server error of 5xx, and the read of its rules, are errors the pad sends again', async () => {
+    const down = teamCardBout({ cards: [cardOf()] });
+    vi.spyOn(down.forfeits, 'createForfeit').mockRejectedValueOnce(
+      new ServiceUnavailableException('down'),
+    );
+    await expect(down.send(BLACK_CARD)).rejects.toThrow('down');
+
+    const noRules = teamCardBout({ cards: [cardOf()] });
+    const seeded = noRules.db.from.getMockImplementation()!;
+    noRules.db.from.mockImplementation((name: string) =>
+      name === 'penalty_rulesets'
+        ? supabaseChain({ data: null, error: { message: 'connection lost' } })
+        : seeded(name),
+    );
+    await expect(noRules.send(BLACK_CARD)).rejects.toThrow('connection lost');
   });
 });
 
