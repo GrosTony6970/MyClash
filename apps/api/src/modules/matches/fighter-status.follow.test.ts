@@ -34,7 +34,13 @@ function follow(units: Record<string, string>) {
     .spyOn(service, 'settle')
     .mockImplementation(async (input: SettleInput, held) => {
       held!.boutPerUnit.set(units[input.registrationId]!, `bout-of-${input.registrationId}`);
-      return { before: 'registered', after: 'disqualified', forfeited: 1, broughtBack: 0 };
+      return {
+        before: 'registered',
+        after: 'disqualified',
+        forfeited: 1,
+        broughtBack: 0,
+        moved: true,
+      };
     });
   return { service, settle, deps };
 }

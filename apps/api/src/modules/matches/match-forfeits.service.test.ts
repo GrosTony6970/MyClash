@@ -1533,7 +1533,7 @@ describe('MatchForfeitsService — the void of a withdrawal', () => {
       },
     });
     const status = fighterStatusDouble(
-      { before: 'withdrawn', after: 'checked_in', forfeited: 0, broughtBack: answer },
+      { before: 'withdrawn', after: 'checked_in', forfeited: 0, broughtBack: answer, moved: true },
       () => supabase.writes,
     );
     const service = new MatchForfeitsService(

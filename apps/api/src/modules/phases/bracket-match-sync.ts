@@ -3,7 +3,8 @@ import type { SupabaseService } from '../supabase/supabase.service';
 import { hasBeenFought } from '../matches/fought-match';
 import { sidesOf } from '../matches/bout-sides';
 import { matchRulesetForPhase, restampAfterInsert } from './match-ruleset';
-import { boutSidesOfSlot, type SlotSides } from './seat-columns';
+import type { SideColumns } from '../matches/winner-columns';
+import { boutSidesOfSlot, holdsEntrants, type SlotSides } from './seat-columns';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
@@ -34,7 +35,7 @@ export interface SyncableSlot extends SlotSides {
   source_b_type: string;
 }
 
-export interface SlotMatch {
+export interface SlotMatch extends SideColumns {
   id: string;
   status: string;
   started_at: string | null;
@@ -55,7 +56,9 @@ export async function loadSlotMatch(supabase: Client, slotId: string): Promise<S
   // into the unique index.
   const { data } = await supabase
     .from('matches')
-    .select('id, status, started_at')
+    .select(
+      'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+    )
     .eq('bracket_slot_id', slotId)
     .not('status', 'eq', 'voided')
     .limit(1)
@@ -96,15 +99,18 @@ export async function assertSlotMatchRewritable(supabase: Client, slotId: string
  * inside a catch that only logs, so a started bout must be skipped rather than
  * abort the other downstream slots in its loop; an operator clicked Save, so
  * they get a 409.
+ *
+ * True when it changed the row or made it: the same sides written again are no change, nor is a
+ * colour swap they undo.
  */
 export async function syncMatchToSlot(
   supabase: Client,
   slot: SyncableSlot,
   opts: { onStarted: 'skip' | 'throw' },
-): Promise<void> {
+): Promise<boolean> {
   // Byes never get a match — the generator says there is no bout here, and an
   // operator writing a side onto a bye slot must not conjure one.
-  if (slot.source_b_type === 'bye') return;
+  if (slot.source_b_type === 'bye') return false;
 
   const existing = await loadSlotMatch(supabase, slot.id);
 
@@ -117,23 +123,21 @@ export async function syncMatchToSlot(
     logger.warn(
       `Slot ${slot.id} changed while match ${existing.id} is ${existing.status} — row left alone`,
     );
-    return;
+    return false;
   }
 
   if (existing) {
-    const { error } = await supabase
-      .from('matches')
-      .update(boutSidesOfSlot(slot))
-      .eq('id', existing.id);
+    const sides = boutSidesOfSlot(slot);
+    const { error } = await supabase.from('matches').update(sides).eq('id', existing.id);
     if (error) throw databaseFailed('the write of matches', error);
-    return;
+    return !holdsEntrants(existing, sides);
   }
 
   // No row yet: only worth creating once both sides are known, by side (a team bout's
   // Registration ids are null).
   const sides = sidesOf(boutSidesOfSlot(slot));
-  if (!sides.red || !sides.blue) return;
-  await insertMatchForSlot(supabase, slot, opts);
+  if (!sides.red || !sides.blue) return false;
+  return insertMatchForSlot(supabase, slot, opts);
 }
 
 /**
@@ -147,7 +151,7 @@ async function insertMatchForSlot(
   supabase: Client,
   slot: SyncableSlot,
   opts: { onStarted: 'skip' | 'throw' },
-): Promise<void> {
+): Promise<boolean> {
   const { error } = await supabase.from('matches').insert({
     phase_id: slot.phase_id,
     bracket_slot_id: slot.id,
@@ -162,14 +166,13 @@ async function insertMatchForSlot(
   if (!error) {
     logger.log(`Created match for bracket slot ${slot.id}`);
     await restampAfterInsert(supabase, { phaseId: slot.phase_id }, logger);
-    return;
+    return true;
   }
   // Somebody else inserted first. Sync to their row — the recursion terminates
   // because that row now exists.
   if (isUniqueViolation(error)) {
     logger.log(`Slot ${slot.id} match created concurrently — syncing to it`);
-    await syncMatchToSlot(supabase, slot, opts);
-    return;
+    return syncMatchToSlot(supabase, slot, opts);
   }
   throw databaseFailed('the write of matches', error);
 }

@@ -451,7 +451,7 @@ describe('BracketAdvanceService.onMatchCompleted', () => {
     };
 
     const service = new BracketAdvanceService(mockSupabase as never);
-    await expect(service.onMatchCompleted('m1')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m1')).resolves.toBe(false);
   });
 });
 

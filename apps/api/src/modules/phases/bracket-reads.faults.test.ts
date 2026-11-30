@@ -166,7 +166,7 @@ describe('the advance after a completion (`BracketAdvanceService.onMatchComplete
     const service = new BracketAdvanceService(db as never);
     const lines = linesOf(service);
 
-    await expect(service.onMatchCompleted('m-1')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-1')).resolves.toBe(false);
 
     expect(lines).toEqual([
       'Bracket advance failed for match m-1: the read of bracket_slots: no code',
@@ -182,7 +182,7 @@ describe('the advance after a completion (`BracketAdvanceService.onMatchComplete
     const service = new BracketAdvanceService(db as never);
     const lines = linesOf(service);
 
-    await expect(service.onMatchCompleted('m-1')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-1')).resolves.toBe(false);
 
     expect(lines).toEqual(['Bracket advance failed for match m-1: TypeError']);
   });

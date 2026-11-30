@@ -164,15 +164,19 @@ async function clearFedSides(supabase: Client, downstream: Downstream): Promise<
  * Only the reset is reachable from here: the grand final's self-ref is `GF`,
  * and the generator points nothing but the reset slot at `winner of GF` /
  * `loser of GF`. The caller has already established `grandFinalEndsBracket`.
+ *
+ * True when it removed a reset bout.
  */
-export async function retractGrandFinalReset(supabase: Client, matchId: string): Promise<void> {
+export async function retractGrandFinalReset(supabase: Client, matchId: string): Promise<boolean> {
   const downstream = await downstreamSlots(supabase, matchId);
-  if (!downstream || downstream.slots.length === 0) return;
+  if (!downstream || downstream.slots.length === 0) return false;
 
   await clearFedSides(supabase, downstream);
+  let removed = false;
   for (const slot of downstream.slots) {
-    await deleteUnplayedSlotMatch(supabase, slot.id);
+    if (await deleteUnplayedSlotMatch(supabase, slot.id)) removed = true;
   }
+  return removed;
 }
 
 /**
@@ -198,7 +202,7 @@ export async function retractGrandFinalReset(supabase: Client, matchId: string):
  * result is left for the caller's started-dependents guard to refuse rather
  * than destroyed here.
  */
-async function deleteUnplayedSlotMatch(supabase: Client, slotId: string): Promise<void> {
+async function deleteUnplayedSlotMatch(supabase: Client, slotId: string): Promise<boolean> {
   const { data, error } = await supabase
     .from('matches')
     .select('id')
@@ -207,10 +211,11 @@ async function deleteUnplayedSlotMatch(supabase: Client, slotId: string): Promis
     .is('started_at', null);
   if (error) throw databaseFailed('the read of matches', error);
   const ids = ((data ?? []) as Array<{ id: string }>).map((row) => row.id);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return false;
 
   const removed = await supabase.from('matches').delete().in('id', ids);
   if (removed.error) throw databaseFailed('the write of matches', removed.error);
+  return true;
 }
 
 // ── Loaders ─────────────────────────────────────────────────────────────────

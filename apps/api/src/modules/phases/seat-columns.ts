@@ -44,6 +44,29 @@ export function clearedSeat<S extends Seat>(seat: S): SeatColumns<S> {
   return { [registration]: null, [team]: null } as SeatColumns<S>;
 }
 
+/** Whether a slot or a bout already holds what a write names: that write changes nothing. */
+export const holdsSeats = <Row extends SlotSides | SideColumns>(
+  row: Row,
+  seats: Partial<Row>,
+): boolean =>
+  (Object.keys(seats) as (keyof Row)[]).every((column) => (row[column] ?? null) === seats[column]);
+
+/**
+ * The same of a bout, whose colours an organiser may have swapped since (0294 swaps the bout's
+ * columns, not its slot's): a write that only puts the slot's order back changes no entrant.
+ */
+export const holdsEntrants = (bout: SideColumns, seats: Partial<SideColumns>): boolean =>
+  holdsSeats(bout, seats) ||
+  holdsSeats(
+    {
+      red_registration_id: bout.blue_registration_id,
+      red_team_id: bout.blue_team_id,
+      blue_registration_id: bout.red_registration_id,
+      blue_team_id: bout.red_team_id,
+    },
+    seats,
+  );
+
 /** A slot's sides as the slot row holds them. */
 export interface SlotSides {
   registration_a_id: string | null;

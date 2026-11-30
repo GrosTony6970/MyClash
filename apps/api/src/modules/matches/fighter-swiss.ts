@@ -27,25 +27,28 @@ async function call(db: Client, fn: string, args: Record<string, unknown>, what:
 /**
  * Out of every Swiss phase they are in. EVERY entry, not only those that read "paired": a hand
  * put-back not yet committed reads "withdrawn" here, and the function, waiting on its lock,
- * withdraws after it (a no-op for a row withdrawn already).
+ * withdraws after it (a no-op for a row withdrawn already). True when an entry moved.
  */
-export async function swissOut(db: Client, fighter: Fighter): Promise<void> {
+export async function swissOut(db: Client, fighter: Fighter): Promise<boolean> {
   const entries = rowsOf(
     'The Swiss entries of the Fighter',
     await db.from('swiss_entrants').select('phase_id').eq('registration_id', fighter.id),
   );
+  let moved = false;
   for (const phase of phasesOf(entries)) {
-    await call(
+    const answer = await call(
       db,
       'swiss_withdraw',
       { p_phase: phase, p_registration: fighter.id, p_by: 'status' },
       `Registration ${fighter.id} was not withdrawn from Swiss phase ${phase}`,
     );
+    if ((answer as { changed: boolean }).changed) moved = true;
   }
+  return moved;
 }
 
-/** Back in the pairings their status took them out of. */
-export async function swissBackIn(db: Client, fighter: Fighter): Promise<void> {
+/** Back in the pairings their status took them out of. True when an entry moved. */
+export async function swissBackIn(db: Client, fighter: Fighter): Promise<boolean> {
   const entries = rowsOf(
     'The Swiss entries the status withdrew',
     await db
@@ -54,14 +57,17 @@ export async function swissBackIn(db: Client, fighter: Fighter): Promise<void> {
       .eq('registration_id', fighter.id)
       .eq('withdrawn_by', 'status'),
   );
+  let moved = false;
   for (const phase of phasesOf(entries)) {
-    await call(
+    const answer = await call(
       db,
       'swiss_put_back',
       { p_phase: phase, p_registration: fighter.id, p_by: 'status' },
       `Registration ${fighter.id} was not put back in Swiss phase ${phase}`,
     );
+    if ((answer as { status: string }).status === 'put_back') moved = true;
   }
+  return moved;
 }
 
 /**

@@ -97,7 +97,7 @@ function makeService(seed: Record<string, TableSeed>) {
     }),
   );
   // The one place a populate advances its byes (step 10 of `populateBracket`).
-  const bracketAdvance = { advanceByeSlots: vi.fn(() => Promise.resolve()) };
+  const bracketAdvance = { advanceByeSlots: vi.fn(() => Promise.resolve(false)) };
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,

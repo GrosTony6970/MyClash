@@ -70,11 +70,12 @@ export interface SettleInput {
 
 /**
  * What the bouts did after a settle: one bout per unit they were completed in, and every bout put
- * back, by the door or by the reconcile.
+ * back, by the door or by the reconcile. `paired`: a Swiss entry went out or came back.
  */
 interface Followed {
   forfeited: number;
   broughtBack: number;
+  paired: boolean;
   boutPerUnit: Map<string, string>;
   putBack: string[];
 }
@@ -91,10 +92,14 @@ export interface Settled {
   after: string;
 }
 
-/** A settle's answer: the status, the bouts it forfeited, and the records it voided. */
+/**
+ * A settle's answer: the status, the bouts it forfeited, and the records it voided. `moved`: it
+ * changed something, the status, a bout, a Swiss entry, or what the completion owner does after.
+ */
 export interface SettleResult extends Settled {
   forfeited: number;
   broughtBack: number;
+  moved: boolean;
 }
 
 /** The code of a hand change refused because the entry changed since the door read it. */
@@ -166,12 +171,11 @@ export class FighterStatusService {
     for (const [unit, bout] of followed.boutPerUnit) {
       if (!handOff.boutPerUnit.has(unit)) handOff.boutPerUnit.set(unit, bout);
     }
-    if (!held) await this.handOn(input.completedBout, handOff);
-    return {
-      ...(data as Settled),
-      forfeited: followed.forfeited,
-      broughtBack: followed.broughtBack,
-    };
+    const handedOn = !held && (await this.handOn(input.completedBout, handOff));
+    const { before, after } = data as Settled;
+    const { forfeited, broughtBack, paired } = followed;
+    const moved = before !== after || forfeited + broughtBack > 0 || paired || handedOn;
+    return { before, after, forfeited, broughtBack, moved };
   }
 
   /**
@@ -274,13 +278,13 @@ export class FighterStatusService {
 
   /**
    * A Swiss bout put back reopens its round, read from the bouts as they now are; then each unit
-   * the bouts were completed in is handed to the completion owner.
+   * the bouts were completed in is handed to the completion owner. True when that moved something.
    */
-  private async handOn(door: SettleInput['completedBout'], handOff: HandOff): Promise<void> {
+  private async handOn(door: SettleInput['completedBout'], handOff: HandOff): Promise<boolean> {
     for (const matchId of new Set(handOff.putBack)) {
       await this.matchCompletion.onBoutPutBack(matchId);
     }
-    await this.completeUnits(door, handOff.boutPerUnit);
+    return this.completeUnits(door, handOff.boutPerUnit);
   }
 
   /**
@@ -293,6 +297,7 @@ export class FighterStatusService {
     const followed: Followed = {
       forfeited: 0,
       broughtBack: 0,
+      paired: false,
       boutPerUnit: new Map(),
       putBack: [],
     };
@@ -331,13 +336,13 @@ export class FighterStatusService {
       if (out) {
         // Out of the pairings FIRST: a round paired before is seen by the bouts read, and the
         // round the forfeits close pairs without them.
-        await swissOut(db, fighter);
+        if (await swissOut(db, fighter)) followed.paired = true;
         this.tookOut(followed, await takeOut(this.boutDeps, fighter, rules, actor));
       } else {
         const back = await bringBack(this.boutDeps, fighter, actor);
         followed.broughtBack += back.voided;
         putBack.push(...back.putBack);
-        await swissBackIn(db, fighter);
+        if (await swissBackIn(db, fighter)) followed.paired = true;
       }
       fighter = await readFighter(db, registrationId);
       if (isOut(fighter.status) === out) return;
@@ -361,11 +366,15 @@ export class FighterStatusService {
   private async completeUnits(
     door: SettleInput['completedBout'],
     boutPerUnit: Map<string, string>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const bouts = new Map<string, string>();
     if (door) bouts.set(door.unitId, door.matchId);
     for (const [unit, bout] of boutPerUnit) if (!bouts.has(unit)) bouts.set(unit, bout);
-    for (const matchId of bouts.values()) await this.matchCompletion.onMatchCompleted(matchId);
+    let moved = false;
+    for (const matchId of bouts.values()) {
+      if (await this.matchCompletion.onMatchCompleted(matchId)) moved = true;
+    }
+    return moved;
   }
 
   private get boutDeps(): BoutDeps {

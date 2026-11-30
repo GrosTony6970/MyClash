@@ -109,6 +109,79 @@ describe('a Swiss Fighter out (77, 123)', () => {
   });
 });
 
+// Ruling 1214: the forfeit door's second press answers by it.
+describe('whether a settle moved something', () => {
+  const still = { statuses: ['checked_in'], bouts: [], swissEntrants: [] };
+  const outStill = { statuses: ['withdrawn'], bouts: [], swissEntrants: [] };
+  /** The status she had is the one she has. */
+  const settledAs = async (seed: Parameters<typeof anasTournament>[0], changed = true) => {
+    const ana = swissOf(seed);
+    ana.db.rpc.mockImplementation(
+      withAnswers(ana.db.rpc.getMockImplementation()!, seed.statuses[0]!, changed),
+    );
+    return ana;
+  };
+  type Rpc = NonNullable<
+    ReturnType<ReturnType<typeof anasTournament>['db']['rpc']['getMockImplementation']>
+  >;
+  const withAnswers =
+    (seeded: Rpc, status: string, changed: boolean): Rpc =>
+    async (name, args) => {
+      if (name === 'settle_fighter_status')
+        return { data: { before: status, after: status }, error: null };
+      if (name === 'swiss_withdraw' && !changed)
+        return { data: { withdrawnAtRound: 2, changed: false }, error: null };
+      if (name === 'swiss_put_back' && !changed)
+        return { data: { status: 'kept', missedRounds: [] }, error: null };
+      return seeded(name, args);
+    };
+
+  it.each([
+    ['nothing', still, true, false],
+    ['nothing, out already', outStill, true, false],
+    ['a bout forfeited', { ...outStill, bouts: [SWISS_BOUT] }, true, true],
+    ['a Swiss entry out', { ...outStill, swissEntrants: [IN_SWISS()] }, true, true],
+    ['a Swiss entry out already', { ...outStill, swissEntrants: [IN_SWISS()] }, false, false],
+    [
+      'a Swiss entry back in',
+      { ...still, swissEntrants: [IN_SWISS({ withdrawn_by: 'status' })] },
+      true,
+      true,
+    ],
+    [
+      'a Swiss entry kept out',
+      { ...still, swissEntrants: [IN_SWISS({ withdrawn_by: 'status' })] },
+      false,
+      false,
+    ],
+    [
+      'a forfeit voided',
+      {
+        ...still,
+        bouts: [bout('m-scheduled', 'pool-1', 'scheduled')],
+        forfeits: [forfeit('a-1', { match_id: 'm-scheduled', auto_created: true })],
+      },
+      true,
+      true,
+    ],
+  ])('%s', async (_, seed, changed, moved) => {
+    const { settle } = await settledAs(seed, changed);
+    await expect(settle()).resolves.toMatchObject({ moved });
+  });
+
+  it.each([true, false])('the bout handed on moved something: %s', async (handedOn) => {
+    const { deps, settle } = await settledAs(still);
+    deps.matchCompletion.onMatchCompleted.mockResolvedValue(handedOn);
+    const completedBout = { matchId: 'm-done', unitId: 'pool-1' };
+    await expect(settle({ completedBout })).resolves.toMatchObject({ moved: handedOn });
+  });
+
+  it('the status alone', async () => {
+    const { settle } = swissOf(outStill);
+    await expect(settle()).resolves.toMatchObject({ after: 'withdrawn', moved: true });
+  });
+});
+
 describe('a Swiss Fighter back in (77, 81, 124, 126)', () => {
   /** What the forfeit left on its bout, which the bout still holds (not fought again). */
   const RESULT = {
@@ -217,7 +290,7 @@ describe('a Swiss phase reopened with two Fighters out on one bout (rulings 127,
     const settledBefore: number[] = [];
     deps.matchCompletion.onMatchCompleted.mockImplementation(() => {
       settledBefore.push(calls.length);
-      return Promise.resolve(undefined);
+      return Promise.resolve(false);
     });
     await service.followReopenedSwissPhase('swiss-1', 't1', { userId: 'user-org' });
     expect(settledBefore).toEqual([2]);

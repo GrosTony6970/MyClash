@@ -211,21 +211,22 @@ async function readMatchSnapshot(db: Client, matchId: string): Promise<Row | nul
 /**
  * Record the result this forfeit produced, so a later void can tell whether the bout still holds
  * it. Read fresh at the END of the write: a bracket round-1 forfeit with a reserve finishes
- * `scheduled`, not `completed`.
+ * `scheduled`, not `completed`. False when the bout is gone: nothing was written.
  */
 export async function stampResultingState(
   db: Client,
   forfeitId: string,
   matchId: string,
-): Promise<void> {
+): Promise<boolean> {
   const resulting = await readMatchSnapshot(db, matchId);
-  if (!resulting) return;
+  if (!resulting) return false;
   const { error } = await db
     .from('match_forfeits')
     .update({ resulting_match_state: resulting, updated_at: new Date().toISOString() })
     .eq('id', forfeitId);
   // Unsaved, a later void compares nothing and puts the bout back over a result fought since.
   if (error) throw new Error(`Forfeit ${forfeitId} did not keep its result: ${error.message}`);
+  return true;
 }
 
 /** What makes one result different from another. See `recordedResultDiverged`. */

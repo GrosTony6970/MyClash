@@ -58,7 +58,13 @@ import {
   rankTeamsBySeed,
   rankTeamsRandom,
 } from './team-bracket-ranking';
-import { EMPTY_SLOT_SIDES, seatColumns } from './seat-columns';
+import {
+  EMPTY_SLOT_SIDES,
+  holdsEntrants,
+  holdsSeats,
+  seatColumns,
+  type SlotSides,
+} from './seat-columns';
 import { OrganizationsService } from '../organizations/organizations.service';
 // Value import: a DI dependency (see di-wiring.regression.test.ts).
 import { AssignmentBoardService, type JudgedWrite } from '../referees/assignment-board.service';
@@ -92,6 +98,7 @@ import {
   fetchRefereeSkillIndex,
 } from '../matches/referee-assignment-index';
 import { resolveMatchReferees } from '../matches/resolve-match-referees';
+import type { SideColumns } from '../matches/winner-columns';
 import {
   matchRulesetForPhase,
   matchRulesetForTournament,
@@ -1143,6 +1150,8 @@ export class PhasesService {
     seedingMode: 'overall' | 'top-n-per-pool';
     slotsSeeded: number;
     skipped?: string;
+    /** Whether the bracket changed: a populate that draws the same one again moves nothing. */
+    moved: boolean;
     /**
      * Which ranking source drove the bracket seeding. The FE branches
      * the success toast on this so straight-to-bracket tournaments
@@ -1173,6 +1182,7 @@ export class PhasesService {
           phaseId: '',
           seedingMode: 'overall',
           slotsSeeded: 0,
+          moved: false,
           skipped: 'no_bracket',
           source: 'pool-standings',
           warnings: [],
@@ -1209,7 +1219,9 @@ export class PhasesService {
     //    round-0 slots, so [0, 1] is a no-op for them.
     const { data: seedSlots, error: seedSlotsErr } = await this.supabase.service
       .from('bracket_slots')
-      .select('id, round, position, source_a_ref, source_b_ref')
+      .select(
+        'id, round, position, source_a_ref, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
+      )
       .eq('phase_id', phaseId)
       .in('round', [0, 1])
       .order('round', { ascending: true })
@@ -1217,19 +1229,22 @@ export class PhasesService {
     // A fault is not "no Round-1 slot": the started check below would then look at nothing.
     if (seedSlotsErr) throw databaseFailed('the read of bracket_slots', seedSlotsErr);
     const slots = (
-      (seedSlots ?? []) as Array<{
-        id: string;
-        round: number;
-        position: number;
-        source_a_ref: string | null;
-        source_b_ref: string | null;
-      }>
+      (seedSlots ?? []) as Array<
+        SlotSides & {
+          id: string;
+          round: number;
+          position: number;
+          source_a_ref: string | null;
+          source_b_ref: string | null;
+        }
+      >
     ).map((s) => ({
       id: s.id,
       position: s.position,
       // Map each side to the fighter whose rank == the slot's intended seed.
       seedA: parseSeed(s.source_a_ref),
       seedB: parseSeed(s.source_b_ref),
+      stored: s,
     }));
 
     // 5. Refuse if any R1 match has already started.
@@ -1249,6 +1264,7 @@ export class PhasesService {
             phaseId,
             seedingMode,
             slotsSeeded: 0,
+            moved: false,
             skipped: 'r1_already_started',
             source: 'pool-standings',
             warnings: [],
@@ -1283,6 +1299,7 @@ export class PhasesService {
           phaseId,
           seedingMode,
           slotsSeeded: 0,
+          moved: false,
           skipped: resolved.reason,
           source: 'pool-standings',
           warnings: [],
@@ -1320,16 +1337,20 @@ export class PhasesService {
 
     // 9. Apply per-slot updates + match upsert.
     let slotsSeeded = 0;
-    const slotPosById = new Map<string, number>(slots.map((s) => [s.id, s.position]));
+    let moved = false;
+    const slotById = new Map(slots.map((s) => [s.id, s]));
     for (const update of plan) {
+      const seats = {
+        ...seatColumns(kind, 'a', update.entrantAId),
+        ...seatColumns(kind, 'b', update.entrantBId),
+      };
       const { error: slotErr } = await this.supabase.service
         .from('bracket_slots')
-        .update({
-          ...seatColumns(kind, 'a', update.entrantAId),
-          ...seatColumns(kind, 'b', update.entrantBId),
-        })
+        .update(seats)
         .eq('id', update.slotId);
       if (slotErr) throw databaseFailed('the write of bracket_slots', slotErr);
+      const stored = slotById.get(update.slotId)?.stored;
+      if (!stored || !holdsSeats(stored, seats)) moved = true;
 
       // Match row: push whatever sides we know into the placeholder row
       // pre-created at generation (createInitialBracketMatches), inserting
@@ -1354,7 +1375,7 @@ export class PhasesService {
       if (Object.keys(knownSides).length > 0) {
         const { data: existingMatch, error: matchReadErr } = await this.supabase.service
           .from('matches')
-          .select('id, status')
+          .select('id, red_registration_id, red_team_id, blue_registration_id, blue_team_id')
           .eq('bracket_slot_id', update.slotId)
           .maybeSingle();
         // A fault is not "no bout yet": a second bout would be made for the slot.
@@ -1365,6 +1386,7 @@ export class PhasesService {
             .update(knownSides)
             .eq('id', (existingMatch as { id: string }).id);
           if (updateErr) throw databaseFailed('the write of matches', updateErr);
+          if (!holdsEntrants(existingMatch as SideColumns, knownSides)) moved = true;
         } else if (bothSidesKnown) {
           const { error: insertErr } = await this.supabase.service.from('matches').insert({
             phase_id: phaseId,
@@ -1375,9 +1397,10 @@ export class PhasesService {
             status: 'scheduled',
             red_score: 0,
             blue_score: 0,
-            match_number_label: String(slotPosById.get(update.slotId) ?? ''),
+            match_number_label: String(slotById.get(update.slotId)?.position ?? ''),
           });
           if (insertErr) throw databaseFailed('the write of matches', insertErr);
+          moved = true;
         }
       }
       // Counts slots seeded on BOTH sides, i.e. playable now — unchanged.
@@ -1386,7 +1409,7 @@ export class PhasesService {
 
     // 10. Advance bye slots so single-side R1 slots cascade.
     if (this.bracketAdvance) {
-      await this.bracketAdvance.advanceByeSlots(phaseId);
+      if (await this.bracketAdvance.advanceByeSlots(phaseId)) moved = true;
     }
 
     // 11. Audit log.
@@ -1411,7 +1434,7 @@ export class PhasesService {
       `Populated bracket (phase=${phaseId}, mode=${seedingMode}, strategy=${strategy}, slotsSeeded=${slotsSeeded}, source=${source})`,
     );
     await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
-    return { phaseId, seedingMode, slotsSeeded, source, warnings };
+    return { phaseId, seedingMode, slotsSeeded, moved, source, warnings };
   }
 
   /**

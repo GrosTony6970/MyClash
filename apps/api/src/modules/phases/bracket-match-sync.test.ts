@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { ConflictException } from '@nestjs/common';
-import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  selectsFor,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { assertSlotMatchRewritable, loadSlotMatch, syncMatchToSlot } from './bracket-match-sync';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
 
@@ -162,22 +167,49 @@ describe('syncMatchToSlot — a slot of teams', () => {
 
   it('creates the bout once both teams are known', async () => {
     const supabase = seeded([]);
-    await syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(true);
 
     const writes = writesTo(supabase, 'matches');
     expect(writes.map((write) => write.op)).toEqual(['insert']);
     expect(writes[0]?.row).toMatchObject({ bracket_slot_id: 'slot-1', ...TEAM_SIDES });
   });
 
-  it('rewrites the existing bout with the teams', async () => {
+  // Ruling 1214: the sides are written every time; what moved the row is another matter.
+  it.each([
+    ['with no side yet', {}, true],
+    ['with another team on a side', { ...TEAM_SIDES, blue_team_id: 'team-c' }, true],
+    ['with these sides already', TEAM_SIDES, false],
+    [
+      'with its colours swapped (0294)',
+      { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-a' },
+      false,
+    ],
+    [
+      'with one of these teams on the other side and another team',
+      { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-c' },
+      true,
+    ],
+  ])('rewrites the existing bout %s, and answers whether it changed', async (_, held, moved) => {
     const supabase = seeded([
-      { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null },
+      { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null, ...held },
     ]);
-    await syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(moved);
 
     const writes = writesTo(supabase, 'matches');
     expect(writes.map((write) => write.op)).toEqual(['update']);
     expect(writes[0]?.row).toEqual(TEAM_SIDES);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([
+      'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+    ]);
+  });
+
+  it('leaves a bout under way as it is: nothing changed', async () => {
+    const supabase = seeded([{ ...LIVE_RUNNING }]);
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(false);
+    expect(writesTo(supabase, 'matches')).toEqual([]);
   });
 
   it('makes no bout while a team is still to come', async () => {

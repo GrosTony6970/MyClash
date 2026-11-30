@@ -193,14 +193,34 @@ describe('a forfeit settles its Fighter, after its own writes', () => {
 });
 
 describe('every retry of the forfeit door settles', () => {
-  const ownRecord = earlierForfeit({ id: 'ff-m1', match_id: 'm1' });
+  const MOVED = {
+    before: 'checked_in',
+    after: 'withdrawn',
+    forfeited: 0,
+    broughtBack: 0,
+    moved: true,
+  };
+  const ownRecord = earlierForfeit({
+    id: 'ff-m1',
+    match_id: 'm1',
+    winner_registration_id: 'reg-blue',
+    resulting_match_state: { status: 'completed' },
+  });
+  /** The bout as its first send completed it. */
+  const ENDED = { status: 'completed', winner_registration_id: 'reg-blue', end_reason: 'forfeit' };
 
   it('a forfeit sent again on its bout, closed by its first send, settles, then is refused', async () => {
-    const { forfeit, status } = bout(ASKS, [ownRecord], 'pool', { status: 'completed' });
+    const { forfeit, status } = bout(ASKS, [ownRecord], 'pool', ENDED);
     await expect(forfeit('injury', false)).rejects.toThrow('Match is already closed');
     expect(settles(status)).toEqual([{ fighter: 'reg-red@tournament-1', after: [] }]);
     // The bout its first send completed is handed on again: its bracket fills (ruling 109).
     expect(status.calls[0]!.input.completedBout).toEqual({ matchId: 'm1', unitId: 'phase-1' });
+  });
+
+  it('closed by its first send, whose settle moves the Fighter now: done (ruling 1214)', async () => {
+    const { forfeit, status } = bout(ASKS, [ownRecord], 'pool', ENDED);
+    status.settle.mockResolvedValueOnce(MOVED);
+    await expect(forfeit('injury', false)).resolves.toMatchObject({ id: 'ff-m1' });
   });
 
   it('the other Fighter’s record on a closed bout settles nobody', async () => {

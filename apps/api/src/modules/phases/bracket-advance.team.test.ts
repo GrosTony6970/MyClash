@@ -99,7 +99,7 @@ describe('advanceByeSlots — a team bracket', () => {
   it('advances the seeded team into the team column of the next slot', async () => {
     const { supabase, service } = setup();
 
-    await service.advanceByeSlots('bracket-1');
+    await expect(service.advanceByeSlots('bracket-1')).resolves.toBe(true);
 
     const slotWrites = writesTo(supabase, 'bracket_slots');
     expect(slotWrites.map((write) => [scopedTo(write, 'id'), write.row])).toEqual([
@@ -121,7 +121,7 @@ describe('advanceByeSlots — a team bracket', () => {
   it('leaves a next side that already holds a team as it is', async () => {
     const { supabase, service } = setup({ r2p1: { team_a_id: 'team-earlier' } });
 
-    await service.advanceByeSlots('bracket-1');
+    await expect(service.advanceByeSlots('bracket-1')).resolves.toBe(false);
 
     expect(slotWritesOf(supabase)).toEqual([]);
   });

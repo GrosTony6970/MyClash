@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { selectsFor } from '../../common/testing/supabase-chain';
 import {
@@ -6,6 +6,7 @@ import {
   kept,
   MATCH_SELECT,
   refuseFirstUpdate,
+  RULES,
   SNAPSHOT_SELECT,
   stamped,
   teamBout,
@@ -66,29 +67,108 @@ describe('a team forfeit sent again after a send cut short', () => {
       end_reason: 'forfeit',
     };
     const again = teamBout({ bout: completed, history: [kept(first.db)] });
-    await expect(again.forfeit()).rejects.toThrow('Match is already closed');
+    // It repaired its stamp: done (ruling 1214).
+    await expect(again.forfeit()).resolves.toMatchObject({
+      id: 'ff-m1',
+      forfeiting_team_id: 'team-red',
+    });
 
     expect(written(again.db, 'matches', 'update')).toEqual([]);
     expect(stamped(again.db, 'ff-m1')).toHaveLength(1);
     expect(again.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
   });
 
-  it('a completed bout whose record kept its result is only handed on again', async () => {
-    const record = {
-      id: 'ff-m1',
-      match_id: 'm1',
-      forfeiting_team_id: 'team-red',
-      winner_team_id: 'team-blue',
-      voided_at: null,
-      resulting_match_state: { status: 'completed', winner_team_id: 'team-blue' },
-    };
-    const { db, completion, forfeit } = teamBout({
-      bout: { status: 'completed', winner_team_id: 'team-blue' },
-      history: [record],
-    });
-    await expect(forfeit()).rejects.toThrow('Match is already closed');
+  /** A completed bout whose record kept its result. */
+  const WHOLE = {
+    bout: { status: 'completed', winner_team_id: 'team-blue', end_reason: 'forfeit' },
+    history: [
+      {
+        id: 'ff-m1',
+        match_id: 'm1',
+        reason: 'voluntary',
+        forfeiting_team_id: 'team-red',
+        winner_team_id: 'team-blue',
+        voided_at: null,
+        resulting_match_state: { status: 'completed', winner_team_id: 'team-blue' },
+      },
+    ],
+  };
+
+  it('a completed bout whose record kept its result is only handed on again: nothing moved, refused', async () => {
+    const { db, completion, forfeit } = teamBout(WHOLE);
+    await expect(forfeit()).rejects.toEqual(new BadRequestException('Match is already closed'));
     expect(db.writes).toEqual([]);
     expect(completion.onMatchCompleted).toHaveBeenCalledWith('m1');
+  });
+
+  it('its hand-on was what its first send did not do: done (ruling 1214)', async () => {
+    const { db, completion, forfeit } = teamBout(WHOLE);
+    completion.onMatchCompleted.mockResolvedValueOnce(true);
+    await expect(forfeit()).resolves.toMatchObject({ id: 'ff-m1' });
+    expect(db.writes).toEqual([]);
+  });
+
+  it('its stamp alone was missing: done', async () => {
+    const record = { ...WHOLE.history[0], resulting_match_state: {} };
+    const { db, forfeit } = teamBout({ ...WHOLE, history: [record] });
+    await expect(forfeit()).resolves.toMatchObject({ id: 'ff-m1' });
+    expect(stamped(db, 'ff-m1')).toHaveLength(1);
+  });
+
+  // The first press stopped after its record, and the board ended the bout: the record did not.
+  it.each([
+    ['the other side won', { winner_team_id: 'team-red', end_reason: 'points' }],
+    ['its winner won on the board', { winner_team_id: 'team-blue', end_reason: 'points' }],
+    ['a forfeit of the other side', { winner_team_id: 'team-red', end_reason: 'forfeit' }],
+  ])('a bout that ended otherwise (%s): nothing is written, refused', async (_, ended) => {
+    const unstamped = { ...WHOLE.history[0], resulting_match_state: {} };
+    const { db, completion, forfeit } = teamBout({
+      bout: { status: 'completed', ...ended },
+      history: [unstamped],
+    });
+    completion.onMatchCompleted.mockResolvedValueOnce(true);
+
+    await expect(forfeit()).rejects.toEqual(new BadRequestException('Match is already closed'));
+
+    expect(db.writes).toEqual([]);
+    expect(completion.onMatchCompleted).not.toHaveBeenCalled();
+    expect(selectsFor(db.from, 'matches')).toEqual([MATCH_SELECT, BOUT_SIDE_SELECT]);
+  });
+
+  it('a bout voided since is closed: nothing is written, refused', async () => {
+    const { db, completion, forfeit } = teamBout({ ...WHOLE, bout: { status: 'voided' } });
+    await expect(forfeit()).rejects.toThrow('Match is already closed');
+    expect(db.writes).toEqual([]);
+    expect(completion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+
+  it('a record taken back is no live record: refused, nothing handed on', async () => {
+    const taken = { ...WHOLE.history[0], voided_at: '2026-11-30T10:00:00.000Z' };
+    const { completion, forfeit } = teamBout({ ...WHOLE, history: [taken] });
+    completion.onMatchCompleted.mockResolvedValueOnce(true);
+    await expect(forfeit()).rejects.toThrow('Match is already closed');
+    expect(completion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+
+  it('a repair whose stamp fails is an error', async () => {
+    const record = { ...WHOLE.history[0], resulting_match_state: {} };
+    const { db, forfeit } = teamBout({ ...WHOLE, history: [record] });
+    refuseFirstUpdate(db, 'match_forfeits');
+    await expect(forfeit()).rejects.toThrow('did not keep its result');
+  });
+
+  it('a black card’s own forfeit on a closed bout is refused, repaired or not (1208 to 1210)', async () => {
+    const { db, completion, service } = teamBout(WHOLE);
+    completion.onMatchCompleted.mockResolvedValueOnce(true);
+    const card = service.createForfeit(
+      'm1',
+      { forfeitingTeamId: 'team-red', reason: 'black_card_1' } as never,
+      {},
+      undefined,
+      { rules: RULES, cardEffect: 'match' },
+    );
+    await expect(card).rejects.toThrow('Match is already closed');
+    expect(db.writes).toEqual([]);
   });
 });
 

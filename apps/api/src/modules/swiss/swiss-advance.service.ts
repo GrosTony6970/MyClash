@@ -49,19 +49,23 @@ export class SwissAdvanceService {
    *
    * A no-op for every non-Swiss match, which is the overwhelming majority —
    * one indexed read on `matches.swiss_round_id` and out.
+   *
+   * True when the round's status moved or a round was paired; false too when it failed.
    */
-  async onMatchCompleted(matchId: string): Promise<void> {
-    if (!this.pairing || !this.roundState) return;
+  async onMatchCompleted(matchId: string): Promise<boolean> {
+    if (!this.pairing || !this.roundState) return false;
     try {
       const round = await this.roundOf(matchId);
-      if (!round) return;
+      if (!round) return false;
 
-      const status = await this.roundState.refresh(round.roundId);
-      if (status !== 'completed') return;
+      const refreshed = await this.roundState.refresh(round.roundId);
+      if (!refreshed) return false;
+      const { status, moved } = refreshed;
+      if (status !== 'completed') return moved;
 
       if (await this.isFinalised(round.phaseId)) {
         this.logger.log(`swiss phase ${round.phaseId} is finalised; not advancing`);
-        return;
+        return moved;
       }
 
       // ONLY THE FRONTIER ROUND ADVANCES. `planNextRound` computes
@@ -75,7 +79,7 @@ export class SwissAdvanceService {
         this.logger.log(
           `swiss round ${round.roundNumber} of phase ${round.phaseId} is not the frontier; not advancing`,
         );
-        return;
+        return moved;
       }
 
       // commitNextRound returns null when the phase has run its configured
@@ -86,10 +90,12 @@ export class SwissAdvanceService {
           `swiss auto-advance: phase=${round.phaseId} round=${committed.roundNumber}`,
         );
       }
+      return moved || committed !== null;
     } catch (err) {
       this.logger.warn(`swiss auto-advance after match ${matchId} failed: ${describe(err)}`);
       // The next round was not paired: nobody at the venue is told by the bout that finished.
       captureApiException(err, { door: 'swiss/auto-advance' });
+      return false;
     }
   }
 

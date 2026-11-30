@@ -99,27 +99,35 @@ export class MatchCompletionService {
    *
    * Never throws — a completion side effect must not fail the write that
    * triggered it (an exchange, a clock action, a status change).
+   *
+   * True when a step moved something: a repeat that finds it all done answers false, and so does
+   * a step that failed. The forfeit door's second press reads it (ruling 1214).
    */
-  async onMatchCompleted(matchId: string): Promise<void> {
-    await this.advance(matchId);
-    await this.maybePopulateBracket(matchId);
-    await this.maybeAdvanceSwiss(matchId);
-    // After the advance: a bout whose result asks for a grand-final reset has made it by now, so
-    // the Tournament is not "finished" while that reset is still to fight.
-    await this.maybeCompleteTournament(matchId);
+  async onMatchCompleted(matchId: string): Promise<boolean> {
+    const moved = [
+      await this.advance(matchId),
+      await this.maybePopulateBracket(matchId),
+      await this.maybeAdvanceSwiss(matchId),
+      // After the advance: a bout whose result asks for a grand-final reset has made it by now, so
+      // the Tournament is not "finished" while that reset is still to fight.
+      await this.maybeCompleteTournament(matchId),
+    ];
+    return moved.includes(true);
   }
 
   /**
    * Ruling 892: a Tournament whose bracket has a champion completes by itself, and a completed one
    * that a correction gave a bout to fight (a grand-final reset) runs again.
    */
-  private async maybeCompleteTournament(matchId: string): Promise<void> {
-    if (!this.tournamentCompletion) return;
+  private async maybeCompleteTournament(matchId: string): Promise<boolean> {
+    if (!this.tournamentCompletion) return false;
     try {
       const tournamentId = await this.tournamentOfMatch(matchId);
-      if (tournamentId) await this.tournamentCompletion.settleAfterBout(tournamentId);
+      if (!tournamentId) return false;
+      return await this.tournamentCompletion.settleAfterBout(tournamentId);
     } catch (err) {
       this.logger.warn(`Tournament completion after match ${matchId} failed: ${describe(err)}`);
+      return false;
     }
   }
 
@@ -491,13 +499,14 @@ export class MatchCompletionService {
     }
   }
 
-  private async advance(matchId: string): Promise<void> {
+  private async advance(matchId: string): Promise<boolean> {
     try {
-      await this.bracketAdvance?.onMatchCompleted(matchId);
+      return (await this.bracketAdvance?.onMatchCompleted(matchId)) ?? false;
     } catch (err) {
       // onMatchCompleted already swallows its own errors; this is belt-and-braces
       // so a future change there can never take the caller down with it.
       this.logger.warn(`Bracket advance after match ${matchId} failed: ${describe(err)}`);
+      return false;
     }
   }
 
@@ -518,11 +527,12 @@ export class MatchCompletionService {
    * di-wiring.regression.test.ts asserts. SwissAdvanceService swallows its own
    * errors and no-ops for every non-Swiss match.
    */
-  private async maybeAdvanceSwiss(matchId: string): Promise<void> {
+  private async maybeAdvanceSwiss(matchId: string): Promise<boolean> {
     try {
-      await this.swissAdvance?.onMatchCompleted(matchId);
+      return (await this.swissAdvance?.onMatchCompleted(matchId)) ?? false;
     } catch (err) {
       this.logger.warn(`Swiss advance after match ${matchId} failed: ${describe(err)}`);
+      return false;
     }
   }
 
@@ -535,8 +545,8 @@ export class MatchCompletionService {
    * It is reported, and the Event's organisers are told (ruling 1176): nothing retries a
    * populate by itself, and only their click on "Auto-populate bracket" finishes it.
    */
-  private async maybePopulateBracket(matchId: string): Promise<void> {
-    if (!this.phases) return;
+  private async maybePopulateBracket(matchId: string): Promise<boolean> {
+    if (!this.phases) return false;
     let tournamentId: string | undefined;
     try {
       const { data, error } = await this.supabase.service
@@ -555,12 +565,14 @@ export class MatchCompletionService {
       // standings, so the last Swiss bout is what makes the bracket seedable.
       // populateBracket's own gate makes this a no-op until the phase is
       // actually finished, so calling it on every Swiss completion is safe.
-      if (type !== 'pool' && type !== 'swiss') return;
+      if (type !== 'pool' && type !== 'swiss') return false;
       tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
-      if (!tournamentId) return;
-      await this.phases.populateBracket(tournamentId, {}, 'system', { silentIfGateNotMet: true });
+      if (!tournamentId) return false;
+      const silent = { silentIfGateNotMet: true };
+      return (await this.phases.populateBracket(tournamentId, {}, 'system', silent)).moved;
     } catch (fault) {
       await this.bracketNotFilled(matchId, tournamentId, fault);
+      return false;
     }
   }
 

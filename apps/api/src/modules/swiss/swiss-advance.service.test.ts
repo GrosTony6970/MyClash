@@ -27,8 +27,10 @@ const config = (over: Record<string, unknown> = {}) => ({
 const pairingStub = (committed: unknown = null) =>
   ({ commitNextRound: vi.fn().mockResolvedValue(committed) }) as unknown as SwissPairingService;
 
-const roundStateStub = (status: string) =>
-  ({ refresh: vi.fn().mockResolvedValue(status) }) as unknown as SwissRoundStateService;
+const roundStateStub = (status: string, moved = false) =>
+  ({
+    refresh: vi.fn().mockResolvedValue({ status, moved }),
+  }) as unknown as SwissRoundStateService;
 
 /**
  * A matches row whose embed resolves to round 2 of a Swiss phase on `phase-1`,
@@ -97,7 +99,7 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
     // Both are @Optional(); without them the service must not even read.
     const supabase = mockSupabase({});
     const service = new SwissAdvanceService(as(supabase));
-    await expect(service.onMatchCompleted('m1')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m1')).resolves.toBe(false);
     expect(queriedTables(supabase.from)).toEqual([]);
   });
 
@@ -270,7 +272,52 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
       new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
         'm1',
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
+  });
+
+  // Ruling 1214: the round's status it wrote, or the round it paired.
+  it.each([
+    ['the round moved, and waits', 'running', true, null, {}, true],
+    ['the round was there, and waits', 'running', false, null, {}, false],
+    ['the last round closed', 'completed', true, null, {}, true],
+    ['the next round paired', 'completed', false, { roundNumber: 3 }, {}, true],
+    [
+      'the round of a finalised phase closed',
+      'completed',
+      true,
+      null,
+      { finalized: { atRound: 2, at: '2026-08-18T10:00:00.000Z', byUserId: null } },
+      true,
+    ],
+  ])('answers whether it moved something: %s', async (_, status, moved, committed, over, want) => {
+    const supabase = mockSupabase({
+      matches: swissMatchRow(),
+      phases: phaseRows(over),
+      swiss_rounds: roundRows(),
+    });
+    const service = new SwissAdvanceService(
+      as(supabase),
+      pairingStub(committed),
+      roundStateStub(status, moved),
+    );
+    await expect(service.onMatchCompleted('m1')).resolves.toBe(want);
+  });
+
+  it('an earlier round closed again answers whether its status moved', async () => {
+    const later = { id: 'round-3', phase_id: 'phase-1', round_number: 3, status: 'pending' };
+    for (const moved of [true, false]) {
+      const supabase = mockSupabase({
+        matches: swissMatchRow(),
+        phases: phaseRows(),
+        swiss_rounds: roundRows([{ ...later, matches: [] }]),
+      });
+      const service = new SwissAdvanceService(
+        as(supabase),
+        pairingStub({ roundNumber: 5 }),
+        roundStateStub('completed', moved),
+      );
+      await expect(service.onMatchCompleted('m1')).resolves.toBe(moved);
+    }
   });
 
   it('swallows a pairing failure instead of failing the completion that triggered it, and reports it', async () => {
@@ -289,7 +336,7 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
       new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
         'm1',
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     expect(vi.mocked(captureApiException).mock.calls).toEqual([
       [failure, { door: 'swiss/auto-advance' }],
     ]);
@@ -302,7 +349,7 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
     } as unknown as SwissRoundStateService;
     await expect(
       new SwissAdvanceService(as(supabase), pairingStub(), roundState).onMatchCompleted('m1'),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
 });
 

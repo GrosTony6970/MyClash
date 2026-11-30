@@ -116,6 +116,15 @@ interface ReserveSeat {
 /** What a write of a reserve's seat did: `unmatched` is no row, so nothing written. */
 type SeatWrite = 'named' | 'unmatched' | 'failed';
 
+/**
+ * A voided bout takes no forfeit and no override. An override's whole purpose is a match that has
+ * already ended, so `completed` is a reason to run it rather than to refuse it. A forfeit needs a
+ * live bout.
+ */
+const isClosedTo = (match: Row, dto: CreateMatchForfeitDto): boolean =>
+  match['status'] === 'voided' ||
+  (match['status'] === 'completed' && !isOverrideReason(dto.reason));
+
 /** A bracket phase: the bout's winner goes to the next bout it feeds. */
 const isElimination = (phase: { type: string }) =>
   phase.type === 'single_elim' || phase.type === 'double_elim';
@@ -216,7 +225,10 @@ export class MatchForfeitsService {
 
     const side = forfeitingSideOf(dto);
     const wasCompleted = match.status === 'completed';
-    await this.assertWritable(matchId, match, dto, side, actor);
+    if (isClosedTo(match, dto)) {
+      return this.pressOnClosedBout(matchId, match, { side, actor, byCard: inForce !== undefined });
+    }
+    await this.assertWritable(matchId, match, side, actor);
 
     const phase = this.phase(match);
     const active = await this.existingRecord(matchId, dto);
@@ -337,17 +349,19 @@ export class MatchForfeitsService {
    * a saved forfeit, and its second press met "Match is already closed". NOT for `completeMatch`:
    * a bout still in play under its record is no success to answer. Nor for the status settle
    * (ruling 1212): a disqualification lost in silence is none either. A retry is not asked for, so
-   * the step waits for the next door that runs it: a second press, a resent card.
+   * the step waits for the next door that runs it: a second press, a resent card. Answers whether
+   * the step wrote something: not when it failed.
    */
   private async orReported(
     matchId: string,
     step: string,
-    work: () => Promise<unknown>,
-  ): Promise<void> {
+    work: () => Promise<boolean>,
+  ): Promise<boolean> {
     try {
-      await work();
+      return await work();
     } catch (fault) {
       this.reportAfterRecord(matchId, step, fault);
+      return false;
     }
   }
 
@@ -357,9 +371,11 @@ export class MatchForfeitsService {
   }
 
   /** The bout handed to the completion owner, after the record. */
-  private handOnOrReported(matchId: string): Promise<void> {
-    return this.orReported(matchId, 'the hand-on of its bout', async () =>
-      this.matchCompletion?.onMatchCompleted(matchId),
+  private handOnOrReported(matchId: string): Promise<boolean> {
+    return this.orReported(
+      matchId,
+      'the hand-on of its bout',
+      async () => (await this.matchCompletion?.onMatchCompleted(matchId)) ?? false,
     );
   }
 
@@ -427,25 +443,45 @@ export class MatchForfeitsService {
    * completed one stamped when its record kept no result, then the bout handed on. The forfeit
    * door's retries call it, and the card door's resend.
    */
-  private async repairTeamForfeit(record: Row): Promise<void> {
-    await repairTeamForfeit(this.boutDeps, this.completionOrThrow(), record);
+  private async repairTeamForfeit(record: Row): Promise<boolean> {
+    return repairTeamForfeit(this.boutDeps, this.completionOrThrow(), record);
   }
 
   /** What the card door's resend repairs of the live record its black card made, of either side. */
   async repairCardForfeit(record: Row, actor: Actor): Promise<void> {
-    if (isTeamRecord(record)) return this.repairTeamForfeit(record);
+    if (isTeamRecord(record)) {
+      await this.repairTeamForfeit(record);
+      return;
+    }
     const match = await this.loadMatch(record['match_id'] as string);
-    if (match) await this.repairFighterForfeit(record, match, actor);
+    if (match && this.isRepairable(record, match)) {
+      await this.repairFighterForfeit(record, match, actor);
+    }
   }
 
   /**
-   * A Fighter's forfeit a send cut short (rulings 1208, 1211). The card door's resend and the
-   * forfeit door's retries ask it here; false when there was nothing to repair. A bout still in
-   * play is completed from its record. Then, as after a first send: handed on, stamped, settled.
-   * A completed bout that still holds the record's result gets those too, as a team's does: its
-   * completion may have landed with its answer lost, and no step after it ran. Each is safe to
-   * repeat. A bout that ended otherwise, or voided, is left alone, and so is a bout a reserve took
-   * the Fighter's place in: it was never to be completed.
+   * Whether a live Fighter record is its bout's to repair: the bout in play, or completed and still
+   * holding the record's result. A bout that ended otherwise, or voided, is left alone, and so is a
+   * bout a reserve took the Fighter's place in: it was never to be completed.
+   */
+  private isRepairable(record: Row, match: Row): boolean {
+    const completed = match['status'] === 'completed';
+    if (match['status'] === 'voided' || (completed && !holdsResultOf(match, record))) return false;
+    const fighterId = record['forfeiting_registration_id'] as string;
+    if (isSideOfBout(sideKindsOf(match), { kind: 'registration', id: fighterId })) return true;
+    this.logger.log(
+      `The forfeit of bout ${String(match['id'])} completes nothing: its Fighter left the bout`,
+    );
+    return false;
+  }
+
+  /**
+   * A Fighter's forfeit a send cut short (rulings 1208, 1211), of a bout to repair
+   * (`isRepairable`). The card door's resend and the forfeit door's retries ask it here. A bout
+   * still in play is completed from its record. Then, as after a first send: handed on, stamped,
+   * settled. A completed bout gets those too, as a team's does: its completion may have landed with
+   * its answer lost, and no step after it ran. Each is safe to repeat. True when a step wrote
+   * something, as a team's repair answers (ruling 1214).
    *
    * No mark says a step is missing: every retry runs them all. The settle works the status out from
    * what is live, so one already done moves nothing, and one that fails is an error, sent again
@@ -457,32 +493,26 @@ export class MatchForfeitsService {
    */
   private async repairFighterForfeit(record: Row, match: Row, actor: Actor): Promise<boolean> {
     const matchId = record['match_id'] as string;
-    const completed = match['status'] === 'completed';
-    if (match['status'] === 'voided' || (completed && !holdsResultOf(match, record))) return false;
-    const fighterId = record['forfeiting_registration_id'] as string;
-    if (!isSideOfBout(sideKindsOf(match), { kind: 'registration', id: fighterId })) {
-      this.logger.log(
-        `The forfeit of bout ${matchId} completes nothing: its Fighter left the bout`,
-      );
-      return false;
-    }
+    const inPlay = match['status'] !== 'completed';
     const phase = this.phase(match);
-    if (!completed) await completeFromRecord(this.boutDeps, match, record);
-    if (isElimination(phase)) await this.handOnOrReported(matchId);
-    if (!completed || keptNoResult(record)) {
-      await this.orReported(matchId, 'the stamp of its result', () =>
+    if (inPlay) await completeFromRecord(this.boutDeps, match, record);
+    const handedOn = isElimination(phase) && (await this.handOnOrReported(matchId));
+    const stamped =
+      (inPlay || keptNoResult(record)) &&
+      (await this.orReported(matchId, 'the stamp of its result', () =>
         stampResultingState(this.supabase.service, record['id'] as string, matchId),
-      );
-    }
-    await this.settleFighterOf(record, actor, phase);
-    return true;
+      ));
+    const { moved } = await this.settleFighterOf(record, actor, phase);
+    return inPlay || handedOn || stamped || moved;
   }
 
   /**
    * What a retry repairs of its first send: the team repair when a live team record stands on the
-   * bout. Else the repair of the Fighter's forfeit (ruling 1211); with nothing to repair, the settle
-   * of the Fighter whose record it is. The two repairs complete the bout through one owner
-   * (`completeFromRecord`); a Fighter's settles too, and a Pool or Swiss bout is handed on there.
+   * bout. Else the repair of the Fighter's forfeit (ruling 1211); of a bout that is not to repair,
+   * the settle of the Fighter whose record it is. The two repairs complete the bout through one
+   * owner (`completeFromRecord`); a Fighter's settles too, and a Pool or Swiss bout is handed on
+   * there. True when a repair wrote something. That settle alone is none (ruling 1214): the bout did
+   * not end by its record.
    *
    * A repair runs for any live record, whichever side sent again, and a team's before the side
    * check of a closed bout. Safe: it writes only what that record already decided (completes a bout
@@ -491,15 +521,39 @@ export class MatchForfeitsService {
    * sent it changes nothing the repair writes.
    */
   private async repairRetry(
-    active: Row | null,
+    active: Row,
     side: ForfeitingSide,
     actor: Actor,
     match: Row,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (isTeamRecord(active)) return this.repairTeamForfeit(active);
-    if (active && (await this.repairFighterForfeit(active, match, actor))) return;
-    if (side.kind !== 'registration') return;
-    await this.settleIfTheirs(active, side.id, actor, this.phase(match));
+    if (this.isRepairable(active, match)) return this.repairFighterForfeit(active, match, actor);
+    if (side.kind === 'registration') {
+      await this.settleIfTheirs(active, side.id, actor, this.phase(match));
+    }
+    return false;
+  }
+
+  /**
+   * A forfeit sent on a bout closed to one. A retry of one whose first send stopped after its
+   * record is repaired; a repair that wrote something answers the record, as the first send would
+   * have (ruling 1214). With nothing left to repair, or no live record, the bout is closed. So it is
+   * for a bout that did not end by its record, for a voided one (an override's press comes here too),
+   * and for a black card's own forfeit, whose resend decides by its own rules (1208 to 1210). Before
+   * the lock, the freeze and the side check: a repair writes what its record already decided.
+   *
+   * THE RACE: two presses at once. Each repairs, each step is safe twice, and one that finds the
+   * other's work done is refused.
+   */
+  private async pressOnClosedBout(
+    matchId: string,
+    match: Row,
+    press: { side: ForfeitingSide; actor: Actor; byCard: boolean },
+  ): Promise<Row> {
+    const active = await this.loadActiveForfeit(matchId);
+    const repaired = active && (await this.repairRetry(active, press.side, press.actor, match));
+    if (active && repaired && !press.byCard) return active;
+    throw new BadRequestException('Match is already closed');
   }
 
   /**
@@ -835,16 +889,15 @@ export class MatchForfeitsService {
     return this.fighterStatus.settle(input);
   }
 
-  /** The settle of a retry, when the live record on its bout is this Fighter's. */
+  /** The settle of a retry, when the live record on its bout is this Fighter's: did it move? */
   private async settleIfTheirs(
     active: Row | null,
     registrationId: string,
     actor: Actor,
     phase: { id: string; type: string; swissRoundId: string | null },
-  ): Promise<void> {
-    if (active?.['forfeiting_registration_id'] === registrationId) {
-      await this.settleFighterOf(active, actor, phase);
-    }
+  ): Promise<boolean> {
+    if (active?.['forfeiting_registration_id'] !== registrationId) return false;
+    return (await this.settleFighterOf(active, actor, phase)).moved;
   }
 
   private get boutDeps(): BoutDeps {
@@ -878,11 +931,8 @@ export class MatchForfeitsService {
   }
 
   /**
-   * Every reason this write can be refused before anything is inserted.
-   *
-   * An override's whole purpose is a match that has already ended, so
-   * `completed` is a reason to run it rather than to refuse it. A forfeit still
-   * needs a live bout, and `voided` is closed to both.
+   * Every reason this write can be refused before anything is inserted, on a bout not closed to it
+   * (`isClosedTo`, `pressOnClosedBout`).
    *
    * The lock and freeze checks are NOT inherited from the sibling write paths —
    * they have to be stated here. Every other writer on a match enforces them
@@ -897,25 +947,17 @@ export class MatchForfeitsService {
   private async assertWritable(
     matchId: string,
     match: Row,
-    dto: CreateMatchForfeitDto,
     side: ForfeitingSide,
     actor: Actor,
   ): Promise<void> {
     // A team forfeit hands its bout on itself (call 13): refused before any write when it cannot.
     if (side.kind === 'team') this.completionOrThrow();
-    const wasCompleted = match['status'] === 'completed';
-    if (match['status'] === 'voided' || (wasCompleted && !isOverrideReason(dto.reason))) {
-      // A retry of a forfeit whose first send closed the bout and stopped there: a Fighter's
-      // settles; a team's is repaired (its stamp, its hand-on).
-      await this.repairRetry(await this.loadActiveForfeit(matchId), side, actor, match);
-      throw new BadRequestException('Match is already closed');
-    }
     // `loadMatch` selects *, so locked_at is already on the row — no extra read.
     if (match['locked_at'] && !actor.canOverrideLocked) {
       throw matchLocked();
     }
     await this.frozenResults?.assertResultMutationAllowed(matchId, actor.userId);
-    if (wasCompleted) await this.assertNoStartedDependents(matchId);
+    if (match['status'] === 'completed') await this.assertNoStartedDependents(matchId);
     // Judged by side (`sidesOf`) and kind: a team bout's Registration columns are both null.
     if (!isSideOfBout(sideKindsOf(match), side)) {
       // A retry whose first send seated a reserve, so its Fighter left the bout: it settles them.

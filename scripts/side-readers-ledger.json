@@ -127,8 +127,8 @@
     },
     "apps/api/src/modules/matches/forfeit-side.ts": {
       "verdict": "side-key",
-      "hits": 10,
-      "why": "the forfeiting side of a forfeit, a Registration or a team: read from its two fields by `named-side.ts` (`:20`-`:27`), written in the column of its kind with the winner through `winnerColumns` (`:30`-`:36`); the team repair builds both side keys with `sideKey`, and `REPAIR_RECORD_COLUMNS` (`:106`) names both kinds of each side column it reads; a completed bout is compared with its record by their winners' side keys (`holdsResultOf`)"
+      "hits": 11,
+      "why": "the forfeiting side of a forfeit, a Registration or a team: read from its two fields by `named-side.ts` (`:20`-`:27`), written in the column of its kind with the winner through `winnerColumns` (`:30`-`:36`); the team repair builds both side keys with `sideKey`, `BOUT_SIDE_COLUMNS` and `REPAIR_RECORD_COLUMNS` name both kinds of each side column it reads; a completed bout is compared with its record by their winners' side keys (`holdsResultOf`)"
     },
     "apps/api/src/modules/matches/forfeit-void.ts": {
       "verdict": "side-key",
@@ -143,7 +143,7 @@
     "apps/api/src/modules/matches/match-forfeits.service.ts": {
       "verdict": "side-key",
       "hits": 44,
-      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:920`) and writes both sides through `forfeitSideColumns` (`:250`); a re-advance reads the restored winner by `sideKey` (`:872`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back (guarded `:278`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
+      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:959`) and writes both sides through `forfeitSideColumns` (`:262`); a re-advance reads the restored winner by `sideKey` (`:922`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back (guarded `:290`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
       "verdict": "no-side-read",
@@ -261,6 +261,11 @@
       "hits": 11,
       "why": "the loaders read both columns of each side and of the winner (`loadMatch`, `loadSlot`) and the Tournament's kind (`loadPhase`, `kindOfPhase`); `clearFedSides` clears both columns of a fed side (`clearedSeat`)"
     },
+    "apps/api/src/modules/phases/bracket-match-sync.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "the bout of a slot is read with both kinds of each side and compared, column by column, with the slot's sides it writes (`boutSidesOfSlot`, `holdsSeats`); a bout is made once both sides are known by `sidesOf`"
+    },
     "apps/api/src/modules/phases/bracket-placeholder-match.ts": {
       "verdict": "side-key",
       "hits": 4,
@@ -294,8 +299,8 @@
     },
     "apps/api/src/modules/phases/phases.service.ts": {
       "verdict": "side-key",
-      "hits": 51,
-      "why": "the bracket writers name a side by kind (`seatColumns`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
+      "hits": 55,
+      "why": "the bracket writers name a side by kind (`seatColumns`), and a populate compares both kinds of each slot and bout side with what it writes (`holdsSeats`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
     },
     "apps/api/src/modules/phases/pool-entrant.ts": {
       "verdict": "no-side-read",
@@ -304,8 +309,8 @@
     },
     "apps/api/src/modules/phases/seat-columns.ts": {
       "verdict": "side-key",
-      "hits": 14,
-      "why": "the columns of a bracket side: `seatColumns` puts the entrant in the column of the Tournament's kind and clears the other; `clearedSeat` clears both; `sidesOfSlot` keys a slot's two sides with `sideKey`; `boutSidesOfSlot` copies a slot's two columns per side onto its bout; `EMPTY_SLOT_SIDES` is a generated slot's"
+      "hits": 18,
+      "why": "the columns of a bracket side: `seatColumns` puts the entrant in the column of the Tournament's kind and clears the other; `clearedSeat` clears both; `holdsEntrants` compares a bout's two sides, each with both its kinds, as they are and with the colours swapped; `sidesOfSlot` keys a slot's two sides with `sideKey`; `boutSidesOfSlot` copies a slot's two columns per side onto its bout; `EMPTY_SLOT_SIDES` is a generated slot's"
     },
     "apps/api/src/modules/pool-standings/compute-rows.ts": {
       "verdict": "side-key",

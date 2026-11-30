@@ -132,11 +132,12 @@ function completion(
     { get: vi.fn(() => 'myclash.test') } as never,
   );
   // The completion does not wait for the notice (hard rule 3): its sends land on the next turn.
-  const complete = service.onMatchCompleted.bind(service);
-  service.onMatchCompleted = (id) => complete(id).then(() => new Promise((ok) => setImmediate(ok)));
+  const run = service.onMatchCompleted.bind(service);
+  service.onMatchCompleted = (id) => run(id).finally(() => new Promise((ok) => setImmediate(ok)));
   return { service, sendImmediate: notifications.sendImmediate, errors: errorLinesOf(service) };
 }
 
+const NOT_YET = { skipped: 'pools_not_finished', moved: false };
 const failingPopulate = () => ({ populateBracket: vi.fn(() => Promise.reject(SLOT_FAULT)) });
 
 describe('the auto-populate after the last Pool bout fails (ruling 1176)', () => {
@@ -145,7 +146,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
     const phases = failingPopulate();
     const { service, sendImmediate, errors } = completion(supabase, phases);
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(phases.populateBracket).toHaveBeenCalledWith(T, {}, 'system', {
       silentIfGateNotMet: true,
@@ -171,9 +172,8 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
   });
 
   it('reports nothing and tells nobody when the populate only waits for its gate', async () => {
-    const phases = { populateBracket: vi.fn(() => Promise.resolve({ skipped: 'pools_pending' })) };
+    const phases = { populateBracket: vi.fn(async () => NOT_YET) };
     const { service, sendImmediate, errors } = completion(database(), phases);
-
     await service.onMatchCompleted('m-pool');
 
     expect(phases.populateBracket).toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
       failingPopulate(),
     );
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(sendImmediate).not.toHaveBeenCalled();
     expect(errors).toEqual([
@@ -217,7 +217,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
     const phases = { populateBracket: vi.fn(() => Promise.reject(refusal)) };
     const { service, sendImmediate, errors } = completion(database(), phases);
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(refusal).toBeInstanceOf(BadRequestException);
     expect(reported).not.toHaveBeenCalled();
@@ -237,10 +237,10 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
   });
 
   it('a failed read of the completed bout is caught and reported; it names no Tournament to tell', async () => {
-    const phases = { populateBracket: vi.fn(() => Promise.resolve()) };
+    const phases = { populateBracket: vi.fn(async () => NOT_YET) };
     const { service, sendImmediate, errors } = completion(database({ matches: NO_ANSWER }), phases);
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(phases.populateBracket).not.toHaveBeenCalled();
     expect(reported.mock.calls).toEqual([
@@ -280,7 +280,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
     const notifications = { sendImmediate: vi.fn(c.send) };
     const { service, errors } = completion(database(c.seed), failingPopulate(), notifications);
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(reported).toHaveBeenCalledTimes(1);
     expect(errors).toEqual([
@@ -296,7 +296,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
     const notifications = { sendImmediate: vi.fn(() => Promise.reject(new Error('down'))) };
     const { service, errors } = completion(database(), failingPopulate(), notifications);
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(notifications.sendImmediate).toHaveBeenCalled();
     expect(errors).toEqual([
@@ -388,7 +388,7 @@ describe('a bye that could not advance reaches the populate (ruling 1162)', () =
     const { supabase, phases } = seeding(failingByes().advance);
     const { service, sendImmediate } = completion(supabase, phases);
 
-    await expect(service.onMatchCompleted('m-pool')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
     expect(reported.mock.calls).toEqual([[BYE_FAULT, DOOR]]);
     expect(sendImmediate.mock.calls.map(([job]) => (job as { userId: string }).userId)).toEqual([

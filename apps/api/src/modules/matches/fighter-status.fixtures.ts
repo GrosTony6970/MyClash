@@ -18,7 +18,7 @@ export function statusCollaborators(opts: { eventOpen?: boolean } = {}) {
     },
     scoring: { recomputeMatchScore: vi.fn(async (_matchId: string) => undefined) },
     matchCompletion: {
-      onMatchCompleted: vi.fn(async (_matchId: string) => undefined),
+      onMatchCompleted: vi.fn(async (_matchId: string) => false),
       onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
     },
     frozen: {
@@ -87,6 +87,7 @@ export function fighterStatusDouble(
     after: 'registered',
     forfeited: 0,
     broughtBack: 0,
+    moved: false,
   },
   writes: () => RecordedWrite[] = () => [],
 ) {

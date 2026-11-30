@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from 'vitest';
+import { mockSupabase, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { PhasesService } from './phases.service';
+import { withStampedRules } from './match-rules.fixtures';
+
+/**
+ * A populate writes the whole bracket each time, and says whether that changed it (ruling 1214):
+ * the forfeit door's second press answers by it. Team Longsword, a bracket of four seeded by its
+ * teams: seed 1 meets seed 4, seed 3 meets seed 2.
+ */
+
+const T = 't-team';
+const TOURNAMENT = {
+  ruleset_code: 'TF_v1',
+  ruleset_version: '1.1.0',
+  entrant_kind: 'team',
+  event_id: 'event-1',
+  events: { organization_id: 'org-1' },
+};
+const BRACKET: SupabaseRow = {
+  id: 'bracket-1',
+  type: 'single_elim',
+  config_json: {},
+  tournament_id: T,
+  tournaments: TOURNAMENT,
+};
+const slot = (position: number, a: string, b: string): SupabaseRow => ({
+  id: `slot-${position}`,
+  phase_id: 'bracket-1',
+  round: 1,
+  position,
+  source_a_ref: a,
+  source_b_ref: b,
+});
+const R1_SLOTS = [slot(1, 'seed 1', 'seed 4'), slot(2, 'seed 3', 'seed 2')];
+const SLOT_1_BOUT: SupabaseRow = { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled' };
+const teamSlot = (a: string, b: string) => ({ team_a_id: a, team_b_id: b });
+const teamBout = (red: string, blue: string) => ({ red_team_id: red, blue_team_id: blue });
+
+const TEAMS = ['07', '08', '09', '10'].map((hour, i) => ({
+  id: `team-${'abcd'[i]}`,
+  seed: i + 1,
+  created_at: `2026-11-01T${hour}:00:00.000Z`,
+  tournament_id: T,
+}));
+/** The bracket and its bouts as a populate leaves them. */
+const SLOTS: SupabaseRow[] = [
+  { ...R1_SLOTS[0], ...teamSlot('team-a', 'team-d') },
+  { ...R1_SLOTS[1], ...teamSlot('team-c', 'team-b') },
+];
+const BOUTS: SupabaseRow[] = [
+  { ...SLOT_1_BOUT, ...teamBout('team-a', 'team-d') },
+  { id: 'm-2', bracket_slot_id: 'slot-2', status: 'scheduled', ...teamBout('team-c', 'team-b') },
+];
+
+function populate(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false) {
+  const supabase = mockSupabase(
+    ...withStampedRules({
+      tournaments: { rows: [{ id: T, ...TOURNAMENT }] },
+      audit_log: { rows: [] },
+      phases: { rows: [BRACKET] },
+      bracket_slots: { rows: slots },
+      matches: { rows: bouts },
+      teams: { rows: TEAMS },
+    }),
+  );
+  const service = new PhasesService(supabase as never, {} as never, undefined, undefined, {
+    advanceByeSlots: vi.fn(() => Promise.resolve(byesMoved)),
+  } as never);
+  return { supabase, result: service.populateBracket(T, {}, 'system') };
+}
+
+describe('whether a populate moved the bracket', () => {
+  it.each([
+    ['nobody placed yet', R1_SLOTS, [SLOT_1_BOUT], true],
+    ['the same bracket', SLOTS, BOUTS, false],
+    ['a slot behind', [SLOTS[0]!, { ...SLOTS[1], team_b_id: null }], BOUTS, true],
+    ['a bout behind', SLOTS, [BOUTS[0]!, { ...BOUTS[1], blue_team_id: null }], true],
+    ['a bout to make', SLOTS, [BOUTS[0]!], true],
+    [
+      'a bout with its colours swapped',
+      SLOTS,
+      [BOUTS[0]!, { ...BOUTS[1], ...teamBout('team-b', 'team-c') }],
+      false,
+    ],
+  ])('%s', async (_, slots, bouts, moved) => {
+    const { supabase, result } = populate(slots, bouts);
+
+    await expect(result).resolves.toMatchObject({ moved });
+
+    expect(selectsFor(supabase.from, 'bracket_slots')[0]).toBe(
+      'id, round, position, source_a_ref, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
+    );
+    expect(selectsFor(supabase.from, 'matches')).toContain(
+      'id, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+    );
+  });
+
+  it('the byes it advances count', async () => {
+    await expect(populate(SLOTS, BOUTS, true).result).resolves.toMatchObject({ moved: true });
+  });
+
+  it('no bracket to fill', async () => {
+    const supabase = mockSupabase({ phases: { rows: [] } });
+    const service = new PhasesService(supabase as never, {} as never);
+    const silent = { silentIfGateNotMet: true };
+    await expect(service.populateBracket(T, {}, 'system', silent)).resolves.toMatchObject({
+      skipped: 'no_bracket',
+      moved: false,
+    });
+  });
+});

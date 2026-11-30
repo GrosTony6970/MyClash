@@ -52,8 +52,8 @@ const BRACKET = { type: 'single_elim', tournament_id: 't1' };
 
 describe('MatchCompletionService.onMatchCompleted', () => {
   it('advances the bracket', async () => {
-    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(undefined) };
-    const phases = { populateBracket: vi.fn().mockResolvedValue(undefined) };
+    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(false) };
+    const phases = { populateBracket: vi.fn().mockResolvedValue({ moved: false }) };
 
     await new MatchCompletionService(
       supabaseFor(BRACKET) as never,
@@ -67,8 +67,8 @@ describe('MatchCompletionService.onMatchCompleted', () => {
 
   /** The regression: a completed POOL match must try to seed the bracket. */
   it('attempts the pool auto-populate after a pool match', async () => {
-    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(undefined) };
-    const phases = { populateBracket: vi.fn().mockResolvedValue(undefined) };
+    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(false) };
+    const phases = { populateBracket: vi.fn().mockResolvedValue({ moved: false }) };
 
     await new MatchCompletionService(
       supabaseFor(POOL) as never,
@@ -84,8 +84,8 @@ describe('MatchCompletionService.onMatchCompleted', () => {
   });
 
   it('does not auto-populate after a bracket match', async () => {
-    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(undefined) };
-    const phases = { populateBracket: vi.fn().mockResolvedValue(undefined) };
+    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(false) };
+    const phases = { populateBracket: vi.fn().mockResolvedValue({ moved: false }) };
 
     await new MatchCompletionService(
       supabaseFor(BRACKET) as never,
@@ -113,7 +113,7 @@ describe('MatchCompletionService.onMatchCompleted', () => {
         bracketAdvance as never,
         phases as never,
       ).onMatchCompleted('m1'),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(bracketAdvance.onMatchCompleted).toHaveBeenCalled();
     expect(phases.populateBracket).toHaveBeenCalled();
@@ -124,8 +124,28 @@ describe('MatchCompletionService.onMatchCompleted', () => {
       new MatchCompletionService(supabaseFor(POOL) as never, openEvent() as never).onMatchCompleted(
         'm1',
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
+
+  // Ruling 1214: each step's own answer, so a repeat that finds the rest done is false.
+  it.each(['the bracket', 'the populate', 'the Swiss phase', 'the Tournament', 'nothing'])(
+    'answers whether it moved something: %s moved',
+    async (mover) => {
+      const step = (name: string) => vi.fn().mockResolvedValue(mover === name);
+      const service = new MatchCompletionService(
+        supabaseFor(POOL) as never,
+        openEvent() as never,
+        { onMatchCompleted: step('the bracket') } as never,
+        {
+          populateBracket: vi.fn().mockResolvedValue({ moved: mover === 'the populate' }),
+        } as never,
+        { onMatchCompleted: step('the Swiss phase') } as never,
+        { settleAfterBout: step('the Tournament') } as never,
+      );
+
+      await expect(service.onMatchCompleted('m1')).resolves.toBe(mover !== 'nothing');
+    },
+  );
 
   // Ruling 892: the bout that ends a bracket completes its Tournament. Asked of THIS bout's
   // Tournament (the seeded second bout is in another one), and after the advance, which is what
@@ -165,7 +185,7 @@ describe('MatchCompletionService.onMatchCompleted', () => {
         undefined,
         completion as never,
       ).onMatchCompleted('m1'),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     expect(completion.settleAfterBout).toHaveBeenCalled();
   });
 });

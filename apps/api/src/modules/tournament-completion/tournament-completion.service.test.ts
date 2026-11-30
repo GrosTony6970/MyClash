@@ -88,7 +88,7 @@ describe('settleAfterBout: rule 1, a bracket with a champion completes', () => {
   it('completes a running Tournament and publishes its results, from the status it read', async () => {
     const { service, writes, resultsPublished } = harness(world({ status: 'running' }));
 
-    await service.settleAfterBout('t-1');
+    await expect(service.settleAfterBout('t-1')).resolves.toBe(true);
 
     expect(writes()).toHaveLength(1);
     expect(writes()[0]!.update).toMatchObject({ status: 'completed' });
@@ -171,7 +171,7 @@ describe('settleAfterBout: rule 1, a bracket with a champion completes', () => {
 
   it('sends nothing when the status moved meanwhile (the other last bout, an organiser)', async () => {
     const { service, resultsPublished } = harness(world({ status: 'running', moved: false }));
-    await service.settleAfterBout('t-1');
+    await expect(service.settleAfterBout('t-1')).resolves.toBe(false);
     expect(resultsPublished).not.toHaveBeenCalled();
   });
 
@@ -189,7 +189,7 @@ describe('settleAfterBout: rule 1, a bracket with a champion completes', () => {
 
   it('runs a completed Tournament again when a correction gave it a bout to fight', async () => {
     const { service, writes } = harness(world({ status: 'completed', unfinished: 1 }));
-    await service.settleAfterBout('t-1');
+    await expect(service.settleAfterBout('t-1')).resolves.toBe(true);
     expect(writes().map((w) => w.update!['status'])).toEqual(['running']);
     expect(writes()[0]!.filters).toContainEqual(['eq', 'status', 'completed']);
   });
