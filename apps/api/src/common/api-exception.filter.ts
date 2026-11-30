@@ -69,14 +69,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<RequestLike>();
     const response = http.getResponse<ReplyLike>();
-    const statusCode =
-      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
-    const normalized = normalizeException(exception, statusCode);
+    const { statusCode, ...normalized } = problemOf(exception);
     const requestId = firstHeaderValue(request.headers?.['x-request-id']);
     const path = request.url ?? '';
     const method = request.method ?? '';
 
-    if (statusCode >= 500 && !SWITCH_REFUSALS.has(normalized.code)) {
+    if (isReportedFault({ statusCode, code: normalized.code })) {
       this.reportException?.(exception, {
         statusCode,
         path,
@@ -107,6 +105,28 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     response.status(statusCode).header('content-type', PROBLEM_JSON_CONTENT_TYPE).send(body);
   }
+}
+
+/**
+ * What the browser is told about `exception`: its status, `code`, message and `details`, with
+ * every >=500 message scrubbed. The one owner of that answer: the filter sends it as problem+json,
+ * and a route that already answered its headers (the organiser chat's stream) sends the same
+ * fields in its own frame, so its error never carries text the filter would hide.
+ */
+export function problemOf(exception: unknown): {
+  statusCode: number;
+  code: string;
+  message: string;
+  details?: unknown;
+} {
+  const statusCode =
+    exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+  return { statusCode, ...normalizeException(exception, statusCode) };
+}
+
+/** Is this answer a fault to report? Every >=500, except a super admin's switch refusals. */
+export function isReportedFault(problem: { statusCode: number; code: string }): boolean {
+  return problem.statusCode >= 500 && !SWITCH_REFUSALS.has(problem.code);
 }
 
 function normalizeException(

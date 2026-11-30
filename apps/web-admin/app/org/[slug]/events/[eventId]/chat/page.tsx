@@ -79,7 +79,8 @@ type StreamEvent =
   | { type: 'assistant'; content: string }
   | { type: 'notice'; content: string }
   | { type: 'done'; conversation: ConversationView }
-  | { type: 'error'; message?: string };
+  // What the API's exception filter would have sent, a >=500 scrubbed (ruling 1175).
+  | { type: 'error'; status: number; code: string; detail: string; details?: unknown };
 
 /** What a refused stream says: its problem+json reason, as any other refusal (ruling 378). */
 async function streamRefusal(res: Response, t: (key: string) => string): Promise<string | null> {
@@ -247,7 +248,13 @@ export default function EventChatPage() {
             setActive(evt.conversation);
             finished = true;
           } else if (evt.type === 'error') {
-            setError(evt.message ?? t('organizer.chat.errorSend'));
+            // As any other refusal: its reason in the reader's language (rulings 378, 1175).
+            const message = failureMessage(
+              responseFailure(evt.status, evt),
+              t,
+              t('organizer.chat.errorSend'),
+            );
+            if (message) setError(message);
           } else {
             const line = activityLine(evt);
             if (line) setActivity((prev) => [...prev, line]);

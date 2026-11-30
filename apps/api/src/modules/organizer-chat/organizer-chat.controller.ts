@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Logger,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -14,6 +15,9 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { buildCorsOrigins } from '../../security/http-security';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -33,6 +37,8 @@ const noteLocale = (locale: string | undefined): Locale =>
 @ApiBearerAuth()
 @Controller('events/:eventId/chat')
 export class OrganizerChatController {
+  private readonly logger = new Logger(OrganizerChatController.name);
+
   constructor(
     private readonly chat: OrganizerChatService,
     private readonly supabase: SupabaseService,
@@ -152,9 +158,21 @@ export class OrganizerChatController {
       );
       send({ type: 'done', conversation });
     } catch (e) {
+      // The headers are sent, so the exception filter cannot answer: the frame carries what it
+      // would send (a >=500 scrubbed, never an error's own text: it can be the database's), and
+      // a fault is reported as it would report it (ruling 1175). The page says it in its
+      // reader's language through `failureMessage`.
+      const { statusCode, code, message, details } = problemOf(e);
+      if (isReportedFault({ statusCode, code })) {
+        this.logger.error(`An organiser chat stream failed: ${logReason(e)}`);
+        captureApiException(e, { statusCode, path: req.url, method: req.method });
+      }
       send({
         type: 'error',
-        message: e instanceof Error ? e.message : 'The request could not be completed.',
+        status: statusCode,
+        code,
+        detail: message,
+        ...(details === undefined ? {} : { details }),
       });
     } finally {
       clearInterval(heartbeat);

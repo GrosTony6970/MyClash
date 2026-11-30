@@ -7,6 +7,7 @@ import type {
   ReadablePool,
 } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
 import { eventZone } from '../../common/event-clock';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { readInstant } from '../../common/read-instant';
@@ -85,12 +86,12 @@ function idsOf(actions: readonly Action[], kinds: readonly string[], key: string
 async function readByIds(
   ids: readonly string[],
   what: string,
-  read: (chunk: string[]) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+  read: (chunk: string[]) => PromiseLike<{ data: unknown; error: { code?: string | null } | null }>,
 ): Promise<Row[]> {
   const pages = await Promise.all(
     inListChunks(ids).map(async (chunk) => {
       const { data, error } = await read(chunk);
-      if (error) throw new Error(`${what} read failed: ${error.message}`);
+      if (error) throw databaseFailed(what, error);
       return (data ?? []) as Row[];
     }),
   );
@@ -104,14 +105,14 @@ function ownTournament(embed: unknown, eventId: string): string | null {
 }
 
 async function readTournaments(db: SupabaseClient, eventId: string, ids: string[]) {
-  const rows = await readByIds(ids, 'draft Tournaments', (chunk) =>
+  const rows = await readByIds(ids, 'the read of tournaments', (chunk) =>
     db.from('tournaments').select('id, name').eq('event_id', eventId).in('id', chunk),
   );
   return new Map(rows.map((row) => [row['id'] as string, row['name'] as string]));
 }
 
 async function readLices(db: SupabaseClient, eventId: string, ids: string[]) {
-  const rows = await readByIds(ids, 'draft pistes', (chunk) =>
+  const rows = await readByIds(ids, 'the read of lices', (chunk) =>
     db.from('lices').select('id, name').eq('event_id', eventId).in('id', chunk),
   );
   return new Map(rows.map((row) => [row['id'] as string, row['name'] as string]));
@@ -122,7 +123,7 @@ const DRAFT_MATCH_SELECT = `id, match_number_label, phases(config_json,tournamen
 
 /** A Match has no `event_id`: its Event is its phase's Tournament's, compared per row. */
 async function readMatches(db: SupabaseClient, eventId: string, ids: string[]) {
-  const rows = await readByIds(ids, 'draft Matches', (chunk) =>
+  const rows = await readByIds(ids, 'the read of matches', (chunk) =>
     db.from('matches').select(DRAFT_MATCH_SELECT).in('id', chunk),
   );
   const named = new Map<string, ReadableMatch>();
@@ -137,7 +138,7 @@ async function readMatches(db: SupabaseClient, eventId: string, ids: string[]) {
 
 /** A Pool reaches its Event through its phase's Tournament, compared per row. */
 async function readPools(db: SupabaseClient, eventId: string, ids: string[]) {
-  const rows = await readByIds(ids, 'draft Pools', (chunk) =>
+  const rows = await readByIds(ids, 'the read of pools', (chunk) =>
     db.from('pools').select('id, sort_order, phases(tournaments(name, event_id))').in('id', chunk),
   );
   const named = new Map<string, ReadablePool>();
@@ -152,7 +153,7 @@ async function readPools(db: SupabaseClient, eventId: string, ids: string[]) {
 
 /** A phase reaches its Event through its Tournament, compared per row. */
 async function readPhases(db: SupabaseClient, eventId: string, ids: string[]) {
-  const rows = await readByIds(ids, 'draft phases', (chunk) =>
+  const rows = await readByIds(ids, 'the read of phases', (chunk) =>
     db.from('phases').select('id, type, tournaments(name, event_id)').in('id', chunk),
   );
   const named = new Map<string, ReadablePhase>();
@@ -166,7 +167,7 @@ async function readPhases(db: SupabaseClient, eventId: string, ids: string[]) {
 
 /** A referee is a person on the Event's referee roster, named as the roster names them. */
 async function readReferees(db: SupabaseClient, eventId: string, ids: string[]) {
-  const rows = await readByIds(ids, 'draft referees', (chunk) =>
+  const rows = await readByIds(ids, 'the read of event_referees', (chunk) =>
     db
       .from('event_referees')
       .select('person_id, global_persons(given_name, family_name, display_name)')
@@ -196,7 +197,7 @@ async function readZone(db: SupabaseClient, eventId: string, needed: boolean): P
     .select('timezone')
     .eq('id', eventId)
     .maybeSingle();
-  if (error) throw new Error(`draft Event zone read failed: ${error.message}`);
+  if (error) throw databaseFailed('the read of events', error);
   return eventZone((data as { timezone?: unknown } | null)?.timezone).zone;
 }
 

@@ -1,5 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
+
+/** What the model is told when a read fails: our words, never the error's own (ruling 1175). */
+export const READ_FAILED =
+  'This read failed. Answer without it, or ask the organiser to try again.';
+
+/** A refusal in our own words that tells the model what to fix: safe to hand it back. */
+class ToolRefusal extends Error {}
 
 /**
  * Read-tool executors for the organizer chatbot. Every tool is scoped to the
@@ -10,6 +19,8 @@ import { SupabaseService } from '../supabase/supabase.service';
  */
 @Injectable()
 export class OrganizerChatToolsService {
+  private readonly logger = new Logger(OrganizerChatToolsService.name);
+
   constructor(private readonly supabase: SupabaseService) {}
 
   async executeRead(
@@ -37,7 +48,12 @@ export class OrganizerChatToolsService {
           return { error: `Unknown read tool: ${toolName}` };
       }
     } catch (e) {
-      return { error: e instanceof Error ? e.message : 'tool failed' };
+      // Our own refusal tells the model what to fix. Anything else is a fault: the model, and the
+      // transcript it is stored in, get one fixed sentence, never the error's own text, which can
+      // be the database's (ruling 1175). The fault is logged in our words.
+      if (e instanceof ToolRefusal) return { error: e.message };
+      this.logger.error(`The organiser chat's ${toolName} read failed: ${logReason(e)}`);
+      return { error: READ_FAILED };
     }
   }
 
@@ -158,15 +174,15 @@ export class OrganizerChatToolsService {
   // ── helpers ────────────────────────────────────────────────────────────────
 
   private async assertTournament(eventId: string, tournamentId: string): Promise<void> {
-    if (!tournamentId) throw new Error('tournamentId is required');
+    if (!tournamentId) throw new ToolRefusal('tournamentId is required');
     const { data, error } = await this.supabase.service
       .from('tournaments')
       .select('id')
       .eq('id', tournamentId)
       .eq('event_id', eventId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!data) throw new Error('Tournament does not belong to this event');
+    if (error) throw databaseFailed('the read of tournaments', error);
+    if (!data) throw new ToolRefusal('Tournament does not belong to this event');
   }
 
   private async phaseIds(tournamentId: string): Promise<string[]> {
@@ -180,13 +196,16 @@ export class OrganizerChatToolsService {
   ): Promise<Array<Record<string, unknown>>> {
     const base = this.supabase.service.from(table).select('*') as unknown as QueryBuilder;
     const { data, error } = await build(base);
-    if (error) throw new Error(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return (data ?? []) as Array<Record<string, unknown>>;
   }
 }
 
 /** Minimal structural view of the Supabase filter builder we use here. */
-interface QueryBuilder extends PromiseLike<{ data: unknown; error: { message: string } | null }> {
+interface QueryBuilder extends PromiseLike<{
+  data: unknown;
+  error: { code?: string | null } | null;
+}> {
   eq(column: string, value: unknown): QueryBuilder;
   in(column: string, values: unknown[]): QueryBuilder;
 }
