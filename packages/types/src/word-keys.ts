@@ -127,7 +127,7 @@ const STAFF_ROLE: Record<StaffRole, string> = {
 type SwissRoundStatus = 'pending' | 'running' | 'completed';
 type PoolState = 'in_progress' | 'completed';
 type AiDraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
-type ScanStatus = 'running' | 'completed' | 'failed';
+type ScanStatus = 'running' | 'completed' | 'failed' | 'budget_reached';
 type LeagueUserRole = 'owner' | 'admin';
 type LeagueOrgRole = 'owner' | 'admin' | 'member';
 type LeagueAttachmentStatus = 'requested' | 'approved' | 'rejected' | 'removed';
@@ -156,6 +156,7 @@ const SCAN: Record<ScanStatus, string> = {
   running: 'common.status.scan.running',
   completed: 'common.status.scan.completed',
   failed: 'common.status.scan.failed',
+  budget_reached: 'common.status.scan.budgetReached',
 };
 
 const LEAGUE_USER_ROLE: Record<LeagueUserRole, string> = {

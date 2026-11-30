@@ -40,7 +40,7 @@ import type {
   TournamentToolContext,
 } from './tournament-query.types';
 import type { GenerationRequest } from '../ai-providers/adapters/provider-adapter.interface';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 const FEATURE = 'natural_language_query';
 
@@ -324,7 +324,9 @@ export class TournamentQueryService {
     summary: string | null,
     costEur: number,
   ) {
-    await this.supabase.service.from('tournament_query_history').insert({
+    // The history of a question already answered and paid for: a failed write is logged and
+    // reported, not thrown, so the organiser still gets the answer (ruling 1155).
+    const { error } = await this.supabase.service.from('tournament_query_history').insert({
       tournament_id: tournament.tournamentId,
       event_id: tournament.eventId,
       user_id: userId,
@@ -334,6 +336,9 @@ export class TournamentQueryService {
       summary,
       cost_eur: costEur,
     });
+    if (error) {
+      reportDatabaseFault('the write of tournament_query_history', error, 'tournaments/query');
+    }
   }
 
   private messageResponse(

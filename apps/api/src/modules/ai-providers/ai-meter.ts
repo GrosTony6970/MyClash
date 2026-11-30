@@ -1,7 +1,4 @@
-import { Logger } from '@nestjs/common';
-import { databaseFailed } from '../../common/database-failed';
-import { databaseReason, unreadable } from '../../common/log-reason';
-import { captureApiException } from '../../common/observability/sentry';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { AiCallFailure } from './adapters/ai-call-failure';
 import type {
@@ -36,8 +33,6 @@ import {
  * provider call (seconds to minutes) to the milliseconds between the read and the insert. Closing
  * it needs the check and the insert in one locked database function: a slice of its own.
  */
-
-const logger = new Logger('AiMeter');
 
 /** One call, resolved once: the key that pays, the model it runs on, the request, its estimate. */
 export interface PreparedCall {
@@ -122,8 +117,5 @@ async function settle(
 ): Promise<void> {
   const { usageTable } = meter.scope;
   const { error } = await meter.supabase.service.from(usageTable).update(patch).eq('id', rowId);
-  if (!error) return;
-  const what = `the write of ${usageTable}`;
-  logger.error(`${what} failed: ${databaseReason(error)}; the call stays counted at its estimate`);
-  captureApiException(unreadable(what, error), { door: 'ai/usage-meter' });
+  if (error) reportDatabaseFault(`the write of ${usageTable}`, error, 'ai/usage-meter');
 }

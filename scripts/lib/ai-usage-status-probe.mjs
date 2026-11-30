@@ -11,7 +11,7 @@
  * savepoint rolled back: a row with the API meter's full column set is taken as `pending`, `done`
  * and `failed`; a row that leaves `status` out is refused by the not-null rule (23502); `'x'` is
  * refused by `<table>_status_check`; the catalogue holds no default on `status` and exactly one
- * CHECK that names it.
+ * CHECK that names it. And a data-quality scan takes the status `budget_reached` (migration 0293).
  */
 
 import { errorOf, OPEN } from './match-rules-probe-kit.mjs';
@@ -83,9 +83,36 @@ async function catalogueFailures(tx, table) {
   return failures;
 }
 
+/**
+ * A data-quality scan that a budget stopped ends as `budget_reached` (migration 0293, ruling
+ * 1174): the widened CHECK takes it, still refuses any other new value, and is the only one.
+ */
+async function scanStatusFailures(tx) {
+  const scan = (status) => (sp) =>
+    sp`INSERT INTO ai_data_quality_scans (status) VALUES (${status})`;
+  const failures = [];
+  const taken = await errorOf(tx, scan('budget_reached'));
+  if (taken) failures.push(`check 26: a budget_reached scan is refused: ${taken.message}`);
+  const unknown = await errorOf(tx, scan('x'));
+  if (unknown?.constraint_name !== 'ai_data_quality_scans_status_check') {
+    failures.push(
+      `check 26: scan status 'x' is not refused by ai_data_quality_scans_status_check (${
+        unknown ? unknown.message : 'taken'
+      })`,
+    );
+  }
+  const [{ checks }] = await tx`
+    SELECT count(*)::int AS checks
+    FROM pg_constraint
+    WHERE conrelid = 'public.ai_data_quality_scans'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%status%'`;
+  if (checks !== 1) failures.push(`check 26: a scan has ${checks} CHECKs on status, not one`);
+  return failures;
+}
+
 /** What is wrong, as sentences; none when all is right. Leaves no row behind. */
 export async function aiUsageStatusFailures(tx) {
-  const failures = [];
+  const failures = [...(await scanStatusFailures(tx))];
   for (const { table, row } of TABLES) {
     failures.push(
       ...(await writeFailures(tx, table, row)),

@@ -193,6 +193,7 @@ export const common = {
       running: 'En cours',
       completed: 'Terminé',
       failed: 'Échec',
+      budgetReached: 'Arrêté : budget atteint',
     },
     leagueUserRole: {
       owner: 'Propriétaire',

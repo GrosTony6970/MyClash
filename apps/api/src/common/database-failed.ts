@@ -1,6 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { databaseReason, unreadable } from './log-reason';
+import { captureApiException } from './observability/sentry';
 
 /**
  * What a failed database call answers (rulings 1145, 1147). The database's own text never reaches
@@ -46,4 +47,20 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
   }
   logger.error(`${what} failed: ${reason}`);
   return unreadable(what, { code });
+}
+
+/**
+ * A write that records work already done (a paid AI call's answer, a chat's activity, a query's
+ * history, a scan's end): its failure must not undo that work or hide it from the caller, so it is
+ * logged in our words and reported, never thrown (ruling 1155). `door` names the route or job for
+ * the report.
+ */
+export function reportDatabaseFault(
+  what: string,
+  error: { code?: string | null },
+  door: string,
+): void {
+  const code = error.code ?? undefined;
+  logger.error(`${what} failed: ${databaseReason({ code })}`);
+  captureApiException(unreadable(what, { code }), { door });
 }

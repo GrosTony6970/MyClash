@@ -250,6 +250,8 @@ export const common = {
       running: 'Running',
       completed: 'Completed',
       failed: 'Failed',
+      // A budget refused the next paid call; the rankings already paid for were saved (1174).
+      budgetReached: 'Stopped: budget reached',
     },
     leagueUserRole: {
       owner: 'Owner',

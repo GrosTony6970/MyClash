@@ -5497,7 +5497,7 @@ Organizer BYOK keys are event/org scoped and must never power platform-super-adm
 
 **`platform_ai_usage_log`** - platform-level LLM usage rows with `feature = 'super_admin_data_quality'`, provider, model, token counts, cost, `status` and actor (`model` and `status` since `0292`; written by the same meter as `ai_usage_log`, before the call). This avoids weakening `ai_usage_log.event_id` and keeps event spend caps org-scoped.
 
-**`ai_data_quality_scans`** - manual scan history with actor, status, candidate/finding counts, errors, and timestamps.
+**`ai_data_quality_scans`** - manual scan history with actor, status, candidate/finding counts, errors, and timestamps. A scan whose next paid call a spending limit refused saves the rankings it already paid for and ends as `budget_reached` ("Stopped: budget reached", migration `0293`, ruling 1174); a findings save that fails fails the scan.
 
 **`ai_data_quality_findings`** - review queue rows with type, severity, confidence, status (`open|dismissed|resolved`), entity IDs, deterministic evidence JSON, AI summary, recommended action, stable fingerprint, and reviewer metadata.
 

@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { AI_BUDGET_EXCEEDED_CODE } from '@myclash/types/ai-budget-exceeded';
 import { createHash } from 'crypto';
 import type {
   AIProvider,
@@ -15,7 +17,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 import type { DataQualityFindingStatus } from './dto/data-quality.dto';
 import { PlatformAISettingsService, toActorUuid } from './platform-ai-settings.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 type FindingType =
   | 'global_person_duplicate'
@@ -44,6 +46,16 @@ type AIRanking = {
 };
 
 const FALLBACK_AI_SUMMARY = 'AI summary unavailable.';
+
+/** Where a scan's failed bookkeeping write is reported from. */
+const SCAN_DOOR = 'admin/data-quality/scans';
+
+/** A refusal by an AI spending limit (any of them), found by its code. */
+function isSpendingRefusal(error: unknown): boolean {
+  if (!(error instanceof HttpException)) return false;
+  const body = error.getResponse();
+  return typeof body === 'object' && (body as { code?: unknown }).code === AI_BUDGET_EXCEEDED_CODE;
+}
 
 /**
  * Cap how many candidates we feed to the LLM ranker — one paid call each.
@@ -243,20 +255,26 @@ export class AIDataQualityService {
 
     try {
       const allCandidates = await this.collectAllCandidates();
-      const findings = await this.rankWithinBudget(allCandidates, activeKey, actorUserId, scan.id);
+      const { findings, budgetReached } = await this.rankWithinBudget(
+        allCandidates,
+        activeKey,
+        actorUserId,
+        scan.id,
+      );
 
-      if (findings.length > 0) {
-        await this.supabase.service
-          .from('ai_data_quality_findings')
-          .upsert(findings, { onConflict: 'fingerprint' });
-      }
-
+      await this.saveFindings(findings);
       await this.reconcileFindingStatuses(fingerprintsOf(allCandidates), startedAt);
       // The true candidate total, not the capped one. Reporting the capped
       // number made the two modes disagree on the same data, and hid the
       // truncation completely — `finding_count < candidate_count` is now
-      // exactly what "the cap fired" looks like.
-      await this.finishScan(scan.id, 'completed', allCandidates.length, findings.length);
+      // exactly what "the cap fired" looks like, unless a budget stopped the
+      // scan first, which its status says (ruling 1174).
+      await this.finishScan(
+        scan.id,
+        budgetReached ? 'budget_reached' : 'completed',
+        allCandidates.length,
+        findings.length,
+      );
       return {
         scanId: scan.id,
         candidateCount: allCandidates.length,
@@ -288,12 +306,7 @@ export class AIDataQualityService {
         this.toDeterministicFindingRow(scan.id, candidate),
       );
 
-      if (findings.length > 0) {
-        await this.supabase.service
-          .from('ai_data_quality_findings')
-          .upsert(findings, { onConflict: 'fingerprint' });
-      }
-
+      await this.saveFindings(findings);
       await this.reconcileFindingStatuses(fingerprintsOf(candidates), startedAt);
       await this.finishScan(scan.id, 'completed', candidates.length, findings.length);
       return { scanId: scan.id, candidateCount: candidates.length, findingCount: findings.length };
@@ -301,6 +314,19 @@ export class AIDataQualityService {
       await this.failScan(scan.id, error instanceof Error ? error.message : 'Unknown scan error');
       throw error;
     }
+  }
+
+  /**
+   * Upsert a scan's findings. A failed write fails the scan (the caller's catch marks it failed),
+   * so a scan never says "completed" with nothing saved, and the reconcile pass, which would
+   * resolve findings against a save that did not happen, never runs.
+   */
+  private async saveFindings(findings: Array<Record<string, unknown>>): Promise<void> {
+    if (findings.length === 0) return;
+    const { error } = await this.supabase.service
+      .from('ai_data_quality_findings')
+      .upsert(findings, { onConflict: 'fingerprint' });
+    if (error) throw databaseFailed('the write of ai_data_quality_findings', error);
   }
 
   /**
@@ -962,13 +988,19 @@ export class AIDataQualityService {
    * Spend the AI ranking budget and build the finding rows for what it
    * paid for. Returns only the ranked slice — the caller reports the full
    * candidate total, which is what keeps the two scan modes agreeing.
+   *
+   * A spending limit that refuses the next call (the platform key's own
+   * budget, or the platform's, which the organisations' spend can fill)
+   * stops the loop, and the rankings already paid for are kept: the caller
+   * saves them and ends the scan as `budget_reached` (ruling 1174). Any
+   * other failure still fails the scan.
    */
   private async rankWithinBudget(
     allCandidates: Candidate[],
     activeKey: { id: string; provider: AIProvider },
     actorUserId: string,
     scanId: string,
-  ) {
+  ): Promise<{ findings: Array<Record<string, unknown>>; budgetReached: boolean }> {
     const candidates = interleaveByType(allCandidates, AI_RANK_CAP);
     if (candidates.length < allCandidates.length) {
       this.logger.warn(
@@ -978,10 +1010,19 @@ export class AIDataQualityService {
 
     const findings = [];
     for (const candidate of candidates) {
-      const ranking = await this.rankCandidate(candidate, activeKey.provider, actorUserId);
+      let ranking: AIRanking;
+      try {
+        ranking = await this.rankCandidate(candidate, activeKey.provider, actorUserId);
+      } catch (error) {
+        if (!isSpendingRefusal(error)) throw error;
+        this.logger.warn(
+          `Data quality AI scan stopped by a budget after ${findings.length} of ${candidates.length} rankings; they are saved`,
+        );
+        return { findings, budgetReached: true };
+      }
       findings.push(this.toFindingRow(scanId, candidate, ranking));
     }
-    return findings;
+    return { findings, budgetReached: false };
   }
 
   /** One paid call, metered by the platform key's own door before it runs (ruling 1164). */
@@ -1057,13 +1098,17 @@ export class AIDataQualityService {
     };
   }
 
+  /**
+   * The scan's end. Its findings are saved by then, so a failed write is logged and reported, not
+   * thrown: the scan stays "running" in its history, and the findings are there (ruling 1155).
+   */
   private async finishScan(
     scanId: string,
-    status: 'completed',
+    status: 'completed' | 'budget_reached',
     candidateCount: number,
     findingCount: number,
   ): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('ai_data_quality_scans')
       .update({
         status,
@@ -1072,10 +1117,12 @@ export class AIDataQualityService {
         completed_at: new Date().toISOString(),
       })
       .eq('id', scanId);
+    if (error) reportDatabaseFault('the write of ai_data_quality_scans', error, SCAN_DOOR);
   }
 
+  /** A failed scan's end. Its own failure is reported; the scan's error is what is thrown. */
   private async failScan(scanId: string, errorMessage: string): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('ai_data_quality_scans')
       .update({
         status: 'failed',
@@ -1083,6 +1130,7 @@ export class AIDataQualityService {
         completed_at: new Date().toISOString(),
       })
       .eq('id', scanId);
+    if (error) reportDatabaseFault('the write of ai_data_quality_scans', error, SCAN_DOOR);
   }
 
   private candidate(

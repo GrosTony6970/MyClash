@@ -1,8 +1,14 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
-import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  supabaseChain,
+  writesTo,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { SpendCapExceededException } from '../ai-usage/spend-cap.exception';
 import { OrganizerChatService } from './organizer-chat.service';
@@ -13,7 +19,10 @@ import { OrganizerChatService } from './organizer-chat.service';
  * A refusal by an AI spending limit is found by its code and names the limit she can raise.
  */
 
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
+
 const EVENT = 'event-1';
+const FAULT = { data: null, error: { message: 'connection to db.internal lost' } };
 
 function chatWorld(generateWithCap = vi.fn(), settings: TableSeed = { rows: [] }) {
   const supabase = mockSupabase({
@@ -118,6 +127,56 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
     expect(failure).toBeInstanceOf(OwnWordsError);
     expect((failure as Error).message).toBe('the read of organization_ai_settings: no code');
     expect(generateWithCap).not.toHaveBeenCalled();
+  });
+
+  // S5: the note hides a fault from the screen, so the fault is reported; a refusal is not one.
+  it('reports a failed call, and not a spending limit’s refusal', async () => {
+    vi.mocked(captureApiException).mockClear();
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const fault = new Error('relation "organizer_ai_keys" does not exist');
+    await chatWorld(vi.fn().mockRejectedValue(fault)).service.sendMessage(
+      EVENT,
+      'chat-1',
+      'user-1',
+      'Hi',
+      'en',
+    );
+    expect(captureApiException).toHaveBeenCalledWith(fault, expect.any(Object));
+
+    vi.mocked(captureApiException).mockClear();
+    await chatWorld(vi.fn().mockRejectedValue(new SpendCapExceededException())).service.sendMessage(
+      EVENT,
+      'chat-1',
+      'user-1',
+      'Hi',
+      'en',
+    );
+    expect(captureApiException).not.toHaveBeenCalled();
+  });
+
+  // Ruling 1155: the turn is saved and paid for; the list order's write failing is reported.
+  it('answers the conversation and reports an activity it could not write', async () => {
+    quietDatabaseLog();
+    vi.mocked(captureApiException).mockClear();
+    const { supabase, service } = chatWorld(
+      vi
+        .fn()
+        .mockResolvedValue({ text: 'Three pools.', inputTokens: 1, outputTokens: 1, costEur: 0 }),
+    );
+    const tables = supabase.from.getMockImplementation()!;
+    supabase.from.mockImplementation((table: string) => {
+      const chain = tables(table);
+      if (table === 'organizer_chat_conversations') {
+        chain.update = vi.fn(() => supabaseChain(FAULT)) as never;
+      }
+      return chain;
+    });
+
+    const conversation = await service.sendMessage(EVENT, 'chat-1', 'user-1', 'Pools?', 'en');
+
+    expect(conversation.id).toBe('chat-1');
+    const [reported] = vi.mocked(captureApiException).mock.calls[0]!;
+    expect((reported as Error).message).toBe('the write of organizer_chat_conversations: no code');
   });
 
   it('says a confirmed and a dismissed proposal in French', async () => {

@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -20,12 +22,16 @@ import { OrganizerChatToolsService } from './organizer-chat.tools.service';
 import { trimTranscript } from './organizer-chat.transcript';
 import { chatWords, failedTurnNote } from './organizer-chat.words';
 import type { Locale } from '@myclash/i18n';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 
 const FEATURE = 'organizer_chat';
 const MAX_TURNS = 6;
 const MAX_TOKENS = 1500;
 const TEMPERATURE = 0.3;
+/** Where the chat's faults are reported from. */
+const CHAT_DOOR = 'events/chat/messages';
 
 /**
  * Turn-level progress events for the streaming chat endpoint. The loop is not
@@ -71,6 +77,8 @@ interface MessageRow {
 
 @Injectable()
 export class OrganizerChatService {
+  private readonly logger = new Logger(OrganizerChatService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     private readonly aiUsage: AIUsageService,
@@ -198,6 +206,12 @@ export class OrganizerChatService {
         // A spending limit, a kill-switch or a failed call ends the turn with a note, in the
         // screen's language; a spending limit is found by its code and names the limit.
         const note = failedTurnNote(e, t);
+        // A fault, a database one included, is reported as the exception filter would report it:
+        // the note hides it from the screen, and nothing else would tell the operator (S5).
+        if (!(e instanceof HttpException) || e.getStatus() >= 500) {
+          this.logger.error(`An organiser chat turn failed: ${logReason(e)}`);
+          captureApiException(e, { door: CHAT_DOOR });
+        }
         await this.insertMessage(conversationId, { role: 'assistant', content: note });
         onEvent?.({ type: 'notice', content: note });
         break;
@@ -444,11 +458,18 @@ export class OrganizerChatService {
     return data as MessageRow;
   }
 
+  /**
+   * The conversation's last activity, for its place in the list. The turn it records is already
+   * saved (and paid for), so a failed write is logged and reported, not thrown (ruling 1155).
+   */
   private async touchConversation(conversationId: string): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('organizer_chat_conversations')
       .update({ updated_at: new Date().toISOString() })
       .eq('id', conversationId);
+    if (error) {
+      reportDatabaseFault('the write of organizer_chat_conversations', error, CHAT_DOOR);
+    }
   }
 
   private async assertDraftInConversation(conversationId: string, draftId: string): Promise<void> {
