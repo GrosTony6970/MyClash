@@ -419,7 +419,9 @@ describe('AdminOrganizationsService', () => {
       });
     });
 
+    // Ruling 1161 fix round 1: GoTrue down is our fault, a 500 in our words, never a 400.
     it('returns a safe error when internal GoTrue user inspection fails', async () => {
+      const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       listAuthAdminUsersMock.mockResolvedValue({
         ok: false,
         status: 500,
@@ -437,15 +439,16 @@ describe('AdminOrganizationsService', () => {
           },
           'actor',
         ),
-      ).rejects.toThrow('Could not inspect organizer accounts');
+      ).rejects.toThrow(new OwnWordsError('the list of accounts failed'));
 
       expect(createAuthAdminUserMock).not.toHaveBeenCalled();
       expect(authAdminMock.listUsers).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
     });
 
     // GoTrue's body can quote an address; the log keeps its status and code only.
     it('logs a failed GoTrue call by its status and code, never its body', async () => {
-      const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       listAuthAdminUsersMock.mockResolvedValue({
         ok: false,
         status: 422,
@@ -459,12 +462,12 @@ describe('AdminOrganizationsService', () => {
           { name: 'Inspect Fail', slug: 'inspect-fail', ownerEmail: 'owner@example.com' },
           'actor',
         ),
-      ).rejects.toThrow('Could not inspect organizer accounts');
+      ).rejects.toThrow(new OwnWordsError('the list of accounts failed'));
 
-      const line = warnSpy.mock.calls.flat().join(' ');
+      const line = errorSpy.mock.calls.flat().join(' ');
       expect(line).toContain('validation_failed (422)');
       expect(line).not.toContain('owner@example.com');
-      warnSpy.mockRestore();
+      errorSpy.mockRestore();
     });
 
     it('keeps creation successful when magic-link delivery fails', async () => {
@@ -597,16 +600,15 @@ describe('AdminOrganizationsService', () => {
         }
         if (table === 'organization_members') {
           memberCall += 1;
-          // Sequence:
+          // Sequence (the new owner first, then the old one steps down, ruling 1169):
           //   1: SELECT current owners
-          //   2: UPDATE demote (skipped when no current owner)
-          //   N-1: SELECT existing member row for new owner
-          //   N: INSERT new owner member (when not already a member)
+          //   2: SELECT existing member row for new owner
+          //   3: INSERT new owner member (when not already a member)
+          //   4: UPDATE demote (only when there is a current owner)
           if (memberCall === 1) return currentOwnersChain;
-          if (hasCurrentOwner && memberCall === 2) return demoteChain;
-          const positionAfterDemote = hasCurrentOwner ? memberCall - 1 : memberCall;
-          if (positionAfterDemote === 2) return existingMemberChain;
-          return insertMemberChain;
+          if (memberCall === 2) return existingMemberChain;
+          if (memberCall === 3) return insertMemberChain;
+          return demoteChain;
         }
         if (table === 'audit_log') return auditChain;
         return makeChain({ data: null, error: null });

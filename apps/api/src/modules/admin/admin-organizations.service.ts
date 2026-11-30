@@ -11,6 +11,7 @@ import { LeaguesService } from '../leagues/leagues.service';
 import { MailService } from '../mail/mail.service';
 import { mailedLink, signInDoor } from '../mail/mailed-link';
 import { RESERVED_SLUGS } from '../organizations/dto/signup.dto';
+import { classifyGoTrueFailure } from '../supabase/gotrue-failure';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog, maskEmail } from '../../common/audit-log';
 import {
@@ -38,6 +39,24 @@ const PROTECTED_ORG_SLUG = 'myclash-hq';
  */
 function answeredAlready(err: unknown): boolean {
   return err instanceof HttpException || err instanceof OwnWordsError;
+}
+
+/**
+ * One step of an owner assignment's undo (ruling 1169). `newOwner` marks the new owner's own
+ * write; `run` answers whether the membership is back as it was.
+ */
+interface OwnerUndo {
+  newOwner: boolean;
+  run: () => Promise<boolean>;
+}
+
+/**
+ * A GoTrue answer that judges the request: a 4xx such as a 404 (no such account) or a 422 (an
+ * address it refuses), which keeps its 4xx. A 429 or a 408 is GoTrue declining to answer, a 5xx or
+ * no answer at all (status 0) its own trouble: those are faults, a 500 in our words.
+ */
+function goTrueRefused(status: number): boolean {
+  return status >= 400 && status < 500 && classifyGoTrueFailure(status) === 'invalid';
 }
 
 interface AuthUserDisplay {
@@ -244,7 +263,11 @@ export class AdminOrganizationsService {
         magicLinkSent,
       };
     } catch (err) {
-      await this.cleanupFailedCreate(createdOrgId, owner?.created ? owner.userId : undefined);
+      await this.cleanUpAfter(
+        `organization ${slug} not cleaned up`,
+        createdOrgId,
+        owner?.created ? owner.userId : undefined,
+      );
       // A failure is never a 400 "Failed to create": the writes' own through databaseFailed (a
       // fault a 500, a refusal the 400 database_refused), any other in our words, logged by its
       // kind only.
@@ -430,6 +453,10 @@ export class AdminOrganizationsService {
       .eq('id', id)
       .select('id, name, slug')
       .single();
+    // The slug is the table's only unique column: a 23505 is the slug taken since the check.
+    if (error?.code === '23505' && patch.slug) {
+      throw new BadRequestException(`Slug "${patch.slug}" is already in use`);
+    }
     if (error || !data) throw databaseFailed('the write of organizations', error ?? {});
     await this.writeAuditLog(actorUserId, 'org.update', 'organization', id, patch);
     return data as { id: string; name: string; slug: string };
@@ -513,6 +540,9 @@ export class AdminOrganizationsService {
       throw new BadRequestException('Provide at most one of ownerUserId or ownerEmail');
     }
 
+    // What a failure puts back, newest last, and the account this call made (removed too).
+    const undo: OwnerUndo[] = [];
+    let createdUserId: string | undefined;
     try {
       // Verify the org exists, and read the name and slug the owner's emails carry. One read,
       // before any write: a failure after the ownership changed would answer a 500 for a change
@@ -529,6 +559,7 @@ export class AdminOrganizationsService {
       const { name: orgName, slug: orgSlug } = org as { name: string; slug: string };
 
       const owner = await this.bootstrapOwnerAccount(resolved);
+      if (owner.created) createdUserId = owner.userId;
 
       // Find current owner(s) — may be zero.
       const { data: currentOwners, error: ownersError } = await this.supabase.service
@@ -539,48 +570,17 @@ export class AdminOrganizationsService {
       if (ownersError) throw databaseFailed('the read of organization_members', ownersError);
       const hadPriorOwner = (currentOwners ?? []).length > 0;
 
-      // Demote each (no-op if empty). Skip if the same user already holds
-      // the owner role — nothing to do.
+      // The new owner first, then the old ones step down (ruling 1169): a failure between the two
+      // never leaves the organisation with no owner, and the catch puts back what was written.
+      await this.writeNewOwner(orgId, owner.userId, undo);
       for (const cur of currentOwners ?? []) {
         const curUserId = (cur as { user_id: string }).user_id;
         if (curUserId === owner.userId) continue;
-        const { error: demoteError } = await this.supabase.service
-          .from('organization_members')
-          .update({ role: 'admin' })
-          .eq('organization_id', orgId)
-          .eq('user_id', curUserId);
+        const { error: demoteError } = await this.setMemberRole(orgId, curUserId, {
+          role: 'admin',
+        });
         if (demoteError) throw databaseFailed('the write of organization_members', demoteError);
-      }
-
-      // Insert or promote the new owner's membership row.
-      const { data: existingMember, error: memberError } = await this.supabase.service
-        .from('organization_members')
-        .select('user_id, role')
-        .eq('organization_id', orgId)
-        .eq('user_id', owner.userId)
-        .maybeSingle();
-      if (memberError) throw databaseFailed('the read of organization_members', memberError);
-
-      if (existingMember) {
-        if ((existingMember as { role: string }).role !== 'owner') {
-          const { error: promoteError } = await this.supabase.service
-            .from('organization_members')
-            .update({ role: 'owner' })
-            .eq('organization_id', orgId)
-            .eq('user_id', owner.userId);
-          if (promoteError) {
-            throw databaseFailed('the write of organization_members', promoteError);
-          }
-        }
-      } else {
-        const { error: insertErr } = await this.supabase.service
-          .from('organization_members')
-          .insert({
-            organization_id: orgId,
-            user_id: owner.userId,
-            role: 'owner',
-          });
-        if (insertErr) throw databaseFailed('the write of organization_members', insertErr);
+        undo.push({ newOwner: false, run: () => this.putMemberBack(orgId, curUserId, 'owner') });
       }
 
       const action: AssignOwnerResult['action'] = hadPriorOwner
@@ -620,11 +620,119 @@ export class AdminOrganizationsService {
         action,
       };
     } catch (err) {
+      // Put back what was written, newest first, then remove an account this call made. Each
+      // undo logs its own failure in our words and never replaces the first failure. Once an old
+      // owner could not be put back, the new owner is kept: two owners after a double failure,
+      // never none.
+      let ownerNotBack = false;
+      let newOwnerKept = false;
+      for (const step of undo.reverse()) {
+        if (step.newOwner && ownerNotBack) {
+          this.logger.error(`organization ${orgId} new owner kept: an old owner is not back`);
+          newOwnerKept = true;
+          continue;
+        }
+        let back = false;
+        try {
+          back = await step.run();
+        } catch (undoErr) {
+          this.logger.error(`organization ${orgId} owner change not undone: ${logReason(undoErr)}`);
+        }
+        if (!step.newOwner && !back) ownerNotBack = true;
+      }
+      // A kept new owner keeps the account it signs in with, even one this call made.
+      await this.cleanUpAfter(
+        `organization ${orgId} owner not cleaned up`,
+        undefined,
+        newOwnerKept ? undefined : createdUserId,
+      );
       // A failure is never a 400 "Failed to assign": the database's own through databaseFailed,
       // any other in our words, logged by its kind only.
       if (answeredAlready(err)) throw err;
       this.logger.error(`organization ${orgId} owner not assigned: ${logReason(err)}`);
       throw new OwnWordsError('the owner assignment of an organization failed');
+    }
+  }
+
+  /**
+   * Makes `userId` the organisation's owner: promotes a member, or adds one. Pushes the undo of
+   * what it wrote (the old role back, or the new membership removed) for the caller's catch.
+   */
+  private async writeNewOwner(orgId: string, userId: string, undo: OwnerUndo[]): Promise<void> {
+    const { data: member, error: memberError } = await this.supabase.service
+      .from('organization_members')
+      .select('user_id, role')
+      .eq('organization_id', orgId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (memberError) throw databaseFailed('the read of organization_members', memberError);
+    const role = (member as { role: string } | null)?.role;
+    if (role === 'owner') return;
+    if (role !== undefined) {
+      const { error } = await this.setMemberRole(orgId, userId, { role: 'owner' });
+      if (error) throw databaseFailed('the write of organization_members', error);
+      undo.push({ newOwner: true, run: () => this.putMemberBack(orgId, userId, role) });
+      return;
+    }
+    const { error } = await this.supabase.service
+      .from('organization_members')
+      .insert({ organization_id: orgId, user_id: userId, role: 'owner' });
+    if (error) throw databaseFailed('the write of organization_members', error);
+    undo.push({ newOwner: true, run: () => this.putMemberBack(orgId, userId, null) });
+  }
+
+  /** Sets the role of one membership. */
+  private setMemberRole(orgId: string, userId: string, change: { role: string }) {
+    return this.supabase.service
+      .from('organization_members')
+      .update(change)
+      .eq('organization_id', orgId)
+      .eq('user_id', userId);
+  }
+
+  /**
+   * One membership back as it was (`null`: removed). Answers whether it is back; a failure is
+   * logged, never thrown. A role is back only when the update CONFIRMS a row: PostgREST answers an
+   * update that matched nothing with no error, and counting that as "back" could undo the new
+   * owner too and leave none. A removal that finds no row is fine: the row is already gone.
+   */
+  private async putMemberBack(
+    orgId: string,
+    userId: string,
+    role: string | null,
+  ): Promise<boolean> {
+    const notBack = (reason: string) => {
+      this.logger.error(`organization ${orgId} membership of ${userId} not put back: ${reason}`);
+      return false;
+    };
+    if (role === null) {
+      const { error } = await this.supabase.service
+        .from('organization_members')
+        .delete()
+        .eq('organization_id', orgId)
+        .eq('user_id', userId);
+      return error ? notBack(databaseReason(error)) : true;
+    }
+    const { data, error } = await this.setMemberRole(orgId, userId, { role }).select('user_id');
+    if (error) return notBack(databaseReason(error));
+    return (data ?? []).length > 0 ? true : notBack('no membership matched');
+  }
+
+  /**
+   * The clean-up of a failed change, guarded: a throw in it is logged, never the answer, and a
+   * throw in the organisation's removal still lets the account's removal run.
+   */
+  private async cleanUpAfter(context: string, orgId?: string, newUserId?: string): Promise<void> {
+    const steps = [
+      () => this.cleanupFailedCreate(orgId, undefined),
+      () => this.cleanupFailedCreate(undefined, newUserId),
+    ];
+    for (const step of steps) {
+      try {
+        await step();
+      } catch (err) {
+        this.logger.error(`${context}: ${logReason(err)}`);
+      }
     }
   }
 
@@ -644,6 +752,10 @@ export class AdminOrganizationsService {
   }): Promise<BootstrappedOwner> {
     if (input.ownerUserId) {
       const response = await this.supabase.getAuthAdminUser(input.ownerUserId);
+      if (!response.ok && !goTrueRefused(response.status)) {
+        this.logger.error(`account not read: ${this.formatGoTrueDetail(response)}`);
+        throw new OwnWordsError('the read of an account failed');
+      }
       if (!response.ok || !response.data?.id) {
         throw new BadRequestException(`User ${input.ownerUserId} not found`);
       }
@@ -695,6 +807,10 @@ export class AdminOrganizationsService {
       this.logger.error(
         `Failed to create organizer account for ${maskEmail(ownerEmail)}: ${this.formatGoTrueDetail(response)}`,
       );
+      // GoTrue refusing the address is the request's; GoTrue down or throttled is our fault.
+      if (!goTrueRefused(response.status)) {
+        throw new OwnWordsError('the creation of an account failed');
+      }
       throw new BadRequestException('Failed to create organizer account');
     }
 
@@ -748,9 +864,12 @@ export class AdminOrganizationsService {
       entityId,
       payload,
     });
+    // Best-effort, as `insertAuditLog` leaves it to each caller: a missing audit row must never
+    // fail the change it describes. Logged by its code in words, never the database's text.
     if (error) {
-      // audit_log table not yet created (pre-T-101) — non-fatal
-      this.logger.warn(`Could not write audit log for ${action} on ${entityType}:${entityId}`);
+      this.logger.warn(
+        `Could not write audit log for ${action} on ${entityType}:${entityId}: ${databaseReason(error)}`,
+      );
     }
   }
 
@@ -804,13 +923,15 @@ export class AdminOrganizationsService {
 
     while (page <= 10) {
       const response = await this.supabase.listAuthAdminUsers(page, perPage);
+      // The page and its size are ours: no failure of this list is the request's, so each is a
+      // fault (a 500 in our words), never a 400.
       if (!response.ok || !response.data) {
-        this.logger.warn(
+        this.logger.error(
           `Could not inspect organizer accounts via internal GoTrue: ${this.formatGoTrueDetail(
             response,
           )}`,
         );
-        throw new BadRequestException('Could not inspect organizer accounts');
+        throw new OwnWordsError('the list of accounts failed');
       }
 
       const user = response.data.users.find(
