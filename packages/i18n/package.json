@@ -38,9 +38,9 @@
     "test": "tsc --project tsconfig.json && node dist/index.test.js && node dist/encoding.test.js && node dist/no-literal-string-rule.test.js && node dist/t-key-references.test.js"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "eslint": "^10.15.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
