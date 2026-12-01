@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   OnModuleInit,
   ServiceUnavailableException,
@@ -28,6 +29,8 @@ import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 import { UUID_SHAPE as UUID_RE } from '../../common/uuid-shape';
 import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 
@@ -53,8 +56,14 @@ export type PlatformAIConfig = {
   updatedAt: string | null;
 };
 
+/** The answer to a saved ceiling: its spend is null when only the read after the save failed. */
+export type SavedPlatformBudget = Omit<PlatformAIConfig, 'spentMtdEur'> & {
+  spentMtdEur: number | null;
+};
+
 @Injectable()
 export class PlatformAISettingsService implements OnModuleInit {
+  private readonly logger = new Logger(PlatformAISettingsService.name);
   private secretKey!: Buffer;
   private adapters!: Record<AIProvider, ProviderAdapter>;
   private keys!: AiKeyStore;
@@ -141,6 +150,21 @@ export class PlatformAISettingsService implements OnModuleInit {
       { onConflict: 'setting_key' },
     );
     if (error) throw databaseFailed('the write of platform_ai_settings', error);
+  }
+
+  /**
+   * Saves the ceiling, then answers the settings. The read after the save never fails it: its
+   * failure is reported (ruling 1155), and the answer says what was saved without the spend.
+   */
+  async saveBudget(monthlyBudgetEur: number | null): Promise<SavedPlatformBudget> {
+    await this.updateBudget(monthlyBudgetEur);
+    try {
+      return await this.getConfig();
+    } catch (err) {
+      this.logger.error(`The platform AI budget was saved, not read back: ${logReason(err)}`);
+      captureApiException(err, { door: 'admin/ai-settings/budget' });
+      return { monthlyBudgetEur, spentMtdEur: null, updatedAt: null };
+    }
   }
 
   // ── Model-sync support (registry ↔ live drift) ─────────────────────────────

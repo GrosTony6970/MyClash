@@ -1,4 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { captureApiException } from '../../common/observability/sentry';
 import { PlatformAISettingsService } from './platform-ai-settings.service';
 import { encryptAiKey } from '../ai-providers/ai-key-crypto';
 import { estimateMaxCostEur, getDefaultModel } from '../ai-providers/model-registry';
@@ -6,6 +8,8 @@ import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import type * as Registry from '../ai-providers/model-registry';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 // Every call is estimated at €0.05: Marc's numbers for the budget boundary (ruling 1165).
 vi.mock('../ai-providers/model-registry', async (importOriginal) => ({
@@ -43,6 +47,8 @@ const mockFlags = { isEnabled: vi.fn().mockResolvedValue(false) };
 
 const AI_KEY_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const SECRET_BUF = Buffer.from(AI_KEY_SECRET, 'hex');
+
+const FAULT = { data: null, error: { message: 'connection to db.internal refused' } };
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};
@@ -175,7 +181,6 @@ describe('PlatformAISettingsService', () => {
 
   // A fault is never "no key", "no ceiling" or a save with the database's own words (ruling 1162).
   describe('a failed read or write of the platform AI settings', () => {
-    const FAULT = { data: null, error: { message: 'connection to db.internal refused' } };
     beforeEach(() => quietDatabaseLog());
 
     it('the active key read answers a fault, not "no key"', async () => {
@@ -203,6 +208,53 @@ describe('PlatformAISettingsService', () => {
       await expect(makeService().updateBudget(-1)).rejects.toMatchObject({
         response: { code: 'database_refused' },
       });
+    });
+  });
+
+  describe('saveBudget', () => {
+    const SAVED = { data: { monthly_budget_eur: 25, updated_at: '2026-11-01' }, error: null };
+    const spend = (result: unknown) => ({
+      platform_ai_settings: () => chain(SAVED),
+      ai_usage_log: () => chain(result),
+      platform_ai_usage_log: () => chain({ data: [{ cost_eur: 2 }], error: null }),
+    });
+    const over = (tables: Record<string, () => unknown>) =>
+      fromMock.mockImplementation((table: string) => tables[table]!());
+
+    beforeEach(() => vi.mocked(captureApiException).mockClear());
+
+    it('answers the settings as saved', async () => {
+      over(spend({ data: [{ cost_eur: 3 }], error: null }));
+      await expect(makeService().saveBudget(25)).resolves.toEqual({
+        monthlyBudgetEur: 25,
+        spentMtdEur: 5,
+        updatedAt: '2026-11-01',
+      });
+      expect(captureApiException).not.toHaveBeenCalled();
+    });
+
+    it('a spend that cannot be read after the save is reported: the save is answered', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      over(spend(FAULT));
+      await expect(makeService().saveBudget(25)).resolves.toEqual({
+        monthlyBudgetEur: 25,
+        spentMtdEur: null,
+        updatedAt: null,
+      });
+      expect(captureApiException).toHaveBeenCalledTimes(1);
+      expect(captureApiException).toHaveBeenCalledWith(expect.any(Error), {
+        door: 'admin/ai-settings/budget',
+      });
+    });
+
+    it('a ceiling that is not saved is a fault, and nothing is read after it', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      fromMock.mockClear();
+      over({ platform_ai_settings: () => chain(FAULT) });
+      await expect(makeService().saveBudget(25)).rejects.toThrow(
+        new OwnWordsError('the write of platform_ai_settings: no code'),
+      );
+      expect(fromMock).toHaveBeenCalledTimes(1);
     });
   });
 

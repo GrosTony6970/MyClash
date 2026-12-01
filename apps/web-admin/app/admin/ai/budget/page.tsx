@@ -41,7 +41,9 @@ export default function AdminAIBudgetPage() {
   }, [apiUrl, t]);
 
   async function saveBudget(value: number | null) {
-    const r = await apiRequest<PlatformAIConfig>(apiUrl, '/api/v1/admin/ai-settings/budget', {
+    const r = await apiRequest<
+      Omit<PlatformAIConfig, 'spentMtdEur'> & { spentMtdEur: number | null }
+    >(apiUrl, '/api/v1/admin/ai-settings/budget', {
       method: 'PATCH',
       body: { monthlyBudgetEur: value },
     });
@@ -53,7 +55,12 @@ export default function AdminAIBudgetPage() {
       const reason = t('admin.aiSettings.budgetError');
       throw new Error(failureMessage(r, t, reason) ?? reason);
     }
-    setConfig(r.data);
+    // The spend is null when only its read after the save failed: the one on screen stays.
+    const saved = r.data;
+    setConfig((shown) => ({
+      ...saved,
+      spentMtdEur: saved.spentMtdEur ?? shown?.spentMtdEur ?? 0,
+    }));
   }
 
   return (
