@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  selectsFor,
+  writesTo,
+} from '../../common/testing/supabase-chain';
+import { ClockService } from './clock.service';
 import { ScoringService } from './scoring.service';
 
 /**
@@ -25,6 +31,17 @@ const record = (found: string, more: Seed = {}) => ({
   previous_match_state: { status: found },
   ...more,
 });
+/** The bout of Chloé, a reserve, read with a record. */
+const ITS_BOUT = {
+  red_registration_id: 'reg-chloe',
+  red_team_id: null,
+  blue_registration_id: 'reg-marc',
+  blue_team_id: null,
+};
+const ON = { forfeiting_registration_id: 'reg-chloe', forfeiting_team_id: null, matches: ITS_BOUT };
+/** Paul's: she has his place. */
+const LEFT = { ...ON, forfeiting_registration_id: 'reg-paul' };
+
 /** Another bout, completed and cut short by a forfeit: a read that names no bout finds it. */
 const OTHER_BOUT = { id: 'other', status: 'completed' };
 const OTHER_RECORD = record('paused', { match_id: 'other' });
@@ -116,6 +133,87 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
     expect(recompute).not.toHaveBeenCalled();
   });
 
+  // Paul did not show, Chloé was seated, and the close of his record met a blip. She won at the
+  // cap: her sheet, counted again, would complete the bout again in the same call.
+  it('nor is one a reserve fought to its end, the close of the record failed', async () => {
+    const { clock, scoring, recompute } = setup('completed', [record('scheduled', LEFT)]);
+
+    await expect(scoring.clockAction(BOUT, 'reopen')).resolves.toBe(HALTED);
+
+    expect(clock.clockAction).toHaveBeenCalledTimes(1);
+    expect(recompute).not.toHaveBeenCalled();
+  });
+
+  it('that Reopen, over the real clock: her result is undone, and stays undone', async () => {
+    const at = (minute: number) => `2026-04-25T09:0${minute}:00.000Z`;
+    const event = (sequence: number, type: string) => ({
+      id: `e${sequence}`,
+      match_id: BOUT,
+      sequence,
+      type,
+      occurred_at: at(sequence),
+      reason: null,
+      adjustment_ms: null,
+    });
+    const db = mockSupabase({
+      matches: {
+        rows: [
+          {
+            id: BOUT,
+            ...ITS_BOUT,
+            status: 'completed',
+            red_score: 5,
+            blue_score: 3,
+            winner_registration_id: 'reg-chloe',
+            end_reason: 'first_to_points',
+            locked_at: null,
+            started_at: at(1),
+            rounds_json: null,
+            current_round: 1,
+            match_number_label: 'P1M1',
+            phases: { type: 'single_elim', tournaments: { ruleset_config: {} } },
+          },
+        ],
+      },
+      match_events: { rows: [event(1, 'start'), event(2, 'end')] },
+      match_forfeits: { rows: [record('scheduled', LEFT)] },
+      exchanges: { rows: [] },
+      match_penalties: { rows: [] },
+    });
+    const completion = { onMatchUncompleted: vi.fn(async () => undefined) };
+    const clock = new ClockService(db as never, completion as never);
+    const scoring = new ScoringService(db as never, undefined as never, clock);
+
+    await scoring.clockAction(BOUT, 'reopen');
+
+    expect(completion.onMatchUncompleted).toHaveBeenCalledTimes(1);
+    // One write of the bout: the Reopen's. No count after it.
+    expect(writesTo(db, 'matches').map((write) => write.row)).toEqual([
+      expect.objectContaining({ status: 'paused', winner_registration_id: null, end_reason: null }),
+    ]);
+    expect(selectsFor(db.from, 'exchanges')).toEqual([]);
+  });
+
+  it('the live record of the Fighter on the bout is read beside it', async () => {
+    const { scoring, steps } = setup('completed', [
+      record('scheduled', LEFT),
+      record('paused', ON),
+    ]);
+
+    await scoring.clockAction(BOUT, 'reopen');
+
+    expect(steps).toEqual(['clock', 'sheet']);
+  });
+
+  it('a team’s record never left its bout', async () => {
+    const team = { ...LEFT, forfeiting_registration_id: null, forfeiting_team_id: 'team-a' };
+    const { scoring, steps } = setup('completed', [record('paused', team)]);
+
+    await scoring.clockAction(BOUT, 'reopen');
+
+    expect(steps).toEqual(['clock', 'sheet']);
+  });
+
   it('a bout being fought pays one read, and its sheet is not read', async () => {
     // Its send stopped after the record: the bout was never completed.
     const { db, scoring, recompute } = setup('running', FORFEITED);
@@ -144,7 +242,9 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
     await scoring.clockAction(BOUT, 'reopen');
 
     expect(selectsFor(db.from, 'matches')).toEqual(['status, red_score, blue_score']);
-    expect(selectsFor(db.from, 'match_forfeits')).toEqual(['previous_match_state']);
+    expect(selectsFor(db.from, 'match_forfeits')).toEqual([
+      'previous_match_state, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+    ]);
     expect(filtersFor(db.from, 'match_forfeits', 'is')).toEqual([
       ['voided_at', null],
       ['replaced_at', null],

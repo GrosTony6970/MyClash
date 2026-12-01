@@ -45,6 +45,7 @@ import {
 import { endedAtOf } from './ended-at';
 import { endRefusal } from './level-at-time-refusal';
 import { endedByForfeitRecord, forfeitHoldsMatch } from './forfeit-end-reason';
+import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from './forfeit-replaced';
 import { againOnCollision, BOUT_COMPLETED, elapsedAt, eventStatusOf } from './late-press';
 import { nextSequence } from './timeline-sequence';
 import { advanceRound, type LateRoundPress } from './round-advance';
@@ -121,6 +122,9 @@ export const MATCH_ROW_SELECT =
 export const ROUND_CONTEXT_SELECT =
   'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status, winner_registration_id, winner_team_id, match_number_label, current_round, rounds_json, red_round_wins, blue_round_wins, awaiting_round_advance, back_in_play_at, phases(type, tournaments(events(status))), ' +
   BOUT_RULES;
+
+/** The live record of a completed bout, and whether its Fighter left it (`hasLeftItsBout`). */
+const HELD_RECORD_SELECT = `previous_match_state, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`;
 
 /** A side's id column of a `matches` row: an id, or null while the side is not that kind. */
 type Id = string | null;
@@ -1644,7 +1648,8 @@ export class ScoringService {
    * A completed bout a live record holds (a forfeit, a black card, an
    * override): the score on its row and what the record found, or null. The
    * record is asked, not the row's end reason. A bout being fought pays the
-   * first read only.
+   * first read only. Not a record whose Fighter left the bout, its close failed
+   * (ruling 1215): the result is the reserve's.
    */
   private async heldResult(matchId: string): Promise<HeldResult | null> {
     const bout = await this.supabase.service
@@ -1657,13 +1662,14 @@ export class ScoringService {
     if (row?.status !== 'completed') return null;
     const { data, error } = await this.supabase.service
       .from('match_forfeits')
-      .select('previous_match_state')
+      .select(HELD_RECORD_SELECT)
       .eq('match_id', matchId)
       .is('voided_at', null)
       .is('replaced_at', null);
     if (error) throw new Error(`Could not read the forfeit record of a match: ${error.message}`);
-    const record = ((data ?? []) as Array<{ previous_match_state: HeldResult['found'] }>)[0];
-    return record ? { row, found: record.previous_match_state } : null;
+    const records = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    const record = records.find((live) => !hasLeftItsBout(live));
+    return record ? { row, found: record['previous_match_state'] as HeldResult['found'] } : null;
   }
 
   /**

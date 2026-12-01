@@ -183,8 +183,8 @@
     },
     "apps/api/src/modules/matches/scoring.service.ts": {
       "verdict": "side-key",
-      "hits": 10,
-      "why": "a card is placed by `sideKey` of its Registration or team column (`:639`); both card reads select `team_id` (`:485`, `:1316`); the mapper and the winner writes read sides by `sideKey` (`:156`)"
+      "hits": 11,
+      "why": "a card is placed by `sideKey` of its Registration or team column (`:639`); both card reads select `team_id` (`:485`, `:1316`); the mapper and the winner writes read sides by `sideKey` (`:156`); a live record is asked whether its Fighter left the bout (`hasLeftItsBout`)"
     },
     "apps/api/src/modules/matches/time-limit-result.ts": {
       "verdict": "side-key",
