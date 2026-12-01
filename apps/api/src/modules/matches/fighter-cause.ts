@@ -90,7 +90,7 @@ export async function liveForfeitsOf(db: Client, fighter: Fighter): Promise<Row[
   const result = await db
     .from('match_forfeits')
     .select(
-      'id, match_id, reason, fighter_outcome, parent_forfeit_id, auto_created, under_out_status, previous_match_state, resulting_match_state, replaced_at, created_at',
+      'id, match_id, reason, fighter_outcome, parent_forfeit_id, auto_created, under_out_status, winner_registration_id, winner_team_id, previous_match_state, resulting_match_state, replaced_at, created_at',
     )
     .eq('tournament_id', fighter.tournamentId)
     .eq('forfeiting_registration_id', fighter.id)

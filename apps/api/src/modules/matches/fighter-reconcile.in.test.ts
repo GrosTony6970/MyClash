@@ -50,6 +50,7 @@ describe('a Fighter back in: the bouts forfeited because she was out come back',
         done('m-4'),
         bout('m-running', 'pool-1', 'running'),
         { ...done('m-refought'), end_reason: 'time_limit', winner_registration_id: 'reg-ana' },
+        { ...done('m-unstamped'), end_reason: 'time_limit', winner_registration_id: 'reg-ana' },
       ],
       forfeits: [
         forfeit('a-1', { match_id: 'm-1', auto_created: true, resulting_match_state: FORFEITED }),
@@ -66,6 +67,8 @@ describe('a Fighter back in: the bouts forfeited because she was out come back',
           auto_created: true,
           resulting_match_state: FORFEITED,
         }),
+        // The same, its record cut short before it kept its result.
+        forfeit('a-unstamped', { match_id: 'm-unstamped', auto_created: true }),
         // Recorded by hand under a withdrawal since voided (105), and under one still live.
         forfeit('h-voided-root', { match_id: 'm-3', parent_forfeit_id: 'root-gone' }),
         forfeit('h-live-root', { match_id: 'm-4', parent_forfeit_id: 'root-live' }),
@@ -102,7 +105,7 @@ describe('a Fighter back in: the bouts forfeited because she was out come back',
     expect(voided(db)).toEqual([{ id: 'h-closed', byReturn: true }]);
     expect(boutsWritten(db)).toEqual([]);
     expect(selectsFor(db.from, 'match_forfeits')).toContain(
-      'id, match_id, reason, fighter_outcome, parent_forfeit_id, auto_created, under_out_status, previous_match_state, resulting_match_state, replaced_at, created_at',
+      'id, match_id, reason, fighter_outcome, parent_forfeit_id, auto_created, under_out_status, winner_registration_id, winner_team_id, previous_match_state, resulting_match_state, replaced_at, created_at',
     );
     expect(matchRulesetForTournament).not.toHaveBeenCalled();
   });
@@ -115,9 +118,10 @@ describe('a Fighter back in: the bouts forfeited because she was out come back',
       { id: 'a-2', byReturn: true },
       { id: 'a-run', byReturn: true },
       { id: 'a-refought', byReturn: true },
+      { id: 'a-unstamped', byReturn: true },
       { id: 'h-voided-root', byReturn: true },
     ]);
-    expect(result).toMatchObject({ forfeited: 0, broughtBack: 5 });
+    expect(result).toMatchObject({ forfeited: 0, broughtBack: 6 });
   });
 
   it('puts each bout back as the record found it, but one in play or fought again', async () => {
@@ -157,13 +161,13 @@ describe('a Fighter back in: the bouts forfeited because she was out come back',
       throw new Error('no sheet');
     });
     await settle();
-    expect(voidedWhenAsked).toEqual([1, 2, 5]);
-    expect(voided(db)).toHaveLength(5);
+    expect(voidedWhenAsked).toEqual([1, 2, 6]);
+    expect(voided(db)).toHaveLength(6);
   });
 
   it('asks for the column its divergence check reads', async () => {
     // The double returns whole rows whatever the select names: without the column the check
-    // reads `{}`, answers null for every record, and a bout fought again is written over.
+    // reads `{}`, and judges every record as one that kept no result.
     const { db, settle } = seed();
     await settle();
     expect(selectsFor(db.from, 'match_forfeits')[0]).toContain('resulting_match_state');
@@ -324,6 +328,8 @@ describe('a bring-back the database refuses', () => {
         // The bouts' phases: a Pool bout, never over (126).
         { data: [{ id: 'm-1', phase_id: 'pool-1' }], error: null },
         { data: [{ id: 'm-1', status: 'completed' }], error: null },
+        // The result its record made, which kept no stamp.
+        { data: { status: 'completed', end_reason: 'forfeit' }, error: null },
         { data: null, error: { message: 'a lock' } },
       ],
     });

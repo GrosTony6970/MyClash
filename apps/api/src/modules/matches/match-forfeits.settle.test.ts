@@ -256,10 +256,17 @@ describe('taking a forfeit back settles its Fighter: no status it found is writt
     downstream_match_ids: [],
     previous_match_state: { status: 'running', red_score: 2, blue_score: 3 },
     resulting_match_state: {},
+    winner_registration_id: 'reg-blue',
   });
+  /** The bout its record completed. */
+  const HELD = {
+    status: 'completed',
+    winner_registration_id: 'reg-blue',
+    end_reason: 'forfeit',
+  };
 
   it('settles once the record is stamped, and writes no status', async () => {
-    const { db, service, status } = bout(ASKS, [standing], 'pool', { status: 'completed' });
+    const { db, service, status } = bout(ASKS, [standing], 'pool', HELD);
     await service.voidForfeit('ff-m1');
     expect(settles(status)).toEqual([expect.objectContaining({ fighter: 'reg-red@tournament-1' })]);
     const stamp = writesTo(db, 'match_forfeits').find((write) =>

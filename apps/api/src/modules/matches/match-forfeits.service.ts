@@ -40,7 +40,6 @@ import {
   insertForfeit,
   matchSnapshot,
   readSheetAgain,
-  recordedResultDiverged,
   reopenClockTakenBack,
   resolveScores,
   restoreMatchState,
@@ -73,6 +72,7 @@ import { FighterStatusService, type SettleInput } from './fighter-status.service
 import { FrozenResultsGuard } from './frozen-results.guard';
 import { forfeitEndReason } from './forfeit-end-reason';
 import { hasBeenFought } from './fought-match';
+import { recordedResultDiverged } from './recorded-result';
 import { matchLocked } from './match-locked';
 import { isSideOfBout, sideKindsOf } from './named-side';
 import { clearVoidThenFail, stampForfeitVoided } from './forfeit-void';
@@ -1105,7 +1105,8 @@ export class MatchForfeitsService {
    * completed is fought under its record to a finish of its own, so no
    * status-shaped check notices. (A reset, a Reopen and a correction void the
    * live record before they put a bout back in play, and the void of a record a
-   * reserve closed does not touch the bout.) Restoring
+   * reserve closed does not touch the bout.) A record that kept no result is
+   * compared too (`recordedResultDiverged`). Restoring
    * `previous_match_state` over it writes the pre-forfeit snapshot straight over
    * a real played result and the scores are gone.
    *

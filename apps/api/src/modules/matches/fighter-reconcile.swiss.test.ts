@@ -361,7 +361,11 @@ describe('a bout a door put back', () => {
       data: [{ id: 'reg-bob', tournament_id: 't1', status, out_since: null }],
       error: null,
     });
-    const BOBS = { ...bout('m-bob', 'swiss-1', 'completed'), swiss_round_id: 'round-3' };
+    const BOBS = {
+      ...bout('m-bob', 'swiss-1', 'completed'),
+      swiss_round_id: 'round-3',
+      end_reason: 'forfeit',
+    };
     const { deps, settle } = swissOf({
       statuses: ['checked_in'],
       registrationsTable: [

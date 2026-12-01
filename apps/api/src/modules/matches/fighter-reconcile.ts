@@ -7,7 +7,6 @@ import {
   liveMatchIds,
   matchSnapshot,
   readSheetAgain,
-  recordedResultDiverged,
   reopenClockTakenBack,
   resolveScores,
   restoreMatchState,
@@ -21,6 +20,7 @@ import { causeOf, liveForfeitsOf, rowsOf, type Cause, type Fighter } from './fig
 import { swissPhasesOver } from './fighter-swiss';
 import { forfeitEndReason } from './forfeit-end-reason';
 import { isReplaced } from './forfeit-replaced';
+import { recordedResultDiverged } from './recorded-result';
 import { stampForfeitVoided, type ForfeitVoidActor } from './forfeit-void';
 import type { SideColumns } from './winner-columns';
 
@@ -334,8 +334,8 @@ async function voidedAmong(db: Client, ids: string[]): Promise<Set<string>> {
 /**
  * One record voided, its bout put back. Three reasons to leave the bout alone, and the record voids
  * either way: a reserve has the Fighter's place on it (ruling 1215), it is in play ('running' or
- * 'paused'), or it was fought again to a result of its own (the divergence check). Its clock reopens and its sheet is read again (ruling 330). True when
- * the bout was put back.
+ * 'paused'), or it was fought again to a result of its own (the divergence check). A bout put back
+ * has its clock reopened and its sheet read again (ruling 330). True when the bout was put back.
  */
 async function putBack(
   deps: BoutDeps,

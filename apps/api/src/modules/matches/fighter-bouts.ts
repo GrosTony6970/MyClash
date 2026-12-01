@@ -196,7 +196,7 @@ export function matchSnapshot(match: Row) {
  * The seven snapshot columns, read fresh. Null when the match is gone; a read that failed is a
  * server error, never "nothing to compare" (a void would write over a bout fought since).
  */
-async function readMatchSnapshot(db: Client, matchId: string): Promise<Row | null> {
+export async function readMatchSnapshot(db: Client, matchId: string): Promise<Row | null> {
   const { data, error } = await db
     .from('matches')
     .select(
@@ -227,34 +227,6 @@ export async function stampResultingState(
   // Unsaved, a later void compares nothing and puts the bout back over a result fought since.
   if (error) throw new Error(`Forfeit ${forfeitId} did not keep its result: ${error.message}`);
   return true;
-}
-
-/** What makes one result different from another. See `recordedResultDiverged`. */
-const RESULT_DECISION_KEYS = [
-  'status',
-  'winner_registration_id',
-  'winner_team_id',
-  'red_score',
-  'blue_score',
-  'end_reason',
-] as const;
-
-/**
- * Has the bout moved off the result this record produced? Null when there is nothing to compare
- * (a record written before migration 0186 carries an empty object). `ended_at` is NOT compared:
- * it comes back from Postgres in another string form than the ISO value written. A real fight
- * writes its own `end_reason`, never 'forfeit' or 'black_card'.
- */
-export async function recordedResultDiverged(
-  db: Client,
-  matchId: string,
-  forfeit: Row,
-): Promise<boolean | null> {
-  const recorded = (forfeit['resulting_match_state'] as Row | null) ?? {};
-  if (Object.keys(recorded).length === 0) return null;
-  const current = await readMatchSnapshot(db, matchId);
-  if (!current) return null;
-  return RESULT_DECISION_KEYS.some((key) => (current[key] ?? null) !== (recorded[key] ?? null));
 }
 
 /**

@@ -111,6 +111,9 @@ describe('the take-back reads the bouts it feeds when it runs (ruling 1205)', ()
           {
             id: 'forfeit-1',
             match_id: 'qf-1',
+            forfeiting_registration_id: 'reg-paul',
+            winner_registration_id: 'reg-marc',
+            reason: 'injury',
             parent_forfeit_id: null,
             downstream_match_ids: [],
             voided_at: null,
@@ -120,7 +123,15 @@ describe('the take-back reads the bouts it feeds when it runs (ruling 1205)', ()
       },
       matches: {
         rows: [
-          { id: 'qf-1', status: 'completed', locked_at: null },
+          {
+            id: 'qf-1',
+            status: 'completed',
+            locked_at: null,
+            red_registration_id: 'reg-paul',
+            blue_registration_id: 'reg-marc',
+            winner_registration_id: 'reg-marc',
+            end_reason: 'forfeit',
+          },
           { id: 'sf-1', ...semi },
         ],
       },
