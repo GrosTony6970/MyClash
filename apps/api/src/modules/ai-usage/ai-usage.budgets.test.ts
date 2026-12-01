@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { mockSupabase } from '../../common/testing/supabase-chain';
+import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { AIUsageService } from './ai-usage.service';
 import { BudgetExceededException } from './budget-exceeded.exception';
 import { SpendCapExceededException } from './spend-cap.exception';
@@ -26,14 +26,16 @@ const flags = { isEnabled: vi.fn(async () => false) };
 /**
  * One €5.00 limit, `spent` this month on the organisations' keys (the Event's and the
  * organisation's own), and `platformKey` on the platform key. Simulated usage tables, so the
- * month and the owner filters apply.
+ * month and the owner filters apply. €1.00 of each spend is a call still under way, whose pending row
+ * holds its estimate (ruling 1163): a sum that leaves it out spends it twice.
  */
-function serviceIn(
-  limit: 'platform' | 'organization' | 'event',
-  spent: number,
-  platformKey = 0,
-): AIUsageService {
+function worldOf(limit: 'platform' | 'organization' | 'event', spent: number, platformKey = 1) {
   const now = new Date().toISOString();
+  const split = (total: number, columns: Record<string, string>) =>
+    [
+      ['done', total - 1],
+      ['pending', 1],
+    ].map(([status, cost]) => ({ ...columns, status, cost_eur: String(cost) }));
   const db = mockSupabase({
     platform_ai_settings: {
       data: { monthly_budget_eur: limit === 'platform' ? 5 : null },
@@ -45,22 +47,13 @@ function serviceIn(
     },
     events: { data: { ai_spend_cap_eur: limit === 'event' ? 5 : null }, error: null },
     ai_usage_log: {
-      rows: [
-        {
-          organization_id: 'org-1',
-          event_id: 'event-1',
-          called_at: now,
-          cost_eur: String(spent),
-          status: 'done',
-        },
-      ],
+      rows: split(spent, { organization_id: 'org-1', event_id: 'event-1', called_at: now }),
     },
-    platform_ai_usage_log: {
-      rows: [{ created_at: now, cost_eur: String(platformKey), status: 'done' }],
-    },
+    platform_ai_usage_log: { rows: split(platformKey, { created_at: now }) },
   });
-  return new AIUsageService(providers as never, db as never, flags as never);
+  return { db, service: new AIUsageService(providers as never, db as never, flags as never) };
 }
+const serviceIn = (...world: Parameters<typeof worldOf>) => worldOf(...world).service;
 
 const outcome = (service: AIUsageService) =>
   service.generateWithCap('org-1', 'event-1', 'nlq', request).then(
@@ -95,10 +88,23 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
     ],
   ] as const)('%s', (_name, limit, refusal, sentence) => {
     it.each(BOUNDARY)('%s', async (_case, spent, runs) => {
-      const result = await outcome(serviceIn(limit, spent));
+      // The platform budget counts the platform key too: €1.00 of it here.
+      const onKeys = limit === 'platform' ? spent - 1 : spent;
+      const result = await outcome(serviceIn(limit, onKeys));
       if (runs) expect(result).toBe('ran');
       else expect(result).toBeInstanceOf(refusal);
       expect(run).toHaveBeenCalledTimes(runs ? 1 : 0);
+    });
+
+    // A projection with no cost sums to nothing, and every budget allows.
+    it('sums the cost column of every row it counts', async () => {
+      const { db, service } = worldOf(limit, 4.98);
+      await outcome(service);
+      const asked = [
+        ...selectsFor(db.from, 'ai_usage_log'),
+        ...selectsFor(db.from, 'platform_ai_usage_log'),
+      ];
+      expect(asked).toEqual(limit === 'platform' ? ['cost_eur', 'cost_eur'] : ['cost_eur']);
     });
 
     // The limit in true words, with no amount and no id.
@@ -109,11 +115,11 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
 
   // Ruling 1167: the platform key's own spend counts toward the platform budget.
   it('counts the platform key’s spend in the platform budget', async () => {
-    expect(await outcome(serviceIn('platform', 4.9, 0.08))).toBeInstanceOf(BudgetExceededException);
+    expect(await outcome(serviceIn('platform', 3.9, 1.08))).toBeInstanceOf(BudgetExceededException);
   });
 
   it('sums both usage tables in one platform month spend', async () => {
-    expect(await serviceIn('platform', 1.25, 0.5).platformMonthlySpend()).toBeCloseTo(1.75, 12);
+    expect(await serviceIn('platform', 1.25, 1.5).platformMonthlySpend()).toBeCloseTo(2.75, 12);
   });
 
   // A switch or a limit that cannot be read refuses the call before it is paid (ruling 1162): an

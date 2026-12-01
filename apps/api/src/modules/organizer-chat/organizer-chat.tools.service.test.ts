@@ -26,6 +26,10 @@ describe('the organiser chat’s read tools', () => {
     );
 
     expect(result).toEqual({ error: READ_FAILED });
+    // Our words, and they are written: no line at all would hide the failure.
+    expect(logged.mock.calls.map(([line]) => line as string)).toContain(
+      "The organiser chat's list_tournaments read failed: the read of tournaments: no code",
+    );
     expect(JSON.stringify(logged.mock.calls)).not.toContain('lea@example.com');
   });
 
