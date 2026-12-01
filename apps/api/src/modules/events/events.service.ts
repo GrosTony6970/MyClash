@@ -33,6 +33,7 @@ import { hasPlatformTier } from '../../common/auth/platform-role';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
 import { normalizePersonName, type WeaponRating } from '../hema-ratings/weapon-rating';
+import { applyReachable } from '../fighters/directory-predicate';
 import { resolveCatalogWeapon } from '../fighters/weapon-catalog.util';
 import { OrganizationsService, roleAtLeast } from '../organizations/organizations.service';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
@@ -1356,10 +1357,13 @@ export class EventsService {
       //    renamed from `fighters` in migration 0023, never gained one) —
       //    we pick up `claimed_by_user_id` instead so we can resolve email
       //    from `persons` below.
-      const { data: globals, error: globalsErr } = await this.supabase.service
-        .from('global_persons')
-        .select('id, club_id, given_name, family_name, claimed_by_user_id')
-        .in('club_id', clubIds);
+      //    Live profiles only: an erased, merged or deleted one is nobody's member.
+      const { data: globals, error: globalsErr } = await applyReachable(
+        this.supabase.service
+          .from('global_persons')
+          .select('id, club_id, given_name, family_name, claimed_by_user_id')
+          .in('club_id', clubIds),
+      );
       if (globalsErr) throw databaseFailed('the read of global_persons', globalsErr);
       const rows = (globals ?? []) as Array<{
         id: string;
