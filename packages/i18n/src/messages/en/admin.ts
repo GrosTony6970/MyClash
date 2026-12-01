@@ -1030,12 +1030,12 @@ export const admin = {
       disableHelp: 'Block sign-in without deleting account data.',
       safeDeleteHelp: 'Delete the Auth account only when no MyClash references remain.',
       cleanupDeleteHelp:
-        'Remove supported private links, then delete the Auth account while keeping historical facts.',
+        'Erase the personal data, remove the private links, then delete the Auth account. Names and results stay.',
       confirmToggle: 'Are you sure you want to {action} {account}?',
       confirmSafeDelete:
         'Safe delete removes the Auth account only if no MyClash references exist. Continue for {account}?',
       confirmCleanupDelete:
-        'Force cleanup delete removes account access and private links before deleting Auth. Historical event facts remain. Continue for {account}?',
+        'Force cleanup delete erases the personal data of this account and removes its access before deleting Auth. This cannot be undone. Names and event results remain. Continue for {account}?',
       blockers: 'Blocked by',
       failed: 'Action failed. Please try again.',
     },

@@ -60,7 +60,12 @@ describe('AdminUsersService — admin-initiated password recovery', () => {
     auditInserts.length = 0;
     vaultUpserts.length = 0;
     fromMock.mockImplementation((table: string) => chain(table));
-    service = new AdminUsersService(mockSupabase as never, mockMail as never, mockConfig as never);
+    service = new AdminUsersService(
+      mockSupabase as never,
+      mockMail as never,
+      mockConfig as never,
+      {} as never,
+    );
   });
 
   describe('regenerateTempPassword', () => {
@@ -239,7 +244,12 @@ describe('AdminUsersService — platform role management', () => {
       detail: {},
       data: { id: 'target-1', email: 'target@example.com' },
     });
-    service = new AdminUsersService(mockSupabase as never, mockMail as never, mockConfig as never);
+    service = new AdminUsersService(
+      mockSupabase as never,
+      mockMail as never,
+      mockConfig as never,
+      {} as never,
+    );
   });
 
   it.each(['super_admin', 'platform_admin', 'platform_viewer'] as const)(

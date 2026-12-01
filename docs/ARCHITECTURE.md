@@ -3930,7 +3930,9 @@ Five details that matter:
   erasure receipt is written once the data is erased, BEFORE the account is removed (ruling
   367), so it stands either way. A removal that fails and is tried again writes a second
   receipt.
-- **What an account deletion reaches** (`privacy/erasure-reach.ts`): the profile and the Event rows
+- **What an account deletion reaches** (`privacy/erasure-reach.ts`; a super admin's force cleanup
+  delete runs the same erasure and receipt first, ruling 1263, while a safe delete refuses an account
+  that holds a reference): the profile and the Event rows
   the account claims, every profile merged into that one, transitively, that no account holds (ruling
   1262: an anonymisation too), and an Event row linked to a reached profile that no account claims, when
   it carries the account's own confirmed address (rulings 1261, 1269). The link alone is no proof: an

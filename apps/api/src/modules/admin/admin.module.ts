@@ -6,6 +6,7 @@ import { LeaguesModule } from '../leagues/leagues.module';
 import { FrozenResultsModule } from '../matches/frozen-results.module';
 import { MatchesModule } from '../matches/matches.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { PrivacyModule } from '../privacy/privacy.module';
 import { SupabaseService } from '../supabase/supabase.service';
 import { HemaRatingsAdminController } from './hema-ratings-admin.controller';
 import { AIDataQualityController } from './ai-data-quality.controller';
@@ -83,6 +84,8 @@ import { WeaponsAdminService } from './weapons/weapons-admin.service';
     AIUsageModule,
     // The club delete ranks the Leagues its Events fed again (ruling 233).
     LeaguesModule,
+    // The force cleanup delete erases the person (ruling 1263).
+    PrivacyModule,
   ],
   controllers: [
     OrganizationsAdminController,

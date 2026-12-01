@@ -1030,12 +1030,12 @@ export const admin = {
       disableHelp: 'Bloquer la connexion sans supprimer les données du compte.',
       safeDeleteHelp: 'Supprimer le compte Auth seulement quand aucune référence MyClash ne reste.',
       cleanupDeleteHelp:
-        'Retirer les liens privés pris en charge, puis supprimer le compte Auth en conservant les faits historiques.',
+        'Effacer les données personnelles, retirer les liens privés, puis supprimer le compte Auth. Les noms et les résultats restent.',
       confirmToggle: 'Confirmer {action} pour {account} ?',
       confirmSafeDelete:
         "La suppression sûre retire le compte Auth seulement si aucune référence MyClash n'existe. Continuer pour {account} ?",
       confirmCleanupDelete:
-        'La suppression avec nettoyage retire les accès et liens privés avant de supprimer Auth. Les faits historiques restent conservés. Continuer pour {account} ?',
+        'La suppression avec nettoyage efface les données personnelles de ce compte et retire ses accès avant de supprimer Auth. C’est définitif. Les noms et les résultats des événements restent. Continuer pour {account} ?',
       blockers: 'Bloqué par',
       failed: 'Action impossible. Veuillez réessayer.',
     },
