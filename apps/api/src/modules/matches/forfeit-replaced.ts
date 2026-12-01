@@ -19,7 +19,7 @@ import { isSideOfBout, sideKindsOf } from './named-side';
  *
  * A close that failed leaves a live record whose Fighter left the bout (`leftItsBout`). Where an
  * organiser meets it, it is read as closed: the Match page, its Void, a Reset or a Reopen, the undo
- * of its card. The next press on the bout, the resend of its card or its Void closes it.
+ * of its card, the HEMA Ratings file. The next press on the bout, the resend of its card or its Void closes it.
  */
 
 type Client = SupabaseService['service'];

@@ -178,7 +178,9 @@ describe('ExportsService — HEMA Ratings submission', () => {
       ],
     ]);
     expect(paging('match_forfeits')).toHaveLength(1);
-    expect(recorded.find((entry) => entry.table === 'match_forfeits')!.select).toBe('id, match_id');
+    expect(recorded.find((entry) => entry.table === 'match_forfeits')!.select).toBe(
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+    );
   });
 
   it('reads the fighters by pieces of 200 ids, so the request line holds', async () => {
@@ -211,6 +213,29 @@ describe('ExportsService — HEMA Ratings submission', () => {
     const forfeitQuery = recorded.find((entry) => entry.table === 'match_forfeits');
     expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'voided_at', value: null });
     expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'replaced_at', value: null });
+  });
+
+  // Paul's record, its close failed; Chloé, the reserve (r1), fought the bout and won it.
+  it.each([
+    ['of a Fighter off the bout, its close failed, is no walk-over', 'r-paul', 1],
+    ['of a Fighter on the bout is a walk-over', 'r1', 0],
+  ])('a live forfeit %s', async (_, forfeiting, matches) => {
+    const { service } = makeService({
+      ...BASE,
+      match_forfeits: [
+        {
+          id: 'f1',
+          match_id: 'm1',
+          forfeiting_registration_id: forfeiting,
+          forfeiting_team_id: null,
+          matches: { red_registration_id: 'r1', blue_registration_id: 'r2' },
+        },
+      ],
+    });
+
+    const preview = await service.previewHemaRatingsSubmission('event-1');
+
+    expect(preview.counts).toMatchObject({ matches });
   });
 
   it('throws in our words instead of exporting an empty file when a query fails', async () => {

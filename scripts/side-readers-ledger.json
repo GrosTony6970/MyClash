@@ -52,7 +52,7 @@
     },
     "apps/api/src/modules/exports/hema-ratings-rows.ts": {
       "verdict": "individual-only",
-      "hits": 7,
+      "hits": 8,
       "why": "the HEMA Ratings file takes one person against one person only (non-goal); the export skips team Tournaments in 1c"
     },
     "apps/api/src/modules/fighters/fighters.service.ts": {

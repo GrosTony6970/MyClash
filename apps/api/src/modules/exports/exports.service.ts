@@ -25,9 +25,11 @@ import {
   type SubmissionTournament,
 } from './hema-ratings-submission';
 import {
+  FORFEIT_COLUMNS,
   toSubmissionClub,
   toSubmissionFighter,
   toSubmissionMatch,
+  walkOverMatchIds,
   type Row,
 } from './hema-ratings-rows';
 import { storedKind } from '../events/tournament-kind';
@@ -168,15 +170,10 @@ export class ExportsService {
       // Fetched separately rather than embedded: match_forfeits carries its own
       // tournament_id, and an embed would be one more array-vs-object shape to
       // get wrong. Un-voided rows only, and none a reserve closed (ruling 1215):
-      // the reserve fought that bout.
-      //
-      // FORFEIT_REASONS, not every row: the table also holds result overrides,
-      // and this set is what drops a match from the HEMA Ratings submission as
-      // a walk-over. A corrected result is a real bout that was really fought
-      // — excluding it would silently delete it from the fighters' ratings.
+      // the reserve fought that bout. Which rows drop a bout: `walkOverMatchIds`.
       this.fetchAllByKey('match_forfeits', (q) =>
         q
-          .select('id, match_id')
+          .select(FORFEIT_COLUMNS)
           .in('tournament_id', tournamentIds)
           .in('reason', [...FORFEIT_REASONS])
           .is('voided_at', null)
@@ -184,7 +181,7 @@ export class ExportsService {
       ),
     ]);
 
-    return [matchRows, new Set(forfeitRows.map((row) => row['match_id'] as string))];
+    return [matchRows, walkOverMatchIds(forfeitRows)];
   }
 
   private async fetchFightersAndClubs(
