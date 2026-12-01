@@ -2287,6 +2287,9 @@ export const organizer = {
       // actually holds, so this banner is the only trace the operator gets.
       saveFailedPrefix: 'Change not saved:',
       saveFailedOffline: 'The server could not be reached.',
+      // A batch of fights that landed in part: some rows saved, the database refused the others.
+      partlyPlaced:
+        '{applied} of {total} fights were saved in their place. The database refused the rest: check the schedule, then place them again.',
       // A shift refused whole: it would carry a bar or a fight past midnight.
       pastMidnightMove:
         'Moving "{bar}" by {delta} min would carry {what} past midnight ({from} becomes {to}). Nothing was moved.',

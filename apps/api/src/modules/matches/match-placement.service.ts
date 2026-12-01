@@ -266,7 +266,8 @@ export class MatchPlacementService {
    * A failed row answers through `databaseFailed`: a fault fails the batch as a
    * fault (a 500), and a refusal (0197's trigger on a foreign Lice, 0196's CHECK
    * on a planned length: backstops the checks above run first) says how many
-   * rows landed, with our sentence, never the database's text.
+   * rows landed, as two numbers the screens word, with our sentence, never the
+   * database's text.
    */
   private async write(placements: readonly MatchPlacement[]): Promise<void> {
     const updatedAt = new Date().toISOString();
@@ -304,10 +305,12 @@ export class MatchPlacementService {
     const first = failed[0];
     if (first) {
       // A refusal from `databaseFailed`: its message is our fixed sentence, and its code stays.
+      const counts = { applied: rows.length - failed.length, total: rows.length };
       throw new BadRequestException({
         code: DATABASE_REFUSED_CODE,
+        ...counts,
         message:
-          `${rows.length - failed.length}/${rows.length} placements applied. ` +
+          `${counts.applied}/${counts.total} placements applied. ` +
           `Reload the schedule before retrying. First failure: ${(first.reason as Error).message}`,
       });
     }

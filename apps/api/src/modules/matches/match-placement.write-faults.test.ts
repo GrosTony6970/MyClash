@@ -58,6 +58,8 @@ describe('MatchPlacementService: a write that meets a blip', () => {
       status: 400,
       response: {
         code: 'database_refused',
+        applied: 1,
+        total: 2,
         message:
           '1/2 placements applied. Reload the schedule before retrying. ' +
           'First failure: The database refused this request.',

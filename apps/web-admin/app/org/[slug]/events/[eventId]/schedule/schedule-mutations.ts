@@ -40,6 +40,8 @@
  */
 
 import { apiRequest, failureDetail, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { midnightRefusal } from './midnight-refusal';
+import { partlyPlacedRefusal } from './partly-placed-refusal';
 
 export interface MutateInit {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -114,14 +116,22 @@ export async function mutateSchedule<T = unknown>(
 /**
  * A refused write in words, with the caller's own sentence as the fallback.
  *
- * The planner's writes and its sheet saves both read this, so a refusal is
- * worded one way. `t` is passed in, which keeps this module free of i18n.
+ * The board's writes, the planner's and its sheet saves all read this, so a
+ * refusal is worded one way. The schedule words two refusals itself: a shift
+ * past midnight (ruled 2026-11-21) and a batch that landed in part. Every other
+ * one is the API's. `t` is passed in, which keeps this module free of i18n.
  */
 export function refusalText(
   err: unknown,
-  t: (key: string) => string,
-  fallback: string,
+  t: (key: string, values?: Record<string, string>) => string,
+  fallback?: string,
 ): string | null {
-  if (err instanceof ScheduleMutationError) return failureMessage(err.failure, t, fallback);
-  return err instanceof Error ? err.message : fallback;
+  if (err instanceof ScheduleMutationError) {
+    return (
+      midnightRefusal(err.failure, t) ??
+      partlyPlacedRefusal(err.failure, t) ??
+      failureMessage(err.failure, t, fallback)
+    );
+  }
+  return err instanceof Error ? err.message : (fallback ?? String(err));
 }

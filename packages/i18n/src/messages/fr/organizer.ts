@@ -2264,6 +2264,8 @@ export const organizer = {
       groupScheduleFailedPrefix: 'Échec de la programmation groupée :',
       saveFailedPrefix: 'Modification non enregistrée :',
       saveFailedOffline: 'Le serveur est injoignable.',
+      partlyPlaced:
+        '{applied} combat(s) sur {total} enregistré(s) à leur place. La base de données a refusé le reste : vérifiez le planning, puis replacez-les.',
       pastMidnightMove:
         'Déplacer « {bar} » de {delta} min ferait passer {what} après minuit ({from} deviendrait {to}). Rien n’a été déplacé.',
       pastMidnightDelay:
