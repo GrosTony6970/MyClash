@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HemaRatingsService, parseHemaRatingsDetailHtml } from './hema-ratings.service';
 import { Logger } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 function makeLatestSnapshotChain(result: unknown) {
   const chain = {
@@ -533,7 +533,7 @@ describe('HemaRatingsService', () => {
 
   // G1 (ruling 1145): a failed snapshot read is a fault, never "nobody is rated".
   describe('a failed ratings snapshot read', () => {
-    beforeEach(quietDatabaseLog);
+    beforeEach(quietFailedCalls);
     const failed = (code: string | undefined) =>
       makeLatestSnapshotChain({ data: null, error: { message: 'secret db text', code } });
 

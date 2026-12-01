@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { selectsFor, supabaseChain } from '../../common/testing/supabase-chain';
 import { BOUT_COLUMNS } from './clock.service';
 import {
@@ -41,7 +41,7 @@ function boutReadFails(db: ReturnType<typeof setup>['db'], columns?: string) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW) });
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 afterEach(() => {
   vi.useRealTimers();

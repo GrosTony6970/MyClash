@@ -11,7 +11,7 @@ import { WorkshopsService } from '../modules/workshops/workshops.service';
 import { OwnWordsError } from './log-reason';
 import { STORAGE_REFUSED_MESSAGE } from './storage-answer';
 import { selectsFor, supabaseFrom } from './testing/supabase-chain';
-import { quietDatabaseLog } from './testing/quiet-database-log';
+import { quietFailedCalls } from './testing/quiet-failed-calls';
 
 /**
  * Each file-store call that can fail answers through `storageFailed`: a refusal the file caused
@@ -120,7 +120,7 @@ const uploads: ReadonlyArray<[string, string, (storage: Store) => Promise<unknow
   ],
 ];
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 describe('a failed upload answers in our words', () => {
   it.each(uploads)(

@@ -2,7 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { DEFAULT_SWISS_POINTS, DEFAULT_SWISS_TIEBREAK_CHAIN } from './dto/swiss-config.dto';
@@ -132,7 +132,7 @@ describe('loadSwissContext', () => {
     ['swiss_rounds', 'rounds exploded'],
     ['matches', 'matches exploded'],
   ])('surfaces a %s error as a fault in our words', async (table, message) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       phases: { data: { id: 'p1', config_json: CONFIG }, error: null },
       swiss_entrants: ok,
@@ -226,7 +226,7 @@ describe('loadScoringInputs', () => {
   });
 
   it('surfaces an exchanges error as a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       exchanges: { data: null, error: { message: 'exchange read failed' } },
       match_forfeits: ok,
@@ -237,7 +237,7 @@ describe('loadScoringInputs', () => {
   });
 
   it('surfaces a forfeits error as a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       exchanges: ok,
       match_forfeits: { data: null, error: { message: 'forfeit read failed' } },
@@ -324,7 +324,7 @@ describe('resolveTournamentRuleset', () => {
   });
 
   it('a read error is a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       tournaments: { data: null, error: { message: 'read failed' } },
     });

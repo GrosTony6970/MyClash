@@ -16,7 +16,7 @@ import { ForbiddenException, NotFoundException, UnauthorizedException } from '@n
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { WorkshopsController } from './workshops.controller';
 import { WorkshopsService } from './workshops.service';
@@ -164,7 +164,7 @@ describe('WorkshopsController organiser reads (ruling 75)', () => {
   });
 
   it('getOne answers a failed read of the workshop as a failure, not as "not found"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     build({ data: null, error: { message: 'connection reset' } });
     const answer = await controller
       .getOne(WORKSHOP_A, req('u-member-a'))

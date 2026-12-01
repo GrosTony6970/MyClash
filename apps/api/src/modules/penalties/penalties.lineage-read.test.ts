@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, supabaseChain } from '../../common/testing/supabase-chain';
 import { PenaltiesService } from './penalties.service';
 
@@ -15,7 +15,7 @@ const ROW = { id: 'pr-1', built_in: false, public_visibility: true, name: 'House
 
 describe('the lineage lamp, the built-in not read', () => {
   it('is left out, and the read is reported', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({ penalty_rulesets: { rows: [ROW] } });
     const real = db.service.from;
     db.service.from = vi.fn((table: string) => {

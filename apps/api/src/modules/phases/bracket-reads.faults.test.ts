@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, supabaseChain, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { BracketAdvanceService } from './bracket-advance.service';
 import { dependentClosure } from './bracket-dependents';
@@ -109,7 +109,7 @@ describe('the bracket loaders (`bracket-downstream.ts`)', () => {
   it.each(['matches', 'bracket_slots', 'phases'])(
     'a blip on the read of %s is a fault',
     async (table) => {
-      quietDatabaseLog();
+      quietFailedCalls();
       await expect(downstreamSlots(blipOn(table).service as never, 'm-1')).rejects.toEqual(
         new OwnWordsError(`the read of ${table}: no code`),
       );
@@ -117,7 +117,7 @@ describe('the bracket loaders (`bracket-downstream.ts`)', () => {
   );
 
   it('a blip on the read of the bouts fed is a fault, never "none"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = blipOn('matches', 'id');
     await expect(findDownstreamMatchIds(db.service as never, 'm-1')).rejects.toEqual(
       new OwnWordsError('the read of matches: no code'),
@@ -135,7 +135,7 @@ describe('the bracket loaders (`bracket-downstream.ts`)', () => {
 
 describe('what depends on a bout (`dependentClosure`, a Reset or Reopen)', () => {
   it('a blip on the read of the live bouts is a fault, never "none fought"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = blipOn('matches', 'id, bracket_slot_id, status, started_at, locked_at');
     await expect(dependentClosure(db.service as never, 'm-1')).rejects.toEqual(
       new OwnWordsError('the read of matches: no code'),
@@ -143,7 +143,7 @@ describe('what depends on a bout (`dependentClosure`, a Reset or Reopen)', () =>
   });
 
   it('a blip on the read of the slots is a fault, never "no dependent"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = blipOn('bracket_slots', 'id, round, position, source_a_ref, source_b_ref');
     await expect(dependentClosure(db.service as never, 'm-1')).rejects.toEqual(
       new OwnWordsError('the read of bracket_slots: no code'),
@@ -161,7 +161,7 @@ describe('the advance after a completion (`BracketAdvanceService.onMatchComplete
   }
 
   it('a blip on the read of the fed slots is logged in our words, and never thrown', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = blipOn('bracket_slots', FED_SLOTS);
     const service = new BracketAdvanceService(db as never);
     const lines = linesOf(service);

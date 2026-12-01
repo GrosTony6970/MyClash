@@ -2,7 +2,7 @@ import { BadRequestException, HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { selectsFor, supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import {
   BOUT,
@@ -119,7 +119,7 @@ describe('a round advance that fails half way', () => {
   // Ruling 1148: a blip on a queued "Start round N+1" is a fault, which the pad sends again by
   // itself; as a 400 the pad held it in Review at once.
   it('is a fault, before the bout moves, when its own row meets a blip', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, scoring, recompute } = series();
     const real = db.service.from;
     db.service.from = vi.fn((table: string) => {
@@ -206,7 +206,7 @@ describe('"Start round N+1" of the pad of before, with no id', () => {
   });
 
   it('is refused as before when its row cannot be written, and is not tried again', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, scoring } = series();
     collide(db, 1);
 

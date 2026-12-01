@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { supabaseChain, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { BOUT, NOW, wroteNothing } from './clock-late-press.fixtures';
 import { advance, series as advanceSeries, STAFF } from './round-advance.fixtures';
@@ -16,7 +16,7 @@ const BLIP = { code: '', message: 'TypeError: fetch failed', details: '', hint: 
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW) });
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 afterEach(() => {
   vi.useRealTimers();

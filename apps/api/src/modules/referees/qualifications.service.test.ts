@@ -21,7 +21,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { QualificationsService } from './qualifications.service';
 
 // ── Mock helpers ──────────────────────────────────────────────────────────────
@@ -251,7 +251,7 @@ describe('QualificationsService — skills catalog', () => {
     it('a failed insert answers in our words, never the database text', async () => {
       // Rulings 1147/1149: the database's text can repeat what the call was given and is written
       // for the logs. A fault (our own SQL) is a scrubbed 500 in our words.
-      quietDatabaseLog();
+      quietFailedCalls();
       const eventRow = { id: 'event-1', organization_id: 'org-1' };
       const eventChain = makeChain({ data: eventRow, error: null });
       eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });

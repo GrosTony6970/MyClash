@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PoolStandingsService } from './pool-standings.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { selectsFor } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 const fromMock = vi.fn();
 const mockSupabase = { service: { from: fromMock } };
@@ -174,7 +174,7 @@ describe('PoolStandingsService', () => {
   });
 
   it('throws if the matches query errors (never silently zeroes standings)', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const tournamentChain = makeChain({
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,

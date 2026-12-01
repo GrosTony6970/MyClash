@@ -1,6 +1,6 @@
 import { ConflictException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   filtersFor,
   selectsFor,
@@ -67,7 +67,7 @@ const nothingForfeited = (opened: ReturnType<typeof door>) => {
 
 describe('a Fighter’s black card sent again (ruling 1207)', () => {
   it('its forfeit failed after the card: the resend writes it and ends the bout', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const first = door();
     const seeded = first.db.from.getMockImplementation()!;
     first.db.from.mockImplementation((table: string) => {

@@ -12,10 +12,10 @@ import { RefereeMatchAssignmentsService } from './referee-match-assignments.serv
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SettingsService } from './settings.service';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 const fromMock = vi.fn();
 const assertOrgRole = vi.fn();

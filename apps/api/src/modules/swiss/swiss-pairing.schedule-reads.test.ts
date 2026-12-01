@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, supabaseChain } from '../../common/testing/supabase-chain';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 import { asSupabase as as, readState } from './swiss.fixtures';
@@ -51,7 +51,7 @@ function commitWithBlipOn(table: string, select: string) {
 
 describe('SwissPairingService — the read of the phase', () => {
   it('a blip is a fault, never "not a Swiss phase": the next round is not skipped in silence', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = commitWithBlipOn(
       'phases',
       'id, type, config_json, tournament_id',
@@ -71,7 +71,7 @@ describe('SwissPairingService — the reads that put a written round on the pist
   ])(
     'a blip on %s: the round stands, and the failure is logged in our words',
     async (_what, table, select, words) => {
-      quietDatabaseLog();
+      quietFailedCalls();
       vi.mocked(captureApiException).mockClear();
       const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
       const { service, programme } = commitWithBlipOn(table, select);

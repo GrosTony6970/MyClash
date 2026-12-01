@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { DATABASE_REFUSED_MESSAGE, SEQUENCE_TAKEN_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   selectsFor,
   supabaseChain,
@@ -43,7 +43,7 @@ const failureOf = (promise: Promise<unknown>) =>
 
 describe('POST /matches/:id/protests: a failed insert answers by its code (1148)', () => {
   it('a number another entry holds is a 400 coded sequence_taken, the pad’s cure', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({ protests: protestTable(SEQUENCE_TAKEN) });
 
     const error = await failureOf(service.createProtest('m1', dto(), PAD));
@@ -72,7 +72,7 @@ describe('POST /matches/:id/protests: a failed insert answers by its code (1148)
   });
 
   it('a blip on the insert is a fault in our words, sent again by the pad', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({ protests: protestTable(FETCH_FAILED) });
 
     const error = await failureOf(service.createProtest('m1', dto(), PAD));
@@ -83,7 +83,7 @@ describe('POST /matches/:id/protests: a failed insert answers by its code (1148)
   });
 
   it('another refusal of the insert is a 400 database_refused, never the database’s words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const twoSides = {
       code: '23514',
       message: 'new row for relation "match_protests" violates check constraint',
@@ -101,7 +101,7 @@ describe('POST /matches/:id/protests: a failed insert answers by its code (1148)
   });
 
   it('a blip on the read of the bout is a 500, and nothing is written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup();
     // The bout is the door's first read; the over-Event guard reads it again after.
     const seeded = db.from.getMockImplementation()!;
@@ -122,7 +122,7 @@ describe('POST /matches/:id/protests: a failed insert answers by its code (1148)
  */
 describe('the remembered undo’s reads of a protest: a blip is a 500 (1148)', () => {
   it('GET /matches/:id/protests: a blip on the list is a 500, never an empty list', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = setup({ protests: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.listMatchProtests('m1'));
@@ -131,7 +131,7 @@ describe('the remembered undo’s reads of a protest: a blip is a 500 (1148)', (
   });
 
   it('PATCH /match-protests/:id/void: a blip on the read of the protest writes nothing', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({ protests: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.voidProtest('protest-1', { reason: 'undo' }, PAD));

@@ -6,7 +6,7 @@ import { encryptAiKey } from '../ai-providers/ai-key-crypto';
 import { estimateMaxCostEur, getDefaultModel } from '../ai-providers/model-registry';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type * as Registry from '../ai-providers/model-registry';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
@@ -181,7 +181,7 @@ describe('PlatformAISettingsService', () => {
 
   // A fault is never "no key", "no ceiling" or a save with the database's own words (ruling 1162).
   describe('a failed read or write of the platform AI settings', () => {
-    beforeEach(() => quietDatabaseLog());
+    beforeEach(() => quietFailedCalls());
 
     it('the active key read answers a fault, not "no key"', async () => {
       fromMock.mockReturnValue(chain(FAULT));

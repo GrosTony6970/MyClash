@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { supabaseChain } from '../../common/testing/supabase-chain';
 import { BOUT, HALTED, NOW, press, setup, wroteNothing } from './clock-late-press.fixtures';
 
@@ -16,7 +16,7 @@ const CLOCK_READ = 'id, type, reason, occurred_at, adjustment_ms';
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW) });
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 afterEach(() => {
   vi.useRealTimers();

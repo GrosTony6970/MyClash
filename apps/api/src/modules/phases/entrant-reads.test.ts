@@ -16,10 +16,10 @@ import {
   readTeamsForDraw,
   readTournamentRosters,
 } from './entrant-reads';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 const T = 't-1';
 const id = (i: number) => `r-${String(i).padStart(4, '0')}`;

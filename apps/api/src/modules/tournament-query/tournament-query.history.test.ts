@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { TournamentQueryService } from './tournament-query.service';
 import type { TournamentQueryToolsService } from './tournament-query.tools.service';
 import { makeSupabase, tournamentId, userId } from './tournament-query.service.fixtures';
@@ -13,7 +13,7 @@ vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn
  */
 describe('the query panel’s history write', () => {
   it('answers the question and reports a history it could not write', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = makeSupabase();
     const tables = db.service.from.getMockImplementation()!;
     db.service.from.mockImplementation((table: string) => {

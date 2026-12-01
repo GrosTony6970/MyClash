@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { supabaseChain, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import {
   BOUT,
@@ -155,7 +155,7 @@ describe('"End round" of the pad of before, with no id', () => {
   });
 
   it('closes the round also when its line cannot be written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, scoring } = series();
     collide(db, 1);
 

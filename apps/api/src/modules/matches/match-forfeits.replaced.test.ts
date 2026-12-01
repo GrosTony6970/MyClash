@@ -1,7 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, selectsFor, supabaseChain } from '../../common/testing/supabase-chain';
 import { MOVED } from './match-forfeits.fighter-repair.fixtures';
 import {
@@ -26,7 +26,7 @@ vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn
 
 beforeEach(() => {
   vi.mocked(captureApiException).mockClear();
-  quietDatabaseLog();
+  quietFailedCalls();
   vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });

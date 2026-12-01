@@ -20,7 +20,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claimed-person-sync';
 import { CsvImportService } from './csv-import.service';
 import type { CreatePersonDto } from './dto/persons.dto';
@@ -101,7 +101,7 @@ describe('the organiser adds a row to the roster', () => {
   });
 
   it('hands nothing when the row is not saved', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const seed = { ...emptyRoster, persons: [{ data: [] }, { error: { message: 'boom' } }] };
     await expect(service(seed).createPerson(OPEN, LEA, 'u-claire')).rejects.toThrow(
       new OwnWordsError('the write of persons: no code'),
@@ -143,7 +143,7 @@ describe('the organiser edits a row of the roster', () => {
   });
 
   it('hands nothing when the edit is not saved', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const seed = { persons: { error: { message: 'boom' } } };
     await expect(
       service(seed).updatePerson('p-lea-open', { email: 'lea@example.com' }),

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { freezePenaltyRulesetVersion } from './penalty-version.util';
 
@@ -34,7 +34,7 @@ const ops = (db: ReturnType<typeof mockSupabase>) =>
 const answer = (error: unknown) => ({ data: null, error });
 
 beforeEach(() => {
-  quietDatabaseLog();
+  quietFailedCalls();
   vi.mocked(captureApiException).mockClear();
 });
 

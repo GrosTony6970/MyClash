@@ -8,7 +8,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
@@ -63,7 +63,7 @@ afterEach(() => {
 
 describe('generateBracket — a failed write of the bronze slot id is a fault', () => {
   it('stops before the bouts are made', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [NONE, { data: { id: 'phase-new' }, error: null }, NO_ANSWER, NONE],
       registrations: {
@@ -107,7 +107,7 @@ const RESET_OFF = { bracketSize: 8, fighterCount: 8, wbRounds: 3, lbRounds: 4 };
 
 describe('editBracketConfig — a failed database call stops the edit', () => {
   it('a failed "has a bout completed" read is a fault, and the config is not written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: { rows: [doubleElim(RESET_OFF)] },
       matches: TIMEOUT,
@@ -140,7 +140,7 @@ describe('editBracketConfig — a failed database call stops the edit', () => {
       what: 'the write of bracket_slots: no code',
     },
   ])('a failed call on the reset slot is a fault ($call)', async ({ turnOn, slots, what }) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: { rows: [doubleElim({ ...RESET_OFF, grandFinalReset: !turnOn })] },
       matches: { rows: [] },
@@ -157,7 +157,7 @@ describe('editBracketConfig — a failed database call stops the edit', () => {
 
 describe('the bout count of a bracket delete is read before the delete', () => {
   it('deleteBracketPhase: a failed read of the bouts deletes nothing', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: { rows: [doubleElim(RESET_OFF)] },
       // Nothing fought; then the bouts to count cannot be read.
@@ -171,7 +171,7 @@ describe('the bout count of a bracket delete is read before the delete', () => {
   });
 
   it('generateBracket with force: a failed read of the old bouts keeps the old bracket', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: { rows: [{ id: 'old-bracket', tournament_id: T, type: 'single_elim' }] },
       registrations: {
@@ -256,7 +256,7 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
   });
 
   it('a failed read of the bouts is a fault, not "no bout played"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService(seed({ matches: TIMEOUT }));
 
     await expect(service.getTournamentBracket(T)).rejects.toThrow(
@@ -265,7 +265,7 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
   });
 
   it('a failed read of the Tournament is a fault: its kind decides the seeding drift', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService(seed({ tournaments: NO_ANSWER }));
 
     await expect(service.getTournamentBracket(T)).rejects.toThrow(
@@ -276,7 +276,7 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
   // Not a display read: the final ranking skips a side with no name, so a nameless bracket
   // ranks nobody (review T13e, I1).
   it('a failed read of the fighters is a fault, not a bracket of nameless sides', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService(seed({ registrations: TIMEOUT }));
 
     await expect(service.getTournamentBracket(T)).rejects.toThrow(
@@ -285,7 +285,7 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
   });
 
   it('a failed read of the fighters is a fault for the placements, never an empty ranking', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const placements = (over: Record<string, TableSeed>) => {
       const { service, supabase } = makeService(seed(over));
       const standings = { getPoolStandings: vi.fn(() => Promise.resolve({ rows: [] })) };

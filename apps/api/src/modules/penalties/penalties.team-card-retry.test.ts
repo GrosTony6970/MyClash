@@ -7,7 +7,7 @@ import {
   supabaseChain,
   writesTo,
 } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { refuseFirstUpdate } from '../matches/match-forfeits.team.fixtures';
 import {
   BLACK_CARD,
@@ -198,7 +198,7 @@ describe('a team black card sent again whose forfeit is refused', () => {
   });
 
   it('a record the database refuses: the same, with the code', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const again = teamCardBout({ cards: [cardOf()] });
     const seeded = again.db.from.getMockImplementation()!;
     again.db.from.mockImplementation((name: string) => {
@@ -214,7 +214,7 @@ describe('a team black card sent again whose forfeit is refused', () => {
   });
 
   it('a lost connection on its forfeit is an error the pad sends again', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const again = teamCardBout({ cards: [cardOf()] });
     const seeded = again.db.from.getMockImplementation()!;
     again.db.from.mockImplementation((name: string) => {

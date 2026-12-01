@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   filtersFor,
   mockSupabase,
@@ -234,7 +234,7 @@ describe('two writers on one bout', () => {
   });
 
   it('a press of the pad of before is refused as before, and carries no id', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const collided = setup(HALTED);
     collide(collided.db, 1);
     // In our words: the 23505 of a press with no id is no collision of the queue (ruling 1148).
@@ -332,7 +332,7 @@ describe('two writers on one bout', () => {
       }) as never;
       return chain;
     }) as never;
-    quietDatabaseLog();
+    quietFailedCalls();
 
     // A refusal, in our words; a fault is `clock-press-faults.test.ts`'s.
     await expect(clock.latePress(BOUT, 'resume', press('10:05:00'))).rejects.toThrow(

@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseService } from '../supabase/supabase.service';
 import {
   DEFAULT_SWISS_POINTS,
@@ -37,7 +37,7 @@ describe('writeSwissConfig', () => {
   });
 
   it('a database fault is our words, never the database text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({ phases: { data: null, error: { message: 'boom' } } });
     await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(OwnWordsError);
     await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(
@@ -56,7 +56,7 @@ describe('writeSwissConfig', () => {
   });
 
   it('prefers the error branch when a row came back alongside an error', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({ phases: { data: { id: 'p1' }, error: { message: 'nope' } } });
     await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(OwnWordsError);
   });

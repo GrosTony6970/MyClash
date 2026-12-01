@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventZone, readEventClock } from './event-clock';
 import { OwnWordsError } from './log-reason';
 import { mockSupabase, selectsFor, type TableSeed } from './testing/supabase-chain';
-import { quietDatabaseLog } from './testing/quiet-database-log';
+import { quietFailedCalls } from './testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 describe('eventZone', () => {
   it('keeps an IANA zone', () => {

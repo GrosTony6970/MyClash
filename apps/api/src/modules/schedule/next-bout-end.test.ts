@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { resolveNextBoutEnds } from './next-bout-end';
 
 /**
@@ -210,7 +210,7 @@ describe('resolveNextBoutEnds', () => {
   });
 
   it('gives every bout no end, and says so, when a read fails', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { client } = db({ bars: { data: null, error: { message: 'blocks exploded' } } });
     const log = logger();
 

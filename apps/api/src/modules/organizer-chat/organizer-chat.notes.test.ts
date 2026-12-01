@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { AiSwitchedOffException } from '../../common/ai-switched-off.exception';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   supabaseChain,
@@ -116,7 +116,7 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
 
   // Ruling 1162: a chat the organisation switched off is never read as "on" on a blip.
   it('refuses the message, before any call, when the chat switch cannot be read', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const generateWithCap = vi.fn();
     const { service } = chatWorld(generateWithCap, {
       data: null,
@@ -177,7 +177,7 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
 
   // Ruling 1155: the turn is saved and paid for; the list order's write failing is reported.
   it('answers the conversation and reports an activity it could not write', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     vi.mocked(captureApiException).mockClear();
     const { supabase, service } = chatWorld(
       vi

@@ -14,7 +14,7 @@ const QUIET = new Set(['Database', 'Storage']);
  * logger still writes. `database-failed.test.ts` and `storage-answer.test.ts` assert the lines
  * themselves.
  */
-export function quietDatabaseLog(): void {
+export function quietFailedCalls(): void {
   for (const level of ['warn', 'error'] as const) {
     vi.spyOn(Logger.prototype, level).mockImplementation(function (
       this: Logger,

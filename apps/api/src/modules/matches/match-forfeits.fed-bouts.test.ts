@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLUB_START_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, mockSupabase, writesTo } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from './fighter-status.fixtures';
 import { MatchForfeitsService } from './match-forfeits.service';
@@ -57,7 +57,7 @@ function forfeitsWith(db: unknown, fed: () => Promise<string[]>) {
 
 describe('the forfeit door, when the read of the bouts it feeds fails (ruling 1205)', () => {
   it('answers done over the saved forfeit, and reports the failure once', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     vi.mocked(captureApiException).mockClear();
     const db = mockSupabase({
@@ -159,7 +159,7 @@ describe('the take-back reads the bouts it feeds when it runs (ruling 1205)', ()
   });
 
   it('a blip on that read stops the take-back before any write: a 500 the pad asks again', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = seeded({ status: 'scheduled', started_at: null });
     const fault = new OwnWordsError('the read of bracket_slots: no code');
     const { service } = forfeitsWith(db, () => Promise.reject(fault));

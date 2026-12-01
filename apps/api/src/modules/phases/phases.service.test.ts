@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import {
   filtersFor,
@@ -714,7 +714,7 @@ describe('PhasesService', () => {
     // beside the first; no unique index stops it, and the app could not repair it after.
     describe('a failed read of the existing phase refuses, and nothing is written', () => {
       const failedRead = { phases: { data: null, error: { message: 'connection reset' } } };
-      beforeEach(() => quietDatabaseLog());
+      beforeEach(() => quietFailedCalls());
 
       it('Generate Pools', async () => {
         const { service, supabase } = makeService(failedRead);

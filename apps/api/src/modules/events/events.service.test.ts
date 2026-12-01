@@ -15,7 +15,7 @@ import { resolveMatchLengths } from '../schedule/match-lengths';
 import { readWorkshopTotals } from './workshop-totals';
 import { selectsFor } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // The length helper has reads of its own and its own test. Mocked so the
 // routed `from()` doubles below serve only this service's reads; an empty
@@ -3553,7 +3553,7 @@ describe('EventsService', () => {
     });
 
     it('surfaces a query failure rather than reporting a green event', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       fromMock.mockImplementation((table: string) =>
         table === 'lices'
           ? makeFullChain({ data: null, error: { message: 'lices exploded' } })

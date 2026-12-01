@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { completed, door } from './match-forfeits.fighter-repair.fixtures';
 import { MATCH_SELECT, refuseFirstUpdate } from './match-forfeits.team.fixtures';
@@ -137,7 +137,7 @@ describe('the repair of a Fighter’s black card forfeit', () => {
   });
 
   it('a close that fails is an error, sent again', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     vi.spyOn(Logger.prototype, 'log').mockImplementationOnce(() => undefined);
     const opened = door('single_elim', { red_registration_id: 'reg-zoe' });
     refuseFirstUpdate(opened.db, 'match_forfeits');

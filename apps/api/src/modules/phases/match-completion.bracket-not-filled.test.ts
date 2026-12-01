@@ -16,7 +16,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { BracketAdvanceService } from './bracket-advance.service';
 import { MatchCompletionService } from './match-completion.service';
 import { withStampedRules } from './match-rules.fixtures';
@@ -78,7 +78,7 @@ const URL = 'https://admin.myclash.test/org/blue-club/events/event-1/bracket?tou
 beforeEach(() => {
   reported.mockReset();
   // The failures below are driven on purpose: `databaseFailed`'s own lines stay out of the output.
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 afterEach(() => {
@@ -87,7 +87,7 @@ afterEach(() => {
 
 /**
  * The error and warn lines of one service's own logger, kept out of the output. Own properties of
- * that logger, not spies: `vi.spyOn` would take over the prototype's spy that `quietDatabaseLog`
+ * that logger, not spies: `vi.spyOn` would take over the prototype's spy that `quietFailedCalls`
  * laid, and catch every logger's lines.
  */
 function errorLinesOf(service: unknown): string[] {

@@ -12,7 +12,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { WorkshopsService } from './workshops.service';
 
 type Result<T = unknown> = { data: T | null; error: { message: string } | null };
@@ -247,7 +247,7 @@ describe('WorkshopsService — deleteSession (unschedule)', () => {
   });
 
   it('neither tells nor deletes when the session cannot be cancelled', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc, steps } = build({ cancelFails: { message: 'reset' } });
 
     const answer = await svc.deleteSession('sess-1', 'user-1').catch((e: unknown) => e);
@@ -269,7 +269,7 @@ describe('WorkshopsService — deleteSession (unschedule)', () => {
   });
 
   it('answers a failed delete as a failure, the session left cancelled', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc, steps } = build({ deleteFails: { message: 'reset' } });
 
     const answer = await svc.deleteSession('sess-1', 'user-1').catch((e: unknown) => e);

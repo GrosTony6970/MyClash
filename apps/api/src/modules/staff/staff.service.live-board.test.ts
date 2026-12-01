@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   ORG,
   EVENT,
@@ -133,7 +133,7 @@ describe('StaffService.getLiveBoard', () => {
   it('fails the board when the sheet cannot be read, rather than timing bouts on a guess', async () => {
     // The same policy as the board's other reads (bouts, history, accounts): the
     // browser keeps the last board it had and shows the refresh error.
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc } = build(
       boardTables({
         event_programme_configs: {

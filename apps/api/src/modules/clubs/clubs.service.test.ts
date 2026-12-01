@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { ClubsService } from './clubs.service';
 
 const fromMock = vi.fn();
@@ -177,7 +177,7 @@ describe('ClubsService', () => {
   });
 
   it('cleanup names the write that failed, in our words, and deletes no club', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     fromMock
       .mockReturnValueOnce(makeAwaitableChain({ data: null, error: null }))
       .mockReturnValueOnce(makeAwaitableChain({ data: null, error: { message: 'reset' } }))
@@ -195,7 +195,7 @@ describe('ClubsService', () => {
   });
 
   it('a safe delete names the count that failed, in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     fromMock
       .mockReturnValueOnce(makeAwaitableChain({ count: 0, error: null }))
       .mockReturnValueOnce(makeAwaitableChain({ count: 0, error: null }))
@@ -400,7 +400,7 @@ describe('ClubsService', () => {
     ['fighter_clubs', 2],
     ['clubs', 3],
   ])('a link whose write of %s fails names that table', async (table, failing) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const logged = vi.mocked(Logger.prototype.error);
     // A queue left by an earlier case would answer first: start from none.
     fromMock
@@ -623,7 +623,7 @@ describe('ClubsService', () => {
   });
 
   it('bulk archive says one fixed sentence for a row that failed, not the fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // A queue left by an earlier case would answer first: start from none.
     fromMock
       .mockReset()

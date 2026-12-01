@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   selectsFor,
@@ -152,7 +152,7 @@ describe('FrozenResultsGuard: a failed read is not "not found"', () => {
     ['tournaments', 'id, event_id'],
     ['events', 'id, status'],
   ])('a blip on the read of %s is a fault', async (table, columns) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, guard } = setup('running', { [table]: FETCH_FAILED });
 
     await expect(guard.assertExchangeCreationAllowed(BOUT, ORGANISER)).rejects.toEqual(
@@ -170,7 +170,7 @@ describe('FrozenResultsGuard: a failed read is not "not found"', () => {
   });
 
   it('a blip on the read of the waiting requests files no second request', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, guard } = setup('archived', { exchange_edit_requests: FETCH_FAILED });
 
     await expect(askToVoid(guard, ORGANISER)).rejects.toEqual(
@@ -180,7 +180,7 @@ describe('FrozenResultsGuard: a failed read is not "not found"', () => {
   });
 
   it('a blip on the read of a request under review is a fault; a missing one is not found', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const blip = setup('archived', { exchange_edit_requests: FETCH_FAILED });
     await expect(blip.guard.loadPendingRequest('request-1')).rejects.toEqual(
       new OwnWordsError('the read of exchange_edit_requests: no code'),

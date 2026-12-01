@@ -6,7 +6,7 @@
  */
 import { BadRequestException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
 import { MatchesService } from './matches.service';
 import { withStampedRules } from '../phases/match-rules.fixtures';
@@ -103,7 +103,7 @@ describe('createMatch: the alerts of the new bout (ruling 221)', () => {
   });
 
   it('asks nothing when the bout is refused', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, matchAlerts } = makeService({
       data: null,
       error: { code: '23503', message: 'boom' },

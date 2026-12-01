@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   filtersFor,
   mockSupabase,
@@ -170,7 +170,7 @@ describe('getPoolStandings — a Pool of teams', () => {
 
   // Ruling 1160 (b): the Pools read dropped its error, so a fault read as a phase with no Pools.
   it('a failed read of the Pools is a fault, never a phase with no Pools', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService({
       pools: { data: null, error: { message: 'connection reset' } },
     });
@@ -182,7 +182,7 @@ describe('getPoolStandings — a Pool of teams', () => {
 
   // Ruling 1161: the pool phase read dropped its error too, so a fault read as "no pool phase".
   it('a failed read of the pool phase is a fault, never empty standings', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService({
       phases: { data: null, error: { message: 'connection reset' } },
     });

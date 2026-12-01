@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { scopedTo, supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import {
   BOUT,
@@ -125,7 +125,7 @@ function expectReportedOnce(): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 afterEach(() => vi.restoreAllMocks());
 

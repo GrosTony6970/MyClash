@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { resolveCatalogWeapon, type CatalogWeaponClient } from './weapon-catalog.util';
 
 /**
@@ -50,7 +50,7 @@ describe('resolveCatalogWeapon', () => {
   });
 
   it('answers a failed read as a fault in our words, not as an unknown weapon', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const client = clientWith(null, { message: 'boom' });
     const answer = await resolveCatalogWeapon(client, 'Longsword').catch((e: unknown) => e);
     expect(answer).toBeInstanceOf(OwnWordsError);

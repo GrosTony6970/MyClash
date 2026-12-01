@@ -10,7 +10,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { DATABASE_REFUSED_MESSAGE, SEQUENCE_TAKEN_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { MatchesService } from './matches.service';
 import { rulesOf, withStampedRules } from '../phases/match-rules.fixtures';
 
@@ -489,7 +489,7 @@ describe('MatchesService', () => {
     // Ruling 1153: a read of the next sequence that fails is a fault (a 500 the pad sends again),
     // never sequence 1, which collided again and filed the hit in Review.
     it('a failed read of the next sequence is a fault, and nothing more is written', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
           NEW_EXCHANGE,
@@ -511,7 +511,7 @@ describe('MatchesService', () => {
     // Ruling 1148, the plan's call 6: the collision left after the server's own tries says so.
     // Still a 400: the pad's cure reads the sheet and sends once more, then holds it by this code.
     it('a sequence still taken after three appends is a 400 coded sequence_taken', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
           NEW_EXCHANGE, // client_uuid fresh
@@ -571,7 +571,7 @@ describe('MatchesService', () => {
     // Ruling 1148: a blip on the insert is a fault (a 500), which the pad sends again by itself.
     // As a 400 it took the pad's one cure, then went to Review.
     it('a blip on the insert is a fault at once, tried no other way', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { service: exchangeService, supabase } = makeService({
         exchanges: [
           NEW_EXCHANGE,
@@ -592,7 +592,7 @@ describe('MatchesService', () => {
     });
 
     it('a refusal of the insert that is no collision is a 400 database_refused, at once', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const boutGone = {
         code: '23503',
         message:
@@ -613,7 +613,7 @@ describe('MatchesService', () => {
     });
 
     it("a blip on the read of the bout's lock is a fault, before any write", async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { service: exchangeService, supabase } = makeService({
         exchanges: [NEW_EXCHANGE],
         matches: {
@@ -790,7 +790,7 @@ describe('MatchesService', () => {
     // (`settle-undone.ts`). A blip on this read answered 404, so the hit stayed and the undo was
     // lost. A fault (a 500) keeps the undo, and the pad asks again.
     it('a blip on the read of the hit is a fault, never "not found"', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { service: voidService, supabase } = makeService({
         exchanges: {
           data: null,
@@ -839,7 +839,7 @@ describe('MatchesService', () => {
 
   describe('revertVoidExchange', () => {
     it('a blip on the read of the hit is a fault, and a missing hit is still "not found"', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const blip = makeService({
         exchanges: {
           data: null,
@@ -1468,7 +1468,7 @@ describe('MatchesService', () => {
         ],
       });
 
-      quietDatabaseLog();
+      quietFailedCalls();
       await expect(
         resetService.resetMatch('match-1', { confirmation: 'RESET MATCH', reason: 'replay' }),
       ).rejects.toEqual(new OwnWordsError('the write of match_events: no code'));

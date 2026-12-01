@@ -11,7 +11,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { lastFunctionParams } from '../../common/testing/migration-function';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { MatchesService } from './matches.service';
 
@@ -136,7 +136,7 @@ describe('the per-bout referee door (ADR-016)', () => {
   );
 
   it('a replace the database refuses is a 400, in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService({
       rpcError: { code: '23503', message: 'violates foreign key constraint' },
     });

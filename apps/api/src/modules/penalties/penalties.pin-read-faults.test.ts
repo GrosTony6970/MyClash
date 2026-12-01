@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor, supabaseChain } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { PenaltiesService } from './penalties.service';
@@ -17,7 +17,7 @@ const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed' };
 
 /** A Tournament under way that pins `cards`, its Event too; the pin's read meets a blip. */
 function doorWithBlipOn(table: string) {
-  quietDatabaseLog();
+  quietFailedCalls();
   const db = mockSupabase({
     tournaments: { rows: [{ id: 't-1', event_id: 'e-1', penalty_ruleset_id: 'cards' }] },
     events: { rows: [{ id: 'e-1', organization_id: 'org-1', penalty_ruleset_id: 'cards' }] },

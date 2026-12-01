@@ -7,7 +7,7 @@ import {
   writesTo,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { ClockService } from './clock.service';
 import { BOUT, HALTED, NOW, RUNNING, at, row, setup } from './clock-late-press.fixtures';
 import { scoredAtServer } from './late-press';
@@ -288,7 +288,7 @@ describe('a black card given with no network while the clock runs', () => {
   });
 
   it('a clock that cannot be read does not undo the forfeit, and it is said', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { db, blackCard } = forfeitOn({ data: null, error: { message: 'timeout' } });
 

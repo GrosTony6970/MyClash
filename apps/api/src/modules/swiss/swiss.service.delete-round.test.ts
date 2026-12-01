@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from './swiss-pairing.service';
@@ -105,7 +105,7 @@ describe('SwissService.deleteRound', () => {
   });
 
   it('surfaces any other failure in our words, and an answer that says nothing', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const fault = await deleting(refusal('denied', '42501'))
       .service.deleteRound('p1', 3)
       .catch((error: unknown) => error);

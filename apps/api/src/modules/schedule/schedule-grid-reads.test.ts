@@ -12,10 +12,10 @@ import {
   readSwissRoundNumbers,
   type MatchRow,
 } from './schedule-grid-reads';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 /**
  * The board's reads past the cut of 1,000 rows (ruling 1138): the bouts are paged by id and put in

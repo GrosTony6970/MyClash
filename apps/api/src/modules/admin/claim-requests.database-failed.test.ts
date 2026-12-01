@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, writesTo, type ChainResult } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { ClaimRequestsService } from './claim-requests.service';
 
 const REQUEST = {
@@ -33,7 +33,7 @@ function service(byTable: Record<string, ChainResult | ChainResult[]>) {
 }
 
 beforeEach(() => {
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 describe('a claim decision that meets a database failure', () => {

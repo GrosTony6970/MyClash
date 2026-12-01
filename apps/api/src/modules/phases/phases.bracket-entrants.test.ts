@@ -6,10 +6,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 type Counter = { countBracketEntrants(id: string, kind: 'individual' | 'team'): Promise<number> };
 const serviceOver = (seed: Parameters<typeof mockSupabase>[0]) =>

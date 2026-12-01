@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, writesTo, type ChainResult } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { PenaltiesService } from './penalties.service';
@@ -72,7 +72,7 @@ describe('the publish’s snapshot of a penalty ruleset', () => {
 
   // Ruling 1162: read as "slot free", a blip kept a version whose snapshot is an older definition.
   it('a blip on "is the slot free" is a fault: nothing is snapshotted or bumped', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, publish } = publishWith(
       { data: null, error: null },
       { data: null, count: null, error: { code: '', message: 'TypeError: fetch failed' } },
@@ -85,7 +85,7 @@ describe('the publish’s snapshot of a penalty ruleset', () => {
   });
 
   it('a snapshot that fails otherwise is a fault in our words, and nothing is bumped', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, publish } = publishWith({
       data: null,
       error: { code: '', message: 'TypeError: fetch failed' },

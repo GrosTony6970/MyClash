@@ -4,7 +4,7 @@ import { BracketAdvanceService } from './bracket-advance.service';
 import { buildSelfRef, grandFinalEndsBracket, resolveLoser } from './bracket-refs';
 import { singleElimBracket } from '@myclash/rules/scheduling';
 import { selectsFor, supabaseRpc } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { rulesOf } from './match-rules.fixtures';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1068,7 +1068,7 @@ describe('BracketAdvanceService.overrideSlot — fails loud', () => {
   });
 
   it('answers a refused write with our 400, never the database text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const mockSupabase = makeOverrideMock({
       data: null,
       error: { message: 'violates foreign key constraint', code: '23503' },

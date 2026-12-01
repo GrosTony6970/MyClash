@@ -7,7 +7,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -125,7 +125,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   });
 
   it('a failed "has a Round-1 bout started" read is a fault, and no slot is written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // The started read fails; were it taken as "none started", the reads after it answer.
     const { service, supabase } = makeService({ matches: [TIMEOUT, NONE] });
 
@@ -137,7 +137,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   });
 
   it('a failed read of the seed slots is a fault, not "no slot to seed"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ bracket_slots: [NO_ANSWER, NONE] });
 
     await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
@@ -148,7 +148,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   });
 
   it('a failed read of the bracket phase is a fault, even for the auto-hook that skips "no bracket"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ phases: [NO_ANSWER, NONE] });
 
     await expect(
@@ -158,7 +158,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   });
 
   it('a failed read of the Registrations is a fault, not an empty field', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ registrations: TIMEOUT });
 
     await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
@@ -168,7 +168,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   });
 
   it("a failed read of a slot's bout is a fault, and no second bout is made", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // Nothing started; then slot 1's bout cannot be read.
     const { service, supabase } = makeService({
       matches: [{ data: [], error: null }, NO_ANSWER, NONE],
@@ -199,7 +199,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
       ],
     },
   ])('a failed write of a bout is a fault ($write)', async ({ matches }) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase, advanceByeSlots } = makeService({ matches });
 
     await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
@@ -213,7 +213,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   // Written after the slots, a failed config write left a bracket that looked seeded with its
   // byes never advanced, and the auto-hook after the last Pool bout only logs (review T13e, I2).
   it('a failed write of the seeding config writes no slot and no bout: nothing looks seeded', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // The bracket phase, the pool phase (none), then the config write fails.
     const { service, supabase, advanceByeSlots } = makeService({
       phases: [{ data: bracket(), error: null }, NONE, NO_ANSWER, NONE],
@@ -255,7 +255,7 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
   });
 
   it('a failed "has a Round-1 bout started" read is a fault, and no slot is written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
       matches: [TIMEOUT, NONE],
@@ -268,7 +268,7 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
   });
 
   it("a failed read of a slot's bout is a fault, and no second bout is made", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
       matches: [{ data: [], error: null }, NO_ANSWER, NONE],
@@ -290,7 +290,7 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
       matches: [{ data: [], error: null }, { data: [], error: null }, NO_ANSWER, NONE],
     },
   ])('a failed write of a bout is a fault ($write)', async ({ matches }) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
       matches,
@@ -303,7 +303,7 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
   });
 
   it('a failed read of the config is a fault, read before any write: nothing is written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [PHASE_WITH_ORG, NO_ANSWER, NONE],
     });
@@ -316,7 +316,7 @@ describe('reseedBracketRoundOne — a failed database call stops the reseed (rul
   });
 
   it('a failed write of the config is a fault', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NO_ANSWER, NONE],
     });

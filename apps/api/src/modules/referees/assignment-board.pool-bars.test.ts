@@ -20,7 +20,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { AssignmentBoardService, type ManualAssignmentDto } from './assignment-board.service';
 
 const RULES = {
@@ -188,7 +188,7 @@ describe('the referee board under a Pool bar (call 19 (b))', () => {
   });
 
   it('fails the board when the bars cannot be read, never an empty map', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     build({ data: null, error: { message: 'bars exploded' } });
     await expect(service.getBoard('event-1')).rejects.toBeInstanceOf(OwnWordsError);
     await expect(service.preview('event-1')).rejects.toThrow(

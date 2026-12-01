@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { asSupabase as as, FIELD_OF_FOUR, fieldOf, readState } from './swiss.fixtures';
 import { SwissPairingService } from './swiss-pairing.service';
@@ -247,7 +247,7 @@ describe('SwissPairingService — committing a round', () => {
   });
 
   it('surfaces a failed write: a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = commitDb({
       data: null,
       error: { code: '42501', message: 'permission denied' },

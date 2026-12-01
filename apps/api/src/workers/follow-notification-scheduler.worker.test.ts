@@ -2,10 +2,10 @@ import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, selectsFor } from '../common/testing/supabase-chain';
 import { FollowNotificationSchedulerService } from './follow-notification-scheduler.worker';
-import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 function makeQueue() {
   return {

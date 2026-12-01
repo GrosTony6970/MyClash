@@ -5,14 +5,14 @@
  * throw is proved at the door the draw uses, not at a mock of it.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
 import { PhasesService } from '../phases/phases.service';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 import { HemaRatingsService } from './hema-ratings.service';
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 const PERSON = { hema_ratings_id: 'hA', global_persons: null };
 const TOURNAMENT: SupabaseRow = {

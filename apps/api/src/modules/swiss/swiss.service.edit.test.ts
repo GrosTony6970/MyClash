@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { asSupabase as as, phaseRow, swissConfig, swissRound } from './swiss.fixtures';
 import { SwissPairingService } from './swiss-pairing.service';
@@ -265,7 +265,7 @@ describe('SwissService.withdraw — taking a fighter out mid-phase', () => {
   });
 
   it('surfaces any other failure of the database in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = withdrawing({ data: null, error: { code: '42501', message: 'denied' } });
 
     const fault = await service.withdraw('p1', 'r2', 'u1').catch((error: unknown) => error);
@@ -276,7 +276,7 @@ describe('SwissService.withdraw — taking a fighter out mid-phase', () => {
   });
 
   it('answers a refusal it does not name as the 400 database_refused', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = withdrawing({ data: null, error: { code: '23503', message: 'fk p1' } });
 
     const refused = await service.withdraw('p1', 'r2', 'u1').catch((error: unknown) => error);

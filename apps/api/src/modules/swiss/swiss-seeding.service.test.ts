@@ -2,7 +2,7 @@ import type { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import type { SeedableEntrant } from '@myclash/rules/results';
@@ -203,7 +203,7 @@ describe('loadRegistrations', () => {
   });
 
   it('a failed read is a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       registrations: { data: null, error: { message: 'registrations read failed' } },
     });

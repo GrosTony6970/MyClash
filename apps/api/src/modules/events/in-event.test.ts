@@ -7,7 +7,7 @@ import {
   selectsFor,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { assertTournamentsBelongToEvent, assertWorkshopsBelongToEvent } from './in-event';
 
 /**
@@ -69,7 +69,7 @@ describe.each([
   });
 
   it('surfaces a failed read instead of letting the write through', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       [table]: { data: null, error: { message: 'statement timeout' } },
     });

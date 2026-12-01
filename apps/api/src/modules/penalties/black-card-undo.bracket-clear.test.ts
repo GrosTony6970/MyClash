@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { MatchForfeitsService } from '../matches/match-forfeits.service';
@@ -96,7 +96,7 @@ function undoOver(bracket: ReturnType<typeof bracketOf>) {
 
 describe('the black card’s undo, when the clear of the bracket it fed fails (call 10)', () => {
   it('a blip is a 500: the pad keeps the undo and asks again, and the card stays', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, undo } = undoOver(bracketOf(FETCH_FAILED));
 
     const error = await undo();
@@ -108,7 +108,7 @@ describe('the black card’s undo, when the clear of the bracket it fed fails (c
   });
 
   it('a refusal the data caused is still the 409 the pad words, in our sentence', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, undo } = undoOver(bracketOf(CHECK_FAILED));
 
     const error = await undo();

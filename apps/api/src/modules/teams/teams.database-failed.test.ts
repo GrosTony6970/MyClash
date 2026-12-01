@@ -8,7 +8,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, type ChainResult } from '../../common/testing/supabase-chain';
 import { TeamsService } from './teams.service';
 
@@ -47,14 +47,14 @@ const failureOf = (work: Promise<unknown>) => work.catch((e: unknown) => e);
 
 describe('a team door the database fails', () => {
   it('a failed page of the rosters is a fault in our words, never an empty list', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const error = await failureOf(setup(failed(undefined, 'connection reset')).list(T_A));
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe('a paged read of the team rosters: no code');
   });
 
   it('a page of the rosters the database refused is the 400 database_refused', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const teams = setup(failed('22P02', 'invalid input syntax for type uuid: "x"'));
     const error = await failureOf(teams.list(T_A));
     expect(error).toBeInstanceOf(BadRequestException);
@@ -62,7 +62,7 @@ describe('a team door the database fails', () => {
   });
 
   it('a save refused by a check that is not the kind trigger is the 400 database_refused', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const teams = setup([
       { data: lyon, error: null },
       failed('23514', 'new row for relation "teams" violates check constraint "teams_size_check"'),
@@ -73,7 +73,7 @@ describe('a team door the database fails', () => {
   });
 
   it('a delete that fails for no reason of the request is a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const teams = setup([{ data: lyon, error: null }, failed('42501', 'permission denied')]);
     const error = await failureOf(teams.remove(T_A, LYON));
     expect(error).toBeInstanceOf(OwnWordsError);

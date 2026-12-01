@@ -15,7 +15,7 @@ import {
 } from './tournament-kind';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 /** The 400's body, or null when the body fits. */
 function refusalOf(...args: Parameters<typeof assertFitsKind>) {
@@ -132,7 +132,7 @@ describe('countTournamentEntrants', () => {
   it.each(['registrations', 'teams'])(
     'a failed count of %s fails in our words, naming that table',
     async (table) => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const other = table === 'teams' ? 'registrations' : 'teams';
       const db = mockSupabase({
         [table]: { data: null, error: { message: 'boom' } },
@@ -145,7 +145,7 @@ describe('countTournamentEntrants', () => {
   );
 
   it('a refused count is the 400 database_refused', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       registrations: { data: null, error: { code: '22P02', message: 'invalid input syntax' } },
       teams: { rows: [] },

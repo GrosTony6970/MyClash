@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { ChainResult } from '../../common/testing/supabase-chain';
 import {
   FAULT,
@@ -27,7 +27,7 @@ import {
 
 beforeEach(() => {
   resetDoubles();
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 afterEach(() => vi.restoreAllMocks());

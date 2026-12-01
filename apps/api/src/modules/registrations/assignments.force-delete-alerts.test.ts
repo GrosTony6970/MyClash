@@ -16,7 +16,7 @@ import {
   writesTo,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { AssignmentsService } from './assignments.service';
 
 const REG_EVENT = { id: 't-1', name: 'LS', event_id: 'event-1' };
@@ -92,7 +92,7 @@ describe("force-deleting a Fighter: the referees' alerts of their Pools follow (
   });
 
   it.each(DOORS)('%s: a refused delete of the bouts asks nothing', async (_l, door) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, matchAlerts } = makeService(['m-1'], {
       data: null,
       error: { code: '23503', message: 'boom' },

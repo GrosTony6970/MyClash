@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { buildMigrationSchema } from '../../common/testing/migration-schema';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { OrganizerChatToolsService, READ_FAILED } from './organizer-chat.tools.service';
@@ -15,7 +15,7 @@ const DB_TEXT = 'relation "tournaments" is locked by lea@example.com';
 
 describe('the organiser chat’s read tools', () => {
   it('give the model a fixed sentence when a read fails, never the database’s text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const db = mockSupabase({ tournaments: { data: null, error: { message: DB_TEXT } } });
 

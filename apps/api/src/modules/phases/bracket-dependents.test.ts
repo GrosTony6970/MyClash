@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
 import { clearDependentPairing, dependentClosure } from './bracket-dependents';
 import { doubleElimBracket, singleElimBracket } from '@myclash/rules/scheduling';
@@ -325,7 +325,7 @@ describe('clearDependentPairing', () => {
   });
 
   it('a blip is a fault, in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       matches: {
         data: null,
@@ -339,7 +339,7 @@ describe('clearDependentPairing', () => {
   });
 
   it('a refusal is a 400 in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const checkFailed = {
       code: '23514',
       message: 'new row for relation "matches" violates check constraint',

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { AIUsageService } from './ai-usage.service';
 import { BudgetExceededException } from './budget-exceeded.exception';
@@ -122,7 +122,7 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
     ['the organisation’s settings', 'organization_ai_settings'],
     ['the Event’s cap', 'events'],
   ])('refuses the call when %s cannot be read', async (_case, table) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       organization_ai_settings: { data: null, error: null },
       platform_ai_settings: { data: null, error: null },
@@ -138,7 +138,7 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
   });
 
   it('answers a fault, not "no cap", when the Event meter cannot read the cap', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       events: { data: null, error: { message: 'relation down' } },
       ai_usage_log: { rows: [] },
@@ -148,7 +148,7 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
   });
 
   it('fails the usage report rather than show buckets with no names', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       ai_usage_log: {
         rows: [{ organization_id: 'org-1', event_id: 'e1', cost_eur: 1, status: 'done' }],
@@ -161,7 +161,7 @@ describe('AIUsageService budgets count this call (ruling 1165)', () => {
 
   // A budget that cannot be read is not "no budget": the call is refused before it is paid.
   it('refuses the call when the platform budget cannot be read', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       organization_ai_settings: { data: null, error: null },
       platform_ai_settings: { data: null, error: { message: 'relation down' } },

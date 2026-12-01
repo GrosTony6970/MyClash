@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   supabaseChain,
@@ -110,7 +110,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
   });
 
   it('hits that could not be voided still count: no request is closed', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const s = setup('running', {
       exchanges: { data: null, error: { message: 'the database is away' } },
     });
@@ -124,7 +124,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
   });
 
   it('protests that could not be voided stop the reset as a fault, before its line and the bout', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const s = setup('running', {
       match_protests: { data: null, error: { message: 'the database is away' } },
     });
@@ -143,7 +143,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
 
   // The close is saved by then, and a second reset finds no request left to tell about.
   it('a later step that fails still tells who asked: their requests are closed', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const s = setup('running', {
       match_events: [
         { data: null, error: null },
@@ -174,7 +174,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
   // Read as "not completed", a blip let the reset of a completed bout go on without its
   // un-completion: the bout was wiped and the bracket kept naming its old winner.
   it("a blip on the read of the bout's status stops the reset before any write", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const s = setup('completed');
     const real = s.supabase.service.from;
     s.supabase.service.from = vi.fn((table: string) => {

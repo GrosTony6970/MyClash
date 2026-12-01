@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { StaffService, STAFF_COOKIE_NAME } from './staff.service';
 import {
   mockSupabase,
@@ -603,7 +603,7 @@ describe('authorizeExchangeScoring', () => {
   });
 
   it('surfaces a driver error rather than reporting not-found: a fault, in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc } = build({ exchange: { error: 'connection reset' } });
     await expect(svc.authorizeExchangeScoring(staffRequest(), 'x')).rejects.toEqual(
       new OwnWordsError('the read of exchanges: no code'),
@@ -620,7 +620,7 @@ describe('a failed read of the authz is a fault', () => {
   it.each(['event_staff_accounts', 'matches', 'event_staff_lice_assignments'])(
     'a queued write of a tablet: the read of %s',
     async (table) => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { svc } = build({ faults: [table] });
       await expect(
         svc.authorizeMatchScoring(staffRequest(), MATCH, 'leave-to-handler'),
@@ -629,7 +629,7 @@ describe('a failed read of the authz is a fault', () => {
   );
 
   it('a queued write of a signed-in scorekeeper: the read of matches', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc, assertOrgRole } = build({ userId: 'user-1', faults: ['matches'] });
     await expect(
       svc.authorizeMatchScoring(bareRequest(), MATCH, 'leave-to-handler'),
@@ -638,7 +638,7 @@ describe('a failed read of the authz is a fault', () => {
   });
 
   it("a tablet's undo of a hit: the read of the Event", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc } = build({ exchange: 'found', faults: ['events'] });
     await expect(svc.authorizeExchangeScoring(staffRequest(), 'exchange-1')).rejects.toEqual(
       new OwnWordsError('the read of events: no code'),
@@ -649,7 +649,7 @@ describe('a failed read of the authz is a fault', () => {
     ['match_penalties', { penalty: { error: 'connection reset' } }],
     ['match_protests', { protest: { error: 'connection reset' } }],
   ] as const)("a tablet's undo of an entry: the read of %s", async (table, seed) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc, from } = build(seed);
     await expect(svc.authorizeEntryScoring(staffRequest(), table, 'entry-1')).rejects.toEqual(
       new OwnWordsError(`the read of ${table}: no code`),
@@ -658,7 +658,7 @@ describe('a failed read of the authz is a fault', () => {
   });
 
   it('a refusal the read meets stays a 400, in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { svc } = build({ refused: ['event_staff_lice_assignments'] });
     const refused = svc.authorizeMatchScoring(staffRequest(), MATCH, 'leave-to-handler');
     await expect(refused).rejects.toBeInstanceOf(BadRequestException);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { ScoringService } from './scoring.service';
 import { builtInResolver } from './built-in-resolver.fixtures';
 import type { RulesetResolver } from './ruleset-resolver.service';
@@ -651,7 +651,7 @@ describe('ScoringService — best-of rounds', () => {
     // sudden death, with a skull on the pad and the End refused until someone
     // led. The row is written FIRST: the bout row has not moved, so the round
     // still waits and the next press does the whole advance again.
-    quietDatabaseLog();
+    quietFailedCalls();
     const failingInsert = thenableResult(null);
     (failingInsert['insert'] as ReturnType<typeof vi.fn>).mockReturnValue({
       ...failingInsert,

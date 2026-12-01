@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import type { SheetEnds } from './clock.service';
 import {
@@ -174,7 +174,7 @@ describe('ScoringService — what an End asks the sheet', () => {
   });
 
   it('a row read that fails is a fault, never "no bout"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { sheetEnds, db } = await sheetEndsOf(reopened('pool'), LEVEL);
     db.service.from = vi.fn(() =>
       supabaseChain({ data: null, error: { code: '', message: 'fetch failed' } }),

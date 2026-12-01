@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PersonsService } from './persons.service';
 
@@ -14,7 +14,7 @@ const ANNA = 'person-anna';
 
 describe("a Person's delete when the Registration read fails", () => {
   it('stops with the error and deletes nothing', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       registrations: { data: null, error: { message: 'connection reset' } },
       team_slots: { rows: [] },

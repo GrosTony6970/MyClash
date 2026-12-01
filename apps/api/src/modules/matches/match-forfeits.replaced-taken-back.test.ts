@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { selectsFor } from '../../common/testing/supabase-chain';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import {
@@ -28,7 +28,7 @@ vi.mock('../phases/match-ruleset', async (original) => ({
  */
 
 beforeEach(() => {
-  quietDatabaseLog();
+  quietFailedCalls();
   vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });

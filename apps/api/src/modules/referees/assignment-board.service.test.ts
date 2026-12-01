@@ -6,10 +6,10 @@ import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { AssignmentBoardService } from './assignment-board.service';
 import { HARD_CODED_DEFAULT_SLOTS } from './staffing.service';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 // The length helper is a plain module with reads of its own; its own test proves
 // the resolution. Mocked here so the positional `from()` queue below stays the

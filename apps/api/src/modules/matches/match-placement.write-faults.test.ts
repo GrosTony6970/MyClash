@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { writesTo } from '../../common/testing/supabase-chain';
 import { EVENT, LICE, alerts, at, makeService, poolMatch, seed } from './match-placement.fixtures';
 
@@ -11,7 +11,7 @@ import { EVENT, LICE, alerts, at, makeService, poolMatch, seed } from './match-p
  */
 beforeEach(() => {
   alerts.refresh.mockClear();
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 describe('MatchPlacementService: a write that meets a blip', () => {

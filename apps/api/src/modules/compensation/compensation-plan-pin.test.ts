@@ -15,7 +15,7 @@ import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { pinnableCompensationPlan } from './compensation-plan-pin';
 import { CompensationService } from './compensation.service';
 
@@ -71,7 +71,7 @@ describe('pinnableCompensationPlan', () => {
   });
 
   it('throws on a failed read: it is not a verdict', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const failing = mockSupabase({
       referee_compensation_plans: { data: null, error: { message: 'connection reset' } },
     });
@@ -93,7 +93,7 @@ describe('pinnableCompensationPlan', () => {
 // every plan of her own clubs and listed only the built-in and the shared ones.
 describe('the list of plans', () => {
   it("a failed read of the organiser's clubs is a fault, never a shorter list", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const failing = mockSupabase({
       organization_members: { data: null, error: { message: 'connection reset' } },
       referee_compensation_plans: { data: [], error: null },

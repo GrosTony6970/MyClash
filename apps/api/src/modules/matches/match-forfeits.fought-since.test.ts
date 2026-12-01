@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from './fighter-status.fixtures';
 import { MatchForfeitsService } from './match-forfeits.service';
@@ -87,7 +87,7 @@ const THE_VOID = [
 const ORGANISER = { userId: 'org-1' };
 
 beforeEach(() => {
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 describe('the Void of a forfeit cut short, its bout moved on since', () => {

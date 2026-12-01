@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { MatchCompletionService } from './match-completion.service';
 
@@ -20,7 +20,7 @@ const notAnswered = (attempt: Promise<unknown>) =>
 
 describe('the completion of a bout whose bracket could not be filled', () => {
   it('does not wait for a notice that never answers', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase(
       {
         matches: { rows: [{ id: 'm-pool', phases: { type: 'pool', tournament_id: 't-1' } }] },

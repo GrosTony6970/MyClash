@@ -11,7 +11,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -210,7 +210,7 @@ describe('populateBracket — a team Tournament', () => {
   // Ruling 1162: the pool phase read dropped its error, so a fault read as "no Pools" and the
   // bracket was seeded from the teams' own seeds.
   it('a failed read of the pool phase stops the populate, never seeds from the teams', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({
       // The bracket phase, then the pool phase.
       phases: [

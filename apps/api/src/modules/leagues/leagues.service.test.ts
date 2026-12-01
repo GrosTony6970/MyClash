@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { UpdateLeagueDto } from './dto/leagues.dto';
 import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY } from './leagues.service';
 
@@ -663,7 +663,7 @@ describe('LeaguesService.rerankAfterDelete (rulings 231, 232)', () => {
   }
 
   it('ranks each League again, leaves a finalized one frozen, and goes on after a failure', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, ranked, warn } = build();
 
     await service.rerankAfterDelete(['league-broken', 'league-frozen', 'league-a'], 'event e-1');

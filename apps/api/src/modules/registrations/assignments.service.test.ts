@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AssignmentsService, BLOCKING_MATCH_STATUSES } from './assignments.service';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // A bout's name is `assignments.bout-names.test.ts`'s: here no name comes back, so each
 // bout keeps the label the read gave it and these cases hold what they are about.
@@ -205,7 +205,7 @@ describe('AssignmentsService.getEventAssignments', () => {
       }
       return awaitableChain({ data: [], error: null });
     });
-    quietDatabaseLog();
+    quietFailedCalls();
 
     const answer = await service
       .getEventAssignments('event-1', 'person-1')

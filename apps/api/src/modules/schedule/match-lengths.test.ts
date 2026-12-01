@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
@@ -13,7 +13,7 @@ import { embeddedOne, resolveMatchLengths, resolveMatchWindows } from './match-l
  * values right and the query wrong.
  */
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 const EVENT = 'event-1';
 // The stored sheet's schema demands a UUID per Tournament row.
@@ -320,7 +320,7 @@ describe('resolveMatchLengths', () => {
   });
 
   it('refuses a failed phase read rather than inventing a length', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { client } = db({
       event_programme_configs: { rows: sheetRow() },
       phases: { error: { message: 'phases exploded' } },

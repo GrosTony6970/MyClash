@@ -14,7 +14,7 @@ import {
   type RecordedWrite,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { EventsService } from './events.service';
 
 const EVENT = 'e-winter';
@@ -132,7 +132,7 @@ describe('an Event is announced once in its life', () => {
       { organizerPublishedEvent, lockedDutiesPublished: vi.fn() } as never,
       {} as never,
     );
-    quietDatabaseLog();
+    quietFailedCalls();
     const err = await service.updateEvent(EVENT, FORM_SAVE, 'u').catch((e: unknown) => e);
     // A fault (no code), in our words: a 500, never the database's text.
     expect(err).toBeInstanceOf(OwnWordsError);

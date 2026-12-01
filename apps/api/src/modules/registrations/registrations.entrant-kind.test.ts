@@ -12,7 +12,7 @@ import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { RegistrationsService } from './registrations.service';
 import { mockSupabase, type ChainResult } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 const REFUSED: ChainResult = {
   data: null,
@@ -61,7 +61,7 @@ describe('a Registration in a team Tournament', () => {
   });
 
   it('answers any other refused insert as the 400 database_refused, by both doors', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const other: ChainResult = { data: null, error: { code: '23503', message: 'fk' } as never };
     const entry = service([other]).create('t1', { personId: 'anna', bibNumber: 7 });
     const queued = service([{ data: null, error: null }, other]).addToWaitlist('t1', {
@@ -78,7 +78,7 @@ describe('a Registration in a team Tournament', () => {
   });
 
   it('answers an insert that failed for no reason of the request as a fault, by both doors', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const lost: ChainResult = { data: null, error: { message: 'fetch failed' } as never };
     const entry = service([lost]).create('t1', { personId: 'anna', bibNumber: 7 });
     const queued = service([{ data: null, error: null }, lost]).addToWaitlist('t1', {

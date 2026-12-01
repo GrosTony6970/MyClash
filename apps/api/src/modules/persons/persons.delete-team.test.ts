@@ -14,7 +14,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PersonsService } from './persons.service';
 
 const EVENT = 'event-1';
@@ -113,7 +113,7 @@ describe('a plain delete of a Person on a team', () => {
   });
 
   it('names no team when the read after the race fails, and still says person_in_team', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const readFailed: ChainResult = { data: null, error: { message: 'connection reset' } };
     const { service } = setup([{ data: [], error: null }, readFailed], KEY_FAILED);
 
@@ -126,7 +126,7 @@ describe('a plain delete of a Person on a team', () => {
   });
 
   it('answers any other refused delete as the 400 database_refused, never its text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const other: ChainResult = {
       data: null,
       error: {
@@ -146,7 +146,7 @@ describe('a plain delete of a Person on a team', () => {
   });
 
   it('answers a delete that failed for no reason of the request as a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const other: ChainResult = {
       data: null,
       error: { code: '42501', message: 'permission denied' },
@@ -160,7 +160,7 @@ describe('a plain delete of a Person on a team', () => {
   });
 
   it('answers a fault when the team read fails: never a delete on a read it could not make', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const readFailed: ChainResult = { data: null, error: { message: 'connection reset' } };
     const { supabase, service } = setup(readFailed);
 

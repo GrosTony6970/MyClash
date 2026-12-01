@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from './swiss-pairing.service';
 import type { SwissSeedingService } from './swiss-seeding.service';
@@ -106,7 +106,7 @@ describe('SwissService.reinstate — putting a fighter back in the pairings', ()
   });
 
   it('surfaces any other failure in our words, and an answer that says nothing', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const fault = await reinstating({ data: null, error: { code: '42501', message: 'denied' } })
       .service.reinstate('p1', 'r2')
       .catch((error: unknown) => error);

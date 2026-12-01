@@ -9,7 +9,7 @@ import type { ArgumentMetadata } from '@nestjs/common';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { WorkshopInstructorDetailsController } from './workshop-instructor-details.controller';
@@ -208,7 +208,7 @@ describe('a save the database fails', () => {
     ['a box sent', { bio: 'x' }, 'the write of workshop_instructors: no code'],
     ['nothing sent', {}, 'the read of workshop_instructors: no code'],
   ])('%s: named for what the call does', async (_, dto, said) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const failing = mockSupabase({
       workshop_instructors: { data: null, error: { code: '', message: 'fetch failed' } },
     });

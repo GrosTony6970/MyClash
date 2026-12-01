@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { IN_LIST_MAX } from '../../common/postgrest-in-list';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { readArchivedRows, type ReadChain } from './archive-read';
 import type { ArchiveRow } from './archive.table-spec';
 
@@ -171,7 +171,7 @@ describe('readArchivedRows', () => {
   });
 
   it('fails the archive when a page fails, in our words and naming the table', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const fault = { message: 'column does not exist', code: '42703' };
     // A table read by key, and one read by offset (`readOrder`): each names its own table.
     const byKey = readArchivedRows(fakeDb([], { error: fault }).from, 'exchanges', 'match_id', [
@@ -191,7 +191,7 @@ describe('readArchivedRows', () => {
   });
 
   it('a page the database refuses is the 400 database_refused, without its text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const refused = { message: 'invalid input syntax for type uuid: "m"', code: '22P02' };
     const read = readArchivedRows(fakeDb([], { error: refused }).from, 'exchanges', 'match_id', [
       'm',

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { AdminOrganizationsService } from './admin-organizations.service';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 /** A refusal the database names: our 400 `database_refused`, never the database's text. */
 function expectDatabaseRefusal(error: unknown) {
@@ -321,7 +321,7 @@ describe('AdminOrganizationsService', () => {
     });
 
     it('cleans up a newly created auth user when organization creation fails', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const slugCheckChain = makeChain({ data: null, error: null });
       const orgCreateChain = makeChain({ data: null, error: { message: 'insert failed' } });
       let orgCall = 0;
@@ -376,7 +376,7 @@ describe('AdminOrganizationsService', () => {
       }
       const OK = { data: null, error: null };
 
-      beforeEach(() => quietDatabaseLog());
+      beforeEach(() => quietFailedCalls());
 
       // The slug is the table's only unique column: a 23505 is the slug taken since the check.
       it('a slug taken since the check is the 409 "already taken", and the new account is removed', async () => {
@@ -693,7 +693,7 @@ describe('AdminOrganizationsService', () => {
 
   describe('listOrganizations', () => {
     it('a missing table is a fault in our words, never an empty list', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       fromMock.mockReturnValue(
         makeAwaitableChain({
           data: null,
@@ -793,7 +793,7 @@ describe('AdminOrganizationsService', () => {
 
     // Plan call 10: the catch-all passes our answer on; it no longer folds it into a 400.
     it('a failed update with no code is a fault in our words (a 500), not a 400', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       failedStatusUpdate({ message: 'connection reset' });
 
       const error = await service.suspendOrganization('org-1', 'actor').catch((e: unknown) => e);
@@ -803,7 +803,7 @@ describe('AdminOrganizationsService', () => {
     });
 
     it('a refused update is the 400 database_refused, not "Failed to …"', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       failedStatusUpdate({ code: '23514', message: 'organizations_status_check' });
 
       const error = await service.suspendOrganization('org-1', 'actor').catch((e: unknown) => e);
@@ -856,7 +856,7 @@ describe('AdminOrganizationsService', () => {
         (e: unknown) => e,
       );
 
-    beforeEach(() => quietDatabaseLog());
+    beforeEach(() => quietFailedCalls());
 
     it('the list: a fault is a 500 in our words, a refusal the 400 database_refused', async () => {
       fromMock.mockReturnValue(makeAwaitableChain(FAULT));
@@ -1093,7 +1093,7 @@ describe('AdminOrganizationsService', () => {
 
     // Plan call 10: the catch-all passes our answer on; it no longer folds it into a 400.
     it('a failed delete with no code is a fault in our words (a 500), and ranks nothing again', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { steps } = failedDelete({ message: 'connection reset' });
 
       const error = await service.deleteOrganization('org-1', 'actor').catch((e: unknown) => e);
@@ -1104,7 +1104,7 @@ describe('AdminOrganizationsService', () => {
     });
 
     it('a refused delete is the 400 database_refused, not "Failed to delete organization"', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       failedDelete({ code: '23503', message: 'events_organization_id_fkey' });
 
       const error = await service.deleteOrganization('org-1', 'actor').catch((e: unknown) => e);

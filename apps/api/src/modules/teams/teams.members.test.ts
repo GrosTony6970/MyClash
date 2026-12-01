@@ -17,7 +17,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { ReplaceTeamMembersDto } from './dto/teams.dto';
 import { TeamsService } from './teams.service';
 
@@ -350,7 +350,7 @@ describe('replaceMembers refusals, by name with their params', () => {
   });
 
   it('any other refusal is the 400 database_refused, never the database text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { teams } = setup({}, raised('23514', 'some_other_check: something else'));
     expect(await refusalOf(teams.replaceMembers(T_A, LYON, BODY), BadRequestException)).toEqual({
       code: 'database_refused',
@@ -359,7 +359,7 @@ describe('replaceMembers refusals, by name with their params', () => {
   });
 
   it('a fault of the call is a 500 in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { teams } = setup({}, raised('XX000', 'something else'));
     const error = await teams.replaceMembers(T_A, LYON, BODY).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(OwnWordsError);

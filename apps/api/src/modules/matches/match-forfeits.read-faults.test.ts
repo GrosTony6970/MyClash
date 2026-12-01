@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLUB_START_FORFEIT_RULES, type ForfeitRules } from '@myclash/types/forfeit-rules';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   supabaseChain,
@@ -120,7 +120,7 @@ describe('POST /matches/:id/forfeit: a blip on a read before the first write (11
     ],
     ['the live record', 'match_forfeits', '*', 'the read of match_forfeits'],
   ])('a blip on %s is a 500, and nothing is written', async (_what, table, select, words) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = poolDoor();
     blipOn(db, table, select);
 
@@ -131,7 +131,7 @@ describe('POST /matches/:id/forfeit: a blip on a read before the first write (11
   });
 
   it('a blip on "has he fought yet" is a 500, never a disqualification', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = poolDoor({ disqualifyBeforeFirstBout: true });
     blipOn(db, 'matches', 'id', true);
 
@@ -142,7 +142,7 @@ describe('POST /matches/:id/forfeit: a blip on a read before the first write (11
   });
 
   it('a blip on the count of his forfeits is a 500, never a count from zero', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = poolDoor({ disqualifyAfter: 2 });
     blipOn(db, 'match_forfeits', 'id', true);
 
@@ -211,7 +211,7 @@ describe('the take-back: a blip on a read before the first write (1162)', () => 
       'the read of matches',
     ],
   ])('a blip on %s is a 500, and nothing is written', async (_what, table, select, words) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = takeBack();
     blipOn(db, table, select);
 
@@ -235,7 +235,7 @@ describe('GET /matches/:id/forfeit: the organiser’s read of the cascade (1162)
     ['the count of the bouts its void reopens', 'id', true],
     ['the record that withdrew the Fighter', 'voided_at', false],
   ])('a blip on %s is a 500, never "none"', async (_what, select, counted) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       match_forfeits: { rows: [child] },
       matches: { rows: [{ id: 'match-1', ...SIDES }] },
@@ -248,7 +248,7 @@ describe('GET /matches/:id/forfeit: the organiser’s read of the cascade (1162)
   });
 
   it('a blip on whether its Fighter left the bout is a 500, never "on it"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       match_forfeits: { rows: [child] },
       matches: { rows: [{ id: 'match-1', ...SIDES }] },
@@ -312,7 +312,7 @@ describe('a no-show’s reserve: a blip after the record is reported, never thro
   ])(
     'a blip on %s: the bout is forfeited, no reserve, one report',
     async (_w, table, select, words) => {
-      quietDatabaseLog();
+      quietFailedCalls();
       vi.mocked(captureApiException).mockClear();
       const db = noShowDoor();
       blipOn(db, table, select);

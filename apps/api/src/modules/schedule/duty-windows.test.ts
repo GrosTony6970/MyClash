@@ -8,10 +8,10 @@ import {
   resolvePhaseBouts,
   resolvePoolBouts,
 } from './duty-windows';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 /**
  * The seeded double, which applies `.in()`, and decoys: another Pool with an

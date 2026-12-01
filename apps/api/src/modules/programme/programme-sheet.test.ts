@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PROGRAMME_CONFIG_DEFAULTS } from './dto/programme.dto';
 import { readProgrammeSheet } from './programme-sheet';
 
@@ -31,7 +31,7 @@ describe('readProgrammeSheet', () => {
   });
 
   it('surfaces a failed read instead of planning on the defaults', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db } = client({ data: null, error: { message: 'timeout' } });
 
     const answer = await readProgrammeSheet(db, 'event-1').catch((e: unknown) => e);

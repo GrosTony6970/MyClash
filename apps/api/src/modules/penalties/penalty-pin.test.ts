@@ -17,7 +17,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { loadPinnablePenaltyRulesetVersion } from './penalty-version.util';
 
@@ -95,7 +95,7 @@ describe('loadPinnablePenaltyRulesetVersion', () => {
 
   it('refuses on a failed read, and does not call it a verdict', async () => {
     // The old loader pinned no version when its read failed.
-    quietDatabaseLog();
+    quietFailedCalls();
     const db = mockSupabase({
       penalty_rulesets: {
         data: null,

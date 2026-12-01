@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { OwnWordsError } from '../log-reason';
-import { quietDatabaseLog } from '../testing/quiet-database-log';
+import { quietFailedCalls } from '../testing/quiet-failed-calls';
 import {
   assertCanManageEvent,
   assertCanManageLice,
@@ -18,7 +18,7 @@ const POOL_ID = '22222222-2222-4222-8222-222222222222';
 const MEMBER = 'user-in-org-a';
 const OUTSIDER = 'user-in-org-b';
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 /** Dispatches on table name — an ordered mock desyncs the moment a hop moves. */
 function makeDeps(

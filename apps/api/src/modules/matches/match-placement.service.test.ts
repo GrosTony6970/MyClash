@@ -8,7 +8,7 @@ import {
   writesTo,
 } from '../../common/testing/supabase-chain';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   EVENT,
   LICE,
@@ -382,7 +382,7 @@ describe('MatchPlacementService.placeMatches', () => {
         { data: null, error: { code: '23514', message: 'matches_planned_duration_check' } },
       ],
     });
-    quietDatabaseLog();
+    quietFailedCalls();
 
     await expect(
       service.placeMatches(EVENT, [

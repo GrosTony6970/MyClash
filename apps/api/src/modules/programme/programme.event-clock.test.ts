@@ -9,10 +9,10 @@ import {
 } from '../../common/testing/supabase-chain';
 import { ProgrammeService } from './programme.service';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 /**
  * Generate, move a bar, delay the day and delete a bar read a bar's "HH:MM" on the EVENT's clock

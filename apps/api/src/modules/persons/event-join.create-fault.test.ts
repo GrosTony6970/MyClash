@@ -11,7 +11,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   queriedTables,
@@ -50,7 +50,7 @@ const BOBS_ROW = {
 let claimOwnRow: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  quietDatabaseLog();
+  quietFailedCalls();
   claimOwnRow = vi.fn().mockResolvedValue('claimed');
 });
 

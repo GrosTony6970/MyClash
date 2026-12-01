@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, type ChainResult } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { StaffingConfigPayloadDto } from './dto/staffing.dto';
 import { StaffingService } from './staffing.service';
 
@@ -33,7 +33,7 @@ function save(pools: ChainResult, matches: ChainResult) {
 }
 
 beforeEach(() => {
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 describe('a save of the referee slots whose read of the Pools or bouts fails (ruling 1159)', () => {

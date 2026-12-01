@@ -16,7 +16,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, writesTo } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { ArchiveService } from './archive.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 
@@ -248,7 +248,7 @@ describe('archive restore penalty pins', () => {
   });
 
   it('fails the restore on a failed ruleset read, before anything is written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     build({ data: null, error: { code: '', message: 'TypeError: fetch failed' } });
     await expect(
       service.restoreArchiveCopy(
@@ -306,7 +306,7 @@ describe('archive restore penalty pins', () => {
   });
 
   it('fails the restore on a failed plan read, before anything is written', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     build(RULESETS, { data: null, error: { message: 'connection reset' } });
     await expect(
       service.restoreArchiveCopy(

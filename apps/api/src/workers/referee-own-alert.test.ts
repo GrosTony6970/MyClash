@@ -18,10 +18,10 @@ import {
 } from '../common/testing/supabase-chain';
 import { holdingQueue } from './follow-notification-scheduler.apply.fixtures';
 import { NotificationSchedulerService } from './notification-scheduler.worker';
-import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 const at = (hhmm: string) => `2026-05-02T${hhmm}:00.000Z`;
 const NOW = new Date(at('09:55'));

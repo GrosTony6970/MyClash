@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { ExportsController } from './exports.controller';
 import { ExportsService } from './exports.service';
 
@@ -214,7 +214,7 @@ describe('ExportsService — HEMA Ratings submission', () => {
   });
 
   it('throws in our words instead of exporting an empty file when a query fails', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // Only the Event's read fails: this is the one test that guards it (`fetchOne`).
     const { service } = makeService(
       BASE,
@@ -312,7 +312,7 @@ describe('ExportsService — the full event JSON', () => {
   const FAULT = { message: 'column lea@example.com does not exist' };
 
   it('a failed read of the Event or its Tournaments is a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     for (const [table, message] of [
       ['events', 'the read of events: no code'],
       ['tournaments', 'the read of tournaments: no code'],
@@ -325,7 +325,7 @@ describe('ExportsService — the full event JSON', () => {
   });
 
   it('the download sends no file when a read fails', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService(BASE, FAULT, 'tournaments');
     const archives = { assertEventAdmin: vi.fn(async () => ({})) };
     const controller = new ExportsController(service, {} as never, archives as never, {} as never);

@@ -8,10 +8,10 @@ import {
   NotificationSchedulerService,
   NotificationSchedulerWorker,
 } from './notification-scheduler.worker';
-import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 // Whether an alert is still WANTED when it fires is another question (ruling 213), held in
 // alert-still-wanted.test.ts: here every alert is.

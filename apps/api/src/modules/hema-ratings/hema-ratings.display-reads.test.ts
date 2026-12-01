@@ -7,7 +7,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   selectsFor,
@@ -19,7 +19,7 @@ import { PhasesService } from '../phases/phases.service';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 import { HemaRatingsService } from './hema-ratings.service';
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 const FAILED = { data: null, error: { message: 'secret db text', code: '57014' } };
 const PERSON = { hema_ratings_id: 'hA', global_persons: null };

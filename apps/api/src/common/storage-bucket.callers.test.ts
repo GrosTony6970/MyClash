@@ -1,6 +1,6 @@
 import { StorageApiError } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietDatabaseLog } from './testing/quiet-database-log';
+import { quietFailedCalls } from './testing/quiet-failed-calls';
 import { ClubsService } from '../modules/clubs/clubs.service';
 import { FightersService } from '../modules/fighters/fighters.service';
 import { LeaguesService } from '../modules/leagues/leagues.service';
@@ -63,7 +63,7 @@ function supabaseWith(storage: ReturnType<typeof missingBucketStorage>) {
 /** `storageFailed`'s own words for the refused creation: never the store's text. */
 const REFUSED = 'the creation of a bucket: AccessDenied (403)';
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 describe('each image upload creates its own bucket', () => {
   it('a club logo: event-assets, 10 MB', async () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { AIProvidersService } from './ai-providers.service';
 import { encryptAiKey } from './ai-key-crypto';
 import { prepareCall } from './ai-meter';
@@ -331,7 +331,7 @@ describe('AIProvidersService', () => {
       expect((fault as Error).message).toBe(message);
     }
 
-    beforeEach(() => quietDatabaseLog());
+    beforeEach(() => quietFailedCalls());
 
     it('a failed settings read is a fault, never "no ceiling, nothing switched off"', async () => {
       fromMock.mockImplementation((table: string) =>

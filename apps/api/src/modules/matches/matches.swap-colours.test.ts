@@ -4,7 +4,7 @@ import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { lastFunctionBody, lastFunctionParams } from '../../common/testing/migration-function';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor, type RpcAnswer } from '../../common/testing/supabase-chain';
 import { RECORD_END_REASONS, forfeitHoldsMatch } from './forfeit-end-reason';
 import { MatchesService } from './matches.service';
@@ -95,7 +95,7 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
   });
 
   it('a blip is a fault in our words, and the score is not recomputed', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, order } = setup(() => ({
       data: null,
       error: { code: '', message: 'TypeError: fetch failed' },
@@ -108,7 +108,7 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
   });
 
   it("the database's refusal is a 400 in our words, and the score is not recomputed", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, order } = setup(() => ({
       data: null,
       error: { code: 'P0001', message: 'another refusal, of match_not_found: too' },
@@ -149,7 +149,7 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
   });
 
   it('a fault that says the word is a fault', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = setup(() => ({
       data: null,
       error: { code: '', message: 'match_not_found: said by a proxy' },
@@ -161,7 +161,7 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
   });
 
   it('a forfeit recorded after the question is refused as the question refuses', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, order } = setup(() => ({
       data: null,
       error: {

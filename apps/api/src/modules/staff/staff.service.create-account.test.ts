@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { StaffService } from './staff.service';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 
@@ -134,7 +134,7 @@ describe('StaffService.createAccount', () => {
   });
 
   it('leaves every other write failure alone: a fault is our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = build([
       { error: { code: 'PGRST204', message: "Could not find the 'role' column" } },
     ]);
@@ -151,7 +151,7 @@ describe('StaffService.createAccount', () => {
   });
 
   it('answers any other refusal as the 400 database_refused', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = build([{ error: { code: '23514', message: 'check "pin_hash"' } }]);
 
     const error = await service.createAccount(EVENT, DTO as never, USER).catch((e: unknown) => e);

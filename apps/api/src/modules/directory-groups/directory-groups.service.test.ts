@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ConflictException } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { MemberStatsService } from './member-stats.service';
 import { DirectoryGroupsService } from './directory-groups.service';
 
@@ -94,7 +94,7 @@ describe('DirectoryGroupsService', () => {
    * unique violation may answer one. Any other failure answers in our words.
    */
   it('answers "name in use" for a unique violation only, read from its code', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     from.mockReturnValue(makeChain({ data: null, error: { code: '23505', message: 'x' } }));
     await expect(service.createGroup('user-1', 'Rivals')).rejects.toMatchObject({
       status: 409,
@@ -114,7 +114,7 @@ describe('DirectoryGroupsService', () => {
   });
 
   it("names the members' table when adding a member fails", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     from.mockImplementation((table: string) => {
       if (table === 'directory_groups') return makeChain({ data: { id: 'g-1' }, error: null });
       if (table === 'global_persons') {

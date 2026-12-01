@@ -12,7 +12,7 @@ import {
   writesTo,
   type ChainResult,
 } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { TeamsService } from './teams.service';
 
 const T_A = '55555555-5555-4555-8555-555555555555';
@@ -65,7 +65,7 @@ describe('a create that loses its slug to a team saved meanwhile', () => {
   });
 
   it('tries once only: a slug lost twice is the 400 database_refused, not its text', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, teams } = setup([
       { data: [], error: null },
       slugRace,

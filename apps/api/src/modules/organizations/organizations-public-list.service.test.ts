@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { OrganizationsService } from './organizations.service';
 
 /**
@@ -157,7 +157,7 @@ describe('OrganizationsService.listPublic', () => {
   });
 
   it('surfaces a failed query as a fault in our words, never an empty page', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     mockTables({ orgs: { data: null, error: { message: 'boom' }, count: null } });
     const answer = await service.listPublic({}).catch((e: unknown) => e);
     expect(answer).toBeInstanceOf(OwnWordsError);

@@ -7,7 +7,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -123,7 +123,7 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
   });
 
   it('a failed read of the Registration is a fault, not "Registration not found"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ registrations: TIMEOUT });
 
     await expect(service.addPoolMember('pool-2', 'reg-eve', 'user-1')).rejects.toThrow(
@@ -133,7 +133,7 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
   });
 
   it("a failed read of the entrant's seats is a fault: she would sit in two Pools", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ pool_members: [NO_ANSWER, NO_ROWS] });
 
     await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
@@ -143,7 +143,7 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
   });
 
   it("a failed read of the Pool's seats is a fault, and no seat is taken", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // Ada sits in Pool 1; her seat there goes; then Pool 2's seats cannot be read.
     const { service, supabase } = makeService({
       pool_members: [{ data: [SEATS[0]], error: null }, NO_ROWS, NO_ANSWER, NO_ROWS],
@@ -156,7 +156,7 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
   });
 
   it('a failed read of the seats left is a fault, not a Pool with no bouts', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // Ben's seat goes; then the seats left cannot be read to make the bouts again.
     const { service, supabase } = makeService({ pool_members: [NO_ROWS, TIMEOUT, NO_ROWS] });
 
@@ -167,7 +167,7 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
   });
 
   it('a failed write of a seat number is a fault', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     // Ada's seat goes; Ben and a newcomer are left at seats 2 and 3, and Ben's move to 1 fails.
     const left = [seat('reg-ben', 2, 'pool-1'), seat('reg-eve', 3, 'pool-1')];
     const { service, supabase } = makeService({
@@ -194,7 +194,7 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
   });
 
   it('a failed read of the Pools left is a fault, not "none left": Pool 2 and its bouts stay', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ pools: [POOL_1, NO_ROWS, TIMEOUT, NO_ROWS] });
 
     await expect(service.deletePool('pool-1', 'user-1')).rejects.toThrow(
@@ -204,7 +204,7 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
   });
 
   it('a failed delete of the empty phase is a fault', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService({
       pools: [POOL_1, NO_ROWS, NO_ROWS],
       phases: [NO_ANSWER, NO_ROWS],
@@ -228,7 +228,7 @@ describe('deleteAllPools — a failed read stops the delete', () => {
   it.each(['phases', 'tournaments'])(
     'a failed read of %s is a fault, not "no Pools" or "no organisation"',
     async (read) => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const { service, supabase } = makeService({ [read]: NO_ANSWER });
 
       await expect(service.deleteAllPools(T, 'user-1')).rejects.toThrow(
@@ -239,7 +239,7 @@ describe('deleteAllPools — a failed read stops the delete', () => {
   );
 
   it('a failed read of the Pools is a fault, and the phase is not deleted', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ pools: [TIMEOUT, NO_ROWS] });
 
     await expect(service.deleteAllPools(T, 'user-1')).rejects.toThrow(
@@ -269,7 +269,7 @@ describe('addEmptyPool — a failed read stops the new Pool', () => {
   });
 
   it('a failed read of the Tournament is a fault, not "no organisation"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ tournaments: NO_ANSWER });
 
     await expect(service.addEmptyPool(T, 'user-1')).rejects.toThrow(
@@ -279,7 +279,7 @@ describe('addEmptyPool — a failed read stops the new Pool', () => {
   });
 
   it('a failed read of the Pools there is a fault, not a second "Pool 1"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service, supabase } = makeService({ pools: [TIMEOUT, NO_ROWS] });
 
     await expect(service.addEmptyPool(T, 'user-1')).rejects.toThrow(
@@ -331,7 +331,7 @@ describe('listPoolsWithMatches — a failed read is a fault, not "no Pools"', ()
       what: 'the read of vw_tournament_query_matches: query_canceled (57014)',
     },
   ])('a failed read of $read is a fault', async ({ read, what }) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = makeService(seed({ [read]: TIMEOUT }));
 
     await expect(service.listPoolsWithMatches(T)).rejects.toThrow(new OwnWordsError(what));

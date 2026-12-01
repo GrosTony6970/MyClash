@@ -9,7 +9,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   selectsFor,
@@ -207,7 +207,7 @@ describe('a link write the database fails for another reason', () => {
   const FK_REFUSAL = { data: null, error: { code: '23503', message: 'league_groups fkey' } };
   const FAULT = { data: null, error: { message: 'connection reset' } };
 
-  beforeEach(quietDatabaseLog);
+  beforeEach(quietFailedCalls);
 
   const doors = [
     [
@@ -371,7 +371,7 @@ describe('a Tournament of the Event turns team while the Event is linked', () =>
   );
 
   it('any other refusal still stops the loop', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const failed = { data: null, error: { code: '23503', message: 'foreign key' } };
     const { db, service } = raceHarness(
       [OK, failed, OK],

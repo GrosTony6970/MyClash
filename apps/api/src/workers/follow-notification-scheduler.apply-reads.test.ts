@@ -7,10 +7,10 @@ import {
   NOW,
   setup,
 } from './follow-notification-scheduler.apply.fixtures';
-import { quietDatabaseLog } from '../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 /**
  * What a failed read does to a follower's alerts (rulings 207, 209).

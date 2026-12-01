@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiKeyStore, type AiKeyScopeConfig } from './ai-key-store';
 import { encryptAiKey } from './ai-key-crypto';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 
 const AI_KEY_SECRET = 'b'.repeat(64);
@@ -210,7 +210,7 @@ describe('AiKeyStore', () => {
     // sites used to drop `error` and return 0, so a rejected aggregate query
     // read as "nothing spent" and every budget and cap silently never fired.
     // A fault with no code is ours to answer (a 500), in our words, never the database's.
-    quietDatabaseLog();
+    quietFailedCalls();
     setQueue({ ai_usage_log: [{ data: null, error: { message: 'aggregates not enabled' } }] });
     const err = await store()
       .keyMonthlySpend('k1')
@@ -226,7 +226,7 @@ describe('AiKeyStore', () => {
 
   // One store serves three scopes: a failure names the scope's own table or function.
   it("names the scope's own table and function when a call fails, never the database text", async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const failed = { data: null, error: { message: 'boom' } };
     const fault = (call: Promise<unknown>) => call.catch((e: unknown) => (e as Error).message);
     // Each table's answers in the order the calls below ask: the list, then the delete (which
@@ -254,7 +254,7 @@ describe('AiKeyStore', () => {
   // Ruling 1160 (b): each of these reads dropped its error, so a fault read as "no key", "not
   // active" or "nothing to promote". Each is now a 500 in our words.
   it('a failed read of the keys is a fault, never "no key"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const failed = { data: null, error: { message: 'connection reset' } };
     const fault = (call: Promise<unknown>) =>
       call.then(

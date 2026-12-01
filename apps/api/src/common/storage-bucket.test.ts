@@ -3,9 +3,9 @@ import { createClient, StorageApiError } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from './log-reason';
 import { ensurePublicBucket } from './storage-bucket';
-import { quietDatabaseLog } from './testing/quiet-database-log';
+import { quietFailedCalls } from './testing/quiet-failed-calls';
 
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 type Storage = Parameters<typeof ensurePublicBucket>[0];
 

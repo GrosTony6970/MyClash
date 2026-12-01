@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SwissPairingService } from './swiss-pairing.service';
 import { loadEditableRoundData } from './swiss-override-context';
@@ -35,7 +35,7 @@ const roundRow = (over: Record<string, unknown> = {}) => ({
 
 describe('loadEditableRoundData', () => {
   it('a failed round read is a fault in our words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       swiss_rounds: { data: null, error: { message: 'round read failed' } },
     });

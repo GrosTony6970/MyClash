@@ -7,7 +7,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -215,7 +215,7 @@ describe('a forced "generate Pools again" over fought bouts', () => {
 
   // The close is saved by then: who asked is told whatever the delete answers.
   it('a delete that fails is an error, and who asked is still told', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     letIn(OWNER);
     const s = pools(true, [
       { data: POOL_PHASE, error: null },

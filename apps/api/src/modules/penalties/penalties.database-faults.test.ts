@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { DATABASE_REFUSED_MESSAGE, SEQUENCE_TAKEN_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   selectsFor,
@@ -104,7 +104,7 @@ const cardTable = (
 
 describe('POST /matches/:id/penalties: a failed insert answers by its code (1148)', () => {
   it('a number another entry holds is a 400 coded sequence_taken, the pad’s cure', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, scoring, service } = setup({ match_penalties: cardTable(SEQUENCE_TAKEN) });
 
     const error = await failureOf(service.createPenalty('m1', CARD, PAD));
@@ -137,7 +137,7 @@ describe('POST /matches/:id/penalties: a failed insert answers by its code (1148
   });
 
   it('a blip on the insert is a fault in our words, sent again by the pad', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, scoring, service } = setup({ match_penalties: cardTable(FETCH_FAILED) });
 
     const error = await failureOf(service.createPenalty('m1', CARD, PAD));
@@ -149,7 +149,7 @@ describe('POST /matches/:id/penalties: a failed insert answers by its code (1148
   });
 
   it('another refusal of the insert is a 400 database_refused, never the database’s words', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const gone = {
       code: '23503',
       message: 'insert or update on table "match_penalties" violates foreign key constraint',
@@ -174,7 +174,7 @@ describe('the card door’s reads: a blip is a fault, never the database’s wor
     ['tournaments', 'the read of tournaments: no code', 'id, event_id'],
     ['events', 'the read of events: no code', 'id, organization_id'],
   ])('a blip on the read of %s is a 500, and nothing is written', async (table, words, select) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({ [table]: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.createPenalty('m1', CARD, PAD));
@@ -185,7 +185,7 @@ describe('the card door’s reads: a blip is a fault, never the database’s wor
   });
 
   it('a blip on the read of the card’s offence in the card rules is a 500', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({
       penalty_ruleset_entries: { data: null, error: FETCH_FAILED },
     });
@@ -206,7 +206,7 @@ describe('the card door’s reads: a blip is a fault, never the database’s wor
  */
 describe('the remembered undo’s reads: a blip is a 500, the undo kept (1148)', () => {
   it('GET /matches/:id/penalty-ruleset: a blip on the bout’s card rules', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({ penalty_rulesets: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.getEffectiveRulesetForMatch('m1'));
@@ -218,7 +218,7 @@ describe('the remembered undo’s reads: a blip is a 500, the undo kept (1148)',
   // A bout that pins no rules and finds no built-in id reads the built-in once more, entries and
   // all (`loadBuiltInPenaltyRuleset`): a blip on that second read.
   it('GET /matches/:id/penalty-ruleset: a blip on the second read of the built-in', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({
       matches: {
         rows: [
@@ -243,7 +243,7 @@ describe('the remembered undo’s reads: a blip is a 500, the undo kept (1148)',
   });
 
   it('GET /matches/:id/penalties: a blip on the list is a 500, never an empty list', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = setup({ match_penalties: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.listMatchPenalties('m1'));
@@ -252,7 +252,7 @@ describe('the remembered undo’s reads: a blip is a 500, the undo kept (1148)',
   });
 
   it('PATCH /match-penalties/:id/void: a blip on the read of the card writes nothing', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { db, service } = setup({ match_penalties: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.voidPenalty('card-1', { reason: 'undo' }, PAD));
@@ -262,7 +262,7 @@ describe('the remembered undo’s reads: a blip is a 500, the undo kept (1148)',
   });
 
   it('GET /matches/:id/penalty-scope: a blip on the prior cards is a 500, never "none"', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { service } = setup({ match_penalties: { data: null, error: FETCH_FAILED } });
 
     const error = await failureOf(service.getPenaltyScopeForMatch('m1'));

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AIDataQualityService, detectPlaceholderName } from './ai-data-quality.service';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
@@ -946,7 +946,7 @@ describe('AIDataQualityService', () => {
     ['the AI scan', () => newService().startScan(OPERATOR)],
     ['the deterministic scan', () => newService().runDeterministicScan(null)],
   ])('fails %s when its findings cannot be saved', async (_case, run) => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const findings = findingsTable();
     findings.upsert.mockReturnValue(chain(null, { message: 'connection to db.internal lost' }));
     const { scans } = scanWorld('scan-unsaved', findings);
@@ -964,7 +964,7 @@ describe('AIDataQualityService', () => {
 
   // Ruling 1155: the findings are saved; a failed end-of-scan write is reported, not thrown.
   it('reports a scan end it could not write, and still answers', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { scans, findings } = scanWorld('scan-unended');
     scans.update.mockReturnValue(chain(null, { message: 'connection to db.internal lost' }));

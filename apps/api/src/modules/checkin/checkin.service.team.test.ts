@@ -4,10 +4,10 @@ import { BadRequestException } from '@nestjs/common';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { CheckinService } from './checkin.service';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
-beforeEach(quietDatabaseLog);
+beforeEach(quietFailedCalls);
 
 /**
  * The desk's next bout for a member of a team (slice 1c-2b, call 13): a Slot holder and a Reserve

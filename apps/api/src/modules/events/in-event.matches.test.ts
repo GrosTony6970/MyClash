@@ -7,7 +7,7 @@ import {
   selectsFor,
 } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { assertMatchesBelongToEvent } from './in-event';
 
 /** A Match row as the read embeds it: its Event, through its Phase's Tournament. */
@@ -118,7 +118,7 @@ describe('assertMatchesBelongToEvent', () => {
   });
 
   it('surfaces a failed read instead of letting the write through', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const supabase = mockSupabase({
       matches: { data: null, error: { message: 'statement timeout' } },
     });

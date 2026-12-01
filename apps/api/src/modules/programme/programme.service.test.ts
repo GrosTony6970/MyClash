@@ -19,7 +19,7 @@ const CALLER = 'user-1';
 const READER = { userId: CALLER, staff: null };
 import { ProgrammeService, decidePoolAffinity } from './programme.service';
 import { OwnWordsError } from '../../common/log-reason';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { ProgrammeConfigDto, SaveProgrammeDto } from './dto/programme.dto';
 import { PROGRAMME_CONFIG_DEFAULTS } from './dto/programme.dto';
 import {
@@ -391,7 +391,7 @@ describe('ProgrammeService', () => {
    */
   describe('saveBlocks cannot destroy the programme it is replacing', () => {
     it('does not delete anything when the write is refused', async () => {
-      quietDatabaseLog();
+      quietFailedCalls();
       const upsertChain = makeChain({
         data: null,
         error: { code: '40P01', message: 'deadlock detected' },
@@ -1297,7 +1297,7 @@ describe('ProgrammeService', () => {
       );
     // The bout write — Supabase rejects with an error in the response
     // body. Service must surface it, not silently ignore.
-    quietDatabaseLog();
+    quietFailedCalls();
     rpcMock.mockResolvedValueOnce({
       data: null,
       error: { code: '23503', message: 'mock FK violation on lice_id' },
@@ -2015,7 +2015,7 @@ describe('ProgrammeService', () => {
         matches: [{ id: 'match-after', scheduled_at: at(2026, 6, 2, 9, 15) }],
         updateError: { code: '40P01', message: 'deadlock detected' },
       });
-      quietDatabaseLog();
+      quietFailedCalls();
 
       const answer = await service
         .moveBlock('event-1', 'block-1', { newStartTime: '10:00' }, CALLER)
@@ -2768,7 +2768,7 @@ describe('ProgrammeService', () => {
         .mockReturnValueOnce(failingMatchesChain)
         .mockReturnValueOnce(blockDeleteChain); // would fire if not aborted
 
-      quietDatabaseLog();
+      quietFailedCalls();
       const answer = await service
         .deleteBlock('event-3', 'block-3', CALLER)
         .catch((e: unknown) => e);

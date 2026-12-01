@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   queriedTables,
   scopedTo,
@@ -57,7 +57,7 @@ const memberWrites = (writes: RecordedWrite[]) =>
 
 beforeEach(() => {
   resetDoubles();
-  quietDatabaseLog();
+  quietFailedCalls();
 });
 
 afterEach(() => vi.restoreAllMocks());

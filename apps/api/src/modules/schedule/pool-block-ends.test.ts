@@ -5,7 +5,7 @@ import { barInstant } from '../../common/event-clock';
 import type * as EventClock from '../../common/event-clock';
 import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { resolvePoolBlocks } from './pool-block-ends';
 
 // The real clock, watched: which owner places a bar is part of what is tested.
@@ -92,7 +92,7 @@ describe('resolvePoolBlocks', () => {
 
   // Ruling 1138: read as "no bar", every Pool would end at its last bout and look free.
   it('fails a failed read in our words, never an empty map', async () => {
-    quietDatabaseLog();
+    quietFailedCalls();
     const { client } = db({ data: null, error: { message: 'blocks exploded' } });
 
     const read = resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long']);
