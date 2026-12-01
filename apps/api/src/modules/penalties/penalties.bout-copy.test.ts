@@ -97,7 +97,10 @@ function bout(story: Story) {
     penalty_ruleset_entries: {
       rows: [{ id: 'entry-1', group_number: 3, ref_number: '6', sanctions: ['yellow', 'red'] }],
     },
-    match_penalties: { rows: story.cards ?? [], returning: { id: 'card-new' } },
+    match_penalties: {
+      rows: story.cards ?? [],
+      returning: { id: 'card-new', recorded_at: '2026-10-20T10:00:00.000Z' },
+    },
     match_forfeits: { rows: [] },
     match_events: { rows: [] },
     registrations: { rows: [{ id: 'reg-blue', status: 'confirmed' }] },

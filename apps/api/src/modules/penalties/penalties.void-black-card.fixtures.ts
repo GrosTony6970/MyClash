@@ -47,6 +47,8 @@ export interface Seed {
   fed?: string[];
   /** Opt-in: a card sent through the real forfeit path (`penalties.card-effect.test.ts`). */
   cardPath?: CardPath;
+  /** When the card being sent is saved (`recorded_at`, the database's clock). */
+  sentAt?: string;
 }
 
 /**
@@ -67,6 +69,9 @@ export interface CardPath {
 }
 
 export const CARD_RULES = 'cards-now';
+
+/** When a card being sent is saved, after every seeded one. */
+const SENT_AT = '2026-10-21T10:00:00.000Z';
 
 export const blackCard = (over: Record<string, unknown> = {}) => ({
   id: 'card-black',
@@ -167,9 +172,12 @@ function cardPathTables(path: CardPath | undefined): Record<string, TableSeed> {
   };
 }
 
-/** A written row read back with the id a database gives it. */
-const stamped = (path: CardPath | undefined, id: (row: Record<string, unknown>) => string) =>
-  path ? { returning: (row: Record<string, unknown>) => ({ id: id(row) }) } : {};
+/** A written row read back with the id, and the rest, a database gives it. */
+const stamped = (
+  path: CardPath | undefined,
+  id: (row: Record<string, unknown>) => string,
+  rest: Record<string, unknown> = {},
+) => (path ? { returning: (row: Record<string, unknown>) => ({ id: id(row), ...rest }) } : {});
 
 /** The forfeit service over a bracket whose bout feeds `fed`: the take-back reads them now. */
 function feedingForfeits(db: unknown, status: FighterStatusService, fed: string[]) {
@@ -200,7 +208,10 @@ export function setup(seed: Seed = {}) {
   const path = seed.cardPath;
   const bouts = boutRows(seed, phaseOf(path, event));
   const db = mockSupabase({
-    match_penalties: { rows: seed.cards ?? [blackCard()], ...stamped(path, () => 'card-new') },
+    match_penalties: {
+      rows: seed.cards ?? [blackCard()],
+      ...stamped(path, () => 'card-new', { recorded_at: seed.sentAt ?? SENT_AT }),
+    },
     match_forfeits: {
       rows: [
         ...(seed.forfeit === null ? [] : [{ ...FORFEIT, ...seed.forfeit }]),

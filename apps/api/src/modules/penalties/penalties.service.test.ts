@@ -1125,6 +1125,7 @@ function fakeSupabase(state: TableState) {
     const api = {
       select: vi.fn(() => api),
       eq: vi.fn(() => api),
+      lte: vi.fn(() => api),
       in: vi.fn(() => api),
       is: vi.fn(() => api),
       // `.limit()` is chained by the built-in penalty-ruleset lookup, which

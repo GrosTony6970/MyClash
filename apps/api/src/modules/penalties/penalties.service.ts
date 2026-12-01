@@ -1072,7 +1072,10 @@ export class PenaltiesService {
       const card = { teamId: side.id, note, rules: reach.forfeitRules };
       await forfeitForTeamBlackCard(this.blackCardDeps(), match, card, context ?? {}, causedAt);
     } else if (reach) {
-      const card = { registrationId: side.id, id: String((data as Row)['id']), note };
+      // The card it was when it was saved: another piste's can be saved before this one is counted.
+      const saved = data as Row;
+      const savedAt = saved['recorded_at'] as string;
+      const card = { registrationId: side.id, id: String(saved['id']), note, savedAt };
       await this.fighterBlackCard(match, card, reach, context, causedAt);
     }
 
@@ -1085,7 +1088,7 @@ export class PenaltiesService {
    */
   private async fighterBlackCard(
     match: MatchContext,
-    card: { registrationId: string; id: string; note: string },
+    card: { registrationId: string; id: string; note: string; savedAt: string },
     reach: BlackCardReach,
     context?: PenaltyActor,
     causedAt?: string,
@@ -1107,7 +1110,7 @@ export class PenaltiesService {
   /** The forfeit of its bout a Fighter's black card makes, as far as the Tournament's rules say. */
   private async forfeitOfFighterCard(
     match: MatchContext,
-    card: { registrationId: string; note: string; savedAt?: string },
+    card: { registrationId: string; note: string; savedAt: string },
     reach: BlackCardReach,
     context?: PenaltyActor,
     causedAt?: string,
@@ -1199,16 +1202,16 @@ export class PenaltiesService {
   private async countBlackCardsForRegistration(
     tournamentId: string,
     registrationId: string,
-    until?: string,
+    until: string,
   ): Promise<number> {
-    const cards = this.supabase.service
+    const { count, error } = await this.supabase.service
       .from('match_penalties')
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', tournamentId)
       .eq('registration_id', registrationId)
       .eq('card', 'black')
-      .eq('voided', false);
-    const { count, error } = await (until === undefined ? cards : cards.lte('recorded_at', until));
+      .eq('voided', false)
+      .lte('recorded_at', until);
     // Read as none, a second black card counted as a first.
     if (error) {
       throw new Error(`The black cards of ${registrationId} were not counted: ${error.message}`);
@@ -1339,8 +1342,8 @@ export class PenaltiesService {
   /**
    * How far a black card reaches: the bout, the whole Tournament, or nothing. The ordinal counts
    * this Registration's non-voided black cards in the Tournament, the card just written included.
-   * A card sent again (`until`, when it was saved) counts those saved up to it: a first card whose
-   * resend comes after a second one is still the first.
+   * It counts those saved up to it (`until`, when it was saved): a first card counted, or sent again,
+   * after a second one is saved is still the first.
    *
    * The Tournament's card rules of now decide, its 1st or its 2nd black card setting (rulings A and
    * G, 2026-10-17, and 54): the bout's copy prices the card, and how far a forfeit reaches is the
@@ -1350,7 +1353,7 @@ export class PenaltiesService {
     match: MatchContext,
     registrationId: string,
     reach: BlackCardReach,
-    until?: string,
+    until: string,
   ): Promise<{ blackCount: number; scope: BlackCardEffect }> {
     const blackCount = await this.countBlackCardsForRegistration(
       match.tournamentId,

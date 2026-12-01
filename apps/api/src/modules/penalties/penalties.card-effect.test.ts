@@ -85,6 +85,23 @@ describe('a black card does what the Tournament’s penalty ruleset says', () =>
     expect(fighterStates(opened.db)).toEqual([]);
   });
 
+  // Two pistes give Blue a card at once: both are saved before the first is counted. Each is the
+  // card it was when it was saved, at its first send as at its resend (1207).
+  it.each([
+    ['after it', '2026-10-20T10:00:00.500Z', 'black_card_1'],
+    ['before it', '2026-10-20T09:59:59.500Z', 'black_card_2'],
+  ])('a card, another saved %s meanwhile (%s), is %s', async (_, otherAt, reason) => {
+    const sentAt = '2026-10-20T10:00:00.000Z';
+    const own = blackCard({ id: 'card-new', recorded_at: sentAt });
+    const other = blackCard({ id: 'card-other', match_id: 'm2', recorded_at: otherAt });
+    const opened = cardPath(HOUSE_CARDS, { cards: [own, other], sentAt });
+
+    await sendCard(opened);
+
+    expect(inserted(opened.db)).toEqual([expect.objectContaining({ reason, match_id: 'm1' })]);
+    expect(filtersFor(opened.db.from, 'match_penalties', 'lte')).toEqual([['recorded_at', sentAt]]);
+  });
+
   it('a 1st black card that reaches the Tournament disqualifies: her bouts follow the settle', async () => {
     const opened = cardPath({ first: 'tournament', second: 'tournament' });
 
