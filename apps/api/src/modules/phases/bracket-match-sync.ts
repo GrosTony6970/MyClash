@@ -42,19 +42,19 @@ export interface SlotMatch extends SideColumns {
 }
 
 /** 23505 — `matches_bracket_slot_id_active_uniq` lost a race. */
-function isUniqueViolation(error: { code?: string; message?: string }): boolean {
-  if (error.code === '23505') return true;
-  const message = error.message ?? '';
-  return message.includes('duplicate key') || message.includes('unique constraint');
-}
+const isUniqueViolation = (error: { code?: string }): boolean => error.code === '23505';
 
-/** The live (non-voided) matches row for a slot, if any. */
+/**
+ * The live (non-voided) matches row for a slot, if any. A failed read is a fault, never "no bout":
+ * the question asked before a slot is written (`assertSlotMatchRewritable`) would let the slot of a
+ * started bout move.
+ */
 export async function loadSlotMatch(supabase: Client, slotId: string): Promise<SlotMatch | null> {
   // `.limit(1)` before `.maybeSingle()`: pre-0094 data can carry two non-voided
   // rows for one slot, and a bare maybeSingle ERRORS on that — which the old
   // idempotency probe turned into `existing = null`, then INSERTed straight
   // into the unique index.
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('matches')
     .select(
       'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
@@ -63,6 +63,7 @@ export async function loadSlotMatch(supabase: Client, slotId: string): Promise<S
     .not('status', 'eq', 'voided')
     .limit(1)
     .maybeSingle();
+  if (error) throw databaseFailed('the read of matches', error);
   return (data as SlotMatch | null) ?? null;
 }
 
@@ -127,10 +128,7 @@ export async function syncMatchToSlot(
   }
 
   if (existing) {
-    const sides = boutSidesOfSlot(slot);
-    const { error } = await supabase.from('matches').update(sides).eq('id', existing.id);
-    if (error) throw databaseFailed('the write of matches', error);
-    return !holdsEntrants(existing, sides);
+    return writeSides(supabase, existing, boutSidesOfSlot(slot));
   }
 
   // No row yet: only worth creating once both sides are known, by side (a team bout's
@@ -138,6 +136,34 @@ export async function syncMatchToSlot(
   const sides = sidesOf(boutSidesOfSlot(slot));
   if (!sides.red || !sides.blue) return false;
   return insertMatchForSlot(supabase, slot, opts);
+}
+
+/**
+ * A populate's half: the sides it knows, on the slot's live bout, or the bout it makes (`toMake`,
+ * when both sides are known) where the slot has none. A bout made meanwhile by another populate or
+ * by an advance is the slot's bout. True when it changed a bout or made one.
+ */
+export async function seatSlotMatch(
+  supabase: Client,
+  slotId: string,
+  sides: Partial<SideColumns>,
+  toMake: Record<string, unknown> | null,
+): Promise<boolean> {
+  const bout = await loadSlotMatch(supabase, slotId);
+  if (bout) return writeSides(supabase, bout, sides);
+  if (!toMake) return false;
+  const { error } = await supabase.from('matches').insert(toMake);
+  if (!error) return true;
+  const meanwhile = isUniqueViolation(error) ? await loadSlotMatch(supabase, slotId) : null;
+  if (!meanwhile) throw databaseFailed('the write of matches', error);
+  logger.log(`Slot ${slotId} match created concurrently — seating it`);
+  return writeSides(supabase, meanwhile, sides);
+}
+
+async function writeSides(supabase: Client, bout: SlotMatch, sides: Partial<SideColumns>) {
+  const { error } = await supabase.from('matches').update(sides).eq('id', bout.id);
+  if (error) throw databaseFailed('the write of matches', error);
+  return !holdsEntrants(bout, sides);
 }
 
 /**

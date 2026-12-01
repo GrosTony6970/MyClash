@@ -314,7 +314,7 @@
     },
     "apps/api/src/modules/phases/phases.service.ts": {
       "verdict": "side-key",
-      "hits": 55,
+      "hits": 54,
       "why": "the bracket writers name a side by kind (`seatColumns`), and a populate compares both kinds of each slot and bout side with what it writes (`holdsSeats`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
     },
     "apps/api/src/modules/phases/pool-entrant.ts": {

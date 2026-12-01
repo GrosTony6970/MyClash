@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  scopedTo,
+  selectsFor,
+  supabaseChain,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -53,7 +60,7 @@ const BOUTS: SupabaseRow[] = [
   { id: 'm-2', bracket_slot_id: 'slot-2', status: 'scheduled', ...teamBout('team-c', 'team-b') },
 ];
 
-function populate(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false) {
+function populating(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false) {
   const supabase = mockSupabase(
     ...withStampedRules({
       tournaments: { rows: [{ id: T, ...TOURNAMENT }] },
@@ -67,6 +74,11 @@ function populate(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false)
   const service = new PhasesService(supabase as never, {} as never, undefined, undefined, {
     advanceByeSlots: vi.fn(() => Promise.resolve(byesMoved)),
   } as never);
+  return { supabase, service };
+}
+
+function populate(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false) {
+  const { supabase, service } = populating(slots, bouts, byesMoved);
   return { supabase, result: service.populateBracket(T, {}, 'system') };
 }
 
@@ -92,8 +104,43 @@ describe('whether a populate moved the bracket', () => {
       'id, round, position, source_a_ref, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
     );
     expect(selectsFor(supabase.from, 'matches')).toContain(
-      'id, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+      'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
     );
+  });
+
+  // A void, then a reseed: the voided bout keeps its slot beside the live one (0094).
+  it('a voided bout beside the live one is not the slot’s bout', async () => {
+    const voided = { ...BOUTS[0]!, id: 'm-void', status: 'voided', red_team_id: null };
+    const behind = { ...BOUTS[0]!, blue_team_id: null };
+    const { supabase, result } = populate(SLOTS, [voided, behind, BOUTS[1]!]);
+
+    await expect(result).resolves.toMatchObject({ moved: true });
+
+    expect(writesTo(supabase, 'matches').map((write) => scopedTo(write, 'id'))).toEqual([
+      'm-1',
+      'm-2',
+    ]);
+  });
+
+  it('a bout made meanwhile by another populate is seated, not a refusal', async () => {
+    const bouts = [BOUTS[1]!];
+    const { supabase, service } = populating(SLOTS, bouts);
+    const real = supabase.service.from;
+    supabase.service.from = vi.fn((table: string) => {
+      const chain = real(table);
+      chain.insert = vi.fn(() => {
+        // The other populate's row, in by the time this one is refused.
+        bouts.push({ ...SLOT_1_BOUT, id: 'm-other' });
+        return supabaseChain({ data: null, error: { code: '23505', message: 'duplicate key' } });
+      }) as never;
+      return chain;
+    }) as never;
+
+    await expect(service.populateBracket(T, {}, 'system')).resolves.toMatchObject({ moved: true });
+
+    const written = writesTo(supabase, 'matches');
+    expect(written.map((write) => scopedTo(write, 'id'))).toEqual(['m-other', 'm-2']);
+    expect(written[0]?.row).toMatchObject(teamBout('team-a', 'team-d'));
   });
 
   it('the byes it advances count', async () => {

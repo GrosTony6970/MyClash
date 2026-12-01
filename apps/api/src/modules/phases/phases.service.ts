@@ -58,13 +58,7 @@ import {
   rankTeamsBySeed,
   rankTeamsRandom,
 } from './team-bracket-ranking';
-import {
-  EMPTY_SLOT_SIDES,
-  holdsEntrants,
-  holdsSeats,
-  seatColumns,
-  type SlotSides,
-} from './seat-columns';
+import { EMPTY_SLOT_SIDES, holdsSeats, seatColumns, type SlotSides } from './seat-columns';
 import { OrganizationsService } from '../organizations/organizations.service';
 // Value import: a DI dependency (see di-wiring.regression.test.ts).
 import { AssignmentBoardService, type JudgedWrite } from '../referees/assignment-board.service';
@@ -98,7 +92,6 @@ import {
   fetchRefereeSkillIndex,
 } from '../matches/referee-assignment-index';
 import { resolveMatchReferees } from '../matches/resolve-match-referees';
-import type { SideColumns } from '../matches/winner-columns';
 import {
   matchRulesetForPhase,
   matchRulesetForTournament,
@@ -200,6 +193,7 @@ type SeedingResolution =
 // registration-seed instead of seeding from pool standings.
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
+import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import { databaseFailed } from '../../common/database-failed';
 import { databaseReason, logReason } from '../../common/log-reason';
@@ -1373,33 +1367,21 @@ export class PhasesService {
       const bothSidesKnown = !!update.entrantAId && !!update.entrantBId;
 
       if (Object.keys(knownSides).length > 0) {
-        const { data: existingMatch, error: matchReadErr } = await this.supabase.service
-          .from('matches')
-          .select('id, red_registration_id, red_team_id, blue_registration_id, blue_team_id')
-          .eq('bracket_slot_id', update.slotId)
-          .maybeSingle();
-        // A fault is not "no bout yet": a second bout would be made for the slot.
-        if (matchReadErr) throw databaseFailed('the read of matches', matchReadErr);
-        if (existingMatch) {
-          const { error: updateErr } = await this.supabase.service
-            .from('matches')
-            .update(knownSides)
-            .eq('id', (existingMatch as { id: string }).id);
-          if (updateErr) throw databaseFailed('the write of matches', updateErr);
-          if (!holdsEntrants(existingMatch as SideColumns, knownSides)) moved = true;
-        } else if (bothSidesKnown) {
-          const { error: insertErr } = await this.supabase.service.from('matches').insert({
-            phase_id: phaseId,
-            bracket_slot_id: update.slotId,
-            ...seatColumns(kind, 'red', update.entrantAId),
-            ...seatColumns(kind, 'blue', update.entrantBId),
-            ...rulesetStamp,
-            status: 'scheduled',
-            red_score: 0,
-            blue_score: 0,
-            match_number_label: String(slotById.get(update.slotId)?.position ?? ''),
-          });
-          if (insertErr) throw databaseFailed('the write of matches', insertErr);
+        const toMake = bothSidesKnown
+          ? {
+              phase_id: phaseId,
+              bracket_slot_id: update.slotId,
+              ...seatColumns(kind, 'red', update.entrantAId),
+              ...seatColumns(kind, 'blue', update.entrantBId),
+              ...rulesetStamp,
+              status: 'scheduled',
+              red_score: 0,
+              blue_score: 0,
+              match_number_label: String(slotById.get(update.slotId)?.position ?? ''),
+            }
+          : null;
+        // The slot's LIVE bout: a voided one keeps its slot beside it (0094).
+        if (await seatSlotMatch(this.supabase.service, update.slotId, knownSides, toMake)) {
           moved = true;
         }
       }

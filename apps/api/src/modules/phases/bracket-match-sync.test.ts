@@ -4,9 +4,18 @@ import {
   mockSupabase,
   selectsFor,
   writesTo,
+  type ChainResult,
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
-import { assertSlotMatchRewritable, loadSlotMatch, syncMatchToSlot } from './bracket-match-sync';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { BracketAdvanceService } from './bracket-advance.service';
+import {
+  assertSlotMatchRewritable,
+  loadSlotMatch,
+  seatSlotMatch,
+  syncMatchToSlot,
+} from './bracket-match-sync';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
 
 /**
@@ -62,6 +71,52 @@ describe('loadSlotMatch', () => {
     expect(await loadSlotMatch(client([other]), 'slot-1')).toBeNull();
   });
 });
+
+describe('a failed read of the slot’s bout is a fault, never "no bout" (ruling 1162)', () => {
+  const unread = (answer: ChainResult) => mockSupabase({ matches: answer });
+  const NO_ANSWER = { data: null, error: { code: '', message: 'TypeError: fetch failed' } };
+  const FAULT = new OwnWordsError('the read of matches: no code');
+
+  it('stops the question a slot edit asks before its write', async () => {
+    quietFailedCalls();
+    const { service } = unread(NO_ANSWER);
+    await expect(assertSlotMatchRewritable(service as never, 'slot-1')).rejects.toEqual(FAULT);
+  });
+
+  it('stops an override before the slot moves', async () => {
+    quietFailedCalls();
+    const db = mockSupabase({ matches: NO_ANSWER, bracket_slots: { rows: [] } });
+    const advance = new BracketAdvanceService(db as never);
+    await expect(
+      advance.overrideSlot('slot-1', { kind: 'individual', id: 'reg-a' }, null),
+    ).rejects.toEqual(FAULT);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a slot with one side known and no bout gets none', async () => {
+    const db = unread(NONE);
+    await expect(seatSlotMatch(db.service as never, 'slot-1', {}, null)).resolves.toBe(false);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a populate makes no second bout, and a refusal that is no race is a refusal', async () => {
+    quietFailedCalls();
+    const db = unread(NO_ANSWER);
+    await expect(
+      seatSlotMatch(db.service as never, 'slot-1', {}, { bracket_slot_id: 'slot-1' }),
+    ).rejects.toEqual(FAULT);
+    expect(db.writes).toEqual([]);
+
+    const taken = mockSupabase({
+      matches: [NONE, { data: null, error: { code: '23505', message: '' } }, NONE],
+    });
+    await expect(
+      seatSlotMatch(taken.service as never, 'slot-1', {}, { bracket_slot_id: 'slot-1' }),
+    ).rejects.toMatchObject({ response: { code: 'database_refused' } });
+  });
+});
+
+const NONE: ChainResult = { data: null, error: null };
 
 describe('assertSlotMatchRewritable', () => {
   /**
