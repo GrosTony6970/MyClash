@@ -11,7 +11,7 @@
  *   DATABASE_URL=postgres://… pnpm db:rls-probe
  *
  * It seeds rls-probe-seed.sql and checks, past RLS, that every row a verdict names exists. Then
- * twenty-six checks, the reads as anon (JWT claims with no `sub`) unless a check says otherwise,
+ * twenty-seven checks, the reads as anon (JWT claims with no `sub`) unless a check says otherwise,
  * each in a savepoint rolled back after it; the whole run is one transaction, always rolled back,
  * so nothing it wrote survives:
  *   1. every relation anon may SELECT (any column of it) answers without an error — a table whose
