@@ -106,9 +106,9 @@ describe('the address links only a profile of the same name (ruling 211)', () =>
   });
 
   it("still asks the roster rows for Tom's HEMA Ratings id before minting", async () => {
-    // Tier 1 finds no profile with the id; the address is Léa's; the roster rows name one profile.
+    // Tier 1 finds no profile with the id; the address is Léa's; a profile of his name is on the rows.
     const { answer, inserted } = resolve(
-      [holder(null), holder(LEA), { data: { id: 'gp-tom' }, error: null }],
+      [holder(null), holder(LEA), holder({ id: 'gp-tom', given_name: 'Tom', family_name: 'Roux' })],
       TOM,
       { hemaRatingsId: '4242' },
       { data: [{ global_person_id: 'gp-tom' }], error: null },

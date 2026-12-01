@@ -93,7 +93,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('Tier 1 — links to a single hema_ratings_id match', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-hema', email: null, date_of_birth: null }],
+      data: [{ id: 'gp-hema', given_name: 'Jean', family_name: 'Dupont' }],
       error: null,
     });
 

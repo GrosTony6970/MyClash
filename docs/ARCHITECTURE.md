@@ -341,7 +341,13 @@ Three relationships are easy to get wrong, so they are worth stating explicitly:
   has the SAME NAME as the row (operator ruling 211): an email alone proves nothing, so a typo or a
   brother at the family address gets a profile of his own, minted without that email. His next
   roster row finds that profile again through the rows already on it: the same email and the same
-  name (ruling 211a). The sign-in reads names too (ruling 218,
+  name (ruling 211a). A HEMA Ratings number is read the same way (ruling 1270): it is public, so a
+  Fighter can type another's on her own profile. It links the live profile of that number only when
+  the names match, at the import's "is this the same fighter?" too; otherwise the next tiers are
+  asked, a minted profile leaves the number out, and the next roster row of that number and name
+  finds it through the rows. The cost: a Fighter whose name changed is not found by her number alone
+  and gets a second profile, which an admin merge joins. A failed read of these tiers throws: it used
+  to mint a second profile. The sign-in reads names too (ruling 218,
   `apps/api/src/modules/auth/roster-names-of-address.ts`): it gives an account the unclaimed profile
   that carries its email only when no roster row of that email has another name than the profile.
   Otherwise it gives nothing, and the person claims a profile from their page. Its limit: when the
@@ -2261,7 +2267,8 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
 - Fighter index (name, club, country, current rating).
 - Allows organizers to give a roster person a HEMA Ratings ID for their Event. It stays on the roster
   row: an Event never writes it onto an existing global profile, which only the fighter or a super
-  admin changes. A profile created for a new person takes it at creation.
+  admin changes. A profile created for a new person takes it at creation, unless a live profile of
+  another name holds it (ruling 1270, §5.1).
 - Surface current rating on fighter profiles and in admin registration UI ("this fighter is rated 1450 longsword").
 
 ### 11.2 Mechanism

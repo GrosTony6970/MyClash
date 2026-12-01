@@ -20,8 +20,10 @@ import type {
 import { databaseReason, logReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claimed-person-sync';
+import { applyReachable } from '../fighters/directory-predicate';
 import { GlobalPersonResolverService } from '../identity/global-person-resolver.service';
 import type { ResolveGlobalPersonResult } from '../identity/global-person-resolver.service';
+import { sameName } from '../identity/same-name';
 import { replaceFighterWeaponsFromCell } from '../fighters/weapon-import.util';
 import { personDeleteRefusal, personInTeamRefusal } from '../teams/person-team-seats';
 import { PERSON_SELECT, PERSON_SELECT_WITHOUT_CONTACT } from './person-select';
@@ -177,8 +179,8 @@ export class PersonsService {
 
     // Resolve a global_persons row for every participant. Either the
     // caller supplied one (UI explicit link), or we match against
-    // existing global identities by HEMA Ratings ID, then by
-    // name+club+DOB. No confident match → create a fresh global row.
+    // existing global identities (the resolver's tiers, all of which
+    // ask for the name). No confident match → create a fresh global row.
     // This is the canonical entry point: every persons row gets a
     // global_person_id, no exceptions, so downstream features (referees,
     // ratings, cross-event aggregation) never have to handle a null.
@@ -347,8 +349,8 @@ export class PersonsService {
           ? await this.resolveClubPreview(row.club, row.club_abv, row.club_city)
           : undefined;
 
-      // Global person match — HEMA Ratings ID lookup takes priority over
-      // name fuzz when the CSV row carries one.
+      // Global person match — the HEMA Ratings ID of a profile of the same name
+      // takes priority over name fuzz when the CSV row carries one.
       const globalPersonMatch = await this.findGlobalPersonMatch(
         row.given_name,
         row.family_name,
@@ -808,9 +810,9 @@ export class PersonsService {
   }
 
   /**
-   * The profiles the matcher offers a row: its HEMA Ratings ID's profile when there is one, else
-   * every name match at 0.85. The preview offers the first; the commit links a row only to one of
-   * these (O7).
+   * The profiles the matcher offers a row: the live profile of its HEMA Ratings ID, when it has the
+   * row's name (ruling 1270: the number is public, so another Fighter may have typed it), else every
+   * name match at 0.85. The preview offers the first; the commit links a row only to one of these (O7).
    */
   private async globalPersonCandidates(
     givenName: string,
@@ -826,16 +828,19 @@ export class PersonsService {
       clubs ( name, abbreviation )
     `;
 
-    // Tier 1: HEMA Ratings ID — unique identifier; takes priority over
-    // name fuzz when the CSV row carries one. Exact equality lookup.
+    // Tier 1: HEMA Ratings ID. A failed read offers the names instead: a row
+    // nobody linked asks the resolver, which reads the number again.
     if (hemaRatingsId) {
-      const { data } = await this.supabase.service
-        .from('global_persons')
-        .select(SELECT)
-        .eq('hema_ratings_id', hemaRatingsId)
-        .limit(1);
+      const { data, error } = await applyReachable(
+        this.supabase.service
+          .from('global_persons')
+          .select(SELECT)
+          .eq('hema_ratings_id', hemaRatingsId),
+      ).limit(1);
+      if (error) this.logger.warn(`import: number not looked up: ${databaseReason(error)}`);
       const hit = (data as unknown as GpRow[] | null)?.[0];
-      if (hit) return [hit];
+      const named = hit && { givenName: hit.given_name, familyName: hit.family_name };
+      if (named && sameName(named, { givenName, familyName })) return [hit];
     }
 
     // Tier 2: name search. The previous implementation issued a bare
