@@ -4338,6 +4338,7 @@ until the branch merges.
 | Ruling | Story                                                                                                  | Ruling                                                                                                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1123   | The team track's 989-1012 collide with rulings this register already holds (MCP, TF_v1) or soon would. | **Rulings 1101 to 1199 belong to the team Tournaments track.** Its 989-1012 become 1101-1122 on its branch. Every other track numbers below 1100, or above 1199, and skips this block. |
+| 1201   | Rulings 1101 to 1199 are used up (the team track, 2026-11-30).                                         | **Rulings 1201 to 1299 belong to the team Tournaments track too.** Every other track numbers below 1100, or above 1299, and skips both blocks. There is no ruling 1200.                |
 
 ### Fixed since they were named
 
