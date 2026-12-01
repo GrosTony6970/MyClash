@@ -262,19 +262,19 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
       failure: 'the send',
       seed: {},
       send: () => Promise.reject(new Error('Connection is closed: redis at 10.0.0.7')),
-      reason: 'Error',
+      reason: ' to 2 of 2 organisers: Error',
     },
     {
       failure: 'the read of the Tournament',
       seed: { tournaments: NO_ANSWER },
       send: () => Promise.resolve(),
-      reason: 'the read of tournaments: no code',
+      reason: ': the read of tournaments: no code',
     },
     {
       failure: 'the read of the club members',
       seed: { organization_members: NO_ANSWER },
       send: () => Promise.resolve(),
-      reason: 'the read of organization_members: no code',
+      reason: ': the read of organization_members: no code',
     },
   ])('a failed notice ($failure) is logged in our words, and nothing is thrown', async (c) => {
     const notifications = { sendImmediate: vi.fn(c.send) };
@@ -285,7 +285,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
     expect(reported).toHaveBeenCalledTimes(1);
     expect(errors).toEqual([
       'Auto-populate after bout m-pool failed: the write of bracket_slots: no code',
-      `The bracket notice of Tournament t-1 was not sent: ${c.reason}`,
+      `The bracket notice of Tournament t-1 was not sent${c.reason}`,
     ]);
   });
 
@@ -302,7 +302,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
     expect(errors).toEqual([
       'Auto-populate after bout m-pool failed: the write of bracket_slots: no code',
       'Auto-populate after bout m-pool was not reported: Error',
-      'The bracket notice of Tournament t-1 was not sent: Error',
+      'The bracket notice of Tournament t-1 was not sent to 2 of 2 organisers: Error',
     ]);
   });
 });

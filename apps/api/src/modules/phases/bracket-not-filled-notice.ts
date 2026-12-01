@@ -63,15 +63,26 @@ export async function tellBracketNotFilled(
     const emails = await accountEmails(d, userIds, `The bracket notice of ${tournamentId}`);
     const text = bracketNotFilled(tournament.name);
     const url = `https://admin.${d.domain}/org/${event.organizations.slug}/events/${tournament.event_id}/bracket?tournamentId=${tournamentId}`;
+    // Each organiser apart: one send that fails does not stop the rest.
+    const failures: unknown[] = [];
     for (const userId of userIds) {
-      await d.notifications.sendImmediate({
-        kind: 'bracket_not_filled',
-        entityId: tournamentId,
-        userId,
-        email: emails.get(userId) ?? null,
-        ...text,
-        url,
-      });
+      try {
+        await d.notifications.sendImmediate({
+          kind: 'bracket_not_filled',
+          entityId: tournamentId,
+          userId,
+          email: emails.get(userId) ?? null,
+          ...text,
+          url,
+        });
+      } catch (cause) {
+        failures.push(cause);
+      }
+    }
+    if (failures.length > 0) {
+      d.logger.error(
+        `The bracket notice of Tournament ${tournamentId} was not sent to ${failures.length} of ${userIds.length} organisers: ${logReason(failures[0])}`,
+      );
     }
   } catch (cause) {
     d.logger.error(

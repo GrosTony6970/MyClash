@@ -593,7 +593,13 @@ export class MatchCompletionService {
         `Auto-populate after bout ${matchId} was not reported: ${logReason(cause)}`,
       );
     }
-    if (!tournamentId || !this.notifications) return;
+    if (!tournamentId) return;
+    if (!this.notifications) {
+      this.logger.warn(
+        `Auto-populate after bout ${matchId}: no notice service, so nobody was told`,
+      );
+      return;
+    }
     // Not waited for (hard rule 3): this runs inside the pad's save, and the queue's client
     // retries for minutes when Redis is down. The notice never throws (`tellBracketNotFilled`).
     void tellBracketNotFilled(
@@ -601,7 +607,7 @@ export class MatchCompletionService {
         supabase: this.supabase,
         notifications: this.notifications,
         logger: this.logger,
-        domain: this.config?.get<string>('DOMAIN', 'myclash.localhost') ?? 'myclash.localhost',
+        domain: this.config?.get<string>('DOMAIN') ?? 'myclash.localhost',
       },
       tournamentId,
     );
