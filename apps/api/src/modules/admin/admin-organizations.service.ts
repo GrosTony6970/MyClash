@@ -650,6 +650,11 @@ export class AdminOrganizationsService {
   /**
    * Makes `userId` the organisation's owner: promotes a member, or adds one. Pushes the undo of
    * what it wrote (the old role back, or the new membership removed) for the caller's catch.
+   *
+   * The race: the present owner removes the member after the read. The promotion then matches no row,
+   * with no error, and the caller's step-downs would leave no owner: only a confirmed row is a
+   * promotion, and a member who is gone is added. A removal between this write and the step-downs is
+   * not caught (no transaction spans them).
    */
   private async writeNewOwner(orgId: string, userId: string, undo: OwnerUndo[]): Promise<void> {
     const { data: member, error: memberError } = await this.supabase.service
@@ -662,10 +667,14 @@ export class AdminOrganizationsService {
     const role = (member as { role: string } | null)?.role;
     if (role === 'owner') return;
     if (role !== undefined) {
-      const { error } = await this.setMemberRole(orgId, userId, { role: 'owner' });
+      const { data: promoted, error } = await this.setMemberRole(orgId, userId, {
+        role: 'owner',
+      }).select('user_id');
       if (error) throw databaseFailed('the write of organization_members', error);
-      undo.push({ newOwner: true, run: () => this.putMemberBack(orgId, userId, role) });
-      return;
+      if ((promoted ?? []).length > 0) {
+        undo.push({ newOwner: true, run: () => this.putMemberBack(orgId, userId, role) });
+        return;
+      }
     }
     const { error } = await this.supabase.service
       .from('organization_members')

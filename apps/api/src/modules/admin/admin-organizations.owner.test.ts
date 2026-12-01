@@ -141,10 +141,10 @@ describe('reassignOwner — the order of the writes, and their undo (ruling 1169
   });
 
   it('a failed step-down gives a promoted member back the role they had', async () => {
-    const { service, writes } = assign([
+    const { service, writes, from } = assign([
       OWNERS,
       ADMIN_MEMBER,
-      OK,
+      back('user-new'),
       FAULT,
       back('old-owner'),
       back('user-new'),
@@ -158,6 +158,53 @@ describe('reassignOwner — the order of the writes, and their undo (ruling 1169
       'update admin old-owner',
       'update owner old-owner',
       'update admin user-new',
+    ]);
+    // The owners, the member's row, the promotion's confirmation, then the two put-backs'.
+    expect(selectsFor(from, 'organization_members')).toEqual([
+      'user_id',
+      'user_id, role',
+      'user_id',
+      'user_id',
+      'user_id',
+    ]);
+  });
+
+  // The present owner removes Bob between the read of his role and his promotion: the update
+  // matches no row and answers no error. Taken as done, Anna stepped down and nobody was left.
+  it('a promotion that matches no row makes the new owner a member again, before any step-down', async () => {
+    const NONE: ChainResult = { data: [], error: null };
+    const { service, writes } = assign([OWNERS, ADMIN_MEMBER, NONE, OK, OK]);
+    await service.reassignOwner('org-1', DTO, 'actor');
+    expect(memberWrites(writes)).toEqual([
+      'update owner user-new',
+      'insert owner user-new',
+      'update admin old-owner',
+    ]);
+  });
+
+  it('a promotion that matches no row, its insert refused: nobody steps down', async () => {
+    const NONE: ChainResult = { data: [], error: null };
+    const { service, writes } = assign([OWNERS, ADMIN_MEMBER, NONE, REFUSED]);
+    expectDatabaseRefusal(await failure(service.reassignOwner('org-1', DTO, 'actor')));
+    expect(memberWrites(writes)).toEqual(['update owner user-new', 'insert owner user-new']);
+  });
+
+  it('its undo removes the membership it made, when the step-down then fails', async () => {
+    const NONE: ChainResult = { data: [], error: null };
+    const { service, writes } = assign([
+      OWNERS,
+      ADMIN_MEMBER,
+      NONE,
+      OK,
+      FAULT,
+      back('old-owner'),
+      OK,
+    ]);
+    await failure(service.reassignOwner('org-1', DTO, 'actor'));
+    expect(memberWrites(writes).slice(2)).toEqual([
+      'update admin old-owner',
+      'update owner old-owner',
+      'delete user-new',
     ]);
   });
 
