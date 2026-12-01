@@ -3930,6 +3930,12 @@ Five details that matter:
   erasure receipt is written once the data is erased, BEFORE the account is removed (ruling
   367), so it stands either way. A removal that fails and is tried again writes a second
   receipt.
+- **What an account deletion reaches** (`privacy/erasure-reach.ts`): the profile and the Event rows
+  the account claims, and the Event rows linked to that profile that no account claims (ruling 1261).
+  It leaves alone a row another account claims, whatever profile it is linked to, and a row that only
+  shares a name or an address. It clears the personal columns (`GLOBAL_PERSON_NULLED`,
+  `PERSON_NULLED`); names and Clubs stay on the results (ruling 106). It reads again until a read
+  finds nothing new, so a row an import lands meanwhile is cleared too.
 
 `AUTH_GUARD_MODE` defaults to `shadow`: the guard logs what it _would_ have rejected instead of
 rejecting, so the enforcement flip can be made once the would-401 log is clean.

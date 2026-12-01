@@ -27,6 +27,12 @@ import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-ph
 import { redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import {
+  findReach,
+  reachesNothing,
+  updateUnlessAnotherHolds,
+  type ErasureReach,
+} from './erasure-reach';
+import {
   GLOBAL_PERSON_NULLED,
   PERSON_NULLED,
   hashSlug,
@@ -64,48 +70,66 @@ export class ErasureService {
    *
    * Runs BEFORE the auth.users row is deleted so a mid-flight failure leaves the
    * account intact and the whole operation retryable. Every step is idempotent.
+   *
+   * What it reaches is found by the account's claims (`findReach`), so the writes that clear a claim
+   * come last: a retry after a failure before them finds the same rows. Race: an import, a claim or
+   * an organiser's save can land a row while this runs, so it reads again until a read finds nothing
+   * new. A row that lands after that read is one written after the erasure.
    */
   async redactSubject(uid: string): Promise<RedactionCounts> {
-    const globalPersonIds = await this.idsWhere('global_persons', 'claimed_by_user_id', uid);
-    const personIds = await this.idsWhere('persons', 'claimed_by_user_id', uid);
-    // Before the profile update below clears `claimed_by_user_id`: the ids above
-    // come from that column, so a retry after a failure here still finds them.
-    const aimed = await this.deleteRowsAimedAt(globalPersonIds);
-    // Before the profile update for the same reason.
-    const workshopLines = await this.redactWorkshopLines(globalPersonIds);
-    // Before it too. Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
-    const fightBook = addCounts(
-      await eraseFightBookRows(this.supabase.service, globalPersonIds),
-      // Even with no claimed profile: the flags an unlinked account is the subject of.
-      await eraseFightBookFlags(this.supabase.service, uid, globalPersonIds),
-    );
+    const db = this.supabase.service;
+    const reach: ErasureReach = { globalPersonIds: [], personIds: [] };
+    let counts: RedactionCounts = {};
+    let fresh = await findReach(db, uid, reach);
+    // Once even for an account that reaches nothing: the flags it is the subject of.
+    do {
+      counts = addCounts(counts, await this.redactReach(uid, fresh));
+      reach.globalPersonIds.push(...fresh.globalPersonIds);
+      reach.personIds.push(...fresh.personIds);
+      fresh = await findReach(db, uid, reach);
+    } while (!reachesNothing(fresh));
+    counts = addCounts(counts, await this.deleteOwnedRows(uid));
 
+    const rows = await this.update('persons', 'claimed_by_user_id', uid, {
+      ...nulls(PERSON_NULLED),
+      claimed_by_user_id: null,
+      claim_status: 'unclaimed',
+    });
+    // Profile: strip the private individual, keep the competitor.
+    const profiles = await this.update('global_persons', 'claimed_by_user_id', uid, {
+      ...nulls(GLOBAL_PERSON_NULLED),
+      account_deleted_at: new Date().toISOString(),
+      claimed_by_user_id: null,
+      // Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one.
+      fightbook_enabled: false,
+      updated_at: new Date().toISOString(),
+    });
     return {
-      // Profile: strip the private individual, keep the competitor.
-      global_persons: await this.update('global_persons', 'claimed_by_user_id', uid, {
-        ...nulls(GLOBAL_PERSON_NULLED),
-        account_deleted_at: new Date().toISOString(),
-        claimed_by_user_id: null,
-        // Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one.
-        fightbook_enabled: false,
-        updated_at: new Date().toISOString(),
-      }),
-      persons: await this.update('persons', 'claimed_by_user_id', uid, {
-        ...nulls(PERSON_NULLED),
-        claimed_by_user_id: null,
-        claim_status: 'unclaimed',
-      }),
-      workshop_instructors: workshopLines,
-      // Device telemetry: no historical value, delete outright.
-      guest_sessions: await this.deleteIn('guest_sessions', 'person_id', personIds),
-      ...addCounts(addCounts(await this.deleteOwnedRows(uid), aimed), fightBook),
+      ...counts,
+      global_persons: new Set([...reach.globalPersonIds, ...profiles]).size,
+      persons: new Set([...reach.personIds, ...rows]).size,
       // Governance trail: keep the row, scrub the personal values.
-      audit_log: await redactAuditPayloads(this.supabase.service, {
-        uid,
-        globalPersonIds,
-        personIds,
-      }),
+      audit_log: await redactAuditPayloads(db, { uid, ...reach }),
     };
+  }
+
+  /** One read's worth of `redactSubject`, the claims apart. */
+  private async redactReach(uid: string, reach: ErasureReach): Promise<RedactionCounts> {
+    const db = this.supabase.service;
+    const { globalPersonIds, personIds } = reach;
+    const aimed = await this.deleteRowsAimedAt(globalPersonIds);
+    const workshopLines = await this.redactWorkshopLines(globalPersonIds);
+    // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
+    const fightBook = addCounts(
+      await eraseFightBookRows(db, globalPersonIds),
+      // Even with no claimed profile: the flags an unlinked account is the subject of.
+      await eraseFightBookFlags(db, uid, globalPersonIds),
+    );
+    // Device telemetry: no historical value, delete outright.
+    const sessions = await this.deleteIn('guest_sessions', 'person_id', personIds);
+    await updateUnlessAnotherHolds(db, 'persons', personIds, uid, nulls(PERSON_NULLED));
+    const own = { workshop_instructors: workshopLines, guest_sessions: sessions };
+    return addCounts(addCounts(own, aimed), fightBook);
   }
 
   /**
@@ -209,7 +233,7 @@ export class ErasureService {
     const profile = existing as { slug?: string; claimed_by_user_id?: string | null } | null;
     const previousSlug = profile?.slug ?? null;
 
-    counts['global_persons'] = await this.update('global_persons', 'id', globalPersonId, {
+    const profiles = await this.update('global_persons', 'id', globalPersonId, {
       ...nulls(GLOBAL_PERSON_NULLED),
       display_name: pseudonym,
       given_name: pseudonym,
@@ -218,13 +242,14 @@ export class ErasureService {
       account_deleted_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
+    counts['global_persons'] = profiles.length;
 
-    const personIds = await this.idsWhere('persons', 'global_person_id', globalPersonId);
-    counts['persons'] = await this.update('persons', 'global_person_id', globalPersonId, {
+    const personIds = await this.update('persons', 'global_person_id', globalPersonId, {
       ...nulls(PERSON_NULLED),
       given_name: pseudonym,
       family_name: '',
     });
+    counts['persons'] = personIds.length;
     counts['guest_sessions'] = await this.deleteIn('guest_sessions', 'person_id', personIds);
     counts['workshop_instructors'] = await this.redactWorkshopLines([globalPersonId], pseudonym);
     Object.assign(counts, await this.deleteRowsAimedAt([globalPersonId]));
@@ -288,25 +313,20 @@ export class ErasureService {
 
   // ── Supabase helpers ────────────────────────────────────────────────────────
 
-  private async idsWhere(table: string, column: string, value: string): Promise<string[]> {
-    const { data, error } = await this.supabase.service.from(table).select('id').eq(column, value);
-    if (error) throw new Error(`${table}.${column}: ${error.message}`);
-    return ((data ?? []) as { id: string }[]).map((row) => row.id);
-  }
-
+  /** The ids of the rows it wrote. */
   private async update(
     table: string,
     column: string,
     value: string,
     patch: Record<string, unknown>,
-  ): Promise<number> {
+  ): Promise<string[]> {
     const { data, error } = await this.supabase.service
       .from(table)
       .update(patch)
       .eq(column, value)
       .select('id');
     if (error) throw new Error(`redact ${table}: ${error.message}`);
-    return (data ?? []).length;
+    return ((data ?? []) as { id: string }[]).map((row) => row.id);
   }
 
   private async deleteWhere(table: string, column: string, value: string): Promise<number> {

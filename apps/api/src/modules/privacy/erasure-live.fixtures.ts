@@ -1,0 +1,83 @@
+import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { FIGHTBOOK_ROWS } from './erasure-fightbook';
+import { ErasureService } from './erasure.service';
+
+/** The tables an erasure deletes from or updates beside the two these tests seed. */
+const OTHERS = [
+  'guest_sessions',
+  'global_person_claim_tokens',
+  'global_person_claim_requests',
+  'person_email_change_requests',
+  'follows',
+  'directory_follows',
+  'organization_follows',
+  'notification_preferences',
+  'push_subscriptions',
+  'event_photos',
+  'workshop_instructors',
+  ...FIGHTBOOK_ROWS.map(([table]) => table),
+];
+
+/** What a person's row holds before an erasure: every column of it that an erasure may null. */
+export const PERSONAL = {
+  email: 'lea@example.test',
+  notes: 'left knee',
+  date_of_birth: '1990-01-01',
+  gender_category: 'F',
+  hema_ratings_id: '1234',
+};
+
+/** One call the erasure made, once it has answered. */
+export interface Call {
+  table: string;
+  op: 'read' | 'update' | 'delete';
+  /** How many calls of this kind on this table, this one included. */
+  nth: number;
+}
+
+/**
+ * An erasure over tables that KEEP what it writes, so a later read of it sees an earlier write, and
+ * `after` can land another writer's row between two of its calls (a named race).
+ */
+export function liveErasure(
+  seed: { global_persons: SupabaseRow[]; persons: SupabaseRow[] },
+  after: (call: Call) => void = () => undefined,
+) {
+  const db = mockSupabase(
+    {
+      ...Object.fromEntries(OTHERS.map((table) => [table, { rows: [] }])),
+      global_persons: { rows: seed.global_persons },
+      persons: { rows: seed.persons },
+      // Canned: its read filters with `contains`, which the seeded double does not model.
+      audit_log: { data: [], error: null },
+    },
+    { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
+  );
+  const calls = new Map<string, number>();
+  const ask = db.from.getMockImplementation()!;
+  db.from.mockImplementation((table) => {
+    const chain = ask(table);
+    let op: Call['op'] = 'read';
+    let patch: SupabaseRow | null = null;
+    for (const verb of ['update', 'delete'] as const) {
+      const call = chain[verb].getMockImplementation() as (row?: unknown) => typeof chain;
+      chain[verb].mockImplementation((row?: SupabaseRow) => {
+        op = verb;
+        patch = row ?? null;
+        return call(row);
+      });
+    }
+    const answer = chain.then.bind(chain);
+    chain.then = ((ok: (value: never) => unknown, ko?: never) =>
+      answer((result) => {
+        if (patch)
+          for (const row of (result.data ?? []) as SupabaseRow[]) Object.assign(row, patch);
+        const key = `${table}.${op}`;
+        calls.set(key, (calls.get(key) ?? 0) + 1);
+        after({ table, op, nth: calls.get(key)! });
+        return ok(result as never);
+      }, ko)) as typeof chain.then;
+    return chain;
+  });
+  return { db, service: new ErasureService(db as never) };
+}

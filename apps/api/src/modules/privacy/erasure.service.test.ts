@@ -36,6 +36,7 @@ function makeSupabase(
       const chain: Record<string, unknown> = {
         select: () => chain,
         eq: () => chain,
+        is: () => chain,
         in: (column: string, values: unknown) => {
           entry.ins.push([column, values]);
           return chain;
