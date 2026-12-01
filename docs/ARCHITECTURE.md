@@ -877,7 +877,7 @@ Forfeits are ruleset behavior, not fake exchanges. Every forfeit and disqualific
 
 Taking a black card back takes back what the card did (ruling 319, `penalties/black-card-undo.ts`). The void of a black card first voids the forfeit that card made on its bout, through `MatchForfeitsService.voidForfeit`: the bout returns to what it was, and the Fighter's status is settled again: if nothing else holds them out (a later forfeit, another black card under its rule, a confirmed review standing on two live cards, "disqualify after N", the organiser's hand), they are back in and their Pool bouts forfeited because they were out are back on; otherwise they stay out (rulings 106, 107). Whoever may score the bout may do it, a scoring pad included. It lands whole or not at all: where the forfeit cannot be taken back (a bout this one feeds was fought, the bout was fought again, a reserve took the Fighter's place, or the Event is over (ruling 337: the void would hand back bouts nobody can end there, and only a super admin reaches it)) the card stays and the answer is the coded refusal `black_card_undo_refused`. A pending second black card review goes with the card once fewer than two remain. The Reopen of such a bout is still refused (`forfeit_withdrew_fighter`): reopening a bout is not asking for the card back.
 
-A black card or a forfeit whose first send stopped half-way is finished by the next one (rulings 1205 to 1214). A card sent again by a tablet completes the bout whose record its first send wrote, or writes the forfeit it did not write, after counting the score again (`penalties/black-card-resend.ts`); it counts the fighter's black cards saved up to that card, so a first card stays a first. It does nothing when the forfeit was taken back, or the bout put back in play, after the card was saved (`taken-back-since-card.ts`, rulings 1111, 1209), and a forfeit refused meanwhile (the bout over or locked) leaves the card on record and answers done (rulings 240, 1210). The forfeit panel pressed again completes the bout, hands it on and settles the fighter: 201 when it repaired anything, `match_already_closed` when nothing was left to do (rulings 1211, 1212, 1214). A settle that fails answers an error, and the same press repairs it. The bouts a forfeited bout feeds are read again by its take-back (ruling 1205).
+A black card or a forfeit whose first send stopped half-way is finished by the next one (rulings 1205 to 1214). A card sent again by a tablet completes the bout whose record its first send wrote, or writes the forfeit it did not write, after counting the score again (`penalties/black-card-resend.ts`); it counts the fighter's black cards saved up to that card, so a first card stays a first, as its first send does. It forfeits nothing when the forfeit was taken back, or the bout put back in play, after the card was saved (`taken-back-since-card.ts`, rulings 1111, 1209); its review and its status settle still run, and a forfeit refused meanwhile (the bout over or locked) leaves the card on record and answers done (rulings 240, 1210). The forfeit panel pressed again completes the bout, hands it on and settles the fighter: 201 when it repaired anything, `match_already_closed` when nothing was left to do (rulings 1211, 1212, 1214). A settle that fails answers an error, and the same press repairs it. The bouts a forfeited bout feeds are read again by its take-back (ruling 1205).
 
 ---
 
@@ -4475,10 +4475,21 @@ What belongs here, because none of it is derivable from a route list:
   `PGRST116`, ruling 1152) is a 400 with a fixed sentence and the code `database_refused`. Anything
   else is a fault: a scrubbed 500, reported. The log line names the code in words, never the message
   (ruling 867). A call site that names its own refusal (a 409 `team_name_taken`) maps it first, by
-  the database's code, never by its text. No site puts an error's `.message` in a 4xx:
-  `common/database-text-ratchet.test.ts` lists every one and expects none, and its header says what
-  it cannot see. The places that throw a plain `Error` with the database's sentence inside answer a
-  scrubbed 500 and are left (ruling 1151).
+  the database's code, never by its text (`isUniqueViolation` for a duplicate): the text only says
+  which constraint, or which of a function's own words. No site puts a database error's text in a
+  4xx but a function's own refusal (`P0001`, `P0002`: `fighters/merge.service.ts`):
+  `common/database-text-ratchet.test.ts` lists every site and expects none, nor one that decides by a
+  text, and its header says what it cannot see. A failure a row stores for a screen (an AI draft, a
+  data-quality scan, a broadcast's recipient) is a refusal's words or ours (`storedReason`). The places
+  that throw a plain `Error` with the database's sentence inside answer a scrubbed 500 and are left
+  (ruling 1151).
+- **A failed call of the account server (GoTrue's admin API) is a refusal only when it judges the
+  account**: no such account, an address or a password it refuses (`judgesTheAccount`,
+  `modules/supabase/gotrue-failure.ts`). Down, throttled, or refusing our own service key, it is a
+  fault, a 500. A temporary password is revealed only while it answers when the account last changed.
+- **A platform role that cannot be read is "no role"** (`hasPlatformTier`), which a guard wants. Where
+  that is not the safe answer (a super admin must not join a club; her correction of an over Event),
+  the caller asks `readPlatformTier`, which throws.
 - **A failed file-store call answers through `storageFailed`** (`common/storage-answer.ts`), by the
   store's own `code`: a file too large, of a type the bucket does not take, or under a name that
   exists is a 400 with the code `storage_refused`; anything else is a fault, a 500. One exception: a
@@ -4487,8 +4498,9 @@ What belongs here, because none of it is derivable from a route list:
 - **A write that follows a save is reported, not thrown, when its caller cannot retry safely**
   (`reportDatabaseFault`, ruling 1155): the derived score of a bout after a hit, a card, a correction
   or a colour swap, the second write of an AI usage row, the freeze of a pinned card ruleset. The
-  answer says what was saved, one line of the log and one report say what was not, and the next
-  write of the same thing repairs it. A read that fails before any write stops the door.
+  answer says what was saved, and one line of the log and one report say what was not. A score heals at
+  the bout's next scoring action; an AI usage row keeps its `pending` estimate for good, and a freeze
+  waits for the next pin of that ruleset. A read that fails before any write stops the door.
 - **A refusal the pad can meet carries a code**, and its English sentence names no id: the words on
   screen are the pad's, by the code. One owner each: `matches/pad-refusals.ts` (`match_not_found`,
   `exchange_not_found`, `penalty_not_found`, `protest_not_found`, `already_voided`,
@@ -5513,7 +5525,7 @@ generateWithCap(orgId, eventId, feature, request): Promise<GenerationResult>
 getUsageSummary(eventId): Promise<{ totalSpendEur, cap, remainingEur, callCount }>
 ```
 
-`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum + estimate > cap` (ruling 1165: every budget refuses a call that would take its spend over it, and a call that lands exactly on it runs). The platform's monthly budget counts the organisations' keys AND the platform key (`AIUsageService.platformMonthlySpend`, which `GET admin/ai-settings` also answers as `spentMtdEur`; ruling 1167), and it stops the platform key's own calls too (`assertPlatformBudget`, ruling 1171). Every spending limit (the key's, the organisation's, the platform's, the Event's cap) refuses with a 402 of one code, `ai_budget_exceeded`, and the limit in `details.limit`, so each screen and the chat say which one in the reader's language (rulings 1172, 1173; `aiBudgetRefusalOf` finds it in the API). An organisation's own AI switch is a 503 with the code `ai_switched_off`, an answer that is not reported. No adapter retries by itself (`maxRetries: 0`, ruling 1170): each attempt is its own metered call. A `failed` row is not counted as a call, but its cost is summed, and the Platform log says which calls are not done. Otherwise it runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
+`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum + estimate > cap` (ruling 1165: every budget refuses a call that would take its spend over it, and a call that lands exactly on it runs). The platform's monthly budget counts the organisations' keys AND the platform key (`AIUsageService.platformMonthlySpend`, which `GET admin/ai-settings` also answers as `spentMtdEur`; ruling 1167), and it stops the platform key's own calls too (`assertPlatformBudget`, ruling 1171). Every spending limit (the key's, the organisation's, the platform's, the Event's cap) refuses with a 402 of one code, `ai_budget_exceeded`, and the limit in `details.limit`, so each screen and the chat say which one in the reader's language (rulings 1172, 1173; `aiBudgetRefusalOf` finds it in the API). An organisation's own AI switch is a 503 with the code `ai_switched_off`, an answer that is not reported. No adapter retries by itself (each SDK's own retries are off, ruling 1170): each attempt is its own metered call, and one whose answer counts no tokens keeps its estimate. A `failed` row is not counted as a call, but its cost is summed, and the Platform log says which calls are not done. Otherwise it runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
 
 **API endpoint:**
 
@@ -5563,7 +5575,7 @@ Organizer BYOK keys are event/org scoped and must never power platform-super-adm
 
 **`ai_data_quality_scans`** - manual scan history with actor, status, candidate/finding counts, errors, and timestamps. A scan whose next paid call a spending limit refused saves the rankings it already paid for and ends as `budget_reached` ("Stopped: budget reached", migration `0293`, ruling 1174); a findings save that fails fails the scan.
 
-**`ai_data_quality_findings`** - review queue rows with type, severity, confidence, status (`open|dismissed|resolved`), entity IDs, deterministic evidence JSON, AI summary, recommended action, stable fingerprint, and reviewer metadata.
+**`ai_data_quality_findings`** - review queue rows with type, severity, confidence, status (`open|dismissed|resolved`), entity IDs, deterministic evidence JSON, AI summary, recommended action, stable fingerprint (its type, its entities and, for an identity gap, the gap: one person can hold two), and reviewer metadata.
 
 **API endpoints:**
 
@@ -5592,7 +5604,7 @@ Organizer tournament queries use organization BYOK (`organization_ai_settings`) 
 
 There is no coaches setting: MyClash has no coach role (ruling 988, migration `0286` turns old rows into `organizers_head_judges`). One check owns the rule: `assertQueryAccess` in `tournament-query/tournament-query.access.ts`. The panel's three routes and Claude (§28.5b) both call it. The panel's three routes hide a draft Tournament from a non-insider, as Claude does (ruling 1133): `readableQueryContext` runs the public Tournament gate by id before any setting is read, and a hidden one answers the same 404 as an unknown id (`tournamentNotFound`). The settings routes (org admin) are unaffected. A refusal is a `ForbiddenException`. A failed read is a plain error, never a "no".
 
-**`tournament_query_history`** - per-user query history for the selected tournament. Stores the question for that user's own history plus language, tool, summary, cost, and timestamp. Technical logs must not store raw question/result content.
+**`tournament_query_history`** - per-user query history for the selected tournament. Stores the question for that user's own history plus language, tool, summary, cost, and timestamp. The hourly limit counts these rows, so a question paid for always writes one: a one-sentence summary (a second paid call) that is refused or fails leaves the answer without it, and a question whose data cannot be read is a failure that counts. Technical logs must not store raw question/result content.
 
 **Read-only views** - `vw_tournament_query_fighters`, `vw_tournament_query_pools`, `vw_tournament_query_matches`, `vw_tournament_query_exchange_summary`, and `vw_tournament_query_referees` provide the deterministic query surface. Tool implementations query these views; the LLM never sees SQL.
 
