@@ -11,7 +11,7 @@ import { LeaguesService } from '../leagues/leagues.service';
 import { MailService } from '../mail/mail.service';
 import { mailedLink, signInDoor } from '../mail/mailed-link';
 import { RESERVED_SLUGS } from '../organizations/dto/signup.dto';
-import { classifyGoTrueFailure } from '../supabase/gotrue-failure';
+import { accountServerReason, judgesTheAccount } from '../supabase/gotrue-failure';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog, maskEmail } from '../../common/audit-log';
 import {
@@ -48,15 +48,6 @@ function answeredAlready(err: unknown): boolean {
 interface OwnerUndo {
   newOwner: boolean;
   run: () => Promise<boolean>;
-}
-
-/**
- * A GoTrue answer that judges the request: a 4xx such as a 404 (no such account) or a 422 (an
- * address it refuses), which keeps its 4xx. A 429 or a 408 is GoTrue declining to answer, a 5xx or
- * no answer at all (status 0) its own trouble: those are faults, a 500 in our words.
- */
-function goTrueRefused(status: number): boolean {
-  return status >= 400 && status < 500 && classifyGoTrueFailure(status) === 'invalid';
 }
 
 interface AuthUserDisplay {
@@ -754,8 +745,8 @@ export class AdminOrganizationsService {
   }): Promise<BootstrappedOwner> {
     if (input.ownerUserId) {
       const response = await this.supabase.getAuthAdminUser(input.ownerUserId);
-      if (!response.ok && !goTrueRefused(response.status)) {
-        this.logger.error(`account not read: ${this.formatGoTrueDetail(response)}`);
+      if (!response.ok && !judgesTheAccount('read', response.status)) {
+        this.logger.error(`account not read: ${accountServerReason(response)}`);
         throw new OwnWordsError('the read of an account failed');
       }
       if (!response.ok || !response.data?.id) {
@@ -807,10 +798,10 @@ export class AdminOrganizationsService {
         }
       }
       this.logger.error(
-        `Failed to create organizer account for ${maskEmail(ownerEmail)}: ${this.formatGoTrueDetail(response)}`,
+        `Failed to create organizer account for ${maskEmail(ownerEmail)}: ${accountServerReason(response)}`,
       );
-      // GoTrue refusing the address is the request's; GoTrue down or throttled is our fault.
-      if (!goTrueRefused(response.status)) {
+      // GoTrue refusing the address is the request's; any other failure is ours.
+      if (!judgesTheAccount('create', response.status)) {
         throw new OwnWordsError('the creation of an account failed');
       }
       throw new BadRequestException('Failed to create organizer account');
@@ -929,7 +920,7 @@ export class AdminOrganizationsService {
       // fault (a 500 in our words), never a 400.
       if (!response.ok || !response.data) {
         this.logger.error(
-          `Could not inspect organizer accounts via internal GoTrue: ${this.formatGoTrueDetail(
+          `Could not inspect organizer accounts via internal GoTrue: ${accountServerReason(
             response,
           )}`,
         );
@@ -958,7 +949,7 @@ export class AdminOrganizationsService {
       const response = await this.supabase.listAuthAdminUsers(page, perPage);
       if (!response.ok || !response.data) {
         this.logger.warn(
-          `Could not enrich organization members via internal GoTrue: ${this.formatGoTrueDetail(
+          `Could not enrich organization members via internal GoTrue: ${accountServerReason(
             response,
           )}`,
         );
@@ -1068,7 +1059,7 @@ export class AdminOrganizationsService {
         const response = await this.supabase.deleteAuthAdminUser(newUserId);
         if (!response.ok) {
           this.logger.warn(
-            `Could not clean up organizer user ${newUserId} after failed creation: ${this.formatGoTrueDetail(
+            `Could not clean up organizer user ${newUserId} after failed creation: ${accountServerReason(
               response,
             )}`,
           );
@@ -1083,11 +1074,5 @@ export class AdminOrganizationsService {
 
   private isAlreadyExistsResponse(detail: unknown): boolean {
     return JSON.stringify(detail).toLowerCase().includes('already');
-  }
-
-  /** GoTrue's answer by its code and status, never its body: that can quote an address. */
-  private formatGoTrueDetail(response: { status: number; detail: unknown }): string {
-    const detail = response.detail && typeof response.detail === 'object' ? response.detail : {};
-    return authServerReason({ ...detail, status: response.status });
   }
 }

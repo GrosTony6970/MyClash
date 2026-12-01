@@ -171,7 +171,8 @@ describe('a failed GoTrue call', () => {
         'actor',
       );
     const errors = linesOf('error');
-    for (const status of [503, 429, 0]) {
+    // 401, 403: our own service key refused. It says nothing about the account.
+    for (const status of [503, 429, 0, 401, 403]) {
       auth.getAuthAdminUser.mockResolvedValueOnce(answer(status));
       await expectFault(assign(), 'the read of an account failed');
     }
@@ -179,6 +180,8 @@ describe('a failed GoTrue call', () => {
       'account not read: no code (503)',
       'account not read: no code (429)',
       'account not read: no code',
+      'account not read: no code (401)',
+      'account not read: no code (403)',
     ]);
     auth.getAuthAdminUser.mockResolvedValueOnce(answer(404));
     const missing = await failure(assign());
@@ -193,11 +196,15 @@ describe('a failed GoTrue call', () => {
         { name: 'Les Lames', slug: 'les-lames', ownerEmail: 'lea@example.com' } as never,
         'actor',
       );
-    auth.createAuthAdminUser.mockResolvedValueOnce(answer(500));
-    await expectFault(create(), 'the creation of an account failed');
-    auth.createAuthAdminUser.mockResolvedValueOnce(answer(422));
-    const refused = await failure(create());
-    expect(refused).toBeInstanceOf(BadRequestException);
-    expect((refused as Error).message).toBe('Failed to create organizer account');
+    for (const status of [500, 401, 403, 404]) {
+      auth.createAuthAdminUser.mockResolvedValueOnce(answer(status));
+      await expectFault(create(), 'the creation of an account failed');
+    }
+    for (const status of [422, 400]) {
+      auth.createAuthAdminUser.mockResolvedValueOnce(answer(status));
+      const refused = await failure(create());
+      expect(refused).toBeInstanceOf(BadRequestException);
+      expect((refused as Error).message).toBe('Failed to create organizer account');
+    }
   });
 });
