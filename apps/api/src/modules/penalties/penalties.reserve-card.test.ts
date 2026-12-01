@@ -160,6 +160,30 @@ describe('the black card of the Fighter a reserve replaced', () => {
     replaced_at: null,
   };
 
+  // Put back on the bout over his closed record, then given a black card: that card made none.
+  it('sent again, he back on the bout and his card’s forfeit never made: it forfeits the bout', async () => {
+    const again = door({ cards: [PAULS_CARD], bout: BACK });
+
+    await send(again, 'reg-paul');
+
+    expect(writesTo(again.db, 'match_forfeits')[0]).toMatchObject({
+      op: 'insert',
+      row: { forfeiting_registration_id: 'reg-paul', reason: 'black_card_1' },
+    });
+    expect(writesTo(again.db, 'matches').map((write) => write.row)).toEqual([
+      expect.objectContaining({ status: 'completed', winner_registration_id: 'reg-red' }),
+    ]);
+  });
+
+  it('is taken back, he back on the bout and no forfeit of it made: the closed record is left', async () => {
+    const { db, undo } = door({ cards: [PAULS_CARD], bout: BACK });
+
+    await undo('card-paul');
+
+    expect(writesTo(db, 'match_penalties')).toHaveLength(1);
+    expect(writesTo(db, 'match_forfeits')).toEqual([]);
+  });
+
   it('sent again over both his records: the live one is repaired', async () => {
     const again = door({ cards: [PAULS_CARD], otherForfeits: [PAULS, LIVE], bout: BACK });
 

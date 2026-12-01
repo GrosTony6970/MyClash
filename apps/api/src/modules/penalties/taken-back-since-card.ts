@@ -1,4 +1,5 @@
 import { sideKey } from '@myclash/types/side-key';
+import { unreadable } from '../../common/log-reason';
 import { isReplaced } from '../matches/forfeit-replaced';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { CardSide } from './card-side';
@@ -71,7 +72,7 @@ async function takenBackSince(db: Client, matchId: string, side: CardSide, since
     .not('voided_at', 'is', null)
     .gte('voided_at', since);
   // Read as none, a resend forfeited the bout again over an organiser's take-back.
-  if (error) throw new Error(`The taken-back forfeits of the bout were not read: ${error.message}`);
+  if (error) throw unreadable('the read of match_forfeits', error);
   return ((data ?? []) as Row[]).some(
     (record) => !isReplaced(record) || forfeitingSideKey(record) === side.id,
   );

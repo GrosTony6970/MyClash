@@ -28,7 +28,7 @@ import {
  */
 
 const RECORD_SELECT =
-  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at';
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)';
 
 /** The read of a team black-card forfeit taken back since the card was saved. */
 const TAKEN_BACK_SELECT = 'id, replaced_at, forfeiting_registration_id, forfeiting_team_id';
@@ -139,9 +139,7 @@ describe('a team black card sent again after a send cut short', () => {
         : seeded(name),
     );
 
-    await expect(again.send(BLACK_CARD)).rejects.toThrow(
-      'The forfeit of the black card was not read: connection lost',
-    );
+    await expect(again.send(BLACK_CARD)).rejects.toThrow('the read of match_forfeits: no code');
     expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
     expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
   });

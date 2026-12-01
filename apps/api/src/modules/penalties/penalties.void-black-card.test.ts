@@ -161,7 +161,7 @@ describe('PenaltiesService.voidPenalty: a black card that ended its bout', () =>
     await undo();
 
     expect(selectsFor(db.from, 'match_forfeits')[0]).toBe(
-      'id, replaced_at, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+      'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
     );
     // The first read of the table is the leaf's; the forfeit service's follow.
     expect(filtersFor(db.from, 'match_forfeits', 'eq').slice(0, 2)).toEqual([
@@ -182,7 +182,10 @@ describe('PenaltiesService.voidPenalty: a black card that cannot be taken back w
   it.each<[string, Seed]>([
     [
       'a reserve took the Fighter’s place',
-      { forfeit: { replaced_at: '2026-10-06T10:00:00.000Z' } },
+      {
+        forfeit: { replaced_at: '2026-10-06T10:00:00.000Z' },
+        bout: { blue_registration_id: 'reg-chloe' },
+      },
     ],
     [
       'a bout this one feeds was fought',

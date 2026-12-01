@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
-import { BLACK_CARD_REASONS } from '@myclash/rulesets';
-import { hasLeftItsBout, isReplaced, SIDES_OF_ITS_BOUT } from '../matches/forfeit-replaced';
+import { hasLeftItsBout, isReplaced } from '../matches/forfeit-replaced';
 import type { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { blackCardRecord } from './black-card-record';
 import { cardSideColumn, savedCardSide } from './card-side';
 import {
   dropReviewAsRead,
@@ -69,8 +69,7 @@ async function otherLiveBlackCardsOnBout(db: Client, card: Row) {
 }
 
 /**
- * The forfeit this black card made on its bout, or null: the live one before one a reserve closed
- * (ruling 1215), as both stand when the Fighter came back on the bout and got a black card.
+ * The forfeit this black card made on its bout, or null (`blackCardRecord`).
  *
  * Null too while ANOTHER live black card of that side is on the bout: a
  * black card given on an ended bout is saved and its own forfeit refused, so
@@ -80,16 +79,7 @@ async function otherLiveBlackCardsOnBout(db: Client, card: Row) {
 async function blackCardForfeit(db: Client, card: Row): Promise<Row | null> {
   if (card['card'] !== 'black') return null;
   if ((await otherLiveBlackCardsOnBout(db, card)) > 0) return null;
-  const side = savedCardSide(card);
-  const forfeits = await db
-    .from('match_forfeits')
-    .select(`id, replaced_at, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`)
-    .eq('match_id', card['match_id'] as string)
-    .eq(side.kind === 'team' ? 'forfeiting_team_id' : 'forfeiting_registration_id', side.id)
-    .in('reason', BLACK_CARD_REASONS)
-    .is('voided_at', null);
-  const records = rowsOf('The forfeit of the black card', forfeits);
-  return records.find((record) => !isReplaced(record)) ?? records[0] ?? null;
+  return blackCardRecord(db, card['match_id'] as string, savedCardSide(card));
 }
 
 /**

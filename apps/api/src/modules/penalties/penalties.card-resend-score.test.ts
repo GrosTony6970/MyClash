@@ -161,7 +161,11 @@ describe('a resent black card leaves the score alone', () => {
     ['a Fighter’s bout put back in play since', () => fighter({ bout: { back_in_play_at: MARK } })],
     ['a Fighter’s forfeit taken back since', () => fighter({ forfeit: { voided_at: MARK } })],
     ['a Fighter’s live record', () => fighter({ forfeit: LIVE })],
-    ['a Fighter’s record a reserve closed', () => fighter({ forfeit: { replaced_at: MARK } })],
+    [
+      'a Fighter’s record a reserve closed',
+      () =>
+        fighter({ forfeit: { replaced_at: MARK }, bout: { blue_registration_id: 'reg-chloe' } }),
+    ],
     ['a Fighter’s bout voided', () => fighter({ bout: VOIDED })],
     ['a Fighter’s Event over', () => fighter({ eventStatus: 'completed' })],
     ['a team’s bout completed', () => team({ bout: ENDED_BY_THE_CARD })],

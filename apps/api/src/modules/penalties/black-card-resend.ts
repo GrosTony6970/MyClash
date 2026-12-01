@@ -1,16 +1,13 @@
 import { HttpException, Logger } from '@nestjs/common';
-import { BLACK_CARD_REASONS } from '@myclash/rulesets';
-import { isReplaced } from '../matches/forfeit-replaced';
-import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { blackCardRecord } from './black-card-record';
 import type { CardSide } from './card-side';
 import { putBackSinceCard } from './taken-back-since-card';
 
 const logger = new Logger('BlackCardResend');
 
 type Client = SupabaseService['service'];
-type Row = Record<string, unknown>;
 type Actor = { userId?: string; staffAccountId?: string; canOverrideLocked?: boolean };
 
 export interface BlackCardDeps {
@@ -18,25 +15,6 @@ export interface BlackCardDeps {
   forfeits: MatchForfeitsService;
   /** The score from the sheet, as a card's first send asks it; a failure is an error. */
   rescore: (bout: { id: string; status: string | null }, causedAt?: string) => Promise<void>;
-}
-
-/**
- * The forfeit a black card of this side made on the bout, or null: the live one before one a reserve
- * closed (ruling 1215), as both stand when the Fighter came back on the bout and got a black card.
- */
-async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Promise<Row | null> {
-  const { data, error } = await db
-    .from('match_forfeits')
-    // What the repair reads of it: the record goes to `repairCardForfeit` as read.
-    .select(REPAIR_RECORD_COLUMNS)
-    .eq('match_id', matchId)
-    .eq(side.kind === 'team' ? 'forfeiting_team_id' : 'forfeiting_registration_id', side.id)
-    .in('reason', BLACK_CARD_REASONS)
-    .is('voided_at', null);
-  // Read as none, a resend forfeited the bout again over a record a first send left half done.
-  if (error) throw new Error(`The forfeit of the black card was not read: ${error.message}`);
-  const records = (data ?? []) as unknown as Row[];
-  return records.find((record) => !isReplaced(record)) ?? records[0] ?? null;
 }
 
 /** A refusal in a log's words: its status, its code when it has one, and its words, which are ours. */
@@ -88,7 +66,7 @@ export async function forfeitOnResend(
   forfeit: () => Promise<void>,
   causedAt?: string,
 ): Promise<void> {
-  const record = await liveCardForfeit(deps.db, bout.id, card.side);
+  const record = await blackCardRecord(deps.db, bout.id, card.side);
   if (record) return deps.forfeits.repairCardForfeit(record, actor);
   if (bout.status === 'completed') return;
   const stop = await putBackSinceCard(deps.db, bout, card);

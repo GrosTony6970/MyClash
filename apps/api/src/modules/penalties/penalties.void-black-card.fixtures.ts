@@ -188,19 +188,27 @@ function feedingForfeits(db: unknown, status: FighterStatusService, fed: string[
   );
 }
 
+/** A record as its reader asks for it: with the sides of its bout now (`SIDES_OF_ITS_BOUT`). */
+const withItsBout =
+  (bouts: Array<Record<string, unknown>>) => (record: Record<string, unknown>) => {
+    const bout = bouts.find((row) => row['id'] === record['match_id']);
+    return { matches: bout, ...record };
+  };
+
 export function setup(seed: Seed = {}) {
   const event = { organization_id: 'org-1', status: seed.eventStatus ?? 'running' };
   const path = seed.cardPath;
+  const bouts = boutRows(seed, phaseOf(path, event));
   const db = mockSupabase({
     match_penalties: { rows: seed.cards ?? [blackCard()], ...stamped(path, () => 'card-new') },
     match_forfeits: {
       rows: [
         ...(seed.forfeit === null ? [] : [{ ...FORFEIT, ...seed.forfeit }]),
         ...(seed.otherForfeits ?? []),
-      ],
+      ].map(withItsBout(bouts)),
       ...stamped(path, (row) => `forfeit-${String(row['match_id'])}`),
     },
-    matches: { rows: boutRows(seed, phaseOf(path, event)) },
+    matches: { rows: bouts },
     registrations: { rows: [{ id: 'reg-blue', status: path ? 'checked_in' : 'disqualified' }] },
     tournament_penalty_reviews: seed.reviewsFault
       ? { data: null, error: { message: 'connection lost' } }

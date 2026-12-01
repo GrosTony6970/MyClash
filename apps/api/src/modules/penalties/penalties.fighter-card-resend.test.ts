@@ -26,7 +26,7 @@ import {
  */
 
 const RECORD_SELECT =
-  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at';
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)';
 
 const ENDS_THE_BOUT: CardPath = { first: 'match', second: 'match' };
 const SAVED_AT = '2026-10-20T10:00:00.000Z';
@@ -168,8 +168,8 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
   });
 
   it.each([
-    [1, 'The forfeit of the black card was not read'],
-    [2, 'The taken-back forfeits of the bout were not read'],
+    [1, 'the read of match_forfeits: no code'],
+    [2, 'the read of match_forfeits: no code'],
   ])(
     'a blip on read %i of the forfeits is an error the pad sends again: nothing is forfeited',
     async (nth, words) => {

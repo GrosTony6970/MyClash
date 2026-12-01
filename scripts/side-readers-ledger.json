@@ -218,13 +218,13 @@
     },
     "apps/api/src/modules/penalties/black-card-undo.ts": {
       "verdict": "side-key",
-      "hits": 7,
-      "why": "a black card's side by `savedCardSide`: its other black cards on the bout by the column of its kind (`:58`-`:63`), its forfeit by `forfeiting_team_id` or `forfeiting_registration_id` (`:81`-`:86`); a team card opened no review, so none is dropped (`:146`)"
+      "hits": 5,
+      "why": "a black card's side by `savedCardSide`: its other black cards on the bout by the column of its kind, its forfeit through `blackCardRecord`; a team card opened no review, so none is dropped"
     },
-    "apps/api/src/modules/penalties/black-card-resend.ts": {
+    "apps/api/src/modules/penalties/black-card-record.ts": {
       "verdict": "side-key",
       "hits": 1,
-      "why": "a resent black card's live forfeit, by the column of its side's kind: `forfeiting_team_id` or `forfeiting_registration_id`"
+      "why": "the forfeit of a black card, for its resend and its undo, by the column of its side's kind: `forfeiting_team_id` or `forfeiting_registration_id`"
     },
     "apps/api/src/modules/penalties/taken-back-since-card.ts": {
       "verdict": "side-key",
