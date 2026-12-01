@@ -222,7 +222,9 @@ export function ScoringColumn({
       // whole list (quick win P15). A write that failed keeps the search.
       setPenaltyQuery('');
     } catch (err) {
-      setPenaltyError(err instanceof Error ? err.message : 'Network error');
+      // The store's own words (Dexie's, in English) go to the console, as `writeHit`'s do.
+      console.error('[pad] a card could not be written on the tablet', err);
+      setPenaltyError(t('scoring.lice.hitNotSaved'));
     } finally {
       setPenaltySubmitting(false);
     }
