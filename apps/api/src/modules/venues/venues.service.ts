@@ -427,10 +427,12 @@ export class VenuesService {
     await this.orgs.assertOrgRole(orgId, userId, 'admin');
 
     // Only venues in this org are valid targets.
-    const { data: orgVenues } = await this.supabase.service
+    const { data: orgVenues, error: orgVenuesErr } = await this.supabase.service
       .from('venues')
       .select('id, hosts_tournament')
       .eq('organization_id', orgId);
+    // A fault is not "no such venue": every venue of the Event would be removed.
+    if (orgVenuesErr) throw databaseFailed('the read of venues', orgVenuesErr);
     const orgVenueById = new Map(
       ((orgVenues ?? []) as Array<{ id: string; hosts_tournament: boolean }>).map((v) => [
         String(v.id),
@@ -448,97 +450,80 @@ export class VenuesService {
         if (typeof id === 'string') current.add(id);
       }
     };
-    const { data: links } = await this.supabase.service
+    const { data: links, error: linksErr } = await this.supabase.service
       .from('event_venues')
       .select('venue_id')
       .eq('event_id', eventId);
+    if (linksErr) throw databaseFailed('the read of event_venues', linksErr);
     collect(links, 'venue_id');
-    const { data: liceVenues } = await this.supabase.service
+    const { data: liceVenues, error: liceVenuesErr } = await this.supabase.service
       .from('lices')
       .select('venue_id')
       .eq('event_id', eventId)
       .not('venue_id', 'is', null);
+    if (liceVenuesErr) throw databaseFailed('the read of lices', liceVenuesErr);
     collect(liceVenues, 'venue_id');
-    const { data: sessVenues } = await this.supabase.service
+    const { data: sessVenues, error: sessVenuesErr } = await this.supabase.service
       .from('workshop_sessions')
       .select('venue_id, workshops!inner(event_id)')
       .eq('workshops.event_id', eventId)
       .not('venue_id', 'is', null);
+    if (sessVenuesErr) throw databaseFailed('the read of workshop_sessions', sessVenuesErr);
     collect(sessVenues, 'venue_id');
 
     const toAdd = requested.filter((id) => !current.has(id));
     const toRemove = [...current].filter((id) => !requestedSet.has(id));
     const blocked: Array<{ venueId: string; reason: string }> = [];
 
+    // Each read strict: a fault read as "no bouts, no sessions" deleted the pistes of a venue in use,
+    // with the referee duties on them.
     for (const venueId of toRemove) {
-      const { data: liceIdRows } = await this.supabase.service
+      const { data: liceIdRows, error: liceIdsErr } = await this.supabase.service
         .from('lices')
         .select('id')
         .eq('event_id', eventId)
         .eq('venue_id', venueId);
+      if (liceIdsErr) throw databaseFailed('the read of lices', liceIdsErr);
       const liceIds = ((liceIdRows ?? []) as Array<{ id: string }>).map((r) => String(r.id));
       let hasMatches = false;
       if (liceIds.length > 0) {
-        const { count } = await this.supabase.service
+        const { count, error: boutsErr } = await this.supabase.service
           .from('matches')
           .select('id', { count: 'exact', head: true })
           .in('lice_id', liceIds);
+        if (boutsErr) throw databaseFailed('the read of matches', boutsErr);
         hasMatches = (count ?? 0) > 0;
       }
-      const { count: sessCount } = await this.supabase.service
+      const { count: sessCount, error: sessErr } = await this.supabase.service
         .from('workshop_sessions')
         .select('id, workshops!inner(event_id)', { count: 'exact', head: true })
         .eq('workshops.event_id', eventId)
         .eq('venue_id', venueId);
+      if (sessErr) throw databaseFailed('the read of workshop_sessions', sessErr);
       if (hasMatches || (sessCount ?? 0) > 0) {
         blocked.push({ venueId, reason: hasMatches ? 'scheduled matches' : 'workshop sessions' });
         continue;
       }
       // Safe: drop the explicit link + the event's (match-free) lices there.
-      await this.supabase.service
+      const unlinked = await this.supabase.service
         .from('event_venues')
         .delete()
         .eq('event_id', eventId)
         .eq('venue_id', venueId);
+      if (unlinked.error) throw databaseFailed('the write of event_venues', unlinked.error);
       if (liceIds.length > 0) {
-        await this.supabase.service
+        const dropped = await this.supabase.service
           .from('lices')
           .delete()
           .eq('event_id', eventId)
           .eq('venue_id', venueId);
+        if (dropped.error) throw databaseFailed('the write of lices', dropped.error);
       }
     }
 
     for (const venueId of toAdd) {
-      await this.supabase.service
-        .from('event_venues')
-        .insert({ event_id: eventId, venue_id: venueId });
-      // Seed the event's lices from a tournament venue's catalogue (once).
-      if (orgVenueById.get(venueId)?.hosts_tournament) {
-        const { count: existing } = await this.supabase.service
-          .from('lices')
-          .select('id', { count: 'exact', head: true })
-          .eq('event_id', eventId)
-          .eq('venue_id', venueId);
-        if ((existing ?? 0) === 0) {
-          const { data: catalogue } = await this.supabase.service
-            .from('venue_lices')
-            .select('name, sort_order')
-            .eq('venue_id', venueId)
-            .order('sort_order', { ascending: true });
-          const rows = (catalogue ?? []) as Array<{ name: string; sort_order: number | null }>;
-          if (rows.length > 0) {
-            await this.supabase.service.from('lices').insert(
-              rows.map((l, index) => ({
-                event_id: eventId,
-                venue_id: venueId,
-                name: l.name,
-                sort_order: l.sort_order ?? index,
-              })),
-            );
-          }
-        }
-      }
+      await this.linkVenue(eventId, venueId);
+      if (orgVenueById.get(venueId)?.hosts_tournament) await this.seedLices(eventId, venueId);
     }
 
     return { blocked };
@@ -573,43 +558,52 @@ export class VenuesService {
     }
 
     // Link (idempotent on UNIQUE(event_id, venue_id)).
-    const { count: linkCount } = await this.supabase.service
+    const { count: linkCount, error: linkErr } = await this.supabase.service
       .from('event_venues')
       .select('id', { count: 'exact', head: true })
       .eq('event_id', eventId)
       .eq('venue_id', venueId);
-    if ((linkCount ?? 0) === 0) {
-      await this.supabase.service
-        .from('event_venues')
-        .insert({ event_id: eventId, venue_id: venueId });
-    }
+    if (linkErr) throw databaseFailed('the read of event_venues', linkErr);
+    if ((linkCount ?? 0) === 0) await this.linkVenue(eventId, venueId);
 
-    // Seed the event's lices from the venue's catalogue once (tournament venues).
-    if ((venue as Row)['hosts_tournament']) {
-      const { count: existing } = await this.supabase.service
-        .from('lices')
-        .select('id', { count: 'exact', head: true })
-        .eq('event_id', eventId)
-        .eq('venue_id', venueId);
-      if ((existing ?? 0) === 0) {
-        const { data: catalogue } = await this.supabase.service
-          .from('venue_lices')
-          .select('name, sort_order')
-          .eq('venue_id', venueId)
-          .order('sort_order', { ascending: true });
-        const rows = (catalogue ?? []) as Array<{ name: string; sort_order: number | null }>;
-        if (rows.length > 0) {
-          await this.supabase.service.from('lices').insert(
-            rows.map((l, index) => ({
-              event_id: eventId,
-              venue_id: venueId,
-              name: l.name,
-              sort_order: l.sort_order ?? index,
-            })),
-          );
-        }
-      }
-    }
+    if ((venue as Row)['hosts_tournament']) await this.seedLices(eventId, venueId);
+  }
+
+  /** A link another save wrote meanwhile (23505) is the link asked for. */
+  private async linkVenue(eventId: string, venueId: string): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('event_venues')
+      .insert({ event_id: eventId, venue_id: venueId });
+    if (error && error.code !== '23505') throw databaseFailed('the write of event_venues', error);
+  }
+
+  /** Seed the event's lices from a tournament venue's catalogue (once). */
+  private async seedLices(eventId: string, venueId: string): Promise<void> {
+    const { count: existing, error: existingErr } = await this.supabase.service
+      .from('lices')
+      .select('id', { count: 'exact', head: true })
+      .eq('event_id', eventId)
+      .eq('venue_id', venueId);
+    // A fault is not "none yet": the catalogue would be copied a second time.
+    if (existingErr) throw databaseFailed('the read of lices', existingErr);
+    if ((existing ?? 0) > 0) return;
+    const { data: catalogue, error: catalogueErr } = await this.supabase.service
+      .from('venue_lices')
+      .select('name, sort_order')
+      .eq('venue_id', venueId)
+      .order('sort_order', { ascending: true });
+    if (catalogueErr) throw databaseFailed('the read of venue_lices', catalogueErr);
+    const rows = (catalogue ?? []) as Array<{ name: string; sort_order: number | null }>;
+    if (rows.length === 0) return;
+    const { error } = await this.supabase.service.from('lices').insert(
+      rows.map((l, index) => ({
+        event_id: eventId,
+        venue_id: venueId,
+        name: l.name,
+        sort_order: l.sort_order ?? index,
+      })),
+    );
+    if (error) throw databaseFailed('the write of lices', error);
   }
 
   // ── Tournament phase venues (pools / bracket can live at different venues) ────
