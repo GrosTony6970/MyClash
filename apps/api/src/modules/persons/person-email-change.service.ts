@@ -18,7 +18,6 @@ import type { RequestPersonEmailChangeDto } from './dto/person-email-change.dto'
 import { emailChangePage, type EmailChangeOutcome } from './email-change-page';
 import { databaseFailed } from '../../common/database-failed';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_BYTES = 32;
 const EXPIRES_MS = 60 * 60 * 1000;
 
@@ -57,11 +56,9 @@ export class PersonEmailChangeService {
     dto: RequestPersonEmailChangeDto,
   ): Promise<{ newEmail: string; expiresAt: string }> {
     const { userId, currentEmail } = await this.resolveClaimedUser(req);
+    // An address by here: the DTO's `z.email()` refuses the rest with a 400.
     const newEmail = this.normalizeEmail(dto.newEmail);
 
-    if (!EMAIL_RE.test(newEmail)) {
-      throw new BadRequestException('Invalid email address');
-    }
     if (newEmail === currentEmail.toLowerCase()) {
       throw new BadRequestException('New email must be different from the current email');
     }
