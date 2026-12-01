@@ -31,7 +31,8 @@ import type {
 } from '@myclash/rulesets';
 import { sideKey } from '@myclash/types/side-key';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
-import { unreadable } from '../../common/log-reason';
+import { logReason, unreadable } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RulesetResolver } from './ruleset-resolver.service';
 import { scoredMatchFormat, scoredRuleset } from './scored-match-format';
@@ -230,21 +231,35 @@ export class ScoringService {
    * ("does the result still stand?") is not asked, since it hands back any bout ended on time in a
    * running Event, changed or not (`correctionOutcome`). A series has no such question here: a
    * swap leaves its closed rounds as they were, and it never reopens its open round.
+   *
+   * Never throws: the swap has landed, with each side's stored score and each hit's points (0294),
+   * and an error would be answered by a second press, which swaps back. A read that fails is
+   * reported (ruling 1155's shape); the bout's next hit or End scores it from its sheet.
    */
   async recomputeAfterColourSwap(
     matchId: string,
-  ): Promise<{ redScore: number; blueScore: number }> {
-    return this.recompute(matchId, undefined, 'keep');
+  ): Promise<{ redScore: number; blueScore: number } | null> {
+    try {
+      return await this.recompute(matchId, undefined, 'keep', 'report', 'fault');
+    } catch (err) {
+      this.logger.error(`Match ${matchId} swapped, its score not read again: ${logReason(err)}`);
+      captureApiException(err, { door: 'matches/swap-colours' });
+      return null;
+    }
   }
 
-  /** `recomputeMatchScore`'s body; `result` says whether a finished bout's result is judged. */
+  /**
+   * `recomputeMatchScore`'s body; `result` says whether a finished bout's result is judged, and
+   * `failedRead` what a bout that cannot be read is (`loadMatchRow`).
+   */
   private async recompute(
     matchId: string,
     causedAt: string | undefined,
     result: ResultCheck,
     failed: FailedScoreWrite = 'report',
+    failedRead: 'gone' | 'fault' = failed === 'throw' ? 'fault' : 'gone',
   ): Promise<{ redScore: number; blueScore: number }> {
-    const m = await this.loadMatchRow(matchId, failed === 'throw' ? 'fault' : 'gone');
+    const m = await this.loadMatchRow(matchId, failedRead);
     if (!m) {
       this.logger.error(`Cannot recompute score for match ${matchId}: not found`);
       return { redScore: 0, blueScore: 0 };
@@ -560,7 +575,8 @@ export class ScoringService {
   /**
    * The bout's own row, with the format it is fought under. `null` when gone, and when it could
    * not be read. `fault`: the End's read (`sheetEnds`), where a failed read is a 500 the pad
-   * sends again, never "no bout": the End would judge the row its door read.
+   * sends again, never "no bout": the End would judge the row its door read. A colour swap's
+   * recompute too, which reports it.
    */
   private async loadMatchRow(
     matchId: string,

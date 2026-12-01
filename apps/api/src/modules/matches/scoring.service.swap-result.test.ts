@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { scopedTo } from '../../common/testing/supabase-chain';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { captureApiException } from '../../common/observability/sentry';
+import { scopedTo, supabaseChain } from '../../common/testing/supabase-chain';
 import {
   BOUT,
   hit,
@@ -8,6 +10,12 @@ import {
   setup,
   storedBout,
 } from './scoring.service.corrections.fixtures';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
+
+const FETCH_FAILED = { data: null, error: { code: '', message: 'TypeError: fetch failed' } };
+
+afterEach(() => vi.restoreAllMocks());
 
 /**
  * Ruling 1206: a colour swap of a finished bout keeps it finished.
@@ -60,6 +68,41 @@ describe('ScoringService.recomputeAfterColourSwap (ruling 1206)', () => {
     expect(matchCompletion.onResultChanged).not.toHaveBeenCalled();
     expect(matchCompletion.onMatchCompleted).not.toHaveBeenCalled();
     expect(leagueRescore.afterResultWrite).toHaveBeenCalledWith(BOUT);
+  });
+
+  // The swap has landed: an error is answered by a second press, which swaps back.
+  it.each([
+    ['the bout', 'matches', 'the read of matches: no code'],
+    ['the record that may hold it', 'match_forfeits', null],
+    ['its hits', 'exchanges', null],
+    ['its cards', 'match_penalties', null],
+  ])('%s cannot be read: reported, never thrown', async (_, table, said) => {
+    const logged: string[] = [];
+    vi.spyOn(Logger.prototype, 'error').mockImplementation((line: unknown) => {
+      logged.push(String(line));
+    });
+    vi.mocked(captureApiException).mockClear();
+    const forfeited = { ...SWAPPED_BOUT(), end_reason: 'forfeit' };
+    const { service, db, written } = setup(
+      table === 'match_forfeits' ? forfeited : SWAPPED_BOUT(),
+      SWAPPED_SHEET,
+      RUNNING_EVENT,
+    );
+    const real = db.service.from;
+    db.service.from = vi.fn((name: string) =>
+      name === table ? supabaseChain(FETCH_FAILED) : real(name),
+    ) as never;
+
+    await expect(service.recomputeAfterColourSwap(BOUT)).resolves.toBeNull();
+
+    expect(written()).toBeUndefined();
+    expect(vi.mocked(captureApiException).mock.calls.map(([, at]) => at)).toEqual([
+      { door: 'matches/swap-colours' },
+    ]);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatch(/^Match \S+ swapped, its score not read again: /);
+    expect(logged[0]).not.toContain('fetch');
+    if (said) expect(logged[0]).toContain(said);
   });
 
   it('the recompute of a correction still hands the same bout back (the question this skips)', async () => {
