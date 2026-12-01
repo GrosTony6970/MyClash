@@ -20,6 +20,7 @@ import type {
   UpdateClubDto,
 } from './dto/clubs.dto';
 import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 
 export interface BulkClubActionResult {
   succeeded: number;
@@ -133,7 +134,7 @@ export class ClubsService {
       .single();
 
     if (error) {
-      if (error.message.includes('unique')) throw new ConflictException('Club slug already exists');
+      if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Club slug already exists');
       throw databaseFailed('the write of clubs', error);
     }
     return data;
@@ -674,6 +675,11 @@ export class ClubsService {
   }
 }
 
+/** The club's slug is taken. */
+const UNIQUE_VIOLATION = '23505';
+
+const bulkLogger = new Logger('ClubsBulk');
+
 /** The reason of a bulk row that failed for no reason of the request: the fault is in the log. */
 const BULK_ROW_FAILED = 'This club could not be changed.';
 
@@ -681,8 +687,10 @@ const BULK_ROW_FAILED = 'This club could not be changed.';
  * What a failed row of a bulk door says, in its 200 answer: the one owner of the five doors' rows.
  * An answer meant for the caller keeps its sentence (the database's refusal, the safe delete's
  * blockers, not found). Anything else (a fault in our words, a plain `Error` that may carry a
- * database's text) says one fixed sentence; `databaseFailed` logged the fault when it made it.
+ * database's text) says one fixed sentence, and the log says its kind or our words.
  */
 function bulkRowReason(err: unknown): string {
-  return err instanceof HttpException ? err.message : BULK_ROW_FAILED;
+  if (err instanceof HttpException) return err.message;
+  bulkLogger.error(`A club of a bulk change failed: ${logReason(err)}`);
+  return BULK_ROW_FAILED;
 }

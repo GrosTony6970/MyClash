@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
@@ -64,6 +64,17 @@ function makeAwaitableChain(result: ChainResult = { data: null, error: null }) {
     (chain as unknown as Record<string, unknown>)[key] = vi.fn().mockReturnValue(chain);
   }
   return chain;
+}
+
+/** Every error and warning kept off the output; what the bulk doors' own logger wrote. */
+function quietAndListen(): () => string[] {
+  const lines: string[] = [];
+  vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(Logger.prototype, 'error').mockImplementation(function (this: Logger, line: unknown) {
+    const { context } = this as unknown as { context?: string };
+    if (context === 'ClubsBulk') lines.push(String(line));
+  });
+  return () => lines;
 }
 
 describe('ClubsService', () => {
@@ -525,7 +536,7 @@ describe('ClubsService', () => {
   it("bulk-update says our refusal sentence or one fixed sentence per failed row, never the database's text", async () => {
     // club-1 is refused (a value too long: our refusal sentence), club-2 fails (no code: the one
     // fixed sentence; the fault is in the log), club-3 is written; then the batch's audit row.
-    quietDatabaseLog();
+    const logged = quietAndListen();
     const tooLong = 'value too long for type character varying(2): "FRANCE"';
     fromMock
       .mockReturnValueOnce(makeAwaitableChain({ error: { code: '22001', message: tooLong } }))
@@ -547,7 +558,38 @@ describe('ClubsService', () => {
         { id: 'club-2', message: 'This club could not be changed.' },
       ],
     });
+    // The refused row is the caller's; the fault is in the log, in our words.
+    expect(logged()).toEqual(['A club of a bulk change failed: the write of clubs: no code']);
   });
+
+  it('bulk-verify logs a row that failed with an error that is not ours by its kind alone', async () => {
+    const logged = quietAndListen();
+    vi.spyOn(service, 'setVerified').mockRejectedValue(new TypeError('Lyon Fencing: no row'));
+    fromMock.mockReset().mockReturnValue(makeAwaitableChain({ data: null, error: null }));
+
+    const result = await service.bulkSetVerified(['club-1'], true, 'actor');
+
+    expect(result.errors).toEqual([{ id: 'club-1', message: 'This club could not be changed.' }]);
+    expect(logged()).toEqual(['A club of a bulk change failed: TypeError']);
+  });
+
+  it.each([
+    ['23505', ConflictException],
+    ['23503', BadRequestException],
+    [undefined, OwnWordsError],
+  ])(
+    'a new club whose write fails with %s: only a taken slug is a conflict',
+    async (code, kind) => {
+      quietAndListen();
+      // Both words are in the text: the code decides.
+      const error = { code, message: 'duplicate key value violates unique constraint' };
+      const chain = makeChain({ data: null, error });
+      chain.single.mockResolvedValue({ data: null, error });
+      fromMock.mockReset().mockReturnValue(chain);
+
+      await expect(service.create({ name: 'Test Club' } as never)).rejects.toBeInstanceOf(kind);
+    },
+  );
 
   it('bulk safe-delete surfaces still-referenced rows as per-row errors and keeps the batch alive', async () => {
     // Sequence per id:
