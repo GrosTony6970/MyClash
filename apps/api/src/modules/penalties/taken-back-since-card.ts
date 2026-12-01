@@ -53,8 +53,9 @@ export async function putBackSinceCard(
  * resend must not end it again over the organiser's hand (ruling 1111). One a reserve closed (ruling
  * 1215) counts for a card of its own side alone: its take-back puts nothing back in play, so it
  * stops no card of the reserve, but it is the organiser's hand on the Fighter it names, whom they
- * may have put back on the bout. The time of the take-back places it, not the time the forfeit was written: a forfeit made before the card and voided after
- * it counts too, and a forfeit voided before the card belongs to an earlier moment and does not.
+ * may have put back on the bout. The time of the take-back places it, not the time the forfeit was
+ * written: a forfeit made before the card and voided after it counts too, and a forfeit voided before
+ * the card belongs to an earlier moment and does not.
  * Two clocks meet here: `voided_at` is the app's, `recorded_at` the database's. A take-back up to
  * `TAKE_BACK_SKEW_MS` before the card still counts, so an app clock a little behind cannot make a
  * resend forfeit the bout over the organiser's hand. The error then falls the safe way: the card
