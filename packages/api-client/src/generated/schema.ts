@@ -23779,7 +23779,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Has blocking matches, force-purge refused; or holds a team seat, plain delete refused (person_in_team) */
+      /** @description Has blocking matches, force-purge refused; or is on a team (person_in_team) or was on one when one of its bouts was played or due (person_fought_for_team), plain delete refused */
       409: {
         headers: {
           [name: string]: unknown;

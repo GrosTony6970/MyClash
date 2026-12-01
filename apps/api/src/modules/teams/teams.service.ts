@@ -169,9 +169,10 @@ export class TeamsService {
    *
    * Refused here first: a size change once a bout of the team has started (`team_size_locked`),
    * and any change while one runs (`team_bout_running`). Both read the bouts, then write: a bout
-   * started between the two keeps the change. Named, not locked: Start does not lock the team. The
-   * pad reads the members during a bout: one that still holds the old ones names a retired row of
-   * the team, which is taken (ruling 1183). Referee rule 8 reads them afresh at each assignment.
+   * started between the two keeps the change. Named, not locked: Start does not lock the team. No
+   * pad names a member's row yet (slice 2b makes it): one that then holds the old ones will name a
+   * retired row of the team, which a stamp takes (ruling 1183). Referee rule 8 reads them afresh at
+   * each assignment.
    */
   async replaceMembers(
     tournamentId: string,

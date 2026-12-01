@@ -313,6 +313,8 @@ export const admin = {
     teamCaptain: 'captain',
     personInTeam: 'On a team: {teams}.',
     personInTeamUnnamed: 'On a team.',
+    personFoughtForTeam:
+      'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
     noTournamentsYet: 'No tournaments in this event yet.',
     waitingListHeader: '{name} — Waiting list ({count} / {max})',
     noOneWaiting: 'No one on the waiting list.',

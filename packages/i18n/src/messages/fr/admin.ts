@@ -317,6 +317,8 @@ export const admin = {
     teamCaptain: 'capitaine',
     personInTeam: 'Dans une équipe : {teams}.',
     personInTeamUnnamed: 'Dans une équipe.',
+    personFoughtForTeam:
+      'Cette personne faisait partie d’une équipe quand l’un de ses assauts s’est joué ou était prévu. Une suppression forcée conserve ces assauts et retire son nom.',
     noTournamentsYet: 'Aucun tournoi dans cet événement pour le moment.',
     waitingListHeader: "{name} — Liste d'attente ({count} / {max})",
     noOneWaiting: "Personne sur la liste d'attente.",

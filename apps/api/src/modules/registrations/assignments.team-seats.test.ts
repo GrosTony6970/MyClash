@@ -305,6 +305,7 @@ describe('force-deleting a Person on a team', () => {
 
     const body = await refusalOf(service.forceDeletePersonInEvent(ANNA, EVENT));
 
+    // The team she left (Paris) is not named (ruling 1195).
     expect(body).toEqual({
       reason: 'person_in_team',
       message: 'This Person is on a team. A force delete empties their seat.',
@@ -312,7 +313,6 @@ describe('force-deleting a Person on a team', () => {
         teams: [
           { team: 'Lyon Blades', tournament: 'Team Open' },
           { team: 'Rome', tournament: 'Team Sabre' },
-          { team: 'Paris Steel', tournament: 'Team Open' },
         ],
       },
     });

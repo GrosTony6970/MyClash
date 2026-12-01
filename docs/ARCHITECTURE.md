@@ -511,10 +511,13 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A named member is private data** (slice 1c-2a). A Person who is on a team of a draft
   Tournament stays hidden from the public (`enteredOnlyIn` in
   `apps/api/src/common/auth/hidden-entrants.ts` reads `team_slots`). A plain delete of a Person who
-  holds a seat is refused and names the team. A force delete empties the seat, which stays, and
-  refuses only while a bout of that team runs (ruling 1107); a row that a hit, a card, a protest or
-  a line-up names stays with no name (ruling 1181). A person's data export includes the
-  bouts of their teams (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
+  holds a seat is refused and names the team (`person_in_team`); of one who left every team they
+  were on, it is refused in words of its own (`person_fought_for_team`, ruling 1195): "This Person
+  was on a team when one of its bouts was played or due" (ruling 1277). A force delete
+  empties the seat, which stays, and refuses only while a bout of that team runs (ruling 1107); a
+  row that a hit, a card, a protest or a line-up names stays with no name (ruling 1181). A person's
+  data export includes the bouts of their teams
+  (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
   archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
   dialog names the members, the Reserves and the Captain
   (`TeamMembers.tsx` in the Teams page folder of web-admin). The

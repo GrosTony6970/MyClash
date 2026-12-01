@@ -231,7 +231,7 @@ export class PersonsController {
   @ApiResponse({
     status: 409,
     description:
-      'Has blocking matches, force-purge refused; or holds a team seat, plain delete refused (person_in_team)',
+      'Has blocking matches, force-purge refused; or is on a team (person_in_team) or was on one when one of its bouts was played or due (person_fought_for_team), plain delete refused',
   })
   async delete(
     @Param('id', ParseUUIDPipe) id: string,

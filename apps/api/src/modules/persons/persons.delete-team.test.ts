@@ -1,7 +1,8 @@
 /**
  * A plain delete of a Person on a team (slice 1c-2a call 13, ruling 1107). The story: Anna holds
  * seat 2 of Lyon Blades (Team Open), and Lyon has fought. The organiser deletes Anna: refused,
- * naming Lyon and its Tournament, so a French screen can say it with the names in it.
+ * naming Lyon and its Tournament, so a French screen can say it with the names in it. Chloé left
+ * Lyon after it fought: her row is retired, and the refusal has words of its own (ruling 1195).
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +32,14 @@ const LYON_SEAT = {
   retired_at: null,
   teams: { name: 'Lyon Blades', tournaments: { name: 'Team Open', event_id: EVENT } },
 };
+/** Chloé left Lyon after it fought, and is on Paris now. */
+const LYON_LEFT = { ...LYON_SEAT, retired_at: '2026-11-01T10:00:00Z' };
+const PARIS_SEAT = {
+  ...LYON_SEAT,
+  team_id: 'team-paris',
+  position: 1,
+  teams: { name: 'Paris Steel', tournaments: { name: 'Team Open', event_id: EVENT } },
+};
 const KEY_FAILED: ChainResult = {
   data: null,
   error: {
@@ -43,6 +52,10 @@ const REFUSAL = {
   reason: 'person_in_team',
   message: 'This Person is on a team. A force delete empties their seat.',
   params: { teams: [{ team: 'Lyon Blades', tournament: 'Team Open' }] },
+};
+const PARIS_ONLY = {
+  ...REFUSAL,
+  params: { teams: [{ team: 'Paris Steel', tournament: 'Team Open' }] },
 };
 
 function setup(teamSlots: TableSeed, persons: TableSeed = { data: null, error: null }) {
@@ -80,12 +93,27 @@ describe('a plain delete of a Person on a team', () => {
     expect(supabase.writes).toEqual([]);
   });
 
-  it('refuses a Person whose only row is an old one too: the key holds every row', async () => {
-    const { service } = setup({ rows: [{ ...LYON_SEAT, retired_at: '2026-11-01T10:00:00Z' }] });
+  it('refuses a member who left in words of their own, and deletes nothing (1195)', async () => {
+    const { supabase, service } = setup({ rows: [LYON_LEFT] });
 
     const error = await failureOf(service.deletePerson(ANNA, EVENT));
 
-    expect((error as ConflictException).getResponse()).toEqual(REFUSAL);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toEqual({
+      reason: 'person_fought_for_team',
+      message:
+        'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
+    });
+    expect(supabase.writes).toEqual([]);
+  });
+
+  it('names the team a member is on now, never one they left', async () => {
+    const { supabase, service } = setup({ rows: [LYON_LEFT, PARIS_SEAT] });
+
+    const error = await failureOf(service.deletePerson(ANNA, EVENT));
+
+    expect((error as ConflictException).getResponse()).toEqual(PARIS_ONLY);
+    expect(supabase.writes).toEqual([]);
   });
 
   it('deletes a Person on no team', async () => {
@@ -110,6 +138,49 @@ describe('a plain delete of a Person on a team', () => {
 
     expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getResponse()).toEqual(REFUSAL);
+  });
+
+  // Paris names her between the check and the delete: what stops the delete is a live row.
+  it('answers person_in_team after the race too, naming no team they left', async () => {
+    const { service } = setup(
+      [
+        { data: [], error: null },
+        { data: [LYON_LEFT, PARIS_SEAT], error: null },
+      ],
+      KEY_FAILED,
+    );
+
+    const error = await failureOf(service.deletePerson(ANNA, EVENT));
+
+    expect((error as ConflictException).getResponse()).toEqual(PARIS_ONLY);
+  });
+
+  // A save put her on Lyon and Lyon fought, then another took her off, before the read after the race.
+  it('answers person_fought_for_team after the race when every row read is retired (1195)', async () => {
+    const { service } = setup(
+      [
+        { data: [], error: null },
+        { data: [LYON_LEFT], error: null },
+      ],
+      KEY_FAILED,
+    );
+
+    const error = await failureOf(service.deletePerson(ANNA, EVENT));
+
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      reason: 'person_fought_for_team',
+    });
+  });
+
+  it('answers person_in_team, naming no team, when no row is left after the race', async () => {
+    const { service } = setup({ rows: [] }, KEY_FAILED);
+
+    const error = await failureOf(service.deletePerson(ANNA, EVENT));
+
+    expect((error as ConflictException).getResponse()).toEqual({
+      ...REFUSAL,
+      params: { teams: [] },
+    });
   });
 
   it('names no team when the read after the race fails, and still says person_in_team', async () => {

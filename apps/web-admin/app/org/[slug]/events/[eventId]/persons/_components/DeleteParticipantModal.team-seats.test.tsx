@@ -146,6 +146,17 @@ describe('the refusal of a delete of a Person on a team', () => {
     );
   });
 
+  // Ruling 1195, and 1277's words.
+  it('says a member who left was on a team when a bout was played or due, in both languages', () => {
+    const failure = refused({ reason: 'person_fought_for_team' });
+    expect(personInTeamMessage(failure, createTranslator(getMessages('en')))).toBe(
+      'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
+    );
+    expect(personInTeamMessage(failure, createTranslator(getMessages('fr')))).toBe(
+      'Cette personne faisait partie d’une équipe quand l’un de ses assauts s’est joué ou était prévu. Une suppression forcée conserve ces assauts et retire son nom.',
+    );
+  });
+
   it('leaves any other refusal to the usual words', () => {
     const failure = refused({ reason: 'tournament_full', params: lyon });
     expect(personInTeamMessage(failure, createTranslator(getMessages('en')))).toBeNull();
