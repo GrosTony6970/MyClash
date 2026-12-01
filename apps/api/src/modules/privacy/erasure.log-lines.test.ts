@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
+import { redactAuditPayloads } from './erasure-audit';
 import { ErasureService } from './erasure.service';
 
 // An erasure's failures are logged loudly, but a database message can echo the values it was
@@ -40,13 +41,8 @@ describe('ErasureService log lines', () => {
         }),
       }),
     };
-    const erasure = new ErasureService({ service: { from: () => audit } } as never);
-    const redact = (
-      erasure as unknown as {
-        redactAuditPayloads: (uid: string, gps: string[], persons: string[]) => Promise<number>;
-      }
-    ).redactAuditPayloads.bind(erasure);
-    expect(await redact('u-lea', [], [])).toBe(0);
+    const subject = { uid: 'u-lea', globalPersonIds: [], personIds: [] };
+    expect(await redactAuditPayloads({ from: () => audit } as never, subject)).toBe(0);
     expect(error.mock.calls).toEqual([
       ['audit redaction failed for audit-1: query_canceled (57014)'],
     ]);

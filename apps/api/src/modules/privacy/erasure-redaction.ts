@@ -55,7 +55,8 @@ export const PERSON_NULLED = ['email', 'notes', 'date_of_birth', 'gender_categor
  *
  * Names are NOT here: retaining them on published results while stripping them
  * from an internal governance record would be incoherent. This list mirrors the
- * field set erasure nulls everywhere else.
+ * field set erasure nulls everywhere else (`erasure.audit.test.ts` holds it to both lists above):
+ * a fighter merge writes both whole profiles into its payload.
  *
  * MAINTENANCE: when a new audit writer puts a personal field in a payload, add
  * its key here. ../entity-label/audit-payload-refs.ts carries the matching
@@ -63,6 +64,9 @@ export const PERSON_NULLED = ['email', 'notes', 'date_of_birth', 'gender_categor
  */
 export const AUDIT_PII_KEYS = new Set([
   'email',
+  'alias',
+  'country_code',
+  'hema_ratings_id',
   'old_email',
   'new_email',
   'contact_email',
@@ -125,11 +129,13 @@ export function hashSlug(slug: string): string {
  * caught when the row matches by actor or entity.
  */
 export function containmentProbes(
-  uid: string,
+  uid: string | null,
   globalPersonIds: string[],
   personIds: string[],
 ): Record<string, unknown>[] {
-  const probes: Record<string, unknown>[] = [{ claimed_by_user_id: uid }, { user_id: uid }];
+  const probes: Record<string, unknown>[] = uid
+    ? [{ claimed_by_user_id: uid }, { user_id: uid }]
+    : [];
   for (const id of globalPersonIds) {
     probes.push(
       { global_person_id: id },

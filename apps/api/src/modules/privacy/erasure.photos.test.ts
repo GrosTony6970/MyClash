@@ -17,6 +17,8 @@ function anonymising(profile: Record<string, unknown>) {
     directory_follows: { rows: [] },
     event_photos: { rows: [{ id: 'ph1', uploader_user_id: 'u1' }] },
     workshop_instructors: { rows: [] },
+    // Canned: its read filters with `contains`, which the seeded double does not model.
+    audit_log: { data: [], error: null },
   });
   return { supabase, run: () => new ErasureService(supabase as never).anonymiseGlobalPerson('g1') };
 }

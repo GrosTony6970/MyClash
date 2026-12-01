@@ -24,15 +24,14 @@ import { createHash } from 'node:crypto';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-photo';
+import { redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import {
   GLOBAL_PERSON_NULLED,
   PERSON_NULLED,
-  containmentProbes,
   hashSlug,
   nulls,
   pseudonymFor,
-  scrubPii,
   slugFor,
   WORKSHOP_INSTRUCTOR_NULLED,
 } from './erasure-redaction';
@@ -101,7 +100,11 @@ export class ErasureService {
       guest_sessions: await this.deleteIn('guest_sessions', 'person_id', personIds),
       ...addCounts(addCounts(await this.deleteOwnedRows(uid), aimed), fightBook),
       // Governance trail: keep the row, scrub the personal values.
-      audit_log: await this.redactAuditPayloads(uid, globalPersonIds, personIds),
+      audit_log: await redactAuditPayloads(this.supabase.service, {
+        uid,
+        globalPersonIds,
+        personIds,
+      }),
     };
   }
 
@@ -177,9 +180,11 @@ export class ErasureService {
   // ── Super-admin anonymisation ───────────────────────────────────────────────
 
   /**
-   * The escape hatch: everything `redactSubject` does, plus replacing the name
-   * and rotating the slug so the person is no longer identifiable from the
-   * public record at all.
+   * The escape hatch: what `redactSubject` does to the profile, the roster rows, the Workshop
+   * lines, the rows other people aimed at the profile and the audit payloads, plus replacing the
+   * name and rotating the slug so the person is no longer identifiable from the public record at
+   * all. The account, if one claimed the profile, stays signed in: of its own rows only the photos
+   * go (they carry the old name), and its FightBook rows stay (its blocks must hold).
    *
    * Slug rotation deliberately breaks old URLs — that is the point when the
    * problem is a cached search result carrying the name. No old→new mapping is
@@ -228,6 +233,8 @@ export class ErasureService {
     const account = profile?.claimed_by_user_id;
     if (account)
       counts['event_photos'] = await this.deleteWhere('event_photos', 'uploader_user_id', account);
+    const subject = { uid: account ?? null, globalPersonIds: [globalPersonId], personIds };
+    counts['audit_log'] = await redactAuditPayloads(this.supabase.service, subject);
 
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };
   }
@@ -248,79 +255,6 @@ export class ErasureService {
       .limit(1);
     if (error) return false;
     return (data ?? []).length > 0;
-  }
-
-  // ── Audit payload redaction ─────────────────────────────────────────────────
-
-  /**
-   * Scrub the subject's personal values out of audit payloads, keeping the row,
-   * its action, entity and timestamp so the governance trail stays intact.
-   *
-   * Candidate rows are found three ways: the subject as actor, the subject as
-   * the row's entity, and containment matches for their ids nested inside a
-   * payload. That last set is bounded by a documented key list rather than an
-   * unindexable scan for a value at any key — the GIN index added in 0161 makes
-   * each containment probe cheap.
-   */
-  private async redactAuditPayloads(
-    uid: string,
-    globalPersonIds: string[],
-    personIds: string[],
-  ): Promise<number> {
-    const rows = await this.findAuditRowsAbout(uid, globalPersonIds, personIds);
-
-    let redacted = 0;
-    for (const row of rows.values()) {
-      const original = row['payload_json'];
-      if (original === null || original === undefined) continue;
-      const scrubbed = scrubPii(original, 0);
-      // Skip the write when nothing changed, so untouched payloads keep their
-      // original bytes rather than being rewritten by a no-op update.
-      if (JSON.stringify(scrubbed) === JSON.stringify(original)) continue;
-      const { error } = await this.supabase.service
-        .from('audit_log')
-        .update({ payload_json: scrubbed })
-        .eq('id', row['id'] as string);
-      if (error) {
-        this.logger.error(
-          `audit redaction failed for ${String(row['id'])}: ${databaseReason(error)}`,
-        );
-        continue;
-      }
-      redacted += 1;
-    }
-    return redacted;
-  }
-
-  /** Candidate audit rows, deduped by id across the three lookup strategies. */
-  private async findAuditRowsAbout(
-    uid: string,
-    globalPersonIds: string[],
-    personIds: string[],
-  ): Promise<Map<string, Record<string, unknown>>> {
-    const rows = new Map<string, Record<string, unknown>>();
-    const absorb = (data: unknown): void => {
-      for (const row of (data ?? []) as Record<string, unknown>[]) {
-        rows.set(String(row['id']), row);
-      }
-    };
-    const query = () => this.supabase.service.from('audit_log').select('id, action, payload_json');
-
-    const { data: byActor } = await query().eq('actor_user_id', uid);
-    absorb(byActor);
-
-    const { data: byEntity } = await query().in('entity_id', [
-      uid,
-      ...globalPersonIds,
-      ...personIds,
-    ]);
-    absorb(byEntity);
-
-    for (const probe of containmentProbes(uid, globalPersonIds, personIds)) {
-      const { data } = await query().contains('payload_json', probe);
-      absorb(data);
-    }
-    return rows;
   }
 
   /**
