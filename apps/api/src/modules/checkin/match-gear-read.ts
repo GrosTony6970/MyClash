@@ -131,7 +131,12 @@ async function membersOf(
   if (!roster) return unknown('did not come back');
   // The database ties a bout's team to `teams` only, not to the bout's Tournament (0282).
   if (roster.tournamentId !== bout.tournamentId) return unknown('is of another Tournament');
-  return roster.members.map(({ personId, name, position }) => ({ personId, name, position }));
+  return roster.members.map(({ teamSlotId, personId, name, position }) => ({
+    teamSlotId,
+    personId,
+    name,
+    position,
+  }));
 }
 
 async function personsByRegistration(

@@ -10,7 +10,7 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { MatchGearSide } from '@myclash/types/match-gear';
+import type { MatchGearSide, TeamGearMember } from '@myclash/types/match-gear';
 import { describe, expect, it, vi } from 'vitest';
 import { GearSideChips } from './GearSideChips';
 
@@ -22,12 +22,18 @@ vi.mock('@myclash/next-i18n/client', () => ({
 }));
 
 const unchecked = { result: null, reason: null, checkedAt: null };
+const member = (over: Pick<TeamGearMember, 'name' | 'position'> & Partial<TeamGearMember>) => ({
+  teamSlotId: `slot-${over.name}`,
+  reserve: false,
+  ...unchecked,
+  ...over,
+});
 const LYON: MatchGearSide = {
   kind: 'team',
   members: [
-    { name: 'Anna Petit', position: 1, reserve: false, ...unchecked, result: 'pass' },
-    { name: 'Bea Roux', position: 2, reserve: false, ...unchecked },
-    { name: 'Chloe Martin', position: null, reserve: true, ...unchecked, result: 'fail' },
+    member({ name: 'Anna Petit', position: 1, result: 'pass' }),
+    member({ name: 'Bea Roux', position: 2 }),
+    member({ name: 'Chloe Martin', position: null, reserve: true, result: 'fail' }),
   ],
 };
 

@@ -186,13 +186,13 @@ describe('buildMatchGear: a team side (rulings 1113, 1136)', () => {
   const lyon: GearSideWho = {
     kind: 'team',
     members: [
-      { personId: 'anna', name: 'Anna Petit', position: 1 },
-      { personId: 'bea', name: 'Bea Roux', position: 2 },
-      { personId: 'chloe', name: 'Chloe Martin', position: null },
+      { teamSlotId: 'slot-anna', personId: 'anna', name: 'Anna Petit', position: 1 },
+      { teamSlotId: 'slot-bea', personId: 'bea', name: 'Bea Roux', position: 2 },
+      { teamSlotId: 'slot-chloe', personId: 'chloe', name: 'Chloe Martin', position: null },
     ],
   };
 
-  it("names every member with her own check, in the roster's order, the Reserve marked", () => {
+  it("names every member with her row and her own check, in the roster's order, the Reserve marked", () => {
     const gear = buildMatchGear({
       weapon,
       red: lyon,
@@ -208,6 +208,7 @@ describe('buildMatchGear: a team side (rulings 1113, 1136)', () => {
       kind: 'team',
       members: [
         {
+          teamSlotId: 'slot-anna',
           name: 'Anna Petit',
           position: 1,
           reserve: false,
@@ -216,6 +217,7 @@ describe('buildMatchGear: a team side (rulings 1113, 1136)', () => {
           checkedAt: '2026-08-08T09:00:00.000Z',
         },
         {
+          teamSlotId: 'slot-bea',
           name: 'Bea Roux',
           position: 2,
           reserve: false,
@@ -224,6 +226,7 @@ describe('buildMatchGear: a team side (rulings 1113, 1136)', () => {
           checkedAt: null,
         },
         {
+          teamSlotId: 'slot-chloe',
           name: 'Chloe Martin',
           position: null,
           reserve: true,

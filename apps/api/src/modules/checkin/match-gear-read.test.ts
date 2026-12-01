@@ -87,7 +87,7 @@ function serviceOver(tables: Record<string, unknown>) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('GearService.matchGear: a team bout', () => {
-  it('names each member of Lyon with her check, Slot then Reserve, and Paris as no names yet', async () => {
+  it('names each member of Lyon with her row and her check, Slot then Reserve, and Paris as no names yet', async () => {
     const { service } = serviceOver({});
 
     const gear = await service.matchGear(REQ, 'm-1');
@@ -97,6 +97,7 @@ describe('GearService.matchGear: a team bout', () => {
       kind: 'team',
       members: [
         {
+          teamSlotId: 'slot-anna',
           name: 'Anna Durand',
           position: 1,
           reserve: false,
@@ -105,6 +106,7 @@ describe('GearService.matchGear: a team bout', () => {
           checkedAt: '2026-08-08T09:00:00.000Z',
         },
         {
+          teamSlotId: 'slot-bea',
           name: 'Bea Durand',
           position: 2,
           reserve: false,
@@ -113,6 +115,7 @@ describe('GearService.matchGear: a team bout', () => {
           checkedAt: null,
         },
         {
+          teamSlotId: 'slot-chloe',
           name: 'Chloe Durand',
           position: null,
           reserve: true,
