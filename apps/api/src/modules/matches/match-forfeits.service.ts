@@ -233,7 +233,7 @@ export class MatchForfeitsService {
     inForce?: ForfeitInForce,
   ) {
     const match = await this.loadMatch(matchId);
-    if (!match) throw matchNotFound(matchId);
+    if (!match) throw matchNotFound();
 
     const side = forfeitingSideOf(dto);
     const wasCompleted = match.status === 'completed';
@@ -1150,8 +1150,10 @@ export class MatchForfeitsService {
    *
    * A record that kept its result completed its bout, and putting a COMPLETED
    * bout back in play voids its live record, or refuses (a reset, a Reopen, a
-   * correction). A bout found moved off a kept result is one nothing here
-   * explains: refused rather than guessed at.
+   * correction). One door moves a bout off a kept result and asks no record:
+   * `PATCH /matches/:id/status`, which can write another winner over a completed
+   * bout (0186's header names it). No screen calls it. Refused rather than
+   * guessed at.
    *
    * THE RACE: a Reopen or a Reset of that bout between this read and the stamp. It leaves the
    * record voided, as the Reopen would, and the bout as the Reopen left it.

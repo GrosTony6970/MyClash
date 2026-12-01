@@ -1111,7 +1111,7 @@ export class StaffService {
       .eq('id', exchangeId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of exchanges', error);
-    if (!data) throw entryNotFound('Exchange', exchangeId);
+    if (!data) throw entryNotFound('Exchange');
     return this.authorizeMatchScoring(
       req,
       (data as { match_id: string }).match_id,
@@ -1132,7 +1132,7 @@ export class StaffService {
       .maybeSingle();
     if (error) throw databaseFailed(`the read of ${table}`, error);
     if (!data) {
-      throw entryNotFound(table === 'match_penalties' ? 'Penalty' : 'Protest', entryId);
+      throw entryNotFound(table === 'match_penalties' ? 'Penalty' : 'Protest');
     }
     return this.authorizeMatchScoring(
       req,
@@ -1630,7 +1630,7 @@ export class StaffService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw matchNotFound(matchId);
+    if (!data) throw matchNotFound();
     const row = data as unknown as {
       lice_id: string | null;
       phases:

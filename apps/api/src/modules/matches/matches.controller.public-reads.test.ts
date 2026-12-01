@@ -99,14 +99,13 @@ beforeEach(() => {
     },
   });
   const supabase = { service: db.service };
-  const notFound = matchNotFound;
   matches = {
     getMatch: vi.fn(async (id: string) => {
-      if (!KNOWN.has(id)) throw notFound(id);
+      if (!KNOWN.has(id)) throw matchNotFound();
       return { id };
     }),
     getMatchSummary: vi.fn(async (id: string) => {
-      if (!KNOWN.has(id)) throw notFound(id);
+      if (!KNOWN.has(id)) throw matchNotFound();
       return { matchId: id };
     }),
     listExchanges: vi.fn(async (id: string) => (KNOWN.has(id) ? [{ id: `x-${id}` }] : [])),

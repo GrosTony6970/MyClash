@@ -434,7 +434,7 @@ export class ClockService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw matchNotFound(matchId);
+    if (!data) throw matchNotFound();
     return data as unknown as Record<string, unknown>;
   }
 
@@ -772,7 +772,7 @@ export class ClockService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!match) throw matchNotFound(matchId);
+    if (!match) throw matchNotFound();
     if ((match as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
       throw matchLocked();
     }

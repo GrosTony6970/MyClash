@@ -1,4 +1,4 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ALREADY_VOIDED_CODE } from '@myclash/types/already-voided';
 import { ENTRY_ID_TAKEN_CODE } from '@myclash/types/entry-id-taken';
 import {
@@ -11,24 +11,20 @@ import { NOT_A_SIDE_CODE } from '@myclash/types/not-a-side';
 
 /**
  * Refusals a scoring pad meets at more than one door, each with the code the pad says in its
- * language. The sentence is the one every other screen reads, and it names no id: the id goes to
- * the log.
+ * language. The sentence is the one every other screen reads, and it names no id: the request's own
+ * log line has the path it asked for.
  */
 
-const logger = new Logger('PadRefusals');
-
-function gone(noun: string, id: string, code: string) {
-  logger.log(`${noun} ${id} not found`);
-  return { message: `${noun} not found`, code };
-}
+const gone = (noun: string, code: string) => ({ message: `${noun} not found`, code });
 
 /** A Match that is not there, or that the reader may not see: one answer for both. */
-export const matchNotFound = (matchId: string) =>
-  new NotFoundException(gone('Match', matchId, MATCH_NOT_FOUND_CODE));
+export const matchNotFound = () => new NotFoundException(gone('Match', MATCH_NOT_FOUND_CODE));
 
-/** The same, a 400: of the check every queued entry passes (`FrozenResultsGuard`). */
-export const matchGone = (matchId: string) =>
-  new BadRequestException(gone('Match', matchId, MATCH_NOT_FOUND_CODE));
+/**
+ * The same, a 400: of the check every queued entry passes (`FrozenResultsGuard`), and of the colour
+ * swap, when the bout goes between its read and the swap.
+ */
+export const matchGone = () => new BadRequestException(gone('Match', MATCH_NOT_FOUND_CODE));
 
 const ENTRY_NOT_FOUND = {
   Exchange: EXCHANGE_NOT_FOUND_CODE,
@@ -40,8 +36,8 @@ const ENTRY_NOT_FOUND = {
 export type SheetEntry = keyof typeof ENTRY_NOT_FOUND;
 
 /** An entry a correction names, which is not there. */
-export const entryNotFound = (entry: SheetEntry, id: string) =>
-  new NotFoundException(gone(entry, id, ENTRY_NOT_FOUND[entry]));
+export const entryNotFound = (entry: SheetEntry) =>
+  new NotFoundException(gone(entry, ENTRY_NOT_FOUND[entry]));
 
 /** An entry voided already. */
 export const alreadyVoided = (entry: SheetEntry) =>

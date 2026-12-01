@@ -1220,7 +1220,7 @@ export class ScoringService {
     // Before the bout is read (S11): a row written meanwhile collides with the late one.
     const sequence = late ? await nextSequence(db, matchId) : null;
     const ctx = await this.loadRoundContext(matchId);
-    if (!ctx) throw matchNotFound(matchId);
+    if (!ctx) throw matchNotFound();
     const currentRound = (ctx.matchRow['current_round'] as number) ?? 1;
     const closedRounds = this.parseRoundsJson(ctx.matchRow['rounds_json']);
     const placed =

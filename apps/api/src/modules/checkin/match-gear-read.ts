@@ -50,12 +50,12 @@ export async function boutGearSides(
     .eq('id', matchId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of matches', error);
-  if (!data) throw matchNotFound(matchId);
+  if (!data) throw matchNotFound();
 
   const row = data as unknown as BoutRow;
   const tournament = tournamentOf(row);
   if (!tournament || tournament.event_id !== eventId) {
-    throw matchNotFound(matchId);
+    throw matchNotFound();
   }
 
   const persons = await personsByRegistration(

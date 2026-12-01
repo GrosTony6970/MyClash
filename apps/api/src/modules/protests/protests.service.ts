@@ -129,7 +129,7 @@ export class ProtestsService {
       .eq('id', protestId)
       .maybeSingle();
     if (readError) throw databaseFailed('the read of match_protests', readError);
-    if (!found) throw entryNotFound('Protest', protestId);
+    if (!found) throw entryNotFound('Protest');
     const protest = found as Row;
     const bout = await this.boutOf(protest['match_id'] as string);
     this.assertNotLocked(bout, actor);
@@ -169,7 +169,7 @@ export class ProtestsService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw matchNotFound(matchId);
+    if (!data) throw matchNotFound();
     const row = data as unknown as BoutEmbed;
     return {
       id: row['id'] as string,

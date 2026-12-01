@@ -20,7 +20,8 @@ import {
 
 /**
  * Refusals a scoring pad can meet, each with the code it says in the referee's language, and the
- * sentence every other screen reads. No sentence shows an id: the id goes to the log.
+ * sentence every other screen reads. No sentence shows an id, and no line of the log is written:
+ * anybody can ask a public read for a bout that is not there.
  *
  * The doors that need more of a bout to be reached have their code in their own tests: the rounds
  * (`round-end-late.new.test.ts`, `scoring.service.test.ts`), the level step, the forfeit
@@ -29,12 +30,14 @@ import {
 
 const GONE = 'b0000000-0000-4000-8000-00000000000f';
 
-let logged: string[];
+let logged: unknown[];
 beforeEach(() => {
   logged = [];
-  vi.spyOn(Logger.prototype, 'log').mockImplementation((line: unknown) => {
-    logged.push(String(line));
-  });
+  for (const level of ['log', 'debug', 'warn', 'error'] as const) {
+    vi.spyOn(Logger.prototype, level).mockImplementation((line: unknown) => {
+      logged.push(line);
+    });
+  }
 });
 
 const answered = (statusCode: number, code: string, message: string) => ({
@@ -45,41 +48,37 @@ const answered = (statusCode: number, code: string, message: string) => ({
 
 describe('each refusal, as the pad receives it', () => {
   it.each([
-    ['a Match', () => matchNotFound(GONE), answered(404, 'match_not_found', 'Match not found')],
+    ['a Match', () => matchNotFound(), answered(404, 'match_not_found', 'Match not found')],
     [
       'a Match of a queued entry',
-      () => matchGone(GONE),
+      () => matchGone(),
       answered(400, 'match_not_found', 'Match not found'),
     ],
     [
       'Exchange',
-      () => entryNotFound('Exchange', GONE),
+      () => entryNotFound('Exchange'),
       answered(404, 'exchange_not_found', 'Exchange not found'),
     ],
     [
       'Penalty',
-      () => entryNotFound('Penalty', GONE),
+      () => entryNotFound('Penalty'),
       answered(404, 'penalty_not_found', 'Penalty not found'),
     ],
     [
       'Protest',
-      () => entryNotFound('Protest', GONE),
+      () => entryNotFound('Protest'),
       answered(404, 'protest_not_found', 'Protest not found'),
     ],
   ])('%s: its id is in no answer', (_, refusal, answer) => {
     expect(problemOf(refusal())).toEqual(answer);
   });
 
-  it('the id is in the log', () => {
-    matchNotFound(GONE);
-    matchGone(GONE);
-    entryNotFound('Penalty', GONE);
+  it('none writes a line of the log: the request line has the path', () => {
+    matchNotFound();
+    matchGone();
+    entryNotFound('Penalty');
 
-    expect(logged).toEqual([
-      `Match ${GONE} not found`,
-      `Match ${GONE} not found`,
-      `Penalty ${GONE} not found`,
-    ]);
+    expect(logged).toEqual([]);
   });
 
   it.each([

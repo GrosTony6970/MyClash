@@ -156,7 +156,7 @@ export class MatchesService {
       .maybeSingle();
 
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw matchNotFound(matchId);
+    if (!data) throw matchNotFound();
     // The pad decides as the server will: the bout's own rules and the edition it is decided with.
     return withBoutRules(data as Record<string, unknown>, this.rulesets, this.logger);
   }
@@ -171,7 +171,7 @@ export class MatchesService {
     const summary = (
       await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null)
     ).get(matchId);
-    if (!summary) throw matchNotFound(matchId);
+    if (!summary) throw matchNotFound();
     return summary;
   }
 
@@ -882,7 +882,7 @@ export class MatchesService {
       .eq('id', exchangeId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of exchanges', error);
-    if (!data) throw entryNotFound('Exchange', exchangeId);
+    if (!data) throw entryNotFound('Exchange');
     return data;
   }
 
@@ -953,7 +953,7 @@ export class MatchesService {
       .eq('id', exchangeId)
       .maybeSingle();
     if (fetchError) throw databaseFailed('the read of exchanges', fetchError);
-    if (!original) throw entryNotFound('Exchange', exchangeId);
+    if (!original) throw entryNotFound('Exchange');
     const row = original as Record<string, unknown>;
     if (row['voided']) throw alreadyVoided('Exchange');
     const matchId = row['match_id'] as string;
@@ -1045,7 +1045,7 @@ export class MatchesService {
       throw forfeitHoldsMatch();
     }
     // The bout deleted since the read above. Still a 400, as the database's refusals are.
-    if (error?.code === 'P0001' && error.message?.startsWith(BOUT_GONE)) throw matchGone(matchId);
+    if (error?.code === 'P0001' && error.message?.startsWith(BOUT_GONE)) throw matchGone();
     if (error) throw databaseFailed('the call of swap_exchange_sides', error);
     // A finished bout stays finished, with its winner (ruling 1206).
     await this.scoring.recomputeAfterColourSwap(matchId);
@@ -1351,7 +1351,7 @@ export class MatchesService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw matchNotFound(matchId);
+    if (!data) throw matchNotFound();
     return data as Record<string, unknown>;
   }
 

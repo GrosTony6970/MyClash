@@ -1215,7 +1215,7 @@ export class PenaltiesService {
       .eq('id', penaltyId)
       .maybeSingle();
     if (fetchError) throw databaseFailed('the read of match_penalties', fetchError);
-    if (!penalty) throw entryNotFound('Penalty', penaltyId);
+    if (!penalty) throw entryNotFound('Penalty');
     const row = penalty as Row;
     const match = await this.getMatchContext(row['match_id'] as string);
     this.assertMatchNotLocked(match, context);
@@ -1489,7 +1489,7 @@ export class PenaltiesService {
       .eq('id', matchId)
       .maybeSingle();
     if (matchError) throw databaseFailed('the read of matches', matchError);
-    if (!matchData) throw matchNotFound(matchId);
+    if (!matchData) throw matchNotFound();
     const match = matchData as unknown as Row;
 
     const { data: phaseData, error: phaseError } = await this.supabase.service

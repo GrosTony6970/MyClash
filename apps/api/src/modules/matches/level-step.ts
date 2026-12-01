@@ -147,7 +147,7 @@ async function readBout(db: Database, matchId: string): Promise<Record<string, u
     .maybeSingle();
   // A blip is a fault (the pad sends the step again), never "no such bout".
   if (error) throw databaseFailed('the read of matches', error);
-  if (!data) throw matchNotFound(matchId);
+  if (!data) throw matchNotFound();
   return data as unknown as Record<string, unknown>;
 }
 

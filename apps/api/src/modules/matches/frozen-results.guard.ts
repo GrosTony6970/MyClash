@@ -283,7 +283,7 @@ export class FrozenResultsGuard {
       .eq('id', matchId)
       .maybeSingle();
     if (matchError) throw databaseFailed('the read of matches', matchError);
-    if (!match) throw matchGone(matchId);
+    if (!match) throw matchGone();
 
     const phaseId = (match as { phase_id: string }).phase_id;
     const { data: phase, error: phaseError } = await this.supabase.service

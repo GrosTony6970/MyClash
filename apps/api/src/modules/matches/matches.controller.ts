@@ -123,7 +123,7 @@ export class MatchesController {
   async getMatch(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
     const deps = { supabase: this.supabase, orgs: this.orgs };
     const visibility = await matchVisibility(deps, id, publicReader(req));
-    if (visibility === 'refused') throw matchNotFound(id);
+    if (visibility === 'refused') throw matchNotFound();
     // The public live channel never carries a hidden bout: the bout page polls it (ruling 92).
     return { ...(await this.matches.getMatch(id)), hiddenFromPublic: visibility === 'hidden' };
   }
@@ -133,7 +133,7 @@ export class MatchesController {
   @ApiOperation({ summary: 'Match header summary for the scoreboard page (public)' })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async getMatchSummary(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
-    if (!(await this.canReadBout(req, id))) throw matchNotFound(id);
+    if (!(await this.canReadBout(req, id))) throw matchNotFound();
     return this.matches.getMatchSummary(id);
   }
 
