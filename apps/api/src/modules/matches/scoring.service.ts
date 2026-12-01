@@ -46,6 +46,7 @@ import { endedAtOf } from './ended-at';
 import { endRefusal } from './level-at-time-refusal';
 import { endedByForfeitRecord, forfeitHoldsMatch } from './forfeit-end-reason';
 import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from './forfeit-replaced';
+import { holdsResultOf } from './forfeit-side';
 import { againOnCollision, BOUT_COMPLETED, elapsedAt, eventStatusOf } from './late-press';
 import { nextSequence } from './timeline-sequence';
 import { advanceRound, type LateRoundPress } from './round-advance';
@@ -123,8 +124,12 @@ export const ROUND_CONTEXT_SELECT =
   'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status, winner_registration_id, winner_team_id, match_number_label, current_round, rounds_json, red_round_wins, blue_round_wins, awaiting_round_advance, back_in_play_at, phases(type, tournaments(events(status))), ' +
   BOUT_RULES;
 
-/** The live record of a completed bout, and whether its Fighter left it (`hasLeftItsBout`). */
-const HELD_RECORD_SELECT = `previous_match_state, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`;
+/** A completed bout's result and its score, asked whose it is (`holdsResultOf`). */
+const HELD_BOUT_SELECT =
+  'status, end_reason, winner_registration_id, winner_team_id, red_score, blue_score';
+
+/** A live record of it: its result, and whether its Fighter left the bout (`hasLeftItsBout`). */
+const HELD_RECORD_SELECT = `reason, winner_registration_id, winner_team_id, previous_match_state, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`;
 
 /** A side's id column of a `matches` row: an id, or null while the side is not that kind. */
 type Id = string | null;
@@ -1661,19 +1666,21 @@ export class ScoringService {
   /**
    * A completed bout a live record holds (a forfeit, a black card, an
    * override): the score on its row and what the record found, or null. The
-   * record is asked, not the row's end reason. A bout being fought pays the
+   * bout holds the record's own result (`holdsResultOf`): one that ended on the
+   * board under a record its send cut short was fought, and its sheet, counted
+   * after a Reopen, would end it again at once. A bout being fought pays the
    * first read only. Not a record whose Fighter left the bout, its close failed
    * (ruling 1215): the result is the reserve's.
    */
   private async heldResult(matchId: string): Promise<HeldResult | null> {
     const bout = await this.supabase.service
       .from('matches')
-      .select('status, red_score, blue_score')
+      .select(HELD_BOUT_SELECT)
       .eq('id', matchId)
       .maybeSingle();
     if (bout.error) throw new Error(`Could not read a match's status: ${bout.error.message}`);
-    const row = bout.data as (HeldResult['row'] & { status?: string }) | null;
-    if (row?.status !== 'completed') return null;
+    const row = bout.data as (HeldResult['row'] & Record<string, unknown>) | null;
+    if (row?.['status'] !== 'completed') return null;
     const { data, error } = await this.supabase.service
       .from('match_forfeits')
       .select(HELD_RECORD_SELECT)
@@ -1682,7 +1689,7 @@ export class ScoringService {
       .is('replaced_at', null);
     if (error) throw new Error(`Could not read the forfeit record of a match: ${error.message}`);
     const records = (data ?? []) as unknown as Array<Record<string, unknown>>;
-    const record = records.find((live) => !hasLeftItsBout(live));
+    const record = records.find((live) => !hasLeftItsBout(live) && holdsResultOf(row, live));
     return record ? { row, found: record['previous_match_state'] as HeldResult['found'] } : null;
   }
 

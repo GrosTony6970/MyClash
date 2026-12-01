@@ -29,6 +29,9 @@ const record = (found: string, more: Seed = {}) => ({
   match_id: BOUT,
   voided_at: null,
   previous_match_state: { status: found },
+  reason: 'voluntary',
+  winner_registration_id: 'reg-marc',
+  winner_team_id: null,
   ...more,
 });
 /** The bout of Chloé, a reserve, read with a record. */
@@ -42,13 +45,30 @@ const ON = { forfeiting_registration_id: 'reg-chloe', forfeiting_team_id: null, 
 /** Paul's: she has his place. */
 const LEFT = { ...ON, forfeiting_registration_id: 'reg-paul' };
 
+/** What a record's completion writes on its bout: Marc won by forfeit. */
+const FORFEITED_RESULT = {
+  end_reason: 'forfeit',
+  winner_registration_id: 'reg-marc',
+  winner_team_id: null,
+};
+/** Won at the cap, on the board. */
+const WON_AT_THE_CAP = {
+  end_reason: 'first_to_points',
+  winner_registration_id: 'reg-chloe',
+  winner_team_id: null,
+};
 /** Another bout, completed and cut short by a forfeit: a read that names no bout finds it. */
-const OTHER_BOUT = { id: 'other', status: 'completed' };
+const OTHER_BOUT = { id: 'other', status: 'completed', ...FORFEITED_RESULT };
 const OTHER_RECORD = record('paused', { match_id: 'other' });
 
-function setup(status: string, records: Seed[], faults: { bout?: boolean; record?: boolean } = {}) {
+function setup(
+  status: string,
+  records: Seed[],
+  faults: { bout?: boolean; record?: boolean } = {},
+  result: Seed = FORFEITED_RESULT,
+) {
   const db = mockSupabase({
-    matches: faults.bout ? FAULT : { rows: [OTHER_BOUT, { id: BOUT, status }] },
+    matches: faults.bout ? FAULT : { rows: [OTHER_BOUT, { id: BOUT, status, ...result }] },
     match_forfeits: faults.record ? FAULT : { rows: [OTHER_RECORD, ...records] },
   });
   const steps: string[] = [];
@@ -144,7 +164,25 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
     expect(recompute).not.toHaveBeenCalled();
   });
 
-  it('that Reopen, over the real clock: her result is undone, and stays undone', async () => {
+  // A forfeit of Chloé's, its send cut short before her bout was completed: she stayed on it and
+  // won it at the cap. The record holds no result of the bout, whatever it found.
+  it.each([
+    ['her winner', WON_AT_THE_CAP],
+    ['her reason', { ...FORFEITED_RESULT, end_reason: 'first_to_points' }],
+    ['another winner', { ...FORFEITED_RESULT, winner_registration_id: 'reg-chloe' }],
+  ])('nor is one fought to its end under a record cut short (%s)', async (_, result) => {
+    const { clock, scoring, recompute } = setup('completed', [record('running', ON)], {}, result);
+
+    await expect(scoring.clockAction(BOUT, 'reopen')).resolves.toBe(HALTED);
+
+    expect(clock.clockAction).toHaveBeenCalledTimes(1);
+    expect(recompute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a record whose Fighter left', LEFT],
+    ['a record cut short, its Fighter still on the bout', ON],
+  ])('that Reopen, over the real clock: the result stays undone (%s)', async (_, side) => {
     const at = (minute: number) => `2026-04-25T09:0${minute}:00.000Z`;
     const event = (sequence: number, type: string) => ({
       id: `e${sequence}`,
@@ -176,7 +214,7 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
         ],
       },
       match_events: { rows: [event(1, 'start'), event(2, 'end')] },
-      match_forfeits: { rows: [record('scheduled', LEFT)] },
+      match_forfeits: { rows: [record('running', side)] },
       exchanges: { rows: [] },
       match_penalties: { rows: [] },
     });
@@ -241,9 +279,11 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
 
     await scoring.clockAction(BOUT, 'reopen');
 
-    expect(selectsFor(db.from, 'matches')).toEqual(['status, red_score, blue_score']);
+    expect(selectsFor(db.from, 'matches')).toEqual([
+      'status, end_reason, winner_registration_id, winner_team_id, red_score, blue_score',
+    ]);
     expect(selectsFor(db.from, 'match_forfeits')).toEqual([
-      'previous_match_state, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+      'reason, winner_registration_id, winner_team_id, previous_match_state, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
     ]);
     expect(filtersFor(db.from, 'match_forfeits', 'is')).toEqual([
       ['voided_at', null],
