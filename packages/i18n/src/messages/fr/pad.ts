@@ -7,6 +7,10 @@ export const pad = {
   quarantine: {
     boutSideMissing:
       "Conservée ici, pas perdue : cet assaut attendait un combattant. Réessayez quand les deux combattants sont sur l'assaut, ou supprimez-la.",
+    databaseRefused:
+      'Conservée ici, pas perdue : la base de données du serveur a refusé cette saisie. Réessayez. Si elle est encore refusée, demandez à un organisateur avant de la supprimer.',
+    sequenceTaken:
+      "Conservée ici, pas perdue : une autre saisie de cet assaut porte déjà son numéro. Réessayez : la tablette relit l'assaut et lui donne un nouveau numéro.",
   },
   match: {
     waitingForFighter:

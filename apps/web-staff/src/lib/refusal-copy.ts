@@ -20,7 +20,8 @@
  * So it maps the `code` the refusal already carries. The server keeps deciding;
  * the pad only translates. Anything unrecognised falls through to the server's
  * own words rather than a generic apology — same principle as
- * `QuarantineInbox.tsx`, where the server's message is the useful part.
+ * `QuarantineInbox.tsx`, where the server's message is the useful part. A server
+ * fault has no words to keep (a scrubbed 5xx): the caller's own key says it.
  *
  * ── That switch did not fire until 2026-08-21 ───────────────────────────────
  * The codes below are thrown as `ConflictException({ message, foughtCount,
@@ -36,6 +37,8 @@
  */
 
 import type { ApiFailure } from '@myclash/api-client';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
+import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import type { EndRefusedOnPad } from '../components/end-guard';
 import { tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
 
@@ -137,6 +140,8 @@ const REFUSED_WHOLE = new Map([
   ['forfeit_rules_invalid', 'scoring.forfeits.rulesInvalid'],
   // The colour swap on a bout that waits for a Fighter (operator, 2026-11-24).
   ['bout_side_missing', 'pad.corrections.boutSideMissing'],
+  // The database refused a value or a constraint of this call (ruling 1148).
+  [DATABASE_REFUSED_CODE, 'common.apiFailure.databaseRefused'],
 ]);
 
 /**
@@ -157,6 +162,10 @@ const HELD_PRESS = new Map([
   // A Start, a hit or a card for a bout that waits for a Fighter (operator, 2026-11-24). Every
   // kind of held row falls through to this map, so its words fit each one.
   ['bout_side_missing', 'pad.quarantine.boutSideMissing'],
+  // The database refused the row (ruling 1148): every kind, as the line above. A taken number is a
+  // hit's, a card's or a protest's: a press has none.
+  [DATABASE_REFUSED_CODE, 'pad.quarantine.databaseRefused'],
+  [SEQUENCE_TAKEN_CODE, 'pad.quarantine.sequenceTaken'],
 ]);
 
 /**
@@ -335,6 +344,11 @@ export function refusalMessage(
   // check as well as a code, because `authorizeMatchScoring` can refuse earlier
   // than the un-completion owner and never reaches a code at all.
   if (failure.status === 403) return t(ORGANISER_ONLY);
+
+  // A throttled request: the API's own words are a class name (`ThrottlerException`).
+  if (failure.status === 429) return t('common.apiFailure.tooManyRequests');
+  // A server fault: the filter scrubs every 5xx to "Internal server error" (503 is said above).
+  if (failure.status >= 500) return t(fallbackKey);
 
   return failure.detail ?? t(fallbackKey);
 }
