@@ -51,8 +51,11 @@ describe('ErasureService log lines', () => {
         }),
       }),
     };
-    const subject = { uid: 'u-lea', globalPersonIds: [], personIds: [] };
-    expect(await redactAuditPayloads({ from: () => audit } as never, subject)).toBe(0);
+    const subject = { uid: 'u-lea', scrubAsActor: true, globalPersonIds: [], personIds: [] };
+    expect(await redactAuditPayloads({ from: () => audit } as never, subject)).toEqual({
+      audit_log: 0,
+      'audit_log.failed': 1,
+    });
     expect(error.mock.calls).toEqual([
       ['audit redaction failed for audit-1: query_canceled (57014)'],
     ]);

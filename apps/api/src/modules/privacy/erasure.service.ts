@@ -117,7 +117,7 @@ export class ErasureService {
       global_persons: wrote.globalPersonIds.length,
       persons: wrote.personIds.length,
       // Governance trail: keep the row, scrub the personal values.
-      audit_log: await redactAuditPayloads(db, { uid, ...wrote }),
+      ...(await redactAuditPayloads(db, { uid, scrubAsActor: true, ...wrote })),
     };
   }
 
@@ -284,9 +284,9 @@ export class ErasureService {
     const account = profile?.claimed_by_user_id;
     if (account)
       counts['event_photos'] = await this.deleteWhere('event_photos', 'uploader_user_id', account);
-    // The account stays in use: the rows about the profile alone (ruling 1268).
-    const subject = { uid: null, globalPersonIds, personIds };
-    counts['audit_log'] = await redactAuditPayloads(this.supabase.service, subject);
+    // The account stays in use: what it only wrote is about other people (ruling 1268).
+    const subject = { uid: account ?? null, scrubAsActor: false, globalPersonIds, personIds };
+    Object.assign(counts, await redactAuditPayloads(this.supabase.service, subject));
 
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };
   }
