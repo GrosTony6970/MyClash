@@ -337,8 +337,16 @@ Three relationships are easy to get wrong, so they are worth stating explicitly:
   `0023_global_persons.sql:37`). A `global_fighter_id` anywhere in code or docs predates that
   migration and is wrong. When nobody picks the identity (an explicit link, the import's link
   decision and a promotion pick it), one resolver decides which one a roster row lands on
-  (`GlobalPersonResolverService`, tiers in its docstring). Its email tier links only a profile that
-  has the SAME NAME as the row (operator ruling 211): an email alone proves nothing, so a typo or a
+  (`GlobalPersonResolverService`, tiers in its docstring). Every tier, the import's candidates (preview
+  and commit) and an organiser's own pick link a LIVE profile only (`applyReachable`): the entry of a
+  person whose profile is erased, deleted or merged away gets a new visible one, when nobody picked
+  (operator ruling 1272). The lists a profile is picked from hold live profiles only. A picked one that
+  is not live any more (`fighters/live-profile.ts`) is refused and nothing is written: a 409
+  `profile_not_live` on the roster's add and on the link of a Workshop booking, and a row of the roster
+  import that asks for one is not saved, with that reason. A super admin's edit of a profile that is not
+  live is a 404 of the same code, the import of Global Profiles neither offers nor overwrites one, and
+  no merge goes into one. An entry already linked is not moved. The resolver's email tier links only a
+  profile that has the SAME NAME as the row (operator ruling 211): an email alone proves nothing, so a typo or a
   brother at the family address gets a profile of his own, minted without that email. His next
   roster row finds that profile again through the rows already on it: the same email and the same
   name (ruling 211a). A HEMA Ratings number is read the same way (ruling 1270): it is public, so a

@@ -131,7 +131,8 @@ describe('the address links only a profile of the same name (ruling 211)', () =>
 
     await answer;
 
-    expect(selectsFor(db.from, 'global_persons')).toEqual(['id, email, given_name, family_name']);
+    // The whole string is held by `global-person-resolver.live.test.ts`.
+    expect(selectsFor(db.from, 'global_persons')[0]).toContain('email, given_name, family_name,');
     // Canned, so the filters are held by argument: this address, among the unmerged profiles.
     expect(filtersFor(db.from, 'global_persons', 'ilike')).toEqual([['email', ADDRESS]]);
     expect(filtersFor(db.from, 'global_persons', 'is')).toEqual([['merged_into_id', null]]);

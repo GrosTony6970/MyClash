@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 import { personEmailMatchesUser } from '../auth/person-email-match';
+import { isReachable, type ReachableRow } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
 import { GLOBAL_PERSON_HEMA_KEY, storedHemaRatingsId } from './hema-ratings-number';
 import { holderOfHemaId, profileByNameAndClub } from './profile-tiers';
@@ -61,9 +62,13 @@ export function classifyMint(identifiers: {
   return matchable ? 'first_sighting' : 'unmatchable';
 }
 
-interface GpMatchRow {
+/** The unmerged profile that carries an address. Only a live one is linked (ruling 1272). */
+interface AddressHolder extends NameParts {
   id: string;
+  live: boolean;
 }
+
+const NUMBER_UNDER_ANOTHER_NAME = 'holds the number under another name';
 
 /** What a mint inserts, the address apart: `mint` decides whether the profile may carry it. */
 interface MintFields {
@@ -102,7 +107,8 @@ function maskEmail(email: string): string {
  * fighter is never duplicated across events.
  *
  * Matching tiers, most-confident first — anything below produces a fresh row
- * rather than risking a false merge:
+ * rather than risking a false merge. Every tier links a LIVE profile only (operator ruling 1272,
+ * `applyReachable`): a person whose profile was erased, or merged away, gets a new visible one.
  *
  *   Tier 1: exact `hema_ratings_id` on a live profile, when it has the SAME
  *           NAME (operator ruling 1270, `sameName`). The number is public: a
@@ -112,7 +118,7 @@ function maskEmail(email: string): string {
  *           accepted cost: a Fighter whose name changed is not found by her
  *           number alone, and gets a second profile.
  *   Tier 2: name + club_id + date_of_birth (all three present).
- *   Tier 3: name + club_id (unique, non-merged) — no DOB. Looser tier that
+ *   Tier 3: name + club_id (unique) — no DOB. Looser tier that
  *           dedupes rosters imported per-event without email/DOB (the E2E-7
  *           seed) which would otherwise mint a duplicate identity per event.
  *   Email : reuse the row that already owns the email (unique index on
@@ -180,7 +186,7 @@ export class GlobalPersonResolverService {
     if (numbered && sameName(numbered, name)) {
       return { id: numbered.id, created: false, mintReason: null };
     }
-    if (numbered) this.refusedByName(numbered.id, 'HEMA Ratings', 'number');
+    if (numbered) this.refused(numbered.id, 'HEMA Ratings', NUMBER_UNDER_ANOTHER_NAME);
 
     // Tiers 2 and 3 — name + club, with the date of birth first.
     const ofClub = input.clubId
@@ -192,10 +198,10 @@ export class GlobalPersonResolverService {
     // minting a duplicate (and so the fighter can auto-claim on first login),
     // when it has the row's name (ruling 211).
     const holder = email ? await this.profileByExactEmail(email) : null;
-    if (holder && sameName(holder, name)) {
+    if (holder?.live && sameName(holder, name)) {
       return { id: holder.id, created: false, mintReason: null };
     }
-    if (holder) this.refusedByName(holder.id, 'email', 'address');
+    if (holder) this.refusedAddress(holder);
 
     // The roster rows that carry the HEMA Ratings id, and a profile of this name.
     const viaRoster = hemaRatingsId
@@ -255,7 +261,7 @@ export class GlobalPersonResolverService {
       if (numbered && sameName(numbered, name)) {
         return { id: numbered.id, created: false, mintReason: null };
       }
-      if (numbered) this.refusedByName(numbered.id, 'HEMA Ratings', 'number');
+      if (numbered) this.refused(numbered.id, 'HEMA Ratings', NUMBER_UNDER_ANOTHER_NAME);
       return this.mint({ ...fields, hema_ratings_id: null }, email, mintReason);
     }
     if (!email || !isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
@@ -267,21 +273,24 @@ export class GlobalPersonResolverService {
         `Email ${maskEmail(email)} is already linked to another global profile`,
       );
     }
-    if (sameName(holder, name)) {
+    if (holder.live && sameName(holder, name)) {
       return { id: holder.id, created: false, mintReason: null };
     }
-    this.refusedByName(holder.id, 'email', 'address');
+    this.refusedAddress(holder);
     return this.mint(fields, null, mintReason);
   }
 
   /**
-   * The trace of a refused link (rulings 211, 1270). The id only: a name, an address or a number in
-   * a log is personal data.
+   * The trace of a refused link (rulings 211, 1270, 1272). The id only: a name, an address or a
+   * number in a log is personal data.
    */
-  private refusedByName(profileId: string, link: string, held: string): void {
-    this.logger.log(
-      `${link} link refused: global_persons ${profileId} holds the ${held} under another name`,
-    );
+  private refused(profileId: string, link: string, why: string): void {
+    this.logger.log(`${link} link refused: global_persons ${profileId} ${why}`);
+  }
+
+  private refusedAddress(holder: AddressHolder): void {
+    const why = holder.live ? 'under another name' : 'and is erased or deleted';
+    this.refused(holder.id, 'email', `holds the address ${why}`);
   }
 
   /**
@@ -309,26 +318,32 @@ export class GlobalPersonResolverService {
    * never returned in the first place, and two unmerged rows cannot share a
    * lowered address — 0075's unique index on `LOWER(email)` forbids it.
    *
-   * The profile comes back with its NAME: the caller links it only to a row of
-   * the same name (ruling 211).
+   * The profile comes back with its NAME, and whether it is live: the caller
+   * links it only to a row of the same name (ruling 211), and only a live one
+   * (ruling 1272). One that is not live is read all the same: 0075's index
+   * counts it, so the minted profile must leave the address out.
    */
-  private async profileByExactEmail(email: string): Promise<(GpMatchRow & NameParts) | null> {
+  private async profileByExactEmail(email: string): Promise<AddressHolder | null> {
     const { data, error } = await this.supabase.service
       .from('global_persons')
-      .select('id, email, given_name, family_name')
+      .select('id, email, given_name, family_name, deleted_at, merged_into_id, account_deleted_at')
       .ilike('email', email)
       .is('merged_into_id', null);
     if (error) {
       this.logger.warn(`email link: candidate read failed: ${error.message}`);
       return null;
     }
-    const rows = (data ?? []) as Array<{
-      id: string;
-      email: string | null;
-      given_name: string | null;
-      family_name: string | null;
-    }>;
+    const rows = (data ?? []) as Array<
+      ReachableRow & {
+        id: string;
+        email: string | null;
+        given_name: string | null;
+        family_name: string | null;
+      }
+    >;
     const row = rows.find((candidate) => personEmailMatchesUser(candidate.email, email));
-    return row ? { id: row.id, givenName: row.given_name, familyName: row.family_name } : null;
+    if (!row) return null;
+    const { id, given_name: givenName, family_name: familyName } = row;
+    return { id, givenName, familyName, live: isReachable(row) };
   }
 }

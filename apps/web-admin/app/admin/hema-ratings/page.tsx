@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
 import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
+import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 /**
@@ -267,7 +268,9 @@ export default function HemaRatingsAdminPage() {
       const message =
         failureCode(r) === HEMA_RATINGS_ID_TAKEN_CODE
           ? t('admin.globalProfiles.errors.hemaRatingsIdTaken')
-          : failureMessage(r, t, t('admin.hemaRatings.saveFailed'));
+          : failureCode(r) === PROFILE_NOT_LIVE_CODE
+            ? t('admin.globalProfiles.errors.notLive')
+            : failureMessage(r, t, t('admin.hemaRatings.saveFailed'));
       if (message) setSyncMessage(message);
       return;
     }

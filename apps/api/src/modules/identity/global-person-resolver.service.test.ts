@@ -294,7 +294,9 @@ describe('the email link compares the address exactly', () => {
     // from it, PostgREST hands back `undefined`, nothing ever matches exactly,
     // and the email tier stops linking at all — under a green suite, because
     // this double answers from its queue whatever the read asked for.
-    expect(selectCaptures['global_persons']).toContain('id, email, given_name, family_name');
+    expect(selectCaptures['global_persons']).toContain(
+      'id, email, given_name, family_name, deleted_at, merged_into_id, account_deleted_at',
+    );
   });
 
   it('refuses the same look-alike on the duplicate-key retry', async () => {

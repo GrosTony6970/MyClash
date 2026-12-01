@@ -737,21 +737,31 @@ describe('AIDataQualityService', () => {
   // thing linking the pair. Add a reason without adding its bucket and
   // one of these goes red.
 
-  async function scanWith(rows: { persons?: unknown[]; clubs?: unknown[] }) {
+  async function scanWith(rows: {
+    persons?: unknown[];
+    clubs?: unknown[];
+    qualifications?: unknown[];
+  }) {
+    const profiles = chain(rows.persons ?? []);
     const findings = findingsTable();
     const scanInsert = chain({ id: 'scan-dup' });
     const noop = chain(null);
     fromMock.mockImplementation((table: string) => {
       if (table === 'ai_data_quality_scans') return scanInsert;
       if (table === 'ai_data_quality_findings') return findings;
-      if (table === 'global_persons') return chain(rows.persons ?? []);
+      if (table === 'global_persons') return profiles;
       if (table === 'clubs') return chain(rows.clubs ?? []);
-      if (table === 'referee_qualifications') return chain([]);
+      if (table === 'referee_qualifications') return chain(rows.qualifications ?? []);
       if (table === 'persons') return chain([]);
       if (table === 'registrations') return chain([]);
       return noop;
     });
     await newService().runDeterministicScan(null);
+    expect(profiles.select.mock.calls).toEqual([
+      [
+        'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at, account_deleted_at',
+      ],
+    ]);
     return upsertedRows(findings);
   }
 
@@ -818,6 +828,30 @@ describe('AIDataQualityService', () => {
     });
 
     expect(duplicatesOf(rows, 'global_person_duplicate')).toHaveLength(0);
+  });
+
+  // Ruling 1272: a finding offers a profile to merge or to link, and an erased one is neither.
+  it('says nothing of an erased, merged or soft-deleted person', async () => {
+    const gone = (id: string, over: object) => ({
+      id,
+      given_name: 'Test',
+      family_name: 'Fighter',
+      is_referee: true,
+      ...over,
+    });
+    const rows = await scanWith({
+      persons: [
+        gone('gp-erased', { account_deleted_at: '2026-01-01' }),
+        gone('gp-erased-too', { account_deleted_at: '2026-01-01' }),
+        gone('gp-merged', { merged_into_id: 'gp-x' }),
+        gone('gp-gone', { deleted_at: '2026-01-01' }),
+      ],
+      qualifications: [
+        { id: 'q-1', global_persons: { given_name: 'Test', family_name: 'Fighter' } },
+      ],
+    });
+
+    expect(rows.map((row) => row.finding_type)).toEqual([]);
   });
 
   it('reports a pair that matches two blocking keys exactly once', async () => {

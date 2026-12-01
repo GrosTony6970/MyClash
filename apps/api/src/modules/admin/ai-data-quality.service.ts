@@ -12,6 +12,7 @@ import type {
 } from '../ai-providers/adapters/provider-adapter.interface';
 import { parseModelJson } from '../../common/model-json';
 import { getCheapestModel } from '../ai-providers/model-registry';
+import { isReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 import type { DataQualityFindingStatus } from './dto/data-quality.dto';
@@ -505,7 +506,7 @@ export class AIDataQualityService {
     const { data, error } = await this.supabase.service
       .from('global_persons')
       .select(
-        'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at',
+        'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at, account_deleted_at',
       );
     if (error) throw databaseFailed('the read of global_persons', error);
     const rows = (data ?? []) as Array<
@@ -542,18 +543,16 @@ export class AIDataQualityService {
   }
 
   private findGlobalPersonDuplicates(persons: GlobalPersonRow[]): Candidate[] {
-    // Soft-deleted and already-merged rows are not duplicates of anything;
+    // Erased, soft-deleted and already-merged rows are not duplicates of anything;
     // a merged person was otherwise reported as a duplicate of the very
     // survivor it was merged into. `findIdentityGaps` and
     // `findPlaceholderNames` already skip them.
-    const prepared: PreparedPerson[] = persons
-      .filter((row) => !row.deleted_at && !row.merged_into_id)
-      .map((row) => ({
-        row,
-        // Normalising once per row, not once per pair.
-        name: normalizeName(personName(row)),
-        clubName: normalizeName(row.club_name),
-      }));
+    const prepared: PreparedPerson[] = persons.filter(isReachable).map((row) => ({
+      row,
+      // Normalising once per row, not once per pair.
+      name: normalizeName(personName(row)),
+      clubName: normalizeName(row.club_name),
+    }));
 
     const buckets = new Map<string, number[]>();
     prepared.forEach((person, index) => {
@@ -685,7 +684,7 @@ export class AIDataQualityService {
     persons: GlobalPersonRow[],
   ): Candidate[] {
     const candidates: Candidate[] = [];
-    const refereePersons = persons.filter((person) => person.is_referee);
+    const refereePersons = persons.filter((person) => person.is_referee && isReachable(person));
     for (const qualification of qualifications) {
       if (qualification.global_person_id) continue;
       const name = normalizeName(personName(qualification.global_persons ?? {}));
@@ -737,7 +736,7 @@ export class AIDataQualityService {
     );
 
     for (const person of persons) {
-      if (person.deleted_at || person.merged_into_id) continue;
+      if (!isReachable(person)) continue;
 
       if (
         !referencedByEventPersons.has(person.id) &&
@@ -803,7 +802,7 @@ export class AIDataQualityService {
     const candidates: Candidate[] = [];
 
     for (const person of persons) {
-      if (person.deleted_at || person.merged_into_id) continue;
+      if (!isReachable(person)) continue;
       const display = person.display_name ?? personName(person);
       const hit = detectPlaceholderName(display);
       if (!hit.matched) continue;
@@ -1210,6 +1209,7 @@ type GlobalPersonRow = {
   is_referee?: boolean | null;
   merged_into_id?: string | null;
   deleted_at?: string | null;
+  account_deleted_at?: string | null;
 };
 
 type ClubRow = {

@@ -26,6 +26,7 @@ import {
 import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
 import { MERGE_CLASH_CODE } from '@myclash/types/merge-clash';
 import { MERGE_TARGET_GONE_CODE } from '@myclash/types/merge-target-gone';
+import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -399,13 +400,15 @@ export default function AdminFightersPage() {
             ? t('admin.globalProfiles.errors.emailInUse')
             : failureCode(r) === HEMA_RATINGS_ID_TAKEN_CODE
               ? t('admin.globalProfiles.errors.hemaRatingsIdTaken')
-              : failureMessage(
-                  r,
-                  t,
-                  editingProfile
-                    ? t('admin.globalProfiles.updateError')
-                    : t('admin.globalProfiles.createError'),
-                );
+              : failureCode(r) === PROFILE_NOT_LIVE_CODE
+                ? t('admin.globalProfiles.errors.notLive')
+                : failureMessage(
+                    r,
+                    t,
+                    editingProfile
+                      ? t('admin.globalProfiles.updateError')
+                      : t('admin.globalProfiles.createError'),
+                  );
         if (message) setCreateError(message);
         return;
       }

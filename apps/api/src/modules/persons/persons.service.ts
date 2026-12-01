@@ -21,6 +21,7 @@ import { databaseReason, logReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claimed-person-sync';
 import { applyReachable } from '../fighters/directory-predicate';
+import { isLiveProfile, pickedProfileGone } from '../fighters/live-profile';
 import { GlobalPersonResolverService } from '../identity/global-person-resolver.service';
 import type { ResolveGlobalPersonResult } from '../identity/global-person-resolver.service';
 import { sameName } from '../identity/same-name';
@@ -111,15 +112,10 @@ export class PersonsService {
     dto: CreatePersonDto,
     createdByUserId: string,
   ): Promise<PersonCreated> {
-    // Inline "Create new club" support. When the organizer accepted the
-    // "+ Create new club X" dropdown row in the add-participant modal,
-    // the client sends `newClubName` instead of `clubId`. Resolve it to
-    // a real id (creating an unverified club if needed) before the rest
-    // of the flow runs. clubId wins if both are set — DTO validation
-    // rejects that combination, but the service is defensive.
-    let resolvedClubId = dto.clubId ?? null;
-    if (!resolvedClubId && dto.newClubName) {
-      resolvedClubId = await this.resolveOrCreateClubByName(dto.newClubName);
+    // The profile the organiser picked, live still: before anything is written, a new Club too.
+    let globalPersonId = dto.globalPersonId ?? null;
+    if (globalPersonId && !(await isLiveProfile(this.supabase.service, globalPersonId))) {
+      throw pickedProfileGone();
     }
 
     const email = dto.email ? dto.email.toLowerCase().trim() : null;
@@ -162,19 +158,33 @@ export class PersonsService {
     // Reject re-linking the same global profile to an event row twice. The
     // organizer UI greys this out preemptively; this is the server-side
     // backstop against direct API calls.
-    if (dto.globalPersonId) {
-      const { data: dupe } = await this.supabase.service
+    if (globalPersonId) {
+      // `.limit(1)`, as the two matches above: two rows of one profile are a duplicate too.
+      const { data: dupes, error: dupesError } = await this.supabase.service
         .from('persons')
         .select('id')
         .eq('event_id', eventId)
-        .eq('global_person_id', dto.globalPersonId)
-        .maybeSingle();
+        .eq('global_person_id', globalPersonId)
+        .limit(1);
+      if (dupesError) throw databaseFailed('the read of persons', dupesError);
 
-      if (dupe) {
+      if (dupes && dupes.length > 0) {
         throw new ConflictException(
           'This global profile is already linked to a participant in this event.',
         );
       }
+    }
+
+    // Inline "Create new club" support. When the organizer accepted the
+    // "+ Create new club X" dropdown row in the add-participant modal,
+    // the client sends `newClubName` instead of `clubId`. Resolve it to
+    // a real id (creating an unverified club if needed) after every check
+    // above, so that an add they refuse leaves no Club nobody is in. clubId
+    // wins if both are set — DTO validation rejects that combination, but
+    // the service is defensive.
+    let resolvedClubId = dto.clubId ?? null;
+    if (!resolvedClubId && dto.newClubName) {
+      resolvedClubId = await this.resolveOrCreateClubByName(dto.newClubName);
     }
 
     // Resolve a global_persons row for every participant. Either the
@@ -187,7 +197,6 @@ export class PersonsService {
     //
     // An explicit link from the UI mints nothing by definition, so only the
     // resolver branch can raise the alarm.
-    let globalPersonId = dto.globalPersonId ?? null;
     let mintedIdentity: IdentityMintReason | null = null;
     if (!globalPersonId) {
       const resolved = await this.globalPersonResolver.resolveOrCreateGlobalPerson({
@@ -209,11 +218,13 @@ export class PersonsService {
     // the local/global COALESCE on every read. NULL stays NULL —
     // independent / unaffiliated fighters are a real domain case.
     if (!resolvedClubId) {
-      const { data: gp } = await this.supabase.service
+      const { data: gp, error: gpError } = await this.supabase.service
         .from('global_persons')
         .select('club_id')
         .eq('id', globalPersonId)
         .maybeSingle();
+      // Read as "no Club", the row was saved without its profile's Club.
+      if (gpError) throw databaseFailed('the read of global_persons', gpError);
       resolvedClubId = (gp as { club_id: string | null } | null)?.club_id ?? null;
     }
 
@@ -551,18 +562,17 @@ export class PersonsService {
   /**
    * Is this email already on the event's roster?
    *
-   * A list with `.limit(1)`, not `.maybeSingle()`: maybeSingle returns
-   * `data: null` when the query matches more than one row, which would turn
-   * "definitely a duplicate" into "no duplicate found".
+   * The address is a pattern to the database: an `_` in it matches any character, so the rows it brings
+   * back are compared here. A list, not `.maybeSingle()`, and no limit: it could cut the one row off.
    */
   private async rosterMatchesEmail(eventId: string, email: string): Promise<boolean> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('persons')
-      .select('id')
+      .select('id, email')
       .eq('event_id', eventId)
-      .ilike('email', email)
-      .limit(1);
-    return (data?.length ?? 0) > 0;
+      .ilike('email', email);
+    if (error) throw databaseFailed('the read of persons', error);
+    return (data ?? []).some((row) => (row.email as string | null)?.toLowerCase() === email);
   }
 
   /**
@@ -579,10 +589,11 @@ export class PersonsService {
     familyName: string,
   ): Promise<boolean> {
     const key = personNameKey(givenName, familyName);
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('persons')
       .select('given_name, family_name')
       .eq('event_id', eventId);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []).some(
       (p) => personNameKey(p.given_name as string, p.family_name as string) === key,
     );
@@ -812,7 +823,7 @@ export class PersonsService {
   /**
    * The profiles the matcher offers a row: the live profile of its HEMA Ratings ID, when it has the
    * row's name (ruling 1270: the number is public, so another Fighter may have typed it), else every
-   * name match at 0.85. The preview offers the first; the commit links a row only to one of these (O7).
+   * live name match at 0.85 (ruling 1272: an erased profile keeps its name). The preview offers the first; the commit links a row only to one of these (O7).
    */
   private async globalPersonCandidates(
     givenName: string,
@@ -852,22 +863,24 @@ export class PersonsService {
     // candidate set actually contains the row we care about.
     const givenLike = `%${givenName.trim()}%`;
     const familyLike = `%${familyName.trim()}%`;
-    let { data } = await this.supabase.service
-      .from('global_persons')
-      .select(SELECT)
-      .ilike('given_name', givenLike)
-      .ilike('family_name', familyLike)
-      .limit(20);
+    let { data } = await applyReachable(
+      this.supabase.service
+        .from('global_persons')
+        .select(SELECT)
+        .ilike('given_name', givenLike)
+        .ilike('family_name', familyLike),
+    ).limit(20);
 
     // Loosened fallback when the joined filter found nothing — the
     // surname alone is more distinctive than the first name and
     // handles minor encoding drift in the given_name column.
     if (!data || data.length === 0) {
-      const fallback = await this.supabase.service
-        .from('global_persons')
-        .select(SELECT)
-        .ilike('family_name', familyLike)
-        .limit(20);
+      const fallback = await applyReachable(
+        this.supabase.service
+          .from('global_persons')
+          .select(SELECT)
+          .ilike('family_name', familyLike),
+      ).limit(20);
       data = fallback.data ?? null;
     }
     if (!data) return [];

@@ -106,6 +106,10 @@
       "types": "./dist/pool-standings.d.ts",
       "default": "./dist/pool-standings.js"
     },
+    "./profile-not-live": {
+      "types": "./dist/profile-not-live.d.ts",
+      "default": "./dist/profile-not-live.js"
+    },
     "./sentry-data-collection": {
       "types": "./dist/sentry-data-collection.d.ts",
       "default": "./dist/sentry-data-collection.js"

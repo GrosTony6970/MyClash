@@ -55,27 +55,31 @@ export async function profileByNameAndClub(
     );
     if (born) return born;
   }
-  // Tier 3 — name + club (unique, non-merged). See the class doc for the trade-off.
-  return onlyProfile(ofNameAndClub(deps, name, clubId).is('merged_into_id', null), name);
+  // Tier 3 — name + club (unique). See the class doc for the trade-off.
+  return onlyProfile(ofNameAndClub(deps, name, clubId), name);
 }
 
 /**
- * The profiles of this Club whose name looks like the typed one. Whatever the organiser typed is a
- * pattern here: a `%`, a `_` and a `*` (which PostgREST writes as `%`, so it cannot be escaped)
- * bring back look-alikes, and `onlyProfile` keeps the same name only. A backslash is escaped: alone
- * at the end, the database refuses the read. No limit: it could cut the exact row off behind them.
+ * The LIVE profiles of this Club whose name looks like the typed one: an erased profile keeps its
+ * name and Club, and an entry of that name gets a visible profile of its own (ruling 1272). Whatever
+ * the organiser typed is a pattern here: a `%`, a `_` and a `*` (which PostgREST writes as `%`, so it
+ * cannot be escaped) bring back look-alikes, and `onlyProfile` keeps the same name only. A backslash is
+ * escaped: alone at the end, the database refuses the read. No limit: it could cut the exact row off
+ * behind them.
  */
 const ofNameAndClub = (
   { supabase }: ProfileTierDeps,
   { givenName, familyName }: { givenName: string; familyName: string },
   clubId: string,
 ) =>
-  supabase.service
-    .from('global_persons')
-    .select('id, given_name, family_name')
-    .ilike('given_name', plainBackslash(givenName))
-    .ilike('family_name', plainBackslash(familyName))
-    .eq('club_id', clubId);
+  applyReachable(
+    supabase.service
+      .from('global_persons')
+      .select('id, given_name, family_name')
+      .ilike('given_name', plainBackslash(givenName))
+      .ilike('family_name', plainBackslash(familyName))
+      .eq('club_id', clubId),
+  );
 
 const plainBackslash = (typed: string): string => typed.replace(/\\/g, '\\\\');
 

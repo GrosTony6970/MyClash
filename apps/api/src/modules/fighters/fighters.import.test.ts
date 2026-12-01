@@ -6,7 +6,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import { mockSupabase, scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { CsvImportService } from '../persons/csv-import.service';
 import { FightersService } from './fighters.service';
 
@@ -20,7 +20,7 @@ const decision = (over: Record<string, unknown>) => ({
 
 function importing(decisions: Array<Record<string, unknown>>) {
   const db = mockSupabase({
-    global_persons: { rows: [], returning: { id: 'gp-new' } },
+    global_persons: { rows: [{ id: 'gp-other' }, { id: 'gp-old' }], returning: { id: 'gp-new' } },
   });
   const service = new FightersService(db as never, {} as never);
   return { db, run: service.commitGlobalPersonsImport(decisions as never) };
@@ -45,6 +45,7 @@ describe('the bulk import marks what it creates as made outside a roster (ruling
     expect(await run).toMatchObject({ updated: 1, failed: [] });
     const [write] = writesTo(db, 'global_persons');
     expect(write).toMatchObject({ op: 'update' });
+    expect(scopedTo(write, 'id')).toBe('gp-old');
     expect(write?.row).not.toHaveProperty('made_outside_roster');
   });
 });

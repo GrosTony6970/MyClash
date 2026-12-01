@@ -622,6 +622,7 @@ export const admin = {
     couldNotReopenMatch: "Impossible de rouvrir l'assaut.",
     couldNotSaveConfig: "Impossible d'enregistrer la configuration",
     createParticipantFailed: 'Échec de la création du participant',
+    profileNotLive: 'Ce profil n’est plus disponible. Choisissez à nouveau.',
     displayNameRequired: 'Nom affiché requis (2 caractères min.)',
     dockerComposeTimedOut: 'Délai dépassé en attendant docker compose.',
     enterRejectionReason: 'Saisissez un motif de rejet.',
@@ -2020,6 +2021,8 @@ export const admin = {
     updateError: 'Mise à jour impossible',
     errors: {
       emailInUse: 'Cet email est déjà lié à un autre profil global.',
+      notLive:
+        'Ce profil n’est plus disponible : il a été effacé, fusionné ou supprimé depuis l’ouverture de cette page. Rien n’a été enregistré.',
       hemaRatingsIdTaken:
         'Ce numéro HEMA Ratings est déjà sur un autre profil. S’il s’agit de la même personne, fusionnez les deux profils ; sinon, effacez d’abord le numéro de l’autre profil.',
       dobFormat:

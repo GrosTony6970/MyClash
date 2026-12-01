@@ -613,6 +613,7 @@ export const admin = {
     couldNotReopenMatch: 'Could not re-open the match.',
     couldNotSaveConfig: 'Could not save configuration',
     createParticipantFailed: 'Failed to create participant',
+    profileNotLive: 'This profile is no longer available. Pick again.',
     displayNameRequired: 'Display name required (min 2 chars)',
     dockerComposeTimedOut: 'Timed out waiting for docker compose.',
     enterRejectionReason: 'Enter a rejection reason.',
@@ -2014,6 +2015,8 @@ export const admin = {
     updateError: 'Update failed',
     errors: {
       emailInUse: 'This email is already linked to another global profile.',
+      notLive:
+        'This profile is no longer available: it was erased, merged or deleted since this page was opened. Nothing was saved.',
       hemaRatingsIdTaken:
         'This HEMA Ratings number is already on another profile. If they are one person, merge the two profiles; if not, clear the number on the other profile first.',
       dobFormat:
