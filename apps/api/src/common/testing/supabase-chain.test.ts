@@ -864,6 +864,13 @@ describe('range(from, to)', () => {
     expect((await sorted().range(0, 1)).count).toBe(5);
   });
 
+  // PostgREST v14.16: 416 for an offset PAST the count, 206 with no row for one equal to it.
+  it('refuses a counted page past the last row, and answers an uncounted one empty', async () => {
+    expect(await sorted().range(6, 9)).toMatchObject({ data: null, error: { code: 'PGRST103' } });
+    const uncounted = supabaseFrom(TABLE)('matches').select('*').range(6, 9);
+    expect(await uncounted).toMatchObject({ data: [], error: null });
+  });
+
   it('records the page asked for', async () => {
     const supabase = mockSupabase(TABLE);
     await supabase.service.from('matches').select().order('seq').range(20, 40);

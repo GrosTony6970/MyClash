@@ -14,7 +14,7 @@ import {
   MAX_PAYLOAD_REFS,
   addRefs,
 } from '../entity-label/entity-label.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isPastTheEnd } from '../../common/database-failed';
 
 const AUDIT_LOG_COLUMNS =
   'id, actor_user_id, action, entity_type, entity_id, payload_json, created_at';
@@ -219,7 +219,8 @@ export class AdminAuditLogService {
       .order('created_at', { ascending: false })
       .range(from, to);
 
-    if (error) throw databaseFailed('the read of audit_log', error);
+    // A page past the end is an empty page.
+    if (error && !isPastTheEnd(error)) throw databaseFailed('the read of audit_log', error);
     const rawRows = (data as RawAuditLogRow[] | null) ?? [];
 
     // One budget for the whole page: a single pathological payload can't starve

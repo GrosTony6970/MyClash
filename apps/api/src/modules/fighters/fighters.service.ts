@@ -80,7 +80,7 @@ import {
   type ProfileRecentMatch,
   type RecentMatchRow,
 } from './recent-matches';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isPastTheEnd } from '../../common/database-failed';
 
 export interface MatchSummary {
   id: string;
@@ -1020,6 +1020,7 @@ export class FightersService {
       .range(opts.offset, opts.offset + opts.limit - 1);
 
     const { data: matchData, error: matchError, count } = await matchQ;
+    if (isPastTheEnd(matchError)) return { items: [], total: 0 };
     if (matchError) throw databaseFailed('the read of matches', matchError);
 
     // Fetch opponent names for all registrations involved

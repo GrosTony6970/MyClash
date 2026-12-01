@@ -50,6 +50,14 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
   return unreadable(what, { code });
 }
 
+/**
+ * A counted read (`count: 'exact'`) whose page starts past its last row: PostgREST answers 416, with
+ * no rows and no count. The page is empty: no fault, no refusal. An old link or a crawler asks for
+ * one. A door that pages on the caller's own offset asks this BEFORE `databaseFailed`.
+ */
+export const isPastTheEnd = (error: { code?: string | null } | null): boolean =>
+  error?.code === 'PGRST103';
+
 /** The sentence of a sequence collision: ours, as `DATABASE_REFUSED_MESSAGE`. */
 export const SEQUENCE_TAKEN_MESSAGE =
   "Another entry already holds this number on the bout's sheet.";

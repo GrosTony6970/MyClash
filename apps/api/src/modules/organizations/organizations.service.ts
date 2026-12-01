@@ -22,7 +22,7 @@ import type {
   UpdateOrganizationDto,
 } from './dto/organizations.dto';
 import { roleAtLeast, rolesAtLeast, type OrgRole } from '@myclash/types';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isPastTheEnd } from '../../common/database-failed';
 
 /** Page size for the public organiser directory, and its hard cap. */
 const DEFAULT_PUBLIC_ORG_PAGE = 24;
@@ -196,6 +196,7 @@ export class OrganizationsService {
     if (term) q = q.ilike('name', `%${term}%`) as typeof q;
 
     const { data, error, count } = await q;
+    if (isPastTheEnd(error)) return { items: [], total: 0 };
     if (error) throw databaseFailed('the read of organizations', error);
 
     const rows = (data ?? []) as Array<{
