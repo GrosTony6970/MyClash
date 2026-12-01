@@ -79,7 +79,8 @@ import type { ApiFailure } from './request';
  * 1173): one code for the key's, the organisation's and the platform's budgets
  * and the Event's cap, answered to every AI screen, with the limit in
  * `details.limit`, so the sentence names the limit. These eight are the
- * exception, not a pattern: each is answered by one check to many screens. Another coded refusal belongs in its own screens' mapper.
+ * exception, not a pattern: each is answered by one check to many screens.
+ * Another coded refusal belongs in its own screens' mapper.
  *
  * ── An intermediary is not a dead session ──────────────────────────────────
  * The API fills `detail` AND `code` on every problem+json body it sends, so a
