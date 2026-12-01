@@ -24,6 +24,16 @@
 # legal.ts one redirect away from the document it names. Trying the index file
 # first serves `/terms/index.html` directly, 200, no redirect, URL unchanged.
 
+# Traefik terminates TLS and reaches this container over plain HTTP/1.1. Caddy's
+# defaults (automatic HTTPS, h2 and h3) cannot apply here, and each one printed a
+# warning at every start.
+{
+	auto_https off
+	servers {
+		protocols h1
+	}
+}
+
 :80 {
 	root * /usr/share/caddy
 	encode zstd gzip
