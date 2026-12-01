@@ -99,7 +99,7 @@ import {
   staffAccountDisabled,
   staffRoleNotAllowed,
 } from './scoring-refusals';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 const scrypt = promisify(scryptCallback);
 export const STAFF_COOKIE_NAME = 'mc_staff';
@@ -317,16 +317,14 @@ export class StaffService {
    * volunteer keeps their username and collides with a row the active list does
    * not show. Re-enable is the answer there, and inventing a second name is not.
    *
-   * PostgREST does not always forward `code`, so the sentence is the fallback
-   * test — the same pair `weapons-admin.service.ts:87` uses.
+   * That index is the table's one unique key, so the code alone says it.
    */
   private async createAccountError(
     error: { message: string; code?: string },
     eventId: string,
     username: string,
   ): Promise<Error> {
-    const duplicate = error.code === '23505' || /duplicate key|unique/i.test(error.message ?? '');
-    if (!duplicate) return this.staffAccountWriteError(error);
+    if (!isUniqueViolation(error)) return this.staffAccountWriteError(error);
 
     // A lookup that fails or finds nothing must not mask the refusal: the
     // conflict is already proven by the constraint, and only the extra detail

@@ -19,7 +19,7 @@ import {
   REGISTRATION_STATUS_TRANSITIONS,
   type CreateRegistrationDto,
 } from './dto/registrations.dto';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 /**
  * A written registration row plus the identity notice for THIS write. The row
@@ -30,6 +30,9 @@ import { databaseFailed } from '../../common/database-failed';
 type RegistrationWithMintNotice = Record<string, unknown> & {
   mintedIdentity: IdentityMintReason | null;
 };
+
+/** One entry per Person in a Tournament; a place on the waitlist has a key of its own (0078). */
+const ONE_ENTRY_PER_PERSON = 'registrations_tournament_id_person_id_key';
 
 /** A waitlisted entry seated: registered, from the waitlist it was read on, its place cleared. */
 const SEATED: SettleInput['entry'] = {
@@ -179,7 +182,7 @@ export class RegistrationsService {
       .single();
 
     if (error) {
-      if (error.message.includes('unique')) {
+      if (isUniqueViolation(error, ONE_ENTRY_PER_PERSON)) {
         throw new BadRequestException('This person is already registered in this tournament');
       }
       // A team Tournament takes no Registration (the kind trigger, 0281).
@@ -271,7 +274,7 @@ export class RegistrationsService {
       .single();
 
     if (error) {
-      if (error.message.includes('unique')) {
+      if (isUniqueViolation(error, ONE_ENTRY_PER_PERSON)) {
         throw new BadRequestException(
           'This person is already registered or on the waitlist for this tournament',
         );

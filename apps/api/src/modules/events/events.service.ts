@@ -156,7 +156,7 @@ import {
   freezePenaltyRulesetVersion,
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 /**
  * Distinct people with an ACTIVE registration across the event, deduped by
@@ -3789,7 +3789,7 @@ export class EventsService {
       .select('*')
       .single();
     if (error || !fork) {
-      if (error?.message?.includes('unique'))
+      if (isUniqueViolation(error))
         throw new ConflictException(`Ruleset code "${forkCode}" already exists`);
       throw databaseFailed('the write of custom_rulesets', error ?? {});
     }

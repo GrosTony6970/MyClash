@@ -5,7 +5,7 @@ import { sidesOf } from '../matches/bout-sides';
 import { matchRulesetForPhase, restampAfterInsert } from './match-ruleset';
 import type { SideColumns } from '../matches/winner-columns';
 import { boutSidesOfSlot, holdsEntrants, type SlotSides } from './seat-columns';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 /**
  * "What should this slot's `matches` row say?", answered in one place.
@@ -40,9 +40,6 @@ export interface SlotMatch extends SideColumns {
   status: string;
   started_at: string | null;
 }
-
-/** 23505 — `matches_bracket_slot_id_active_uniq` lost a race. */
-const isUniqueViolation = (error: { code?: string }): boolean => error.code === '23505';
 
 /**
  * The live (non-voided) matches row for a slot, if any. A failed read is a fault, never "no bout":
@@ -194,8 +191,8 @@ async function insertMatchForSlot(
     await restampAfterInsert(supabase, { phaseId: slot.phase_id }, logger);
     return true;
   }
-  // Somebody else inserted first. Sync to their row — the recursion terminates
-  // because that row now exists.
+  // Somebody else inserted first (`matches_bracket_slot_id_active_uniq`). Sync to their row — the
+  // recursion terminates because that row now exists.
   if (isUniqueViolation(error)) {
     logger.log(`Slot ${slot.id} match created concurrently — syncing to it`);
     return syncMatchToSlot(supabase, slot, opts);

@@ -1,9 +1,12 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 import { personEmailMatchesUser } from '../auth/person-email-match';
 import { SupabaseService } from '../supabase/supabase.service';
 import { profileOfRosterAddress, profileOfRosterHemaId } from './roster-row-tiers';
 import { sameName, type NameParts } from './same-name';
+
+/** One unmerged profile per address (0075). The table's other unique keys say nothing of an address. */
+export const GLOBAL_PERSON_EMAIL_KEY = 'global_persons_email_lower_idx';
 
 /** The identity inputs used to match (or mint) a `global_persons` row. */
 export interface ResolveGlobalPersonInput {
@@ -260,7 +263,7 @@ export class GlobalPersonResolverService {
       .select('id')
       .single();
     if (!error) return { id: (data as { id: string }).id, created: true, mintReason };
-    if (!email || !/duplicate key|unique/i.test(error.message)) {
+    if (!email || !isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
       throw databaseFailed('the write of global_persons', error);
     }
     const holder = await this.profileByExactEmail(email);

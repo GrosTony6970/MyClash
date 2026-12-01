@@ -80,7 +80,8 @@ import {
   type ProfileRecentMatch,
   type RecentMatchRow,
 } from './recent-matches';
-import { databaseFailed, isPastTheEnd } from '../../common/database-failed';
+import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
+import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
 
 export interface MatchSummary {
   id: string;
@@ -2173,8 +2174,9 @@ export class FightersService {
 
     if (error) {
       // Partial unique index on LOWER(email) from migration 0075 —
-      // surface as a 409 so the UI can render a friendly message.
-      if (/duplicate key|unique/i.test(error.message)) {
+      // surface as a 409 so the UI can render a friendly message. The table's
+      // other unique keys (its slug) say nothing about the address.
+      if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
       throw databaseFailed('the write of global_persons', error);
@@ -2242,7 +2244,7 @@ export class FightersService {
       .single();
 
     if (error) {
-      if (/duplicate key|unique/i.test(error.message)) {
+      if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
       throw databaseFailed('the write of global_persons', error);

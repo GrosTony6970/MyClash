@@ -34,7 +34,10 @@ const holder = (profile: Record<string, unknown> | null) => ({
 const MINTED = { data: { id: 'gp-new' }, error: null };
 const TAKEN = {
   data: null,
-  error: { message: 'duplicate key value violates unique constraint', code: '23505' },
+  error: {
+    message: 'duplicate key value violates unique constraint "global_persons_email_lower_idx"',
+    code: '23505',
+  },
 };
 
 function resolve(

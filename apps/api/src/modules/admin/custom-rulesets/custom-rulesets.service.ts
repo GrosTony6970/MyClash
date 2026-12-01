@@ -47,7 +47,7 @@ import {
 } from '../../../common/ruleset-export';
 import type { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
 import { validateMatchFormatDefaults, validatePointsCapTfConfig } from './match-format-defaults';
-import { databaseFailed } from '../../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 
 export interface CustomRulesetRow {
   id: string;
@@ -524,7 +524,7 @@ export class CustomRulesetsService {
       .select('*')
       .single();
     if (error || !data) {
-      if (error?.message?.includes('unique')) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(`Ruleset code "${code}" already exists`);
       }
       throw databaseFailed('the write of custom_rulesets', error ?? {});
@@ -807,7 +807,7 @@ export class CustomRulesetsService {
       // A unique-constraint hit means we've already snapshotted this version
       // (e.g. publish → unpublish → publish without changes). That's harmless;
       // skip silently.
-      if (!/unique|duplicate/i.test(error.message)) {
+      if (!isUniqueViolation(error)) {
         throw databaseFailed('the write of custom_ruleset_versions', error);
       }
     }
@@ -1172,7 +1172,7 @@ export class CustomRulesetsService {
       .select('*')
       .single();
     if (error || !data) {
-      if (error?.message?.includes('unique')) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(`Ruleset code "${code}" already exists`);
       }
       throw databaseFailed('the write of custom_rulesets', error ?? {});

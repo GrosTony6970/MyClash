@@ -46,7 +46,11 @@ import type {
   CreateLeagueDto,
   UpdateLeagueDto,
 } from './dto/leagues.dto';
-import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import {
+  databaseFailed,
+  reportDatabaseFault,
+  isUniqueViolation,
+} from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -572,7 +576,7 @@ export class LeaguesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate')) throw new ConflictException('League slug exists');
+      if (isUniqueViolation(error)) throw new ConflictException('League slug exists');
       throw databaseFailed('the write of leagues', error);
     }
     const leagueId = String((data as Row)['id']);
@@ -2097,7 +2101,7 @@ export class LeaguesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate')) throw new ConflictException('League slug exists');
+      if (isUniqueViolation(error)) throw new ConflictException('League slug exists');
       throw databaseFailed('the write of leagues', error);
     }
     const newLeagueId = String((data as Row)['id']);

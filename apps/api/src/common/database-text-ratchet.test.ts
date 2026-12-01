@@ -81,6 +81,57 @@ export function rawTextSites(source: string): number[] {
   return found.filter((line) => !OWN_RAISE.test(lines[line - 1] ?? '')).sort((a, b) => a - b);
 }
 
+/**
+ * Where an error's text decides: `error.message.includes(…)`, `/duplicate/.test(error.message)`. The
+ * text changes with the server and its language, and the test double says what it likes; the code does
+ * neither. A line that asks the code too is right: the text then only says which constraint, or which
+ * of a function's own words (`P0001`).
+ */
+const DECIDES_BY_TEXT = new RegExp(
+  `${ERROR_LIKE}[!?]*\\.message\\??\\.(?:includes|match|startsWith|indexOf|toLowerCase)\\b` +
+    `|\\.test\\(\\s*${ERROR_LIKE}[!?]*\\.message\\b`,
+);
+const ASKS_THE_CODE = /\.code === [^|]*&&/;
+
+export function textDecisions(source: string): number[] {
+  return source
+    .split('\n')
+    .flatMap((line, i) => (DECIDES_BY_TEXT.test(line) && !ASKS_THE_CODE.test(line) ? [i + 1] : []));
+}
+
+/** Not a database's text, or a function's own words under a code asked elsewhere. */
+const TEXT_IS_THE_ANSWER = [
+  'common/entrant-kind-refusal.ts', // a trigger's own words, after its P0001
+  'common/fastify-adapter-options.ts', // the server's own refusal of a body
+  'common/storage-bucket.ts', // the file store, which has no such code
+  'modules/clubs/clubs.service.ts', // the file store
+  'modules/leagues/leagues.service.ts', // the file store
+  'modules/teams/team-refusals.ts', // a function's own words, after its P0001
+  'modules/workshops/workshop-instructor-photo.ts', // the file store, twice
+];
+
+describe('a refusal decided by the database’s text', () => {
+  it('finds it, and passes one that asks the code', () => {
+    const sample = [
+      "if (error.message.includes('duplicate')) throw new ConflictException('taken');",
+      "if (error?.message?.includes('unique')) {",
+      'if (/duplicate key|unique/i.test(pendingError.message)) {',
+      "const taken = error.code === '23505' || /unique/.test(error.message);",
+      "return error.code === '23505' && error.message.includes(KEY);",
+      "if (refusal.message.includes('x')) return;",
+    ].join('\n');
+    // The fourth asks the code OR the text: the text alone still decides.
+    expect(textDecisions(sample)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('no site in the API', () => {
+    const found = walk(SRC)
+      .filter((full) => textDecisions(readFileSync(full, 'utf8')).length > 0)
+      .map((full) => path.relative(SRC, full).replace(/\\/g, '/'));
+    expect(found.sort(), 'ask the code: isUniqueViolation').toEqual(TEXT_IS_THE_ANSWER);
+  });
+});
+
 describe('the database’s text in a 4xx (ruling 1147)', () => {
   it('finds each shape of a site, and passes the helper, a 5xx and a function’s own raise', () => {
     const sample = [

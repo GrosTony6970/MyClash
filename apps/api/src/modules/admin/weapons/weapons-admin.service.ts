@@ -9,7 +9,7 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { insertAuditLog } from '../../../common/audit-log';
 import { slugify } from '../../fighters/weapon-import.util';
 import type { CreateWeaponDto, UpdateWeaponDto } from './dto/weapons-admin.dto';
-import { databaseFailed } from '../../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 
 export interface WeaponCatalogRow {
   id: string;
@@ -85,7 +85,7 @@ export class WeaponsAdminService {
       .select('*')
       .single();
     if (error) {
-      if (error.code === '23505' || error.message.toLowerCase().includes('duplicate')) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(`A weapon with slug "${slug}" already exists`);
       }
       throw databaseFailed('the write of weapon_catalog', error);

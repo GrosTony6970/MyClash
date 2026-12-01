@@ -24,7 +24,7 @@ import type {
   UpdateVenueAreaDto,
   UpdateVenueDto,
 } from './dto/venues.dto';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -181,7 +181,7 @@ export class VenuesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate'))
+      if (isUniqueViolation(error))
         throw new ConflictException(`Venue name "${dto.name}" already exists in this organization`);
       throw databaseFailed('the write of venues', error);
     }
@@ -204,7 +204,7 @@ export class VenuesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate'))
+      if (isUniqueViolation(error))
         throw new ConflictException(`Venue name already exists in this organization`);
       throw databaseFailed('the write of venues', error);
     }
@@ -245,7 +245,7 @@ export class VenuesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate'))
+      if (isUniqueViolation(error))
         throw new ConflictException(`Area name "${dto.name}" already exists in this venue`);
       throw databaseFailed('the write of venue_areas', error);
     }
@@ -265,7 +265,7 @@ export class VenuesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate'))
+      if (isUniqueViolation(error))
         throw new ConflictException(`Area name already exists in this venue`);
       throw databaseFailed('the write of venue_areas', error);
     }
@@ -295,7 +295,7 @@ export class VenuesService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate'))
+      if (isUniqueViolation(error))
         throw new ConflictException(`Lice name "${dto.name}" already exists in this venue`);
       throw databaseFailed('the write of venue_lices', error);
     }

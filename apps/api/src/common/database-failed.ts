@@ -58,6 +58,16 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
 export const isPastTheEnd = (error: { code?: string | null } | null): boolean =>
   error?.code === 'PGRST103';
 
+/**
+ * Did a unique constraint refuse the row (23505)? By the code, never by the text. `key` names the
+ * constraint, where the table has more than one and the caller's sentence is about one of them: the
+ * text then only says WHICH, as Postgres quotes its name there.
+ */
+export const isUniqueViolation = (
+  error: { code?: string | null; message?: string } | null | undefined,
+  key?: string,
+): boolean => error?.code === '23505' && (!key || Boolean(error.message?.includes(key)));
+
 /** The sentence of a sequence collision: ours, as `DATABASE_REFUSED_MESSAGE`. */
 export const SEQUENCE_TAKEN_MESSAGE =
   "Another entry already holds this number on the bout's sheet.";

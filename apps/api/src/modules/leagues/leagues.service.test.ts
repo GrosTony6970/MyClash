@@ -10,7 +10,7 @@ import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { UpdateLeagueDto } from './dto/leagues.dto';
 import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY } from './leagues.service';
 
-type QueryResult = { data: unknown; error: { message: string } | null };
+type QueryResult = { data: unknown; error: { message: string; code?: string } | null };
 
 function chain(result: QueryResult) {
   const api = {
@@ -252,7 +252,7 @@ describe('LeaguesService create authorization', () => {
       superAdmin: true,
       leagueInsert: {
         data: null,
-        error: { message: 'duplicate key value violates unique constraint' },
+        error: { message: 'duplicate key value violates unique constraint', code: '23505' },
       },
     });
 

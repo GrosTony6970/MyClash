@@ -8,7 +8,7 @@ import {
 import { SupabaseService } from '../../supabase/supabase.service';
 import { insertAuditLog } from '../../../common/audit-log';
 import { assertPlatformTier } from '../../../common/auth/platform-role';
-import { databaseFailed } from '../../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 
 /**
  * Registry of reusable named league scoring systems.
@@ -124,7 +124,7 @@ export class LeagueScoringSystemsService {
       .select('*')
       .single();
     if (error) {
-      if (error.message.includes('duplicate')) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(`Scoring system code "${code}" already exists`);
       }
       throw databaseFailed('the write of league_scoring_systems', error);
