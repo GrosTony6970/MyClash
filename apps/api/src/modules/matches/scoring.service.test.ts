@@ -638,7 +638,10 @@ describe('ScoringService — best-of rounds', () => {
         current_round: 1,
       }),
     );
-    await expect(service.advanceRound('m1')).rejects.toThrow('No round is awaiting advance');
+    await expect(service.advanceRound('m1')).rejects.toMatchObject({
+      status: 400,
+      response: { message: 'No round is awaiting advance', code: 'round_not_waiting' },
+    });
   });
 
   it('advanceRound REFUSES when the round_advance event cannot be written', async () => {
@@ -685,7 +688,10 @@ describe('ScoringService — best-of rounds', () => {
         current_round: 2,
       }),
     );
-    await expect(service.advanceRound('m1')).rejects.toThrow('Match is already completed');
+    await expect(service.advanceRound('m1')).rejects.toMatchObject({
+      status: 400,
+      response: { message: 'Match is already completed', code: 'bout_completed' },
+    });
   });
 });
 

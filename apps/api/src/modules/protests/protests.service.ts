@@ -1,15 +1,17 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed, sequenceTaken } from '../../common/database-failed';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
 import { cardSideColumns } from '../penalties/card-side';
 import { matchLocked } from '../matches/match-locked';
+import {
+  alreadyVoided,
+  entryIdTaken,
+  entryNotFound,
+  matchNotFound,
+  notASide,
+} from '../matches/pad-refusals';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
 import { OrganizationsService } from '../organizations/organizations.service';
 import type { ScoringActor } from '../staff/staff.service';
@@ -127,12 +129,12 @@ export class ProtestsService {
       .eq('id', protestId)
       .maybeSingle();
     if (readError) throw databaseFailed('the read of match_protests', readError);
-    if (!found) throw new NotFoundException(`Protest ${protestId} not found`);
+    if (!found) throw entryNotFound('Protest', protestId);
     const protest = found as Row;
     const bout = await this.boutOf(protest['match_id'] as string);
     this.assertNotLocked(bout, actor);
     await this.assertScorer(bout, actor);
-    if (protest['voided']) throw new BadRequestException('Protest is already voided');
+    if (protest['voided']) throw alreadyVoided('Protest');
     await this.frozenResults.assertResultMutationAllowed(bout.id, actor?.userId);
 
     const { data, error } = await this.supabase.service
@@ -153,7 +155,7 @@ export class ProtestsService {
   private sideOf(bout: Bout, dto: CreateProtestDto) {
     const side = namedSideOf(dto, 'protest');
     if (isSideOfBout(bout, side)) return side;
-    throw new BadRequestException(
+    throw notASide(
       side.kind === 'team'
         ? 'A protest is made by one of the two teams of the Match'
         : 'A protest is made by one of the two Fighters of the Match',
@@ -167,7 +169,7 @@ export class ProtestsService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!data) throw matchNotFound(matchId);
     const row = data as unknown as BoutEmbed;
     return {
       id: row['id'] as string,
@@ -208,7 +210,7 @@ export class ProtestsService {
     if (error) throw new Error(`Could not read a saved protest: ${error.message}`);
     const stored = data as Row | null;
     if (stored && stored['match_id'] !== matchId) {
-      throw new BadRequestException('This id is the id of another protest');
+      throw entryIdTaken('protest');
     }
     return stored;
   }

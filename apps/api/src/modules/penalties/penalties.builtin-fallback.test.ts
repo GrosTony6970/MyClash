@@ -66,9 +66,9 @@ const TABLES = (): Record<string, Row[]> => ({
 });
 
 /** A Supabase double that actually applies `.eq()` / `.is()` to its rows. */
-function filteringSupabase() {
+function filteringSupabase(over: Record<string, Row[]> = {}) {
   const inserted: Record<string, Row[]> = {};
-  const tables = TABLES();
+  const tables = { ...TABLES(), ...over };
   const from = vi.fn((table: string) => {
     let rows = [...(tables[table] ?? [])];
     const chain: Record<string, unknown> = {
@@ -184,6 +184,41 @@ describe('the built-in penalty ruleset every match falls back to', () => {
     // store a null that makes it look like a manual referee card.
     expect(row?.['ruleset_id']).toBe('builtin-1');
     expect(row?.['ruleset_entry_id']).toBe('entry-1');
+  });
+
+  it('with no ruleset at all, refuses the card with its code', async () => {
+    const { supabase, inserted } = filteringSupabase({ penalty_rulesets: [] });
+    const service = new PenaltiesService(
+      supabase as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      fighterStatusDouble(),
+    );
+
+    const sent = service.createPenalty(
+      'm-1',
+      {
+        clientUuid: 'a4f1b8e6-5c2d-4f7a-9b3e-1d0c8a5e6f2b',
+        sequence: 1,
+        registrationId: 'reg-blue',
+        rulesetEntryId: 'entry-1',
+        occurredAt: '2026-07-30T11:03:27.266Z',
+        clockTimeMs: null,
+      } as never,
+      { staffAccountId: 'staff-1' },
+    );
+
+    await expect(sent).rejects.toMatchObject({
+      status: 400,
+      response: {
+        message: 'No penalty ruleset is attached to this tournament or event',
+        code: 'no_penalty_ruleset',
+      },
+    });
+    expect(inserted['match_penalties']).toBeUndefined();
   });
 
   /**

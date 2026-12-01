@@ -242,7 +242,9 @@ describe('the replaced Fighter is settled at every press on the bout (ruling 121
   it('pressed for Paul, nothing left to settle: refused', async () => {
     const opened = door();
 
-    await expect(opened.press('reg-paul')).rejects.toEqual(new BadRequestException(MUST_BELONG));
+    await expect(opened.press('reg-paul')).rejects.toEqual(
+      new BadRequestException({ message: MUST_BELONG, code: 'not_a_side' }),
+    );
 
     expect(settled(opened)).toEqual(['reg-paul']);
     expect(opened.db.writes).toEqual([]);

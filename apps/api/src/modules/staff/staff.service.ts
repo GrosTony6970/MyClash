@@ -89,6 +89,7 @@ import type {
   UpdateStaffAccountDto,
 } from './dto';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
+import { entryNotFound, matchNotFound } from '../matches/pad-refusals';
 import { normalizeStaffUsername } from './normalize-username';
 import {
   eventNotOpenForStaff,
@@ -1110,7 +1111,7 @@ export class StaffService {
       .eq('id', exchangeId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of exchanges', error);
-    if (!data) throw new NotFoundException('Exchange not found');
+    if (!data) throw entryNotFound('Exchange', exchangeId);
     return this.authorizeMatchScoring(
       req,
       (data as { match_id: string }).match_id,
@@ -1131,9 +1132,7 @@ export class StaffService {
       .maybeSingle();
     if (error) throw databaseFailed(`the read of ${table}`, error);
     if (!data) {
-      throw new NotFoundException(
-        table === 'match_penalties' ? 'Penalty not found' : 'Protest not found',
-      );
+      throw entryNotFound(table === 'match_penalties' ? 'Penalty' : 'Protest', entryId);
     }
     return this.authorizeMatchScoring(
       req,
@@ -1631,7 +1630,7 @@ export class StaffService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw new NotFoundException('Match not found');
+    if (!data) throw matchNotFound(matchId);
     const row = data as unknown as {
       lice_id: string | null;
       phases:

@@ -165,7 +165,7 @@ describe('FrozenResultsGuard: a failed read is not "not found"', () => {
     const { guard } = setup('running', { matches: { rows: [] } });
 
     await expect(guard.assertExchangeCreationAllowed(BOUT, ORGANISER)).rejects.toEqual(
-      new BadRequestException(`Match ${BOUT} not found`),
+      new BadRequestException({ message: 'Match not found', code: 'match_not_found' }),
     );
   });
 

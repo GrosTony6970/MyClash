@@ -226,7 +226,10 @@ describe('three reads of a bout answer on an over Event (ruling 259)', () => {
   it.each(READS)('a bout that does not exist answers 404 for %s', async (_n, read) => {
     const s = setup('completed', 'editor');
 
-    await expect(read(s, 'm-none')).rejects.toThrow('Match not found');
+    await expect(read(s, 'm-none')).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Match not found', code: 'match_not_found' },
+    });
     expect(s.answered()).toBe(0);
   });
 });

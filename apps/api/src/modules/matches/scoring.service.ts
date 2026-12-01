@@ -4,13 +4,7 @@
  * AGENTS.md hard rule #1: scores are ALWAYS derived from exchanges via the
  * ruleset engine. Never store computed scores as the source of truth.
  */
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 // Value imports, not `import type`: Nest needs the runtime classes for DI metadata.
 import { MatchCompletionService } from '../phases/match-completion.service';
 import { LeagueRescoreService } from './league-rescore.service';
@@ -51,11 +45,13 @@ import {
 import { endedAtOf } from './ended-at';
 import { endRefusal } from './level-at-time-refusal';
 import { endedByForfeitRecord, forfeitHoldsMatch } from './forfeit-end-reason';
-import { againOnCollision, elapsedAt, eventStatusOf } from './late-press';
+import { againOnCollision, BOUT_COMPLETED, elapsedAt, eventStatusOf } from './late-press';
 import { nextSequence } from './timeline-sequence';
 import { advanceRound, type LateRoundPress } from './round-advance';
 import { writeRoundRow } from './round-rows';
-import { placeLateRoundEnd, type RoundEndBout } from './round-end';
+import { placeLateRoundEnd, ROUND_NOT_OPEN, type RoundEndBout } from './round-end';
+import { ROUND_AWAITS_ADVANCE } from './round-awaits-advance';
+import { matchNotFound } from './pad-refusals';
 import { countAtStart, type StartCountDeps } from './start-count';
 import { isLevelBout } from './time-limit-result';
 import { correctedClosedRound, type ClosedRound } from './closed-round-correction';
@@ -1220,7 +1216,7 @@ export class ScoringService {
     // Before the bout is read (S11): a row written meanwhile collides with the late one.
     const sequence = late ? await nextSequence(db, matchId) : null;
     const ctx = await this.loadRoundContext(matchId);
-    if (!ctx) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!ctx) throw matchNotFound(matchId);
     const currentRound = (ctx.matchRow['current_round'] as number) ?? 1;
     const closedRounds = this.parseRoundsJson(ctx.matchRow['rounds_json']);
     const placed =
@@ -1325,13 +1321,19 @@ export class ScoringService {
     closedRounds: ClosedRound[],
   ): void {
     if (ctx.match.status === 'completed') {
-      throw new BadRequestException('Match is already completed');
+      throw new BadRequestException({
+        message: 'Match is already completed',
+        code: BOUT_COMPLETED,
+      });
     }
     if (ctx.matchRow['awaiting_round_advance']) {
-      throw new BadRequestException('Round already ended — advance to the next round');
+      throw new BadRequestException({
+        message: 'Round already ended — advance to the next round',
+        code: ROUND_AWAITS_ADVANCE,
+      });
     }
     if (closedRounds.some((r) => r.round === currentRound)) {
-      throw new BadRequestException('Round already closed');
+      throw new BadRequestException({ message: 'Round already closed', code: ROUND_NOT_OPEN });
     }
   }
 

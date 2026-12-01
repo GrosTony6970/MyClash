@@ -170,7 +170,10 @@ describe('a hand forfeit pressed again (ruling 1211)', () => {
   // Ruling 1214: the press answers done when the repair wrote something, else "already closed".
   describe('over a bout its first press completed', () => {
     const HELD = { ...completed, end_reason: 'forfeit' };
-    const CLOSED = new BadRequestException('Match is already closed');
+    const CLOSED = new BadRequestException({
+      message: 'Match is already closed',
+      code: 'match_already_closed',
+    });
 
     it.each(['pool', 'swiss', 'single_elim', 'double_elim'])(
       'in a %s phase, nothing left to repair: refused, and nothing is written',

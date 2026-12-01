@@ -127,7 +127,10 @@ describe('ScoringService.recomputeMatchScore — a correction on a finished bout
       const { service } = setup(held(), SHEET_3_4, RUNNING_EVENT, [], [LIVE_RECORD]);
 
       await expect(service.assertNoRecordHolds(BOUT)).rejects.toThrow(
-        new BadRequestException('A forfeit holds this match: take the forfeit back first'),
+        new BadRequestException({
+          message: 'A forfeit holds this match: take the forfeit back first',
+          code: 'match_held_by_forfeit',
+        }),
       );
     });
   });

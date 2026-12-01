@@ -129,7 +129,12 @@ describe('PenaltiesService', () => {
 
     await expect(
       service.createPenalty('match-1', BLACK_AGAIN, { userId: 'scorekeeper-1' }),
-    ).rejects.toEqual(new BadRequestException('This id is the id of another card'));
+    ).rejects.toEqual(
+      new BadRequestException({
+        message: 'This id is the id of another card',
+        code: 'entry_id_taken',
+      }),
+    );
     // Refused by the race read, after the insert: not by the first read.
     expect(supabase.inserted['match_penalties']).toHaveLength(1);
     expect(recomputeMatchScore).not.toHaveBeenCalled();
@@ -205,7 +210,12 @@ describe('PenaltiesService', () => {
         },
         { userId: 'scorekeeper-1' },
       ),
-    ).rejects.toEqual(new BadRequestException('This id is the id of another card'));
+    ).rejects.toEqual(
+      new BadRequestException({
+        message: 'This id is the id of another card',
+        code: 'entry_id_taken',
+      }),
+    );
     expect(replayAnswer).not.toHaveBeenCalled();
     expect(recomputeMatchScore).not.toHaveBeenCalled();
   });

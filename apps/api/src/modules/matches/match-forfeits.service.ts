@@ -17,6 +17,7 @@ import {
   type ForfeitReason,
 } from '@myclash/rulesets';
 import { asksInPhase, isPoolOrSwissPhase, type ForfeitRules } from '@myclash/types/forfeit-rules';
+import { MATCH_ALREADY_CLOSED_CODE } from '@myclash/types/match-already-closed';
 import { sideKey } from '@myclash/types/side-key';
 import { blackCardEffectOf } from '../penalties/card-rules-pin';
 import {
@@ -75,6 +76,7 @@ import { forfeitEndReason } from './forfeit-end-reason';
 import { hasBeenFought } from './fought-match';
 import { recordedResultDiverged } from './recorded-result';
 import { matchLocked } from './match-locked';
+import { matchNotFound, notASide } from './pad-refusals';
 import { isSideOfBout, sideKindsOf } from './named-side';
 import { clearVoidThenFail, stampForfeitVoided } from './forfeit-void';
 import { ScoringService } from './scoring.service';
@@ -231,7 +233,7 @@ export class MatchForfeitsService {
     inForce?: ForfeitInForce,
   ) {
     const match = await this.loadMatch(matchId);
-    if (!match) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!match) throw matchNotFound(matchId);
 
     const side = forfeitingSideOf(dto);
     const wasCompleted = match.status === 'completed';
@@ -541,7 +543,7 @@ export class MatchForfeitsService {
     const moved = await this.settleReplaced(replaced, side, actor);
     const own = replaced.find((record) => record['forfeiting_registration_id'] === side.id);
     if (own && moved && !byCard) return own;
-    throw new BadRequestException(
+    throw notASide(
       side.kind === 'team'
         ? 'The forfeiting team must be a side of the current match'
         : 'Forfeiting registration must belong to the current match',
@@ -636,7 +638,10 @@ export class MatchForfeitsService {
     const repaired = live && (await this.repairRetry(live, press.side, press.actor, match));
     await this.settleReplaced(replaced, press.side, press.actor);
     if (live && repaired && !press.byCard) return live;
-    throw new BadRequestException('Match is already closed');
+    throw new BadRequestException({
+      message: 'Match is already closed',
+      code: MATCH_ALREADY_CLOSED_CODE,
+    });
   }
 
   /**

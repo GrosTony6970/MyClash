@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { isBlackCardReason, isOverrideReason } from '@myclash/rulesets';
+import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
 
 /**
  * Map a forfeit reason to the persisted `matches.end_reason` value so the
@@ -52,5 +53,8 @@ export function endedByForfeitRecord(bout: { status?: unknown; end_reason?: unkn
  * function (0295, `match_held_by_forfeit:`), which closes the gap between the two.
  */
 export function forfeitHoldsMatch(): BadRequestException {
-  return new BadRequestException('A forfeit holds this match: take the forfeit back first');
+  return new BadRequestException({
+    message: 'A forfeit holds this match: take the forfeit back first',
+    code: MATCH_HELD_BY_FORFEIT_CODE,
+  });
 }

@@ -8,6 +8,7 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { NO_PENALTY_RULESET_CODE } from '@myclash/types/no-penalty-ruleset';
 import {
   computeDirectPenaltySanction,
   computePenaltySanction,
@@ -61,6 +62,13 @@ import {
   type CardSide,
 } from './card-side';
 import { cardAndForfeitRules, teamForfeitRules } from './forfeit-rules-in-force';
+import {
+  alreadyVoided,
+  entryIdTaken,
+  entryNotFound,
+  matchNotFound,
+  notASide,
+} from '../matches/pad-refusals';
 import { forfeitOnResend, type BlackCardDeps } from './black-card-resend';
 import { forfeitForTeamBlackCard, replayTeamBlackCard } from './team-black-card';
 import {
@@ -960,7 +968,7 @@ export class PenaltiesService {
     // Judged by side key and kind (ADR-022): a team bout's Registration columns are both null.
     const side = namedSideOf(dto, 'card');
     if (!isSideOfBout(match, side)) {
-      throw new BadRequestException(
+      throw notASide(
         side.kind === 'team'
           ? 'The penalised team must be a side of the current match'
           : 'Penalty registration must belong to the current match',
@@ -1207,7 +1215,7 @@ export class PenaltiesService {
       .eq('id', penaltyId)
       .maybeSingle();
     if (fetchError) throw databaseFailed('the read of match_penalties', fetchError);
-    if (!penalty) throw new NotFoundException(`Penalty ${penaltyId} not found`);
+    if (!penalty) throw entryNotFound('Penalty', penaltyId);
     const row = penalty as Row;
     const match = await this.getMatchContext(row['match_id'] as string);
     this.assertMatchNotLocked(match, context);
@@ -1217,7 +1225,7 @@ export class PenaltiesService {
     if (row['voided']) {
       // A retry of a black card's take-back whose first send stopped after the void settles.
       await this.settleIfBlack(row, context);
-      throw new BadRequestException('Penalty is already voided');
+      throw alreadyVoided('Penalty');
     }
     // Ruling 231: a card's void asks no review, so on an over Event it is a
     // super admin's, as a new card already is there.
@@ -1370,7 +1378,10 @@ export class PenaltiesService {
 
   private async computeRulesetPenalty(match: MatchContext, dto: CreatePenaltyDto, side: CardSide) {
     if (!match.penaltyRulesetId) {
-      throw new BadRequestException('No penalty ruleset is attached to this tournament or event');
+      throw new BadRequestException({
+        message: 'No penalty ruleset is attached to this tournament or event',
+        code: NO_PENALTY_RULESET_CODE,
+      });
     }
     const entry = await this.getRulesetEntry(dto.rulesetEntryId!);
     const previous = await this.getExistingPenaltiesForScope(match, side);
@@ -1478,7 +1489,7 @@ export class PenaltiesService {
       .eq('id', matchId)
       .maybeSingle();
     if (matchError) throw databaseFailed('the read of matches', matchError);
-    if (!matchData) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!matchData) throw matchNotFound(matchId);
     const match = matchData as unknown as Row;
 
     const { data: phaseData, error: phaseError } = await this.supabase.service
@@ -1616,7 +1627,7 @@ export class PenaltiesService {
     if (error) throw new Error(`Could not read a saved card: ${error.message}`);
     const stored = data as Row | null;
     if (stored && stored['match_id'] !== matchId) {
-      throw new BadRequestException('This id is the id of another card');
+      throw entryIdTaken('card');
     }
     return stored;
   }

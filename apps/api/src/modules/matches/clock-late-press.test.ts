@@ -283,7 +283,7 @@ describe('the rules of every press', () => {
     const { clock } = setup(IDLE);
 
     await expect(clock.latePress('m2', 'start', press('10:05:00'))).rejects.toThrow(
-      'Match m2 not found',
+      'Match not found',
     );
   });
 });

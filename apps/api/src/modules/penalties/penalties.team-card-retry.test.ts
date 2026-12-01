@@ -183,7 +183,7 @@ describe('a team black card sent again whose forfeit is refused', () => {
       { locked_at: '2026-11-25T10:01:00.000Z' },
       '400 match_locked, Match is locked',
     ],
-    ['a voided bout', { status: 'voided' }, '400 no code, Match is already closed'],
+    ['a voided bout', { status: 'voided' }, '400 match_already_closed, Match is already closed'],
   ])('%s: the card is answered, and it says so', async (_, bout, refusal) => {
     await answeredAndLogged(teamCardBout({ bout, cards: [cardOf()] }), refusal);
   });

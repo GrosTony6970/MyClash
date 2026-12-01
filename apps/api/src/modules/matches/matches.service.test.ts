@@ -199,7 +199,7 @@ describe('MatchesService', () => {
       });
 
       await expect(summaryService.getMatchSummary('nowhere')).rejects.toEqual(
-        new NotFoundException('Match nowhere not found'),
+        new NotFoundException({ message: 'Match not found', code: 'match_not_found' }),
       );
     });
   });
@@ -362,7 +362,10 @@ describe('MatchesService', () => {
       });
 
       await expect(exchangeService.createExchange('m1', HIT_AGAIN)).rejects.toEqual(
-        new BadRequestException('This id is the id of another hit'),
+        new BadRequestException({
+          message: 'This id is the id of another hit',
+          code: 'entry_id_taken',
+        }),
       );
       expect(supabase.writes).toEqual([]);
       expect(mockScoring.recomputeMatchScore).not.toHaveBeenCalled();
@@ -411,7 +414,10 @@ describe('MatchesService', () => {
       });
 
       await expect(exchangeService.createExchange('m1', HIT_AGAIN)).rejects.toEqual(
-        new BadRequestException('This id is the id of another hit'),
+        new BadRequestException({
+          message: 'This id is the id of another hit',
+          code: 'entry_id_taken',
+        }),
       );
       expect(writesTo(supabase, 'exchanges')).toHaveLength(1);
       expect(mockScoring.recomputeMatchScore).not.toHaveBeenCalled();

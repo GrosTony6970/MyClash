@@ -1,6 +1,7 @@
-import { NotFoundException, type Logger } from '@nestjs/common';
+import type { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { teamRostersOf } from '../teams/team-roster-read';
+import { matchNotFound } from '../matches/pad-refusals';
 import type { GearMemberWho, GearSideWho } from './gear';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -49,12 +50,12 @@ export async function boutGearSides(
     .eq('id', matchId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of matches', error);
-  if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+  if (!data) throw matchNotFound(matchId);
 
   const row = data as unknown as BoutRow;
   const tournament = tournamentOf(row);
   if (!tournament || tournament.event_id !== eventId) {
-    throw new NotFoundException(`Match ${matchId} not found`);
+    throw matchNotFound(matchId);
   }
 
   const persons = await personsByRegistration(

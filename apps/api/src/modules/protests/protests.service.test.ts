@@ -6,12 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { filtersFor, scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { matchLocked } from '../matches/match-locked';
@@ -56,9 +51,10 @@ describe('ProtestsService.createProtest', () => {
   it('a clientUuid saved on another bout is a 400', async () => {
     const { db, service } = setup({ protests: { rows: [saved({ match_id: 'm2' })] } });
 
-    await expect(service.createProtest('m1', dto(), PAD)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(service.createProtest('m1', dto(), PAD)).rejects.toMatchObject({
+      status: 400,
+      response: { message: 'This id is the id of another protest', code: 'entry_id_taken' },
+    });
     expect(db.writes).toEqual([]);
   });
 
@@ -172,7 +168,13 @@ describe('ProtestsService.createProtest', () => {
 
     await expect(
       service.createProtest('m1', dto({ registrationId: THIRD }), PAD),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toMatchObject({
+      status: 400,
+      response: {
+        message: 'A protest is made by one of the two Fighters of the Match',
+        code: 'not_a_side',
+      },
+    });
     expect(db.writes).toEqual([]);
   });
 
@@ -214,16 +216,20 @@ describe('ProtestsService.voidProtest', () => {
   it('unknown id 404', async () => {
     const { db, service } = setup();
 
-    await expect(service.voidProtest('nope', {}, PAD)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.voidProtest('nope', {}, PAD)).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Protest not found', code: 'protest_not_found' },
+    });
     expect(db.writes).toEqual([]);
   });
 
   it('already voided 400', async () => {
     const { db, service } = setup({ protests: { rows: [saved({ voided: true })] } });
 
-    await expect(service.voidProtest('protest-1', {}, PAD)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(service.voidProtest('protest-1', {}, PAD)).rejects.toMatchObject({
+      status: 400,
+      response: { message: 'Protest is already voided', code: 'already_voided' },
+    });
     expect(db.writes).toEqual([]);
   });
 

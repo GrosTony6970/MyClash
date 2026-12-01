@@ -144,6 +144,7 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
     expect((refused as BadRequestException).getResponse()).toEqual(
       forfeitHoldsMatch().getResponse(),
     );
+    expect(forfeitHoldsMatch().getResponse()).toMatchObject({ code: 'match_held_by_forfeit' });
     expect(order).toEqual(['rpc swap_exchange_sides']);
   });
 

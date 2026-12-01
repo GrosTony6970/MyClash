@@ -92,7 +92,10 @@ describe('every retry of a card door settles', () => {
   it('a black card’s void sent again, the card already voided, settles, then is refused', async () => {
     const { status, undo } = setup({ cards: [blackCard({ voided: true })] });
 
-    await expect(undo()).rejects.toThrow('Penalty is already voided');
+    await expect(undo()).rejects.toMatchObject({
+      status: 400,
+      response: { message: 'Penalty is already voided', code: 'already_voided' },
+    });
 
     expect(status.calls.map((call) => call.input)).toEqual([
       {
@@ -103,6 +106,17 @@ describe('every retry of a card door settles', () => {
         boutsPutBack: ['m1'],
       },
     ]);
+  });
+
+  it('a card that is not there is refused with its code, and settles nobody', async () => {
+    const { status, undo } = setup();
+
+    await expect(undo('card-gone')).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Penalty not found', code: 'penalty_not_found' },
+    });
+
+    expect(status.calls).toEqual([]);
   });
 
   it('a yellow card’s void sent again settles nobody', async () => {

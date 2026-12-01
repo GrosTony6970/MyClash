@@ -595,9 +595,10 @@ describe('authorizeExchangeScoring', () => {
 
   it('404s an unknown exchange without touching the match', async () => {
     const { svc, from } = build({ exchange: 'missing' });
-    await expect(svc.authorizeExchangeScoring(staffRequest(), 'nope')).rejects.toThrow(
-      /Exchange not found/i,
-    );
+    await expect(svc.authorizeExchangeScoring(staffRequest(), 'nope')).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Exchange not found', code: 'exchange_not_found' },
+    });
     expect(queriedTables(from)).not.toContain('matches');
   });
 
@@ -677,7 +678,10 @@ describe('authorizeEntryScoring', () => {
     const { svc, from } = build({ penalty: 'missing' });
     await expect(
       svc.authorizeEntryScoring(staffRequest(), 'match_penalties', 'nope'),
-    ).rejects.toThrow(/Penalty not found/i);
+    ).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Penalty not found', code: 'penalty_not_found' },
+    });
     expect(queriedTables(from)).not.toContain('matches');
   });
 
@@ -693,7 +697,10 @@ describe('authorizeEntryScoring', () => {
     const { svc, from } = build({ protest: 'missing' });
     await expect(
       svc.authorizeEntryScoring(staffRequest(), 'match_protests', 'nope'),
-    ).rejects.toThrow(/Protest not found/i);
+    ).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Protest not found', code: 'protest_not_found' },
+    });
     expect(queriedTables(from)).not.toContain('matches');
   });
 });

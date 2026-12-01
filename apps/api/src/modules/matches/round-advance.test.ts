@@ -244,7 +244,7 @@ describe('a late "Start round 2" the server already holds', () => {
 
       expect(await refusalOf(scoring.advanceRound(BOUT, STAFF, advance('10:05:00')))).toEqual({
         status: 400,
-        code: undefined,
+        code: 'entry_id_taken',
       });
       wroteNothing(db);
     }
@@ -349,7 +349,7 @@ describe('a late "Start round" the server does not hold', () => {
     const { scoring } = series();
 
     await expect(scoring.advanceRound('m2', STAFF, advance('10:05:00'))).rejects.toThrow(
-      'Match m2 not found',
+      'Match not found',
     );
   });
 });

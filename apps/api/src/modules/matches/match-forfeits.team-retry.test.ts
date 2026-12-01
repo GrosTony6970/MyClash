@@ -19,6 +19,11 @@ import {
  * owner itself. The harness is `match-forfeits.team.fixtures.ts`.
  */
 
+const CLOSED = new BadRequestException({
+  message: 'Match is already closed',
+  code: 'match_already_closed',
+});
+
 describe('a team forfeit sent again after a send cut short', () => {
   it('the insert stood and the completion failed: the resend completes the bout, stamps it, hands it on', async () => {
     const first = teamBout();
@@ -96,7 +101,7 @@ describe('a team forfeit sent again after a send cut short', () => {
 
   it('a completed bout whose record kept its result is only handed on again: nothing moved, refused', async () => {
     const { db, completion, forfeit } = teamBout(WHOLE);
-    await expect(forfeit()).rejects.toEqual(new BadRequestException('Match is already closed'));
+    await expect(forfeit()).rejects.toEqual(CLOSED);
     expect(db.writes).toEqual([]);
     expect(completion.onMatchCompleted).toHaveBeenCalledWith('m1');
   });
@@ -128,7 +133,7 @@ describe('a team forfeit sent again after a send cut short', () => {
     });
     completion.onMatchCompleted.mockResolvedValueOnce(true);
 
-    await expect(forfeit()).rejects.toEqual(new BadRequestException('Match is already closed'));
+    await expect(forfeit()).rejects.toEqual(CLOSED);
 
     expect(db.writes).toEqual([]);
     expect(completion.onMatchCompleted).not.toHaveBeenCalled();

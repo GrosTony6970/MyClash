@@ -40,7 +40,13 @@ describe('a card on a team bout names the team', () => {
 
     const sent = send({ teamId: 'team-green', directCard: 'yellow', reason: 'x' });
 
-    await expect(sent).rejects.toThrow('The penalised team must be a side of the current match');
+    await expect(sent).rejects.toMatchObject({
+      status: 400,
+      response: {
+        message: 'The penalised team must be a side of the current match',
+        code: 'not_a_side',
+      },
+    });
     expect(written(db, 'match_penalties', 'insert')).toEqual([]);
   });
 
@@ -54,7 +60,13 @@ describe('a card on a team bout names the team', () => {
       reason: 'x',
     });
 
-    await expect(sent).rejects.toThrow('Penalty registration must belong to the current match');
+    await expect(sent).rejects.toMatchObject({
+      status: 400,
+      response: {
+        message: 'Penalty registration must belong to the current match',
+        code: 'not_a_side',
+      },
+    });
     expect(written(db, 'match_penalties', 'insert')).toEqual([]);
   });
 

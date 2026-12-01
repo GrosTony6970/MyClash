@@ -7,7 +7,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -44,6 +43,7 @@ import {
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
 import { lateRoundPressOf } from './round-advance';
+import { matchNotFound } from './pad-refusals';
 import { lateLevelPressOf } from './level-step';
 import {
   AdjustClockDto,
@@ -123,7 +123,7 @@ export class MatchesController {
   async getMatch(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
     const deps = { supabase: this.supabase, orgs: this.orgs };
     const visibility = await matchVisibility(deps, id, publicReader(req));
-    if (visibility === 'refused') throw new NotFoundException(`Match ${id} not found`);
+    if (visibility === 'refused') throw matchNotFound(id);
     // The public live channel never carries a hidden bout: the bout page polls it (ruling 92).
     return { ...(await this.matches.getMatch(id)), hiddenFromPublic: visibility === 'hidden' };
   }
@@ -133,7 +133,7 @@ export class MatchesController {
   @ApiOperation({ summary: 'Match header summary for the scoreboard page (public)' })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async getMatchSummary(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
-    if (!(await this.canReadBout(req, id))) throw new NotFoundException(`Match ${id} not found`);
+    if (!(await this.canReadBout(req, id))) throw matchNotFound(id);
     return this.matches.getMatchSummary(id);
   }
 

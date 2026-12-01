@@ -12,13 +12,8 @@
  * Active time = sum of (resume_at - start_at) intervals.
  * Current active time = sum of closed intervals + (now - last_start) if running.
  */
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { CLOCK_STATUS_REFUSED_CODE } from '@myclash/types/clock-status-refused';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type`: Nest needs the runtime class for DI metadata.
 import { MatchCompletionService } from '../phases/match-completion.service';
@@ -55,6 +50,7 @@ import {
 import { matchLocked } from './match-locked';
 import { assertBothSides, sidesOf } from './bout-sides';
 import { scoredBeforeReset } from './hit-before-reset';
+import { matchNotFound } from './pad-refusals';
 import { pressedBeforeReopen } from './press-before-reopen';
 import { nextSequence, takeBackRow } from './timeline-sequence';
 import { resetAfterLevelStep } from './reset-after-level-step';
@@ -273,10 +269,12 @@ export class ClockService {
     // Validate transition
     const allowed = VALID_TRANSITIONS[current.status] ?? [];
     if (!allowed.includes(action)) {
-      throw new BadRequestException(
-        `Cannot ${action} clock when status is '${current.status}'. ` +
+      throw new BadRequestException({
+        message:
+          `Cannot ${action} clock when status is '${current.status}'. ` +
           `Allowed: ${allowed.length ? allowed.join(', ') : 'none'}`,
-      );
+        code: CLOCK_STATUS_REFUSED_CODE,
+      });
     }
 
     // Between two rounds of a best-of bout nobody fights: the clock does not
@@ -436,7 +434,7 @@ export class ClockService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!data) throw matchNotFound(matchId);
     return data as unknown as Record<string, unknown>;
   }
 
@@ -774,7 +772,7 @@ export class ClockService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!match) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!match) throw matchNotFound(matchId);
     if ((match as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
       throw matchLocked();
     }

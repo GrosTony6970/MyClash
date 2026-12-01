@@ -5,6 +5,8 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
+import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { randomUUID } from 'node:crypto';
 import type { AfterblowMode } from '@myclash/types';
 import { exchangeDeltas, type ScoringUnit } from '@myclash/rules';
@@ -59,12 +61,13 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { MatchPlacementService } from './match-placement.service';
 import { voidResetEntries } from './void-reset-entries';
 import { forfeitHoldsMatch } from './forfeit-end-reason';
+import { alreadyVoided, entryIdTaken, entryNotFound, matchNotFound } from './pad-refusals';
 
 /** Postgres: a unique key refused the row. */
 const UNIQUE_VIOLATION = '23505';
 
 /** 0294's refusal of a bout a live forfeit record holds, by its prefix. */
-const HELD_BY_FORFEIT = 'match_held_by_forfeit:';
+const HELD_BY_FORFEIT = `${MATCH_HELD_BY_FORFEIT_CODE}:`;
 
 /**
  * Structurally `ScoringActor`. Kept local so this service does not import
@@ -145,7 +148,7 @@ export class MatchesService {
       .maybeSingle();
 
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!data) throw matchNotFound(matchId);
     // The pad decides as the server will: the bout's own rules and the edition it is decided with.
     return withBoutRules(data as Record<string, unknown>, this.rulesets, this.logger);
   }
@@ -160,7 +163,7 @@ export class MatchesService {
     const summary = (
       await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null)
     ).get(matchId);
-    if (!summary) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!summary) throw matchNotFound(matchId);
     return summary;
   }
 
@@ -677,7 +680,7 @@ export class MatchesService {
       .maybeSingle();
     if (error) throw new Error(`Could not read a saved hit: ${error.message}`);
     if (data && (data as { match_id?: string }).match_id !== matchId) {
-      throw new BadRequestException('This id is the id of another hit');
+      throw entryIdTaken('hit');
     }
     return data;
   }
@@ -773,7 +776,7 @@ export class MatchesService {
     const exchange = await this.hitToCorrect(exchangeId, 'id, match_id, voided, sequence');
     const ex = exchange as { id: string; match_id: string; voided: boolean; sequence?: number };
     if (ex.voided) {
-      throw new BadRequestException('Exchange is already voided');
+      throw alreadyVoided('Exchange');
     }
     if (context && !context.bypassFrozenReview)
       await this.assertMatchUnlocked(ex.match_id, context);
@@ -871,7 +874,7 @@ export class MatchesService {
       .eq('id', exchangeId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of exchanges', error);
-    if (!data) throw new NotFoundException(`Exchange ${exchangeId} not found`);
+    if (!data) throw entryNotFound('Exchange', exchangeId);
     return data;
   }
 
@@ -942,9 +945,9 @@ export class MatchesService {
       .eq('id', exchangeId)
       .maybeSingle();
     if (fetchError) throw databaseFailed('the read of exchanges', fetchError);
-    if (!original) throw new NotFoundException(`Exchange ${exchangeId} not found`);
+    if (!original) throw entryNotFound('Exchange', exchangeId);
     const row = original as Record<string, unknown>;
-    if (row['voided']) throw new BadRequestException('Exchange is already voided');
+    if (row['voided']) throw alreadyVoided('Exchange');
     const matchId = row['match_id'] as string;
     await this.assertMatchUnlocked(matchId, context);
     // Ruling 231: an edit asks no review, so on an over Event it is a super
@@ -1190,7 +1193,12 @@ export class MatchesService {
   }
 
   async unlockMatch(matchId: string, context?: MatchActor) {
-    if (!context?.canOverrideLocked) throw new BadRequestException('Organizer permission required');
+    if (!context?.canOverrideLocked) {
+      throw new BadRequestException({
+        message: 'Organizer permission required',
+        code: ORGANISER_ONLY_CODE,
+      });
+    }
     const { data, error } = await this.supabase.service
       .from('matches')
       .update({
@@ -1333,7 +1341,7 @@ export class MatchesService {
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!data) throw matchNotFound(matchId);
     return data as Record<string, unknown>;
   }
 

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { extraTimeAdjustmentMs } from '@myclash/rules';
 import {
   effectiveTimeLimitSeconds,
@@ -14,6 +14,7 @@ import { eventResultsFrozen } from './event-results-frozen';
 import { assertScoredAfterLastReset } from './hit-before-reset';
 import {
   againOnCollision,
+  BOUT_COMPLETED,
   boutCompleted,
   elapsedAt,
   eventStatusOf,
@@ -24,6 +25,7 @@ import {
 } from './late-press';
 import { endRefusal } from './level-at-time-refusal';
 import { matchLocked } from './match-locked';
+import { matchNotFound } from './pad-refusals';
 import { assertPressedAfterBackInPlay } from './press-before-reopen';
 import type { LateRoundPress } from './round-advance';
 import { savedRoundPress, writeRoundRow } from './round-rows';
@@ -145,7 +147,7 @@ async function readBout(db: Database, matchId: string): Promise<Record<string, u
     .maybeSingle();
   // A blip is a fault (the pad sends the step again), never "no such bout".
   if (error) throw databaseFailed('the read of matches', error);
-  if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+  if (!data) throw matchNotFound(matchId);
   return data as unknown as Record<string, unknown>;
 }
 
@@ -240,7 +242,9 @@ async function stepNow(
 ): Promise<{ applied: LevelStep; clock: ClockState }> {
   const bout = await readBout(deps.db, matchId);
   if (bout['locked_at'] && !actor?.canOverrideLocked) throw matchLocked();
-  if (bout['status'] === 'completed') throw new BadRequestException('Match is already completed');
+  if (bout['status'] === 'completed') {
+    throw new BadRequestException({ message: 'Match is already completed', code: BOUT_COMPLETED });
+  }
   const clock = await deps.clock.getClockState(matchId);
   const at = new Date().toISOString();
   const applied = await writeStep(deps.db, matchId, actor, { bout, clock, at });

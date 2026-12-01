@@ -16,6 +16,7 @@ import {
   type ResetCause,
 } from './answered-requests';
 import { eventResultsFrozen } from './event-results-frozen';
+import { matchGone } from './pad-refusals';
 import { databaseFailed } from '../../common/database-failed';
 
 export type ExchangeEditRequestType = 'void_exchange' | 'revert_void_exchange';
@@ -282,7 +283,7 @@ export class FrozenResultsGuard {
       .eq('id', matchId)
       .maybeSingle();
     if (matchError) throw databaseFailed('the read of matches', matchError);
-    if (!match) throw new BadRequestException(`Match ${matchId} not found`);
+    if (!match) throw matchGone(matchId);
 
     const phaseId = (match as { phase_id: string }).phase_id;
     const { data: phase, error: phaseError } = await this.supabase.service
