@@ -16,7 +16,7 @@ import { DEFAULT_EVENT_TIMEZONE, dayStartUtcIso } from '@myclash/time';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
-import { databaseFailed, reportDatabaseFault, sequenceTaken } from '../../common/database-failed';
+import { databaseFailed, sequenceTaken } from '../../common/database-failed';
 import { matchSummaries } from './match-summaries';
 import { ScoringService } from './scoring.service';
 import { FrozenResultsGuard } from './frozen-results.guard';
@@ -25,6 +25,7 @@ import { RulesetResolver } from './ruleset-resolver.service';
 import { withBoutRules } from './bout-answer';
 import { assertBoutTakes } from './bout-not-started';
 import { assertBothSides, sidesOf } from './bout-sides';
+import { putVoidBack, replacementSaved, voidForEdit } from './exchange-edit-saves';
 import { assertSavedAfterLastReset, type SavedHit } from './hit-before-reset';
 import { scoredAtServer } from './late-press';
 import { scoringAwaitsRoundAdvance } from './round-awaits-advance';
@@ -995,20 +996,21 @@ export class MatchesService {
       addExchanges: [replacement],
     });
 
-    // Checked BEFORE the insert (ruling 1153): nothing is saved yet, so a failed void stops here.
-    const voided = await this.supabase.service
-      .from('exchanges')
-      .update({ voided: true, voided_reason: dto.reason ?? 'edited' })
-      .eq('id', exchangeId);
-    if (voided.error) throw databaseFailed('the write of exchanges', voided.error);
-
+    // The two writes, and what a failed one leaves: `exchange-edit-saves.ts` (ruling 1153).
+    const saves = { db: this.supabase.service, scoring: this.scoring };
+    const hit = row as unknown as SavedHit & { id: string };
+    const reason = dto.reason ?? 'edited';
+    await voidForEdit(saves, hit, reason);
     const { data, error } = await this.supabase.service
       .from('exchanges')
       .insert(replacement)
       .select('*')
       .single();
-    if (error) {
-      await this.putVoidBack(matchId, exchangeId);
+    const saved = error
+      ? await replacementSaved(saves.db, replacement.client_uuid)
+      : (data as Record<string, unknown>);
+    if (error && !saved) {
+      await putVoidBack(saves, hit, reason);
       throw databaseFailed('the write of exchanges', error);
     }
     await rescoreAfterSave(matchId, 'matches/exchange-edit', () =>
@@ -1016,25 +1018,7 @@ export class MatchesService {
     );
     // The hit a waiting request asked to void is gone, and another counts (ruling 254).
     await this.frozenResults?.closeAnswered(exchangeId, 'edit', context);
-    return data;
-  }
-
-  /**
-   * An edit whose replacement was not saved: its void is taken back, so the old hit counts again
-   * and no hit is lost (two writes, no transaction). Then the bout is scored from its sheet: a
-   * pad's hit may have scored it while the old hit was void. A failed put-back is logged and
-   * reported, and the old hit stays void (named under the plan's races). Never throws: a score
-   * that could not be read again is reported too, and the insert's own failure is the answer.
-   */
-  private async putVoidBack(matchId: string, exchangeId: string): Promise<void> {
-    const { error } = await this.supabase.service
-      .from('exchanges')
-      .update({ voided: false, voided_reason: null })
-      .eq('id', exchangeId);
-    if (error) reportDatabaseFault('the write of exchanges', error, 'matches/exchange-edit');
-    await rescoreAfterSave(matchId, 'matches/exchange-edit', () =>
-      this.scoring.recomputeMatchScore(matchId),
-    );
+    return saved;
   }
 
   async swapFighterColor(matchId: string, context?: MatchActor) {

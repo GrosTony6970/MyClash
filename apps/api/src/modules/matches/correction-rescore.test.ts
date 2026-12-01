@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
@@ -8,6 +8,7 @@ import { MatchesService } from './matches.service';
 import {
   BOUT,
   hit,
+  phase,
   RUNNING_EVENT,
   setup,
   storedBout,
@@ -22,6 +23,7 @@ vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn
  */
 type Row = Record<string, unknown>;
 const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: '', hint: '' };
+const SEQUENCE_TAKEN = { code: '23505', message: 'duplicate key', details: '', hint: '' };
 const failed = (error: object) => supabaseChain({ data: null, error } as never);
 
 /** The bout and its sheet; `breaks` says which calls fail. */
@@ -160,5 +162,49 @@ describe('the question before a correction (rulings 226, 247)', () => {
     await expect(t.service.assertNoRecordHolds(BOUT)).rejects.toEqual(
       new OwnWordsError('the read of matches: no code'),
     );
+  });
+});
+
+/**
+ * A semi-final of a running Event ended on time, 5-2. The organiser edits a hit: the void lands and
+ * the insert is refused. The put-back must leave the bout as it was (ruling 226): a judged recompute
+ * hands back any bout ended on time, changed or not, and the winner left the final.
+ */
+describe('an edit that was not saved', () => {
+  const finished = () =>
+    storedBout({ match_number_label: 'SF1', phases: phase('single_elim'), blue_score: 2 });
+  const breakInsert = (table: string, chain: ReturnType<typeof supabaseChain>) => {
+    if (table !== 'exchanges') return undefined;
+    chain.insert = vi.fn(() => failed(SEQUENCE_TAKEN)) as never;
+    return chain;
+  };
+
+  it('leaves a finished bout finished, with its winner, and the bracket is not told', async () => {
+    const sheet = SHEET.map((row) => ({ ...row, recorded_at: '2026-01-01T00:00:00Z' }));
+    const t = doors(finished(), sheet, (table, chain) => {
+      if (table !== 'exchanges') return undefined;
+      // The put-back's row, as the void left it: the double keeps its rows.
+      const { update } = chain;
+      chain.update = vi.fn((row: Record<string, unknown>) =>
+        row['voided'] === false
+          ? supabaseChain({ data: [{ id: 'e2' }], error: null } as never)
+          : update(row),
+      ) as never;
+      return breakInsert(table, chain);
+    });
+
+    const edit = t.matches.editExchange('e2', {
+      type: 'clean',
+      firstStrikerColor: 'red',
+      firstStrikeValue: 1,
+    } as never);
+
+    await expect(edit).rejects.toBeInstanceOf(BadRequestException);
+    expect(t.matchCompletion.onMatchUncompleted).not.toHaveBeenCalled();
+    expect(t.matchCompletion.onResultChanged).not.toHaveBeenCalled();
+    const scored = writesTo(t.db, 'matches');
+    expect(scored).toHaveLength(1);
+    expect(scored[0]?.row).toMatchObject({ red_score: 5, blue_score: 2 });
+    expect(scored[0]?.row).not.toHaveProperty('status');
   });
 });

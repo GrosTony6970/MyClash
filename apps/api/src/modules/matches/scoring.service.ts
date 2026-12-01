@@ -226,7 +226,7 @@ export class ScoringService {
 
   /**
    * The recompute of a sheet that gives the result it gave before (ruling 1206): after a colour
-   * swap. A swap moves each Fighter with her
+   * swap, and after an edit that was not saved is taken back. A swap moves each Fighter with her
    * hits, so it never changes who won: a finished bout stays finished, with its winner, and the
    * bracket it fed is not touched. The score is still derived from the sheet; only the correction's question
    * ("does the result still stand?") is not asked, since it hands back any bout ended on time in a
