@@ -145,14 +145,6 @@ describe('uncompleteConfirmCopy', () => {
     expect(keys(copy)).not.toContain('organizer.matchDetail.uncompleteBodyDiscardsOne');
   });
 
-  it('warns that a reserve substitution is NOT undone', () => {
-    const copy = uncompleteConfirmCopy(
-      preflight({ forfeitsToVoid: 1, forfeitReplacedFighter: true }),
-    );
-
-    expect(keys(copy)).toContain('organizer.matchDetail.uncompleteBodyForfeitReplacement');
-  });
-
   it('keeps the forfeit sentence on the destructive branch too', () => {
     const copy = uncompleteConfirmCopy(
       preflight({

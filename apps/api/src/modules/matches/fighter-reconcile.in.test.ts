@@ -1,6 +1,7 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { queriedTables, selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import { matchRulesetForTournament } from '../phases/match-ruleset';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import {
   OUT_SINCE,
@@ -80,6 +81,31 @@ describe('a Fighter back in: the bouts forfeited because she was out come back',
         forfeit('root-live', { match_id: 'm-9' }),
       ],
     });
+
+  // Ruling 1215: recorded under the out status on a bracket bout, and a reserve took her place.
+  it('a record a reserve closed is voided with them, and its bout is the reserve’s', async () => {
+    const { db, settle } = anasTournament({
+      statuses: ['checked_in'],
+      bouts: [bout('m-reserve', 'bracket-1', 'scheduled')],
+      forfeits: [
+        forfeit('h-closed', {
+          match_id: 'm-reserve',
+          under_out_status: true,
+          replaced_at: '2026-10-21T10:00:00Z',
+          resulting_match_state: { ...FORFEITED, status: 'scheduled', end_reason: null },
+        }),
+      ],
+    });
+
+    await settle();
+
+    expect(voided(db)).toEqual([{ id: 'h-closed', byReturn: true }]);
+    expect(boutsWritten(db)).toEqual([]);
+    expect(selectsFor(db.from, 'match_forfeits')).toContain(
+      'id, match_id, reason, fighter_outcome, parent_forfeit_id, auto_created, under_out_status, previous_match_state, resulting_match_state, replaced_at, created_at',
+    );
+    expect(matchRulesetForTournament).not.toHaveBeenCalled();
+  });
 
   it('voids each of them, stamped as the return’s own void', async () => {
     const { db, settle } = seed();

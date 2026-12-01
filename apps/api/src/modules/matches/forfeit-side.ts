@@ -105,7 +105,7 @@ export const keptNoResult = (record: Row): boolean =>
  * a repair starts reading goes here.
  */
 export const REPAIR_RECORD_COLUMNS =
-  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state';
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at';
 
 /**
  * The one team repair: whatever a send cut short left of a live team record, done now, then the

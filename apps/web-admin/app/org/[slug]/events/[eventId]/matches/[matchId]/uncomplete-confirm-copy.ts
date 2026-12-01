@@ -30,8 +30,6 @@ export interface UncompletePreflight {
   forfeitsToVoid?: number;
   /** One of them reached beyond its own bout, so the whole call refuses. */
   forfeitBlocked?: boolean;
-  /** A reserve took a no-show's place. That substitution is NOT undone. */
-  forfeitReplacedFighter?: boolean;
   /** Swiss rounds already drawn after this bout's round. Never re-drawn for you. */
   swissRoundsAhead?: Array<{ roundNumber: number; status: string; hasFoughtBout: boolean }>;
 }
@@ -67,7 +65,6 @@ const ASK_ORGANISER = 'organizer.matchDetail.uncompleteBodyAskOrganiser';
 const FROZEN = 'organizer.matchDetail.uncompleteBodyFrozen';
 const FORFEIT_VOIDED = 'organizer.matchDetail.uncompleteBodyForfeitVoided';
 const FORFEIT_BLOCKED = 'organizer.matchDetail.uncompleteBodyForfeitBlocked';
-const FORFEIT_REPLACEMENT = 'organizer.matchDetail.uncompleteBodyForfeitReplacement';
 const SWISS_ROUND_DRAWN = 'organizer.matchDetail.uncompleteBodySwissRoundDrawn';
 const SWISS_ROUND_FOUGHT = 'organizer.matchDetail.uncompleteBodySwissRoundFought';
 
@@ -89,14 +86,10 @@ const refusal = (key: string): UncompleteConfirmCopy => ({
  * What the forfeit records add to the body.
  *
  * Stated wherever it applies: an F disappearing from the standings is exactly
- * the kind of side effect an organiser will not predict from the word "undo",
- * and a reserve substitution SURVIVING the undo is the other one.
+ * the kind of side effect an organiser will not predict from the word "undo".
  */
 function forfeitLines(preflight: UncompletePreflight): CopyLine[] {
-  return [
-    ...((preflight.forfeitsToVoid ?? 0) > 0 ? [{ key: FORFEIT_VOIDED }] : []),
-    ...(preflight.forfeitReplacedFighter ? [{ key: FORFEIT_REPLACEMENT }] : []),
-  ];
+  return (preflight.forfeitsToVoid ?? 0) > 0 ? [{ key: FORFEIT_VOIDED }] : [];
 }
 
 /**

@@ -111,31 +111,6 @@ describe('a hand forfeit pressed again (ruling 1211)', () => {
     },
   );
 
-  it('a reserve took the Fighter’s place: the reserve’s bout is left alone', async () => {
-    vi.spyOn(Logger.prototype, 'log').mockImplementationOnce(() => undefined);
-    const again = door('single_elim', { red_registration_id: 'reg-zoe' }, [HAND]);
-
-    await expect(again.press({ forfeitingRegistrationId: 'reg-zoe' })).resolves.toMatchObject({
-      id: 'forfeit-1',
-    });
-
-    expect(again.db.writes).toEqual([]);
-    expect(again.status.calls).toEqual([]);
-  });
-
-  it('a reserve took the place and the settle of the first press failed: pressed again, it settles', async () => {
-    const again = door('single_elim', { red_registration_id: 'reg-zoe' }, [HAND]);
-    again.status.settle.mockImplementationOnce(async (input) => {
-      again.status.calls.push({ input, writesBefore: [] });
-      return MOVED;
-    });
-
-    await expect(again.press()).rejects.toThrow('must belong to the current match');
-
-    expect(again.db.writes).toEqual([]);
-    expect(again.status.calls.map(({ input }) => input.registrationId)).toEqual(['reg-paul']);
-  });
-
   it('a Fighter of another bout, pressed here, settles nobody', async () => {
     const again = door('single_elim', {}, [HAND]);
 

@@ -21,7 +21,8 @@
  *   - a bout that is gone is refused with P0001 `match_not_found:`, and nothing is written;
  *   - a completed bout whose row says a forfeit record ended it, with that record live, is refused
  *     with P0001 `match_held_by_forfeit:` (ruling 322), and nothing is written; the same bout
- *     fought on to the board's own end beside the live record is swapped;
+ *     fought on to the board's own end beside the live record is swapped, and a record a reserve
+ *     closed (0295) holds nothing;
  *   - `anon` and `authenticated` cannot execute the function; `service_role` can.
  */
 const BOUT = 'ca5c0000-0000-4000-8000-000000000302';
@@ -238,6 +239,19 @@ async function heldBout(sql, check) {
     error === undefined,
     error ? `${error.code} ${error.message}` : '',
   );
+  // The seed's other record of it is closed by a reserve (0295): with the live one taken back, the
+  // closed one holds nothing.
+  const taken = await rolledBack(sql, async (tx) => {
+    await tx`UPDATE match_forfeits SET voided_at = now()
+              WHERE match_id = ${HELD_BOUT} AND replaced_at IS NULL`;
+    await tx`UPDATE matches SET end_reason = 'forfeit' WHERE id = ${HELD_BOUT}`;
+    await swap(tx, HELD_BOUT);
+  });
+  check(
+    'a forfeit a reserve closed holds no bout',
+    taken.error === undefined,
+    taken.error ? `${taken.error.code} ${taken.error.message}` : '',
+  );
 }
 
 async function whoRunsIt(sql, check) {
@@ -252,7 +266,7 @@ async function whoRunsIt(sql, check) {
   );
 }
 
-/** Every case; 14 checks. */
+/** Every case; 15 checks. */
 export async function swapSidesCases({ sql, check }) {
   await boutWithHits(sql, check);
   await teamBout(sql, check);

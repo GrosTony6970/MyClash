@@ -766,6 +766,13 @@ two live cards it answered, "disqualify after N", and the organiser's hand
 start of the current spell out. Every door that adds, voids or answers a cause, and every retry of
 one, settles after its own write.
 
+A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**
+(`match_forfeits.replaced_at`, migration `0295`, ruling 1215; `matches/forfeit-replaced.ts`): it is
+not the live record of its bout any more, so it holds no result, the HEMA Ratings file keeps the
+bout, and the reserve forfeits, gets a black card or has either taken back as any fighter. It is not
+voided: it stays a cause of its own fighter's status, until an organiser voids it, which leaves the
+reserve's bout alone. A replaced fighter is nobody's reserve while the record stands.
+
 The remaining status columns follow the same shape and are not drawn separately:
 
 | Table                  | States                                                     |

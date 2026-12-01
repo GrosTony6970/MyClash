@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { BLACK_CARD_REASONS } from '@myclash/rulesets';
+import { isReplaced } from '../matches/forfeit-replaced';
 import type { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -81,7 +82,7 @@ async function blackCardForfeit(db: Client, card: Row): Promise<Row | null> {
   const side = savedCardSide(card);
   const forfeits = await db
     .from('match_forfeits')
-    .select('id, replacement_registration_id, created_at')
+    .select('id, replaced_at, created_at')
     .eq('match_id', card['match_id'] as string)
     .eq(side.kind === 'team' ? 'forfeiting_team_id' : 'forfeiting_registration_id', side.id)
     .in('reason', BLACK_CARD_REASONS)
@@ -96,7 +97,8 @@ async function blackCardForfeit(db: Client, card: Row): Promise<Row | null> {
  * the pad are refused for everybody, so nobody could end them again. A fact
  * of the Event, with no super admin bypass: a super admin is the one caller
  * who gets this far. A reserve in the Fighter's place is not undone by it (it
- * never writes `bracket_slots`).
+ * never writes `bracket_slots`): the organiser voids the closed record first,
+ * which brings back no bout, and the card then has no forfeit to take back.
  *
  * A later forfeit of the Fighter and a confirmed review no longer refuse
  * (rulings 106, 107): they were refused only because the void wrote back the
@@ -108,7 +110,7 @@ async function assertUndoable(deps: Deps, forfeit: Row, card: Row): Promise<void
   if (await deps.frozenResults?.isEventOver(card['match_id'] as string)) {
     throw refused('The Event is over: nobody could end the bouts this black card closed');
   }
-  if (forfeit['replacement_registration_id']) {
+  if (isReplaced(forfeit)) {
     throw refused('A reserve took the place of the fighter this black card put out');
   }
 }

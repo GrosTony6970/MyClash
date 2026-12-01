@@ -50,6 +50,8 @@ function refusalReason(refusal: HttpException): string {
  * and a resend never undoes it. So:
  * - the first send stopped before its forfeit: no take-back since the card, the resend forfeits;
  * - it stopped between the record and the bout: the resend completes the bout from the record;
+ * - it seated a reserve in the Fighter's place, which closed the record (ruling 1215): the resend
+ *   leaves the reserve's bout alone;
  * - its forfeit ran and was taken back: the resend leaves the bout as the organiser left it;
  * - a later black card, after an earlier forfeit was taken back before it: that take-back is older
  *   than the later card, so the later card forfeits on its first send and on its resend;

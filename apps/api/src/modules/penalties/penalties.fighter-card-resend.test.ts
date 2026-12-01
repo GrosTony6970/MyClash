@@ -26,7 +26,7 @@ import {
  */
 
 const RECORD_SELECT =
-  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state';
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at';
 
 const ENDS_THE_BOUT: CardPath = { first: 'match', second: 'match' };
 const SAVED_AT = '2026-10-20T10:00:00.000Z';
@@ -128,6 +128,10 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
       ['match_id', 'm1'],
     ]);
     expect(selectsFor(again.db.from, 'match_forfeits')).toEqual([RECORD_SELECT, 'id']);
+    expect(filtersFor(again.db.from, 'match_forfeits', 'is')).toEqual([
+      ['voided_at', null],
+      ['replaced_at', null],
+    ]);
     expect(log).toHaveBeenCalledWith(
       `A resend of the black card of registration reg-blue saved at ${SAVED_AT} forfeits nothing: a forfeit of bout m1 was taken back since`,
     );
@@ -310,7 +314,10 @@ describe('a Fighter’s black card sent again over its record and a bout in play
 
   it('a reserve took the Fighter’s place: their bout is left alone, and it says so', async () => {
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-    const again = resendDoor({ forfeit: CUT_SHORT, bout: { blue_registration_id: 'reg-zoe' } });
+    const again = resendDoor({
+      forfeit: { ...CUT_SHORT, replaced_at: SAVED_AT },
+      bout: { blue_registration_id: 'reg-zoe' },
+    });
 
     await expect(send(again)).resolves.toMatchObject(ANSWERED);
 

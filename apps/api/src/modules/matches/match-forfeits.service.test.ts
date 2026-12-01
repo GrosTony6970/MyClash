@@ -709,6 +709,13 @@ function matchRow(input: { phaseType: string; status: string }) {
  * correction cannot recur".
  */
 describe('MatchForfeitsService — override regressions', () => {
+  const LIVE_RECORD = {
+    id: 'forfeit-1',
+    match_id: 'match-1',
+    forfeiting_registration_id: 'reg-red',
+    voided_at: null,
+  };
+
   it('refuses a second override with a conflict instead of silently discarding it', async () => {
     // Was: the early return handed back the existing row, the route answered
     // 201, and the admin page reported success while the score never moved.
@@ -716,7 +723,7 @@ describe('MatchForfeitsService — override regressions', () => {
     // the case migration 0177 exists for — was impossible through any UI.
     const supabase = mockSupabase({
       matches: { rows: [matchRow({ phaseType: 'pool', status: 'completed' })] },
-      match_forfeits: { rows: [{ id: 'forfeit-1', match_id: 'match-1', voided_at: null }] },
+      match_forfeits: { rows: [LIVE_RECORD] },
     });
     const service = new MatchForfeitsService(
       supabase as never,
@@ -744,7 +751,7 @@ describe('MatchForfeitsService — override regressions', () => {
     // return the existing row rather than erroring at the referee.
     const supabase = mockSupabase({
       matches: { rows: [matchRow({ phaseType: 'pool', status: 'running' })] },
-      match_forfeits: { rows: [{ id: 'forfeit-1', match_id: 'match-1', voided_at: null }] },
+      match_forfeits: { rows: [LIVE_RECORD] },
     });
     const service = new MatchForfeitsService(
       supabase as never,

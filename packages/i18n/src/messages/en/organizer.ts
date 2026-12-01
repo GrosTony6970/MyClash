@@ -2657,8 +2657,6 @@ export const organizer = {
       'The forfeit recorded on this bout is cancelled, so it stops counting in the standings.',
     uncompleteBodyForfeitBlocked:
       'This bout was closed by a forfeit that took the fighter out of the tournament, or the fighter is out of it now. Void that record first, from the forfeit panel on this bout.',
-    uncompleteBodyForfeitReplacement:
-      'A reserve took the missing fighter’s place in the draw. That stays as it is.',
     uncompleteBodySwissRoundDrawn:
       'Round {round} has already been drawn from these standings and announced to the fighters. It stays exactly as drawn — delete it from the Swiss rounds tab if you want it redrawn.',
     uncompleteBodySwissRoundFought:
@@ -2943,6 +2941,10 @@ export const organizer = {
       'Only this bout reopens, and it stays on while the fighter is out. The record that closed it still holds the fighter out: voiding that record brings them back in, unless something else holds them out.',
     voidRecordBodyChildParentGone:
       'Only this bout reopens. The withdrawal that closed it has already been voided, so nothing else changes.',
+    voidRecordBodyReplaced:
+      'A reserve has this fighter’s place, so the match stays as it is. Only the fighter’s forfeit is taken back.',
+    // A forfeit a reserve closed by taking the fighter's place (ruling 1215).
+    replacedRecordTitle: 'A reserve replaced the fighter who forfeited this match',
     voidRecordFailed: 'Could not void this record.',
     // Seeding drift. The remedies are ordered cheapest-first on purpose:
     // Regenerate sits on the same card and destroys every bout already

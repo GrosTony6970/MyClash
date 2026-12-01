@@ -2628,8 +2628,6 @@ export const organizer = {
       'Le forfait enregistré sur cet assaut est annulé : il cesse de compter au classement.',
     uncompleteBodyForfeitBlocked:
       'Cet assaut a été clôturé par un forfait qui a retiré le combattant du tournoi, ou le combattant est désormais hors du tournoi. Annulez d’abord cet enregistrement, depuis le panneau forfait de cet assaut.',
-    uncompleteBodyForfeitReplacement:
-      'Un remplaçant a pris la place du combattant absent dans le tableau. Cela reste inchangé.',
     uncompleteBodySwissRoundDrawn:
       'La ronde {round} a déjà été tirée à partir de ce classement et annoncée aux combattants. Elle reste telle quelle — supprimez-la depuis l’onglet des rondes suisses si vous voulez la retirer.',
     uncompleteBodySwissRoundFought:
@@ -2914,6 +2912,9 @@ export const organizer = {
       'Seul cet assaut est rouvert, et il le reste tant que le combattant est hors du tournoi. L’enregistrement qui l’a fermé tient toujours le combattant hors du tournoi : l’annuler le fait revenir, sauf si autre chose l’en tient écarté.',
     voidRecordBodyChildParentGone:
       'Seul cet assaut est rouvert. Le forfait qui l’avait fermé a déjà été annulé, donc rien d’autre ne change.',
+    voidRecordBodyReplaced:
+      'Un remplaçant a pris la place de ce combattant, donc l’assaut reste tel quel. Seul le forfait du combattant est annulé.',
+    replacedRecordTitle: 'Un remplaçant a pris la place du combattant déclaré forfait',
     voidRecordFailed: 'Impossible d’annuler cet enregistrement.',
     seedingDriftPending:
       'Un résultat de poule a changé. Le tableau se réamorce tout seul dès que cette poule est de nouveau terminée — rien à faire ici pour l’instant.',

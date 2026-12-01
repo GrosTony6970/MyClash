@@ -113,6 +113,7 @@ describe('ScoringService.recomputeMatchScore — a correction on a finished bout
     // reason on the row. Completed again, the bout is nobody's to take back.
     it.each([
       ['its record is voided', [{ ...LIVE_RECORD, voided_at: '2026-01-01T00:10:00Z' }]],
+      ['a reserve closed its record', [{ ...LIVE_RECORD, replaced_at: '2026-01-01T00:10:00Z' }]],
       ['only another bout has a record', []],
     ])('follows its sheet when %s', async (_name, records) => {
       const { service, written } = setup(held(), SHEET_3_4, OVER_EVENT, [], records);

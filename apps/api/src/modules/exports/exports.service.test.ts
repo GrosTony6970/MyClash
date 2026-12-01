@@ -204,12 +204,13 @@ describe('ExportsService — HEMA Ratings submission', () => {
     );
   });
 
-  it('only counts un-voided forfeits', async () => {
+  it('only counts live forfeits: not voided, not closed by a reserve (ruling 1215)', async () => {
     const { service, recorded } = makeService(BASE);
     await service.previewHemaRatingsSubmission('event-1');
 
     const forfeitQuery = recorded.find((entry) => entry.table === 'match_forfeits');
     expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'voided_at', value: null });
+    expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'replaced_at', value: null });
   });
 
   it('throws in our words instead of exporting an empty file when a query fails', async () => {

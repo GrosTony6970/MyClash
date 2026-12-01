@@ -423,8 +423,6 @@ export class MatchCompletionService {
       forfeitsToVoid: forfeits.length,
       forfeitBlocked: blockedReason !== null,
       forfeitBlockedReason: blockedReason,
-      /** A reserve took a no-show's place; that substitution is NOT undone. */
-      forfeitReplacedFighter: forfeits.some((record) => record.replacementRegistrationId !== null),
     };
   }
 

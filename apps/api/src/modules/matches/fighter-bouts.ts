@@ -312,8 +312,8 @@ export async function rulesetsOfBoutsPutBack(
 
 /**
  * Which of these bouts are mid-bout ('running' or 'paused'), so must not be rewritten: a bout whose
- * forfeit was cut short before it was completed, or one a reserve took the place in, is fought under
- * a live record. (A reset, a Reopen and a correction void the record first.) Restoring the snapshot
+ * forfeit was cut short before it was completed is fought under a live record. (A reset, a Reopen
+ * and a correction void the record first; a reserve's bout is under none.) Restoring the snapshot
  * over one would wipe its score. One fought to a finish is 'completed' again; the caller pairs this
  * with `recordedResultDiverged` for that case.
  */

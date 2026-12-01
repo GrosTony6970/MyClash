@@ -43,7 +43,8 @@ export async function putBackSinceCard(
 /**
  * Whether any forfeit of the bout was taken back at or after the card was saved (ruling 1132). Any
  * forfeit counts, of either side and for any reason: a take-back puts the bout back in play, and a
- * resend must not end it again over the organiser's hand (ruling 1111). The time of the take-back
+ * resend must not end it again over the organiser's hand (ruling 1111). Not one a reserve closed
+ * (ruling 1215): its take-back puts nothing back in play. The time of the take-back
  * places it, not the time the forfeit was written: a forfeit made before the card and voided after
  * it counts too, and a forfeit voided before the card belongs to an earlier moment and does not.
  * Two clocks meet here: `voided_at` is the app's, `recorded_at` the database's. A take-back up to
@@ -58,6 +59,7 @@ async function takenBackSince(db: Client, matchId: string, since: string) {
     .select('id')
     .eq('match_id', matchId)
     .not('voided_at', 'is', null)
+    .is('replaced_at', null)
     .gte('voided_at', since)
     .limit(1);
   // Read as none, a resend forfeited the bout again over an organiser's take-back.

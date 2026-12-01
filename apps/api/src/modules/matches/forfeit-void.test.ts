@@ -21,7 +21,6 @@ const record: ActiveForfeitRecord = {
   matchId: 'm-1',
   forfeitingRegistrationId: 'reg-a',
   forfeitingTeamId: null,
-  replacementRegistrationId: null,
   fighterOutcome: null,
   autoCreated: false,
 };
@@ -62,7 +61,7 @@ describe('the reads a Reset or a Reopen decides on', () => {
     await expect(assertForfeitsVoidableHere(db.service as never, [team])).resolves.toBeUndefined();
   });
 
-  it('reads each record with its side, a Registration or a team', async () => {
+  it('reads each live record with its side, a Registration or a team', async () => {
     const db = mockSupabase({
       match_forfeits: {
         rows: [
@@ -71,11 +70,14 @@ describe('the reads a Reset or a Reopen decides on', () => {
             match_id: 'm-1',
             forfeiting_registration_id: null,
             forfeiting_team_id: 'team-a',
-            replacement_registration_id: null,
             fighter_outcome: null,
             auto_created: false,
             voided_at: null,
+            replaced_at: null,
           },
+          // Voided, and closed by a reserve (ruling 1215): neither is a live record of the bout.
+          { id: 'f-void', match_id: 'm-1', voided_at: '2026-11-25T10:00:00Z', replaced_at: null },
+          { id: 'f-closed', match_id: 'm-1', voided_at: null, replaced_at: '2026-11-25T10:00:00Z' },
         ],
       },
     });
@@ -86,13 +88,12 @@ describe('the reads a Reset or a Reopen decides on', () => {
         matchId: 'm-1',
         forfeitingRegistrationId: null,
         forfeitingTeamId: 'team-a',
-        replacementRegistrationId: null,
         fighterOutcome: null,
         autoCreated: false,
       },
     ]);
     expect(selectsFor(db.from, 'match_forfeits')).toEqual([
-      'id, match_id, forfeiting_registration_id, forfeiting_team_id, replacement_registration_id, fighter_outcome, auto_created',
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created',
     ]);
   });
 

@@ -23,7 +23,7 @@ export function forfeitEndReason(reason: string): 'black_card' | 'forfeit' | 'ov
 }
 
 /**
- * Named one by one: a value added above fails the typecheck until it is placed here. 0294's
+ * Named one by one: a value added above fails the typecheck until it is placed here. 0295's
  * `swap_exchange_sides` holds the same list; `matches.swap-colours.test.ts` keeps them equal.
  */
 export const RECORD_END_REASONS: Record<ReturnType<typeof forfeitEndReason>, true> = {
@@ -49,7 +49,7 @@ export function endedByForfeitRecord(bout: { status?: unknown; end_reason?: unkn
 /**
  * The refusal of a door that moves what a held bout's result is read from (ruling 322): the
  * colour swap, asked before it writes (`ScoringService.assertNoRecordHolds`) and by its database
- * function (0294, `match_held_by_forfeit:`), which closes the gap between the two.
+ * function (0295, `match_held_by_forfeit:`), which closes the gap between the two.
  */
 export function forfeitHoldsMatch(): BadRequestException {
   return new BadRequestException('A forfeit holds this match: take the forfeit back first');

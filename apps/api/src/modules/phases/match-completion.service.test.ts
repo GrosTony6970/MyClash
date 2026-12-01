@@ -508,7 +508,7 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
         id: 'forfeit-1',
         match_id: 'match-r1p1',
         forfeiting_registration_id: 'reg-a',
-        replacement_registration_id: null,
+        replaced_at: null,
         parent_forfeit_id: null,
         auto_created: false,
         voided_at: null,
@@ -619,7 +619,7 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
           id: 'forfeit-child',
           match_id: 'pool-later',
           forfeiting_registration_id: 'reg-a',
-          replacement_registration_id: null,
+          replaced_at: null,
           parent_forfeit_id: 'forfeit-1',
           auto_created: true,
           voided_at: null,
@@ -660,26 +660,30 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
     expect(selectsFor(supabase.from, 'match_forfeits')[0]).toContain('auto_created');
   });
 
-  it('voids a record that swapped a reserve in, without touching the bracket', async () => {
-    // Reachable only once the reserve has actually fought — and at that point
-    // `voidForfeit` refuses forever (`resulting_match_state` says 'scheduled'),
-    // so refusing here too would leave the record unremovable by any route while
-    // the HEMA export keeps dropping a real bout as a walkover.
-    //
-    // Entering a substitute changed the FIELD, not this result. Undoing a result
-    // must not un-enter a fighter who may have fought elsewhere since.
+  it('leaves a record a reserve closed: it refuses nothing, and is not voided (ruling 1215)', async () => {
+    // The result undone is the reserve's. The record put its own Fighter out, which refuses a
+    // live one; closed, it is the cause of that status and nothing of this bout.
     const supabase = uncompleteSupabase({
       ...bracketFixture(false),
-      ...matchOnlyForfeit({ replacement_registration_id: 'reg-reserve' }),
+      ...matchOnlyForfeit({
+        replaced_at: '2026-10-01T10:00:00.000Z',
+        fighter_outcome: 'disqualified',
+      }),
+      registrations: [{ id: 'reg-a', status: 'disqualified' }],
     });
-
-    await new MatchCompletionService(
+    const service = new MatchCompletionService(
       supabase as never,
-      openEvent() as never,
+      { ...openEvent(), isEventOver: async () => false } as never,
       { clearDownstreamOf: vi.fn().mockResolvedValue(undefined) } as never,
-    ).onMatchUncompleted('match-r1p1', { actor: ORGANISER });
+    );
 
-    expect(supabase.writes.filter((w) => w.table === 'match_forfeits')).toHaveLength(1);
+    await expect(service.previewUncompletion('match-r1p1', ORGANISER)).resolves.toMatchObject({
+      forfeitsToVoid: 0,
+      forfeitBlocked: false,
+    });
+    await service.onMatchUncompleted('match-r1p1', { actor: ORGANISER });
+
+    expect(supabase.writes.filter((w) => w.table === 'match_forfeits')).toEqual([]);
     expect(supabase.writes.some((w) => w.table === 'bracket_slots')).toBe(false);
   });
 

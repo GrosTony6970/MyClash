@@ -59,7 +59,7 @@ export interface SubmissionMatch {
   winnerPersonId: string | null;
   /** matches.end_reason — 'max_doubles' means both fighters lost. */
   endReason: string | null;
-  /** True when an un-voided match_forfeits row covers this match. */
+  /** True when a live match_forfeits row covers this match: not voided, not closed by a reserve. */
   forfeited: boolean;
   phaseType: string;
   /** phases.config_json — carries wbRounds/lbRounds for double elimination. */

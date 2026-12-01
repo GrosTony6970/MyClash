@@ -167,7 +167,8 @@ export class ExportsService {
       ),
       // Fetched separately rather than embedded: match_forfeits carries its own
       // tournament_id, and an embed would be one more array-vs-object shape to
-      // get wrong. Un-voided rows only.
+      // get wrong. Un-voided rows only, and none a reserve closed (ruling 1215):
+      // the reserve fought that bout.
       //
       // FORFEIT_REASONS, not every row: the table also holds result overrides,
       // and this set is what drops a match from the HEMA Ratings submission as
@@ -178,7 +179,8 @@ export class ExportsService {
           .select('id, match_id')
           .in('tournament_id', tournamentIds)
           .in('reason', [...FORFEIT_REASONS])
-          .is('voided_at', null),
+          .is('voided_at', null)
+          .is('replaced_at', null),
       ),
     ]);
 

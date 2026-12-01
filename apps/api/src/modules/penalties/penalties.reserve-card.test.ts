@@ -1,0 +1,155 @@
+import { ConflictException, Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { filtersFor, scopedTo, writesTo } from '../../common/testing/supabase-chain';
+import {
+  FORFEIT,
+  REFUSED,
+  blackCard,
+  setup,
+  type Seed,
+} from './penalties.void-black-card.fixtures';
+
+/**
+ * Ruling 1215. Paul did not show, and Chloé (`reg-blue`), a reserve, took his place: his forfeit is
+ * closed (`replaced_at`), and her black card acts as any Fighter's, on its first send, on its resend
+ * and when it is taken back.
+ */
+
+const SAVED_AT = '2026-10-20T10:00:00.000Z';
+const CARD = blackCard({ client_uuid: 'card-uuid', reason: 'dangerous', recorded_at: SAVED_AT });
+/** Paul's forfeit, by a black card of his own: closed by Chloé. */
+const PAULS = {
+  ...FORFEIT,
+  id: 'forfeit-paul',
+  forfeiting_registration_id: 'reg-paul',
+  winner_registration_id: 'reg-red',
+  reason: 'black_card_1',
+  replacement_registration_id: 'reg-blue',
+  replaced_at: '2026-10-20T09:00:00.000Z',
+  resulting_match_state: {},
+};
+
+const door = (seed: Seed = {}) =>
+  setup({
+    forfeit: null,
+    otherForfeits: [PAULS],
+    cardPath: { first: 'match', second: 'match' },
+    ...seed,
+  });
+
+const send = ({ service }: ReturnType<typeof door>, registrationId = 'reg-blue') =>
+  service.createPenalty(
+    'm1',
+    {
+      clientUuid: 'card-uuid',
+      sequence: 1,
+      registrationId,
+      directCard: 'black',
+      reason: 'dangerous',
+      occurredAt: SAVED_AT,
+    } as never,
+    { staffAccountId: 'staff-1' },
+  );
+
+/** Chloé's forfeit, her bout ended by it, and nothing on Paul's record. */
+function forfeitedByChloe({ db }: ReturnType<typeof door>) {
+  const records = writesTo(db, 'match_forfeits');
+  expect(records.filter((write) => write.op === 'insert').map((write) => write.row)).toEqual([
+    expect.objectContaining({
+      match_id: 'm1',
+      forfeiting_registration_id: 'reg-blue',
+      reason: 'black_card_1',
+    }),
+  ]);
+  expect(records.map((write) => scopedTo(write, 'id'))).not.toContain('forfeit-paul');
+  expect(writesTo(db, 'matches').map((write) => write.row)).toEqual([
+    expect.objectContaining({
+      status: 'completed',
+      winner_registration_id: 'reg-red',
+      end_reason: 'black_card',
+    }),
+  ]);
+}
+
+describe('a black card of the reserve who took a no-show’s place', () => {
+  it('its first send forfeits the bout', async () => {
+    const first = door({ cards: [] });
+
+    await send(first);
+
+    forfeitedByChloe(first);
+  });
+
+  it('its resend, the forfeit never made, forfeits it', async () => {
+    const again = door({ cards: [CARD] });
+
+    await expect(send(again)).resolves.toMatchObject({ id: 'card-black' });
+
+    forfeitedByChloe(again);
+  });
+
+  // A take-back of Paul's closed forfeit puts nothing back in play: it stops no card.
+  it('its resend, Paul’s closed forfeit taken back since the card, forfeits it', async () => {
+    const takenBack = { ...PAULS, voided_at: '2026-10-20T10:02:00.000Z' };
+    const again = door({ cards: [CARD], otherForfeits: [takenBack] });
+
+    await send(again);
+
+    forfeitedByChloe(again);
+    expect(filtersFor(again.db.from, 'match_forfeits', 'is')).toContainEqual(['replaced_at', null]);
+  });
+
+  it('its take-back puts her bout back, and leaves Paul’s record', async () => {
+    const { db, undo } = setup({ otherForfeits: [PAULS] });
+
+    await undo();
+
+    expect(writesTo(db, 'match_forfeits').map((write) => scopedTo(write, 'id'))).toEqual([
+      'forfeit-1',
+    ]);
+    expect(writesTo(db, 'matches').map((write) => write.row)).toEqual([
+      expect.objectContaining({ status: 'running', winner_registration_id: null }),
+    ]);
+  });
+});
+
+describe('the black card of the Fighter a reserve replaced', () => {
+  const PAULS_CARD = blackCard({ ...CARD, id: 'card-paul', registration_id: 'reg-paul' });
+
+  it('sent again forfeits nothing: its record was closed', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const again = door({ cards: [PAULS_CARD] });
+
+    await expect(send(again, 'reg-paul')).resolves.toMatchObject({ id: 'card-paul' });
+
+    expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
+    expect(writesTo(again.db, 'matches')).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      'The forfeit of bout m1 completes nothing: its Fighter left the bout',
+    );
+    // The card is a cause of his status: he is settled, as after any card.
+    expect(again.status.calls.map(({ input }) => input.registrationId)).toEqual(['reg-paul']);
+    log.mockRestore();
+  });
+
+  it('is not taken back while its closed record stands', async () => {
+    const { db, undo } = door({ cards: [PAULS_CARD] });
+
+    const refusal = await undo('card-paul').catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ConflictException);
+    expect((refusal as ConflictException).getResponse()).toMatchObject(REFUSED);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('is, once the organiser voided that record: the bout is left alone', async () => {
+    const voided = { ...PAULS, voided_at: '2026-10-20T11:00:00.000Z' };
+    const { db, undo } = door({ cards: [PAULS_CARD], otherForfeits: [voided] });
+
+    await undo('card-paul');
+
+    expect(writesTo(db, 'match_penalties')).toHaveLength(1);
+    expect(writesTo(db, 'matches')).toEqual([]);
+    expect(writesTo(db, 'match_forfeits')).toEqual([]);
+  });
+});

@@ -1513,7 +1513,8 @@ export class ScoringService {
       .from('match_forfeits')
       .select('id')
       .eq('match_id', m['id'] as string)
-      .is('voided_at', null);
+      .is('voided_at', null)
+      .is('replaced_at', null);
     if (error) throw new Error(`Could not read the forfeit record of a match: ${error.message}`);
     return (data ?? []).length > 0;
   }
@@ -1656,7 +1657,8 @@ export class ScoringService {
       .from('match_forfeits')
       .select('previous_match_state')
       .eq('match_id', matchId)
-      .is('voided_at', null);
+      .is('voided_at', null)
+      .is('replaced_at', null);
     if (error) throw new Error(`Could not read the forfeit record of a match: ${error.message}`);
     const record = ((data ?? []) as Array<{ previous_match_state: HeldResult['found'] }>)[0];
     return record ? { row, found: record.previous_match_state } : null;

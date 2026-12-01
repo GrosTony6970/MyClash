@@ -125,6 +125,11 @@
       "hits": 2,
       "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); holds back Fighters who share a bout (`:198`)"
     },
+    "apps/api/src/modules/matches/forfeit-replaced.ts": {
+      "verdict": "individual-only",
+      "hits": 3,
+      "why": "a forfeit a reserve closed (0295): a team forfeits as a whole and takes no reserve (call 13), so a team's record is left out by name (`isTeamRecord`) and the side left is a Fighter's, judged with `named-side.ts`"
+    },
     "apps/api/src/modules/matches/forfeit-side.ts": {
       "verdict": "side-key",
       "hits": 11,
@@ -142,7 +147,7 @@
     },
     "apps/api/src/modules/matches/match-forfeits.service.ts": {
       "verdict": "side-key",
-      "hits": 47,
+      "hits": 48,
       "why": "the forfeit door judges its side with `named-side.ts` (`assertWritable`) and writes both sides through `forfeitSideColumns`; a re-advance reads the restored winner by `sideKey` (`readvanceIfDecided`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back, by the Fighter's own side of the bout and of its slot (guarded in `createForfeit`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
@@ -861,6 +866,11 @@
       "hits": 4,
       "why": "the colour swap moves each side whole, its Registration and its team together (`:63`-`:66`), so a team bout and an individual bout swap alike; it compares no side, and the winner columns name a side, so they stay"
     },
+    "packages/db/migrations/0295_forfeit_closed_by_reserve.sql": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "0294's colour swap again: each side moves whole, its Registration and its team together; the closed forfeit is a Fighter's (a team takes no reserve) and names no side of the bout"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -959,6 +969,11 @@
       "verdict": "no-side-read",
       "hits": 2,
       "why": "writes one forfeit row to probe the draw CHECK; reads no side"
+    },
+    "scripts/lib/replaced-forfeit-probe.mjs": {
+      "verdict": "no-side-read",
+      "hits": 2,
+      "why": "writes forfeit rows to probe the closed forfeit's index and CHECK; reads no side"
     },
     "scripts/lib/swap-sides-probe.mjs": {
       "verdict": "no-side-read",

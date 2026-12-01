@@ -106,8 +106,18 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
     expect(recompute).not.toHaveBeenCalled();
   });
 
+  it('nor is one a reserve fought to its end: the record they closed holds nothing (ruling 1215)', async () => {
+    const { scoring, recompute } = setup('completed', [
+      record('scheduled', { replaced_at: '2026-04-25T09:00:00.000Z' }),
+    ]);
+
+    await scoring.clockAction(BOUT, 'reopen');
+
+    expect(recompute).not.toHaveBeenCalled();
+  });
+
   it('a bout being fought pays one read, and its sheet is not read', async () => {
-    // A reserve took the no-show's place: the record lives on a bout never completed.
+    // Its send stopped after the record: the bout was never completed.
     const { db, scoring, recompute } = setup('running', FORFEITED);
 
     await scoring.clockAction(BOUT, 'halt');
@@ -135,7 +145,10 @@ describe('ScoringService.clockAction — the sheet after the clock (ruling 331)'
 
     expect(selectsFor(db.from, 'matches')).toEqual(['status, red_score, blue_score']);
     expect(selectsFor(db.from, 'match_forfeits')).toEqual(['previous_match_state']);
-    expect(filtersFor(db.from, 'match_forfeits', 'is')).toEqual([['voided_at', null]]);
+    expect(filtersFor(db.from, 'match_forfeits', 'is')).toEqual([
+      ['voided_at', null],
+      ['replaced_at', null],
+    ]);
   });
 
   it.each<'bout' | 'record'>(['bout', 'record'])(

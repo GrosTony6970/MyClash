@@ -2557,7 +2557,7 @@ export interface paths {
     };
     /**
      * The live forfeit or result override on this match, or null (organizer+)
-     * @description Organiser-scoped, not public: it carries the reason a bout was stopped or corrected. One live record per match is a DB invariant, so a second attempt conflicts — this is how the organiser sees the record they must void first.
+     * @description Organiser-scoped, not public: it carries the reason a bout was stopped or corrected. One live record per match is a DB invariant, so a second attempt conflicts — this is how the organiser sees the record they must void first. With no live record, the last forfeit a reserve closed by taking its fighter’s place (replaced_at set): it conflicts with nothing, and voiding it leaves the match alone.
      */
     get: operations['MatchesController_getActiveForfeit'];
     put?: never;

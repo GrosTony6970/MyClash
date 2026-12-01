@@ -165,6 +165,11 @@
     // The team forfeit world (team Tournaments 1b-2), shared by the team forfeit tests and the
     // team card tests. It imports vitest.
     "src/modules/matches/match-forfeits.team.fixtures.ts",
+    // A forfeit's doubles: a Fighter's repair, a reserve's seat, the bout of a reserve. All import
+    // vitest.
+    "src/modules/matches/match-forfeits.fighter-repair.fixtures.ts",
+    "src/modules/matches/match-forfeits.reserve.fixtures.ts",
+    "src/modules/matches/match-forfeits.replaced.fixtures.ts",
     // The team card world (team Tournaments 1b-2), shared by the team card tests. It imports
     // vitest.
     "src/modules/penalties/penalties.team-card.fixtures.ts",

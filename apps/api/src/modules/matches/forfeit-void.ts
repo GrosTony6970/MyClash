@@ -6,12 +6,12 @@ import type { SupabaseService } from '../supabase/supabase.service';
  * Take a bout's forfeit record off the books, from outside MatchesService.
  *
  * A reset used to leave the active `match_forfeits` row standing. Everything
- * that reads a forfeit keys on `voided_at IS NULL` and nothing else — pool
+ * that reads a forfeit keys on `voided_at IS NULL` (and `replaced_at`, 0295) — pool
  * standings, Swiss standings, and the HEMA Ratings export, which DROPS the bout
  * from the submission as a walkover — so the F kept counting for a bout that had
  * been put back on the schedule. And because
  * `match_forfeits_one_active_per_match` is `UNIQUE(match_id) WHERE voided_at IS
- * NULL`, the replayed bout could not be forfeited again either: `existingRecord`
+ * NULL`, the replayed bout could not be forfeited again either: the door
  * returns the stale row and the write is a silent no-op.
  *
  * A FREE FUNCTION, not a service, for the same reason `revert-match.ts` is one.
@@ -52,8 +52,6 @@ export interface ActiveForfeitRecord {
   /** The side that forfeited: a Registration, or a team (0282). Exactly one is set. */
   forfeitingRegistrationId: string | null;
   forfeitingTeamId: string | null;
-  /** A reserve was swapped into the bracket for a round-1 no-show. */
-  replacementRegistrationId: string | null;
   /** What the record did to its Fighter at its time (`fighter_outcome`, 0240): null = nothing. */
   fighterOutcome: string | null;
   /** Written by the status reconcile because its Fighter was out, not by a person. */
@@ -67,7 +65,8 @@ function rowsOf(what: string, result: { data: unknown; error: { message: string 
 }
 
 /**
- * Every live record on these matches, in one read.
+ * Every live record on these matches, in one read. Not one a reserve closed (ruling 1215): the
+ * result being undone is the reserve's, and the record neither made it nor refuses its undoing.
  *
  * Batched over the root AND every dependent the cascade is about to revert: a
  * bracket semi won by forfeit is a dependent, and its record is just as capable
@@ -81,17 +80,17 @@ export async function readActiveForfeits(
   const result = await supabase
     .from('match_forfeits')
     .select(
-      'id, match_id, forfeiting_registration_id, forfeiting_team_id, replacement_registration_id, fighter_outcome, auto_created',
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created',
     )
     .in('match_id', [...matchIds])
-    .is('voided_at', null);
+    .is('voided_at', null)
+    .is('replaced_at', null);
 
   return rowsOf('The forfeits of these bouts', result).map((row) => ({
     id: row['id'] as string,
     matchId: row['match_id'] as string,
     forfeitingRegistrationId: (row['forfeiting_registration_id'] as string | null) ?? null,
     forfeitingTeamId: (row['forfeiting_team_id'] as string | null) ?? null,
-    replacementRegistrationId: (row['replacement_registration_id'] as string | null) ?? null,
     fighterOutcome: (row['fighter_outcome'] as string | null) ?? null,
     autoCreated: row['auto_created'] === true,
   }));
@@ -251,13 +250,8 @@ export const clearVoidThenFail =
   };
 
 /**
- * The only write this module performs: `voided_at` on each record.
- *
- * `bracket_slots` is deliberately untouched even when the record swapped a
- * reserve in for a round-1 no-show. Entering a substitute changed the FIELD, not
- * this result — and by the time an un-completion can reach such a record the
- * reserve has actually fought, possibly elsewhere. Undoing a result must not
- * un-enter a fighter. The pre-flight reports the substitution instead.
+ * The only write this module performs: `voided_at` on each record. `bracket_slots` is
+ * deliberately untouched: undoing a result never un-enters a fighter.
  */
 export async function voidForfeitRecords(
   supabase: Client,

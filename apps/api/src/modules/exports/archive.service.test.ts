@@ -492,6 +492,7 @@ describe('ArchiveService', () => {
         match_id: 'm-1',
         tournament_id: 't-1',
         forfeiting_registration_id: 'r-1',
+        replacement_registration_id: 'r-1',
         winner_registration_id: 'r-1',
         reason: 'injury',
         score_policy: 'keep_current',
@@ -825,6 +826,13 @@ describe('ArchiveService', () => {
       expect(inserted.registrations?.[0]).toHaveProperty('entry_status');
       expect(inserted.registrations?.[0]).toHaveProperty('out_since');
       expect(inserted.match_forfeits?.[0]).toHaveProperty('fighter_outcome');
+    });
+
+    it('closes a forfeit that names its reserve, on an archive made before 0295', async () => {
+      // 0295's CHECK refuses one left open. The rules: `archive-replaced-forfeits.test.ts`.
+      const { inserted } = await restoreScoped();
+      const named = (inserted.match_forfeits ?? []).filter((r) => r.replacement_registration_id);
+      expect(named).toEqual([expect.objectContaining({ replaced_at: expect.any(String) })]);
     });
 
     it('takes a Swiss withdrawal of an archive made before 0243 as the organiser’s', async () => {

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
 import {
+  scopedTo,
   selectsFor,
   supabaseChain,
   writesTo,
@@ -45,9 +46,9 @@ const writeNaming = (db: Db, table: string, column: string, id: string) =>
   writesTo(db, table).find((write) => (write.row as Row)[column] === id)!;
 
 describe('a no-show’s reserve, when a write after the record fails', () => {
-  it('the reserve’s stamp on the record: the reserve keeps the place', async () => {
+  it('the close of the record: the reserve keeps the place', async () => {
     const { db, forfeit } = door('single_elim', 'scheduled');
-    blipOnWrite(db, 'match_forfeits', (row) => 'replacement_registration_id' in row);
+    blipOnWrite(db, 'match_forfeits', (row) => 'replaced_at' in row);
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
@@ -173,6 +174,14 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
     expect(wouldWrite(onSlot, { id: 'slot-1', registration_a_id: 'reg-luc' })).toBe(false);
     expect(selectsFor(db.from, 'matches')).toContain('id');
     expect(selectsFor(db.from, 'bracket_slots')).toContain('id');
+    // Zoé closes the record of the Fighter she replaces (ruling 1215): not voided.
+    const [close] = writesTo(db, 'match_forfeits').filter((write) => write.op === 'update');
+    expect(close!.row).toEqual({
+      replaced_at: expect.any(String),
+      updated_at: expect.any(String),
+      replacement_registration_id: 'reg-zoe',
+    });
+    expect(scopedTo(close, 'id')).toBe('forfeit-1');
     expect(reports()).toEqual([]);
   });
 
@@ -212,7 +221,7 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
     // Asked on the bout once, and not put back on it: its names are as they were.
     expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, COMPLETED]);
     expect(updates(db, 'match_forfeits')).not.toContainEqual(
-      expect.objectContaining({ replacement_registration_id: 'reg-zoe' }),
+      expect.objectContaining({ replaced_at: expect.anything() }),
     );
     expect(warned).toHaveBeenCalledWith(
       'No reserve was seated on bout match-1: it no longer waits to be fought',

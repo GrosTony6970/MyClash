@@ -52,8 +52,8 @@
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;
- *   - the colour swap (0294, `lib/swap-sides-probe.mjs`): a bout's Fighters, stored score and every
- *     hit swap in one call, a second gives them back, a held or gone bout is refused whole;
+ *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score and hits
+ *     swap in one call, a second gives them back, a held (by no closed forfeit) or gone one refused;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -92,7 +92,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 150;
+const EXPECTED_CHECKS = 152;
 const ROLLBACK = new Error('rollback');
 
 const CLUB = 'ca5c0000-0000-4000-8000-000000000001';
@@ -149,6 +149,7 @@ const SEEDED = [
   ['match_penalties', 'id', 'ca5c0000-0000-4000-8000-000000000501'],
   ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000521'],
   ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000601'],
+  ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000602'],
   ['global_persons', 'id', REFEREE],
   ['referee_assignments', 'id', 'ca5c0000-0000-4000-8000-000000000801'],
   ['referee_skills', 'id', SKILL],

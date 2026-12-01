@@ -10,6 +10,7 @@ import { canonicalZone, DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { createStoredZip } from '../../common/stored-zip';
 import { archivedEventRefusal } from '../../common/event-readonly/event-readonly.guard';
 import { withFighterStatusCauses } from './archive-fighter-status';
+import { withReplacedForfeits } from './archive-replaced-forfeits';
 import { withSwissWithdrawalKind } from './archive-swiss-entrants';
 import { boutsWithTheirCopies, carriesBoutsWithoutCopies } from './archive-match-rules';
 import { dropRestoredPins } from './archive-pins';
@@ -500,11 +501,11 @@ export class ArchiveService {
     }
     const imagesKept = await this.storeImages(data, maps, targets.images ?? []);
 
-    // An archive made before 0240 gets the columns its Fighters' status is worked out from, on
-    // its own ids, before they are remapped.
-    Object.assign(data, withFighterStatusCauses(data, new Date().toISOString()));
-    // And before 0243, the kind of each Swiss withdrawal.
-    Object.assign(data, withSwissWithdrawalKind(data));
+    // What an older archive lacks, on its own ids, before they are remapped: what a Fighter's status
+    // is worked out from (0240), a Swiss withdrawal's kind (0243), when a reserve closed a forfeit (0295).
+    const restoredAt = new Date().toISOString();
+    Object.assign(data, withFighterStatusCauses(data, restoredAt), withSwissWithdrawalKind(data));
+    Object.assign(data, withReplacedForfeits(data, restoredAt));
 
     for (const table of INSERT_ORDER) {
       const key = TABLE_TO_ARCHIVE_KEY[table];

@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
-import { selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { completed, door } from './match-forfeits.fighter-repair.fixtures';
 import { MATCH_SELECT, refuseFirstUpdate } from './match-forfeits.team.fixtures';
 
@@ -102,15 +103,46 @@ describe('the repair of a Fighter’s black card forfeit', () => {
     expect(opened.status.calls).toEqual([]);
   });
 
-  it('leaves alone a bout a reserve took the Fighter’s place in', async () => {
+  it.each([
+    ['still their own, in the rows', {}],
+    ['a reserve’s', { red_registration_id: 'reg-zoe' }],
+  ])('leaves alone a bout a reserve closed the record of, the side %s', async (_, over) => {
+    vi.spyOn(Logger.prototype, 'log').mockImplementationOnce(() => undefined);
+    const opened = door('single_elim', over);
+
+    await opened.repair({ replaced_at: '2026-11-30T10:00:00Z' });
+
+    expect(opened.db.writes).toEqual([]);
+    expect(opened.completion.onMatchCompleted).not.toHaveBeenCalled();
+    expect(opened.status.calls).toEqual([]);
+  });
+
+  // The close of the first send failed: the record's Fighter is no side of the bout.
+  it('closes the record of a Fighter who left the bout, and leaves the bout alone', async () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementationOnce(() => undefined);
     const opened = door('single_elim', { red_registration_id: 'reg-zoe' });
 
     await opened.repair();
 
-    expect(opened.db.writes).toEqual([]);
+    expect(opened.db.writes.map(({ table, op, row }) => [table, op, row])).toEqual([
+      [
+        'match_forfeits',
+        'update',
+        { replaced_at: expect.anything(), updated_at: expect.anything() },
+      ],
+    ]);
+    expect(scopedTo(opened.db.writes[0], 'id')).toBe('forfeit-1');
     expect(opened.completion.onMatchCompleted).not.toHaveBeenCalled();
     expect(opened.status.calls).toEqual([]);
+  });
+
+  it('a close that fails is an error, sent again', async () => {
+    quietDatabaseLog();
+    vi.spyOn(Logger.prototype, 'log').mockImplementationOnce(() => undefined);
+    const opened = door('single_elim', { red_registration_id: 'reg-zoe' });
+    refuseFirstUpdate(opened.db, 'match_forfeits');
+
+    await expect(opened.repair()).rejects.toThrow('the write of match_forfeits');
   });
 
   it('a stamp that fails is reported, and the Fighter is settled', async () => {
