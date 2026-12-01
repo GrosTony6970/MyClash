@@ -123,7 +123,8 @@ const ROUTES: Route[] = [
     byPerson: false,
     call: (r, _p, event = EVENT_A) => controller.list(event, r as never),
     reached: () => persons.listPersons!,
-    handed: [EVENT_A],
+    // An editor reads the contact fields (contact-fields.roles.test.ts).
+    handed: [EVENT_A, true],
   },
   {
     name: 'getOne',
@@ -131,7 +132,7 @@ const ROUTES: Route[] = [
     byPerson: true,
     call: (r, person = ANNA) => controller.getOne(person, r as never),
     reached: () => persons.getPerson!,
-    handed: [ANNA],
+    handed: [ANNA, true],
   },
   {
     name: 'create',

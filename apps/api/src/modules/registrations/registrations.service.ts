@@ -60,17 +60,17 @@ export class RegistrationsService {
 
   // ── List ────────────────────────────────────────────────────────────────────
 
-  async list(tournamentId: string) {
+  /** `contact`: whether the caller may read the contact fields (`mayReadContactFields`). */
+  async list(tournamentId: string, contact: boolean) {
     const { data, error } = await this.supabase.service
       .from('registrations')
       .select(
         // Identity nests through persons after 0083 retired
         // registrations.fighter_id. Walk persons.global_person_id
         // to reach global_persons.
-        `
-        *,
-        persons(id, given_name, family_name, email, club_id, global_persons(id, slug, display_name))
-      `,
+        contact
+          ? '*, persons(id, given_name, family_name, email, club_id, global_persons(id, slug, display_name))'
+          : '*, persons(id, given_name, family_name, club_id, global_persons(id, slug, display_name))',
       )
       .eq('tournament_id', tournamentId)
       .order('bib_number', { ascending: true, nullsFirst: false });

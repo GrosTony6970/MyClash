@@ -24,6 +24,7 @@ import { GlobalPersonResolverService } from '../identity/global-person-resolver.
 import type { ResolveGlobalPersonResult } from '../identity/global-person-resolver.service';
 import { replaceFighterWeaponsFromCell } from '../fighters/weapon-import.util';
 import { personDeleteRefusal, personInTeamRefusal } from '../teams/person-team-seats';
+import { PERSON_SELECT, PERSON_SELECT_WITHOUT_CONTACT } from './person-select';
 import { CsvImportService } from './csv-import.service';
 import { EVENT_IMPORT_COLUMNS } from './csv-columns';
 import type { CsvRow } from './csv-import.service';
@@ -53,30 +54,32 @@ export class PersonsService {
 
   // ── List ────────────────────────────────────────────────────────────────────
 
-  async listPersons(eventId: string): Promise<Person[]> {
+  /** `contact`: whether the caller may read the contact fields (`mayReadContactFields`). */
+  async listPersons(eventId: string, contact: boolean): Promise<Person[]> {
     const { data, error } = await this.supabase.service
       .from('persons')
-      .select(`*, clubs ( name )`)
+      .select(contact ? PERSON_SELECT : PERSON_SELECT_WITHOUT_CONTACT)
       .eq('event_id', eventId)
       .order('family_name', { ascending: true })
       .order('given_name', { ascending: true });
 
     if (error) throw databaseFailed('the read of persons', error);
-    return (data ?? []).map((p) => this.mapPerson(p as Record<string, unknown>));
+    return (data ?? []).map((p) => this.mapPerson(p as unknown as Record<string, unknown>));
   }
 
   // ── Get one ─────────────────────────────────────────────────────────────────
 
-  async getPerson(personId: string): Promise<Person> {
+  /** `contact`: as `listPersons`. */
+  async getPerson(personId: string, contact: boolean): Promise<Person> {
     const { data, error } = await this.supabase.service
       .from('persons')
-      .select(`*, clubs ( name )`)
+      .select(contact ? PERSON_SELECT : PERSON_SELECT_WITHOUT_CONTACT)
       .eq('id', personId)
       .maybeSingle();
 
     if (error) throw databaseFailed('the read of persons', error);
     if (!data) throw new NotFoundException(`Person ${personId} not found`);
-    return this.mapPerson(data as Record<string, unknown>);
+    return this.mapPerson(data as unknown as Record<string, unknown>);
   }
 
   // ── Identity resolver ───────────────────────────────────────────────────────
@@ -228,7 +231,7 @@ export class PersonsService {
         claim_status: 'unclaimed',
         created_by_user_id: createdByUserId,
       })
-      .select(`*, clubs ( name )`)
+      .select(PERSON_SELECT)
       .single();
 
     if (error) throw databaseFailed('the write of persons', error);
@@ -254,7 +257,7 @@ export class PersonsService {
       .from('persons')
       .update(updates)
       .eq('id', personId)
-      .select(`*, clubs ( name )`)
+      .select(PERSON_SELECT)
       .single();
 
     if (error) throw databaseFailed('the write of persons', error);

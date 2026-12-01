@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { mayReadContactFields } from '../../common/auth/contact-fields';
 import { assertEventMember, assertTournamentMember } from '../../common/auth/event-authz';
 import { assertCanManagePerson } from '../../common/auth/person-authz';
 import {
@@ -33,8 +34,8 @@ import { CreateRegistrationDto, UpdateRegistrationStatusDto } from './dto/regist
  * A tournament's entries: who is registered, on the waitlist, checked in.
  *
  * The persons routes' two bars: reading needs membership of the Event's
- * organisation at any role (the rows carry each entrant's email); changing
- * needs `editor`; the database refuses a web delete (0238). A route addressed by a
+ * organisation at any role (the rows carry each entrant's email for an editor and above, ruling 1267);
+ * changing needs `editor`; the database refuses a web delete (0238). A route addressed by a
  * tournament, a registration or a person checks the Event that row is on, never
  * an id the caller sends. Callers are the admin pages only.
  */
@@ -89,8 +90,9 @@ export class RegistrationsController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    await assertTournamentMember(this.authz, tournamentId, userId);
-    return this.registrations.list(tournamentId);
+    const role = await assertTournamentMember(this.authz, tournamentId, userId);
+    const contact = await mayReadContactFields(this.supabase, role, userId);
+    return this.registrations.list(tournamentId, contact);
   }
 
   /** GET /api/v1/events/:eventId/registrations */

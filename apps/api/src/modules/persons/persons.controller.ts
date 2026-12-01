@@ -23,8 +23,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { mayReadContactFields } from '../../common/auth/contact-fields';
 import { assertCanManageEvent, assertEventMember } from '../../common/auth/event-authz';
-import { assertCanManagePerson } from '../../common/auth/person-authz';
+import { assertCanManagePerson, assertPersonEventMember } from '../../common/auth/person-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
@@ -51,7 +52,8 @@ export const ROSTER_IMPORT_UPLOAD: UploadLimit = {
  * to stamp `created_by_user_id`.
  *
  * Two bars, the referee board's: reading needs membership at any role, changing
- * needs `editor`. The preview is a change — the first step of an import, and it
+ * needs `editor`. What a reader sees is by role too: below `editor`, names and Clubs, not the
+ * contact fields (rulings 1259, 1267, `mayReadContactFields`). The preview is a change — the first step of an import, and it
  * names people from any organisation's roster (their email masked). A route
  * addressed by person id checks the Event the PERSON is on, never an id the caller
  * sends. Every check runs before any upload is read.
@@ -84,8 +86,10 @@ export class PersonsController {
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   @ApiResponse({ status: 200, description: 'Person list' })
   async list(@Param('eventId', ParseUUIDPipe) eventId: string, @Req() req: FastifyRequest) {
-    await assertEventMember(this.authz, eventId, await requireRequestUserId(req, this.supabase));
-    return this.persons.listPersons(eventId);
+    const userId = await requireRequestUserId(req, this.supabase);
+    const role = await assertEventMember(this.authz, eventId, userId);
+    const contact = await mayReadContactFields(this.supabase, role, userId);
+    return this.persons.listPersons(eventId, contact);
   }
 
   /**
@@ -176,13 +180,9 @@ export class PersonsController {
   @ApiResponse({ status: 200, description: 'Person detail' })
   @ApiResponse({ status: 404, description: 'Not found' })
   async getOne(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
-    await assertCanManagePerson(
-      this.authz,
-      id,
-      await requireRequestUserId(req, this.supabase),
-      'read_only',
-    );
-    return this.persons.getPerson(id);
+    const userId = await requireRequestUserId(req, this.supabase);
+    const role = await assertPersonEventMember(this.authz, id, userId);
+    return this.persons.getPerson(id, await mayReadContactFields(this.supabase, role, userId));
   }
 
   /**

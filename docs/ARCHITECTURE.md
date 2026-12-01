@@ -4229,6 +4229,8 @@ OrganizationRole:
   - referee         : assigned Lices/matches (calls actions on the piste)
   - workshop_lead   : can edit workshop content for assigned workshops
   - read_only       : view-only access (e.g. press, partners)
+  Of an Event's people, every role below editor reads names and Clubs, never the email, birth date,
+  gender category or notes (rulings 1259, 1267, `mayReadContactFields`); platform staff read them.
 
 ImplicitRole (no row needed, derived from claim status + relations):
   - competitor      : Person has registrations in this event
