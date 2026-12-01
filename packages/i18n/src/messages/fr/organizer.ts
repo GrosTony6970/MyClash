@@ -2875,6 +2875,8 @@ export const organizer = {
     save: 'Enregistrer',
     saving: 'Enregistrement…',
     forfeitTitle: 'Enregistrer un forfait',
+    forfeitPressAgain:
+      'Le forfait n’est peut-être enregistré qu’à moitié. Appuyez de nouveau pour terminer.',
     forfeitRed: 'Forfait du combattant 1',
     forfeitBlue: 'Forfait du combattant 2',
     forfeitRedTeam: "Forfait de l'équipe 1",

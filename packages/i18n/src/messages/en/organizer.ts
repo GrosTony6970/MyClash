@@ -2901,6 +2901,7 @@ export const organizer = {
     save: 'Save',
     saving: 'Saving…',
     forfeitTitle: 'Record forfeit',
+    forfeitPressAgain: 'The forfeit may be only half recorded. Press again to finish it.',
     forfeitRed: 'Fighter 1 forfeits',
     forfeitBlue: 'Fighter 2 forfeits',
     forfeitRedTeam: 'Team 1 forfeits',
