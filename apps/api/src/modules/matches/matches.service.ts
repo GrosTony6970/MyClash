@@ -168,13 +168,15 @@ export class MatchesService {
 
   /**
    * Compact header summary for the scoreboard page: fighter names, clubs, Pool,
-   * round code, weapon, referees, the rounds. Built by `matchSummaries`, the one
-   * builder, which the pad's read of a whole piste asks for many bouts.
+   * round code, weapon, referees, the rounds, both teams' members. Built by `matchSummaries`, the
+   * one builder, which the pad's read of a whole piste asks for many bouts.
    * Public endpoint — no auth required (same as getMatch).
    */
   async getMatchSummary(matchId: string) {
     const summary = (
-      await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null)
+      await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null, {
+        withTeams: true,
+      })
     ).get(matchId);
     if (!summary) throw matchNotFound();
     return summary;

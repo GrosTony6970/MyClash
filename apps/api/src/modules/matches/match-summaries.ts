@@ -21,6 +21,7 @@ import { isOver } from '../../common/live-status';
 import { asRow, boutEngineOf } from './bout-rules';
 import type { RulesetResolver } from './ruleset-resolver.service';
 import { scoredMatchFormat } from './scored-match-format';
+import { summaryTeams, type SummaryTeams } from './summary-teams';
 import { buildRoundCode, bracketCodeConfig } from './round-code.helper';
 import { fetchRefereeAssignmentIndex } from './referee-assignment-index';
 import {
@@ -37,10 +38,11 @@ const VIEW_SELECT =
 
 /**
  * `lice_id` is on the bout's row, not on the view; so is its copy of its rules (its format), and
- * so are its team sides, whose logos the view does not carry.
+ * so are its team sides, whose ids and logos the view does not carry.
  */
 const ROUND_SELECT =
-  'id, lice_id, current_round, red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, ' +
+  'id, lice_id, red_team_id, blue_team_id, current_round, ' +
+  'red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, ' +
   'match_rules(ruleset_code, ruleset_version, ruleset_config), ' +
   'red_team:teams!matches_red_team_id_fkey(logo_url), blue_team:teams!matches_blue_team_id_fkey(logo_url)';
 
@@ -82,7 +84,8 @@ interface SummaryContext {
   rulesets: Map<string, Ruleset>;
 }
 
-export type MatchSummary = ReturnType<typeof summaryOf>;
+/** The teams are there only when the read asked for them (`withTeams`). */
+export type MatchSummary = ReturnType<typeof summaryOf> & Partial<SummaryTeams>;
 
 /**
  * The rows of `table` whose `column` is one of `ids`, by `key`.
@@ -348,11 +351,15 @@ function roundStateOf(bout: Row | undefined) {
  * `rulesets` gives each bout its format as it is scored (`boutMatchFormat`). Null for a caller
  * that reads no format (a bout's name), or one wired without a resolver: the format is then the
  * copy as stored.
+ *
+ * `withTeams` lays both teams and their members over each summary (`summaryTeams`): for the reads of
+ * a bout and of a piste. A caller that names bouts only reads no roster.
  */
 export async function matchSummaries(
   db: SupabaseClient,
   matchIds: string[],
   rulesets: RulesetResolver | null,
+  { withTeams = false }: { withTeams?: boolean } = {},
 ): Promise<Map<string, MatchSummary>> {
   const views = [
     ...(
@@ -369,5 +376,13 @@ export async function matchSummaries(
     ).values(),
   ] as unknown as ViewRow[];
   const context = await contextOf(db, views, rulesets);
-  return new Map(views.map((row) => [row.match_id, summaryOf(row, context)]));
+  const asked = views.map(({ match_id, tournament_id }) => ({
+    matchId: match_id,
+    tournamentId: tournament_id,
+    row: context.bouts.get(match_id),
+  }));
+  const teams = withTeams ? await summaryTeams(db, asked) : null;
+  return new Map(
+    views.map((row) => [row.match_id, { ...summaryOf(row, context), ...teams?.get(row.match_id) }]),
+  );
 }

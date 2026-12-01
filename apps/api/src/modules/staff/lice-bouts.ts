@@ -63,6 +63,7 @@ export async function liceBouts(
     db,
     rows.map((row) => row['id'] as string),
     rulesets ?? null,
+    { withTeams: true },
   );
   return {
     liceId: (lice as { id: string }).id,
