@@ -62,6 +62,37 @@ describe('writeSwissConfig', () => {
   });
 });
 
+describe('a failed read is a fault, never "no" (ruling 1162)', () => {
+  const NO_ANSWER = { data: null, error: { code: '', message: 'TypeError: fetch failed' } };
+  const FED = {
+    rows: [
+      {
+        id: 'bracket-1',
+        tournament_id: 't1',
+        type: 'single_elim',
+        config_json: { seedingStrategy: 'by-swiss-rank' },
+      },
+    ],
+  };
+
+  it.each([
+    ['the brackets', { phases: NO_ANSWER }, 'the read of phases: no code'],
+    ['their bouts', { phases: FED, matches: NO_ANSWER }, 'the read of matches: no code'],
+  ])('%s: Resume is not let through over a bracket under way', async (_, seed, words) => {
+    quietFailedCalls();
+    await expect(
+      hasStartedDownstreamBracket(as(mockSupabase(seed)), 't1', 'swiss-1'),
+    ).rejects.toEqual(new OwnWordsError(words));
+  });
+
+  it('the config', async () => {
+    quietFailedCalls();
+    await expect(readSwissConfig(as(mockSupabase({ phases: NO_ANSWER })), 'p1')).rejects.toEqual(
+      new OwnWordsError('the read of phases: no code'),
+    );
+  });
+});
+
 describe('readSwissConfig', () => {
   it('parses the stored config of the phase it was asked for', async () => {
     // A second Swiss phase, configured differently. Reading the wrong row here

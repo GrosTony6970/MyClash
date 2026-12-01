@@ -1,6 +1,13 @@
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { mockSupabase, queriedTables, writesTo } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import {
+  mockSupabase,
+  queriedTables,
+  writesTo,
+  type ChainResult,
+} from '../../common/testing/supabase-chain';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from './swiss-pairing.service';
@@ -22,6 +29,12 @@ const unusedCollaborators = () =>
   [{} as SwissPairingService, {} as SwissSeedingService, {} as FighterStatusService] as const;
 
 const dto = {} as GenerateSwissDto;
+
+const NO_ANSWER: ChainResult = {
+  data: null,
+  error: { code: '', message: 'TypeError: fetch failed' },
+};
+const SWISS_1: ChainResult = { data: { id: 'swiss-1' }, error: null };
 
 /**
  * A Swiss phase on t1, beside the two rows the phase lookup could wrongly
@@ -105,6 +118,27 @@ describe('SwissService.generateSwiss — regenerating over an existing phase', (
 
     expect(String((failure as Error)?.message)).not.toMatch(/bout under way/);
     expect(queriedTables(supabase.from).length).toBeGreaterThan(3);
+  });
+
+  // Ruling 1162: round 3 is under way and Regenerate is pressed by mistake; the read meets a blip.
+  it.each([
+    ['the phase', 'phases', [NO_ANSWER], 'the read of phases: no code'],
+    ['its bouts', 'matches', [NO_ANSWER], 'the read of matches: no code'],
+    ['the delete', 'phases', [SWISS_1, NO_ANSWER], 'the write of phases: no code'],
+  ])('a failed call on %s is a fault, and nothing goes on', async (what, table, answers, words) => {
+    quietFailedCalls();
+    const supabase = mockSupabase({
+      phases: { rows: [{ id: 'swiss-1', tournament_id: 't1', type: 'swiss' }] },
+      matches: { rows: [] },
+      tournaments: { rows: [{ id: 't1', entrant_kind: 'individual' }] },
+      [table]: answers,
+    });
+    const service = new SwissService(as(supabase), ...unusedCollaborators());
+
+    await expect(service.generateSwiss('t1', dto, true)).rejects.toEqual(new OwnWordsError(words));
+    expect(supabase.writes.map((write) => write.op)).toEqual(
+      what === 'the delete' ? ['delete'] : [],
+    );
   });
 
   it('deletes only the phase it found', async () => {

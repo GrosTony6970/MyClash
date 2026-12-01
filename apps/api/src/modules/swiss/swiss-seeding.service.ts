@@ -103,11 +103,13 @@ export class SwissSeedingService {
     tournamentId: string,
     registrations: SeedableEntrant[],
   ): Promise<{ ratings: Map<string, number>; coverage: RatingCoverage }> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('tournaments')
       .select('weapon')
       .eq('id', tournamentId)
       .maybeSingle();
+    // A fault is not "no weapon": the draw would be refused as 0% rated.
+    if (error) throw databaseFailed('the read of tournaments', error);
     const weapon = (data as { weapon?: string | null } | null)?.weapon ?? null;
 
     const hemaIds = registrations
@@ -146,9 +148,10 @@ export class SwissSeedingService {
       .from('phases')
       .select('id, type, status')
       .eq('tournament_id', tournamentId);
-    const { data } = sourcePhaseId
+    const { data, error } = sourcePhaseId
       ? await query.eq('id', sourcePhaseId)
       : await query.eq('type', 'pool');
+    if (error) throw databaseFailed('the read of phases', error);
 
     const phase = ((data ?? []) as Array<{ id: string; type: string; status: string }>)[0];
     if (!phase) {
@@ -158,10 +161,11 @@ export class SwissSeedingService {
       });
     }
 
-    const { data: matches } = await this.supabase.service
+    const { data: matches, error: matchesError } = await this.supabase.service
       .from('matches')
       .select('id, status')
       .eq('phase_id', phase.id);
+    if (matchesError) throw databaseFailed('the read of matches', matchesError);
     const rows = (matches ?? []) as Array<{ status: string }>;
     if (rows.length === 0 || rows.some((m) => m.status !== 'completed')) {
       throw new BadRequestException({
@@ -171,10 +175,12 @@ export class SwissSeedingService {
       });
     }
 
-    const { data: members } = await this.supabase.service
+    const { data: members, error: membersError } = await this.supabase.service
       .from('pool_members')
       .select('registration_id, seed, pools!inner(sort_order, phase_id)')
       .eq('pools.phase_id', phase.id);
+    // A fault is not "nobody": the draw would have no order.
+    if (membersError) throw databaseFailed('the read of pool_members', membersError);
 
     // Snake across pools: pool A #1, pool B #1, … then the #2s. Reuses the
     // shape bracket seeding already uses so the two agree on what "pool rank"
