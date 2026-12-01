@@ -7,9 +7,9 @@ import { assertScoredAfterLastReset } from '../matches/hit-before-reset';
 import { OLDEST_PRESS_MS, pressedAtServer, pressTooOld } from '../matches/late-press';
 import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
+import { lineupNameOf, type LineupSlotEmbed } from '../matches/on-piste-read';
 import { entryIdTaken, lineupNotASide, matchGone } from '../matches/pad-refusals';
 import { checkedEntryStamp, insertKeepingWho } from '../matches/slot-stamps';
-import { personName } from '../referees/referee-match-assignments';
 import type { ScoringActor } from '../staff/staff.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { CreateLineupDto } from './dto/lineups.dto';
@@ -25,10 +25,7 @@ interface StoredLineup {
   occurred_at: string;
   recorded_at: string;
   voided: boolean;
-  team_slots: {
-    person_id: string | null;
-    persons: { given_name: string | null; family_name: string | null } | null;
-  } | null;
+  team_slots: LineupSlotEmbed;
 }
 
 /** Its sides (`BoutSideKinds`): a team's key, null for a Fighter or a side not known. */
@@ -207,16 +204,13 @@ function writeRefused(error: { code?: string; message?: string }): Error {
 
 /** A row as both doors answer it: every time in one form (milliseconds, `Z`). */
 function wireOf(row: StoredLineup): LineupRow {
-  const person = row.team_slots?.persons;
   return {
     id: row.id,
     teamId: row.team_id,
     turn: row.turn,
     position: row.position,
     teamSlotId: row.team_slot_id,
-    name: person ? personName(person) : null,
-    // A force delete keeps the row and drops its Person (ruling 1181).
-    removed: row.team_slots?.person_id === null,
+    ...lineupNameOf(row.team_slots),
     occurredAt: new Date(row.occurred_at).toISOString(),
     recordedAt: new Date(row.recorded_at).toISOString(),
     voided: row.voided,

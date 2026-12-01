@@ -43,6 +43,7 @@ import {
 import type { PhaseType, StaffRole } from '@myclash/types';
 import { getEffectiveBestOf } from '@myclash/rulesets';
 import { boutMatchFormat, shownRulesetOf } from '../matches/match-summaries';
+import { onPisteOfBout } from '../matches/on-piste-read';
 import type { Match as RulesetMatch, Ruleset } from '@myclash/rulesets';
 import type { FastifyRequest } from 'fastify';
 import {
@@ -1566,6 +1567,7 @@ export class StaffService {
     const base = this.mapDisplayMatch(row, { fightIndex, totalFightsInPool, ruleset });
     return {
       ...base,
+      ...(await onPisteOfBout(this.supabase.service, row)),
       nextMatchId: nextMatch?.id ?? null,
       nextMatch,
     };
