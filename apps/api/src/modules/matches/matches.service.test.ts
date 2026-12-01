@@ -1223,7 +1223,7 @@ describe('MatchesService', () => {
   // ── Gross slowdown guard ──────────────────────────────────────────────────
 
   describe('createExchange — gross slowdown guard', () => {
-    // CI: 519-974 ms on passing runs, 2103 ms at worst, nearly all of it the double's `vi.fn` calls.
+    // CI: up to 974 ms on passing runs, 2103 ms at worst, nearly all of it the double's `vi.fn` calls.
     // Operator, 2026-12-01: the limit is 2.5 s, and no Event ever reaches 50 hits a second.
     it('takes 50 hits at once in under 2.5 seconds (mocked DB)', async () => {
       const N = 50;
