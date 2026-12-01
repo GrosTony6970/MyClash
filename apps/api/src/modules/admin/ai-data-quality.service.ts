@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -17,6 +18,7 @@ import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 import type { DataQualityFindingStatus } from './dto/data-quality.dto';
 import { PlatformAISettingsService, toActorUuid } from './platform-ai-settings.service';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 
 type FindingType =
   | 'global_person_duplicate'
@@ -273,7 +275,7 @@ export class AIDataQualityService {
         findingCount: findings.length,
       };
     } catch (error) {
-      await this.failScan(scan.id, error instanceof Error ? error.message : 'Unknown scan error');
+      await this.failScan(scan.id, scanFailureWords(error));
       throw error;
     }
   }
@@ -303,7 +305,7 @@ export class AIDataQualityService {
       await this.finishScan(scan.id, 'completed', candidates.length, findings.length);
       return { scanId: scan.id, candidateCount: candidates.length, findingCount: findings.length };
     } catch (error) {
-      await this.failScan(scan.id, error instanceof Error ? error.message : 'Unknown scan error');
+      await this.failScan(scan.id, scanFailureWords(error));
       throw error;
     }
   }
@@ -1330,6 +1332,14 @@ function similarity(first: string, second: string): number {
   const union = new Set([...firstTokens, ...secondTokens]).size;
   return union === 0 ? 0 : intersection / union;
 }
+
+/**
+ * What a failed scan stores of its failure, which the scans' list and the Platform log show: a
+ * refusal's words, ours, else our own words or the error's kind (`logReason`). Never a message from
+ * below: a database's can hold a value, an AI provider's a part of a key.
+ */
+const scanFailureWords = (error: unknown): string =>
+  error instanceof HttpException && error.getStatus() < 500 ? error.message : logReason(error);
 
 function fingerprint(type: FindingType, entityIds: Record<string, string[]>): string {
   const stableIds = Object.entries(entityIds)

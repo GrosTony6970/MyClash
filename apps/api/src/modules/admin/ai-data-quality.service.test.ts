@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AIDataQualityService, detectPlaceholderName } from './ai-data-quality.service';
 import { OwnWordsError } from '../../common/log-reason';
@@ -939,6 +939,32 @@ describe('AIDataQualityService', () => {
 
     await expect(newService().startScan(OPERATOR)).rejects.toThrow('provider down');
     expect(scanStatuses(scans)).toEqual(['failed']);
+  });
+
+  // The scans' list and the Platform log show it: a provider's sentence can quote a part of a key.
+  it.each([
+    ['the AI scan', () => newService().startScan(OPERATOR)],
+    ['the deterministic scan', () => newService().runDeterministicScan(null)],
+  ])('%s stores its failure in our words', async (_case, run) => {
+    const stored = async (failure: unknown) => {
+      const { scans } = scanWorld('scan-broken');
+      const finders = AIDataQualityService.prototype as unknown as {
+        collectAllCandidates: () => Promise<never>;
+      };
+      vi.spyOn(finders, 'collectAllCandidates').mockRejectedValueOnce(failure);
+      await run().catch(() => undefined);
+      const patch = scans.update.mock.calls[0]?.[0] as { error_message: string };
+      return patch.error_message;
+    };
+
+    expect(await stored(new Error('Incorrect API key sk-live-1234'))).toBe('Error');
+    expect(await stored(new ServiceUnavailableException('key sk-live-1234 refused'))).not.toContain(
+      'sk-live',
+    );
+    expect(await stored(new OwnWordsError('the read of clubs: no code'))).toBe(
+      'the read of clubs: no code',
+    );
+    expect(await stored(new BadRequestException('our own refusal'))).toBe('our own refusal');
   });
 
   // A scan never says "completed" with nothing saved, and never reconciles against that.
