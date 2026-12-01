@@ -27,7 +27,10 @@ function erasure() {
     Object.fromEntries(TABLES.map((table) => [table, { data: [], error: null }])),
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );
-  return { service: new ErasureService(supabase as never), writes: supabase.writes };
+  const account = { ok: true, status: 200, data: { id: 'u1' }, detail: null };
+  const getAuthAdminUser = async () => account;
+  const service = new ErasureService({ ...supabase, getAuthAdminUser } as never);
+  return { service, writes: supabase.writes };
 }
 
 describe('what a Fighter may hide is erased', () => {

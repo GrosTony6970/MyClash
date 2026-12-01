@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { FIGHTBOOK_ROWS } from './erasure-fightbook';
 import { ErasureService } from './erasure.service';
@@ -27,6 +28,20 @@ export const PERSONAL = {
   hema_ratings_id: '1234',
 };
 
+/** What the auth server says of the account that is erased. */
+export interface AccountAnswer {
+  ok: boolean;
+  status: number;
+  data: { email?: string; email_confirmed_at?: string | null } | null;
+  detail: unknown;
+}
+export const VERIFIED: AccountAnswer = {
+  ok: true,
+  status: 200,
+  data: { email: 'Lea@example.test', email_confirmed_at: '2026-01-01T00:00:00Z' },
+  detail: null,
+};
+
 /** One call the erasure made, once it has answered. */
 export interface Call {
   table: string;
@@ -42,6 +57,7 @@ export interface Call {
 export function liveErasure(
   seed: { global_persons: SupabaseRow[]; persons: SupabaseRow[] },
   after: (call: Call) => void = () => undefined,
+  account: AccountAnswer = VERIFIED,
 ) {
   const db = mockSupabase(
     {
@@ -79,5 +95,13 @@ export function liveErasure(
       }, ko)) as typeof chain.then;
     return chain;
   });
-  return { db, service: new ErasureService(db as never) };
+  const getAuthAdminUser = vi.fn(async (id: string) => ({
+    ...account,
+    data: account.data && { id, ...account.data },
+  }));
+  return {
+    db,
+    getAuthAdminUser,
+    service: new ErasureService({ ...db, getAuthAdminUser } as never),
+  };
 }

@@ -3932,10 +3932,13 @@ Five details that matter:
   receipt.
 - **What an account deletion reaches** (`privacy/erasure-reach.ts`): the profile and the Event rows
   the account claims, every profile merged into that one, transitively, that no account holds (ruling
-  1262: an anonymisation too), and the Event rows linked to a reached profile that no account claims
-  (ruling 1261). A merged-away profile keeps `account_deleted_at` after a revert of its merge, so it
-  stays hidden. A deletion leaves alone a row another account claims, whatever profile it is linked to, and a row that only
-  shares a name or an address. It clears the personal columns (`GLOBAL_PERSON_NULLED`,
+  1262: an anonymisation too), and an Event row linked to a reached profile that no account claims, when
+  it carries the account's own confirmed address (rulings 1261, 1269). The link alone is no proof: an
+  import finds the profile by a HEMA Ratings id, a name and a Club that its owner types. A merged-away
+  profile keeps `account_deleted_at` after a revert of its merge, so it stays hidden. A deletion leaves
+  alone a row another account claims, whatever profile it is linked to, a linked row that carries
+  another address or none, and a row that is not linked. An anonymisation, a super admin's act, reaches
+  every linked row. Each clears the personal columns (`GLOBAL_PERSON_NULLED`,
   `PERSON_NULLED`); names and Clubs stay on the results (ruling 106). It reads again until a read
   finds nothing new, so a row an import lands meanwhile is cleared too.
 

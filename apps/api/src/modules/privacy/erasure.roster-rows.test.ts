@@ -1,16 +1,25 @@
 /**
- * An account deletion clears the Event rows that point to the erased profile, linked to the account
- * or not (operator ruling 1261).
+ * Which Event rows an account deletion clears (operator rulings 1261 and 1269): those the account
+ * claims, and an unclaimed one linked to the erased profile that carries the account's own verified
+ * address.
  *
- * A row is the account's only when it carries the account's address (ruling 49(b)), so a row an
- * organiser typed with another address, or none, kept the erased person's data for good.
+ * The link alone proves nothing. A Fighter types the HEMA Ratings id, the name and the Club of her own
+ * profile, and an import links a row by them: Eve types Léa's id, an organiser imports Léa, and Léa's
+ * row sits on Eve's profile. Eve's account deletion must not touch it.
  */
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { filtersFor, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { PERSON_NULLED, nulls } from './erasure-redaction';
-import { PERSONAL, liveErasure, type Call } from './erasure-live.fixtures';
+import {
+  PERSONAL,
+  VERIFIED,
+  liveErasure,
+  type AccountAnswer,
+  type Call,
+} from './erasure-live.fixtures';
 
 const LEA = 'u-lea';
 const PAUL = 'u-paul';
@@ -31,28 +40,51 @@ const row = (id: string, over: SupabaseRow): SupabaseRow => ({
 const ROWS: Record<string, SupabaseRow> = {
   claimed: { global_person_id: GP_LEA, claimed_by_user_id: LEA },
   claimedUnlinked: { claimed_by_user_id: LEA },
-  linked: { global_person_id: GP_LEA, email: 'lea.old@example.test' },
+  linked: { global_person_id: GP_LEA, email: 'LEA@Example.test' },
+  linkedNoAddress: { global_person_id: GP_LEA, email: null },
+  linkedOtherAddress: { global_person_id: GP_LEA, email: 'lea.old@example.test' },
   linkedByPaul: { global_person_id: GP_LEA, claimed_by_user_id: PAUL },
   namesake: {},
   namesakeOfOther: { global_person_id: 'gp-other' },
 };
 
-function world(after?: (call: Call, persons: SupabaseRow[]) => void) {
+function world(
+  after?: (call: Call, persons: SupabaseRow[]) => void,
+  account: AccountAnswer = VERIFIED,
+) {
   const persons = Object.entries(ROWS).map(([id, over]) => row(id, over));
   const global_persons = [
-    { id: GP_LEA, claimed_by_user_id: LEA, merged_into_id: null },
+    // The address a profile carries proves nothing: an organiser's row mints it.
+    {
+      id: GP_LEA,
+      claimed_by_user_id: LEA,
+      merged_into_id: null,
+      email: 'lea.old@example.test',
+    },
     { id: 'gp-other', claimed_by_user_id: null, merged_into_id: null },
   ];
-  const erasure = liveErasure({ global_persons, persons }, (call) => after?.(call, persons));
+  const seed = { global_persons, persons };
+  const erasure = liveErasure(seed, (call) => after?.(call, persons), account);
   const find = (id: string) => persons.find((person) => person['id'] === id)!;
   return { ...erasure, persons, find };
 }
 
+/** Lands `change` on the row between the erasure's read and its write. */
+const between = (id: string, change: SupabaseRow) => (call: Call, persons: SupabaseRow[]) => {
+  if (call.table === 'workshop_instructors' && call.nth === 1)
+    Object.assign(
+      persons.find((person) => person['id'] === id)!,
+      change,
+    );
+};
+
 const ERASED = nulls(PERSON_NULLED);
 const kept = (id: string) => row(id, ROWS[id]!);
+const CLEARED = ['claimed', 'claimedUnlinked', 'linked'];
+const LEFT = Object.keys(ROWS).filter((id) => !CLEARED.includes(id));
 
-describe('the Event rows an account deletion clears (ruling 1261)', () => {
-  it.each(['claimed', 'claimedUnlinked', 'linked'])(
+describe('the Event rows an account deletion clears (rulings 1261, 1269)', () => {
+  it.each(CLEARED)(
     'the %s row loses its personal data and its account, and keeps the name and the Club',
     async (id) => {
       const { service, find } = world();
@@ -67,25 +99,75 @@ describe('the Event rows an account deletion clears (ruling 1261)', () => {
     },
   );
 
-  it.each(['linkedByPaul', 'namesake', 'namesakeOfOther'])(
-    'the %s row is left alone',
-    async (id) => {
-      const { service, find } = world();
-      await service.redactSubject(LEA);
-      expect(find(id)).toEqual(kept(id));
+  it.each(LEFT)('the %s row is left alone', async (id) => {
+    const { service, find } = world();
+    await service.redactSubject(LEA);
+    expect(find(id)).toEqual(kept(id));
+  });
+
+  it("Eve types Léa's HEMA Ratings id, an import puts Léa's row on Eve's profile: Eve's deletion leaves it alone", async () => {
+    const leasRow = row('lea', { global_person_id: 'gp-eve' });
+    const eves = { email: 'eve@example.test', email_confirmed_at: '2026-01-01T00:00:00Z' };
+    const { service, db } = liveErasure(
+      {
+        global_persons: [
+          {
+            id: 'gp-eve',
+            claimed_by_user_id: 'u-eve',
+            merged_into_id: null,
+            hema_ratings_id: PERSONAL.hema_ratings_id,
+          },
+        ],
+        persons: [leasRow],
+      },
+      undefined,
+      { ...VERIFIED, data: eves },
+    );
+    const counts = await service.redactSubject('u-eve');
+
+    expect(leasRow).toEqual(row('lea', { global_person_id: 'gp-eve' }));
+    expect(counts['persons']).toBe(0);
+    // Nor her device's session.
+    expect(db.writes.filter((w) => w.table === 'guest_sessions')).toEqual([]);
+  });
+
+  it.each<[string, AccountAnswer]>([
+    ['not confirmed', { ...VERIFIED, data: { ...VERIFIED.data, email_confirmed_at: null } }],
+    ['absent', { ...VERIFIED, data: {} }],
+    ['gone with its account', { ok: false, status: 404, data: null, detail: null }],
+  ])('an address %s proves nothing', async (_, account) => {
+    const { service, find } = world(undefined, account);
+    await service.redactSubject(LEA);
+
+    expect(find('linked')).toEqual(kept('linked'));
+    expect(find('claimed')).toMatchObject(ERASED);
+  });
+
+  it.each([429, 500, 0, 403])(
+    'an auth server that answers %s stops it, with nothing written',
+    async (status) => {
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { service, db } = world(undefined, { ok: false, status, data: null, detail: null });
+
+      await expect(service.redactSubject(LEA)).rejects.toThrow('the read of the account failed');
+      expect(db.writes).toEqual([]);
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
     },
   );
 
   it('the reads name their rows, and the receipt counts each row once', async () => {
-    const { service, db } = world();
+    const { service, db, getAuthAdminUser } = world();
     const counts = await service.redactSubject(LEA);
 
-    expect(new Set(selectsFor(db.from, 'persons'))).toEqual(new Set(['id']));
+    expect(getAuthAdminUser.mock.calls).toEqual([[LEA]]);
+    expect(new Set(selectsFor(db.from, 'persons'))).toEqual(new Set(['id', 'id, email']));
+    expect(filtersFor(db.from, 'persons', 'in')[0]).toEqual(['global_person_id', [GP_LEA]]);
     expect(counts['persons']).toBe(3);
     expect(counts['global_persons']).toBe(1);
   });
 
-  it('device sessions and audit payloads of a linked row go too', async () => {
+  it('the device sessions of the rows it clears go too', async () => {
     const { service, db } = world();
     await service.redactSubject(LEA);
 
@@ -99,7 +181,7 @@ describe('the Event rows an account deletion clears (ruling 1261)', () => {
   // the profile forgets the account; a row that lands after that is one typed after the erasure.
   it('a row an import lands after the first read is cleared', async () => {
     const { service, find } = world((call, persons) => {
-      if (call.table === 'guest_sessions' && call.nth === 1)
+      if (call.table === 'workshop_instructors' && call.nth === 1)
         persons.push(row('late', { global_person_id: GP_LEA }));
     });
     const counts = await service.redactSubject(LEA);
@@ -108,48 +190,33 @@ describe('the Event rows an account deletion clears (ruling 1261)', () => {
     expect(counts['persons']).toBe(4);
   });
 
-  // Race: another account claims the row (its own address) between the read and the write.
+  // Race: another account claims the row between the read and the write.
   it('a row another account claims after the read is left alone', async () => {
-    const { service, find } = world((call, persons) => {
-      if (call.table === 'guest_sessions' && call.nth === 1)
-        Object.assign(
-          persons.find((p) => p['id'] === 'linked')!,
-          {
-            claimed_by_user_id: PAUL,
-            claim_status: 'claimed',
-          },
-        );
-    });
+    const claim = { claimed_by_user_id: PAUL, claim_status: 'claimed' };
+    const { service, find } = world(between('linked', claim));
     await service.redactSubject(LEA);
 
-    expect(find('linked')).toEqual({
-      ...kept('linked'),
-      claimed_by_user_id: PAUL,
-      claim_status: 'claimed',
-    });
+    expect(find('linked')).toEqual({ ...kept('linked'), ...claim });
   });
 
-  // Race: an organiser's save frees her row from the account (203a) between the read and the write.
-  it('a row freed from the account after the read is cleared', async () => {
-    const { service, find } = world((call, persons) => {
-      if (call.table === 'guest_sessions' && call.nth === 1)
-        Object.assign(
-          persons.find((p) => p['id'] === 'claimedUnlinked')!,
-          {
-            claimed_by_user_id: null,
-            claim_status: 'unclaimed',
-          },
-        );
-    });
+  // Race: an organiser gives the row another address (203a frees a claimed one): not hers any more.
+  it.each([
+    ['linked', { email: 'tom@example.test' }],
+    [
+      'claimedUnlinked',
+      { email: 'tom@example.test', claimed_by_user_id: null, claim_status: 'unclaimed' },
+    ],
+  ])('the %s row given another address after the read is left alone', async (id, change) => {
+    const { service, find } = world(between(id, change));
     await service.redactSubject(LEA);
 
-    expect(find('claimedUnlinked')).toMatchObject(ERASED);
+    expect(find(id)).toEqual({ ...kept(id), ...change });
   });
 
   it('a failed read of the rows stops it before the profile forgets the account', async () => {
     quietFailedCalls();
     const { service, db } = world();
-    const failed = failCall(db.from, { table: 'persons', verb: 'select', columns: 'id', nth: 2 });
+    const failed = failCall(db.from, { table: 'persons', verb: 'select', columns: 'id, email' });
 
     await expect(service.redactSubject(LEA)).rejects.toThrow();
     expect(failed()).toBe(true);

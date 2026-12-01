@@ -45,8 +45,8 @@ export const WORKSHOP_INSTRUCTOR_NULLED = ['bio', 'affiliation', 'photo_url'] as
 
 /**
  * Fields nulled on the event-scoped `persons` rows an erasure reaches: an account deletion, the rows
- * the account has claimed and those linked to its profile that no account has (ruling 1261); an
- * anonymisation, the rows linked to the profile. Names stay on a
+ * the account has claimed and those linked to its profile, unclaimed, that carry its verified address
+ * (ruling 1269); an anonymisation, the rows linked to the profile. Names stay on a
  * deletion; an anonymisation replaces them. The HEMA Ratings id goes (ruling 1260): it stays on the
  * row of a live account (ruling 35), and names an erased person on another public site.
  */

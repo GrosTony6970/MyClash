@@ -180,6 +180,9 @@
     // The platform admin's organisation service over seeded tables, shared by its fault and
     // owner-assignment test files (ruling 1161). It imports vitest.
     "src/modules/admin/admin-organizations.fixtures.ts",
+    // An erasure over tables that keep its writes, shared by the reach's two test files (rulings
+    // 1262, 1269). It imports vitest.
+    "src/modules/privacy/erasure-live.fixtures.ts",
     // A sixth convention: an ordinary-looking module name. Its own header says
     // "Test-only: nothing in the running API parses the workflow (the container
     // has no .github/)" — it exists so gates.drift.test.ts can hold gates.ts to

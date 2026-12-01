@@ -79,7 +79,9 @@ function world(account: string | null = LEA, audit: unknown[] = [MERGE]) {
     },
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );
-  return { db, service: new ErasureService(db as never) };
+  const user = { ok: true, status: 200, data: { id: LEA }, detail: null };
+  const getAuthAdminUser = async () => user;
+  return { db, service: new ErasureService({ ...db, getAuthAdminUser } as never) };
 }
 
 const auditWrites = (db: ReturnType<typeof mockSupabase>) =>

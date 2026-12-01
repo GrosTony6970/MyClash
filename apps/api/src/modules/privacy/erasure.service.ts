@@ -30,8 +30,10 @@ import {
   findReach,
   reachesNothing,
   updateUnlessAnotherHolds,
+  verifiedAddress,
   withMergedAway,
   type ErasureReach,
+  type FreshReach,
 } from './erasure-reach';
 import {
   GLOBAL_PERSON_NULLED,
@@ -89,15 +91,16 @@ export class ErasureService {
    */
   async redactSubject(uid: string): Promise<RedactionCounts> {
     const db = this.supabase.service;
+    const account = { uid, address: await verifiedAddress(this.supabase, uid) };
     const reach: ErasureReach = { globalPersonIds: [], personIds: [] };
     let counts: RedactionCounts = {};
-    let fresh = await findReach(db, uid, reach);
+    let fresh = await findReach(db, account, reach);
     // Once even for an account that reaches nothing: the flags it is the subject of.
     do {
       counts = addCounts(counts, await this.redactReach(uid, fresh));
       reach.globalPersonIds.push(...fresh.globalPersonIds);
       reach.personIds.push(...fresh.personIds);
-      fresh = await findReach(db, uid, reach);
+      fresh = await findReach(db, account, reach);
     } while (!reachesNothing(fresh));
     counts = addCounts(counts, await this.deleteOwnedRows(uid));
 
@@ -121,9 +124,9 @@ export class ErasureService {
   }
 
   /** One read's worth of `redactSubject`, the claims apart. */
-  private async redactReach(uid: string, reach: ErasureReach): Promise<RedactionCounts> {
+  private async redactReach(uid: string, reach: FreshReach): Promise<RedactionCounts> {
     const db = this.supabase.service;
-    const { globalPersonIds, personIds } = reach;
+    const { globalPersonIds, personIds, addresses } = reach;
     const aimed = await this.deleteRowsAimedAt(globalPersonIds);
     const workshopLines = await this.redactWorkshopLines(globalPersonIds);
     // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
@@ -134,7 +137,8 @@ export class ErasureService {
     );
     // Device telemetry: no historical value, delete outright.
     const sessions = await this.deleteIn('guest_sessions', 'person_id', personIds);
-    await updateUnlessAnotherHolds(db, 'persons', personIds, uid, nulls(PERSON_NULLED));
+    const cleared = nulls(PERSON_NULLED);
+    await updateUnlessAnotherHolds(db, 'persons', personIds, uid, cleared, addresses);
     const erased = deletedAccountProfile();
     await updateUnlessAnotherHolds(db, 'global_persons', globalPersonIds, uid, erased);
     const own = { workshop_instructors: workshopLines, guest_sessions: sessions };

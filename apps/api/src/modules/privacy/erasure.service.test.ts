@@ -63,7 +63,8 @@ function makeSupabase(
     rpc: async () => ({ data: { deleted: 0, cleared: 0 }, error: null }),
     storage,
   };
-  return { supabase: { service } as never, log };
+  const account = { ok: true, status: 200, data: { id: 'u1' }, detail: null };
+  return { supabase: { service, getAuthAdminUser: async () => account } as never, log };
 }
 
 /** The Workshop photo bucket: each line's folder holds one file; `remove` may fail. */

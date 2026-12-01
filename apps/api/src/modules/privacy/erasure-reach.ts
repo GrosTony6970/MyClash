@@ -3,8 +3,14 @@
  * inside an account deletion's. What it clears there is `erasure-redaction.ts`'s; the order is the service's.
  */
 
+import { Logger } from '@nestjs/common';
 import { databaseFailed } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
+import { personEmailMatchesUser } from '../auth/person-email-match';
+import { accountServerReason, judgesTheAccount } from '../supabase/gotrue-failure';
 import type { SupabaseService } from '../supabase/supabase.service';
+
+const logger = new Logger('Erasure');
 
 type Db = SupabaseService['service'];
 type Answer = { data: unknown; error: { code?: string | null } | null };
@@ -12,6 +18,36 @@ type Answer = { data: unknown; error: { code?: string | null } | null };
 export interface ErasureReach {
   globalPersonIds: string[];
   personIds: string[];
+}
+
+/** Who is erased: the account, and its own address when it is proven (`verifiedAddress`). */
+export interface ErasedAccount {
+  uid: string;
+  address: string | null;
+}
+
+/** One read's worth: what is new, and the addresses, as stored, of the linked rows in it. */
+export interface FreshReach extends ErasureReach {
+  addresses: string[];
+}
+
+/**
+ * The account's own address, when the auth server holds it as confirmed (ruling 1269). Never the
+ * address on a profile: an organiser's row or an admin puts it there, and proves nothing. An account
+ * that is gone (a removal that landed late, tried again) has none. No answer is no "no": it throws,
+ * before anything is written.
+ */
+export async function verifiedAddress(
+  supabase: SupabaseService,
+  uid: string,
+): Promise<string | null> {
+  const answer = await supabase.getAuthAdminUser(uid);
+  if (!answer.ok && judgesTheAccount('read', answer.status)) return null;
+  if (!answer.data) {
+    logger.error(`the read of the account failed: ${accountServerReason(answer)}`);
+    throw new OwnWordsError('the read of the account failed');
+  }
+  return answer.data.email_confirmed_at ? (answer.data.email ?? null) : null;
 }
 
 export const reachesNothing = (reach: ErasureReach): boolean =>
@@ -43,15 +79,22 @@ export async function withMergedAway(db: Db, roots: readonly string[]): Promise<
 }
 
 /**
- * What the erasure of `uid` reaches beyond `known` (what it has already cleared):
+ * What the erasure of `account` reaches beyond `known` (what it has already cleared):
  * - the profile the account claims, and those merged into it (`withMergedAway`);
- * - the Event rows the account claims, and those linked to a reached profile that no account claims
- *   (ruling 1261: an organiser may link a row that carries another address, or none).
+ * - the Event rows the account claims, and one linked to a reached profile that no account claims,
+ *   when it carries the account's verified address (rulings 1261, 1269).
  *
- * A row another account claims is that account's, whatever profile an organiser linked it to
- * (ruling 49(b)); a row that only shares a name or an address is nobody's proof. Neither is reached.
+ * The link alone is no proof. An Event's manager writes `persons.global_person_id` (an add, an
+ * import, a Registration, an archive restored), a platform admin does by a merge; but the import
+ * finds the profile by a HEMA Ratings id, a name and a Club its OWNER types. A row another account
+ * claims is that account's (ruling 49(b)). One that carries another address or none, or is not
+ * linked, is left alone.
  */
-export async function findReach(db: Db, uid: string, known: ErasureReach): Promise<ErasureReach> {
+export async function findReach(
+  db: Db,
+  { uid, address }: ErasedAccount,
+  known: ErasureReach,
+): Promise<FreshReach> {
   const held = await db.from('global_persons').select('id').eq('claimed_by_user_id', uid);
   const profiles = await withMergedAway(db, [
     ...known.globalPersonIds,
@@ -60,25 +103,35 @@ export async function findReach(db: Db, uid: string, known: ErasureReach): Promi
 
   const claimed = await db.from('persons').select('id').eq('claimed_by_user_id', uid);
   const rows = new Set(idsOf('the read of persons', claimed));
-  if (profiles.length > 0) {
-    const linked = await db
-      .from('persons')
-      .select('id')
-      .in('global_person_id', profiles)
-      .is('claimed_by_user_id', null);
-    for (const id of idsOf('the read of persons', linked)) rows.add(id);
-  }
+  const linked = address ? await linkedRowsAt(db, profiles, address) : [];
+  for (const { id } of linked) rows.add(id);
 
   return {
     globalPersonIds: profiles.filter((id) => !known.globalPersonIds.includes(id)),
     personIds: [...rows].filter((id) => !known.personIds.includes(id)),
+    addresses: [...new Set(linked.map((row) => row.email))],
   };
 }
 
+/** The unclaimed rows linked to `profiles` that carry `address`: compared here, not by `ilike`. */
+async function linkedRowsAt(db: Db, profiles: string[], address: string) {
+  if (profiles.length === 0) return [];
+  const { data, error } = await db
+    .from('persons')
+    .select('id, email')
+    .in('global_person_id', profiles)
+    .is('claimed_by_user_id', null);
+  if (error) throw databaseFailed('the read of persons', error);
+  return ((data ?? []) as { id: string; email: string | null }[]).filter(
+    (row): row is { id: string; email: string } => personEmailMatchesUser(row.email, address),
+  );
+}
+
 /**
- * Writes `patch` on those of the rows `uid` holds or no account holds AT THE WRITE: a row another
- * account claimed since it was read is left alone. Two writes, the held ones first: a row freed
- * between the two (203a) is met by the second.
+ * Writes `patch` on those of the rows that are still the account's AT THE WRITE: those it holds,
+ * and those no account holds that carry one of `addresses` (`persons`; any of them on a profile). A
+ * row another account claimed, or that an organiser gave another address, since it was read is left
+ * alone.
  */
 export async function updateUnlessAnotherHolds(
   db: Db,
@@ -86,16 +139,19 @@ export async function updateUnlessAnotherHolds(
   ids: readonly string[],
   uid: string,
   patch: Record<string, unknown>,
+  addresses?: readonly string[],
 ): Promise<void> {
   if (ids.length === 0) return;
+  const noAddress = addresses?.length === 0;
   const rows = () =>
     db
       .from(table)
       .update(patch)
       .in('id', [...ids]);
+  const free = () => rows().is('claimed_by_user_id', null);
   for (const write of [
     () => rows().eq('claimed_by_user_id', uid),
-    () => rows().is('claimed_by_user_id', null),
+    ...(noAddress ? [] : [() => (addresses ? free().in('email', [...addresses]) : free())]),
   ]) {
     const { error } = await write();
     if (error) throw databaseFailed(`the write of ${table}`, error);
