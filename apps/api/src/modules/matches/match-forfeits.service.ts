@@ -1342,6 +1342,9 @@ export class MatchForfeitsService {
    * - a second send that read the bout before this seat and completes it after it, two writes a few
    *   milliseconds apart: the reserve's bout is then completed as forfeited, its loser the reserve.
    *   A completion conditional on the Fighter's side would close it;
+   * - two no-shows pressed on two pistes within the same moments: each reads the slots before the
+   *   other's seat is written, so both name the same reserve. Each write guards its own bout, so the
+   *   reserve sits on two bouts, and the organiser sets one of the two slots by hand;
    * - a bout started between the bout's write and its put-back keeps the reserve's name;
    * - the API restarted between the two writes: the bout holds the reserve and its slot still names
    *   the Fighter who left. The bout decides who lost it (`BracketAdvanceService`); the bracket

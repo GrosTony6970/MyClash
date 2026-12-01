@@ -3380,8 +3380,8 @@ locked phone (§11ter.2). The link is absolute on web-admin: `/org/<slug>/fightb
 `/admin/fightbook-flags` for the platform. The alert goes like any notice (a push to a phone that
 is set up, else an email). It also passes the main notification switch: a reader whose main switch is
 off gets it by email, without a buzz. The worker's one exception became a set,
-`PASSES_MAIN_SWITCH = { organizer_broadcast, spar_flag_raised }`
-(`workers/notification-scheduler.worker.ts:84`). Only the "is it switched off" check reads that set;
+`PASSES_MAIN_SWITCH = { organizer_broadcast, spar_flag_raised, bracket_not_filled }`
+(`workers/notification-scheduler.worker.ts`). Only the "is it switched off" check reads that set;
 the email template stays the broadcast's own. The notice has no `preference`, because the
 `fightbook` switch is the fighter's own. A failure is logged with the flag id and never thrown: the
 flag is saved before the alert starts.
@@ -4184,8 +4184,11 @@ void) ask `ScoringService.assertCorrectionLands` before their first write, about
 would read (`matches/correction-preflight.ts`). A Swiss round or a bracket seeded from a ranking
 is not fed by one result, so neither refuses (228). A new Exchange and a new card do not ask:
 that path is the pad's offline outbox. An edit is two writes, the void of the old hit then the new
-one: a void that fails stops it, and a new hit that fails puts the void back, so no hit is lost
-(ruling 1153).
+one (`matches/exchange-edit-saves.ts`): a void that fails stops it, and a new hit that fails puts the
+void back, so no hit is lost (ruling 1153). Each write names the state it expects, so the second of
+two edits is refused and a put-back takes back its own void alone; the bout keeps its result, as under
+a colour swap. A correction that landed whose score cannot be read again is reported and answered as
+done (`rescoreAfterSave`): a second press would undo another hit.
 
 A best-of series holds one result per CLOSED round, in `matches.rounds_json` (ruling 247;
 `matches/closed-round-correction.ts` is the one owner). A closed round's score follows its own
@@ -4482,8 +4485,8 @@ What belongs here, because none of it is derivable from a route list:
   bucket that cannot be read or made because the store gave no answer is a 503
   (`ensurePublicBucket`), where an upload that got no answer is a 500.
 - **A write that follows a save is reported, not thrown, when its caller cannot retry safely**
-  (`reportDatabaseFault`, ruling 1155): the derived score of a bout after a hit, a card, an undo or
-  a colour swap, the second write of an AI usage row, the freeze of a pinned card ruleset. The
+  (`reportDatabaseFault`, ruling 1155): the derived score of a bout after a hit, a card, a correction
+  or a colour swap, the second write of an AI usage row, the freeze of a pinned card ruleset. The
   answer says what was saved, one line of the log and one report say what was not, and the next
   write of the same thing repairs it. A read that fails before any write stops the door.
 - **A refusal the pad can meet carries a code**, and its English sentence names no id: the words on

@@ -31,7 +31,9 @@ const VOID_PATH: Record<ServerEntry['kind'], (id: string) => string> = {
  *
  * The race is another undo (another tablet's, or this one's earlier void whose answer was lost)
  * that voids the entry between the pad's read of it and this request. The entry is voided, as the
- * referee asked: that answer is a void that landed, not a refusal.
+ * referee asked: that answer is a void that landed, not a refusal. An EDIT from another device voids
+ * the hit too, and puts another in its place: the same answer, and the list read after it shows the
+ * new hit, which the referee can undo.
  */
 export async function askVoid(
   apiUrl: string,
