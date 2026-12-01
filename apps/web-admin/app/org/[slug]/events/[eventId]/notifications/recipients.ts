@@ -7,7 +7,8 @@ export interface Recipient {
   id: string;
   givenName: string;
   familyName: string;
-  email: string;
+  /** Null for a person with no address. */
+  email: string | null;
   clubLabel: string | null;
 }
 
@@ -16,7 +17,7 @@ export function shownPeople<T extends Recipient>(people: T[], query: string): T[
   return people.filter((person) =>
     fuzzyMatch(
       query,
-      `${person.givenName} ${person.familyName} ${person.email} ${person.clubLabel ?? ''}`,
+      `${person.givenName} ${person.familyName} ${person.email ?? ''} ${person.clubLabel ?? ''}`,
     ),
   );
 }
