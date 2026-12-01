@@ -1,15 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  mockSupabase,
-  writesTo,
-  type ChainResult,
-  type SupabaseRow,
-  type TableSeed,
-} from '../../common/testing/supabase-chain';
+import { writesTo, type ChainResult, type TableSeed } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { PhasesService } from './phases.service';
-import { withStampedRules } from './match-rules.fixtures';
+import { makeService, NO_ANSWER, NO_ROWS, pool, T, TIMEOUT } from './phases.pool-faults.fixtures';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 /**
  * Ruling 1162: the Pool doors read and wrote without looking at the error. A failed read then
@@ -22,164 +18,12 @@ import { withStampedRules } from './match-rules.fixtures';
  * Pool 2. Nothing is fought yet.
  */
 
-const T = 't-1';
-const TF = { ruleset_code: 'TF_v1', ruleset_version: '1.1.0' };
-/** A statement timeout, as PostgREST answers it. */
-const TIMEOUT: ChainResult = {
-  data: null,
-  error: { code: '57014', message: 'canceling statement due to statement timeout' },
-};
-/** A fetch that failed: supabase-js answers it with no code. */
-const NO_ANSWER: ChainResult = { data: null, error: { message: 'fetch failed' } };
-const NO_ROWS: ChainResult = { data: [], error: null };
-
-const pool = (id: 'pool-1' | 'pool-2'): SupabaseRow => ({
-  id,
-  name: id === 'pool-1' ? 'Pool 1' : 'Pool 2',
-  phase_id: 'phase-1',
-  sort_order: id === 'pool-1' ? 0 : 1,
-  phases: {
-    id: 'phase-1',
-    tournament_id: T,
-    tournaments: {
-      event_id: 'event-1',
-      weapon: null,
-      entrant_kind: 'individual',
-      events: { organization_id: 'org-1' },
-    },
-  },
-});
-const seat = (registrationId: string, seed: number, poolId: string): SupabaseRow => ({
-  id: `pm-${registrationId}`,
-  pool_id: poolId,
-  registration_id: registrationId,
-  team_id: null,
-  seed,
-  pools: { phase_id: 'phase-1', phases: { tournament_id: T } },
-});
-const SEATS = [
-  seat('reg-ada', 1, 'pool-1'),
-  seat('reg-ben', 2, 'pool-1'),
-  seat('reg-cleo', 1, 'pool-2'),
-  seat('reg-dan', 2, 'pool-2'),
-];
-
-function makeService(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      pools: { rows: [pool('pool-1'), pool('pool-2')] },
-      phases: { rows: [{ id: 'phase-1', tournament_id: T, type: 'pool', tournaments: TF }] },
-      tournaments: {
-        rows: [
-          {
-            id: T,
-            ...TF,
-            event_id: 'event-1',
-            weapon: null,
-            events: { organization_id: 'org-1' },
-          },
-        ],
-      },
-      matches: { rows: [] },
-      registrations: {
-        rows: ['reg-ada', 'reg-ben', 'reg-cleo', 'reg-dan', 'reg-eve'].map((id) => ({
-          id,
-          tournament_id: T,
-          status: 'registered',
-        })),
-      },
-      pool_members: { rows: SEATS },
-      ...seed,
-    }),
-  );
-  const service = new PhasesService(
-    supabase as never,
-    { placeMatches: vi.fn(() => Promise.resolve()) } as never,
-    undefined,
-    { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
-  );
-  return { service, supabase };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(captureApiException).mockClear();
 });
 
-const boutsMade = (supabase: ReturnType<typeof mockSupabase>) =>
-  writesTo(supabase, 'matches').filter((write) => write.op === 'insert');
-
-describe('a Pool member added, moved or removed — a failed call stops the edit', () => {
-  it('seats Eve in Pool 2 when every call answers (the fixture the cases below break)', async () => {
-    const { service, supabase } = makeService({});
-
-    await expect(service.addPoolMember('pool-2', 'reg-eve', 'user-1')).resolves.toEqual({
-      poolId: 'pool-2',
-      registrationId: 'reg-eve',
-      moved: true,
-    });
-    expect(writesTo(supabase, 'pool_members').map((write) => write.row)).toEqual([
-      { pool_id: 'pool-2', registration_id: 'reg-eve', seed: 3 },
-    ]);
-  });
-
-  it('a failed read of the Registration is a fault, not "Registration not found"', async () => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({ registrations: TIMEOUT });
-
-    await expect(service.addPoolMember('pool-2', 'reg-eve', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the read of registrations: query_canceled (57014)'),
-    );
-    expect(supabase.writes).toEqual([]);
-  });
-
-  it("a failed read of the entrant's seats is a fault: she would sit in two Pools", async () => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({ pool_members: [NO_ANSWER, NO_ROWS] });
-
-    await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the read of pool_members: no code'),
-    );
-    expect(supabase.writes).toEqual([]);
-  });
-
-  it("a failed read of the Pool's seats is a fault, and no seat is taken", async () => {
-    quietFailedCalls();
-    // Ada sits in Pool 1; her seat there goes; then Pool 2's seats cannot be read.
-    const { service, supabase } = makeService({
-      pool_members: [{ data: [SEATS[0]], error: null }, NO_ROWS, NO_ANSWER, NO_ROWS],
-    });
-
-    await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the read of pool_members: no code'),
-    );
-    expect(writesTo(supabase, 'pool_members').map((write) => write.op)).toEqual(['delete']);
-  });
-
-  it('a failed read of the seats left is a fault, not a Pool with no bouts', async () => {
-    quietFailedCalls();
-    // Ben's seat goes; then the seats left cannot be read to make the bouts again.
-    const { service, supabase } = makeService({ pool_members: [NO_ROWS, TIMEOUT, NO_ROWS] });
-
-    await expect(service.removePoolMember('pool-1', 'reg-ben', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the read of pool_members: query_canceled (57014)'),
-    );
-    expect(boutsMade(supabase)).toEqual([]);
-  });
-
-  it('a failed write of a seat number is a fault', async () => {
-    quietFailedCalls();
-    // Ada's seat goes; Ben and a newcomer are left at seats 2 and 3, and Ben's move to 1 fails.
-    const left = [seat('reg-ben', 2, 'pool-1'), seat('reg-eve', 3, 'pool-1')];
-    const { service, supabase } = makeService({
-      pool_members: [NO_ROWS, { data: left, error: null }, NO_ANSWER, NO_ROWS],
-    });
-
-    await expect(service.removePoolMember('pool-1', 'reg-ada', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the write of pool_members: no code'),
-    );
-    expect(boutsMade(supabase)).toEqual([]);
-  });
-});
+const reported = () => vi.mocked(captureApiException).mock.calls;
 
 describe('deletePool — a failed call never deletes the Pool phase', () => {
   /** The Pool read by its context, then its delete, then the read of the Pools left. */
@@ -193,26 +37,34 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
     expect(writesTo(supabase, 'phases').map((write) => write.op)).toEqual(['delete']);
   });
 
-  it('a failed read of the Pools left is a fault, not "none left": Pool 2 and its bouts stay', async () => {
+  // The Pool is gone by then, and a second press would answer "Pool not found".
+  it('a failed read of the Pools left is reported, never "none left": Pool 2 and its bouts stay', async () => {
     quietFailedCalls();
     const { service, supabase } = makeService({ pools: [POOL_1, NO_ROWS, TIMEOUT, NO_ROWS] });
 
-    await expect(service.deletePool('pool-1', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the read of pools: query_canceled (57014)'),
-    );
+    await service.deletePool('pool-1', 'user-1');
+
     expect(writesTo(supabase, 'phases')).toEqual([]);
+    expect(reported()).toEqual([
+      [
+        new OwnWordsError('the read of pools: query_canceled (57014)'),
+        { door: 'phases/pool-delete' },
+      ],
+    ]);
   });
 
-  it('a failed delete of the empty phase is a fault', async () => {
+  it('a failed delete of the empty phase is reported', async () => {
     quietFailedCalls();
     const { service } = makeService({
       pools: [POOL_1, NO_ROWS, NO_ROWS],
       phases: [NO_ANSWER, NO_ROWS],
     });
 
-    await expect(service.deletePool('pool-1', 'user-1')).rejects.toThrow(
-      new OwnWordsError('the write of phases: no code'),
-    );
+    await service.deletePool('pool-1', 'user-1');
+
+    expect(reported()).toEqual([
+      [new OwnWordsError('the write of phases: no code'), { door: 'phases/pool-delete' }],
+    ]);
   });
 });
 

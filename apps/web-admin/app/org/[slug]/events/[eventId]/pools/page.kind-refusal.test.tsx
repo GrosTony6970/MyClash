@@ -190,6 +190,25 @@ describe('Pools page: a refusal of the Tournament’s kind', () => {
     expect(page()).not.toContain(API_SENTENCE);
   });
 
+  // A seat edit is several writes: one that failed may have landed in part.
+  it('a seat edit that failed reads the Pools again', async () => {
+    serve(
+      [{ ...teamSeat('team-paris', 'Paris Rapiers'), seed: 1 }],
+      [teamSeat('team-lyon', 'Lyon Blades')],
+      refused(500, 'INTERNAL_SERVER_ERROR', null),
+    );
+    await openPage();
+    const reads = () =>
+      vi.mocked(apiRequest).mock.calls.filter(([, path]) => path === '/api/v1/tournaments/t1/pools')
+        .length;
+    const before = reads();
+
+    await fire(chip('Lyon Blades'), 'dragstart');
+    await fire(chip('Paris Rapiers'), 'drop');
+
+    expect(reads()).toBe(before + 1);
+  });
+
   it('says it in French to a French organiser', async () => {
     serve([], [teamSeat('team-lyon', 'Lyon Blades')], FIELD_REFUSED);
     await openPage('fr');

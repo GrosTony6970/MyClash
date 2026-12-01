@@ -195,7 +195,7 @@ import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { databaseReason, logReason } from '../../common/log-reason';
 
 @Injectable()
@@ -657,8 +657,12 @@ export class PhasesService {
       throw databaseFailed('the write of bracket_slots', slotInsertError);
     }
 
+    await this.createInitialBracketMatches(insertedSlots ?? [], rulesetStamp, resetRound);
+    await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
+
     // Single-elim: identify the bronze slot (source_a_type === 'loser_of') and
-    // record its id in config_json so the frontend can locate it directly.
+    // record its id in config_json so the frontend can locate it directly. Last: a write that
+    // fails leaves a bracket with its bouts, which the organiser generates again.
     if (!isDoubleElim) {
       const bronzeSlot = (insertedSlots ?? []).find(
         (s) => (s as { source_a_type?: string }).source_a_type === 'loser_of',
@@ -672,9 +676,6 @@ export class PhasesService {
         if (bronzeErr) throw databaseFailed('the write of phases', bronzeErr);
       }
     }
-
-    await this.createInitialBracketMatches(insertedSlots ?? [], rulesetStamp, resetRound);
-    await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
 
     // Note: bye advancement moved to populateBracket — it only
     // makes sense once R1 has registrations.
@@ -2866,7 +2867,12 @@ export class PhasesService {
 
   /**
    * Seats one entrant in `poolId`, out of any other Pool of its Tournament, and makes the bouts
-   * of every Pool it touched again. False when it already sits there.
+   * of every Pool it touched again. False when it already sits there and the bouts say so.
+   *
+   * There is no transaction, so every read comes before the first write, and a second call finishes
+   * a move that stopped half-way: the Pools are found by the bouts that name the entrant too. Anna,
+   * moved out of Pool 1, whose bouts still name her; Anna, seated in Pool 2, which has no bout of
+   * hers: a second drag makes both Pools again.
    */
   private async seatEntrant(
     dst: { tournamentId: string; phaseId: string },
@@ -2887,50 +2893,45 @@ export class PhasesService {
       return (phase['tournament_id'] as string) === dst.tournamentId;
     });
 
-    const sourcePoolIds = new Set<string>();
-    for (const row of stale) {
-      const fromPoolId = row['pool_id'] as string;
-      if (fromPoolId === poolId) {
-        // Already in destination; no-op
-        return false;
-      }
-      sourcePoolIds.add(fromPoolId);
-      await this.assertPoolEditable(fromPoolId);
-    }
-
-    const rulesetStamp = await this.poolRulesetStamp(dst.phaseId);
-
-    // Remove any stale membership rows for this entrant
-    if (stale.length > 0) {
-      const { error: delErr } = await this.supabase.service
-        .from('pool_members')
-        .delete()
-        .eq(column, entrantId)
-        .in(
-          'pool_id',
-          stale.map((row) => row['pool_id'] as string),
-        );
-      if (delErr) throw databaseFailed('the write of pool_members', delErr);
-    }
-
-    // Append at the end (next seed in destination)
     const { data: dstMembers, error: dstErr } = await this.supabase.service
       .from('pool_members')
       .select('seed')
       .eq('pool_id', poolId);
     if (dstErr) throw databaseFailed('the read of pool_members', dstErr);
-    const nextSeed =
-      ((dstMembers ?? []) as Array<{ seed: number }>).reduce(
-        (max, m) => Math.max(max, m.seed ?? 0),
-        0,
-      ) + 1;
+    const seeds = ((dstMembers ?? []) as Array<{ seed: number }>).map((m) => m.seed ?? 0);
 
-    const { error: insErr } = await this.supabase.service.from('pool_members').insert({
-      pool_id: poolId,
-      [column]: entrantId,
-      seed: nextSeed,
-    });
-    if (insErr) throw databaseFailed('the write of pool_members', insErr);
+    const boutPoolIds = await this.poolsWithBoutsOf(dst.phaseId, column, entrantId);
+    const seatPoolIds = stale.map((row) => row['pool_id'] as string);
+    const seatedHere = seatPoolIds.includes(poolId);
+    const sourcePoolIds = new Set(
+      [...seatPoolIds, ...boutPoolIds].filter((fromPoolId) => fromPoolId !== poolId),
+    );
+    const boutsHere = boutPoolIds.has(poolId) || seeds.length < 2;
+    if (seatedHere && boutsHere && sourcePoolIds.size === 0) return false;
+    for (const fromPoolId of sourcePoolIds) await this.assertPoolEditable(fromPoolId);
+
+    const rulesetStamp = await this.poolRulesetStamp(dst.phaseId);
+
+    // Remove any stale membership rows for this entrant
+    const left = seatPoolIds.filter((fromPoolId) => fromPoolId !== poolId);
+    if (left.length > 0) {
+      const { error: delErr } = await this.supabase.service
+        .from('pool_members')
+        .delete()
+        .eq(column, entrantId)
+        .in('pool_id', left);
+      if (delErr) throw databaseFailed('the write of pool_members', delErr);
+    }
+
+    // Append at the end (next seed in destination)
+    if (!seatedHere) {
+      const { error: insErr } = await this.supabase.service.from('pool_members').insert({
+        pool_id: poolId,
+        [column]: entrantId,
+        seed: Math.max(0, ...seeds) + 1,
+      });
+      if (insErr) throw databaseFailed('the write of pool_members', insErr);
+    }
 
     await this.regeneratePoolMatches(poolId, rulesetStamp);
     for (const sourcePoolId of sourcePoolIds) {
@@ -2942,6 +2943,22 @@ export class PhasesService {
       this.logger,
     );
     return true;
+  }
+
+  /** The Pools of a phase whose bouts name this entrant. */
+  private async poolsWithBoutsOf(
+    phaseId: string,
+    column: 'registration_id' | 'team_id',
+    entrantId: string,
+  ): Promise<Set<string>> {
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .select('pool_id')
+      .eq('phase_id', phaseId)
+      .not('pool_id', 'is', null)
+      .or(`red_${column}.eq.${entrantId},blue_${column}.eq.${entrantId}`);
+    if (error) throw databaseFailed('the read of matches', error);
+    return new Set(((data ?? []) as Array<{ pool_id: string }>).map((bout) => bout.pool_id));
   }
 
   /** `entrantId` is the seat's side key: a team id in a team Tournament, else a Registration id. */
@@ -2987,19 +3004,11 @@ export class PhasesService {
   }
 
   /**
-   * A failed read of the seats is a fault, not an empty Pool: its bouts are gone by then and none
-   * would be made (ruling 1162).
+   * The seats are read BEFORE the bouts are wiped: a failed read is a fault, not an empty Pool, and
+   * it leaves the bouts as they were (ruling 1162).
    */
   private async remakePoolMatches(poolId: string, rulesetStamp: MatchRulesetStamp) {
     const ctx = await this.getPoolContext(poolId);
-    // Wipe existing matches for the pool
-    const { error: delErr } = await this.supabase.service
-      .from('matches')
-      .delete()
-      .eq('pool_id', poolId);
-    if (delErr) throw databaseFailed('the write of matches', delErr);
-
-    // Resequence seeds 1..N in current order
     const { data: members, error: membersErr } = await this.supabase.service
       .from('pool_members')
       .select('id, registration_id, team_id, seed')
@@ -3007,15 +3016,15 @@ export class PhasesService {
       .order('seed', { ascending: true });
     if (membersErr) throw databaseFailed('the read of pool_members', membersErr);
     const ordered = (members ?? []) as Array<{ id: string; seed: number } & PoolSeatColumns>;
-    for (let i = 0; i < ordered.length; i++) {
-      if (ordered[i]!.seed !== i + 1) {
-        const { error: seedErr } = await this.supabase.service
-          .from('pool_members')
-          .update({ seed: i + 1 })
-          .eq('id', ordered[i]!.id);
-        if (seedErr) throw databaseFailed('the write of pool_members', seedErr);
-      }
-    }
+
+    // Wipe existing matches for the pool
+    const { error: delErr } = await this.supabase.service
+      .from('matches')
+      .delete()
+      .eq('pool_id', poolId);
+    if (delErr) throw databaseFailed('the write of matches', delErr);
+
+    await this.renumberSeats(ordered);
     const entrantIds = ordered.map((m) => m[poolEntrantColumns(ctx.entrantKind).member]);
     if (entrantIds.length < 2) return; // no matches possible
 
@@ -3038,6 +3047,21 @@ export class PhasesService {
     if (matchInserts.length > 0) {
       const { error: insErr } = await this.supabase.service.from('matches').insert(matchInserts);
       if (insErr) throw databaseFailed('the write of matches', insErr);
+    }
+  }
+
+  /**
+   * Seeds 1..N in the order read. A seat number that cannot be written costs nothing (the bouts are
+   * made from that order): it is reported, and the bouts are made.
+   */
+  private async renumberSeats(ordered: Array<{ id: string; seed: number }>) {
+    for (let i = 0; i < ordered.length; i++) {
+      if (ordered[i]!.seed === i + 1) continue;
+      const { error } = await this.supabase.service
+        .from('pool_members')
+        .update({ seed: i + 1 })
+        .eq('id', ordered[i]!.id);
+      if (error) reportDatabaseFault('the write of pool_members', error, 'phases/pool-seats');
     }
   }
 
@@ -3150,16 +3174,23 @@ export class PhasesService {
     const poolRes = await this.supabase.service.from('pools').delete().eq('id', poolId);
     if (poolRes.error) throw databaseFailed('the write of pools', poolRes.error);
 
-    // If this was the last pool in the phase, drop the phase too.
+    // If this was the last pool in the phase, drop the phase too. The Pool is gone by now: a step
+    // that fails is reported, and the empty phase stays (a new Pool uses it, "delete all" drops it).
+    // Read after the delete on purpose: a Pool added meanwhile keeps its phase.
     const { data: siblings, error: siblingsErr } = await this.supabase.service
       .from('pools')
       .select('id')
       .eq('phase_id', ctx.phaseId);
     // A fault is not "none left": the phase delete cascades to every other Pool and its bouts.
-    if (siblingsErr) throw databaseFailed('the read of pools', siblingsErr);
+    if (siblingsErr) {
+      reportDatabaseFault('the read of pools', siblingsErr, 'phases/pool-delete');
+      return;
+    }
     if (!siblings || siblings.length === 0) {
       const phaseRes = await this.supabase.service.from('phases').delete().eq('id', ctx.phaseId);
-      if (phaseRes.error) throw databaseFailed('the write of phases', phaseRes.error);
+      if (phaseRes.error) {
+        reportDatabaseFault('the write of phases', phaseRes.error, 'phases/pool-delete');
+      }
     }
   }
 

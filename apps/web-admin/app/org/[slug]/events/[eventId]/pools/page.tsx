@@ -471,6 +471,16 @@ export default function PoolsPage() {
     return false;
   }
 
+  /**
+   * A seat added, moved or removed. The Pools are read again either way: an edit that failed may
+   * have landed in part, and the layout shown would be the old one.
+   */
+  async function settleSeatEdit(r: ApiResult<unknown>) {
+    handlePoolEditResult(r);
+    await loadPools(selectedTournament);
+    await checkConflicts();
+  }
+
   async function moveMemberToPool(seat: PoolSeat, toPoolId: string) {
     setEditBusy(true);
     try {
@@ -478,11 +488,7 @@ export default function PoolsPage() {
         method: 'POST',
         body: seatBody(seat),
       });
-      const ok = handlePoolEditResult(r);
-      if (ok) {
-        await loadPools(selectedTournament);
-        await checkConflicts();
-      }
+      await settleSeatEdit(r);
     } finally {
       setEditBusy(false);
     }
@@ -495,11 +501,7 @@ export default function PoolsPage() {
       const r = await apiRequest(apiUrl, `/api/v1/pools/${fromPoolId}/members/${seat.sideId}`, {
         method: 'DELETE',
       });
-      const ok = handlePoolEditResult(r);
-      if (ok) {
-        await loadPools(selectedTournament);
-        await checkConflicts();
-      }
+      await settleSeatEdit(r);
     } finally {
       setEditBusy(false);
     }

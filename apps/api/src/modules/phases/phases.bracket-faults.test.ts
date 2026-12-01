@@ -62,7 +62,7 @@ afterEach(() => {
 });
 
 describe('generateBracket — a failed write of the bronze slot id is a fault', () => {
-  it('stops before the bouts are made', async () => {
+  it('is met after the bouts are made: the bracket is whole but for the stamp', async () => {
     quietFailedCalls();
     const { service, supabase } = makeService({
       phases: [NONE, { data: { id: 'phase-new' }, error: null }, NO_ANSWER, NONE],
@@ -91,7 +91,7 @@ describe('generateBracket — a failed write of the bronze slot id is a fault', 
     await expect(service.generateBracket(T, {})).rejects.toThrow(
       new OwnWordsError('the write of phases: no code'),
     );
-    expect(writesTo(supabase, 'matches')).toEqual([]);
+    expect(writesTo(supabase, 'matches').map((write) => write.op)).toEqual(['insert']);
   });
 });
 

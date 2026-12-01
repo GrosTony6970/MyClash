@@ -3352,6 +3352,7 @@ describe('PhasesService', () => {
       const { service: svc, supabase } = makeService({
         registrations: { rows: registrations('registered') },
         pool_members: { rows: [] },
+        matches: { rows: [] },
         // The ruleset of the bouts made again, read before the member write.
         phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1', tournaments: TF }] },
       });
