@@ -145,12 +145,10 @@ function scrubUrl(value: string, rule: Rule): string {
 }
 
 /** A name or a transaction can hold a URL after a verb (`GET https://…?t=`):
- *  each space-separated word is scrubbed as a URL. */
+ *  each space-separated word is scrubbed as a URL, then each URL found inside it
+ *  (after a tab, a line break, a quote or a bracket). */
 function scrubText(value: string, rule: Rule): string {
-  return value
-    .split(' ')
-    .map((word) => scrubUrl(word, rule))
-    .join(' ');
+  return value.replace(/[^ ]+/g, (word) => scrubUrlsInText(scrubUrl(word, rule), rule));
 }
 
 /** An address that is ours by definition — the request being served, a stack

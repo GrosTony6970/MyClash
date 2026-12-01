@@ -58,6 +58,53 @@ describe('a URL with a line break after its path', () => {
   });
 });
 
+describe('a span name or a transaction', () => {
+  const spanName = (name: string) => server.beforeSendSpan({ name, attributes: {} }).name;
+  const transaction = (text: string) => {
+    const event = { transaction: text };
+    server.beforeSend(event);
+    return event.transaction;
+  };
+
+  it.each(['\n', '\r\n', '\t', "'", '(', '<', 'x=', '/to/'])(
+    'holds a scrubbed URL after %j, as after a space',
+    (before) => {
+      for (const read of [spanName, transaction]) {
+        expect(read(`GET${before}https://u:${M}@push.other.test/${M}?t=${M} end`)).toBe(
+          `GET${before}https://push.other.test end`,
+        );
+        expect(read(`GET${before}https://u:${M}@app.example.test/p?t=${M} end`)).toBe(
+          `GET${before}https://app.example.test/p end`,
+        );
+      }
+    },
+  );
+
+  it('holds one after a quote, and after a URL of ours', () => {
+    for (const read of [spanName, transaction]) {
+      expect(read(`GET"https://u:${M}@push.other.test/${M}`)).toBe('GET"https://push.other.test');
+      expect(read(`https://app.example.test/p\thttps://u:${M}@push.other.test/${M}`)).toBe(
+        'https://app.example.test/p\thttps://push.other.test',
+      );
+    }
+  });
+
+  it('keeps its spaces, and loses the query of each word', () => {
+    expect(spanName(`  GET  /a?t=${M}   /b#${M} `)).toBe('  GET  /a   /b ');
+  });
+
+  it.each([' ', 'a ', '(', 'a://b ', '"a://b'])(
+    'of 100,000 characters of %j is read at once',
+    (unit) => {
+      const text = unit.repeat(100_000 / unit.length);
+      const start = performance.now();
+      spanName(text);
+      transaction(text);
+      expect(performance.now() - start).toBeLessThan(1000);
+    },
+  );
+});
+
 describe('100,000 characters of one kind, where each was read again from each character', () => {
   const long = 100_000;
   const timed = (work: () => void): number => {
