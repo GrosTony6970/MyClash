@@ -72,6 +72,7 @@ import {
   type RefereeProtestInput,
   type RefereeSkillInfo,
 } from './referee-stats';
+import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
 import { sideColorsFromScoringConfig } from '../events/side-colors';
 import { readPublicSparLine } from '../fightbook/spar-public-line';
 import {
@@ -82,6 +83,12 @@ import {
 } from './recent-matches';
 import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
 import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
+import {
+  GLOBAL_PERSON_HEMA_KEY,
+  hemaRatingsIdTaken,
+  storedHemaRatingsId,
+} from '../identity/hema-ratings-number';
+import { sameName, type NameParts } from '../identity/same-name';
 
 export interface MatchSummary {
   id: string;
@@ -659,7 +666,7 @@ export class FightersService {
         family_name: dto.familyName.trim(),
         club_id: dto.clubId ?? null,
         country_code: dto.countryCode?.toUpperCase() ?? null,
-        hema_ratings_id: dto.hemaRatingsId ?? null,
+        hema_ratings_id: storedHemaRatingsId(dto.hemaRatingsId),
         photo_url: dto.photoUrl ?? null,
         bio: dto.bio ?? null,
         date_of_birth: dto.dateOfBirth ?? null,
@@ -671,7 +678,8 @@ export class FightersService {
       .select('*')
       .single();
 
-    if (error) throw databaseFailed('the write of global_persons', error);
+    if (error)
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     return data;
   }
 
@@ -684,7 +692,8 @@ export class FightersService {
     if (dto.displayName !== undefined) updates['display_name'] = dto.displayName.trim();
     if (dto.clubId !== undefined) updates['club_id'] = dto.clubId;
     if (dto.countryCode !== undefined) updates['country_code'] = dto.countryCode.toUpperCase();
-    if (dto.hemaRatingsId !== undefined) updates['hema_ratings_id'] = dto.hemaRatingsId;
+    if (dto.hemaRatingsId !== undefined)
+      updates['hema_ratings_id'] = storedHemaRatingsId(dto.hemaRatingsId);
     if (dto.photoUrl !== undefined) updates['photo_url'] = dto.photoUrl;
     if (dto.bio !== undefined) updates['bio'] = dto.bio;
     if (dto.dateOfBirth !== undefined) updates['date_of_birth'] = dto.dateOfBirth;
@@ -709,7 +718,8 @@ export class FightersService {
       .select('*')
       .single();
 
-    if (error) throw databaseFailed('the write of global_persons', error);
+    if (error)
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     if (!data) throw new NotFoundException(`Fighter ${id} not found`);
     return data;
   }
@@ -2159,7 +2169,7 @@ export class FightersService {
         given_name: dto.givenName.trim(),
         family_name: dto.familyName.trim(),
         club_id: clubId,
-        hema_ratings_id: this.trimOptional(dto.hemaRatingsId),
+        hema_ratings_id: storedHemaRatingsId(dto.hemaRatingsId),
         email: dto.email?.trim().toLowerCase() || null,
         date_of_birth: dto.dateOfBirth?.trim() || null,
         is_fighter: dto.isFighter ?? false,
@@ -2179,7 +2189,7 @@ export class FightersService {
       if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
-      throw databaseFailed('the write of global_persons', error);
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     }
 
     if (dto.isReferee) {
@@ -2220,7 +2230,7 @@ export class FightersService {
       updates['club_id'] = await this.resolveGlobalPersonClubInput(dto);
     }
     if (dto.hemaRatingsId !== undefined) {
-      updates['hema_ratings_id'] = this.trimOptional(dto.hemaRatingsId);
+      updates['hema_ratings_id'] = storedHemaRatingsId(dto.hemaRatingsId);
     }
     if (dto.email !== undefined) {
       updates['email'] = dto.email?.trim().toLowerCase() || null;
@@ -2247,7 +2257,7 @@ export class FightersService {
       if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
-      throw databaseFailed('the write of global_persons', error);
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     }
     if (!data) throw new NotFoundException(`Global person ${id} not found`);
 
@@ -2318,13 +2328,17 @@ export class FightersService {
     }
 
     const nameMatches = new Map<string, { id: string; displayName: string }>();
-    const hemaMatches = new Map<string, { id: string; displayName: string }>();
+    const hemaMatches = new Map<
+      string,
+      { name: NameParts; profile: { id: string; displayName: string } }
+    >();
 
     if (nameKeys.size > 0 || hemaIds.size > 0) {
-      const { data: existing } = await this.supabase.service
+      const { data: existing, error } = await this.supabase.service
         .from('global_persons')
         .select('id, given_name, family_name, display_name, hema_ratings_id')
         .is('deleted_at', null);
+      if (error) throw databaseFailed('the read of global_persons', error);
       for (const row of (existing ?? []) as Row[]) {
         const id = String(row['id']);
         const given = String(row['given_name'] ?? '')
@@ -2337,7 +2351,8 @@ export class FightersService {
         const key = `${given} ${family}`;
         if (!nameMatches.has(key)) nameMatches.set(key, { id, displayName });
         const hema = typeof row['hema_ratings_id'] === 'string' ? row['hema_ratings_id'] : null;
-        if (hema && !hemaMatches.has(hema)) hemaMatches.set(hema, { id, displayName });
+        const name = { givenName: given, familyName: family };
+        if (hema) hemaMatches.set(hema, { name, profile: { id, displayName } });
       }
     }
 
@@ -2374,7 +2389,11 @@ export class FightersService {
     for (const row of validRows) {
       const key = `${row.given_name.toLowerCase().trim()} ${row.family_name.toLowerCase().trim()}`;
       const dupByName = nameMatches.get(key);
-      const dupByHema = row.hema_ratings_id ? hemaMatches.get(row.hema_ratings_id) : undefined;
+      // The number's profile under another name is another person's (ruling 1270): overwriting it
+      // would give it this row's name. The commit answers for the number.
+      const numbered = row.hema_ratings_id ? hemaMatches.get(row.hema_ratings_id) : undefined;
+      const rowName = { givenName: row.given_name, familyName: row.family_name };
+      const dupByHema = numbered && sameName(numbered.name, rowName) ? numbered.profile : undefined;
       const duplicate = dupByName ?? dupByHema ?? null;
       out.push({
         index: row.line,
@@ -2436,6 +2455,15 @@ export class FightersService {
       this.logger.warn(`global import: row on line ${index} not saved: ${logReason(cause)}`);
       failed.push({ index, reason: 'not_saved' });
     };
+    const refused = (
+      { index, hemaRatingsId }: ImportDecisionDto,
+      error: { code?: string; message?: string },
+    ) => {
+      if (!isUniqueViolation(error, GLOBAL_PERSON_HEMA_KEY)) {
+        return notSaved(index, unreadable('row not saved', error));
+      }
+      failed.push({ index, reason: HEMA_RATINGS_ID_TAKEN_CODE, value: hemaRatingsId?.trim() });
+    };
     const newClubs: string[] = [];
 
     for (const decision of decisions) {
@@ -2480,7 +2508,7 @@ export class FightersService {
         given_name: givenName,
         family_name: familyName,
         club_id: clubId,
-        hema_ratings_id: decision.hemaRatingsId?.trim() || null,
+        hema_ratings_id: storedHemaRatingsId(decision.hemaRatingsId),
         email: emailRaw,
         date_of_birth: dobRaw,
         gender_category: decision.genderCategory?.trim() || null,
@@ -2502,7 +2530,7 @@ export class FightersService {
             .update({ ...payload, updated_at: new Date().toISOString() })
             .eq('id', decision.targetGlobalPersonId);
           if (error) {
-            notSaved(decision.index, unreadable('row not saved', error));
+            refused(decision, error);
             continue;
           }
           globalPersonId = decision.targetGlobalPersonId;
@@ -2516,7 +2544,7 @@ export class FightersService {
             .select('id')
             .single();
           if (error) {
-            notSaved(decision.index, unreadable('row not saved', error));
+            refused(decision, error);
             continue;
           }
           globalPersonId = data ? String((data as Row)['id']) : null;

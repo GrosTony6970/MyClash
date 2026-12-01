@@ -6,6 +6,7 @@ import {
   DATABASE_REFUSED_MESSAGE,
   SEQUENCE_TAKEN_MESSAGE,
   databaseFailed,
+  logUniqueRefusal,
   sequenceTaken,
 } from './database-failed';
 import { OwnWordsError } from './log-reason';
@@ -113,6 +114,36 @@ describe('databaseFailed: what a failed database call answers', () => {
     databaseFailed('the read of pools', dbError('08006'));
     const lines = [...warn.mock.calls, ...error.mock.calls].flat().join('\n');
     expect(lines).not.toMatch(/duplicate|anna/);
+  });
+});
+
+describe('logUniqueRefusal: a unique key refused, and the caller answers in words of its own', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const logged = (error: { code?: string; message?: string; details?: string }) => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    logUniqueRefusal('the fighter merge', error);
+    return warn.mock.calls;
+  };
+
+  it('logs the key, which is a name of our schema, and no value', () => {
+    const error = {
+      code: '23505',
+      message: 'duplicate key value violates unique constraint "global_persons_email_lower_idx"',
+      details: 'Key (lower(email))=(anna@example.org) already exists.',
+    };
+    expect(logged(error)).toEqual([
+      ['the fighter merge refused: unique_violation (23505), global_persons_email_lower_idx'],
+    ]);
+  });
+
+  it.each([
+    'duplicate key value violates "anna@example.org"',
+    'duplicate key value violates unique constraint "anna@example.org"',
+    undefined,
+  ])('logs the code alone when no key is named (%s)', (message) => {
+    expect(logged({ code: '23505', message })).toEqual([
+      ['the fighter merge refused: unique_violation (23505)'],
+    ]);
   });
 });
 

@@ -3,6 +3,8 @@
  * Used by both the API and frontend apps.
  */
 
+import { HEMA_RATINGS_ID_TAKEN_CODE } from './hema-ratings-id-taken';
+
 export type ClaimStatus = 'unclaimed' | 'guest_active' | 'claimed';
 
 export interface Person {
@@ -96,6 +98,7 @@ export const IMPORT_ROW_REASONS = [
   'repeated_in_file',
   'not_saved',
   'no_profile_to_overwrite',
+  HEMA_RATINGS_ID_TAKEN_CODE,
 ] as const;
 export type ImportRowReason = (typeof IMPORT_ROW_REASONS)[number];
 

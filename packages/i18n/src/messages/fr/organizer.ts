@@ -2755,6 +2755,7 @@ export const organizer = {
       repeated_in_file: 'Même personne qu’une ligne plus haut dans ce fichier.',
       not_saved: 'Non enregistrée : le serveur a refusé cette ligne.',
       no_profile_to_overwrite: 'Aucun profil à écraser.',
+      hema_ratings_id_taken: 'Ce numéro HEMA Ratings est déjà sur un autre profil : {value}',
     },
     unmatchableTitle: '{count} importés sans moyen de les reconnaître ensuite',
     unmatchableBody:

@@ -41,7 +41,11 @@ describe('a match writes nothing onto the profile it links to', () => {
 
   it.each([
     // Canned: the one tier the identifiers allow asks, and finds Anna.
-    ['Tier 1, the HEMA Ratings id', { clubId: null, hemaRatingsId: '1234' }, ANNA],
+    [
+      'Tier 1, the HEMA Ratings id',
+      { clubId: null, hemaRatingsId: '1234' },
+      { ...ANNA, data: ANNA.data[0] },
+    ],
     ['Tier 2, name + club + date of birth', CLUB, ANNA],
     // A queue: Tier 2 finds nobody, then Tier 3 finds Anna.
     ['Tier 3, name + club', CLUB, [NOBODY, ANNA]],
@@ -83,7 +87,7 @@ describe('a match writes nothing onto the profile it links to', () => {
     const db = mockSupabase({
       // Tier 1 finds nobody, the email link finds nobody, then the insert.
       global_persons: [
-        NOBODY,
+        { data: null, error: null },
         { data: null, error: null },
         { data: { id: 'gp-new' }, error: null },
       ],

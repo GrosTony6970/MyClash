@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
+import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 /**
@@ -258,12 +259,15 @@ export default function HemaRatingsAdminPage() {
       setSyncMessage(t('admin.hemaRatings.invalidRatingId'));
       return;
     }
-    const r = await apiRequest(API_URL, `/api/v1/admin/fighters/${globalPersonId}`, {
+    const r = await apiRequest(API_URL, `/api/v1/global-persons/${globalPersonId}`, {
       method: 'PATCH',
       body: { hemaRatingsId: trimmed || null },
     });
     if (!r.ok) {
-      const message = failureMessage(r, t, t('admin.hemaRatings.saveFailed'));
+      const message =
+        failureCode(r) === HEMA_RATINGS_ID_TAKEN_CODE
+          ? t('admin.globalProfiles.errors.hemaRatingsIdTaken')
+          : failureMessage(r, t, t('admin.hemaRatings.saveFailed'));
       if (message) setSyncMessage(message);
       return;
     }

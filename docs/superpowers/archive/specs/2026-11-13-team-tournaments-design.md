@@ -736,7 +736,7 @@ Each slice is usable alone and lands as several single-concern commits.
    - T14: the gear wire names each member's row.
    - T15: the archive carries line-ups.
    - T16: a member's pages list the bouts she really fought (rulings 1182, 1189, 1194, 1198).
-   - T17: a bracket re-fill voids the bout's line-ups (ruling 1199, migration 0299).
+   - T17: a bracket re-fill voids the bout's line-ups (ruling 1199, migration 0300).
    - T18: close.
 
    **2b, the pad, the screens and the E2E.** It needs 2a deployed. Its tasks, in order:

@@ -93,7 +93,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('Tier 1 — links to a single hema_ratings_id match', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-hema', given_name: 'Jean', family_name: 'Dupont' }],
+      data: { id: 'gp-hema', given_name: 'Jean', family_name: 'Dupont' },
       error: null,
     });
 
@@ -109,25 +109,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
 
     expect(res).toEqual({ id: 'gp-hema', created: false, mintReason: null });
     expect(insertCaptures['global_persons']).toBeUndefined();
-  });
-
-  it('Tier 1 ambiguous (≥2 hits) falls through and mints', async () => {
-    const { supabase, queue, insertCaptures } = makeSupabase();
-    queue('global_persons', { data: [{ id: 'a' }, { id: 'b' }], error: null }); // Tier 1 ambiguous
-    queue('global_persons', { data: { id: 'gp-fresh' }, error: null }); // mint
-
-    const svc = new GlobalPersonResolverService(supabase as never);
-    const res = await svc.resolveOrCreateGlobalPerson({
-      ...NAME,
-      clubId: null,
-      hemaRatingsId: '10458',
-      dateOfBirth: null,
-      email: null,
-      genderCategory: null,
-    });
-
-    expect(res).toEqual({ id: 'gp-fresh', created: true, mintReason: 'first_sighting' });
-    expect(insertCaptures['global_persons']).toHaveLength(1);
   });
 
   it('Tier 2 — links by name + club + DOB', async () => {

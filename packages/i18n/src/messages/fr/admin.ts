@@ -2020,6 +2020,8 @@ export const admin = {
     updateError: 'Mise à jour impossible',
     errors: {
       emailInUse: 'Cet email est déjà lié à un autre profil global.',
+      hemaRatingsIdTaken:
+        'Ce numéro HEMA Ratings est déjà sur un autre profil. S’il s’agit de la même personne, fusionnez les deux profils ; sinon, effacez d’abord le numéro de l’autre profil.',
       dobFormat:
         'La date de naissance doit respecter le format affiché (JJ/MM/AAAA ou MM/DD/YYYY selon la langue).',
     },
@@ -2096,6 +2098,10 @@ export const admin = {
       confirmMismatch: 'La saisie doit correspondre au nom affiché de la source.',
       auditLoadError: 'Chargement du journal de fusion impossible',
       searchFailed: 'Recherche de combattants impossible.',
+      clash:
+        'Un autre profil a le même e-mail ou le même numéro HEMA Ratings, ou quelque chose a été enregistré au même moment. Rien n’a été modifié. Réessayez ; si c’est encore refusé, modifiez d’abord l’autre profil.',
+      targetGone:
+        'Le profil à conserver a été effacé, fusionné ou supprimé depuis votre choix. Rien n’a été modifié. Cherchez à nouveau et choisissez-en un autre.',
       mergeFailed: 'Fusion impossible.',
       revertFailed: 'Annulation de la fusion impossible.',
     },

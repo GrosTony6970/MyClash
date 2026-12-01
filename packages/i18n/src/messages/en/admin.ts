@@ -2014,6 +2014,8 @@ export const admin = {
     updateError: 'Update failed',
     errors: {
       emailInUse: 'This email is already linked to another global profile.',
+      hemaRatingsIdTaken:
+        'This HEMA Ratings number is already on another profile. If they are one person, merge the two profiles; if not, clear the number on the other profile first.',
       dobFormat:
         'Date of birth must match the placeholder format (DD/MM/YYYY or MM/DD/YYYY by locale).',
     },
@@ -2090,6 +2092,10 @@ export const admin = {
       confirmMismatch: 'Typed confirmation must match the source display name.',
       auditLoadError: 'Failed to load merge audit log',
       searchFailed: 'Fighter search failed.',
+      clash:
+        'Another profile holds the same email or HEMA Ratings number, or something was saved at the same moment. Nothing was changed. Try again; if it is refused again, change the other profile first.',
+      targetGone:
+        'The profile to keep was erased, merged or deleted since you picked it. Nothing was changed. Search again and pick another one.',
       mergeFailed: 'Merge failed.',
       revertFailed: 'Merge revert failed.',
     },

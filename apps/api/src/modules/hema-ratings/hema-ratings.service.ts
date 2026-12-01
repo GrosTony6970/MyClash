@@ -10,6 +10,7 @@ import type { Queue } from 'bullmq';
 import { databaseFailed } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
+import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   buildNameRatingIndex,
@@ -666,16 +667,18 @@ export class HemaRatingsService {
   // ── Admin surface ────────────────────────────────────────────────────────
 
   /**
-   * Returns every global_person currently tracked in HEMA Ratings (has a
-   * non-null `hema_ratings_id`), joined with their latest profile from the
-   * most-recent snapshot. Used by the super-admin "HEMA Ratings" page.
+   * Returns every live global_person currently tracked in HEMA Ratings (has a
+   * non-null `hema_ratings_id`; a merged-away one keeps its number), joined with their latest
+   * profile from the most-recent snapshot. Used by the super-admin "HEMA Ratings" page.
    */
   async listTrackedFighters(): Promise<TrackedFighterRow[]> {
-    const { data: persons, error: personsErr } = await this.supabase.service
-      .from('global_persons')
-      .select(
-        'id, slug, display_name, given_name, family_name, hema_ratings_id, photo_url, club_id, clubs(name)',
-      )
+    const { data: persons, error: personsErr } = await applyReachable(
+      this.supabase.service
+        .from('global_persons')
+        .select(
+          'id, slug, display_name, given_name, family_name, hema_ratings_id, photo_url, club_id, clubs(name)',
+        ),
+    )
       .not('hema_ratings_id', 'is', null)
       .order('family_name', { ascending: true });
     if (personsErr) throw databaseFailed('the read of global_persons', personsErr);

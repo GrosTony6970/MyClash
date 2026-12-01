@@ -2783,6 +2783,7 @@ export const organizer = {
       repeated_in_file: 'Same person as a row above in this file.',
       not_saved: 'Not saved: the server refused this row.',
       no_profile_to_overwrite: 'No profile to overwrite.',
+      hema_ratings_id_taken: 'This HEMA Ratings number is already on another profile: {value}',
     },
     unmatchableTitle: '{count} imported without a way to recognise them again',
     unmatchableBody:

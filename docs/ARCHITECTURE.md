@@ -2275,7 +2275,14 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
 
 - Daily BullMQ cron job pulls the public dataset.
 - Stored in `hema_ratings_snapshots` with timestamp.
-- `global_persons.hema_ratings_id` is a profile's own link. An Event reads the roster row's
+- `global_persons.hema_ratings_id` is a profile's own link, and one live profile holds a number
+  (ruling 1270; `global_persons_hema_ratings_id_live_idx`, 0299, over the trimmed number of profiles
+  not merged away, deleted or erased). First come keeps it: an owner, a new profile and a super admin's
+  edit are refused with a 409 (`hema_ratings_id_taken`), a row of the Global Profiles import with the
+  same reason, and a profile minted from a roster row leaves the number out. A super admin moves one:
+  he merges the two profiles, or clears it on the first. A merge keeps the survivor's number, or gives
+  it the other one when it has none; the revert gives that one back, and it leaves the survivor
+  (ruling 1271), unless another live profile took it meanwhile. An Event reads the roster row's
   `persons.hema_ratings_id` first, then the profile's (`eventHemaRatingsId`), and the daily job fetches
   ratings for both: every profile's id, and the roster ids of Events not yet ended. An erasure and an
   anonymisation clear the profile's and that of the roster rows they reach (ruling 1260, §12 lists

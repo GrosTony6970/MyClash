@@ -50,9 +50,21 @@
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
     },
+    "./hema-ratings-id-taken": {
+      "types": "./dist/hema-ratings-id-taken.d.ts",
+      "default": "./dist/hema-ratings-id-taken.js"
+    },
     "./lineups": {
       "types": "./dist/lineups.d.ts",
       "default": "./dist/lineups.js"
+    },
+    "./merge-clash": {
+      "types": "./dist/merge-clash.d.ts",
+      "default": "./dist/merge-clash.js"
+    },
+    "./merge-target-gone": {
+      "types": "./dist/merge-target-gone.d.ts",
+      "default": "./dist/merge-target-gone.js"
     },
     "./match-already-closed": {
       "types": "./dist/match-already-closed.d.ts",

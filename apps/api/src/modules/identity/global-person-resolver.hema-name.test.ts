@@ -19,9 +19,14 @@ import {
   mockSupabase,
   selectsFor,
   writesTo,
+  type ChainResult,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { GlobalPersonResolverService } from './global-person-resolver.service';
+import {
+  GLOBAL_PERSON_EMAIL_KEY,
+  GlobalPersonResolverService,
+} from './global-person-resolver.service';
+import { GLOBAL_PERSON_HEMA_KEY } from './hema-ratings-number';
 
 const NUMBER = '1234';
 const LEA = { givenName: 'Léa', familyName: 'Roux' };
@@ -191,6 +196,71 @@ describe('the roster rows of the number, of the same name', () => {
       [
         'HEMA Ratings link refused: global_persons gp-bob is on rows of the number under another name',
       ],
+    ]);
+  });
+});
+
+/** 0299's index: one live profile per number. */
+describe('a profile that takes the number while Léa is being minted', () => {
+  const NONE = { data: null, error: null };
+  const TAKEN = {
+    data: null,
+    error: { code: '23505', message: `violates unique constraint "${GLOBAL_PERSON_HEMA_KEY}"` },
+  };
+  const MINTED = { data: { id: 'gp-new' }, error: null };
+  const NO_ROWS = { data: [], error: null };
+  const racing = (...globalPersons: ChainResult[]) => resolveIn(globalPersons, NO_ROWS);
+
+  it('links it when it has her name: two mints of one person at once', async () => {
+    const twin = { data: profile('gp-lea', { hema_ratings_id: NUMBER }), error: null };
+    const { answer, inserted } = racing(NONE, TAKEN, twin);
+
+    await expect(answer).resolves.toEqual({ id: 'gp-lea', created: false, mintReason: null });
+    expect(inserted()).toHaveLength(1);
+  });
+
+  it.each([
+    ['it has another name, and says so', { data: EVE, error: null }, [[REFUSED]]],
+    ['nobody holds it any more', NONE, []],
+  ])('mints again without the number when %s', async (_, holder, said) => {
+    const log = logged();
+    const { answer, inserted } = racing(NONE, TAKEN, holder, MINTED);
+
+    await expect(answer).resolves.toEqual({
+      id: 'gp-new',
+      created: true,
+      mintReason: 'first_sighting',
+    });
+    expect(inserted()).toMatchObject([{ hema_ratings_id: NUMBER }, { hema_ratings_id: null }]);
+    expect(log.mock.calls).toEqual(said);
+  });
+
+  it('keeps the address when only the number is taken, and the number when only the address is', async () => {
+    logged();
+    const email = 'lea@example.com';
+    const number = resolveIn([NONE, NO_ROWS, TAKEN, { data: EVE, error: null }, MINTED], NO_ROWS, {
+      email,
+    });
+    await number.answer;
+    expect(number.inserted()).toMatchObject([
+      { email, hema_ratings_id: NUMBER },
+      { email, hema_ratings_id: null },
+    ]);
+
+    const addressTaken = {
+      data: null,
+      error: { code: '23505', message: `violates "${GLOBAL_PERSON_EMAIL_KEY}"` },
+    };
+    const tom = { ...profile('gp-tom', { given_name: 'Tom' }), email };
+    const address = resolveIn(
+      [NONE, NO_ROWS, addressTaken, { data: [tom], error: null }, MINTED],
+      NO_ROWS,
+      { email },
+    );
+    await address.answer;
+    expect(address.inserted()).toMatchObject([
+      { email, hema_ratings_id: NUMBER },
+      { email: null, hema_ratings_id: NUMBER },
     ]);
   });
 });

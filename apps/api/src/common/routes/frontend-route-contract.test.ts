@@ -40,8 +40,7 @@ const FRONTENDS = ['apps/web-public', 'apps/web-admin', 'apps/web-staff'];
  * that does not exist — which is the entire bug this file exists to prevent.
  */
 const KNOWN_PHANTOM: string[] = [
-  // web-admin candidates — not yet investigated.
-  '/api/v1/admin/fighters/{p}',
+  // web-admin candidate — not yet investigated.
   '/api/v1/tournaments',
   // Prose in a comment, not a call.
   '/api/v1/events.',

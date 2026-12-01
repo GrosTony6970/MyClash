@@ -57,7 +57,7 @@
 --   The colour swap of a Match (0297) waits for a save of one of its teams, or makes it wait, on the
 --   team row: its keys on `teams` are checked first. A force delete takes no team lock: against a
 --   swap of a Match whose hits name two rows of that Person, each can hold a row the other wants.
---   Postgres ends one (40P01), which writes nothing, and the organiser sends it again. Until 0299, so
+--   Postgres ends one (40P01), which writes nothing, and the organiser sends it again. Until 0300, so
 --   can a save of a team that is no longer a side, whose rows voided hits still name.
 --   What 0291 says of two saves at once stays true: a kept row is not written to
 --   `team_slots_one_team_per_person`, and the new ones are in `person_id` order.

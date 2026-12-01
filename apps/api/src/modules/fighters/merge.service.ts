@@ -1,19 +1,53 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { MERGE_CLASH_CODE } from '@myclash/types/merge-clash';
+import { MERGE_TARGET_GONE_CODE } from '@myclash/types/merge-target-gone';
 import { SupabaseService } from '../supabase/supabase.service';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import { removeFollowersOfProfile } from '../follows/followers-removal';
 import { maskAuditPayload } from '../../common/audit-log';
 import type { MergeFightersDto } from './dto/fighters.dto';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation, logUniqueRefusal } from '../../common/database-failed';
 
 /**
- * A database function's answer: its refusal (P0001) is a 400 and its not-found (P0002) a 404,
- * in the function's own words. Anything else means the call did not happen for a reason nobody
- * foresaw: a 5xx, never a guess (the function rolled everything back).
+ * `merge_fighters`' refusal of a target that is not live (0299: erased, merged or deleted), word for
+ * word. The merge probe pins the same words in the function; a test reads them in its newest
+ * definition. A stale merge page meets it, so it carries a code the page words in the reader's
+ * language (closing review E-M4), where the function's English would reach the screen.
+ */
+export const TARGET_GONE = 'Target fighter cannot be a merged/deleted profile';
+
+/**
+ * A database function's answer: its refusal (P0001) is a 400 and its not-found (P0002) a 404, in
+ * the function's own words, but for a target that is not live, which has a code of ours. A unique
+ * key that refuses a write inside it is a 409 in ours (a live profile took the email or the HEMA
+ * Ratings number the revert gives back, or a save landed at the same moment), and the log says which
+ * key. Anything else means the call did not happen for a reason nobody foresaw: a 5xx, never a
+ * guess. The function rolled everything back, whichever it is.
  */
 function failure(error: { code?: string; message: string }, what: string): Error {
+  if (error.code === 'P0001' && error.message === TARGET_GONE) {
+    return new BadRequestException({
+      code: MERGE_TARGET_GONE_CODE,
+      message:
+        'The profile to keep was erased, merged or deleted since it was picked. Nothing was changed. Search again and pick another one.',
+    });
+  }
   if (error.code === 'P0001') return new BadRequestException(error.message);
   if (error.code === 'P0002') return new NotFoundException(error.message);
+  if (isUniqueViolation(error)) {
+    logUniqueRefusal(`the ${what}`, error);
+    return new ConflictException({
+      code: MERGE_CLASH_CODE,
+      message:
+        'Another profile holds the same email or HEMA Ratings number, or something was saved at the same moment. Nothing was changed. Try again; if it is refused again, change the other profile first.',
+    });
+  }
   return new Error(`${what} failed: ${error.message}`);
 }
 

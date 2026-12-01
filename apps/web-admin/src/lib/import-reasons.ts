@@ -35,5 +35,7 @@ export function importProblemText(t: Translate, { reason, value = '' }: ImportRo
       return t('organizer.personsImport.reasons.not_saved');
     case 'no_profile_to_overwrite':
       return t('organizer.personsImport.reasons.no_profile_to_overwrite');
+    case 'hema_ratings_id_taken':
+      return t('organizer.personsImport.reasons.hema_ratings_id_taken', v);
   }
 }

@@ -18,7 +18,7 @@ export interface ProfileTierDeps {
 /** A profile with its name: the caller links it only to a row of the same name. */
 export type NamedProfile = { id: string } & NameParts;
 
-/** Tier 1: the live profile that holds this HEMA Ratings number, or null. Two link nothing. */
+/** Tier 1: the live profile that holds this HEMA Ratings number (one at most, 0299), or null. */
 export async function holderOfHemaId(
   { supabase }: ProfileTierDeps,
   hemaRatingsId: string,
@@ -28,10 +28,9 @@ export async function holderOfHemaId(
       .from('global_persons')
       .select('id, given_name, family_name')
       .eq('hema_ratings_id', hemaRatingsId),
-  ).limit(2);
+  ).maybeSingle();
   if (error) throw databaseFailed('the read of global_persons', error);
-  const rows = (data ?? []) as Array<{ id: string; given_name: string; family_name: string }>;
-  const row = rows.length === 1 ? rows[0]! : null;
+  const row = data as { id: string; given_name: string; family_name: string } | null;
   return row && { id: row.id, givenName: row.given_name, familyName: row.family_name };
 }
 

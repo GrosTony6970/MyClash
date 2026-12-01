@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 import { personEmailMatchesUser } from '../auth/person-email-match';
 import { SupabaseService } from '../supabase/supabase.service';
+import { GLOBAL_PERSON_HEMA_KEY, storedHemaRatingsId } from './hema-ratings-number';
 import { holderOfHemaId, profileByNameAndClub } from './profile-tiers';
 import { profileOfRosterAddress, profileOfRosterHemaId } from './roster-row-tiers';
 import { sameName, type NameParts } from './same-name';
@@ -167,7 +168,7 @@ export class GlobalPersonResolverService {
     const givenName = input.givenName.trim();
     const familyName = input.familyName.trim();
     const name = { givenName, familyName };
-    const hemaRatingsId = input.hemaRatingsId?.trim() || null;
+    const hemaRatingsId = storedHemaRatingsId(input.hemaRatingsId);
     const dateOfBirth = input.dateOfBirth?.trim() || null;
     const email = input.email?.trim().toLowerCase() || null;
 
@@ -230,7 +231,9 @@ export class GlobalPersonResolverService {
    *
    * Named race: a profile can take the address between the Email tier's read and this insert,
    * which the index refuses. The holder is read again. With the row's name it is the same person
-   * minted twice at once: link it. With another name, mint once more without the address.
+   * minted twice at once: link it. With another name, mint once more without the address. The HEMA
+   * Ratings number the same way (0299); one its holder let go meanwhile is left out too, as the
+   * roster row keeps it.
    */
   private async mint(
     fields: MintFields,
@@ -243,6 +246,15 @@ export class GlobalPersonResolverService {
       .select('id')
       .single();
     if (!error) return { id: (data as { id: string }).id, created: true, mintReason };
+    const name = { givenName: fields.given_name, familyName: fields.family_name };
+    if (fields.hema_ratings_id && isUniqueViolation(error, GLOBAL_PERSON_HEMA_KEY)) {
+      const numbered = await holderOfHemaId(this.tiers, fields.hema_ratings_id);
+      if (numbered && sameName(numbered, name)) {
+        return { id: numbered.id, created: false, mintReason: null };
+      }
+      if (numbered) this.refusedByName(numbered.id, 'HEMA Ratings', 'number');
+      return this.mint({ ...fields, hema_ratings_id: null }, email, mintReason);
+    }
     if (!email || !isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
       throw databaseFailed('the write of global_persons', error);
     }
@@ -252,7 +264,7 @@ export class GlobalPersonResolverService {
         `Email ${maskEmail(email)} is already linked to another global profile`,
       );
     }
-    if (sameName(holder, { givenName: fields.given_name, familyName: fields.family_name })) {
+    if (sameName(holder, name)) {
       return { id: holder.id, created: false, mintReason: null };
     }
     this.refusedByName(holder.id, 'email', 'address');

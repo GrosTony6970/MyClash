@@ -68,6 +68,19 @@ export const isUniqueViolation = (
   key?: string,
 ): boolean => error?.code === '23505' && (!key || Boolean(error.message?.includes(key)));
 
+/**
+ * The log line of a row a unique key refused (23505), where the caller answers in words of its own and
+ * more than one key can be the cause. The key is a name of our schema, read where Postgres quotes it:
+ * never a value, and never the rest of the text.
+ */
+export function logUniqueRefusal(
+  what: string,
+  error: { code?: string; message?: string | null },
+): void {
+  const key = /unique constraint "(\w+)"/.exec(error.message ?? '')?.[1];
+  logger.warn(`${what} refused: ${databaseReason(error)}${key ? `, ${key}` : ''}`);
+}
+
 /** The sentence of a sequence collision: ours, as `DATABASE_REFUSED_MESSAGE`. */
 export const SEQUENCE_TAKEN_MESSAGE =
   "Another entry already holds this number on the bout's sheet.";
