@@ -3931,8 +3931,10 @@ Five details that matter:
   367), so it stands either way. A removal that fails and is tried again writes a second
   receipt.
 - **What an account deletion reaches** (`privacy/erasure-reach.ts`): the profile and the Event rows
-  the account claims, and the Event rows linked to that profile that no account claims (ruling 1261).
-  It leaves alone a row another account claims, whatever profile it is linked to, and a row that only
+  the account claims, every profile merged into that one, transitively, that no account holds (ruling
+  1262: an anonymisation too), and the Event rows linked to a reached profile that no account claims
+  (ruling 1261). A merged-away profile keeps `account_deleted_at` after a revert of its merge, so it
+  stays hidden. A deletion leaves alone a row another account claims, whatever profile it is linked to, and a row that only
   shares a name or an address. It clears the personal columns (`GLOBAL_PERSON_NULLED`,
   `PERSON_NULLED`); names and Clubs stay on the results (ruling 106). It reads again until a read
   finds nothing new, so a row an import lands meanwhile is cleared too.

@@ -25,6 +25,8 @@
  *     ruling 116 moves no follow;
  *   - the survivor keeps the stricter FightBook daily limit, the merged profile's row stays, and a
  *     revert touches neither (0271; lib/merge-probe-fightbook-limit.mjs);
+ *   - a profile erased while it was merged away stays erased after a revert, and takes no account
+ *     back (ruling 1262; lib/merge-probe-erasure.mjs);
  *   - every refusal, in the words the API answers (P0001 = 400, P0002 = 404; 125);
  *   - a failure at the last step (the record) leaves nothing moved;
  *   - only the service role may call either function.
@@ -62,6 +64,7 @@ import {
   revertMovesBackOnlyWhatIsStillThere,
   strictSurvivorStaysStrict,
 } from './lib/merge-probe-scenarios.mjs';
+import { erasedDuplicateStaysErased } from './lib/merge-probe-erasure.mjs';
 import { fightBookMovesWithTheMerge } from './lib/merge-probe-fightbook.mjs';
 import { dailyLimitMovesWithTheMerge } from './lib/merge-probe-fightbook-limit.mjs';
 
@@ -74,7 +77,7 @@ if (!databaseUrl) {
 }
 
 const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
-const EXPECTED_CHECKS = 105;
+const EXPECTED_CHECKS = 106;
 
 // ── Refusals (ruling 125) ───────────────────────────────────────────────────
 async function refusalsBeforeAnyMerge(q) {
@@ -231,6 +234,7 @@ try {
       await manyFollowsMoveInOneCall(tx);
       await fightBookMovesWithTheMerge(tx);
       await dailyLimitMovesWithTheMerge(tx);
+      await erasedDuplicateStaysErased(tx);
       await refusals(tx);
       await allOrNothing(tx);
       await onlyTheServiceRole(tx);

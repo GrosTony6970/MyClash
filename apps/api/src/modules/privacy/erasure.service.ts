@@ -30,6 +30,7 @@ import {
   findReach,
   reachesNothing,
   updateUnlessAnotherHolds,
+  withMergedAway,
   type ErasureReach,
 } from './erasure-reach';
 import {
@@ -50,6 +51,15 @@ function addCounts(a: RedactionCounts, b: RedactionCounts): RedactionCounts {
   for (const [table, n] of Object.entries(b)) sum[table] = (sum[table] ?? 0) + n;
   return sum;
 }
+
+/** What both erasures write on a profile, and an account deletion's FightBook switch beside it. */
+const erasedProfile = () => ({
+  ...nulls(GLOBAL_PERSON_NULLED),
+  account_deleted_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+});
+/** Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one. */
+const deletedAccountProfile = () => ({ ...erasedProfile(), fightbook_enabled: false });
 
 export interface AnonymiseResult {
   counts: RedactionCounts;
@@ -72,9 +82,10 @@ export class ErasureService {
    * account intact and the whole operation retryable. Every step is idempotent.
    *
    * What it reaches is found by the account's claims (`findReach`), so the writes that clear a claim
-   * come last: a retry after a failure before them finds the same rows. Race: an import, a claim or
-   * an organiser's save can land a row while this runs, so it reads again until a read finds nothing
-   * new. A row that lands after that read is one written after the erasure.
+   * come last: a retry after a failure before them finds the same rows. Race: an import, a claim, an
+   * organiser's save or a Fighter merge can land a row or a duplicate while this runs, so it reads
+   * again until a read finds nothing new. What lands after that read is written after the erasure.
+   * A merge that moves the claim to another profile after it is met by the last write.
    */
   async redactSubject(uid: string): Promise<RedactionCounts> {
     const db = this.supabase.service;
@@ -97,12 +108,8 @@ export class ErasureService {
     });
     // Profile: strip the private individual, keep the competitor.
     const profiles = await this.update('global_persons', 'claimed_by_user_id', uid, {
-      ...nulls(GLOBAL_PERSON_NULLED),
-      account_deleted_at: new Date().toISOString(),
+      ...deletedAccountProfile(),
       claimed_by_user_id: null,
-      // Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one.
-      fightbook_enabled: false,
-      updated_at: new Date().toISOString(),
     });
     return {
       ...counts,
@@ -128,6 +135,8 @@ export class ErasureService {
     // Device telemetry: no historical value, delete outright.
     const sessions = await this.deleteIn('guest_sessions', 'person_id', personIds);
     await updateUnlessAnotherHolds(db, 'persons', personIds, uid, nulls(PERSON_NULLED));
+    const erased = deletedAccountProfile();
+    await updateUnlessAnotherHolds(db, 'global_persons', globalPersonIds, uid, erased);
     const own = { workshop_instructors: workshopLines, guest_sessions: sessions };
     return addCounts(addCounts(own, aimed), fightBook);
   }
@@ -204,18 +213,19 @@ export class ErasureService {
   // ── Super-admin anonymisation ───────────────────────────────────────────────
 
   /**
-   * The escape hatch: what `redactSubject` does to the profile, the roster rows, the Workshop
-   * lines, the rows other people aimed at the profile and the audit payloads, plus replacing the
+   * The escape hatch: what `redactSubject` does to the profile, those merged into it (ruling 1262),
+   * the roster rows linked to them, the Workshop lines, the rows other people aimed at the profile and the audit payloads, plus replacing the
    * name and rotating the slug so the person is no longer identifiable from the public record at
    * all. The account, if one claimed the profile, stays signed in: of its own rows only the photos
    * go (they carry the old name), and its FightBook rows stay (its blocks must hold).
    *
    * Slug rotation deliberately breaks old URLs — that is the point when the
    * problem is a cached search result carrying the name. No old→new mapping is
-   * kept: such a table would store the identifying slug forever.
+   * kept: such a table would store the identifying slug forever. A merged-away profile's page is
+   * already gone; its slug rotates so that a revert of the merge does not bring the name back.
    */
   async anonymiseGlobalPerson(globalPersonId: string): Promise<AnonymiseResult> {
-    const counts: RedactionCounts = {};
+    const counts: RedactionCounts = { global_persons: 0 };
     const pseudonym = pseudonymFor(globalPersonId);
 
     // Capture the outgoing slug BEFORE the update, so the old public URL can
@@ -233,35 +243,50 @@ export class ErasureService {
     const profile = existing as { slug?: string; claimed_by_user_id?: string | null } | null;
     const previousSlug = profile?.slug ?? null;
 
-    const profiles = await this.update('global_persons', 'id', globalPersonId, {
-      ...nulls(GLOBAL_PERSON_NULLED),
-      display_name: pseudonym,
-      given_name: pseudonym,
-      family_name: '',
-      slug: slugFor(globalPersonId),
-      account_deleted_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-    counts['global_persons'] = profiles.length;
-
-    const personIds = await this.update('persons', 'global_person_id', globalPersonId, {
-      ...nulls(PERSON_NULLED),
-      given_name: pseudonym,
-      family_name: '',
-    });
+    // Race: a merge into it can land while this runs, so it reads again until nothing is new.
+    const globalPersonIds: string[] = [];
+    const personIds: string[] = [];
+    let fresh = [globalPersonId];
+    while (fresh.length > 0) {
+      for (const id of fresh) {
+        const written = await this.anonymiseProfile(id, pseudonym);
+        counts['global_persons']! += written.profiles.length;
+        personIds.push(...written.rows);
+      }
+      globalPersonIds.push(...fresh);
+      const reached = await withMergedAway(this.supabase.service, globalPersonIds);
+      fresh = reached.filter((id) => !globalPersonIds.includes(id));
+    }
     counts['persons'] = personIds.length;
     counts['guest_sessions'] = await this.deleteIn('guest_sessions', 'person_id', personIds);
-    counts['workshop_instructors'] = await this.redactWorkshopLines([globalPersonId], pseudonym);
-    Object.assign(counts, await this.deleteRowsAimedAt([globalPersonId]));
+    counts['workshop_instructors'] = await this.redactWorkshopLines(globalPersonIds, pseudonym);
+    Object.assign(counts, await this.deleteRowsAimedAt(globalPersonIds));
     // Her personal-space photos carry the old name (ruling 462). The account link survives the
     // update above, so they are still found by it.
     const account = profile?.claimed_by_user_id;
     if (account)
       counts['event_photos'] = await this.deleteWhere('event_photos', 'uploader_user_id', account);
-    const subject = { uid: account ?? null, globalPersonIds: [globalPersonId], personIds };
+    const subject = { uid: account ?? null, globalPersonIds, personIds };
     counts['audit_log'] = await redactAuditPayloads(this.supabase.service, subject);
 
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };
+  }
+
+  /** One profile and the roster rows linked to it, cleared and renamed. The ids it wrote. */
+  private async anonymiseProfile(id: string, pseudonym: string) {
+    const profiles = await this.update('global_persons', 'id', id, {
+      ...erasedProfile(),
+      display_name: pseudonym,
+      given_name: pseudonym,
+      family_name: '',
+      slug: slugFor(id),
+    });
+    const rows = await this.update('persons', 'global_person_id', id, {
+      ...nulls(PERSON_NULLED),
+      given_name: pseudonym,
+      family_name: '',
+    });
+    return { profiles, rows };
   }
 
   /**
