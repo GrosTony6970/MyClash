@@ -44,6 +44,7 @@ import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { teamListUnchecked, useTeamList } from '../teams/useTeams';
 import {
   generateBody,
+  mayBeHalfDone,
   ratingTitleKey,
   seatBody,
   seatKindOf,
@@ -450,9 +451,12 @@ export default function PoolsPage() {
   /**
    * The one reader for a pool edit's outcome. A 409 is its own banner — the
    * pool is locked because scoring has started, which is a state rather than a
-   * mistake — and everything else is an error.
+   * mistake — and everything else is an error, in the words of `say`.
    */
-  function handlePoolEditResult(r: ApiResult<unknown>): boolean {
+  function handlePoolEditResult(
+    r: ApiResult<unknown>,
+    say: (failure: ApiFailure) => string | null,
+  ): boolean {
     if (r.ok) {
       setLockBanner(null);
       return true;
@@ -467,48 +471,51 @@ export default function PoolsPage() {
       setLockBanner(failureMessage(r, t, t('admin.common.poolLockedScoringStarted')));
       return false;
     }
-    setError(failureMessage(r, t, t('organizer.phaseVisibility.updateError')));
+    setError(say(r));
     return false;
   }
 
-  /**
-   * A seat added, moved or removed. The Pools are read again either way: an edit that failed may
-   * have landed in part, and the layout shown would be the old one.
-   */
-  async function settleSeatEdit(r: ApiResult<unknown>) {
-    handlePoolEditResult(r);
-    await loadPools(selectedTournament);
-    await checkConflicts();
+  /** A lost answer names the connection; the edit may be half done all the same. */
+  function seatEditWords(failure: ApiFailure): string | null {
+    const halfDone = t(words.seatEditFailed);
+    const message = failureMessage(failure, t, halfDone);
+    return failure.kind === 'network' ? `${message} ${halfDone}` : message;
   }
 
-  async function moveMemberToPool(seat: PoolSeat, toPoolId: string) {
+  /**
+   * A seat added, moved or removed, sent once more when the first call may be half done. The Pools
+   * are read again either way: an edit that failed may have landed in part, and the layout shown
+   * would be the old one.
+   *
+   * THE RACE: the first call may still run behind its lost answer. A seat is unique in its Pool, and
+   * of two sets of bouts the API keeps the later one. Another edit of this page waits for the end
+   * (`editBusy`): two Removes in one Pool at once would each make bouts for the other's Fighter.
+   */
+  async function editSeat(path: string, init: { method: string; body?: unknown }) {
     setEditBusy(true);
+    setError(null);
     try {
-      const r = await apiRequest(apiUrl, `/api/v1/pools/${toPoolId}/members`, {
-        method: 'POST',
-        body: seatBody(seat),
-      });
-      await settleSeatEdit(r);
+      const first = await apiRequest(apiUrl, path, init);
+      const r = mayBeHalfDone(first) ? await apiRequest(apiUrl, path, init) : first;
+      handlePoolEditResult(r, seatEditWords);
+      await loadPools(selectedTournament);
+      await checkConflicts();
     } finally {
       setEditBusy(false);
     }
+  }
+
+  async function moveMemberToPool(seat: PoolSeat, toPoolId: string) {
+    await editSeat(`/api/v1/pools/${toPoolId}/members`, { method: 'POST', body: seatBody(seat) });
   }
 
   /** A seat leaves its Pool by its side key: the team id or the Registration id. */
   async function removeMemberFromPool(fromPoolId: string, seat: PoolSeat) {
-    setEditBusy(true);
-    try {
-      const r = await apiRequest(apiUrl, `/api/v1/pools/${fromPoolId}/members/${seat.sideId}`, {
-        method: 'DELETE',
-      });
-      await settleSeatEdit(r);
-    } finally {
-      setEditBusy(false);
-    }
+    await editSeat(`/api/v1/pools/${fromPoolId}/members/${seat.sideId}`, { method: 'DELETE' });
   }
 
   async function handleDrop(toPoolId: string) {
-    if (!dragging || isReadOnly) return;
+    if (!dragging || isReadOnly || editBusy) return;
     const { seat, fromPoolId } = dragging;
     setDragging(null);
     if (fromPoolId === toPoolId) return;
@@ -516,7 +523,7 @@ export default function PoolsPage() {
   }
 
   async function handleDropOnUnassigned() {
-    if (!dragging || isReadOnly) return;
+    if (!dragging || isReadOnly || editBusy) return;
     const { seat, fromPoolId } = dragging;
     setDragging(null);
     if (fromPoolId === UNASSIGNED_DROP_ID) return;
@@ -541,7 +548,9 @@ export default function PoolsPage() {
         method: 'PATCH',
         body: { name: next },
       });
-      const ok = handlePoolEditResult(r);
+      const ok = handlePoolEditResult(r, (failure) =>
+        failureMessage(failure, t, t('organizer.pools.page.renameFailed')),
+      );
       if (ok) {
         setPools((prev) =>
           prev ? prev.map((p) => (p.id === poolId ? { ...p, name: next } : p)) : prev,

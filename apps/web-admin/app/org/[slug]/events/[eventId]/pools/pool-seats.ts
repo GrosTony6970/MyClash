@@ -3,6 +3,7 @@
  * Registrations, a team Tournament seats teams (ADR-022). Pure, so the page stays a shell.
  */
 
+import type { ApiResult } from '@myclash/api-client';
 import type { PoolSeat } from '@myclash/types/pool-standings';
 
 /** A Tournament's kind of entrant (`tournaments.entrant_kind`). */
@@ -34,6 +35,14 @@ export function seatKindOf(tournament: { entrant_kind?: string | null } | null):
  */
 export function seatBody(seat: PoolSeat): { teamId: string } | { registrationId: string } {
   return seat.kind === 'team' ? { teamId: seat.sideId } : { registrationId: seat.sideId };
+}
+
+/**
+ * A seat edit whose answer is the server's fault, or never came: it may have landed in part, or
+ * whole. The API has no transaction there, and a second call ends what the first one left.
+ */
+export function mayBeHalfDone(r: ApiResult<unknown>): boolean {
+  return !r.ok && (r.kind === 'network' || (r.kind === 'http' && r.status >= 500));
 }
 
 export interface GenerateSettings {
@@ -75,6 +84,7 @@ export interface SeatWords {
   previewEmptyOne: string;
   previewEmptyMany: string;
   unassignedEmpty: string;
+  seatEditFailed: string;
 }
 
 const WORDS: Record<SeatKind, SeatWords> = {
@@ -88,6 +98,7 @@ const WORDS: Record<SeatKind, SeatWords> = {
     previewEmptyOne: 'organizer.pools.page.previewEmptySingular',
     previewEmptyMany: 'organizer.pools.page.previewEmptyPlural',
     unassignedEmpty: 'organizer.pools.page.unassignedEmpty',
+    seatEditFailed: 'organizer.pools.page.seatEditFailed',
   },
   team: {
     countOne: 'organizer.pools.page.teamsCountSingular',
@@ -99,6 +110,7 @@ const WORDS: Record<SeatKind, SeatWords> = {
     previewEmptyOne: 'organizer.pools.page.previewEmptyTeamsSingular',
     previewEmptyMany: 'organizer.pools.page.previewEmptyTeamsPlural',
     unassignedEmpty: 'organizer.pools.page.unassignedTeamsEmpty',
+    seatEditFailed: 'organizer.pools.page.seatEditFailedTeam',
   },
 };
 

@@ -1781,7 +1781,6 @@ export const organizer = {
     breadcrumbPools: 'Pools',
     poolsTitle: 'Pool management',
     notifyParticipants: 'Notify participants',
-    updateError: 'Could not update visibility.',
     poolsReadyTitle: 'Pools are ready',
     poolsReadyBody: 'Pools are published. Check your pool and schedule now.',
     bracketReadyTitle: 'Bracket is ready',
@@ -3021,6 +3020,7 @@ export const organizer = {
       save: 'Save',
       delete: 'Delete',
       renameTitle: 'Rename pool',
+      renameFailed: 'Could not rename the pool.',
       fightersCountSingular: '{count} fighter',
       fightersCountPlural: '{count} fighters',
       teamsCountSingular: '{count} team',
@@ -3060,6 +3060,10 @@ export const organizer = {
       unassignedEmpty:
         'All registered fighters are in a pool. Drag a fighter here to remove them from their pool.',
       unassignedTeamsEmpty: 'All teams are in a pool. Drag a team here to remove it from its pool.',
+      seatEditFailed:
+        'This change may be half done. Move the fighter out of their pool, then put them where you want them.',
+      seatEditFailedTeam:
+        'This change may be half done. Move the team out of its pool, then put it where you want it.',
       deletePoolConfirmTitle: 'Delete pool',
       deletePoolFallbackDesc: 'Delete this pool? Its matches will be removed.',
       deletePoolDesc:

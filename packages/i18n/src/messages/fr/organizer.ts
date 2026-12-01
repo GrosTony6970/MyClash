@@ -1784,7 +1784,6 @@ export const organizer = {
     breadcrumbPools: 'Poules',
     poolsTitle: 'Gestion des poules',
     notifyParticipants: 'Notifier les participants',
-    updateError: 'Impossible de modifier la visibilité.',
     poolsReadyTitle: 'Les poules sont prêtes',
     poolsReadyBody: 'Les poules sont publiées. Consultez votre poule et votre planning.',
     bracketReadyTitle: 'Le tableau est prêt',
@@ -2988,6 +2987,7 @@ export const organizer = {
       save: 'Enregistrer',
       delete: 'Supprimer',
       renameTitle: 'Renommer la poule',
+      renameFailed: 'Impossible de renommer la poule.',
       fightersCountSingular: '{count} combattant',
       fightersCountPlural: '{count} combattants',
       teamsCountSingular: '{count} équipe',
@@ -3030,6 +3030,10 @@ export const organizer = {
         'Tous les combattants inscrits sont dans une poule. Glissez un combattant ici pour le retirer de sa poule.',
       unassignedTeamsEmpty:
         'Toutes les équipes sont dans une poule. Glissez une équipe ici pour la retirer de sa poule.',
+      seatEditFailed:
+        'Cette modification n’est peut-être faite qu’à moitié. Sortez le combattant de sa poule, puis remettez-le où vous le voulez.',
+      seatEditFailedTeam:
+        'Cette modification n’est peut-être faite qu’à moitié. Sortez l’équipe de sa poule, puis remettez-la où vous la voulez.',
       deletePoolConfirmTitle: 'Supprimer la poule',
       deletePoolFallbackDesc: 'Supprimer cette poule ? Ses matchs seront supprimés.',
       deletePoolDesc:
