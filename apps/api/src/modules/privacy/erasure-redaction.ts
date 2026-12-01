@@ -15,6 +15,9 @@ import { createHash } from 'node:crypto';
  * public record (GDPR Art. 17(3)), so the competitor survives the person.
  * `email` is here (ruling 106): kept, it let a claim mail the erased person and
  * a later sign-up with that address link the erased profile again.
+ * Every column of `VISIBILITY_FIELDS` is here: what a Fighter may hide from the public profile
+ * describes the person. The public route hides an erased profile whole (`account_deleted_at`), but
+ * the super-admin list, the Event rosters and the exports read the columns.
  */
 export const GLOBAL_PERSON_NULLED = [
   'email',
@@ -25,6 +28,8 @@ export const GLOBAL_PERSON_NULLED = [
   'instagram_url',
   'youtube_url',
   'date_of_birth',
+  'gender_category',
+  'practicing_since_year',
   'country_code',
   'hema_ratings_id',
 ] as const;
@@ -38,8 +43,12 @@ export const GLOBAL_PERSON_NULLED = [
  */
 export const WORKSHOP_INSTRUCTOR_NULLED = ['bio', 'affiliation', 'photo_url'] as const;
 
-/** Fields nulled on every event-scoped `persons` row. Names stay. */
-export const PERSON_NULLED = ['email', 'notes', 'date_of_birth'] as const;
+/**
+ * Fields nulled on the event-scoped `persons` rows an erasure reaches: an account deletion, the rows
+ * the account has claimed; an anonymisation, the rows linked to the profile. Names stay on a
+ * deletion; an anonymisation replaces them.
+ */
+export const PERSON_NULLED = ['email', 'notes', 'date_of_birth', 'gender_category'] as const;
 
 /**
  * Payload keys scrubbed from `audit_log.payload_json`, at any depth.
@@ -59,6 +68,8 @@ export const AUDIT_PII_KEYS = new Set([
   'contact_email',
   'date_of_birth',
   'dob',
+  'gender_category',
+  'practicing_since_year',
   'notes',
   'bio',
   'phone',

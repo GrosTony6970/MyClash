@@ -192,7 +192,7 @@ describe('ErasureService.redactSubject', () => {
     expect(patch['fightbook_enabled']).toBe(false);
   });
 
-  it('nulls the email on every event roster row while keeping names', async () => {
+  it('nulls the email on the event roster rows of the account while keeping names', async () => {
     const { supabase, log } = makeSupabase();
     await new ErasureService(supabase).redactSubject('u1');
 
@@ -346,6 +346,13 @@ describe('audit PII key census', () => {
     // erasure path must know the same keys for every writer that does not.
     expect(AUDIT_PII_KEYS.has('old_email')).toBe(true);
     expect(AUDIT_PII_KEYS.has('new_email')).toBe(true);
+  });
+
+  it('covers the profile columns a fighter merge copies into the audit row', () => {
+    const snapshot = { source: { id: 'g1', gender_category: 'F', practicing_since_year: 2015 } };
+    expect(scrubPii(snapshot, 0)).toEqual({
+      source: { id: 'g1', gender_category: REDACTED, practicing_since_year: REDACTED },
+    });
   });
 
   it('does not list name keys', () => {

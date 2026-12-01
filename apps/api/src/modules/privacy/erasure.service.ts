@@ -7,8 +7,8 @@
  * attached to the brackets, standings and results they appear in — Art. 17(3)
  * provides for exactly this, and a bracket reading "Removed profile a1b2c3" is
  * a wrecked historical document. Everything that identifies them as a private
- * individual goes: contact details, date of birth, photo, biography, social
- * links, device telemetry, and their social graph.
+ * individual goes: contact details, date of birth, gender category, photo, biography,
+ * social links, device telemetry, and their social graph.
  *
  * Callers who need the stronger guarantee — harassment, safeguarding, a
  * regulator's order — use `anonymiseGlobalPerson`, which additionally replaces
