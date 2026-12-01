@@ -1392,7 +1392,7 @@ export class MatchForfeitsService {
   private async nameOnSlot(seat: ReserveSeat, fromId: string, toId: string): Promise<SeatWrite> {
     const { data, error } = await this.supabase.service
       .from('bracket_slots')
-      .update({ [seat.slotSide]: toId, updated_at: new Date().toISOString() })
+      .update({ [seat.slotSide]: toId })
       .eq('id', seat.slotId)
       .eq(seat.slotSide, fromId)
       .select('id');

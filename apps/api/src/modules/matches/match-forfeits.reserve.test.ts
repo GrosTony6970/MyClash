@@ -201,7 +201,7 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
       expect(onBout!.row).toEqual({ [side]: 'reg-zoe', updated_at: expect.anything() });
       expect(onBout!.filters).toContainEqual({ method: 'eq', args: [side, 'reg-paul'] });
       const [onSlot] = writesTo(db, 'bracket_slots');
-      expect(onSlot!.row).toEqual({ registration_a_id: 'reg-zoe', updated_at: expect.anything() });
+      expect(onSlot!.row).toEqual({ registration_a_id: 'reg-zoe' });
       expect(onSlot!.filters).toContainEqual({
         method: 'eq',
         args: ['registration_a_id', 'reg-paul'],
