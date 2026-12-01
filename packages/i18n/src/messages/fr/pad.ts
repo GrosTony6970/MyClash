@@ -11,6 +11,14 @@ export const pad = {
       'Conservée ici, pas perdue : la base de données du serveur a refusé cette saisie. Réessayez. Si elle est encore refusée, demandez à un organisateur avant de la supprimer.',
     sequenceTaken:
       "Conservée ici, pas perdue : une autre saisie de cet assaut porte déjà son numéro. Réessayez : la tablette relit l'assaut et lui donne un nouveau numéro.",
+    boutGone:
+      "Conservée ici, pas perdue : cet assaut n'existe plus sur le serveur. Demandez à un organisateur avant de la supprimer.",
+    entryIdTaken:
+      "Conservée ici, pas perdue : une autre saisie du serveur porte déjà son identifiant. Un nouvel essai ne peut pas l'enregistrer. Ressaisissez-la à la main, puis supprimez-la.",
+    notASide:
+      "Conservée ici, pas perdue : le combattant ou l'équipe qu'elle désigne n'est plus sur cet assaut. Réessayez si ce côté revient sur l'assaut. Sinon, si elle compte encore, ressaisissez-la pour le bon côté, puis supprimez-la.",
+    noPenaltyRules:
+      "Conservée ici, pas perdue : le serveur n'a pas de règles de pénalité pour cet assaut. Demandez à un organisateur de les choisir, puis réessayez.",
   },
   match: {
     waitingForFighter:
@@ -18,5 +26,15 @@ export const pad = {
   },
   corrections: {
     boutSideMissing: 'Cet assaut attend un combattant. Réessayez une fois les deux côtés connus.',
+    heldByForfeit:
+      "Un forfait décide de cet assaut. Un organisateur doit d'abord annuler le forfait, puis vous pourrez inverser les couleurs.",
+    alreadyClosed:
+      "Cet assaut est déjà terminé ou annulé. Rechargez l'assaut pour voir où il en est.",
+    clockRefused:
+      'Le chrono ne peut pas faire cela maintenant : il a peut-être été modifié sur un autre appareil. Vérifiez le chrono.',
+    boutGone: 'Le serveur ne trouve pas cet assaut. Revenez à la liste des assauts.',
+    entryGone: "Cette saisie n'est plus sur le serveur. Rechargez l'assaut.",
+    alreadyVoided: "Cette saisie est déjà annulée. Rechargez l'assaut.",
+    notASide: "Ce combattant ou cette équipe n'est plus sur cet assaut. Rechargez l'assaut.",
   },
 } as const satisfies DeepString<typeof enPad>;

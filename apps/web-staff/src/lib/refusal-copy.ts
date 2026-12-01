@@ -37,7 +37,21 @@
  */
 
 import type { ApiFailure } from '@myclash/api-client';
+import { ALREADY_VOIDED_CODE } from '@myclash/types/already-voided';
+import { CLOCK_STATUS_REFUSED_CODE } from '@myclash/types/clock-status-refused';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
+import { ENTRY_ID_TAKEN_CODE } from '@myclash/types/entry-id-taken';
+import {
+  EXCHANGE_NOT_FOUND_CODE,
+  PENALTY_NOT_FOUND_CODE,
+  PROTEST_NOT_FOUND_CODE,
+} from '@myclash/types/entry-not-found';
+import { MATCH_ALREADY_CLOSED_CODE } from '@myclash/types/match-already-closed';
+import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
+import { MATCH_NOT_FOUND_CODE } from '@myclash/types/match-not-found';
+import { NO_PENALTY_RULESET_CODE } from '@myclash/types/no-penalty-ruleset';
+import { NOT_A_SIDE_CODE } from '@myclash/types/not-a-side';
+import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import type { EndRefusedOnPad } from '../components/end-guard';
 import { tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
@@ -51,6 +65,7 @@ const DEPENDENTS_MANY = 'scoring.corrections.dependentsBlockedMany';
 const FORFEIT_BLOCKED = 'scoring.corrections.forfeitBlocked';
 const SWISS_AHEAD = 'scoring.corrections.swissRoundAhead';
 const ORGANISER_ONLY = 'scoring.corrections.organiserOnly';
+const ENTRY_GONE = 'pad.corrections.entryGone';
 const OFFLINE = 'scoring.corrections.offlineRefusal';
 const MAINTENANCE = 'scoring.corrections.maintenanceRefusal';
 const LATER_BOUT_FOUGHT = 'scoring.corrections.laterBoutFought';
@@ -142,6 +157,24 @@ const REFUSED_WHOLE = new Map([
   ['bout_side_missing', 'pad.corrections.boutSideMissing'],
   // The database refused a value or a constraint of this call (ruling 1148).
   [DATABASE_REFUSED_CODE, 'common.apiFailure.databaseRefused'],
+  // The colour swap of a bout a forfeit decides (ruling 322).
+  [MATCH_HELD_BY_FORFEIT_CODE, 'pad.corrections.heldByForfeit'],
+  // A forfeit on a bout that is over: it ended otherwise, or by this same forfeit, whose first
+  // answer was lost. The code does not tell the two apart.
+  [MATCH_ALREADY_CLOSED_CODE, 'pad.corrections.alreadyClosed'],
+  // A Reopen or Reset clock: the other presses go through the queue, with their own codes.
+  [CLOCK_STATUS_REFUSED_CODE, 'pad.corrections.clockRefused'],
+  // Unlock.
+  [ORGANISER_ONLY_CODE, ORGANISER_ONLY],
+  [MATCH_NOT_FOUND_CODE, 'pad.corrections.boutGone'],
+  // An undo or an edit of an entry that is not there, or an edit of a voided one. The undo of a
+  // voided one is done (`askVoid`).
+  [EXCHANGE_NOT_FOUND_CODE, ENTRY_GONE],
+  [PENALTY_NOT_FOUND_CODE, ENTRY_GONE],
+  [PROTEST_NOT_FOUND_CODE, ENTRY_GONE],
+  [ALREADY_VOIDED_CODE, 'pad.corrections.alreadyVoided'],
+  // The forfeit panel: a reserve took the Fighter's place since (ruling 1215).
+  [NOT_A_SIDE_CODE, 'pad.corrections.notASide'],
 ]);
 
 /**
@@ -166,6 +199,14 @@ const HELD_PRESS = new Map([
   // hit's, a card's or a protest's: a press has none.
   [DATABASE_REFUSED_CODE, 'pad.quarantine.databaseRefused'],
   [SEQUENCE_TAKEN_CODE, 'pad.quarantine.sequenceTaken'],
+  // The check every queued entry passes did not find its bout: a 400, where a 404 is kept.
+  [MATCH_NOT_FOUND_CODE, 'pad.quarantine.boutGone'],
+  // The server holds another row under this row's id.
+  [ENTRY_ID_TAKEN_CODE, 'pad.quarantine.entryIdTaken'],
+  // A card or a protest queued for a side that is not on the bout any more (ruling 1215).
+  [NOT_A_SIDE_CODE, 'pad.quarantine.notASide'],
+  // A card of the list, on a bout whose penalty rules were taken off.
+  [NO_PENALTY_RULESET_CODE, 'pad.quarantine.noPenaltyRules'],
 ]);
 
 /**

@@ -15,6 +15,15 @@ export const pad = {
       "Held here, not lost: the server's database refused this entry. Retry. If it is refused again, ask an organiser before you discard it.",
     sequenceTaken:
       'Held here, not lost: another entry of this bout already has its number. Retry: the tablet reads the bout again and gives it a new number.',
+    // The API's `match_not_found`, `entry_id_taken`, `not_a_side` and `no_penalty_ruleset`.
+    boutGone:
+      'Held here, not lost: this bout does not exist on the server any more. Ask an organiser before you discard it.',
+    entryIdTaken:
+      'Held here, not lost: another entry on the server has its id. A retry cannot save it. Enter it again by hand, then discard it.',
+    notASide:
+      'Held here, not lost: the Fighter or the team it names is not on this bout any more. Retry if they are put back on it. Or, if it still counts, enter it again for the right side, then discard it.',
+    noPenaltyRules:
+      'Held here, not lost: the server has no penalty rules for this bout. Ask an organiser to choose them, then retry.',
   },
   match: {
     // A bracket bout with a side still to come (operator, 2026-11-24).
@@ -24,5 +33,16 @@ export const pad = {
   corrections: {
     // The API's `bout_side_missing`, on a call sent at once (the colour swap), and the pad's own.
     boutSideMissing: 'This bout is waiting for a Fighter. Try again once both sides are known.',
+    // Other refusals of a call sent at once, each by the API's code (ruling 1148).
+    heldByForfeit:
+      'A forfeit decides this bout. An organiser takes the forfeit back first, then you can swap the colours.',
+    // True of both cases: the bout ended otherwise, or by this same forfeit (ruling 1214).
+    alreadyClosed: 'This bout is already over or voided. Reload the bout to see where it stands.',
+    clockRefused:
+      'The clock cannot do this now: it may have been moved from another device. Check the clock.',
+    boutGone: 'The server does not find this bout. Go back to the list of bouts.',
+    entryGone: 'This entry is not on the server any more. Reload the bout.',
+    alreadyVoided: 'This entry is already undone. Reload the bout.',
+    notASide: 'This Fighter or team is not on this bout any more. Reload the bout.',
   },
 } as const satisfies MessageTree;

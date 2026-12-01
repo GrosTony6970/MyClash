@@ -1,3 +1,5 @@
+import { ENTRY_ID_TAKEN_CODE } from '@myclash/types/entry-id-taken';
+
 /**
  * Can a new send save this held hit? Not one scored before its bout's last
  * reset (ruling 290): the server refuses it every time. Not a clock press made
@@ -9,6 +11,10 @@
  * Not a step of a level bout the server judged on a board that was not level,
  * or at another place of the chain than the tablet counted: the entries the
  * step was tapped on are on the server by then, and a new send finds the same.
+ * Not an entry or a press whose id the server holds for another one: a new send
+ * carries the same id. (A card or a protest of a side that is not on the bout any
+ * more keeps its Retry, as a bout that waits for a Fighter does: the server's side
+ * can come back.)
  * So its row in the inbox offers Discard alone, and Retry on the bar leaves it
  * held (ruling 291).
  */
@@ -20,6 +26,7 @@ const NEVER_AGAIN = new Set([
   'pressed_before_reopen',
   'bout_not_level',
   'level_step_not_pending',
+  ENTRY_ID_TAKEN_CODE,
 ]);
 
 /**
