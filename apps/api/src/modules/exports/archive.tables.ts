@@ -123,6 +123,10 @@ export const SHARED_FK_COLUMNS: Readonly<Record<string, SharedFkColumn>> = {
   forfeiting_team_id: { map: 'teams' },
   team_a_id: { map: 'teams' },
   team_b_id: { map: 'teams' },
+  // A slot stamp: who was on the piste for a card's or a protest's side, a hit's two sides (0297).
+  team_slot_id: { map: 'teamSlots' },
+  red_team_slot_id: { map: 'teamSlots' },
+  blue_team_slot_id: { map: 'teamSlots' },
   // `swiss_rounds.bye_registration_id`. Missed when the Swiss tables were
   // registered, and silently: the FK points at `registrations(id)` and the
   // SOURCE row still exists, so the constraint is satisfied and the restore
@@ -293,7 +297,11 @@ const TABLES = {
     collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT },
     idMap: 'teams',
   },
-  team_slots: { key: 'teamSlots', collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT } },
+  team_slots: {
+    key: 'teamSlots',
+    collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT },
+    idMap: 'teamSlots',
+  },
 
   phases: {
     key: 'phases',

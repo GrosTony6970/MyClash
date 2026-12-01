@@ -34,6 +34,7 @@ export const ID_MAP_NAMES = [
   'tournaments',
   'registrations',
   'teams',
+  'teamSlots',
   'phases',
   'pools',
   'bracketSlots',

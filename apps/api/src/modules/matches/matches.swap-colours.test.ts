@@ -148,6 +148,12 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
     expect(lastFunctionBody('swap_exchange_sides')).toContain("'match_not_found: ");
   });
 
+  it('the function moves the slot stamps of a hit (0297)', () => {
+    expect(lastFunctionBody('swap_exchange_sides')).toContain(
+      'red_team_slot_id = blue_team_slot_id',
+    );
+  });
+
   it('a fault that says the word is a fault', async () => {
     quietFailedCalls();
     const { service } = setup(() => ({

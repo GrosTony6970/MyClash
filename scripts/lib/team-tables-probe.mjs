@@ -21,17 +21,18 @@
  * and a Team on the other; a team Match with a winner Registration; a team forfeit with a winner
  * Registration; a draw that names a winner Team. Taken: a team win on a forfeit that is not a draw.
  *
- * And the index on each key that names a team (migration 0283, `team-key-indexes-probe.mjs`), and
- * the view of bouts that names a team side (migration 0284, `team-view-probe.mjs`), and the blow
- * stats that leave a team bout out (migration 0285, `team-blow-stats-probe.mjs`), and a League that
- * takes individual Tournaments only (migration 0288, `team-league-probe.mjs`), and a Tournament
- * that keeps its kind once it has a phase (migration 0289) and takes no double elimination and no
- * Swiss phase when it is a team one (migration 0290), both in `team-kind-phase-probe.mjs`. The kind
- * trigger's races, the League link's and the phase's need two connections on committed rows: the
+ * And the index on each key that names a team (0283, `team-key-indexes-probe.mjs`), the view of
+ * bouts that names a team side (0284, `team-view-probe.mjs`), the blow stats that leave a team bout
+ * out (0285, `team-blow-stats-probe.mjs`), a League that takes individual Tournaments only (0288,
+ * `team-league-probe.mjs`), a Tournament that keeps its kind once it has a phase (0289) and takes no
+ * double elimination and no Swiss phase when it is a team one (0290), both in
+ * `team-kind-phase-probe.mjs`, and the stamps of a hit, a card and a protest (0297,
+ * `slot-stamp-probe.mjs`). The kind trigger's races, the League link's and the phase's need two connections on committed rows: the
  * cascade probe runs them (`team-kind-race.mjs`).
  */
 
 import { errorOf, OPEN, TOURNAMENT } from './match-rules-probe-kit.mjs';
+import { slotStampFailures } from './slot-stamp-probe.mjs';
 import { teamBlowStatsFailures } from './team-blow-stats-probe.mjs';
 import { teamKeyIndexFailures } from './team-key-indexes-probe.mjs';
 import { teamKindPhaseFailures } from './team-kind-phase-probe.mjs';
@@ -377,6 +378,7 @@ export async function teamTablesFailures(tx) {
     ...(await teamBlowStatsFailures(tx)),
     ...(await teamLeagueFailures(tx)),
     ...(await teamKindPhaseFailures(tx)),
+    ...(await slotStampFailures(tx)),
   ];
   for (const { what, refusedBy, write } of [...CASES, ...TWIN_CASES]) {
     const error = await errorOf(tx, async (sp) => {

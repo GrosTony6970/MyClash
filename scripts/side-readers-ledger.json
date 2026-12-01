@@ -881,6 +881,11 @@
       "hits": 4,
       "why": "0294's colour swap again: each side moves whole, its Registration and its team together; the closed forfeit is a Fighter's (a team takes no reserve) and names no side of the bout"
     },
+    "packages/db/migrations/0297_slot_stamps.sql": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "0295's colour swap again: each side moves whole, its Registration and its team together, and each hit's two slot stamps with its colour; a card's and a protest's stamp names no colour, so it does not move"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -963,7 +968,7 @@
     "scripts/lib/cascade-probe-tables.mjs": {
       "verdict": "no-side-read",
       "hits": 8,
-      "why": "a probe's lists of foreign-key names: the keys checked at commit (`:32`-`:33`, `:35`-`:36`), the keys that may refuse a delete (`:93`-`:94`, `:108`-`:109`)"
+      "why": "a probe's lists of foreign-key names: the keys checked at commit (`:40`, `:42`, `:47`, `:50`), the keys that may refuse a delete (`:114`-`:117`)"
     },
     "scripts/lib/fighter-status-probe-kit.mjs": {
       "verdict": "individual-only",

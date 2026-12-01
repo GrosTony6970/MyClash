@@ -4161,9 +4161,9 @@ winner and the end reason are not the record's): a sheet at the cap would comple
 door puts back the score the override found (ruling 332), in a write that names the score the
 row carried: a hit scored since keeps its own. The colour swap is refused on a held bout
 (`match_held_by_forfeit`): its score would stay on the wrong Fighters. The swap is one call of
-`swap_exchange_sides` (migration `0294`, ruling 1193; again in `0295`): the bout's two sides whole,
-its stored score, the round wins and closed rounds of a series, and each hit's colour and points
-move together or not at all, and the function asks
+`swap_exchange_sides` (migration `0294`, ruling 1193; again in `0295` and `0297`): the bout's two
+sides whole, its stored score, the round wins and closed rounds of a series, and each hit's colour,
+points and slot stamps move together or not at all, and the function asks
 again whether a forfeit holds the bout. A finished bout stays finished, with its winner
 (ruling 1206). A score that cannot be read again after the swap landed is reported, and the swap is
 answered as done: a second press would swap back.
