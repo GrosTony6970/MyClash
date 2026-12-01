@@ -160,17 +160,19 @@ describe('what is taken back of a record whose close failed', () => {
     expect(opened.db.writes).toEqual([]);
   });
 
-  it('a Fighter still on the bout, their record with no stamp, it fought since: refused', async () => {
+  it('a Fighter still on the bout, their record with no stamp, it fought since: voided, not closed', async () => {
     const opened = door([{ ...CHLOES, resulting_match_state: {} }], {
       ...ENDED,
       end_reason: 'points',
     });
 
-    await expect(opened.service.voidForfeit('forfeit-chloe')).rejects.toThrow(
-      'the match has been replayed',
-    );
+    await opened.service.voidForfeit('forfeit-chloe');
 
-    expect(opened.db.writes).toEqual([]);
+    // `match-forfeits.fought-since.test.ts` has every case of it.
+    expect(rows(opened, 'matches', 'update')).toEqual([]);
+    expect(rows(opened, 'match_forfeits', 'update')).toEqual([
+      expect.objectContaining({ voided_at: expect.any(String) }),
+    ]);
   });
 });
 

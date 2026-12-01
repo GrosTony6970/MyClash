@@ -1260,10 +1260,10 @@ describe('MatchForfeitsService — override regressions', () => {
     );
   });
 
-  it('refuses to void a record that kept no result, its match fought since', async () => {
+  it('voids a record that kept no result, and leaves its match fought since alone', async () => {
     // Its send stopped before the stamp (an API restart, or a write that failed):
-    // the void put a fought bout back to 0-0. A Reset or a Reopen undoes that
-    // result instead. `recorded-result.test.ts` has every case of it.
+    // the void put a fought bout back to 0-0. `recorded-result.test.ts` has every
+    // case of the bout, `match-forfeits.fought-since.test.ts` every case of the void.
     const supabase = mockSupabase({
       match_forfeits: {
         rows: [
@@ -1302,9 +1302,12 @@ describe('MatchForfeitsService — override regressions', () => {
       fighterStatusDouble(),
     );
 
-    await expect(service.voidForfeit('forfeit-1')).rejects.toThrow('the match has been replayed');
+    await service.voidForfeit('forfeit-1');
 
-    expect(supabase.writes).toEqual([]);
+    expect(rowsOf(supabase, 'matches', 'update')).toEqual([]);
+    expect(rowsOf(supabase, 'match_forfeits', 'update')).toEqual([
+      expect.objectContaining({ voided_at: expect.any(String) }),
+    ]);
   });
 
   it('re-advances the bracket when the void restores a decided result', async () => {

@@ -777,8 +777,10 @@ Void, a Reset or a Reopen, the undo of its card); the next press on the bout, th
 or its Void closes it. A forfeit pressed again from a screen re-read in between, the pad after a
 reload included, names whoever is on the side by then: the confirm dialog says the name.
 
-A Void refuses a record whose bout was fought since, one that kept no result included (its send
-stopped before the stamp): `matches/recorded-result.ts`, the status reconcile's put-back too.
+A Void never writes over a bout fought since (`matches/recorded-result.ts`). A record that kept no
+result (its send stopped before the stamp) is voided alone: the bout keeps the result of the fight
+and its fighter is settled, as the status reconcile does. A bout found moved off a result its record
+kept is refused.
 
 The remaining status columns follow the same shape and are not drawn separately:
 

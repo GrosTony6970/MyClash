@@ -71,6 +71,29 @@ describe('PenaltiesService.voidPenalty: a black card that ended its bout', () =>
     expect(scoring.recomputeMatchScore).toHaveBeenCalledWith('m1');
   });
 
+  it('a record that kept no result, its bout fought since: voided, and the bout stands', async () => {
+    const { db, undo, status } = setup({
+      forfeit: { resulting_match_state: {} },
+      bout: {
+        red_score: 3,
+        blue_score: 5,
+        end_reason: 'points',
+        winner_registration_id: 'reg-blue',
+      },
+    });
+
+    await undo();
+
+    expect(written(db)).toEqual(['match_forfeits', 'match_penalties']);
+    expect(settles(status)).toEqual([
+      {
+        registrationId: 'reg-blue',
+        tournamentId: 'tournament-1',
+        after: ['match_forfeits:update', 'match_penalties:update'],
+      },
+    ]);
+  });
+
   it('settles the Fighter once, after the card is voided: no status written', async () => {
     const { db, status, undo } = setup();
 

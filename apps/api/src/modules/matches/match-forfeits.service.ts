@@ -880,9 +880,8 @@ export class MatchForfeitsService {
     const matchId = forfeit['match_id'] as string;
     // A team's take-back hands its bout back itself: refused before any write when it cannot.
     if (isTeamRecord(forfeit)) this.completionOrThrow();
-    const closed = await this.closedRecord(forfeit, await this.assertVoidable(matchId, actor));
-    if (closed) return this.voidReplaced(closed, actor, opts);
-    await this.assertMatchStillHoldsRecordedResult(matchId, forfeit);
+    const alone = await this.recordVoidedAlone(forfeit, await this.assertVoidable(matchId, actor));
+    if (alone) return this.voidRecordAlone(alone, actor, opts);
 
     // The bouts this one feeds, read now (ruling 1205), never the list the record stored: a read
     // that failed after the forfeit left that list empty, and the guard would then see nothing.
@@ -927,36 +926,46 @@ export class MatchForfeitsService {
   }
 
   /**
-   * The record a take-back names, when a reserve closed it; null when its bout is its own. One whose
-   * close failed is closed first: voided live, it stops the reserve's card sent again (ruling 1111).
+   * The record a take-back names, when its bout is left alone: a reserve closed it, or the bout was
+   * fought since (`foughtOver`). Null when its bout is to be put back. One whose close failed is
+   * closed first: voided live, it stops the reserve's card sent again (ruling 1111).
    */
-  private async closedRecord(forfeit: Row, bout: Row | null): Promise<Row | null> {
+  private async recordVoidedAlone(forfeit: Row, bout: Row | null): Promise<Row | null> {
     if (isReplaced(forfeit)) return forfeit;
-    return bout && leftItsBout(forfeit, bout) ? this.closeLeft(forfeit) : null;
+    if (bout && leftItsBout(forfeit, bout)) return this.closeLeft(forfeit);
+    return (await this.foughtOver(forfeit)) ? forfeit : null;
   }
 
   /**
-   * The take-back of a record a reserve closed: the bout is the reserve's, so it is left alone, and
-   * what it feeds with it. The record no longer holds its Fighter out, and the settle says what does.
+   * The take-back of a record whose bout is left alone, and what it feeds with it: the bout is a
+   * reserve's, or was fought since under a record its send cut short. The record no longer holds its
+   * Fighter out, and the settle says what does. No bout is said put back.
    */
-  private async voidReplaced(forfeit: Row, actor: Actor, opts: VoidOptions) {
+  private async voidRecordAlone(forfeit: Row, actor: Actor, opts: VoidOptions) {
     const updated = await stampForfeitVoided(this.supabase.service, forfeit['id'] as string, actor);
-    const settled = await this.afterTakeBack(forfeit, actor, opts);
+    const settled = await this.afterTakeBack(forfeit, actor, opts, false);
     return { ...(updated ?? {}), cascaded_forfeit_count: settled?.broughtBack ?? 0 };
   }
 
   /**
    * What follows a take-back's writes. A Fighter's record: the status settle, unless the caller
    * settles (`settledByCaller`). A team's: no settle (a team has no status), and its bout goes back
-   * to the completion owner whatever the caller says (call 13), as the settle would hand it.
+   * to the completion owner whatever the caller says (call 13), as the settle would hand it. A bout
+   * the take-back left alone (`putBack`) is handed to neither. A retry does not know of one its
+   * record did not close: it says the bout put back, which reads the bout as it is.
    */
-  private async afterTakeBack(forfeit: Row, actor: Actor, opts: VoidOptions) {
+  private async afterTakeBack(
+    forfeit: Row,
+    actor: Actor,
+    opts: VoidOptions,
+    putBack = !isReplaced(forfeit),
+  ) {
     if (isTeamRecord(forfeit)) {
-      await this.completionOrThrow().onBoutPutBack(forfeit['match_id'] as string);
+      if (putBack) await this.completionOrThrow().onBoutPutBack(forfeit['match_id'] as string);
       return null;
     }
     if (opts.settledByCaller) return null;
-    return this.settleFighterOf(forfeit, actor, undefined, !isReplaced(forfeit));
+    return this.settleFighterOf(forfeit, actor, undefined, putBack);
   }
 
   /** The record a take-back names, when it still stands. */
@@ -1126,23 +1135,32 @@ export class MatchForfeitsService {
   }
 
   /**
-   * The bout must still be holding the result this record produced.
+   * Whether the bout moved off what this record produced, under a record that kept no result: its
+   * take-back then leaves the bout alone.
    *
    * `assertVoidable` asks whether the ACTOR may void. This asks whether there is
    * still the same thing to void. A bout whose send stopped before it was
    * completed is fought under its record to a finish of its own, so no
-   * status-shaped check notices. (A reset, a Reopen and a correction void the
-   * live record before they put a bout back in play, and the void of a record a
-   * reserve closed, or whose Fighter left, does not touch the bout.) A record
-   * that kept no result is compared too (`recordedResultDiverged`). Restoring
-   * `previous_match_state` over it writes the pre-forfeit snapshot straight over
-   * a real played result and the scores are gone.
+   * status-shaped check notices. Restoring `previous_match_state` over it writes
+   * the pre-forfeit snapshot straight over a real played result and the scores
+   * are gone. The result is the fight's, so it stands and the record alone is
+   * voided, as the status reconcile does (`putBack` of `fighter-reconcile.ts`).
+   * Refused, a record that put its Fighter out had no end: a Reset and a Reopen
+   * refuse it too (`assertForfeitsVoidableHere`).
    *
-   * Refuse rather than guess: the organiser can reset the bout themselves if the
-   * replay is the result they meant to discard.
+   * A record that kept its result completed its bout, and putting a COMPLETED
+   * bout back in play voids its live record, or refuses (a reset, a Reopen, a
+   * correction). A bout found moved off a kept result is one nothing here
+   * explains: refused rather than guessed at.
+   *
+   * THE RACE: a Reopen or a Reset of that bout between this read and the stamp. It leaves the
+   * record voided, as the Reopen would, and the bout as the Reopen left it.
    */
-  private async assertMatchStillHoldsRecordedResult(matchId: string, forfeit: Row): Promise<void> {
-    if ((await recordedResultDiverged(this.supabase.service, matchId, forfeit)) !== true) return;
+  private async foughtOver(forfeit: Row): Promise<boolean> {
+    const matchId = forfeit['match_id'] as string;
+    const moved = await recordedResultDiverged(this.supabase.service, matchId, forfeit);
+    if (moved !== true) return false;
+    if (keptNoResult(forfeit)) return true;
     throw new BadRequestException(
       'Cannot void this record — the match has been replayed since it was created',
     );
