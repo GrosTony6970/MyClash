@@ -1,6 +1,7 @@
 import { BlackCardEffectSchema, ForfeitRulesSchema } from '@myclash/rulesets';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { slotStampSchema } from '../../matches/dto/slot-stamp.schema';
 
 // Shared enums
 const cardSchema = z.enum(['yellow', 'red', 'black']);
@@ -53,6 +54,8 @@ export const createPenaltySchema = z
      */
     clockTimeMs: z.number().int().min(0).nullable().optional(),
     reason: z.string().max(500).optional(),
+    /** Who was on the piste for the team the card names, in a team bout. */
+    stamp: slotStampSchema,
   })
   .strict()
   .refine((d) => (d.registrationId === undefined) !== (d.teamId === undefined), {

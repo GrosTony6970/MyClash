@@ -13203,6 +13203,11 @@ export interface components {
       sentAt?: string;
       clockTimeMs?: number | null;
       reason?: string;
+      stamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
     };
     VoidPenaltyDto: {
       reason?: string;
@@ -13225,6 +13230,11 @@ export interface components {
       /** Format: date-time */
       sentAt?: string;
       clockTimeMs?: number | null;
+      stamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
     };
     VoidProtestDto: {
       reason?: string;

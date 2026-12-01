@@ -25,6 +25,8 @@ export interface Setup {
   awaitingRoundAdvance?: boolean;
   protests?: TableSeed;
   matchEvents?: Record<string, unknown>[];
+  /** Rows of `team_slots`. Left out: a read of them throws. */
+  members?: Record<string, unknown>[];
 }
 
 export function bout(id: string, over: Record<string, unknown> = {}) {
@@ -76,6 +78,7 @@ export function setup(s: Setup = {}) {
       returning: { id: 'protest-new', recorded_at: '2026-11-17T10:00:01Z' },
     },
     match_events: { rows: s.matchEvents ?? [] },
+    ...(s.members && { team_slots: { rows: s.members } }),
     phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1' }] },
     tournaments: { rows: [{ id: 'tournament-1', event_id: 'event-1' }] },
     events: {

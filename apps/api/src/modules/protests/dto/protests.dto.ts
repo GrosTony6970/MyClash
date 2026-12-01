@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { slotStampSchema } from '../../matches/dto/slot-stamp.schema';
 
 /** Record a protest: one tap on the pad when a Fighter disputes the referee's call. */
 export const createProtestSchema = z
@@ -17,6 +18,8 @@ export const createProtestSchema = z
     sentAt: z.iso.datetime().optional(),
     /** Match-clock position (active ms); the pad sends null when it has no clock to report. */
     clockTimeMs: z.number().int().min(0).nullable().optional(),
+    /** Who was on the piste for the team that protests, as on a card. */
+    stamp: slotStampSchema,
   })
   .strict()
   .refine((d) => (d.registrationId === undefined) !== (d.teamId === undefined), {

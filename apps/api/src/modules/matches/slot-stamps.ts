@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { SlotStamp } from '@myclash/types/lineups';
 import { databaseFailed } from '../../common/database-failed';
 import type { SupabaseService } from '../supabase/supabase.service';
+import type { NamedSide } from './named-side';
 
 /**
  * Who was on the piste when a hit, a card or a protest was entered: the stamps a pad sends, as they
@@ -50,6 +51,27 @@ export async function checkedStamps(
     blue_team_slot_id: blue?.teamSlotId ?? null,
     blue_position: blue?.position ?? null,
   };
+}
+
+/** The stamp columns of a card and of a protest (0297). */
+export interface EntryStamp {
+  team_slot_id: string | null;
+  position: number | null;
+}
+
+/**
+ * The stamp of the side a card or a protest names, a side of the bout (`isSideOfBout`, asked by the
+ * door first), checked as a hit's.
+ */
+export async function checkedEntryStamp(
+  db: Client,
+  bout: StampBout & { redSideId: string | null },
+  named: NamedSide,
+  sent: SlotStamp | null | undefined,
+): Promise<EntryStamp> {
+  const side = named.id === bout.redSideId ? 'red' : 'blue';
+  const stamp = (await checkedSides(db, bout, { [side]: sent }))[side];
+  return { team_slot_id: stamp?.teamSlotId ?? null, position: stamp?.position ?? null };
 }
 
 async function checkedSides(

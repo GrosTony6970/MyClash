@@ -93,6 +93,8 @@ interface Setup {
   changes?: Record<string, unknown> | null;
   /** What the list's forfeit rules change over the fixture's. */
   forfeitRules?: Record<string, unknown>;
+  /** Rows of `team_slots`. Left out: a read of them throws. */
+  members?: SupabaseRow[];
 }
 
 const tablesOf = (setup: Setup) => ({
@@ -120,6 +122,7 @@ const tablesOf = (setup: Setup) => ({
   },
   match_events: { rows: [] },
   tournament_penalty_reviews: { rows: [] },
+  ...(setup.members && { team_slots: { rows: setup.members } }),
 });
 
 /**

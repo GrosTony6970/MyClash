@@ -74,6 +74,8 @@ describe('ProtestsService.createProtest', () => {
       by_user_id: null,
       staff_account_id: 'staff-1',
       voided: false,
+      team_slot_id: null,
+      position: null,
     });
 
     const login = setup();

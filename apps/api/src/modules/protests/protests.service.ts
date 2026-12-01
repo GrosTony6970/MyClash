@@ -12,7 +12,14 @@ import {
   matchNotFound,
   notASide,
 } from '../matches/pad-refusals';
-import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
+import {
+  isSideOfBout,
+  namedSideOf,
+  sideKindsOf,
+  type BoutSideKinds,
+  type NamedSide,
+} from '../matches/named-side';
+import { checkedEntryStamp, insertKeepingWho, type EntryStamp } from '../matches/slot-stamps';
 import { OrganizationsService } from '../organizations/organizations.service';
 import type { ScoringActor } from '../staff/staff.service';
 import type { CreateProtestDto, VoidProtestDto } from './dto/protests.dto';
@@ -41,6 +48,32 @@ interface Bout extends BoutSideKinds {
 type BoutEmbed = Row & {
   phases: { tournament_id: string; tournaments: { events: { organization_id: string } } };
 };
+
+/** The row of a new protest of `side`. */
+function protestRow(
+  bout: Bout,
+  dto: CreateProtestDto,
+  side: NamedSide,
+  actor: ScoringActor | undefined,
+  stamp: EntryStamp,
+) {
+  return {
+    client_uuid: dto.clientUuid,
+    match_id: bout.id,
+    tournament_id: bout.tournamentId,
+    ...cardSideColumns(side),
+    sequence: dto.sequence,
+    // The round open on the server when the protest arrives, as for a card; between rounds,
+    // the round that just ended.
+    round_number: bout.currentRound,
+    clock_time_ms: dto.clockTimeMs ?? null,
+    occurred_at: dto.occurredAt,
+    by_user_id: actor?.userId ?? null,
+    staff_account_id: actor?.staffAccountId ?? null,
+    voided: false,
+    ...stamp,
+  };
+}
 
 /**
  * A protest ("réclamation"): one tap on the pad when a Fighter disputes the referee's call. It is
@@ -89,25 +122,17 @@ export class ProtestsService {
     );
     const side = this.sideOf(bout, dto);
 
-    const { data, error } = await this.supabase.service
-      .from('match_protests')
-      .insert({
-        client_uuid: dto.clientUuid,
-        match_id: bout.id,
-        tournament_id: bout.tournamentId,
-        ...cardSideColumns(side),
-        sequence: dto.sequence,
-        // The round open on the server when the protest arrives, as for a card; between rounds,
-        // the round that just ended.
-        round_number: bout.currentRound,
-        clock_time_ms: dto.clockTimeMs ?? null,
-        occurred_at: dto.occurredAt,
-        by_user_id: actor?.userId ?? null,
-        staff_account_id: actor?.staffAccountId ?? null,
-        voided: false,
-      })
-      .select('*')
-      .single();
+    const db = this.supabase.service;
+    const { data, error } = await insertKeepingWho(
+      (stamp) =>
+        db
+          .from('match_protests')
+          .insert(protestRow(bout, dto, side, actor, stamp))
+          .select('*')
+          .single(),
+      await checkedEntryStamp(db, bout, side, dto.stamp),
+      `Match ${matchId}`,
+    );
     // By the database's code, never its text (the plan's call 7).
     if (error?.code === '23505') {
       // Two sends of one tap at once: the second meets the first's row.

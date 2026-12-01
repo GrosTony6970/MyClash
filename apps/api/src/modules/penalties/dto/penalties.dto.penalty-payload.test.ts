@@ -81,4 +81,32 @@ describe('CreatePenaltyDto — the payloads the scoring pad actually sends', () 
       }).success,
     ).toBe(false);
   });
+
+  // Rulings 1184 and 1196: a pad of before sends no stamp, and a number no team has is cleared by
+  // the service, never a 400.
+  it('takes a card with no stamp as it is, and adds no key to it', () => {
+    const body = { ...base, directCard: 'yellow', reason: 'late' };
+    expect(Object.keys(schema.parse(body)).sort()).toEqual(Object.keys(body).sort());
+  });
+
+  it.each([
+    ['a row and a number', { teamSlotId: base.clientUuid, position: 1 }],
+    ['a number alone', { teamSlotId: null, position: 3 }],
+    ['a number no team has', { teamSlotId: null, position: 11 }],
+    ['null', null],
+  ])('takes a stamp, beside the one side the card names: %s', (_, stamp) => {
+    const body = { ...base, directCard: 'yellow', reason: 'late', stamp };
+    expect(schema.parse(body)).toEqual(body);
+    // A stamp names no side: the card still names exactly one.
+    const { registrationId: _fighter, ...noSide } = body;
+    expect(schema.safeParse(noSide).success).toBe(false);
+    expect(schema.safeParse({ ...body, teamId: base.clientUuid }).success).toBe(false);
+  });
+
+  it('refuses a stamp of another shape', () => {
+    const body = { ...base, directCard: 'yellow', reason: 'late' };
+    for (const stamp of [{ position: 1 }, { teamSlotId: 'anna', position: 1 }, 1]) {
+      expect(schema.safeParse({ ...body, stamp }).success).toBe(false);
+    }
+  });
 });

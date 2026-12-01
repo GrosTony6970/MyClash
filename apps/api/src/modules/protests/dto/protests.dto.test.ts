@@ -24,4 +24,28 @@ describe('createProtestSchema: a protest names exactly one side', () => {
     ).toBe(false);
     expect(createProtestSchema.safeParse(base).success).toBe(false);
   });
+
+  // Rulings 1184 and 1196: a pad of before sends no stamp, and a number no team has is cleared by
+  // the service, never a 400.
+  it('takes a stamp beside its one side, or none, and adds no key to a body with none', () => {
+    const body = { ...base, teamId: TEAM };
+    expect(Object.keys(createProtestSchema.parse(body)).sort()).toEqual(Object.keys(body).sort());
+    for (const stamp of [
+      { teamSlotId: REGISTRATION, position: 1 },
+      { teamSlotId: null, position: 11 },
+      null,
+    ]) {
+      expect(createProtestSchema.parse({ ...body, stamp })).toEqual({ ...body, stamp });
+      // A stamp names no side.
+      expect(createProtestSchema.safeParse({ ...base, stamp }).success).toBe(false);
+      const both = { ...body, registrationId: REGISTRATION, stamp };
+      expect(createProtestSchema.safeParse(both).success).toBe(false);
+    }
+  });
+
+  it('refuses a stamp of another shape', () => {
+    for (const stamp of [{ position: 1 }, { teamSlotId: 'anna', position: 1 }, 1]) {
+      expect(createProtestSchema.safeParse({ ...base, teamId: TEAM, stamp }).success).toBe(false);
+    }
+  });
 });

@@ -229,6 +229,9 @@ export function selectsFor(from: Mock<(table: string) => SupabaseChain>, table: 
  * Prefer an outcome wherever the fixture can express one. This says the query
  * ASKED for something, not that the answer depended on it.
  *
+ * `insert` is in the list for a write the test makes fail (`failCall`): the double does not record
+ * it in `writes`, so this is where its row is read.
+ *
  * `limit` and `maybeSingle` are in the list for the one read whose whole point
  * is which TERMINAL it used: `hasAdminAccess` takes `.limit(1)` rather than
  * `.maybeSingle()` because PostgREST nulls `data` on a multi-row maybeSingle
@@ -255,6 +258,7 @@ export function filtersFor(
     | 'limit'
     | 'range'
     | 'order'
+    | 'insert'
     | 'maybeSingle',
 ): unknown[][] {
   return from.mock.calls.flatMap(([queried], index) => {
