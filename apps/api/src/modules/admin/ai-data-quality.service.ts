@@ -113,6 +113,21 @@ function fingerprintsOf(candidates: Candidate[]): Set<string> {
   return new Set(candidates.map((candidate) => candidate.fingerprint));
 }
 
+/**
+ * Each fingerprint once, the first candidate of it. Findings are saved in one upsert on the
+ * fingerprint, and one that names a row twice is refused whole (21000): a finder that makes the
+ * same candidate twice must not lose the scan.
+ */
+function oncePerFingerprint(candidates: Candidate[]): Candidate[] {
+  const byFingerprint = new Map<string, Candidate>();
+  for (const candidate of candidates) {
+    if (!byFingerprint.has(candidate.fingerprint)) {
+      byFingerprint.set(candidate.fingerprint, candidate);
+    }
+  }
+  return [...byFingerprint.values()];
+}
+
 /** A row with its normalised fields computed once, not once per pair. */
 type PreparedPerson = { row: GlobalPersonRow; name: string; clubName: string };
 type PreparedClub = { row: ClubRow; name: string; city: string };
@@ -339,7 +354,7 @@ export class AIDataQualityService {
       this.loadEventPersons(),
       this.loadRegistrations(),
     ]);
-    return [
+    return oncePerFingerprint([
       ...this.findGlobalPersonDuplicates(persons),
       ...this.findClubDuplicates(clubs),
       ...this.findUnlinkedReferees(refereeQualifications, persons),
@@ -347,7 +362,7 @@ export class AIDataQualityService {
       ...this.findPlaceholderNames(persons, eventPersons, clubs),
       ...this.findEventPersonDuplicates(eventPersons),
       ...this.findMissingFields(eventPersons),
-    ];
+    ]);
   }
 
   async listScans() {
@@ -1153,7 +1168,7 @@ export class AIDataQualityService {
       confidence,
       entityIds,
       evidence: payload.evidence,
-      fingerprint: fingerprint(type, entityIds),
+      fingerprint: fingerprint(type, entityIds, payload.evidence['gap_code']),
     };
   }
 
@@ -1341,12 +1356,19 @@ function similarity(first: string, second: string): number {
 const scanFailureWords = (error: unknown): string =>
   error instanceof HttpException && error.getStatus() < 500 ? error.message : logReason(error);
 
-function fingerprint(type: FindingType, entityIds: Record<string, string[]>): string {
+/** One finding's key. `gapCode`: one person can hold two identity gaps, each its own finding. */
+function fingerprint(
+  type: FindingType,
+  entityIds: Record<string, string[]>,
+  gapCode: unknown,
+): string {
   const stableIds = Object.entries(entityIds)
     .map(([key, ids]) => `${key}:${[...ids].sort().join(',')}`)
     .sort()
     .join('|');
-  return createHash('sha256').update(`${type}:${stableIds}`).digest('hex');
+  return createHash('sha256')
+    .update(`${type}:${stableIds}${gapCode ? `:${String(gapCode)}` : ''}`)
+    .digest('hex');
 }
 
 function clampConfidence(value: unknown): number {
