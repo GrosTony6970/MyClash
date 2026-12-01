@@ -111,6 +111,22 @@ describe('a call sent at once', () => {
     // The same words of an undo refused while nobody watched (ruling 364).
     expect(knownRefusal(failure, fr)).toBe(french);
   });
+
+  // The shared owner says every field of a refused shape; `detail` is the first one alone.
+  it('a refused shape names each field', () => {
+    const failure: ApiFailure = {
+      kind: 'http',
+      status: 400,
+      code: 'BAD_REQUEST',
+      detail: 'a is wrong',
+      details: null,
+      validationErrors: ['a is wrong', 'b is wrong'],
+    };
+
+    expect(refusalMessage(failure, fr, 'scoring.corrections.actionFailed')).toBe(
+      'a is wrong · b is wrong',
+    );
+  });
 });
 
 const EVERY_KIND = ['exchange', 'penalty', 'protest', 'press', 'round', 'level', undefined];

@@ -43,10 +43,21 @@ const NUMBER_TAKEN = {
 
 beforeEach(clearStore);
 
+const addProtest = () =>
+  enqueue({
+    kind: 'protest',
+    clientUuid: 'uuid-protest',
+    matchId: 'm1',
+    sequence: 1,
+    side: { kind: 'registration', id: 'reg-1' },
+    occurredAt: '2026-10-10T10:00:00.000Z',
+  });
+
 describe('a number another entry of the bout holds', () => {
   it.each([
     ['a hit', addHit, 'exchanges m1'],
     ['a card', addCard, 'penalties m1'],
+    ['a protest', addProtest, 'protests m1'],
   ])(
     '%s held after its second try is reported as a sequence collision',
     async (_row, add, call) => {
@@ -62,16 +73,6 @@ describe('a number another entry of the bout holds', () => {
     },
   );
 });
-
-const addProtest = () =>
-  enqueue({
-    kind: 'protest',
-    clientUuid: 'uuid-protest',
-    matchId: 'm1',
-    sequence: 1,
-    side: { kind: 'registration', id: 'reg-1' },
-    occurredAt: '2026-10-10T10:00:00.000Z',
-  });
 
 const EVERY_KIND = [
   ['a hit', () => addHit()],

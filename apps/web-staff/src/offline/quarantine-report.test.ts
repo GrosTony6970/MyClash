@@ -15,6 +15,7 @@ describe('classifyQuarantineReason', () => {
     // The API's real wording, copied from scoring.service.ts rather than invented.
     ['Match is already completed', 'match_closed'],
     ['Round already closed', 'match_closed'],
+    // Of a row an older build held: the API answers `sequence_taken` now.
     ['duplicate sequence for this match', 'sequence'],
     ['Validation failed', 'validation'],
     ['invalid exchange type', 'validation'],

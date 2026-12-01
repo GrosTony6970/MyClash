@@ -36,7 +36,7 @@
  * even a matching case would have said "a later bout" for three of them.
  */
 
-import type { ApiFailure } from '@myclash/api-client';
+import { failureMessage, type ApiFailure } from '@myclash/api-client';
 import { ALREADY_VOIDED_CODE } from '@myclash/types/already-voided';
 import { CLOCK_STATUS_REFUSED_CODE } from '@myclash/types/clock-status-refused';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
@@ -386,10 +386,7 @@ export function refusalMessage(
   // than the un-completion owner and never reaches a code at all.
   if (failure.status === 403) return t(ORGANISER_ONLY);
 
-  // A throttled request: the API's own words are a class name (`ThrottlerException`).
-  if (failure.status === 429) return t('common.apiFailure.tooManyRequests');
-  // A server fault: the filter scrubs every 5xx to "Internal server error" (503 is said above).
-  if (failure.status >= 500) return t(fallbackKey);
-
-  return failure.detail ?? t(fallbackKey);
+  // No words of the pad's own: the shared owner's. A throttled request is its sentence, a scrubbed
+  // 5xx the caller's (503 is said above), and any other refusal the server's.
+  return failureMessage(failure, t, t(fallbackKey));
 }

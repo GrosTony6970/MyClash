@@ -28,10 +28,13 @@ export type QuarantineReasonCode =
  * Map a server refusal to a code.
  *
  * A taken number is read by the refusal's own code (ruling 1148): the API's sentence for it is
- * fixed words that name no reason. Everything else by substring matching against the API's real
+ * fixed words that name no reason. Everything else by substring matching against the API's
  * messages rather than a status code, because the status says little: the drain holds a 400, a 409
  * (an Event that is over) and a 403 (both bucket to 'other'). Unrecognised text buckets to 'other'
  * instead of being guessed at; a wrong code is worse than an honest unknown.
+ *
+ * Of the words, "sequence" is for a row an older build held: a tablet's store outlives a deploy,
+ * and no refusal of the API of today says it to the queue.
  */
 export function classifyQuarantineReason(reason: string, code?: string): QuarantineReasonCode {
   if (code === SEQUENCE_TAKEN_CODE) return 'sequence';

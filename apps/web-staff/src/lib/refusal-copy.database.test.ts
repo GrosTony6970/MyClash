@@ -91,7 +91,7 @@ const DOORS = [
 describe.each(DOORS)('a door sent at once: %s', (_door, fallback) => {
   it.each([
     ['a scrubbed 500', refusal(500, 'INTERNAL_SERVER_ERROR', SCRUBBED)],
-    ['a 502 of the edge', refusal(502, null, null)],
+    ['a 502 with a problem body', refusal(502, 'HTTP_502', 'Bad Gateway')],
     ['a 504', refusal(504, 'INTERNAL_SERVER_ERROR', SCRUBBED)],
   ])('%s is the door’s own sentence, in French', (_what, failure) => {
     const said = refusalMessage(failure, fr, fallback);
@@ -130,8 +130,8 @@ describe('what a fault does not change', () => {
   });
 
   it('a 400 with no code of its own keeps the API’s words', () => {
-    const closed = refusal(400, 'BAD_REQUEST', 'Match is already closed');
-    expect(refusalMessage(closed, fr, FALLBACK)).toBe('Match is already closed');
+    const words = 'Not a best-of match — end the match via the clock';
+    expect(refusalMessage(refusal(400, 'BAD_REQUEST', words), fr, FALLBACK)).toBe(words);
   });
 
   it('an undo the database refused is said later in the pad’s words', () => {

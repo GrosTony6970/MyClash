@@ -55,15 +55,17 @@ const PASSES: Record<string, () => Response> = {
   'PATCH /exchanges/ex-5/void': () => json({ voided: true }),
 };
 
-/** A server that holds the hit, with `answer` at one of its doors. */
-function server(door: string, answer: () => Response) {
+/** A server that holds the entry in its `list`, with `answer` at one of its doors. */
+function server(door: string, answer: () => Response, list = 'exchanges') {
   const asked: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: { method?: string }) => {
       const call = `${init?.method ?? 'GET'} ${url.replace(`${API_URL}/api/v1`, '')}`;
       asked.push(call);
-      return call === door ? answer() : PASSES[call]!();
+      if (call === door) return answer();
+      const read = /^GET \/matches\/m1\/(exchanges|penalties|protests)$/.exec(call)?.[1];
+      return read ? json(read === list ? [HIT] : []) : PASSES[call]!();
     }),
   );
   return asked;
@@ -94,13 +96,18 @@ describe('a database fault while an undo is settled', () => {
 });
 
 describe('a database refusal while an undo is settled', () => {
-  it.each(['PATCH /exchanges/ex-5/void', 'GET /matches/m1/exchanges'])(
+  it.each([
+    ['PATCH /exchanges/ex-5/void', 'exchanges'],
+    ['PATCH /match-penalties/ex-5/void', 'penalties'],
+    ['PATCH /match-protests/ex-5/void', 'protests'],
+  ])(
     'at %s is a verdict: forgotten, and written down for the bout’s screen',
-    async (door) => {
-      server(door, REFUSED);
+    async (door, list) => {
+      const asked = server(door, REFUSED, list);
 
       const settled = await settleUndone(API_URL);
 
+      expect(asked.at(-1)).toBe(door);
       expect(settled.get('uuid-5')).toMatchObject({
         refused: { status: 400, code: DATABASE_REFUSED_CODE },
         matchId: 'm1',
