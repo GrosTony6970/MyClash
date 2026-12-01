@@ -9,6 +9,7 @@ import type { ArgumentMetadata } from '@nestjs/common';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
+import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { WorkshopInstructorDetailsController } from './workshop-instructor-details.controller';
@@ -199,6 +200,25 @@ describe('a save writes only the boxes sent', () => {
       photoUrl: null,
     });
     expect(lineWrites()).toEqual([]);
+  });
+});
+
+describe('a save the database fails', () => {
+  it.each([
+    ['a box sent', { bio: 'x' }, 'the write of workshop_instructors: no code'],
+    ['nothing sent', {}, 'the read of workshop_instructors: no code'],
+  ])('%s: named for what the call does', async (_, dto, said) => {
+    quietDatabaseLog();
+    const failing = mockSupabase({
+      workshop_instructors: { data: null, error: { code: '', message: 'fetch failed' } },
+    });
+    const workshops = { assertCanWriteInstructorLine: async () => undefined };
+    const service = new WorkshopInstructorDetailsService(
+      { service: failing } as never,
+      workshops as never,
+    );
+
+    await expect(service.updateDetails(WORKSHOP, PAUL, 'u-paul', dto)).rejects.toThrow(said);
   });
 });
 

@@ -168,15 +168,16 @@ export class WorkshopInstructorDetailsService {
     if (club !== undefined) updates['affiliation'] = club;
 
     const lines = this.supabase.service.from('workshop_instructors');
-    const query =
-      Object.keys(updates).length > 0
-        ? lines.update(updates).select('bio, affiliation, photo_url')
-        : lines.select('bio, affiliation, photo_url');
+    const writes = Object.keys(updates).length > 0;
+    const query = writes
+      ? lines.update(updates).select('bio, affiliation, photo_url')
+      : lines.select('bio, affiliation, photo_url');
     const { data, error } = await query
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle();
-    if (error) throw databaseFailed('the write of workshop_instructors', error);
+    const what = writes ? 'the write of workshop_instructors' : 'the read of workshop_instructors';
+    if (error) throw databaseFailed(what, error);
     if (!data) throw new NotFoundException('This person does not teach this Workshop.');
     return overrideOf(data as Pick<RawLine, 'bio' | 'affiliation' | 'photo_url'>);
   }

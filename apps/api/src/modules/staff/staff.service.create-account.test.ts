@@ -145,8 +145,9 @@ describe('StaffService.createAccount', () => {
     // reporting it as one would send the organiser hunting for a duplicate. It is
     // our own SQL's trouble: a scrubbed 500 in our words.
     expect(error).toBeInstanceOf(OwnWordsError);
-    expect((error as Error).message).toMatch(/^the write of event_staff_accounts: /);
-    expect((error as Error).message).not.toContain('role');
+    expect((error as Error).message).toBe(
+      'the write of event_staff_accounts: unknown_column (PGRST204)',
+    );
   });
 
   it('answers any other refusal as the 400 database_refused', async () => {

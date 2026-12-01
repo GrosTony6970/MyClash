@@ -250,13 +250,14 @@ describe('QualificationsService — skills catalog', () => {
 
     it('a failed insert answers in our words, never the database text', async () => {
       // Rulings 1147/1149: the database's text can repeat what the call was given and is written
-      // for the logs. A fault (no code) is a scrubbed 500 in our words.
+      // for the logs. A fault (our own SQL) is a scrubbed 500 in our words.
       quietDatabaseLog();
       const eventRow = { id: 'event-1', organization_id: 'org-1' };
       const eventChain = makeChain({ data: eventRow, error: null });
       eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });
 
       const dbError = {
+        code: '42703',
         message: 'column "description" of relation "referee_skills" does not exist',
       };
       const skillChain = makeChain({ data: null, error: dbError });
@@ -270,7 +271,7 @@ describe('QualificationsService — skills catalog', () => {
         .createCustomSkill('event-1', { name: 'Senior Ref', color: 'red' }, 'admin-user')
         .catch((e: unknown) => e);
       expect(err).toBeInstanceOf(OwnWordsError);
-      expect((err as Error).message).toBe('the write of referee_skills: no code');
+      expect((err as Error).message).toBe('the write of referee_skills: undefined_column (42703)');
     });
   });
 
