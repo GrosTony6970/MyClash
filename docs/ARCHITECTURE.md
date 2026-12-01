@@ -482,12 +482,17 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A team names its members** (slice 1c-2a). A Slot holds a Person of the Event, and a Reserve is a
   row with a Person and no number. One Captain may be any named member (ruling 1121). One write
   replaces the whole roster: `PUT tournaments/:tournamentId/teams/:teamId/members` calls the
-  function `replace_team_members` (migration 0291). It deletes the team's live rows, sets `size`
-  and inserts the new rows in one transaction. It refuses in named 409s: `team_member_gone`,
+  function `replace_team_members` (migration 0291, again in 0298). In one transaction it keeps the
+  row of a member who does not change (the same Person on the same Slot, or the same Reserve), takes
+  the other live rows off, sets `size` and inserts the new rows. A row taken off is **retired**
+  (`retired_at`) when a hit, a card, a protest or a line-up names it, or when the team has a completed
+  Match (ruling 1194); if not, it is deleted. It refuses in named 409s: `team_member_gone`,
   `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
   `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
   on another team of the Tournament). The API adds `team_bout_running`
-  (`apps/api/src/modules/teams/team-bout-running.ts`). A Person on two teams of one Tournament at
+  (`apps/api/src/modules/teams/team-bout-running.ts`). `release_person_team_rows` (0298) is the
+  force delete's: a row that a hit, a card, a protest or a line-up names stays, retired, with no
+  Person (ruling 1181), and the Person's other rows go. A Person on two teams of one Tournament at
   once is caught by a unique index, so two saves that race cannot both win. The index is per
   Tournament: a Person may hold a place in two team Tournaments (ruling 1112). The Team wire is
   the type in `@myclash/types/team-view`. One reader builds every roster, `teamRostersOf`, and one

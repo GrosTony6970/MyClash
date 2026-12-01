@@ -55,6 +55,10 @@
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;
+ *   - what it keeps (0298, `lib/team-roster-history-probe.mjs`): an unchanged row by its id; a row an
+ *     entry names, or of a team with a bout completed, in play, started or past its planned time, is
+ *     retired; the others are deleted; what a
+ *     force delete leaves; and a hit that names a row while a save or a force delete drops it;
  *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score, rounds, hits
  *     swap in one call, a second gives them back, a held (by no closed forfeit) or gone one refused;
  *     each hit's slot stamps swap with it (0297, `lib/swap-stamps-probe.mjs`);
@@ -93,6 +97,7 @@ import {
 } from './lib/photo-tombstone-probe.mjs';
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
+import { teamRosterHistoryCases } from './lib/team-roster-history-probe.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
 import { swapSidesCases } from './lib/swap-sides-probe.mjs';
 import { swapStampsCases } from './lib/swap-stamps-probe.mjs';
@@ -115,7 +120,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 203;
+const EXPECTED_CHECKS = 245;
 
 let checks = 0;
 const failures = [];
@@ -186,6 +191,7 @@ try {
     await photoAccountCases(photoProbe);
     await teamKindRaces({ databaseUrl, watch: sql, check, event: EVENT });
     await teamRosterCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await teamRosterHistoryCases({ databaseUrl, watch: sql, check, event: EVENT });
     await swapSidesCases(probe);
     await swapStampsCases(probe);
     await lineupWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
@@ -203,7 +209,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored.`,
     );
   }
 } catch (error) {
