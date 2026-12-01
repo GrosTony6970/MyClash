@@ -1,6 +1,8 @@
-import { Logger } from '@nestjs/common';
+import 'reflect-metadata';
+import { BadRequestException, Logger, type ArgumentMetadata } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
+import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
 import { SpendCapExceededException } from '../ai-usage/spend-cap.exception';
 import { OrganizerChatController } from './organizer-chat.controller';
 
@@ -37,6 +39,51 @@ async function streamOf(failure: unknown) {
     .filter((chunk) => chunk.startsWith('data: '))
     .map((chunk) => JSON.parse(chunk.slice(6)) as Record<string, unknown>);
 }
+
+// The note of a decision is written in this language: a client that forgets it is refused, as a
+// message without one is, and never answered in English.
+describe('the language of a decision on a proposal', () => {
+  const pipe = new ZodOrClassValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  });
+  const query = (door: 'confirmProposal' | 'rejectProposal'): ArgumentMetadata => ({
+    type: 'query',
+    metatype: (
+      Reflect.getMetadata('design:paramtypes', OrganizerChatController.prototype, door) as unknown[]
+    )[4] as ArgumentMetadata['metatype'],
+    data: '',
+  });
+
+  it.each(['confirmProposal', 'rejectProposal'] as const)(
+    '%s: required, en or fr',
+    async (door) => {
+      for (const locale of ['en', 'fr']) {
+        await expect(pipe.transform({ locale }, query(door))).resolves.toEqual({ locale });
+      }
+      for (const asked of [{}, { locale: '' }, { locale: 'de' }, { locale: ['en', 'fr'] }]) {
+        await expect(pipe.transform(asked, query(door))).rejects.toThrow(BadRequestException);
+      }
+    },
+  );
+
+  it.each(['confirmProposal', 'rejectProposal'] as const)('%s hands it on', async (door) => {
+    const chat = { [door]: vi.fn().mockResolvedValue({}) };
+    const supabase = { getAuthUser: vi.fn(async () => ({ id: 'user-1' })) };
+    const controller = new OrganizerChatController(chat as never, supabase as never);
+
+    await controller[door](
+      'event-1',
+      'chat-1',
+      'draft-1',
+      { headers: { authorization: 'Bearer t' } } as never,
+      { locale: 'fr' },
+    );
+
+    expect(chat[door]).toHaveBeenCalledWith('event-1', 'chat-1', 'draft-1', 'user-1', 'fr');
+  });
+});
 
 describe('the chat stream’s error frame', () => {
   it('sends the scrubbed fault, never the error’s own text, and reports it', async () => {

@@ -197,7 +197,7 @@ test.describe('AI organiser tools', () => {
       // ── Dismiss it ────────────────────────────────────────────────────────
       await api.ok(
         await api.post(
-          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${proposed!.id}/reject`,
+          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${proposed!.id}/reject?locale=en`,
         ),
       );
       const afterReject = await api.json<Draft>(
@@ -231,7 +231,7 @@ test.describe('AI organiser tools', () => {
 
       await api.ok(
         await api.post(
-          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${second_proposal!.id}/confirm`,
+          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${second_proposal!.id}/confirm?locale=en`,
         ),
       );
 

@@ -23,6 +23,12 @@ const sendMessageSchema = z
   .strict();
 export class SendMessageDto extends createZodDto(sendMessageSchema) {}
 
+/** A decision on a proposal: its note is written into the conversation in this language. */
+const decisionQuerySchema = z
+  .object({ locale: z.enum(SUPPORTED_LOCALES as readonly [Locale, ...Locale[]]) })
+  .strict();
+export class DecisionQueryDto extends createZodDto(decisionQuerySchema) {}
+
 const renameConversationSchema = z
   .object({
     title: z.string().min(1).max(200),

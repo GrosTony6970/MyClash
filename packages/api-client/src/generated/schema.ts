@@ -26652,7 +26652,7 @@ export interface operations {
   OrganizerChatController_confirmProposal: {
     parameters: {
       query: {
-        locale: string;
+        locale: 'en' | 'fr';
       };
       header?: never;
       path: {
@@ -26675,7 +26675,7 @@ export interface operations {
   OrganizerChatController_rejectProposal: {
     parameters: {
       query: {
-        locale: string;
+        locale: 'en' | 'fr';
       };
       header?: never;
       path: {

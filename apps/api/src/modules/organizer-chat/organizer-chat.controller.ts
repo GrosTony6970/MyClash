@@ -23,15 +23,11 @@ import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-comp
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   CreateConversationDto,
+  DecisionQueryDto,
   RenameConversationDto,
   SendMessageDto,
 } from './dto/organizer-chat.dto';
 import { OrganizerChatService, type ChatStreamEvent } from './organizer-chat.service';
-import { defaultLocale, isSupportedLocale, type Locale } from '@myclash/i18n';
-
-/** A decision's note is said in `?locale=`, the screen's language; English when it names none. */
-const noteLocale = (locale: string | undefined): Locale =>
-  isSupportedLocale(locale) ? locale : defaultLocale;
 
 @ApiTags('organizer-chat')
 @ApiBearerAuth()
@@ -190,10 +186,10 @@ export class OrganizerChatController {
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Param('draftId', ParseUUIDPipe) draftId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query() query: DecisionQueryDto,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    return this.chat.confirmProposal(eventId, conversationId, draftId, userId, noteLocale(locale));
+    return this.chat.confirmProposal(eventId, conversationId, draftId, userId, query.locale);
   }
 
   @Post('conversations/:conversationId/proposals/:draftId/reject')
@@ -203,9 +199,9 @@ export class OrganizerChatController {
     @Param('conversationId', ParseUUIDPipe) conversationId: string,
     @Param('draftId', ParseUUIDPipe) draftId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query() query: DecisionQueryDto,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    return this.chat.rejectProposal(eventId, conversationId, draftId, userId, noteLocale(locale));
+    return this.chat.rejectProposal(eventId, conversationId, draftId, userId, query.locale);
   }
 }
