@@ -13,7 +13,11 @@ import {
   type OrgRole,
   type UserListScope,
 } from './dto/admin-users.dto';
-import { SupabaseService, type SupabaseAdminUser } from '../supabase/supabase.service';
+import {
+  SupabaseService,
+  type GoTrueAdminResponse,
+  type SupabaseAdminUser,
+} from '../supabase/supabase.service';
 import { addressTakenOnHerRosters, moveClaimedRowsToAddress } from '../auth/claimed-person-sync';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
@@ -22,7 +26,9 @@ import { insertAuditLog } from '../../common/audit-log';
 import { generateTemporaryPassword } from '../../common/temp-password';
 import { hasPlatformTier } from '../../common/auth/platform-role';
 import { parsePlatformRole, type PlatformRole } from '@myclash/types';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { OwnWordsError, authServerReason } from '../../common/log-reason';
+import { accountServerReason, judgesTheAccount } from '../supabase/gotrue-failure';
 
 export interface ListUsersQuery {
   page?: number;
@@ -33,6 +39,8 @@ export interface ListUsersQuery {
 }
 
 export type DeletePlatformUserMode = 'safe' | 'cleanup';
+
+const TEMP_PASSWORD_WRITE = 'the write of admin_user_temp_passwords';
 
 interface UserDeletionBlockers {
   references: Record<string, number>;
@@ -295,7 +303,7 @@ export class AdminUsersService {
   ): Promise<{ matched: ListedPlatformUser[]; truncated: boolean }> {
     const matched: ListedPlatformUser[] = [];
     for (const [userId, role] of platformRoleByUser) {
-      const response = await this.supabase.getAuthAdminUser(userId);
+      const response = await this.readAccount(userId);
       if (!response.ok || !response.data?.id) {
         // A platform_roles row whose account is gone. Not fatal: the row is
         // orphaned data, and refusing the whole listing over it would break the
@@ -325,10 +333,8 @@ export class AdminUsersService {
 
     while (currentPage <= maxPages) {
       const response = await this.supabase.listAuthAdminUsers(currentPage, authPageSize);
-      if (!response.ok || !response.data) {
-        this.logger.warn(`Could not list Auth users through GoTrue: ${response.status}`);
-        throw new BadRequestException('Could not inspect platform accounts');
-      }
+      // The page and its size are ours: no failure of this list is the request's.
+      if (!response.ok || !response.data) throw this.accountFault('the list of accounts', response);
 
       for (const user of response.data.users) {
         const isOrganizer = orgMemberIds.has(user.id);
@@ -388,7 +394,7 @@ export class AdminUsersService {
   }
 
   async getUser(userId: string) {
-    const response = await this.supabase.getAuthAdminUser(userId);
+    const response = await this.readAccount(userId);
     if (!response.ok || !response.data?.id) {
       throw new NotFoundException(`User ${userId} not found`);
     }
@@ -425,8 +431,7 @@ export class AdminUsersService {
     }
     const response = await this.supabase.updateAuthAdminUser(userId, payload);
     if (!response.ok) {
-      this.logger.warn(`Could not update Auth user through GoTrue: ${response.status}`);
-      throw new BadRequestException('Could not update platform account');
+      throw this.accountRefused('update', response, 'Could not update platform account');
     }
     await this.writeAuditLog(actorUserId, 'user.update', 'user', userId, {
       email: payload.email ?? undefined,
@@ -566,8 +571,7 @@ export class AdminUsersService {
       user_metadata: displayName ? { display_name: displayName } : undefined,
     });
     if (!response.ok || !response.data?.id) {
-      this.logger.warn(`Could not create Auth user through GoTrue: ${response.status}`);
-      throw new BadRequestException('Could not create platform account');
+      throw this.accountRefused('create', response, 'Could not create platform account');
     }
 
     if (input.platformRole) {
@@ -579,14 +583,13 @@ export class AdminUsersService {
     // `supabase_updated_at` baseline is what lets the reveal endpoint
     // detect "the user has set their own password" without a webhook.
     const supabaseUpdatedAt = response.data.updated_at ?? new Date().toISOString();
-    await this.supabase.service.from('admin_user_temp_passwords').upsert(
-      {
-        user_id: response.data.id,
-        password: temporaryPassword,
-        supabase_updated_at: supabaseUpdatedAt,
-      },
-      { onConflict: 'user_id' },
+    const { error: vaultError } = await this.storeTempPassword(
+      response.data.id,
+      temporaryPassword,
+      supabaseUpdatedAt,
     );
+    // The account is made and this answer hands its password over: only a later Reveal is lost.
+    if (vaultError) reportDatabaseFault(TEMP_PASSWORD_WRITE, vaultError, 'admin/users');
 
     await this.writeAuditLog(actorUserId, 'user.create', 'user', response.data.id, {
       target_email: email,
@@ -622,16 +625,20 @@ export class AdminUsersService {
    *
    * Every successful reveal writes `user.temp_password.reveal` to the
    * audit log. The plaintext is never logged.
+   *
+   * It fails closed: while the account server does not say when the account last changed, the stored
+   * password may be one its holder has replaced since, or kept, so nothing is revealed.
    */
   async revealTempPassword(
     userId: string,
     actorUserId: string,
   ): Promise<{ status: 'active'; password: string } | { status: 'password_changed' | 'expired' }> {
-    const { data: row } = await this.supabase.service
+    const { data: row, error } = await this.supabase.service
       .from('admin_user_temp_passwords')
       .select('password, supabase_updated_at')
       .eq('user_id', userId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of admin_user_temp_passwords', error);
 
     if (!row) return { status: 'expired' };
     const stored = row as {
@@ -642,12 +649,11 @@ export class AdminUsersService {
     // Pull current Supabase state to detect a password change since we
     // vaulted. The fetch is on the GoTrue admin API; same surface used
     // by listUsers.
-    const fresh = await this.supabase.getAuthAdminUser(userId);
+    const fresh = await this.readAccount(userId);
+    if (!fresh.ok) throw new NotFoundException(`User ${userId} not found`);
     const currentUpdatedAt = fresh.data?.updated_at;
-    if (
-      currentUpdatedAt &&
-      new Date(currentUpdatedAt).getTime() > new Date(stored.supabase_updated_at).getTime()
-    ) {
+    if (!currentUpdatedAt) throw new OwnWordsError('the read of an account gave no change time');
+    if (new Date(currentUpdatedAt).getTime() > new Date(stored.supabase_updated_at).getTime()) {
       await this.wipeTempPasswordRow(userId);
       return { status: 'password_changed' };
     }
@@ -667,8 +673,48 @@ export class AdminUsersService {
     return { status: 'locked' };
   }
 
+  private storeTempPassword(userId: string, password: string, supabaseUpdatedAt: string) {
+    return this.supabase.service
+      .from('admin_user_temp_passwords')
+      .upsert(
+        { user_id: userId, password, supabase_updated_at: supabaseUpdatedAt },
+        { onConflict: 'user_id' },
+      );
+  }
+
   private async wipeTempPasswordRow(userId: string): Promise<void> {
-    await this.supabase.service.from('admin_user_temp_passwords').delete().eq('user_id', userId);
+    const { error } = await this.supabase.service
+      .from('admin_user_temp_passwords')
+      .delete()
+      .eq('user_id', userId);
+    if (error) throw databaseFailed(TEMP_PASSWORD_WRITE, error);
+  }
+
+  /** One account, or the account server's own "no such account" (404). Every other failure throws. */
+  private async readAccount(userId: string): Promise<GoTrueAdminResponse<SupabaseAdminUser>> {
+    const response = await this.supabase.getAuthAdminUser(userId);
+    if (!response.ok && !judgesTheAccount('read', response.status)) {
+      throw this.accountFault('the read of an account', response);
+    }
+    return response;
+  }
+
+  /** What a failed account write answers: our refusal when the server judged it, else a fault. */
+  private accountRefused(
+    call: 'create' | 'update' | 'delete',
+    response: GoTrueAdminResponse<unknown>,
+    refusal: string,
+  ): Error {
+    if (!response.ok && !judgesTheAccount(call, response.status)) {
+      return this.accountFault(`the ${call} of an account`, response);
+    }
+    this.logger.warn(`account ${call} refused: ${accountServerReason(response)}`);
+    return new BadRequestException(refusal);
+  }
+
+  private accountFault(what: string, response: GoTrueAdminResponse<unknown>): OwnWordsError {
+    this.logger.error(`${what} failed: ${accountServerReason(response)}`);
+    return new OwnWordsError(`${what} failed`);
   }
 
   async disableUser(userId: string, actorUserId: string): Promise<void> {
@@ -710,8 +756,7 @@ export class AdminUsersService {
 
     const response = await this.supabase.deleteAuthAdminUser(userId);
     if (!response.ok) {
-      this.logger.warn(`Could not delete Auth user through GoTrue: ${response.status}`);
-      throw new BadRequestException('Could not delete platform account');
+      throw this.accountRefused('delete', response, 'Could not delete platform account');
     }
 
     await this.writeAuditLog(actorUserId, 'user.delete', 'user', userId, {
@@ -733,7 +778,7 @@ export class AdminUsersService {
     role: PlatformRole,
     actorUserId: string,
   ): Promise<{ platformRole: PlatformRole }> {
-    const response = await this.supabase.getAuthAdminUser(userId);
+    const response = await this.readAccount(userId);
     if (!response.ok || !response.data?.id) throw new BadRequestException('User not found');
 
     if (userId === actorUserId && role !== 'super_admin') {
@@ -817,19 +862,16 @@ export class AdminUsersService {
     const updated = await this.supabase.updateAuthAdminUser(userId, {
       password: temporaryPassword,
     });
-    if (!updated.ok) throw new BadRequestException('Could not reset the account password');
+    if (!updated.ok) {
+      throw this.accountRefused('update', updated, 'Could not reset the account password');
+    }
 
     const fresh = await this.supabase.getAuthAdminUser(userId);
     const supabaseUpdatedAt =
       fresh.data?.updated_at ?? updated.data?.updated_at ?? new Date().toISOString();
 
-    const { error } = await this.supabase.service
-      .from('admin_user_temp_passwords')
-      .upsert(
-        { user_id: userId, password: temporaryPassword, supabase_updated_at: supabaseUpdatedAt },
-        { onConflict: 'user_id' },
-      );
-    if (error) throw databaseFailed('the write of admin_user_temp_passwords', error);
+    const { error } = await this.storeTempPassword(userId, temporaryPassword, supabaseUpdatedAt);
+    if (error) throw databaseFailed(TEMP_PASSWORD_WRITE, error);
 
     // NEVER put the password in the payload: maskAuditPayload masks by key
     // suffix (email/phone/dob/ip/user_agent) and has no masker for it, so it
@@ -846,7 +888,7 @@ export class AdminUsersService {
    * exists — they are looking at it.
    */
   async sendPasswordReset(userId: string, actorUserId: string): Promise<{ sent: true }> {
-    const response = await this.supabase.getAuthAdminUser(userId);
+    const response = await this.readAccount(userId);
     const email = response.data?.email;
     if (!response.ok || !email) throw new BadRequestException('User not found');
 
@@ -863,6 +905,10 @@ export class AdminUsersService {
     // private to AuthService and in a module this one does not import.
     // That page with GoTrue's code, never GoTrue's own link (ruling 303).
     const magicLink = mailedLink(`https://app.${domain}/reset-password`, data?.properties);
+    if (error && !judgesTheAccount('update', error.status ?? 0)) {
+      this.logger.error(`the reset link of an account failed: ${authServerReason(error)}`);
+      throw new OwnWordsError('the reset link of an account failed');
+    }
     if (error || !magicLink) {
       throw new BadRequestException('Could not generate a password reset link');
     }
@@ -885,7 +931,9 @@ export class AdminUsersService {
     const response = await this.supabase.updateAuthAdminUser(userId, {
       ban_duration: banDuration,
     });
-    if (!response.ok) throw new BadRequestException('Could not update platform account');
+    if (!response.ok) {
+      throw this.accountRefused('update', response, 'Could not update platform account');
+    }
 
     await this.writeAuditLog(actorUserId, action, 'user', userId, {
       ban_duration: banDuration,
@@ -944,7 +992,7 @@ export class AdminUsersService {
       .from(table)
       .select('id')
       .eq('claimed_by_user_id', userId);
-    if (error) throw new BadRequestException(`Could not inspect ${table} references`);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return ((data ?? []) as { id: string }[]).map((row) => row.id);
   }
 
@@ -963,7 +1011,7 @@ export class AdminUsersService {
         .from(check.table)
         .select(check.column)
         .in(check.column, chunk as string[]);
-      if (error) throw new BadRequestException(`Could not inspect ${check.table} references`);
+      if (error) throw databaseFailed(`the read of ${check.table}`, error);
       count += Array.isArray(data) ? data.length : 0;
     }
     return count;
@@ -975,7 +1023,7 @@ export class AdminUsersService {
       .select('organization_id')
       .eq('user_id', userId)
       .eq('role', 'owner');
-    if (error) throw new BadRequestException('Could not inspect organization ownership');
+    if (error) throw databaseFailed('the read of organization_members', error);
 
     const soleOwnerOrganizationIds: string[] = [];
     for (const membership of memberships ?? []) {
@@ -985,7 +1033,7 @@ export class AdminUsersService {
         .select('user_id')
         .eq('organization_id', organizationId)
         .eq('role', 'owner');
-      if (ownersError) throw new BadRequestException('Could not inspect organization ownership');
+      if (ownersError) throw databaseFailed('the read of organization_members', ownersError);
       if ((owners ?? []).length <= 1) soleOwnerOrganizationIds.push(organizationId);
     }
 
@@ -1006,20 +1054,20 @@ export class AdminUsersService {
         .from(deletion.table)
         .delete()
         .eq(deletion.column, userId);
-      if (error) throw new BadRequestException(`Could not clean up ${deletion.table}`);
+      if (error) throw databaseFailed(`the write of ${deletion.table}`, error);
     }
 
     const { error: personsError } = await this.supabase.service
       .from('persons')
       .update({ claimed_by_user_id: null, claim_status: 'unclaimed' })
       .eq('claimed_by_user_id', userId);
-    if (personsError) throw new BadRequestException('Could not unlink event persons');
+    if (personsError) throw databaseFailed('the write of persons', personsError);
 
     const { error: globalPersonsError } = await this.supabase.service
       .from('global_persons')
       .update({ claimed_by_user_id: null })
       .eq('claimed_by_user_id', userId);
-    if (globalPersonsError) throw new BadRequestException('Could not unlink global persons');
+    if (globalPersonsError) throw databaseFailed('the write of global_persons', globalPersonsError);
   }
 
   /**

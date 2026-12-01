@@ -1,3 +1,5 @@
+import { authServerReason } from '../../common/log-reason';
+
 /**
  * Which kind of "no" GoTrue just gave us when asked to validate a token.
  *
@@ -19,4 +21,27 @@
 export function classifyGoTrueFailure(status: number): 'invalid' | 'unavailable' {
   if (status >= 500) return 'unavailable';
   return status === 429 || status === 408 ? 'unavailable' : 'invalid';
+}
+
+/**
+ * The statuses by which GoTrue's ADMIN API judges the request: no such account, or an address, a
+ * password it refuses. Every other failure is ours, a fault: it is down or throttled (5xx, 408, 429,
+ * 0 for no answer), or it refuses our own service key (401, 403), which says nothing about the
+ * account. Read as a verdict, a refused key told a super admin her input was wrong, reported to nobody.
+ */
+const JUDGED = {
+  read: [404],
+  create: [400, 422],
+  update: [400, 404, 422],
+  delete: [404],
+} as const;
+
+export function judgesTheAccount(call: keyof typeof JUDGED, status: number): boolean {
+  return (JUDGED[call] as readonly number[]).includes(status);
+}
+
+/** GoTrue's answer by its code and status, never its body: that can quote an address. */
+export function accountServerReason(response: { status: number; detail: unknown }): string {
+  const detail = response.detail && typeof response.detail === 'object' ? response.detail : {};
+  return authServerReason({ ...detail, status: response.status });
 }
