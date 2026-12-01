@@ -192,19 +192,22 @@ export class RegistrationsService {
   }
 
   private async assertCapacityForCreate(tournamentId: string): Promise<void> {
-    const { data: tournament } = await this.supabase.service
+    // A cap that cannot be read is not "no cap", nor a count "nobody entered".
+    const { data: tournament, error: capError } = await this.supabase.service
       .from('tournaments')
       .select('max_participants')
       .eq('id', tournamentId)
       .maybeSingle();
+    if (capError) throw databaseFailed('the read of tournaments', capError);
     const max =
       (tournament as { max_participants: number | null } | null)?.max_participants ?? null;
     if (max == null) return;
-    const { data: countRows } = await this.supabase.service
+    const { data: countRows, error: countError } = await this.supabase.service
       .from('registrations')
       .select('id')
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in']);
+    if (countError) throw databaseFailed('the read of registrations', countError);
     const registeredCount = (countRows ?? []).length;
     if (registeredCount >= max) {
       throw new ConflictException({
@@ -229,15 +232,16 @@ export class RegistrationsService {
     // link; we no longer write fighter_id.
     const { mintedIdentity } = await this.resolveFighterForRegistration(dto);
 
-    const { data: tournament } = await this.supabase.service
+    const { data: tournament, error: capError } = await this.supabase.service
       .from('tournaments')
       .select('max_waitlist')
       .eq('id', tournamentId)
       .maybeSingle();
+    if (capError) throw databaseFailed('the read of tournaments', capError);
     const maxWaitlist =
       (tournament as { max_waitlist: number | null } | null)?.max_waitlist ?? null;
 
-    const { data: topRow } = await this.supabase.service
+    const { data: topRow, error: topError } = await this.supabase.service
       .from('registrations')
       .select('waitlist_position')
       .eq('tournament_id', tournamentId)
@@ -245,6 +249,7 @@ export class RegistrationsService {
       .order('waitlist_position', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (topError) throw databaseFailed('the read of registrations', topError);
     const highestPosition =
       (topRow as { waitlist_position: number | null } | null)?.waitlist_position ?? 0;
     const nextPosition = highestPosition + 1;
