@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
 import type { LegalAcceptanceService } from '../privacy/legal-acceptance.service';
 import { AuthService } from './auth.service';
 import {
@@ -181,10 +182,20 @@ describe('the name `/me` hands an account (ruling 298)', () => {
 
 describe('a read of `/me` that decides what she may open (ruling 295)', () => {
   it.each([
-    ['her platform role', 'platform_roles', `Platform role of ${PAUL.id} unreadable`],
-    ['her clubs', 'organization_members', `Clubs of ${PAUL.id} unreadable`],
-    ['her League grant', 'league_user_roles', `League grant of ${PAUL.id} unreadable`],
-  ])('fails `/me` when %s cannot be read: it is not "none"', async (_what, table, words) => {
+    ['her platform role', 'platform_roles', OwnWordsError, 'the read of platform_roles: no code'],
+    [
+      'her clubs',
+      'organization_members',
+      Error,
+      `Clubs of ${PAUL.id} unreadable: statement timeout`,
+    ],
+    [
+      'her League grant',
+      'league_user_roles',
+      Error,
+      `League grant of ${PAUL.id} unreadable: statement timeout`,
+    ],
+  ])('fails `/me` when %s cannot be read: it is not "none"', async (_what, table, kind, words) => {
     const { service } = build({ [table]: FAULT });
 
     const failure = await service.getMe(request).then(
@@ -194,8 +205,8 @@ describe('a read of `/me` that decides what she may open (ruling 295)', () => {
 
     // A plain Error is a 5xx with a trace; an HttpException would be an answer about her.
     expect(failure).toBeInstanceOf(Error);
-    expect(Object.getPrototypeOf(failure)).toBe(Error.prototype);
-    expect((failure as Error).message).toBe(`${words}: statement timeout`);
+    expect(Object.getPrototypeOf(failure)).toBe(kind.prototype);
+    expect((failure as Error).message).toBe(words);
   });
 
   it('answers her clubs, her role and her grant when every read lands', async () => {

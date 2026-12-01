@@ -193,6 +193,22 @@ describe('FrozenResultsGuard: a failed read is not "not found"', () => {
   });
 });
 
+// Ruling 1148: the refusal a pad holds in Review is not made of a read that failed.
+describe('a platform role that cannot be read on an over Event', () => {
+  it.each<[string, (guard: FrozenResultsGuard) => Promise<unknown>]>([
+    ['a result write', (guard) => guard.assertResultMutationAllowed(BOUT, SUPER_ADMIN)],
+    ['a correction', (guard) => askToVoid(guard, SUPER_ADMIN)],
+    ['a status', (guard) => guard.assertTournamentResultsOpen('tournament-1', SUPER_ADMIN)],
+    ['the reconcile', (guard) => guard.tournamentResultsOpen('tournament-1', SUPER_ADMIN)],
+  ])('%s: a fault, and no request is filed', async (_door, ask) => {
+    const { db, guard } = setup('archived', { platform_roles: FETCH_FAILED });
+    await expect(ask(guard)).rejects.toEqual(
+      new OwnWordsError('the read of platform_roles: no code'),
+    );
+    expect(db.writes).toEqual([]);
+  });
+});
+
 /**
  * The status reconcile asks it as a yes or no (slice B, B2): on an Event that is over its bouts
  * stay as they are, but a super admin's correction there moves them.

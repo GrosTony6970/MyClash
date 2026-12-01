@@ -116,6 +116,18 @@ describe('a member', () => {
     expect(db.writes).toEqual([]);
   });
 
+  // A super admin must not be a member of a club: "not read" is not "not one".
+  it('whose platform role cannot be read is not added', async () => {
+    const { db, service } = clubs({ table: 'x', verb: 'select' }, { platform_roles: LOST });
+
+    const failure = await failureOf(
+      service.addMember('org-1', { userId: 'user-new', role: 'editor' } as never, OWNER),
+    );
+
+    expect((failure as Error).message).toBe(lostOf('the read of platform_roles'));
+    expect(db.writes).toEqual([]);
+  });
+
   it('looked up by address over an account list that fails: a fault', async () => {
     const listAuthAdminUsers = vi.fn().mockResolvedValue({ ok: false, status: 503, data: null });
     const { service } = clubs({ table: 'x', verb: 'select' }, {}, { listAuthAdminUsers });

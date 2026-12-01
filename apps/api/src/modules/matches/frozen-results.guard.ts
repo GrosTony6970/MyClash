@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, UnauthorizedException } from '
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
-import { hasPlatformTier } from '../../common/auth/platform-role';
+import { readPlatformTier } from '../../common/auth/platform-role';
 import { isOver } from '../../common/live-status';
 import { correctionWithNoReason } from '../notifications/notice-texts/notice-texts';
 import {
@@ -322,10 +322,11 @@ export class FrozenResultsGuard {
    * `super_admin`-EXACT. Bypassing the frozen-results interlock writes into a
    * completed event; a `platform_admin` has a sanctioned path for the same
    * outcome — approving an exchange-edit request — and does not get the
-   * override.
+   * override. A failed read throws, as this guard's other reads do: a refusal made of it is one
+   * the pad holds in Review.
    */
   private async isSuperAdmin(userId?: string): Promise<boolean> {
-    return hasPlatformTier(this.supabase, userId, 'super_admin');
+    return readPlatformTier(this.supabase, userId, 'super_admin');
   }
 
   private async findPendingRequest(

@@ -53,7 +53,7 @@ import {
 } from '../../common/auth/competition-visibility';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
 import { getStaffSession } from '../../common/auth/identity';
-import { hasPlatformTier } from '../../common/auth/platform-role';
+import { readPlatformTier } from '../../common/auth/platform-role';
 import { unknownZoneWarning } from '../../common/event-clock';
 import { eventOpenWindow } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
@@ -1709,9 +1709,9 @@ export class StaffService {
     await this.orgs.assertOrgRole(event.organization_id, userId, 'editor');
   }
 
-  /** `super_admin` exactly, as the over-Event guard of the handlers asks. */
+  /** `super_admin` exactly, as the over-Event guard of the handlers asks. A failed read throws. */
   private isSuperAdmin(userId: string): Promise<boolean> {
-    return hasPlatformTier(this.supabase, userId, 'super_admin');
+    return readPlatformTier(this.supabase, userId, 'super_admin');
   }
 
   private canOverrideLockedMatch(organizationId: string, userId: string): Promise<boolean> {

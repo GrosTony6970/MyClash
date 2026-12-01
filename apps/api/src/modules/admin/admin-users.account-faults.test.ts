@@ -178,6 +178,19 @@ describe('an account the account server does not answer for', () => {
   });
 });
 
+// A super admin must not be a member of a club: "not read" is not "not one".
+describe('an account whose platform role cannot be read', () => {
+  it('is not added to a club', async () => {
+    const users = usersOver({}, {}, undefined, { table: 'platform_roles', verb: 'select' });
+
+    const failure = await failureOf(users.addOrgMembership('u', 'org-1', 'editor', 'actor'));
+
+    expect(users.asked()).toBe(true);
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe(lostOf('the read of platform_roles'));
+  });
+});
+
 describe('a deletion whose references cannot be read, or cleaned up', () => {
   beforeEach(quietFailedCalls);
   afterEach(() => vi.restoreAllMocks());

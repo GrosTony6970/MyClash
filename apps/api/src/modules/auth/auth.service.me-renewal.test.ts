@@ -160,7 +160,7 @@ describe('AuthService.getMe — the login is renewed before the reads that can f
     const reply = makeReply();
 
     await expect(service.getMe(signedIn(tokenEndingIn(120)), reply as never)).rejects.toThrow(
-      'statement timeout',
+      'the read of platform_roles: no code',
     );
     expect(reply.setCookie.mock.calls.map(([name, value]) => [name, value])).toEqual([
       ['sb-access-token', 'fresh-access'],

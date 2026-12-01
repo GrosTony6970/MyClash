@@ -11,7 +11,7 @@ import type { UploadLimit } from '../../common/read-upload';
 import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
-import { hasPlatformTier, NON_USER_IDS } from '../../common/auth/platform-role';
+import { hasPlatformTier, NON_USER_IDS, readPlatformTier } from '../../common/auth/platform-role';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
 // silently injects undefined (see matches/di-wiring.regression.test.ts).
@@ -570,10 +570,10 @@ export class OrganizationsService {
    * built to show on both its Platform and Organiser tabs.
    *
    * Forward-only, as before: it blocks ADDING a membership, and says nothing
-   * about accounts that already hold one.
+   * about accounts that already hold one. A failed read throws: it is not "no role".
    */
   private async assertNotSuperAdmin(userId: string) {
-    if (await hasPlatformTier(this.supabase, userId, 'super_admin')) {
+    if (await readPlatformTier(this.supabase, userId, 'super_admin')) {
       throw new ForbiddenException(
         'Cannot add a super-admin to an organization. Revoke super-admin status first.',
       );

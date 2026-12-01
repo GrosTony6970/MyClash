@@ -34,6 +34,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { parsePlatformRole, atLeastPlatformRole, type PlatformRole } from '@myclash/types';
 import type { SupabaseService } from '../../modules/supabase/supabase.service';
+import { unreadable } from '../log-reason';
 import { ANONYMOUS_USER_ID } from './request-user';
 
 /**
@@ -72,7 +73,7 @@ export async function resolvePlatformRole(
  * As {@link resolvePlatformRole}, but a failed read throws. For `/me` (operator
  * ruling 295) and the admin sign-in door (ruling 301): the admin site reads "no
  * role" there as "may not come in", so a database fault must not answer it.
- * Every guard keeps the fail-closed reader above.
+ * Every guard keeps the fail-closed reader above, but the ones {@link readPlatformTier} names.
  */
 export async function readPlatformRole(
   supabase: SupabaseService,
@@ -85,7 +86,7 @@ export async function readPlatformRole(
     .select('role')
     .eq('user_id', userId)
     .maybeSingle();
-  if (error) throw new Error(`Platform role of ${userId} unreadable: ${error.message}`);
+  if (error) throw unreadable('the read of platform_roles', error);
   if (!data) return null;
   return parsePlatformRole((data as { role?: unknown }).role);
 }
@@ -97,6 +98,20 @@ export async function hasPlatformTier(
   min: PlatformRole,
 ): Promise<boolean> {
   return atLeastPlatformRole(await resolvePlatformRole(supabase, userId), min);
+}
+
+/**
+ * As {@link hasPlatformTier}, but a failed read throws. Where "no role" is not the safe answer: a
+ * super admin must NOT become a club's member, so a fault read as "no role" let it through; and a super
+ * admin's own correction of an over Event, read as a stranger's, is a refusal her pad holds in Review,
+ * where it sends a 500 again (ruling 1148).
+ */
+export async function readPlatformTier(
+  supabase: SupabaseService,
+  userId: string | null | undefined,
+  min: PlatformRole,
+): Promise<boolean> {
+  return atLeastPlatformRole(await readPlatformRole(supabase, userId), min);
 }
 
 /** Whether `userId` holds any platform role at all. */

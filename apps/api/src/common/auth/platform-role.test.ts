@@ -1,10 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../log-reason';
 import {
   assertPlatformTier,
   hasPlatformTier,
   isPlatformStaff,
   readPlatformRole,
+  readPlatformTier,
   resolvePlatformRole,
 } from './platform-role';
 
@@ -95,15 +97,27 @@ describe('readPlatformRole — the reader of `/me` (ruling 295)', () => {
     await expect(readPlatformRole(supabase, 'u1')).resolves.toBeNull();
   });
 
-  it('throws a plain Error on a failed read: it is not "no role"', async () => {
-    fromMock.mockReturnValueOnce(chain({ data: null, error: { message: 'statement timeout' } }));
-    const failure = await readPlatformRole(supabase, 'u1').then(
+  it.each([
+    ['readPlatformRole', () => readPlatformRole(supabase, 'u1')],
+    ['readPlatformTier', () => readPlatformTier(supabase, 'u1', 'super_admin')],
+  ])('%s throws in our words on a failed read: it is not "no role"', async (_reader, read) => {
+    const refused = { message: 'statement timeout of u1', code: '57014' };
+    fromMock.mockReturnValueOnce(chain({ data: null, error: refused }));
+    const failure = await read().then(
       () => null,
       (err: unknown) => err,
     );
 
-    expect(Object.getPrototypeOf(failure)).toBe(Error.prototype);
-    expect((failure as Error).message).toBe('Platform role of u1 unreadable: statement timeout');
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the read of platform_roles: query_canceled (57014)');
+  });
+
+  it('readPlatformTier: the tier or above, and no row is none', async () => {
+    fromMock.mockReturnValueOnce(rowFor('super_admin'));
+    await expect(readPlatformTier(supabase, 'u1', 'platform_admin')).resolves.toBe(true);
+    fromMock.mockReturnValueOnce(rowFor('platform_admin'));
+    await expect(readPlatformTier(supabase, 'u1', 'super_admin')).resolves.toBe(false);
+    await expect(readPlatformTier(supabase, 'u1', 'super_admin')).resolves.toBe(false);
   });
 
   it('never queries for the non-user sentinels', async () => {

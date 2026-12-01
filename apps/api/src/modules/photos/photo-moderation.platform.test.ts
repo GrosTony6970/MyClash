@@ -115,7 +115,7 @@ describe('anyone else gets the club refusal back', () => {
   it('a failed platform-role read is a 5xx, never a pass and never a 403', async () => {
     const { organiser, supabase } = moderation({ ...superAdmin, platformRole: 'read-fails' });
     const failed = organiser.approve(EVENT, PHOTO, USER);
-    await expect(failed).rejects.toThrow('platform_roles down');
+    await expect(failed).rejects.toThrow('the read of platform_roles: no code');
     await expect(failed).rejects.not.toBeInstanceOf(ForbiddenException);
     expect(supabase.writes).toEqual([]);
   });
