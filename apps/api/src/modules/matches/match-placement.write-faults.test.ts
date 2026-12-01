@@ -38,6 +38,33 @@ describe('MatchPlacementService: a write that meets a blip', () => {
     expect(writesTo(supabase, 'matches')).toHaveLength(2);
   });
 
+  it('a row the database refuses keeps the code of its refusal, and says what landed', async () => {
+    const { service } = makeService({
+      ...seed(),
+      matches: [
+        { data: [poolMatch('m-1'), poolMatch('m-2')], error: null },
+        { data: [], error: null },
+        { data: null, error: null },
+        { data: null, error: { code: '23514', message: 'matches_planned_duration_check' } },
+      ],
+    });
+
+    await expect(
+      service.placeMatches(EVENT, [
+        { matchId: 'm-1', liceId: LICE, scheduledAt: at('10:00') },
+        { matchId: 'm-2', liceId: LICE, scheduledAt: at('10:20') },
+      ]),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: {
+        code: 'database_refused',
+        message:
+          '1/2 placements applied. Reload the schedule before retrying. ' +
+          'First failure: The database refused this request.',
+      },
+    });
+  });
+
   it('a blip on the read of the batch is a fault too', async () => {
     const { service, supabase } = makeService({
       ...seed(),

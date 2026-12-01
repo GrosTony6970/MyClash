@@ -252,11 +252,10 @@ export class ClockService {
   ): Promise<ClockState> {
     // The bout's row as the rules below read it.
     const row = await this.boutRow(matchId);
-    const match = row;
     // Before every other rule: the caller learns the bout was won, never a transition error.
-    const completed = (match as { status?: string }).status === 'completed';
+    const completed = (row as { status?: string }).status === 'completed';
     if (completed && action !== 'end' && actor?.keepsCompleted) throw boutCompleted();
-    if ((match as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
+    if ((row as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
       throw matchLocked();
     }
     // A bout waiting for a Fighter takes no Start (operator, 2026-11-24). This door answers no
@@ -282,7 +281,7 @@ export class ClockService {
     // first, and uses a Halt, a Reopen and a Reset only, which pass.
     if (
       (action === 'start' || action === 'resume') &&
-      (match as { awaiting_round_advance?: boolean | null }).awaiting_round_advance
+      (row as { awaiting_round_advance?: boolean | null }).awaiting_round_advance
     ) {
       throw roundAwaitsAdvance();
     }

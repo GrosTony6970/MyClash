@@ -12,6 +12,7 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedLengthOf } from '../schedule/planned-length';
 import { findLiceCollisions, liceCollisionMessage } from './lice-occupancy';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
@@ -302,11 +303,13 @@ export class MatchPlacementService {
     if (fault) throw fault.reason;
     const first = failed[0];
     if (first) {
-      // A refusal from `databaseFailed`: its message is our fixed sentence.
-      throw new BadRequestException(
-        `${rows.length - failed.length}/${rows.length} placements applied. ` +
+      // A refusal from `databaseFailed`: its message is our fixed sentence, and its code stays.
+      throw new BadRequestException({
+        code: DATABASE_REFUSED_CODE,
+        message:
+          `${rows.length - failed.length}/${rows.length} placements applied. ` +
           `Reload the schedule before retrying. First failure: ${(first.reason as Error).message}`,
-      );
+      });
     }
   }
 }
