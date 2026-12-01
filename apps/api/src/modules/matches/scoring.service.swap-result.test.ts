@@ -120,10 +120,13 @@ describe('ScoringService.recomputeKeepingResult (ruling 1206)', () => {
 });
 
 /**
- * A colour swap between two rounds. Anna won round 1 in red, 7-6; the colours are swapped (0294,
- * 0295: the closed round moves with her, proved on a real database by the cascade probe,
- * `scripts/lib/swap-sides-probe.mjs`); Marc, red now, wins round 2. One round each: the series goes
- * on and nobody advances. With round 1 left on the old colour, Marc held both rounds.
+ * A colour swap between two rounds. Anna won round 1 in red, 7-6; the colours are swapped; Marc, red
+ * now, wins round 2. One round each: the series goes on and nobody advances. With round 1 left on its
+ * old colour (the swap before 0295), Marc holds both rounds and advances: the second case.
+ *
+ * What the swap WRITES is SQL, and no test of this file runs it: each case starts from the rows it
+ * leaves. Its proof is the cascade probe on a real database (`scripts/db-cascade-probe.mjs`, its
+ * cases in `scripts/lib/swap-sides-probe.mjs`). These two say what those rows are worth.
  */
 describe('ScoringService.recomputeMatchScore — a series swapped after round 1', () => {
   const FORMAT = { pointCap: 7, bestOf: { pool: 3, bracket: 3, finals: 3 } };
@@ -140,6 +143,7 @@ describe('ScoringService.recomputeMatchScore — a series swapped after round 1'
     inRound2(hit(7, 'red', 3)),
     inRound2(hit(8, 'red', 1)),
   ];
+  /** Round 1 as held by `winnerColor`: 'blue' is Anna's, moved with her; 'red' is the colour she left. */
   const swapped = (winnerColor: 'red' | 'blue') =>
     storedBout({
       phases: phase('single_elim'),
@@ -158,8 +162,8 @@ describe('ScoringService.recomputeMatchScore — a series swapped after round 1'
       red_registration_id: 'reg-marc',
       blue_registration_id: 'reg-anna',
       rounds_json: [{ ...ROUND_1, winnerColor }],
-      red_round_wins: 0,
-      blue_round_wins: 1,
+      red_round_wins: winnerColor === 'red' ? 1 : 0,
+      blue_round_wins: winnerColor === 'blue' ? 1 : 0,
     });
 
   it('is 1-1 once Marc wins round 2, and nobody advances', async () => {
@@ -174,5 +178,16 @@ describe('ScoringService.recomputeMatchScore — a series swapped after round 1'
     });
     expect(written()?.row).not.toHaveProperty('status');
     expect(matchCompletion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+
+  it('is 2-0 to Marc on rows whose closed round was left on its old colour', async () => {
+    // The closed round and the sheet disagree: the recompute says so.
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const { service, written } = setup(swapped('red'), AFTER_SWAP, RUNNING_EVENT);
+
+    await service.recomputeMatchScore(BOUT);
+
+    expect(written()?.row).toMatchObject({ red_round_wins: 2, blue_round_wins: 0 });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
