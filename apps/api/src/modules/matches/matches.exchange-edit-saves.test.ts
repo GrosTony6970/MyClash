@@ -138,6 +138,26 @@ describe('the edit of a hit (ruling 1153)', () => {
     expect(t.scoring.recomputeMatchScore).toHaveBeenCalledWith('m1');
   });
 
+  it('a score that cannot be read again after the put-back does not hide the insert failing', async () => {
+    const t = editOn('insert');
+    const logged = vi.mocked(Logger.prototype.error);
+    logged.mockImplementation(() => undefined);
+    const fault = new OwnWordsError('the read of exchanges: no code');
+    t.scoring.recomputeMatchScore.mockRejectedValue(fault);
+
+    const error = await outcome(t.edit());
+
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'database_refused',
+    });
+    expect(vi.mocked(captureApiException).mock.calls).toEqual([
+      [fault, { door: 'matches/exchange-edit' }],
+    ]);
+    expect(logged.mock.calls.map(([line]) => String(line))).toContain(
+      'Match m1 was not scored again after an edit: the read of exchanges: no code',
+    );
+  });
+
   it('a read of the next sequence that fails is a fault, before any write', async () => {
     const t = editOn('sequence');
 

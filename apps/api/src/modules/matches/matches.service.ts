@@ -17,6 +17,8 @@ import { MatchAlertRefresherService } from '../notifications/match-alert-refresh
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { databaseFailed, reportDatabaseFault, sequenceTaken } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { matchSummaries } from './match-summaries';
 import { ScoringService } from './scoring.service';
 import { FrozenResultsGuard } from './frozen-results.guard';
@@ -1016,7 +1018,8 @@ export class MatchesService {
    * An edit whose replacement was not saved: its void is taken back, so the old hit counts again
    * and no hit is lost (two writes, no transaction). Then the bout is scored from its sheet: a
    * pad's hit may have scored it while the old hit was void. A failed put-back is logged and
-   * reported, and the old hit stays void (named under the plan's races).
+   * reported, and the old hit stays void (named under the plan's races). Never throws: a score
+   * that could not be read again is reported too, and the insert's own failure is the answer.
    */
   private async putVoidBack(matchId: string, exchangeId: string): Promise<void> {
     const { error } = await this.supabase.service
@@ -1024,7 +1027,12 @@ export class MatchesService {
       .update({ voided: false, voided_reason: null })
       .eq('id', exchangeId);
     if (error) reportDatabaseFault('the write of exchanges', error, 'matches/exchange-edit');
-    await this.scoring.recomputeMatchScore(matchId);
+    try {
+      await this.scoring.recomputeMatchScore(matchId);
+    } catch (err) {
+      this.logger.error(`Match ${matchId} was not scored again after an edit: ${logReason(err)}`);
+      captureApiException(err, { door: 'matches/exchange-edit' });
+    }
   }
 
   async swapFighterColor(matchId: string, context?: MatchActor) {
