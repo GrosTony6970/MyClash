@@ -8,7 +8,8 @@ import { reportDatabaseFault } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { containmentProbes, scrubPii } from './erasure-redaction';
+import { reachesNothing, type ErasureReach } from './erasure-reach';
+import { containmentProbes, scrubPii, type RedactionCounts } from './erasure-redaction';
 
 const logger = new Logger('ErasureAudit');
 
@@ -35,8 +36,8 @@ export interface ErasedSubject {
  * unindexable scan for a value at any key — the GIN index added in 0161 makes
  * each containment probe cheap.
  *
- * Best effort: a failure is logged and the rest goes on, because the erasure beside it is done. It is
- * counted too (`audit_log.failed`, the reads and writes that failed): the receipt never claims a scrub
+ * Best effort: a failure is logged and the rest goes on, because no failure here may stop the erasure
+ * beside it. It is counted too (`audit_log.failed`, the reads and writes that failed): the receipt never claims a scrub
  * that did not happen.
  */
 export async function redactAuditPayloads(
@@ -66,6 +67,15 @@ export async function redactAuditPayloads(
     redacted += 1;
   }
   return { audit_log: redacted, 'audit_log.failed': failed };
+}
+
+/** The payloads about these profiles and Event rows, and nothing the account wrote. */
+export async function redactAuditAbout(
+  db: SupabaseService['service'],
+  reach: ErasureReach,
+): Promise<RedactionCounts> {
+  if (reachesNothing(reach)) return {};
+  return redactAuditPayloads(db, { uid: null, scrubAsActor: false, ...reach });
 }
 
 /** Candidate audit rows, deduped by id across the three lookup strategies. */

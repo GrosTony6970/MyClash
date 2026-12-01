@@ -59,6 +59,12 @@ export function addReach(reach: ErasureReach, more: ErasureReach): void {
     reach[key] = [...new Set([...reach[key], ...more[key]])];
 }
 
+/** What of `reach` `known` does not hold. */
+export const beyond = (known: ErasureReach, reach: ErasureReach): ErasureReach => ({
+  globalPersonIds: reach.globalPersonIds.filter((id) => !known.globalPersonIds.includes(id)),
+  personIds: reach.personIds.filter((id) => !known.personIds.includes(id)),
+});
+
 function idsOf(what: string, { data, error }: Answer): string[] {
   if (error) throw databaseFailed(what, error);
   return ((data ?? []) as { id: string }[]).map((row) => row.id);
@@ -91,7 +97,8 @@ export async function withMergedAway(db: Db, roots: readonly string[]): Promise<
  *   when it carries the account's verified address (rulings 1261, 1269).
  *
  * The link alone is no proof. An Event's manager writes `persons.global_person_id` (an add, an
- * import, a Registration, an archive restored), a platform admin does by a merge; but the import
+ * import, a Registration, an archive restored), a platform admin does by a merge, and a Fighter does
+ * on her own claimed row, to a new profile she owns (`FightersService.promote`); but the import
  * finds the profile by a HEMA Ratings id, a name and a Club its OWNER types. A row another account
  * claims is that account's (ruling 49(b)). One that carries another address or none, or is not
  * linked, is left alone.
@@ -113,8 +120,7 @@ export async function findReach(
   for (const { id } of linked) rows.add(id);
 
   return {
-    globalPersonIds: profiles.filter((id) => !known.globalPersonIds.includes(id)),
-    personIds: [...rows].filter((id) => !known.personIds.includes(id)),
+    ...beyond(known, { globalPersonIds: profiles, personIds: [...rows] }),
     addresses: [...new Set(linked.map((row) => row.email))],
   };
 }
@@ -167,9 +173,9 @@ export async function updateUnlessAnotherHolds(
 }
 
 /**
- * How many times an erasure reads what it reaches. Something new each time is a writer that does not
- * stop (a running import): the erasure fails, reported, with the claims that find it left as they
- * were, so it can be tried again.
+ * How many times an erasure clears what it reaches: it reads once more to find nothing new. Something
+ * new each time is a writer that does not stop (a running import): the erasure fails, reported, with
+ * the claims left as they were, so it can be tried again.
  */
 const MAX_PASSES = 5;
 

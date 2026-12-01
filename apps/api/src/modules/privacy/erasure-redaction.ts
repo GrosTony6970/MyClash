@@ -102,6 +102,15 @@ export const REDACTED = '[redacted]';
 /** Bounds the recursive payload scrub against a pathological blob. */
 const MAX_DEPTH = 8;
 
+export type RedactionCounts = Record<string, number>;
+
+/** Two receipts' counts, table by table. */
+export function addCounts(a: RedactionCounts, b: RedactionCounts): RedactionCounts {
+  const sum = { ...a };
+  for (const [table, n] of Object.entries(b)) sum[table] = (sum[table] ?? 0) + n;
+  return sum;
+}
+
 export function nulls(keys: readonly string[]): Record<string, null> {
   return Object.fromEntries(keys.map((key) => [key, null]));
 }

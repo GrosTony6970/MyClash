@@ -247,6 +247,45 @@ describe('the Event rows an account deletion clears (rulings 1261, 1269)', () =>
     ]);
   });
 
+  // A cleared address is how a linked row is found no more: what the audit says of it went before.
+  it('a failure after the address is cleared finds the audit payloads of the row scrubbed', async () => {
+    let addressAtScrub: unknown = 'not asked';
+    const { service, db, find } = world((call) => {
+      if (call.table === 'audit_log' && call.nth === 1) addressAtScrub = find('linked')['email'];
+    });
+    failCall(db.from, { table: 'push_subscriptions', verb: 'delete' });
+    await expect(service.redactSubject(LEA)).rejects.toThrow('push_subscriptions');
+
+    expect(addressAtScrub).toBe(kept('linked')['email']);
+    expect(auditFilters(db)).toContainEqual(['payload_json', { person_id: 'linked' }]);
+    // The account's own payloads wait: a retry finds the account by its claims.
+    expect(filtersFor(db.from, 'audit_log', 'eq')).toEqual([]);
+  });
+
+  it('a failure of the writes that clear the claims finds the payloads of the account scrubbed', async () => {
+    quietFailedCalls();
+    const { service, db, find } = world();
+    // Four writes of the rows before it: the columns, then the address, held then free.
+    failCall(db.from, { table: 'persons', verb: 'update', nth: 5 });
+    await expect(service.redactSubject(LEA)).rejects.toThrow('redact persons');
+
+    expect(find('claimed')['claimed_by_user_id']).toBe(LEA);
+    expect(filtersFor(db.from, 'audit_log', 'eq')).toEqual([['actor_user_id', LEA]]);
+    expect(auditFilters(db)).toContainEqual(['payload_json', { source: { id: GP_LEA } }]);
+  });
+
+  it('a row only the last write reaches has its payloads scrubbed too', async () => {
+    const { service, db, find } = world((call, persons) => {
+      if (call.table === 'push_subscriptions')
+        persons.push(row('last', { claimed_by_user_id: LEA, claim_status: 'claimed' }));
+    });
+    const counts = await service.redactSubject(LEA);
+
+    expect(counts['persons']).toBe(4);
+    expect(find('last')).toMatchObject({ ...ERASED, claimed_by_user_id: null });
+    expect(auditFilters(db).at(-1)).toEqual(['payload_json', { person_id: 'last' }]);
+  });
+
   it('rows that never stop landing fail it, with the account and its claims as they were', async () => {
     let landed = 0;
     const { service, db, find } = world((call, persons) => {

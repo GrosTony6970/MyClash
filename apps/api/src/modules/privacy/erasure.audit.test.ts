@@ -71,7 +71,9 @@ const EMPTY = [
 ];
 
 /** Léa's profile, claimed by `account`, her roster row, and the audit rows a read answers. */
-function world(account: string | null = LEA, audit: unknown[] = [MERGE]) {
+function world(account: string | null = LEA, seeded: Array<Record<string, unknown>> = [MERGE]) {
+  // Kept as written: a second scrub of a row finds it scrubbed.
+  const audit = seeded.map((row) => ({ ...row }));
   const db = mockSupabase(
     {
       global_persons: { rows: [{ id: PROFILE, slug: 'lea', claimed_by_user_id: account }] },
@@ -83,6 +85,18 @@ function world(account: string | null = LEA, audit: unknown[] = [MERGE]) {
     },
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );
+  const ask = db.from.getMockImplementation()!;
+  db.from.mockImplementation((table) => {
+    const chain = ask(table);
+    if (table !== 'audit_log') return chain;
+    const update = chain.update.getMockImplementation()!;
+    chain.update.mockImplementation((patch) => {
+      const call = update(patch);
+      for (const row of audit) Object.assign(row, patch);
+      return call;
+    });
+    return chain;
+  });
   const user = { ok: true, status: 200, data: { id: LEA }, detail: null };
   const getAuthAdminUser = async () => user;
   return { db, service: new ErasureService({ ...db, getAuthAdminUser } as never) };
@@ -136,12 +150,21 @@ const ABOUT_ACCOUNT = [
   ['contains', 'payload_json', { user_id: LEA }],
   ...OF_PROFILE,
 ];
-/** What the account wrote, too. */
-const OF_ACCOUNT = [['eq', 'actor_user_id', LEA], ...ABOUT_ACCOUNT];
+/** A deletion: the Event rows of a pass first, then the account, what it wrote too, and the profiles. */
+const OF_DELETION = [
+  ['in', 'entity_id', [ROW]],
+  ['contains', 'payload_json', { person_id: ROW }],
+  ['eq', 'actor_user_id', LEA],
+  ...ABOUT_ACCOUNT.slice(0, -1).map(([verb, column, value]) => [
+    verb,
+    column,
+    column === 'entity_id' ? [LEA, PROFILE] : value,
+  ]),
+];
 
 describe('the audit payloads of an erased person', () => {
   it.each([
-    ['an account deletion', async (s: ErasureService) => s.redactSubject(LEA), OF_ACCOUNT],
+    ['an account deletion', async (s: ErasureService) => s.redactSubject(LEA), OF_DELETION],
     [
       'an anonymisation',
       async (s: ErasureService) => (await s.anonymiseGlobalPerson(PROFILE)).counts,
@@ -233,12 +256,14 @@ describe('the audit payloads of an erased person', () => {
 
   // Best effort, and never claimed: the receipt counts the calls that failed beside the rows scrubbed.
   describe.each([
-    ['an account deletion', async (s: ErasureService) => s.redactSubject(LEA)],
+    // The double answers every read with the row: a deletion's second scrub meets it again.
+    ['an account deletion', async (s: ErasureService) => s.redactSubject(LEA), 1],
     [
       'an anonymisation',
       async (s: ErasureService) => (await s.anonymiseGlobalPerson(PROFILE)).counts,
+      0,
     ],
-  ])('%s', (_, run) => {
+  ])('%s', (_, run, scrubbedAfter) => {
     it('a read that fails is said in the log and in the receipt, and the others still scrub', async () => {
       const { db, service } = world();
       const failed = failCall(db.from, { table: 'audit_log', verb: 'select' });
@@ -257,7 +282,7 @@ describe('the audit payloads of an erased person', () => {
       const counts = await run(service);
 
       expect(errorLog).toHaveBeenCalledOnce();
-      expect(counts).toMatchObject({ audit_log: 0, 'audit_log.failed': 1 });
+      expect(counts).toMatchObject({ audit_log: scrubbedAfter, 'audit_log.failed': 1 });
     });
   });
 });

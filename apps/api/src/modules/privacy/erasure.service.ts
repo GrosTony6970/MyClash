@@ -24,11 +24,12 @@ import { createHash } from 'node:crypto';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-photo';
-import { redactAuditPayloads } from './erasure-audit';
+import { redactAuditAbout, redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import {
   addReach,
   assertPassLeft,
+  beyond,
   findReach,
   reachesNothing,
   updateUnlessAnotherHolds,
@@ -38,6 +39,7 @@ import {
   type FreshReach,
 } from './erasure-reach';
 import {
+  addCounts,
   deletedAccountProfile,
   erasedProfile,
   PERSON_NULLED,
@@ -46,16 +48,8 @@ import {
   pseudonymFor,
   slugFor,
   WORKSHOP_INSTRUCTOR_NULLED,
+  type RedactionCounts,
 } from './erasure-redaction';
-
-export type RedactionCounts = Record<string, number>;
-
-/** Two receipts' counts, table by table. */
-function addCounts(a: RedactionCounts, b: RedactionCounts): RedactionCounts {
-  const sum = { ...a };
-  for (const [table, n] of Object.entries(b)) sum[table] = (sum[table] ?? 0) + n;
-  return sum;
-}
 
 export interface AnonymiseResult {
   counts: RedactionCounts;
@@ -78,7 +72,9 @@ export class ErasureService {
    * account intact and the whole operation retryable. Every step is idempotent.
    *
    * What it reaches is found by the account's claims (`findReach`), so the writes that clear a claim
-   * come last: a retry after a failure before them finds the same rows. Race: an import, a claim, an
+   * come last: a retry after a failure before them finds the same rows, a linked row whose address is
+   * cleared already apart. What goes by a row (its sessions, its audit payloads) goes before the write
+   * that loses it: before its address, and before the claims. Race: an import, a claim, an
    * organiser's save or a Fighter merge can land a row or a duplicate while this runs, so it reads
    * again until a read finds nothing new (`assertPassLeft` bounds it). What lands after that read is written after the erasure.
    * A merge that moves the claim to another profile after it is met by the last write.
@@ -100,6 +96,9 @@ export class ErasureService {
       fresh = await findReach(db, account, read);
     }
     counts = addCounts(counts, await this.deleteOwnedRows(uid));
+    // Governance trail: keep the row, scrub the personal values. The Event rows' went with their pass.
+    const ofAccount = { uid, scrubAsActor: true, ...wrote, personIds: [] };
+    counts = addCounts(counts, await redactAuditPayloads(db, ofAccount));
 
     const rows = await this.update('persons', 'claimed_by_user_id', uid, {
       ...nulls(PERSON_NULLED),
@@ -111,19 +110,20 @@ export class ErasureService {
       ...deletedAccountProfile(),
       claimed_by_user_id: null,
     });
-    addReach(wrote, { globalPersonIds: profiles, personIds: rows });
+    // What landed after the last read, and only these two writes met.
+    const late = beyond(wrote, { globalPersonIds: profiles, personIds: rows });
+    counts = addCounts(counts, await redactAuditAbout(db, late));
+    addReach(wrote, late);
     return {
       ...counts,
       global_persons: wrote.globalPersonIds.length,
       persons: wrote.personIds.length,
-      // Governance trail: keep the row, scrub the personal values.
-      ...(await redactAuditPayloads(db, { uid, scrubAsActor: true, ...wrote })),
     };
   }
 
   /**
    * One read's worth of `redactSubject`, the claims apart. A linked row is found by its address, so the
-   * address goes last: a retry after a failure finds the row again.
+   * address goes last, after what goes by the row: a retry after a failure finds the row again.
    */
   private async redactReach(uid: string, reach: FreshReach) {
     const db = this.supabase.service;
@@ -142,6 +142,7 @@ export class ErasureService {
     const rows = await clear(personIds, cleared);
     // Device telemetry: no historical value, delete outright.
     const sessions = await this.deleteIn('guest_sessions', 'person_id', rows);
+    const audit = await redactAuditAbout(db, { globalPersonIds: [], personIds: rows });
     await clear(rows, { email });
     const erased = deletedAccountProfile();
     const profiles = await updateUnlessAnotherHolds(
@@ -151,7 +152,7 @@ export class ErasureService {
       uid,
       erased,
     );
-    const own = { workshop_instructors: workshopLines, guest_sessions: sessions };
+    const own = { workshop_instructors: workshopLines, guest_sessions: sessions, ...audit };
     return {
       counts: addCounts(addCounts(own, aimed), fightBook),
       wrote: { globalPersonIds: profiles, personIds: rows },
