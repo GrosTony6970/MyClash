@@ -33,6 +33,13 @@ const SENTENCES: Record<AiBudgetLimit, string> = {
   event: "This call would go over this Event's AI cap.",
 };
 
+/** The body of `failure` when it is a refusal by any AI spending limit, found by its code. */
+export function aiBudgetRefusalOf(failure: unknown): { limit?: unknown } | null {
+  if (!(failure instanceof HttpException)) return null;
+  const body = failure.getResponse() as { code?: unknown; limit?: unknown } | string;
+  return typeof body === 'object' && body.code === AI_BUDGET_EXCEEDED_CODE ? body : null;
+}
+
 /** The refusal's body: the filter passes `code` on and `limit` under `details`. */
 export function aiBudgetRefusal(limit: AiBudgetLimit) {
   return {

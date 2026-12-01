@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -22,6 +21,8 @@ import { OrganizerChatToolsService } from './organizer-chat.tools.service';
 import { trimTranscript } from './organizer-chat.transcript';
 import { chatWords, failedTurnNote } from './organizer-chat.words';
 import type { Locale } from '@myclash/i18n';
+import { AiSwitchedOffException } from '../../common/ai-switched-off.exception';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { logReason } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
@@ -208,7 +209,7 @@ export class OrganizerChatService {
         const note = failedTurnNote(e, t);
         // A fault, a database one included, is reported as the exception filter would report it:
         // the note hides it from the screen, and nothing else would tell the operator (S5).
-        if (!(e instanceof HttpException) || e.getStatus() >= 500) {
+        if (isReportedFault(problemOf(e))) {
           this.logger.error(`An organiser chat turn failed: ${logReason(e)}`);
           captureApiException(e, { door: CHAT_DOOR });
         }
@@ -387,9 +388,7 @@ export class OrganizerChatService {
       .maybeSingle();
     if (error) throw databaseFailed('the read of organization_ai_settings', error);
     if ((data as { organizer_chat_disabled?: boolean } | null)?.organizer_chat_disabled) {
-      throw new ServiceUnavailableException(
-        'The organizer chatbot is disabled for this organization',
-      );
+      throw new AiSwitchedOffException('The organizer chatbot is disabled for this organization');
     }
   }
 

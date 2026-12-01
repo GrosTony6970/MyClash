@@ -1,19 +1,21 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { ADMIN_LOCKDOWN_CODE, READ_ONLY_MODE_CODE, SIGNUPS_DISABLED_CODE } from '@myclash/types';
+import { AI_SWITCHED_OFF_CODE, AiSwitchedOffException } from './ai-switched-off.exception';
 import { OperationalUnavailableException } from './operational-exception';
 
 /**
- * The refusals a super admin's switch makes on purpose (operator ruling 340). Each is an
- * answer, not a fault, so none is reported: with read-only mode on, every refused save of
- * every pad and every organiser buried the real faults. Only an
- * `OperationalUnavailableException` can carry one of these codes as far as the check: the
- * code of a plain 5xx is replaced first. An ops-runner failure has another code, or none,
- * and is still reported.
+ * The refusals a super admin's switch makes on purpose (operator ruling 340), and an
+ * organisation's own AI switch. Each is an answer, not a fault, so none is reported: with
+ * read-only mode on, every refused save of every pad and every organiser buried the real
+ * faults. Only an `OperationalUnavailableException` or an `AiSwitchedOffException` can carry
+ * one of these codes as far as the check: the code of a plain 5xx is replaced first. An
+ * ops-runner failure has another code, or none, and is still reported.
  */
 const SWITCH_REFUSALS = new Set<string>([
   READ_ONLY_MODE_CODE,
   ADMIN_LOCKDOWN_CODE,
   SIGNUPS_DISABLED_CODE,
+  AI_SWITCHED_OFF_CODE,
 ]);
 
 /**
@@ -124,7 +126,7 @@ export function problemOf(exception: unknown): {
   return { statusCode, ...normalizeException(exception, statusCode) };
 }
 
-/** Is this answer a fault to report? Every >=500, except a super admin's switch refusals. */
+/** Is this answer a fault to report? Every >=500, except the refusals of a switch. */
 export function isReportedFault(problem: { statusCode: number; code: string }): boolean {
   return problem.statusCode >= 500 && !SWITCH_REFUSALS.has(problem.code);
 }
@@ -148,7 +150,10 @@ function normalizeException(
   // new code throwing a generic 5xx cannot start leaking by accident.
   if (statusCode >= 500 && !(exception instanceof OperationalUnavailableException)) {
     return {
-      code: httpStatusCodeToCode(statusCode),
+      code:
+        exception instanceof AiSwitchedOffException
+          ? AI_SWITCHED_OFF_CODE
+          : httpStatusCodeToCode(statusCode),
       message: 'Internal server error',
     };
   }

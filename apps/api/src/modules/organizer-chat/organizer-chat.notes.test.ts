@@ -1,6 +1,7 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
+import { AiSwitchedOffException } from '../../common/ai-switched-off.exception';
 import { captureApiException } from '../../common/observability/sentry';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import {
@@ -84,7 +85,7 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
     ],
     [
       'the switched-off AI',
-      new ServiceUnavailableException('AI features are disabled for this organization'),
+      new AiSwitchedOffException('AI features are disabled for this organization'),
       "Les fonctions d'IA sont désactivées pour le moment.",
     ],
     [
@@ -93,6 +94,7 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
       "L'assistant n'a pas pu traiter cette demande pour le moment.",
     ],
   ])('says %s in French', async (_case, refusal, note) => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { supabase, service } = chatWorld(vi.fn().mockRejectedValue(refusal));
     const notices: string[] = [];
 
@@ -152,6 +154,25 @@ describe('the organiser chat’s notes are in the screen’s language', () => {
       'en',
     );
     expect(captureApiException).not.toHaveBeenCalled();
+  });
+
+  // The report rule is the exception filter's own: an organisation's AI switch is an answer.
+  it.each([
+    ['the organisation’s own switch', new AiSwitchedOffException('off'), 0],
+    ['a service that is down', new ServiceUnavailableException('down'), 1],
+  ])('%s: a fault is reported, a switch is not', async (_, failure, times) => {
+    vi.mocked(captureApiException).mockClear();
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await chatWorld(vi.fn().mockRejectedValue(failure)).service.sendMessage(
+      EVENT,
+      'chat-1',
+      'user-1',
+      'Hi',
+      'en',
+    );
+
+    expect(captureApiException).toHaveBeenCalledTimes(times);
   });
 
   // Ruling 1155: the turn is saved and paid for; the list order's write failing is reported.

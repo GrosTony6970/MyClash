@@ -1,4 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { AiSwitchedOffException } from '../../common/ai-switched-off.exception';
 import { AIProvidersService } from '../ai-providers/ai-providers.service';
 import { AdminFeatureFlagsService } from '../admin/admin-feature-flags.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -37,7 +38,7 @@ export class AIUsageService {
     // disable already threw above and always wins — orgs can't re-enable).
     const orgSettings = await this.orgAiSettings(orgId);
     if (orgSettings.aiDisabled) {
-      throw new ServiceUnavailableException('AI features are disabled for this organization');
+      throw new AiSwitchedOffException('AI features are disabled for this organization');
     }
 
     // 1. The key, the model and the call's estimate, resolved once; the key's own budget.

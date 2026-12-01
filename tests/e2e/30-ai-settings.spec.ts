@@ -189,7 +189,7 @@ test.describe('AI settings', () => {
     // would pass a looser assertion while the switch itself did nothing.
     //
     // The STATUS is the whole assertion, and deliberately so. The service throws
-    // `ServiceUnavailableException('AI features are disabled for this
+    // `AiSwitchedOffException('AI features are disabled for this
     // organization')`, but `api-exception.filter.ts` replaces the message of
     // EVERY response with a status >= 500 with a flat "Internal server error"
     // (normalizeException, the `statusCode >= 500` branch). That scrubbing is

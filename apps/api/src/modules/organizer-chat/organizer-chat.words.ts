@@ -8,9 +8,10 @@
  * key built from parts would hide it from the orphan check. For the same reason the key type below
  * names a namespace through a type parameter, never in a template of its own.
  */
-import { HttpException, ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { createTranslator, messages, type KnownTranslationKey, type Locale } from '@myclash/i18n';
-import { AI_BUDGET_EXCEEDED_CODE, type AiBudgetLimit } from '@myclash/types/ai-budget-exceeded';
+import type { AiBudgetLimit } from '@myclash/types/ai-budget-exceeded';
+import { aiBudgetRefusalOf } from '../ai-usage/budget-exceeded.exception';
 
 type KeysOf<Namespace extends string> = Extract<KnownTranslationKey, `${Namespace}.${string}`>;
 type ChatNoteKey = KeysOf<'chatNotes'> | KeysOf<'common.apiFailure.aiBudgetExceeded'>;
@@ -31,10 +32,8 @@ const BUDGET_NOTES = new Map<unknown, ChatNoteKey>([
 
 /** The limit's note when `failure` is a refusal by an AI spending limit, found by its code. */
 function budgetNote(failure: unknown): ChatNoteKey | null {
-  if (!(failure instanceof HttpException)) return null;
-  const body = failure.getResponse() as { code?: unknown; limit?: unknown } | string;
-  if (typeof body === 'string' || body.code !== AI_BUDGET_EXCEEDED_CODE) return null;
-  return BUDGET_NOTES.get(body.limit) ?? null;
+  const refusal = aiBudgetRefusalOf(failure);
+  return (refusal && BUDGET_NOTES.get(refusal.limit)) ?? null;
 }
 
 /** What the chat writes when its paid call did not run or did not answer. */

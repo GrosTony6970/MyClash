@@ -1,11 +1,10 @@
 import {
   BadRequestException,
-  HttpException,
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AI_BUDGET_EXCEEDED_CODE } from '@myclash/types/ai-budget-exceeded';
+import { aiBudgetRefusalOf } from '../ai-usage/budget-exceeded.exception';
 import { createHash } from 'crypto';
 import type {
   AIProvider,
@@ -49,13 +48,6 @@ const FALLBACK_AI_SUMMARY = 'AI summary unavailable.';
 
 /** Where a scan's failed bookkeeping write is reported from. */
 const SCAN_DOOR = 'admin/data-quality/scans';
-
-/** A refusal by an AI spending limit (any of them), found by its code. */
-function isSpendingRefusal(error: unknown): boolean {
-  if (!(error instanceof HttpException)) return false;
-  const body = error.getResponse();
-  return typeof body === 'object' && (body as { code?: unknown }).code === AI_BUDGET_EXCEEDED_CODE;
-}
 
 /**
  * Cap how many candidates we feed to the LLM ranker — one paid call each.
@@ -1014,7 +1006,7 @@ export class AIDataQualityService {
       try {
         ranking = await this.rankCandidate(candidate, activeKey.provider, actorUserId);
       } catch (error) {
-        if (!isSpendingRefusal(error)) throw error;
+        if (!aiBudgetRefusalOf(error)) throw error;
         this.logger.warn(
           `Data quality AI scan stopped by a budget after ${findings.length} of ${candidates.length} rankings; they are saved`,
         );
