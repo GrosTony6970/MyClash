@@ -14,8 +14,11 @@
 
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 
+/** A press or a step on a completed match (the API's `late-press.ts`). */
+const BOUT_COMPLETED = 'bout_completed';
+
 export type QuarantineReasonCode =
-  /** The match was already finished when the exchange arrived. */
+  /** The match was over when the entry arrived. */
   | 'match_closed'
   /** The server rejected the shape or values of the exchange. */
   | 'validation'
@@ -27,17 +30,21 @@ export type QuarantineReasonCode =
 /**
  * Map a server refusal to a code.
  *
- * A taken number is read by the refusal's own code (ruling 1148): the API's sentence for it is
- * fixed words that name no reason. Everything else by substring matching against the API's
- * messages rather than a status code, because the status says little: the drain holds a 400, a 409
- * (an Event that is over) and a 403 (both bucket to 'other'). Unrecognised text buckets to 'other'
- * instead of being guessed at; a wrong code is worse than an honest unknown.
+ * A taken number and a match that is over are read by the refusal's own code (ruling 1148): the
+ * API's sentences for them are no contract. The three codes of a round stay 'other': the debrief
+ * says "bout already over", and the match of each is in play (`round_not_waiting` and, mostly,
+ * `round_not_open` mean a round that has not come yet). Everything else by substring matching
+ * against the API's messages rather than a status code, because the status says little: the drain
+ * holds a 400, a 409 (an Event that is over) and a 403 (both bucket to 'other'). Unrecognised text
+ * buckets to 'other' instead of being guessed at; a wrong code is worse than an honest unknown.
  *
- * Of the words, "sequence" is for a row an older build held: a tablet's store outlives a deploy,
- * and no refusal of the API of today says it to the queue.
+ * Of the words, "already completed", "already closed" and "sequence" are for a row an older build
+ * held: a tablet's store outlives a deploy, and no refusal of the API of today says them to the
+ * queue without a code above.
  */
 export function classifyQuarantineReason(reason: string, code?: string): QuarantineReasonCode {
   if (code === SEQUENCE_TAKEN_CODE) return 'sequence';
+  if (code === BOUT_COMPLETED) return 'match_closed';
   const text = reason.toLowerCase();
   if (text.includes('already completed') || text.includes('already closed')) return 'match_closed';
   if (text.includes('sequence')) return 'sequence';

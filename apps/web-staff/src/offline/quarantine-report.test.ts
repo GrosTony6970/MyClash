@@ -12,7 +12,7 @@ function held(overrides: Partial<QuarantinedForReport> = {}): QuarantinedForRepo
 
 describe('classifyQuarantineReason', () => {
   it.each([
-    // The API's real wording, copied from scoring.service.ts rather than invented.
+    // Of a row an older build held: these refusals carry a code now.
     ['Match is already completed', 'match_closed'],
     ['Round already closed', 'match_closed'],
     // Of a row an older build held: the API answers `sequence_taken` now.
@@ -34,6 +34,40 @@ describe('classifyQuarantineReason', () => {
     expect(classifyQuarantineReason(words, SEQUENCE_TAKEN_CODE)).toBe('sequence');
     expect(classifyQuarantineReason(words)).toBe('other');
   });
+
+  // The API's real answer to a queued press (`late-press.ts`): it says neither "already
+  // completed" nor "already closed".
+  it('reads bout_completed as a match that is over, whatever its words', () => {
+    const [code, words] = [
+      'bout_completed',
+      'This bout is completed. A clock press sent late does not re-open it.',
+    ];
+    expect(classifyQuarantineReason(words, code)).toBe('match_closed');
+    expect(classifyQuarantineReason('HTTP 409', code)).toBe('match_closed');
+    expect(classifyQuarantineReason(words)).toBe('other');
+    expect(
+      summariseQuarantine([held({ rejectedReason: words, rejectedCode: code })]).reasonCodes,
+    ).toEqual(['match_closed']);
+  });
+
+  // Of these three the match is in play: the debrief's "bout already over" is not true of one held.
+  it.each([
+    ['round_awaits_advance', 'Round ended — start the next round before the clock'],
+    ['round_not_open', 'Round 1 is not the open round of the bout'],
+    ['round_not_waiting', 'The bout does not wait for round 2 to start'],
+  ])('leaves %s unmapped: its match is not over', (code, words) => {
+    expect(classifyQuarantineReason(words, code)).toBe('other');
+    expect(
+      summariseQuarantine([held({ rejectedReason: words, rejectedCode: code })]).reasonCodes,
+    ).toEqual(['other']);
+  });
+
+  it.each(['event_results_frozen', 'match_locked', 'clock_press_too_old', 'constructor'])(
+    'leaves %s unmapped: an honest unknown',
+    (code) => {
+      expect(classifyQuarantineReason('HTTP 409', code)).toBe('other');
+    },
+  );
 
   it('keeps the words of a refusal of another code', () => {
     expect(classifyQuarantineReason('Round already closed', 'BAD_REQUEST')).toBe('match_closed');
