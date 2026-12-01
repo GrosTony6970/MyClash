@@ -1220,10 +1220,12 @@ describe('MatchesService', () => {
     });
   });
 
-  // ── Throughput test ───────────────────────────────────────────────────────
+  // ── Gross slowdown guard ──────────────────────────────────────────────────
 
-  describe('throughput — 50+ exchanges/sec', () => {
-    it('processes 50 exchange inserts in under 1 second (mocked DB)', async () => {
+  describe('createExchange — gross slowdown guard', () => {
+    // CI: 519-974 ms on passing runs, 2103 ms at worst, nearly all of it the double's `vi.fn` calls.
+    // Operator, 2026-12-01: the limit is 2.5 s, and no Event ever reaches 50 hits a second.
+    it('takes 50 hits at once in under 2.5 seconds (mocked DB)', async () => {
       const N = 50;
       // Concurrency rules out a queue: fifty overlapping calls consume it in no
       // fixed order. It also rules out `{ rows: [] }` — the insert ends
@@ -1257,7 +1259,7 @@ describe('MatchesService', () => {
       await Promise.all(promises);
       const elapsed = Date.now() - start;
 
-      expect(elapsed).toBeLessThan(1000);
+      expect(elapsed).toBeLessThan(2500);
       expect(mockScoring.recomputeMatchScore).toHaveBeenCalledTimes(N);
     });
   });
