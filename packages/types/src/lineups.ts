@@ -1,0 +1,98 @@
+/**
+ * Who is on the piste in a team Match, from its line-up rows (docs/HIERARCHY.md, Line-up). The one
+ * owner: the API and the TV payload ask here; the public Match page and the pad will (slice 2b).
+ * Types and pure functions, on a subpath: it ships to no page through the package root.
+ */
+
+/**
+ * Who was on when a hit, a card or a protest was entered, stamped on it. `teamSlotId` is the
+ * member's row of the team; null when the Slot had no named member (`position` still says which).
+ */
+export interface SlotStamp {
+  teamSlotId: string | null;
+  /** The number on the piste, from 1. */
+  position: number;
+}
+
+/** One change of who is on, for one team of one Match. */
+export interface LineupRow {
+  id: string;
+  teamId: string;
+  /** The changes of one team in one Match, counted from 1. A reset or a re-fill starts again at 1. */
+  turn: number;
+  /** The number on the piste, from 1. */
+  position: number;
+  /** The member's row of the team; null for a number with no named member. */
+  teamSlotId: string | null;
+  /** The member's name; null when nobody is named, or when the member was removed. */
+  name: string | null;
+  /** Whether the member's row lost its Person: the number stays, the name is gone. */
+  removed: boolean;
+  /** The tap, as the server places it; a correction can hold the time of the tap it replaced. */
+  occurredAt: string;
+  /** The version of the row: an overwrite keeps the id and moves this forward. */
+  recordedAt: string;
+  /** A reset or a bracket re-fill voids rows; neither deletes them. */
+  voided: boolean;
+}
+
+/** One named member of a team side of a bout. */
+export interface BoutTeamMember {
+  teamSlotId: string;
+  /** The Slot number, from 1; null for a Reserve. */
+  position: number | null;
+  name: string;
+}
+
+/** A team side of a bout. */
+export interface BoutTeam {
+  /** The number of Slots. */
+  size: number;
+  /** The named members: the Slot holders by Slot number, then the Reserves. */
+  members: BoutTeamMember[];
+}
+
+/** Who is on for one team. */
+export type OnPiste = Pick<LineupRow, 'position' | 'teamSlotId' | 'name' | 'removed'>;
+
+/**
+ * Who is on for one side, as the TV payload says it. Null: the side is no team, or its team has no
+ * line-up yet. 'unknown': the line-ups could not be read, so a screen keeps the last name it knew
+ * (slice 2b's TV; no screen reads it yet).
+ */
+export type OnPisteAnswer = OnPiste | 'unknown' | null;
+
+/** What `onPisteOf` reads of a row: a reader that holds less than a whole row can still ask. */
+type OnPisteRow = OnPiste & Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided'>;
+
+/**
+ * Who is on for this team: the row of its highest turn that is not voided. Two rows of one turn (two
+ * pads, before either heard the other): the later tap wins, as in `record_match_lineup` (0296). A
+ * correction that names its tap wins there whatever the times: the server keeps one row of the turn,
+ * and a pad that holds both hands over the correction alone. Null when the team has no row yet.
+ */
+export function onPisteOf(rows: readonly OnPisteRow[], teamId: string): OnPiste | null {
+  let on: OnPisteRow | null = null;
+  for (const row of rows) {
+    if (row.teamId !== teamId || row.voided) continue;
+    if (on === null || comesAfter(row, on)) on = row;
+  }
+  if (on === null) return null;
+  return { position: on.position, teamSlotId: on.teamSlotId, name: on.name, removed: on.removed };
+}
+
+function comesAfter(a: OnPisteRow, b: OnPisteRow): boolean {
+  if (a.turn !== b.turn) return a.turn > b.turn;
+  // As times, not as text: a raw row and the pad do not write one time the same way.
+  return Date.parse(a.occurredAt) > Date.parse(b.occurredAt);
+}
+
+/** The turn of the team's next change: one after its highest turn that is not voided, or 1. */
+export function nextTurnOf(
+  rows: readonly Pick<LineupRow, 'teamId' | 'turn' | 'voided'>[],
+  teamId: string,
+): number {
+  return rows
+    .filter((row) => row.teamId === teamId && !row.voided)
+    .reduce((next, row) => Math.max(next, row.turn + 1), 1);
+}

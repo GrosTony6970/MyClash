@@ -50,6 +50,10 @@
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
     },
+    "./lineups": {
+      "types": "./dist/lineups.d.ts",
+      "default": "./dist/lineups.js"
+    },
     "./match-already-closed": {
       "types": "./dist/match-already-closed.d.ts",
       "default": "./dist/match-already-closed.js"
