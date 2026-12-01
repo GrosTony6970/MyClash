@@ -30,7 +30,7 @@ import type {
   Ruleset,
 } from '@myclash/rulesets';
 import { sideKey } from '@myclash/types/side-key';
-import { reportDatabaseFault } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { unreadable } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RulesetResolver } from './ruleset-resolver.service';
@@ -1399,6 +1399,30 @@ export class ScoringService {
     throw endRefusal({ reason: 'level', step });
   }
 
+  /**
+   * The live hits and cards of a match, as a round door reads them. A blip is a fault (the pad sends
+   * the press again): read as an empty sheet, it closed the round as drawn, or for the wrong side.
+   */
+  private async roundSheet(matchId: string) {
+    const hits = await this.supabase.service
+      .from('exchanges')
+      .select('*')
+      .eq('match_id', matchId)
+      .eq('voided', false)
+      .order('sequence', { ascending: true });
+    if (hits.error) throw databaseFailed('the read of exchanges', hits.error);
+    const cards = await this.supabase.service
+      .from('match_penalties')
+      .select('score_delta, registration_id, team_id, round_number')
+      .eq('match_id', matchId)
+      .eq('voided', false);
+    if (cards.error) throw databaseFailed('the read of match_penalties', cards.error);
+    return {
+      rawRows: (hits.data ?? []) as Record<string, unknown>[],
+      penaltyRows: (cards.data ?? []) as Record<string, unknown>[],
+    };
+  }
+
   /** Load the full scoring context (match + exchanges + config) for a match. */
   private async loadRoundContext(matchId: string): Promise<{
     match: RulesetMatch;
@@ -1410,26 +1434,17 @@ export class ScoringService {
     rawRows: Record<string, unknown>[];
     penaltyRows: Record<string, unknown>[];
   } | null> {
-    const { data: matchData } = await this.supabase.service
+    const { data: matchData, error } = await this.supabase.service
       .from('matches')
       .select(ROUND_CONTEXT_SELECT)
       .eq('id', matchId)
       .maybeSingle();
+    // A blip is a fault, never "no such bout".
+    if (error) throw databaseFailed('the read of matches', error);
     if (!matchData) return null;
     const m = matchData as unknown as Record<string, unknown>;
 
-    const { data: exchangeRows } = await this.supabase.service
-      .from('exchanges')
-      .select('*')
-      .eq('match_id', matchId)
-      .eq('voided', false)
-      .order('sequence', { ascending: true });
-    const { data: penaltyRows } = await this.supabase.service
-      .from('match_penalties')
-      .select('score_delta, registration_id, team_id, round_number')
-      .eq('match_id', matchId)
-      .eq('voided', false);
-
+    const sheet = await this.roundSheet(matchId);
     const match = rulesetMatch(m, this.phaseType(m['phases']));
 
     const ruleset = await scoredRuleset(this.rulesets, match.rulesetCode, match.rulesetVersion);
@@ -1446,8 +1461,7 @@ export class ScoringService {
       config,
       afterblowMode,
       matchFormat,
-      rawRows: (exchangeRows ?? []) as Record<string, unknown>[],
-      penaltyRows: (penaltyRows ?? []) as Record<string, unknown>[],
+      ...sheet,
     };
   }
 

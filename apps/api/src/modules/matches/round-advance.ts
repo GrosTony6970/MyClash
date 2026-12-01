@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { isOver } from '../../common/live-status';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { ClockService } from './clock.service';
@@ -96,7 +97,13 @@ export function lateRoundPressOf(body: {
 }
 
 async function readBout(db: Database, matchId: string): Promise<Record<string, unknown>> {
-  const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
+  const { data, error } = await db
+    .from('matches')
+    .select(BOUT_COLUMNS)
+    .eq('id', matchId)
+    .maybeSingle();
+  // A blip is a fault (the pad sends the press again), never "no such bout".
+  if (error) throw databaseFailed('the read of matches', error);
   if (!data) throw matchNotFound(matchId);
   return data as unknown as Record<string, unknown>;
 }
