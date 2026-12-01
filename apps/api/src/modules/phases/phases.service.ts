@@ -110,7 +110,10 @@ import {
 } from '@myclash/rules/results';
 import { rankBySeed, rankByRating, rankRandom, type SeedableEntrant } from '@myclash/rules/results';
 // Value import, not `import type`: Nest DI metadata.
-import { SwissStandingsService } from '../swiss/swiss-standings.service';
+import {
+  SwissStandingsService,
+  type SwissStandingsResponse,
+} from '../swiss/swiss-standings.service';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 
 /**
@@ -186,7 +189,21 @@ type SeedingResolution =
       warnings: SeedingWarning[];
       randomSeed?: number;
     }
-  | { ok: false; reason: 'no_pool_data' | 'pools_not_finished'; refusal: string };
+  | {
+      ok: false;
+      reason: 'no_pool_data' | 'pools_not_finished' | 'swiss_not_finished';
+      refusal: string;
+      /** What an organiser's click is answered, when it is not the 409 of the Pool gates. */
+      click?: BadRequestException;
+    };
+
+/** The Swiss phase a bracket seeds from is not over, or not there yet: not a fault, a wait. */
+class SwissNotFinished extends BadRequestException {}
+
+const swissIsOver = (standings: SwissStandingsResponse): boolean =>
+  Boolean(standings.finalized) ||
+  (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount);
+
 // Value import (not `import type`): NestJS DI dependency. Type-only erases the
 // runtime metadata, so poolStandings resolved to `undefined` — which made
 // computePoolGate vacuously "complete" and populateBracket fall back to
@@ -1300,7 +1317,7 @@ export class PhasesService {
           warnings: [],
         };
       }
-      throw new ConflictException(resolved.refusal);
+      throw resolved.click ?? new ConflictException(resolved.refusal);
     }
     const { rankings, source, warnings } = resolved;
     const usedRandomSeed = resolved.randomSeed;
@@ -1459,9 +1476,11 @@ export class PhasesService {
    * Extracted from `populateBracket` so a READ can ask the same question
    * without a write path's right to throw: the bracket page needs to know
    * whether the slots still agree with the standings, and a 409 is not an
-   * answer it can render. The two pool gates therefore come back as
-   * `ok: false`; `populateBracket` maps them onto the `skipped` strings and
-   * exception it has always returned, so nothing about that endpoint changed.
+   * answer it can render. The two pool gates and the Swiss one therefore come
+   * back as `ok: false`; `populateBracket` maps them onto the `skipped` strings
+   * and exception it has always returned, so nothing about that endpoint changed.
+   * The auto-populate asks after EVERY Pool and Swiss bout, so "not yet" must
+   * never read as a failure to fill the bracket (ruling 1176).
    *
    * The two BadRequests below stay throws on purpose. They are not "not yet" —
    * they are a misconfigured tournament, and the read never reaches them (it
@@ -1491,16 +1510,15 @@ export class PhasesService {
       // instead. Refusing is the entire behavioural difference between
       // `by-pool-rank` and the default.
       if (strategy === 'by-pool-rank') {
-        throw new BadRequestException(
+        const click = new BadRequestException(
           'Seeding strategy "by-pool-rank" requires a pool phase — this tournament has none. Pick another strategy or generate pools first.',
         );
+        if (!(await this.swissUnderWay(tournamentId))) throw click;
+        return { ok: false, reason: 'swiss_not_finished', refusal: click.message, click };
       }
       // FE branches the success toast on `source` so straight-to-bracket
       // tournaments see an honest message instead of the pool-standings text.
-      return {
-        ok: true,
-        ...(await this.resolveRegistrationRanking(tournamentId, input.kind, strategy, input)),
-      };
+      return this.rankedByRegistrations(tournamentId, input);
     }
 
     // Empty perPool means "pool phase exists but no pools created yet" (or the
@@ -1524,10 +1542,7 @@ export class PhasesService {
       // data that has nothing to do with pool results. `by-swiss-rank` is here
       // because a three-stage tournament (pools → Swiss → bracket) HAS a pool
       // phase but seeds its bracket from the Swiss phase that came after it.
-      return {
-        ok: true,
-        ...(await this.resolveRegistrationRanking(tournamentId, input.kind, strategy, input)),
-      };
+      return this.rankedByRegistrations(tournamentId, input);
     }
 
     if (input.seedingMode === 'top-n-per-pool') {
@@ -1559,6 +1574,27 @@ export class PhasesService {
       warnings: [],
       rankings: rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
     };
+  }
+
+  /** `resolveRegistrationRanking`, its Swiss gate as the Pool gates are: "not yet", not a throw. */
+  private async rankedByRegistrations(
+    tournamentId: string,
+    input: { kind: EntrantKind; strategy: SeedingStrategy; randomSeed?: number },
+  ): Promise<SeedingResolution> {
+    const { kind, strategy } = input;
+    try {
+      const ranking = await this.resolveRegistrationRanking(tournamentId, kind, strategy, input);
+      return { ok: true, ...ranking };
+    } catch (err) {
+      if (!(err instanceof SwissNotFinished)) throw err;
+      return { ok: false, reason: 'swiss_not_finished', refusal: err.message, click: err };
+    }
+  }
+
+  /** A Swiss phase of this Tournament still has rounds to fight. */
+  private async swissUnderWay(tournamentId: string): Promise<boolean> {
+    const standings = await this.swissStandings?.getSwissStandings(tournamentId);
+    return standings?.phaseId != null && !swissIsOver(standings);
   }
 
   async listTournamentPools(tournamentId: string) {
@@ -1749,15 +1785,12 @@ export class PhasesService {
     }
     const standings = await this.swissStandings.getSwissStandings(tournamentId);
     if (!standings.phaseId) {
-      throw new BadRequestException(
+      throw new SwissNotFinished(
         'by-swiss-rank seeding needs a Swiss phase on this tournament; none was found.',
       );
     }
-    const complete =
-      Boolean(standings.finalized) ||
-      (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount);
-    if (!complete) {
-      throw new BadRequestException(
+    if (!swissIsOver(standings)) {
+      throw new SwissNotFinished(
         `by-swiss-rank seeding needs the Swiss phase to be finished — ${standings.roundsCompleted} of ${standings.roundCount} rounds are complete. Finalise it early if the phase is being cut short.`,
       );
     }
@@ -2420,10 +2453,7 @@ export class PhasesService {
     try {
       const standings = await this.swissStandings.getSwissStandings(tournamentId);
       if (!standings.phaseId || standings.rows.length === 0) return false;
-      return (
-        Boolean(standings.finalized) ||
-        (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount)
-      );
+      return swissIsOver(standings);
     } catch {
       return false;
     }

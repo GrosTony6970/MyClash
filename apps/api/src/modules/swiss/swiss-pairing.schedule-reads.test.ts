@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
@@ -65,6 +65,18 @@ describe('SwissPairingService — the read of the phase', () => {
 });
 
 describe('SwissPairingService — the reads that put a written round on the pistes', () => {
+  it('a refusal of the programme is logged, not reported', async () => {
+    vi.mocked(captureApiException).mockClear();
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const { service, programme } = commitWithBlipOn('no table', '');
+    programme.scheduleGroupUnchecked.mockRejectedValue(new BadRequestException('no room'));
+
+    await service.commitNextRound('p1');
+
+    expect(warned).toHaveBeenCalledWith('swiss round scheduling failed for phase p1: no room');
+    expect(captureApiException).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['the Event of the phase', 'phases', 'tournaments(event_id)', 'the read of phases'],
     ['its pistes', 'lices', 'id', 'the read of lices'],

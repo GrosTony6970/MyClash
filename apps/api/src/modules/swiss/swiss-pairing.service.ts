@@ -24,6 +24,7 @@ import {
   type SwissRoundRecord,
 } from './swiss-snapshot';
 import { databaseFailed } from '../../common/database-failed';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
 import { captureApiException } from '../../common/observability/sentry';
 
 /**
@@ -235,8 +236,11 @@ export class SwissPairingService {
       });
     } catch (err) {
       this.logger.warn(`swiss round scheduling failed for phase ${phaseId}: ${describe(err)}`);
-      // The round is written and its caller is a bout's completion: nobody asks again.
-      captureApiException(err, { door: 'swiss/schedule-round' });
+      // The round is written and its caller is a bout's completion: nobody asks again. A refusal of
+      // the programme is the organiser's to fix.
+      if (isReportedFault(problemOf(err))) {
+        captureApiException(err, { door: 'swiss/schedule-round' });
+      }
     }
   }
 

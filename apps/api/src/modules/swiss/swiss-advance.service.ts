@@ -5,6 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
 import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
 import { hasBeenFought } from '../matches/fought-match';
@@ -93,8 +94,11 @@ export class SwissAdvanceService {
       return moved || committed !== null;
     } catch (err) {
       this.logger.warn(`swiss auto-advance after match ${matchId} failed: ${describe(err)}`);
-      // The next round was not paired: nobody at the venue is told by the bout that finished.
-      captureApiException(err, { door: 'swiss/auto-advance' });
+      // The next round was not paired: nobody at the venue is told by the bout that finished. A
+      // refusal (a round set by hand is not valid, the field changed) is the organiser's to fix.
+      if (isReportedFault(problemOf(err))) {
+        captureApiException(err, { door: 'swiss/auto-advance' });
+      }
       return false;
     }
   }

@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
@@ -340,6 +340,27 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
     expect(vi.mocked(captureApiException).mock.calls).toEqual([
       [failure, { door: 'swiss/auto-advance' }],
     ]);
+  });
+
+  it('a refusal is the organiser’s to fix: logged, not reported', async () => {
+    const supabase = mockSupabase({
+      matches: swissMatchRow(),
+      phases: { data: { config_json: config() }, error: null },
+      swiss_rounds: roundsAhead(0),
+    });
+    const pairing = {
+      commitNextRound: vi.fn().mockRejectedValue(new ConflictException('the field changed')),
+    } as unknown as SwissPairingService;
+    vi.mocked(captureApiException).mockClear();
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await expect(
+      new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
+        'm1',
+      ),
+    ).resolves.toBe(false);
+    expect(captureApiException).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('the field changed'));
+    warned.mockRestore();
   });
 
   it('swallows a non-Error rejection too', async () => {

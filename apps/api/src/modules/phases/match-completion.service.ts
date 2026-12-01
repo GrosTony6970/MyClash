@@ -1,7 +1,6 @@
 import {
   ConflictException,
   ForbiddenException,
-  HttpException,
   Injectable,
   Logger,
   Optional,
@@ -15,6 +14,7 @@ import { PhasesService } from './phases.service';
 import { SwissAdvanceService } from '../swiss/swiss-advance.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
 import { captureApiException } from '../../common/observability/sentry';
 import { logReason, unreadable } from '../../common/log-reason';
 import { tellBracketNotFilled } from './bracket-not-filled-notice';
@@ -106,8 +106,10 @@ export class MatchCompletionService {
   async onMatchCompleted(matchId: string): Promise<boolean> {
     const moved = [
       await this.advance(matchId),
-      await this.maybePopulateBracket(matchId),
+      // Before the populate: it is what closes the round, and the bracket seeds from a Swiss phase
+      // whose rounds are all closed. Run after, the last Swiss bout never filled the bracket.
       await this.maybeAdvanceSwiss(matchId),
+      await this.maybePopulateBracket(matchId),
       // After the advance: a bout whose result asks for a grand-final reset has made it by now, so
       // the Tournament is not "finished" while that reset is still to fight.
       await this.maybeCompleteTournament(matchId),
@@ -562,7 +564,8 @@ export class MatchCompletionService {
       // Swiss → elimination tournament the cut is taken from the Swiss
       // standings, so the last Swiss bout is what makes the bracket seedable.
       // populateBracket's own gate makes this a no-op until the phase is
-      // actually finished, so calling it on every Swiss completion is safe.
+      // actually finished (`swiss_not_finished`, as the Pool gates), so calling
+      // it on every Swiss completion is safe.
       if (type !== 'pool' && type !== 'swiss') return false;
       tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
       if (!tournamentId) return false;
@@ -585,9 +588,10 @@ export class MatchCompletionService {
     fault: unknown,
   ): Promise<void> {
     this.logger.error(`Auto-populate after bout ${matchId} failed: ${logReason(fault)}`);
-    const status = fault instanceof HttpException ? fault.getStatus() : 500;
     try {
-      if (status >= 500) captureApiException(fault, { door: 'phases/auto-populate' });
+      if (isReportedFault(problemOf(fault))) {
+        captureApiException(fault, { door: 'phases/auto-populate' });
+      }
     } catch (cause) {
       this.logger.error(
         `Auto-populate after bout ${matchId} was not reported: ${logReason(cause)}`,
