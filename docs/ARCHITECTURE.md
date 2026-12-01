@@ -771,7 +771,14 @@ A no-show's first bracket bout goes to a reserve when one is left. The forfeit i
 not the live record of its bout any more, so it holds no result, the HEMA Ratings file keeps the
 bout, and the reserve forfeits, gets a black card or has either taken back as any fighter. It is not
 voided: it stays a cause of its own fighter's status, until an organiser voids it, which leaves the
-reserve's bout alone. A replaced fighter is nobody's reserve while the record stands.
+reserve's bout alone. A replaced fighter is nobody's reserve while the record stands. A close that
+fails is reported, and the record reads as closed where an organiser meets it (the Match page, its
+Void, a Reset or a Reopen, the undo of its card); the next press on the bout, the resend of its card
+or its Void closes it. A forfeit pressed again from a screen re-read in between, the pad after a
+reload included, names whoever is on the side by then: the confirm dialog says the name.
+
+A Void refuses a record whose bout was fought since, one that kept no result included (its send
+stopped before the stamp): `matches/recorded-result.ts`, the status reconcile's put-back too.
 
 The remaining status columns follow the same shape and are not drawn separately:
 

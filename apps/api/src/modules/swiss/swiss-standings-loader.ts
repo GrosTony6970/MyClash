@@ -156,7 +156,9 @@ export async function loadScoringInputs(
     // Result overrides share this table and are NOT forfeits — see the same
     // filter in pool-standings.service.ts, which feeds the same F column.
     .in('reason', FORFEIT_REASONS)
-    .is('voided_at', null);
+    .is('voided_at', null)
+    // Nor one whose Fighter left the bout (`replaced_at`, ruling 1215): they forfeited no bout here.
+    .is('replaced_at', null);
   if (ffErr) throw databaseFailed('the read of match_forfeits', ffErr);
   for (const r of (ffRows ?? []) as Array<{ forfeiting_registration_id: string }>) {
     forfeitCountByReg.set(

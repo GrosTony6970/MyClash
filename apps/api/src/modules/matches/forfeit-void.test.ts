@@ -93,8 +93,28 @@ describe('the reads a Reset or a Reopen decides on', () => {
       },
     ]);
     expect(selectsFor(db.from, 'match_forfeits')).toEqual([
-      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created',
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
     ]);
+  });
+
+  // Ruling 1215: a reserve took Paul's place, and the close of his forfeit failed.
+  it.each([
+    ['whose Fighter left the bout is none of its live ones', 'reg-paul', 'reg-chloe', []],
+    ['whose Fighter is on it is', 'reg-paul', 'reg-paul', ['f-1']],
+  ])('a record %s', async (_, forfeiting, red, kept) => {
+    const matches = {
+      red_registration_id: red,
+      red_team_id: null,
+      blue_registration_id: 'reg-marc',
+    };
+    const row = { id: 'f-1', match_id: 'm-1', forfeiting_registration_id: forfeiting };
+    const db = mockSupabase({
+      match_forfeits: { rows: [{ ...row, voided_at: null, replaced_at: null, matches }] },
+    });
+
+    const records = await readActiveForfeits(db.service as never, ['m-1']);
+
+    expect(records.map(({ id }) => id)).toEqual(kept);
   });
 
   it('reads that answer let a record of its bout alone through', async () => {

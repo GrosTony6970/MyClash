@@ -102,13 +102,13 @@
     },
     "apps/api/src/modules/matches/fighter-bouts.ts": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "the bout half of a forfeit: `winnerOf` and `resolveScores` judge sides by `sidesOf` (`:53`-`:90`), `completeMatch` writes the winner through `winnerColumns` (`:148`); the snapshot, its fresh read, the decision keys and the restore carry `winner_team_id` beside `winner_registration_id`"
+      "hits": 5,
+      "why": "the bout half of a forfeit: `winnerOf` and `resolveScores` judge sides by `sidesOf` (`:53`-`:90`), `completeMatch` writes the winner through `winnerColumns` (`:148`); the snapshot, its fresh read and the restore carry `winner_team_id` beside `winner_registration_id`"
     },
     "apps/api/src/modules/matches/fighter-cause.ts": {
       "verdict": "individual-only",
-      "hits": 11,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); reads the causes of one Fighter's status"
+      "hits": 12,
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); reads the causes of one Fighter's status, each with both its winner columns (`recorded-result.ts`)"
     },
     "apps/api/src/modules/matches/fighter-reconcile.ts": {
       "verdict": "individual-only",
@@ -127,8 +127,13 @@
     },
     "apps/api/src/modules/matches/forfeit-replaced.ts": {
       "verdict": "individual-only",
-      "hits": 3,
-      "why": "a forfeit a reserve closed (0295): a team forfeits as a whole and takes no reserve (call 13), so a team's record is left out by name (`isTeamRecord`) and the side left is a Fighter's, judged with `named-side.ts`"
+      "hits": 5,
+      "why": "a forfeit a reserve closed (0295): a team forfeits as a whole and takes no reserve (call 13), so a team's record is left out by name (`isTeamRecord`) and the side left is a Fighter's, judged with `named-side.ts`; `SIDES_OF_ITS_BOUT` reads both kinds of each side"
+    },
+    "apps/api/src/modules/matches/recorded-result.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "whether a bout moved off its forfeit's result: the decision keys carry `winner_team_id` beside `winner_registration_id`, and a record that kept no result is compared by the winners' side keys (`holdsResultOf`)"
     },
     "apps/api/src/modules/matches/forfeit-side.ts": {
       "verdict": "side-key",
@@ -147,7 +152,7 @@
     },
     "apps/api/src/modules/matches/match-forfeits.service.ts": {
       "verdict": "side-key",
-      "hits": 48,
+      "hits": 50,
       "why": "the forfeit door judges its side with `named-side.ts` (`assertWritable`) and writes both sides through `forfeitSideColumns`; a re-advance reads the restored winner by `sideKey` (`readvanceIfDecided`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back, by the Fighter's own side of the bout and of its slot (guarded in `createForfeit`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
@@ -213,13 +218,18 @@
     },
     "apps/api/src/modules/penalties/black-card-undo.ts": {
       "verdict": "side-key",
-      "hits": 6,
+      "hits": 7,
       "why": "a black card's side by `savedCardSide`: its other black cards on the bout by the column of its kind (`:58`-`:63`), its forfeit by `forfeiting_team_id` or `forfeiting_registration_id` (`:81`-`:86`); a team card opened no review, so none is dropped (`:146`)"
     },
     "apps/api/src/modules/penalties/black-card-resend.ts": {
       "verdict": "side-key",
       "hits": 1,
       "why": "a resent black card's live forfeit, by the column of its side's kind: `forfeiting_team_id` or `forfeiting_registration_id`"
+    },
+    "apps/api/src/modules/penalties/taken-back-since-card.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "a taken-back record a reserve closed counts for a card of its own side alone: the forfeiting side's key is built with `sideKey` from both columns"
     },
     "apps/api/src/modules/penalties/card-side.ts": {
       "verdict": "side-key",

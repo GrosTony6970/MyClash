@@ -1,6 +1,11 @@
 import { HttpException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { queriedTables, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  queriedTables,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import {
   ANA_BOUTS,
   BEFORE_SPELL,
@@ -251,6 +256,11 @@ describe('a take-out cut short, and the bout writes the database refuses', () =>
       winner_registration_id: 'reg-bob',
     });
     expect(result.forfeited).toBe(1);
+    // The live record of the bout: not one whose Fighter left it (ruling 1215).
+    expect(filtersFor(db.from, 'match_forfeits', 'is').slice(-2)).toEqual([
+      ['voided_at', null],
+      ['replaced_at', null],
+    ]);
   });
 
   it('a bout holding somebody else’s record is left alone', async () => {

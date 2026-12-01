@@ -210,7 +210,8 @@ async function finishHeldBout(deps: BoutDeps, fighter: Fighter, bout: Row): Prom
       .from('match_forfeits')
       .select('*')
       .eq('match_id', bout['id'] as string)
-      .is('voided_at', null),
+      .is('voided_at', null)
+      .is('replaced_at', null),
   )[0];
   if (!held || held['forfeiting_registration_id'] !== fighter.id || !held['auto_created']) {
     return false;

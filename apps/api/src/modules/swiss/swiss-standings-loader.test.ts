@@ -203,6 +203,8 @@ describe('loadScoringInputs', () => {
             voided_at: '2026-08-18T10:00:00.000Z',
           }),
           forfeit({ forfeiting_registration_id: 'r3', match_id: 'm-elsewhere' }),
+          // Its Fighter left the bout: a pairing changed by hand under it (`replaced_at`).
+          forfeit({ forfeiting_registration_id: 'r4', replaced_at: '2026-08-18T10:00:00.000Z' }),
         ],
       },
     });
@@ -210,6 +212,7 @@ describe('loadScoringInputs', () => {
     expect(forfeitCountByReg.get('r1')).toBe(2);
     expect(forfeitCountByReg.get('r2')).toBe(1);
     expect(forfeitCountByReg.has('r3')).toBe(false);
+    expect(forfeitCountByReg.has('r4')).toBe(false);
   });
 
   it('tolerates null rows from both reads', async () => {

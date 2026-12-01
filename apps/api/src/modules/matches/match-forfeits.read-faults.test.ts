@@ -153,10 +153,17 @@ describe('POST /matches/:id/forfeit: a blip on a read before the first write (11
   });
 });
 
+const SIDES = { red_registration_id: 'reg-red', blue_registration_id: 'reg-blue' };
+const LOCK_AND_SIDES =
+  'locked_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id';
+
 describe('the take-back: a blip on a read before the first write (1162)', () => {
   const record = {
     id: 'forfeit-1',
     match_id: 'match-1',
+    forfeiting_registration_id: 'reg-red',
+    winner_registration_id: 'reg-blue',
+    reason: 'injury',
     parent_forfeit_id: null,
     voided_at: null,
     previous_match_state: { status: 'running', red_score: 0, blue_score: 0 },
@@ -166,7 +173,14 @@ describe('the take-back: a blip on a read before the first write (1162)', () => 
       match_forfeits: { rows: [record] },
       matches: {
         rows: [
-          { id: 'match-1', status: 'completed', locked_at: null },
+          {
+            id: 'match-1',
+            status: 'completed',
+            locked_at: null,
+            ...SIDES,
+            winner_registration_id: 'reg-blue',
+            end_reason: 'forfeit',
+          },
           { id: 'sf-1', status: 'scheduled', started_at: null },
         ],
       },
@@ -189,7 +203,7 @@ describe('the take-back: a blip on a read before the first write (1162)', () => 
 
   it.each([
     ['the record, never "not found"', 'match_forfeits', '*', 'the read of match_forfeits'],
-    ['the lock, never "not locked"', 'matches', 'locked_at', 'the read of matches'],
+    ['the lock and the sides', 'matches', LOCK_AND_SIDES, 'the read of matches'],
     [
       'the fed bouts, never "none fought"',
       'matches',
@@ -212,6 +226,7 @@ describe('GET /matches/:id/forfeit: the organiser’s read of the cascade (1162)
   const child = {
     id: 'forfeit-2',
     match_id: 'match-1',
+    forfeiting_registration_id: 'reg-red',
     parent_forfeit_id: 'forfeit-1',
     voided_at: null,
   };
@@ -221,12 +236,28 @@ describe('GET /matches/:id/forfeit: the organiser’s read of the cascade (1162)
     ['the record that withdrew the Fighter', 'voided_at', false],
   ])('a blip on %s is a 500, never "none"', async (_what, select, counted) => {
     quietDatabaseLog();
-    const db = mockSupabase({ match_forfeits: { rows: [child] } });
+    const db = mockSupabase({
+      match_forfeits: { rows: [child] },
+      matches: { rows: [{ id: 'match-1', ...SIDES }] },
+    });
     blipOn(db, 'match_forfeits', select, counted);
 
     const error = await failureOf(serviceOver(db).getActiveForfeit('match-1'));
 
     expect(error).toEqual(BLIP('the read of match_forfeits'));
+  });
+
+  it('a blip on whether its Fighter left the bout is a 500, never "on it"', async () => {
+    quietDatabaseLog();
+    const db = mockSupabase({
+      match_forfeits: { rows: [child] },
+      matches: { rows: [{ id: 'match-1', ...SIDES }] },
+    });
+    blipOn(db, 'matches', LOCK_AND_SIDES);
+
+    const error = await failureOf(serviceOver(db).getActiveForfeit('match-1'));
+
+    expect(error).toEqual(BLIP('the read of matches'));
   });
 });
 

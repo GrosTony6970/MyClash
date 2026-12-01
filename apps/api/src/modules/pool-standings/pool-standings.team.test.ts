@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
 import {
+  filtersFor,
   mockSupabase,
   selectsFor,
   type SupabaseRow,
@@ -97,11 +98,16 @@ function makeService(over: Record<string, TableSeed> = {}) {
 
 describe('getPoolStandings — a Pool of teams', () => {
   it('ranks each team by its side key, with its name, colour and logo, and no club', async () => {
-    const { service } = makeService();
+    const { service, supabase } = makeService();
 
     const result = await service.getPoolStandings('t-team', 'overall');
     const rows = 'rows' in result ? result.rows : [];
 
+    // The forfeits that count: live, and of a Fighter or a team still on the bout (ruling 1215).
+    expect(filtersFor(supabase.from, 'match_forfeits', 'is')).toEqual([
+      ['voided_at', null],
+      ['replaced_at', null],
+    ]);
     expect(
       rows.map(({ rank, entrantId, displayName, club, kind, colour, logoUrl }) => ({
         rank,

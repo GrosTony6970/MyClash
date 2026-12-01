@@ -12,7 +12,14 @@ import { isSideOfBout, sideKindsOf } from './named-side';
  *
  * A reader of "the live record of a bout" asks both `voided_at` and `replaced_at`. A reader of a
  * Fighter's forfeits asks `voided_at` alone. A Pool or Swiss bout feeds no slot, so it takes no
- * reserve and has no closed record.
+ * reserve. It can have a closed record all the same: a Swiss pairing changed by hand under a send
+ * cut short leaves a record whose Fighter is not on the bout, and the next press closes it. So its
+ * standings ask both too. The delete of a Swiss round (`swiss_delete_last_round`) asks `voided_at`
+ * alone on purpose: the round would take the cause with it.
+ *
+ * A close that failed leaves a live record whose Fighter left the bout (`leftItsBout`). Where an
+ * organiser meets it, it is read as closed: the Match page, its Void, a Reset or a Reopen, the undo
+ * of its card. The next press on the bout, the resend of its card or its Void closes it.
  */
 
 type Client = SupabaseService['service'];
@@ -50,6 +57,22 @@ export const leftItsBout = (record: Row, match: Row): boolean =>
     kind: 'registration',
     id: record['forfeiting_registration_id'] as string,
   });
+
+/** The bout of a record, read with the record: `hasLeftItsBout` reads it. */
+export const SIDES_OF_ITS_BOUT =
+  'matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)';
+
+/** `leftItsBout`, of a record read with `SIDES_OF_ITS_BOUT`. */
+export const hasLeftItsBout = (record: Row): boolean => {
+  const bout = record['matches'] as Row | null | undefined;
+  return bout != null && leftItsBout(record, bout);
+};
+
+/** A record as its close leaves it. A close that failed wrote no time: that of its last write. */
+export const asClosed = (record: Row): Row => ({
+  ...record,
+  replaced_at: record['replaced_at'] ?? record['updated_at'],
+});
 
 /** Close a record: `reserveId` is null when the reserve is not known (its own seat's write failed). */
 export async function closeReplaced(

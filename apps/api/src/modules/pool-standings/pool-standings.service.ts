@@ -210,7 +210,9 @@ export class PoolStandingsService {
         // counting one would deduct an F from a fighter whose result was
         // merely corrected.
         .in('reason', FORFEIT_REASONS)
-        .is('voided_at', null);
+        .is('voided_at', null)
+        // Nor one whose Fighter left the bout (`replaced_at`, ruling 1215).
+        .is('replaced_at', null);
       if (ffErr) throw databaseFailed('the read of match_forfeits', ffErr);
       for (const r of (ffRows ?? []) as Array<{
         forfeiting_registration_id: string | null;

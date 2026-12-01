@@ -29,6 +29,7 @@ export const PAULS = {
   resulting_match_state: { status: 'scheduled' },
   voided_at: null as string | null,
   created_at: '2026-11-30T09:59:00Z',
+  updated_at: CLOSED_AT,
 };
 /** Its close failed: the record still reads live, and Paul is no side of the bout. */
 export const UNCLOSED = { ...PAULS, replacement_registration_id: null, replaced_at: null };

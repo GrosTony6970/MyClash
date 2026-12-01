@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { selectsFor } from '../../common/testing/supabase-chain';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import {
   CHLOES,
@@ -10,7 +11,9 @@ import {
   rows,
   settled,
   touched,
+  UNCLOSED,
 } from './match-forfeits.replaced.fixtures';
+import { refuseFirstUpdate } from './match-forfeits.team.fixtures';
 
 // A bout put back to "not started" reads its Tournament's ruleset: that read has its own tests.
 vi.mock('../phases/match-ruleset', async (original) => ({
@@ -97,6 +100,80 @@ describe('what is taken back', () => {
   });
 });
 
+// The seat landed, its close met a blip (reported, 201): Paul's record reads live, and he is no side
+// of the bout. An API restart between the two leaves it with no stamp either.
+describe('what is taken back of a record whose close failed', () => {
+  const UNSTAMPED = { ...UNCLOSED, resulting_match_state: {} };
+
+  it.each([
+    ['waiting', UNCLOSED, { status: 'scheduled', red_score: 0, blue_score: 0 }],
+    ['waiting, with no stamp', UNSTAMPED, { status: 'scheduled', red_score: 0, blue_score: 0 }],
+    ['in play', UNCLOSED, {}],
+    ['fought, with the stamp of a waiting bout', UNCLOSED, { ...ENDED, end_reason: 'points' }],
+    ['fought, with no stamp', UNSTAMPED, { ...ENDED, end_reason: 'points' }],
+  ])(
+    'her bout %s: closed, voided, he is settled, her bout is left alone',
+    async (_, record, bout) => {
+      const opened = door([record], bout);
+
+      await expect(opened.service.voidForfeit('forfeit-paul')).resolves.toMatchObject({
+        cascaded_forfeit_count: 0,
+      });
+
+      expect(rows(opened, 'matches', 'update')).toEqual([]);
+      expect(rows(opened, 'bracket_slots', 'update')).toEqual([]);
+      // Closed before it is voided: a void of a live record stops the reserve's card sent again.
+      expect(rows(opened, 'match_forfeits', 'update')).toEqual([
+        { replaced_at: expect.any(String), updated_at: expect.any(String) },
+        expect.objectContaining({ voided_at: expect.any(String) }),
+      ]);
+      expect(touched(opened)).toEqual(['forfeit-paul', 'forfeit-paul']);
+      expect(opened.bracket.clearDownstreamOf).not.toHaveBeenCalled();
+      expect(
+        opened.status.calls.map(({ input }) => [input.registrationId, input.boutsPutBack]),
+      ).toEqual([['reg-paul', undefined]]);
+      expect(selectsFor(opened.db.from, 'matches')).toEqual([
+        'locked_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+      ]);
+    },
+  );
+
+  it('the close fails again: an error, and nothing is voided', async () => {
+    const opened = door([UNCLOSED]);
+    refuseFirstUpdate(opened.db, 'match_forfeits');
+
+    await expect(opened.service.voidForfeit('forfeit-paul')).rejects.toThrow(
+      'the write of match_forfeits',
+    );
+
+    expect(rows(opened, 'match_forfeits', 'update')).not.toContainEqual(
+      expect.objectContaining({ voided_at: expect.anything() }),
+    );
+    expect(settled(opened)).toEqual([]);
+  });
+
+  it('a locked bout: refused, and nothing is written', async () => {
+    const opened = door([UNCLOSED], { locked_at: '2026-11-30T12:00:00Z' });
+
+    await expect(opened.service.voidForfeit('forfeit-paul')).rejects.toThrow('Match is locked');
+
+    expect(opened.db.writes).toEqual([]);
+  });
+
+  it('a Fighter still on the bout, their record with no stamp, it fought since: refused', async () => {
+    const opened = door([{ ...CHLOES, resulting_match_state: {} }], {
+      ...ENDED,
+      end_reason: 'points',
+    });
+
+    await expect(opened.service.voidForfeit('forfeit-chloe')).rejects.toThrow(
+      'the match has been replayed',
+    );
+
+    expect(opened.db.writes).toEqual([]);
+  });
+});
+
 describe('the record the organiser reads on the bout', () => {
   it.each([
     ['the live one', [PAULS, CHLOES], 'forfeit-chloe'],
@@ -110,6 +187,28 @@ describe('the record the organiser reads on the bout', () => {
     await expect(door(forfeits).service.getActiveForfeit('match-1')).resolves.toMatchObject({
       id,
       cascade: { role: 'standalone', childCount: 0, parentActive: false },
+    });
+  });
+
+  it.each([
+    ['in play', {}],
+    ['fought', { ...ENDED, end_reason: 'points' }],
+  ])('one whose close failed, her bout %s: closed, so the form is beside it', async (_, bout) => {
+    const opened = door([UNCLOSED], bout);
+
+    await expect(opened.service.getActiveForfeit('match-1')).resolves.toMatchObject({
+      id: 'forfeit-paul',
+      replaced_at: UNCLOSED.updated_at,
+    });
+    expect(selectsFor(opened.db.from, 'matches')).toEqual([
+      'locked_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+    ]);
+  });
+
+  it('a live one stays live: its Fighter is on the bout', async () => {
+    await expect(door([CHLOES]).service.getActiveForfeit('match-1')).resolves.toMatchObject({
+      id: 'forfeit-chloe',
+      replaced_at: null,
     });
   });
 
