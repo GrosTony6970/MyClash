@@ -332,11 +332,12 @@ export class LeaguesService {
       .map((row) => String(row['organization_id']));
     const orgRolesByLeague = new Map<string, Array<{ id: string; name: string; role: string }>>();
     if (orgIds.length > 0) {
-      const { data } = await this.supabase.service
+      const { data, error } = await this.supabase.service
         .from('league_organization_roles')
         .select('league_id, organization_id, role')
         .in('organization_id', orgIds)
         .in('role', ['admin', 'owner']);
+      if (error) throw databaseFailed('the read of league_organization_roles', error);
       const rows = (data ?? []) as Row[];
       for (const row of rows) leagueIds.add(String(row['league_id']));
 
@@ -1016,11 +1017,12 @@ export class LeaguesService {
   }
 
   async updateGroup(groupId: string, dto: { name?: string; sortOrder?: number }, userId: string) {
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: readError } = await this.supabase.service
       .from('league_groups')
       .select('league_id')
       .eq('id', groupId)
       .maybeSingle();
+    if (readError) throw databaseFailed('the read of league_groups', readError);
     if (!existing) throw new NotFoundException(`League group ${groupId} not found`);
     await this.assertCanManageLeague(String((existing as Row)['league_id']), userId);
 
@@ -1044,11 +1046,12 @@ export class LeaguesService {
   }
 
   async deleteGroup(groupId: string, userId: string) {
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: readError } = await this.supabase.service
       .from('league_groups')
       .select('league_id')
       .eq('id', groupId)
       .maybeSingle();
+    if (readError) throw databaseFailed('the read of league_groups', readError);
     if (!existing) throw new NotFoundException(`League group ${groupId} not found`);
     await this.assertCanManageLeague(String((existing as Row)['league_id']), userId);
     const { error } = await this.supabase.service.from('league_groups').delete().eq('id', groupId);
@@ -1058,11 +1061,12 @@ export class LeaguesService {
   }
 
   private async assertGroupBelongsToLeague(groupId: string, leagueId: string) {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('league_groups')
       .select('league_id')
       .eq('id', groupId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of league_groups', error);
     if (!data || String((data as Row)['league_id']) !== leagueId) {
       throw new BadRequestException(`Group ${groupId} does not belong to league ${leagueId}`);
     }
@@ -1073,11 +1077,12 @@ export class LeaguesService {
     update: { status?: 'approved' | 'rejected' | 'removed'; groupId?: string | null },
     userId: string,
   ) {
-    const { data: link } = await this.supabase.service
+    const { data: link, error: readError } = await this.supabase.service
       .from('league_tournament_links')
       .select('*')
       .eq('id', linkId)
       .maybeSingle();
+    if (readError) throw databaseFailed('the read of league_tournament_links', readError);
     if (!link) throw new NotFoundException(`League tournament link ${linkId} not found`);
     const leagueId = String((link as Row)['league_id']);
     await this.assertCanManageLeague(leagueId, userId);
@@ -1121,24 +1126,7 @@ export class LeaguesService {
     // admin / owner keeps its existing (potentially higher) role —
     // re-approval must never demote an admin back to member.
     if (update.status === 'approved') {
-      const tournamentId = String((link as Row)['tournament_id'] ?? '');
-      if (tournamentId) {
-        const { data: tournament } = await this.supabase.service
-          .from('tournaments')
-          .select('events ( organization_id )')
-          .eq('id', tournamentId)
-          .maybeSingle();
-        const orgId = (tournament as { events?: { organization_id?: string } } | null)?.events
-          ?.organization_id;
-        if (orgId) {
-          await this.supabase.service
-            .from('league_organization_roles')
-            .upsert(
-              { league_id: leagueId, organization_id: orgId, role: 'member' },
-              { onConflict: 'league_id,organization_id', ignoreDuplicates: true },
-            );
-        }
-      }
+      await this.grantClubOf(String((link as Row)['tournament_id'] ?? ''), leagueId);
     }
 
     if (update.status !== undefined && update.status !== 'approved') {
@@ -1146,6 +1134,31 @@ export class LeaguesService {
     }
 
     return data;
+  }
+
+  /**
+   * The club of an approved Tournament becomes a member of the League. A failure is a fault: answered
+   * as done, the club never got its access. The link is approved by then, and a second Approve runs
+   * this again.
+   */
+  private async grantClubOf(tournamentId: string, leagueId: string): Promise<void> {
+    if (!tournamentId) return;
+    const { data: tournament, error } = await this.supabase.service
+      .from('tournaments')
+      .select('events ( organization_id )')
+      .eq('id', tournamentId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of tournaments', error);
+    const orgId = (tournament as { events?: { organization_id?: string } } | null)?.events
+      ?.organization_id;
+    if (!orgId) return;
+    const { error: grantError } = await this.supabase.service
+      .from('league_organization_roles')
+      .upsert(
+        { league_id: leagueId, organization_id: orgId, role: 'member' },
+        { onConflict: 'league_id,organization_id', ignoreDuplicates: true },
+      );
+    if (grantError) throw databaseFailed('the write of league_organization_roles', grantError);
   }
 
   /**
@@ -1176,12 +1189,13 @@ export class LeaguesService {
     userId: string,
   ): Promise<void> {
     await this.assertCanManageLeague(leagueId, userId);
-    const { data: links } = await this.supabase.service
+    const { data: links, error } = await this.supabase.service
       .from('league_tournament_links')
       .select('id, tournaments!inner(event_id)')
       .eq('league_id', leagueId)
       .eq('tournaments.event_id', eventId)
       .neq('status', 'removed');
+    if (error) throw databaseFailed('the read of league_tournament_links', error);
     for (const link of (links ?? []) as Row[]) {
       await this.reviewTournamentLink(String(link['id']), { status: 'removed' }, userId);
     }
@@ -1520,11 +1534,12 @@ export class LeaguesService {
 
   async recomputeForEvent(eventId: string, userId?: string) {
     if (userId) {
-      const { data: event } = await this.supabase.service
+      const { data: event, error } = await this.supabase.service
         .from('events')
         .select('organization_id')
         .eq('id', eventId)
         .maybeSingle();
+      if (error) throw databaseFailed('the read of events', error);
       if (!event) throw new NotFoundException(`Event ${eventId} not found`);
       await this.orgs.assertOrgRole(String((event as Row)['organization_id']), userId, 'admin');
     }
@@ -1976,10 +1991,11 @@ export class LeaguesService {
   private async standingsColumns(leagueId: string, reader: StandingsReader) {
     const approved = await this.approvedLinks(leagueId);
     const columns = reader === 'public' ? approved.filter(isPublicLink) : approved;
-    const { data: resultRows } = await this.supabase.service
+    const { data: resultRows, error } = await this.supabase.service
       .from('league_tournament_results')
       .select('tournament_id')
       .eq('league_id', leagueId);
+    if (error) throw databaseFailed('the read of league_tournament_results', error);
     const countedTournamentIds = new Set(
       ((resultRows ?? []) as Row[]).map((row) => String(row['tournament_id'])),
     );
@@ -2148,10 +2164,11 @@ export class LeaguesService {
    */
   private async generateUniqueLeagueSlug(name: string, seasonYear: number): Promise<string> {
     const base = slugifyLeagueName(name) || 'league';
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('leagues')
       .select('slug')
       .ilike('slug', `${base}%`);
+    if (error) throw databaseFailed('the read of leagues', error);
     const taken = new Set(((data ?? []) as Row[]).map((row) => String(row['slug'])));
     for (const candidate of [base, `${base}-${seasonYear}`]) {
       if (!taken.has(candidate)) return candidate;
@@ -2403,15 +2420,17 @@ export class LeaguesService {
     }
   }
 
+  /** A failed read is not a verdict: it throws, as `assertOrgRole`'s does. */
   private async canManageLeague(leagueId: string, userId: string): Promise<boolean> {
     if (await this.isPlatformStaffAdmin(userId)) return true;
-    const { data: directRole } = await this.supabase.service
+    const { data: directRole, error } = await this.supabase.service
       .from('league_user_roles')
       .select('role')
       .eq('league_id', leagueId)
       .eq('user_id', userId)
       .in('role', ['admin', 'owner'])
       .maybeSingle();
+    if (error) throw databaseFailed('the read of league_user_roles', error);
     if (directRole) return true;
 
     return this.hasOrgManagePath(leagueId, userId);
@@ -2430,13 +2449,14 @@ export class LeaguesService {
     // .limit(1), not .maybeSingle(): a user who admins two orgs that both hold
     // a role on this league matches two rows, which nulls `data` and sets
     // PGRST116 — silently denying a manager access to their own league.
-    const { data: orgRoles } = await this.supabase.service
+    const { data: orgRoles, error } = await this.supabase.service
       .from('league_organization_roles')
       .select('id')
       .eq('league_id', leagueId)
       .in('organization_id', adminOrgIds)
       .in('role', ['admin', 'owner'])
       .limit(1);
+    if (error) throw databaseFailed('the read of league_organization_roles', error);
     return Array.isArray(orgRoles) && orgRoles.length > 0;
   }
 
@@ -2472,21 +2492,23 @@ export class LeaguesService {
    * league_user_roles row" is the right invariant.
    */
   private async wouldRetainAManager(leagueId: string, excludedUserId: string): Promise<boolean> {
-    const { data: userRoles } = await this.supabase.service
+    const { data: userRoles, error: userError } = await this.supabase.service
       .from('league_user_roles')
       .select('user_id')
       .eq('league_id', leagueId)
       .in('role', ['admin', 'owner'])
       .neq('user_id', excludedUserId)
       .limit(1);
+    if (userError) throw databaseFailed('the read of league_user_roles', userError);
     if (Array.isArray(userRoles) && userRoles.length > 0) return true;
 
-    const { data: orgRoles } = await this.supabase.service
+    const { data: orgRoles, error: orgError } = await this.supabase.service
       .from('league_organization_roles')
       .select('id')
       .eq('league_id', leagueId)
       .in('role', ['admin', 'owner'])
       .limit(1);
+    if (orgError) throw databaseFailed('the read of league_organization_roles', orgError);
     return Array.isArray(orgRoles) && orgRoles.length > 0;
   }
 
