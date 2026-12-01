@@ -46,7 +46,7 @@ import type {
   CreateLeagueDto,
   UpdateLeagueDto,
 } from './dto/leagues.dto';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -576,19 +576,35 @@ export class LeaguesService {
       throw databaseFailed('the write of leagues', error);
     }
     const leagueId = String((data as Row)['id']);
-    await this.supabase.service.from('league_user_roles').upsert({
-      league_id: leagueId,
-      user_id: userId,
-      role: 'owner',
-    });
+    const { error: ownerError } = await this.supabase.service
+      .from('league_user_roles')
+      .upsert({ league_id: leagueId, user_id: userId, role: 'owner' });
+    if (ownerError) throw await this.ownerless(leagueId, 'league_user_roles', ownerError);
     if (dto.ownerOrganizationId) {
-      await this.supabase.service.from('league_organization_roles').upsert({
-        league_id: leagueId,
-        organization_id: dto.ownerOrganizationId,
-        role: 'owner',
-      });
+      const { error: clubError } = await this.supabase.service
+        .from('league_organization_roles')
+        .upsert({
+          league_id: leagueId,
+          organization_id: dto.ownerOrganizationId,
+          role: 'owner',
+        });
+      if (clubError) throw await this.ownerless(leagueId, 'league_organization_roles', clubError);
     }
     return data;
+  }
+
+  /**
+   * A new League whose owner was not written: its own maker may not open it, and it holds its slug for
+   * good. It is removed, so a second try finds the slug free, and the failure is the answer.
+   */
+  private async ownerless(
+    leagueId: string,
+    table: 'league_user_roles' | 'league_organization_roles',
+    failed: { code?: string },
+  ): Promise<Error> {
+    const { error } = await this.supabase.service.from('leagues').delete().eq('id', leagueId);
+    if (error) reportDatabaseFault('the write of leagues', error, 'leagues');
+    return databaseFailed(`the write of ${table}`, failed);
   }
 
   async update(leagueId: string, dto: UpdateLeagueDto, userId: string) {

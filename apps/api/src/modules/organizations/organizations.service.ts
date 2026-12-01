@@ -22,7 +22,8 @@ import type {
   UpdateOrganizationDto,
 } from './dto/organizations.dto';
 import { roleAtLeast, rolesAtLeast, type OrgRole } from '@myclash/types';
-import { databaseFailed, isPastTheEnd } from '../../common/database-failed';
+import { databaseFailed, isPastTheEnd, reportDatabaseFault } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 
 /** Page size for the public organiser directory, and its hard cap. */
 const DEFAULT_PUBLIC_ORG_PAGE = 24;
@@ -335,12 +336,13 @@ export class OrganizationsService {
 
   async create(dto: CreateOrganizationDto, createdByUserId: string) {
     // Check slug uniqueness
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: slugError } = await this.supabase.service
       .from('organizations')
       .select('id')
       .eq('slug', dto.slug)
       .maybeSingle();
 
+    if (slugError) throw databaseFailed('the read of organizations', slugError);
     if (existing) throw new ConflictException(`Slug "${dto.slug}" is already taken`);
 
     const { data, error } = await this.supabase.service
@@ -358,11 +360,22 @@ export class OrganizationsService {
     if (error) throw databaseFailed('the write of organizations', error);
 
     // Auto-add creator as owner
-    await this.supabase.service.from('organization_members').insert({
-      organization_id: (data as { id: string }).id,
+    const orgId = (data as { id: string }).id;
+    const { error: ownerError } = await this.supabase.service.from('organization_members').insert({
+      organization_id: orgId,
       user_id: createdByUserId,
       role: 'owner',
     });
+    if (ownerError) {
+      // A club with no owner holds its slug for good and nobody can open it: remove it, so a second
+      // try finds the slug free (as `OnboardingService` does).
+      const { error: undoError } = await this.supabase.service
+        .from('organizations')
+        .delete()
+        .eq('id', orgId);
+      if (undoError) reportDatabaseFault('the write of organizations', undoError, 'organizations');
+      throw databaseFailed('the write of organization_members', ownerError);
+    }
 
     return data;
   }
@@ -499,12 +512,13 @@ export class OrganizationsService {
   async removeMember(orgId: string, targetUserId: string, requestingUserId: string) {
     await this.assertOrgRole(orgId, requestingUserId, 'owner');
 
-    const { data: target } = await this.supabase.service
+    const { data: target, error: targetError } = await this.supabase.service
       .from('organization_members')
       .select('role')
       .eq('organization_id', orgId)
       .eq('user_id', targetUserId)
       .maybeSingle();
+    if (targetError) throw databaseFailed('the read of organization_members', targetError);
     if (!target) throw new NotFoundException('Member not found in this organization');
     if ((target as { role: string }).role === 'owner') {
       throw new BadRequestException(
@@ -528,9 +542,8 @@ export class OrganizationsService {
     const perPage = 1000;
     while (page <= 10) {
       const response = await this.supabase.listAuthAdminUsers(page, perPage);
-      if (!response.ok || !response.data) {
-        throw new BadRequestException('Could not look up accounts by email');
-      }
+      // The page and its size are ours: no failure of this list is the request's.
+      if (!response.ok || !response.data) throw new OwnWordsError('the list of accounts failed');
       const user = response.data.users.find(
         (candidate) => candidate.email?.toLowerCase() === target,
       );
