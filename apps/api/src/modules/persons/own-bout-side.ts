@@ -6,19 +6,21 @@ import { sideLabel, type TeamEmbed } from '../matches/side-label';
 
 /**
  * A person's own bouts, side by side key (slice 1c-2b, calls 9 and 10). A side is a Registration
- * or a team (ADR-022). Her own bout is one where a side is one of her Registrations, or a team she
- * holds a live seat in, as a Slot holder or a Reserve: she fights the whole team Match (ruling
- * 1106), so her side, score and result are her team's.
+ * or a team (ADR-022). Her own bout is one where a side is one of her Registrations, or her team in
+ * that bout, as a Slot holder or a Reserve: she fights the whole team Match (ruling 1106), so her
+ * side, score and result are her team's. Which team is hers in a bout: `ownSidesOf`
+ * (teams/fought-bouts.ts).
  */
 
 /**
- * The `.or()` filter of her bouts: red or blue by her Registrations, red or blue by her teams. A
- * list adds its clauses only when it holds an id (`in.()` names nothing). Null when both are
- * empty: she has no bout to read.
+ * The `.or()` filter of her bouts: red or blue by her Registrations, red or blue by her teams, and
+ * the bouts she fought, by id. A list adds its clauses only when it holds an id (`in.()` names
+ * nothing). Null when all are empty: she has no bout to read.
  */
 export function ownBoutsFilter(
   registrationIds: readonly string[],
   teamIds: readonly string[],
+  foughtIds: readonly string[] = [],
 ): string | null {
   const clauses: string[] = [];
   if (registrationIds.length > 0) {
@@ -29,6 +31,7 @@ export function ownBoutsFilter(
     const list = `(${teamIds.join(',')})`;
     clauses.push(`red_team_id.in.${list}`, `blue_team_id.in.${list}`);
   }
+  if (foughtIds.length > 0) clauses.push(`id.in.(${foughtIds.join(',')})`);
   return clauses.length > 0 ? clauses.join(',') : null;
 }
 
@@ -47,8 +50,8 @@ export interface OwnBoutSide {
 
 /**
  * Her side of a bout row read with its side columns, `winner_team_id` and `TEAM_SIDE_EMBEDS`.
- * `own` holds her side keys: her Registration ids and her teams' ids. Two empty sides are never
- * equal: an empty side stays null (`sideKey`).
+ * `own` holds her side keys in THIS bout (`ownSidesOf`). Two empty sides are never equal: an empty
+ * side stays null (`sideKey`).
  */
 export function ownBoutSide(row: Record<string, unknown>, own: ReadonlySet<string>): OwnBoutSide {
   const redSideId = sideKey(idOf(row['red_registration_id']), idOf(row['red_team_id']));

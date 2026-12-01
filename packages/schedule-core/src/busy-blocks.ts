@@ -6,7 +6,8 @@
  * they hold a bout in, for the whole of it: from its first placed bout to the end of its last,
  * whoever fights them (ADR-017's hull; operator, 2026-09-17 and 2026-11-23), and a Pool no earlier
  * than the end of a programme bar it overlaps (operator, 2026-11-27). Once they are out, a bracket
- * ends for them at the end of their last bout there (`eliminationEnd`). A voided bout is no bout: it leaves a block's
+ * ends for them at the end of their last bout there (`eliminationEnd`); a team member is out when
+ * her team is, at the end of its last bout there (ruling 1275). A voided bout is no bout: it leaves a block's
  * span, and a person whose only bout in a block is voided is not in that block.
  *
  * The caller resolves each bout's window (its planned length, or the API's next-bout fallback)
@@ -204,10 +205,15 @@ export type OwnBout = BracketBout & Parameters<typeof blockKeyOf>[0];
  * The blocks the person is busy for, keyed by `blockKey`, in the order their first bout comes:
  * every block they hold a non-voided bout in, with its span (`blockSpans`), a bracket cut once they
  * are out (`eliminationEnd`). A block with no span in `spans` is busy with no known time.
+ *
+ * `teamBouts`: the bouts of a member's teams that she did not fight (ruling 1275). Her result is
+ * her team's, so her team's loss puts her out of a bracket, whoever fought it. They decide when she
+ * is out, and nothing else: a block of hers is still one she holds a bout in.
  */
 export function busyBlocks(
   own: readonly OwnBout[],
   spans: ReadonlyMap<string, BlockSpan>,
+  teamBouts: readonly OwnBout[] = [],
 ): Map<string, BlockSpan> {
   const busy = new Map<string, BlockSpan>();
   for (const bout of own) {
@@ -216,7 +222,7 @@ export function busyBlocks(
     const span = spans.get(key) ?? { startMs: null, endMs: null };
     const out =
       bout.phase === 'bracket' && !bout.poolId
-        ? eliminationEnd(own.filter((other) => blockKeyOf(other) === key))
+        ? eliminationEnd([...own, ...teamBouts].filter((other) => blockKeyOf(other) === key))
         : null;
     busy.set(key, out === null ? span : { ...span, endMs: Date.parse(out) });
   }

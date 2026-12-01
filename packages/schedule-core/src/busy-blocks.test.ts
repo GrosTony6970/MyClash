@@ -270,6 +270,40 @@ describe('busyBlocks', () => {
       endMs: null,
     });
   });
+
+  // Ruling 1275: Anna fought Lyon's won quarter-final; Ben fought the lost semi-final.
+  describe("her team's bouts she did not fight", () => {
+    const quarter = own({
+      status: 'completed',
+      outcome: 'win',
+      scheduledAt: '2027-05-22T10:00:00Z',
+    });
+
+    it('put her out of the bracket with her team, whoever fought the loss', () => {
+      expect(busyBlocks([quarter], spans, [lost]).get('phase-b')).toEqual({
+        startMs: at('2027-05-22T09:00:00Z'),
+        endMs: at('2027-05-22T11:10:00Z'),
+      });
+      // Without them, her won quarter-final leaves her in to the end.
+      expect(busyBlocks([quarter], spans).get('phase-b')).toEqual(spans.get('phase-b'));
+    });
+
+    it('keep her in while her team has a bout to fight there', () => {
+      const bronze = own({ scheduledAt: '2027-05-22T16:00:00Z' });
+      expect(busyBlocks([quarter], spans, [lost, bronze]).get('phase-b')).toEqual(
+        spans.get('phase-b'),
+      );
+    });
+
+    it('never add a block: she is in one she holds a bout in', () => {
+      expect([...busyBlocks([], spans, [lost]).keys()]).toEqual([]);
+      const elsewhere = own({ ...lost, phaseId: 'x' });
+      expect([...busyBlocks([quarter], spans, [elsewhere]).keys()]).toEqual(['phase-b']);
+      expect(busyBlocks([quarter], spans, [elsewhere]).get('phase-b')).toEqual(
+        spans.get('phase-b'),
+      );
+    });
+  });
 });
 
 describe('covers and clashPairs', () => {

@@ -204,8 +204,9 @@ export interface MyEventTournament {
   seed: number | null;
   bibNumber: number | null;
   /**
-   * Her team, in a team Tournament she holds a live seat in (`registered`, with no
-   * `registrationId`). `position` is her Seat; null for a Reserve. Null for a Fighter's entry.
+   * Her team, in a team Tournament she holds a live seat in, or fought in and left (`registered`,
+   * with no `registrationId`). `position` is her Seat, the one she held for a team she left; null for
+   * a Reserve. Null for a Fighter's entry.
    */
   team: { id: string; name: string; position: number | null } | null;
 }

@@ -537,19 +537,41 @@ What is **not** derivable from the DDL, and so belongs here:
   (`TeamMembers.tsx` in the Teams page folder of web-admin). The
   web-admin page budget is 475 KiB (ruling 1122).
 - **A member's own pages show her team** (slice 1c-2b). A team Tournament has no Registration: a
-  member's seat is her entry there. One read gives the live seats of Persons, Slot holders and
-  Reserves alike (`liveSeatsOf` in `apps/api/src/modules/teams/team-roster-read.ts`, paged by id).
-  A Reserve fights every team Match like a Slot holder (ruling 1106). Only live rows count: a member
-  who left loses her team's Matches until slice 2 records who fought (ruling 1135).
+  member's seat is her entry there: her live seats, Slot holders and Reserves alike. A Reserve
+  fights every team Match like a Slot holder (ruling 1106). A Match not finished is today's
+  roster's (ruling 1189). A finished one is whose fought it, judged for each of its two teams apart
+  (ruling 1198). A team with a record of the Match (a line-up row, or a hit stamped on its side,
+  none of them voided): the members a line-up or a stamp names, retired since or not (ruling 1182).
+  A team with none: the members live at the Match's time (ruling 1194): its start; with no start,
+  when it was planned (a result typed at 18:00 for a 10:00 bout is the 10:00 roster's); with
+  neither, its end; with no time at all (a restored archive), the roster now. One owner answers
+  both, from one read of the Persons' rows, live and retired (`boutsFoughtBy` in
+  `apps/api/src/modules/teams/fought-bouts.ts`, paged by id). `liveSeatsOf`
+  (`team-roster-read.ts`) stays for the readers that look forward only: the desk's next bout and
+  the gear table.
   - **Her schedule** (her own page, the guest schedule, the person page and "Next up") reads her
-    bouts by her Registrations and by her teams in one read (`ownBoutsFilter`,
-    `apps/api/src/modules/persons/own-bout-side.ts`). Her side, score and result are her team's,
-    judged by side key. A team opponent is named by its team, and each bout carries `teamName`. MCP
+    bouts by her Registrations, her live teams and the ids of those she fought in one read
+    (`ownBoutsFilter`, `apps/api/src/modules/persons/own-bout-side.ts`), and leaves out a finished
+    one she did not fight. Her side, score and result are her team's, judged by side key, with her
+    sides told per bout (`ownSidesOf`): a member who moved fought one team's bouts, then the
+    other's. A team opponent is named by its team, and each bout carries `teamName`. MCP
     `my_schedule` and `my_upcoming` answer it as `team`.
+  - **Her bracket ends when her team is out** (ruling 1275), whoever fought the losing bout: her
+    result is her team's (ruling 1131). Anna fights Lyon's won quarter-final, Ben the lost
+    semi-final: Anna is free from the semi-final's end. Her bout list still shows only what she
+    fought. `busyBlocks` (`@myclash/schedule-core`) takes her team's bouts of the bracket she did
+    not fight, for the elimination only (`fight-spans.ts`; the bracket read carries each bout's
+    teams and result). A member who left after a won bout is free when the team is out. A member
+    who fought no bout of the bracket has it on her page while her team has a bout left there (by
+    her live seat), and not after: free once her team is out, the same answer. Every reader of her
+    spans follows: her own page, the person page, and the two Workshop booking pages. MCP
+    `my_schedule` lists bouts, no spans.
   - **"My events"** flags a seat's Tournament: `registered` is true, `registrationId` stays null,
     she is a competitor, and `team` holds `{ id, name, position }` (`position` null for a Reserve).
     It names her team's Pool, read by `pool_members.team_id` (`apps/api/src/modules/me/my-team-seats.ts`),
-    and counts her team's bouts by side key, each bout once. The web shows "{team} · Seat {n}" or
+    and counts her team's bouts by side key, each bout once: those not finished by her live seat,
+    the finished ones as she fought them. A Tournament she fought in and left is flagged too, by the
+    team she last fought for and the place she held there. The web shows "{team} · Seat {n}" or
     "{team} · Reserve". A seat in a Tournament hidden from her is neither flagged nor counted. Her
     personal Tournament page rings her team's Pool by side key (ruling 1137).
   - **The check-in desk** gives her next bout as the earliest, by instant, of her Registrations'
@@ -2347,7 +2369,7 @@ When a user views their **My Schedule**, the system computes their personal sche
 2. **Referee assignments** — hard, cannot reschedule.
 3. **Workshop enrollments** — soft, user choice.
 
-For any pair `(item_a, item_b)` where time ranges overlap, the UI flags a **conflict**. A fighter is busy for a whole **block**, not only their own bouts: their Pool, until the later of its last bout's end and its programme bar's end (operator, 2026-11-27; `pool-block-ends.ts`), their Swiss phase, and their elimination bracket from its first bout (whoever fights it) until they are out — a lost completed bout with nothing of theirs left to fight there; while still in, to the bracket's end (operator, 2026-11-23). A voided bout is no bout: it leaves every span, and a block where the person's only bout is voided is not theirs. The rule has one owner, `busy-blocks.ts` in `@myclash/schedule-core` (`blockSpans`, `busyBlocks`, `eliminationEnd`; rulings 1131, 1139); the API reads each block's bouts (`duty-windows.ts`) and sends `poolSpans` and `phaseSpans` (`fight-spans.ts`), and a failed read fails the schedule (ruling 1138). Every clash line, on every page and between two bouts too, names the block, never the opponent: "Pool 1 · Longsword Open", "Elimination · Longsword Open", "Swiss · Longsword Open" (`conflicts.ts`, `blockLabel`). A Workshop session's line adds the block's whole window, "Conflicts with Pool 1 · Longsword Open (09:00–12:00)": the block wins over a bout inside it. A referee duty is named by its round: "Referee · Quarter-final · Longsword Open" (`workshop-clash.ts`). The user can:
+For any pair `(item_a, item_b)` where time ranges overlap, the UI flags a **conflict**. A fighter is busy for a whole **block**, not only their own bouts: their Pool, until the later of its last bout's end and its programme bar's end (operator, 2026-11-27; `pool-block-ends.ts`), their Swiss phase, and their elimination bracket from its first bout (whoever fights it) until they are out — a lost completed bout with nothing of theirs left to fight there; while still in, to the bracket's end (operator, 2026-11-23); a team member is out when her team is, whoever fought its losing bout (ruling 1275). A voided bout is no bout: it leaves every span, and a block where the person's only bout is voided is not theirs. The rule has one owner, `busy-blocks.ts` in `@myclash/schedule-core` (`blockSpans`, `busyBlocks`, `eliminationEnd`; rulings 1131, 1139); the API reads each block's bouts (`duty-windows.ts`) and sends `poolSpans` and `phaseSpans` (`fight-spans.ts`), and a failed read fails the schedule (ruling 1138). Every clash line, on every page and between two bouts too, names the block, never the opponent: "Pool 1 · Longsword Open", "Elimination · Longsword Open", "Swiss · Longsword Open" (`conflicts.ts`, `blockLabel`). A Workshop session's line adds the block's whole window, "Conflicts with Pool 1 · Longsword Open (09:00–12:00)": the block wins over a bout inside it. A referee duty is named by its round: "Referee · Quarter-final · Longsword Open" (`workshop-clash.ts`). The user can:
 
 - Cancel the workshop enrollment.
 - Acknowledge the conflict (warning persists, but user proceeds).

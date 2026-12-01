@@ -53,6 +53,7 @@ const blockBout = (
   status,
   startMs: Date.parse(start),
   endMs: end === null ? null : Date.parse(end),
+  teams: { red: null, blue: null, winner: null, endReason: null },
 });
 
 /** Unless a case says otherwise, no block's bouts are read back, and no bout has a next bout. */

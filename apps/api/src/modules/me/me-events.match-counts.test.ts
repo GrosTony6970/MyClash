@@ -15,7 +15,7 @@ const counts = (service: MeEventsService, registrationIds: string[], teamIds: st
     }
   ).fetchMatchCounts(registrationIds, teamIds);
 const mid = (n: number) => `m-${String(n).padStart(4, '0')}`;
-const SELECT = 'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id';
+const SELECT = 'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id';
 
 function serviceOver(matches: unknown) {
   const supabase = mockSupabase({ matches } as never);
@@ -87,6 +87,29 @@ describe('MeEventsService bout counts — past 1000 rows', () => {
     expect(filtersFor(supabase.from, 'matches', 'or')).toEqual(
       Array(2).fill([
         'red_registration_id.in.(r-1),blue_registration_id.in.(r-1),red_team_id.in.(team-lyon),blue_team_id.in.(team-lyon)',
+      ]),
+    );
+  });
+
+  // Rulings 1182, 1189: `readMySeats` counts the finished team bouts she fought.
+  it('counts a finished bout by her Registration, never by her team', async () => {
+    const finished = (id: string, sides: Record<string, string>) => ({
+      id,
+      status: 'completed',
+      ...sides,
+    });
+    const { service } = serviceOver({
+      rows: [
+        finished('m-1', { red_registration_id: 'r-1', blue_registration_id: 'r-9' }),
+        finished('m-2', { red_team_id: 'team-lyon', blue_team_id: 'team-x' }),
+        { ...finished('m-3', { blue_team_id: 'team-lyon' }), status: 'running' },
+      ],
+    });
+
+    expect(await counts(service, ['r-1'], ['team-lyon'])).toEqual(
+      new Map([
+        ['r-1', 1],
+        ['team-lyon', 1],
       ]),
     );
   });
