@@ -51,8 +51,8 @@ export const organizerSessionRequired = (pinSessionAlive: boolean) =>
 export async function mayScore(roleCheck: Promise<unknown>): Promise<void> {
   try {
     await roleCheck;
-  } catch (error) {
-    if (!(error instanceof ForbiddenException)) throw error;
-    throw new ForbiddenException({ message: error.message, code: 'account_cannot_score' });
+  } catch (refused) {
+    if (!(refused instanceof ForbiddenException)) throw refused;
+    throw new ForbiddenException({ message: refused.message, code: 'account_cannot_score' });
   }
 }
