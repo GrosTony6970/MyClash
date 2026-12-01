@@ -36,6 +36,28 @@ describe('a URL quoted in a text', () => {
   });
 });
 
+describe('a URL with a line break after its path', () => {
+  const span = (attributes: Record<string, unknown>) =>
+    server.beforeSendSpan({ name: 'GET', attributes }).attributes;
+
+  it.each(['\n', '\r\n', '\r', '\u2028', '\u2029'])('is cut as one without: %j', (br) => {
+    const foreign = `https://u:${M}@push.other.test/send/${M}${br}${M}`;
+    expect(server.scrubUrl(foreign)).toBe('https://push.other.test');
+    expect(server.scrubUrl(`${foreign}?t=${M}`)).toBe('https://push.other.test');
+    expect(span({ 'url.full': foreign })['url.full']).toBe('https://push.other.test');
+    const own = `https://u:${M}@app.example.test/a${br}b?t=${M}`;
+    expect(server.scrubUrl(own)).toBe(`https://app.example.test/a${br}b`);
+  });
+
+  it('is read for its host: ours keeps the path of its span, another loses it', () => {
+    const path = { 'url.path': '/a' };
+    expect(span({ 'url.full': 'https://app.example.test/a\nb', ...path })['url.path']).toBe('/a');
+    expect(span({ 'url.full': 'https://push.other.test/a\nb', ...path })).not.toHaveProperty([
+      'url.path',
+    ]);
+  });
+});
+
 describe('100,000 characters of one kind, where each was read again from each character', () => {
   const long = 100_000;
   const timed = (work: () => void): number => {
@@ -53,7 +75,8 @@ describe('100,000 characters of one kind, where each was read again from each ch
   // A line break after the path made the old pattern try every length of the host: 7.5 s.
   it.each(['"', 'é'])('a host of %s and a line break are read in under a second', (unit) => {
     const url = `a://${unit.repeat(long)}/\n`;
-    expect(timed(() => expect(server.scrubUrl(url)).toBe(url))).toBeLessThan(1000);
+    const origin = url.slice(0, -2);
+    expect(timed(() => expect(server.scrubUrl(url)).toBe(origin))).toBeLessThan(1000);
     const span = { name: 'GET', attributes: { 'url.full': url } };
     expect(timed(() => server.beforeSendSpan(span))).toBeLessThan(1000);
   });

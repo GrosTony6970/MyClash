@@ -120,9 +120,9 @@ const SELECTOR_REMOVED = '[selector-removed]';
 // Stops at a space, a quote or a backslash too: in a log line the code is followed by
 // ` HTTP/2.0"` or `","`, and a URL holds none of them, so a URL is masked as before.
 const PASS_TOKEN = /(\/event-passes\/)[^/?#\s"'\\]+/g;
-// The rest starts at the character that ends the host, or is empty: a rest free to start anywhere
-// was tried at every length of the host when a line break made it fail (quadratic).
-const ABSOLUTE = /^([a-z][a-z0-9+.-]*:)\/\/(?:[^@/?#]*@)?([^/?#]*)([/?#].*|)$/i;
+// The rest is anything, line breaks too: a rest of `.` failed on one, after a try at every length
+// of the host (quadratic), and the URL was sent whole, user info included.
+const ABSOLUTE = /^([a-z][a-z0-9+.-]*:)\/\/(?:[^@/?#]*@)?([^/?#]*)([^]*)$/i;
 const SELECTOR_ATTRIBUTE = /\[([\w-]+)="[^"]*"\]/g;
 const SELECTOR_OPENER = /\[[\w-]+="/;
 
