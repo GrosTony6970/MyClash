@@ -219,7 +219,7 @@ describe('a stamp that is wrong is cleared, and the hit is saved', () => {
     await expect(t.send(body)).resolves.toEqual(SAVED.data);
 
     expect(whoOf(t.inserted()[0])).toEqual(NOBODY);
-    expect(warned()).toEqual([`Match m1: the red stamp is cleared (${why}`]);
+    expect(warned()).toEqual([`Match m1: the red stamp is not kept as sent (${why}`]);
   });
 
   it('a read of team_slots that fails is a fault, and nothing is inserted', async () => {
@@ -304,7 +304,7 @@ describe('a row deleted between the check and the insert', () => {
 
     expect(t.inserted().map(whoOf)).toEqual([NOBODY]);
     expect(warned()).toEqual([
-      'Match m1: the red stamp is cleared (row row-anna, number 1): no team was found on that side',
+      'Match m1: the red stamp is not kept as sent (row row-anna, number 1): no team was found on that side',
     ]);
   });
 

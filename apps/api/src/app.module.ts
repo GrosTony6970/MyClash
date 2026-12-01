@@ -38,6 +38,7 @@ import { CompensationModule } from './modules/compensation/compensation.module';
 import { PenaltiesModule } from './modules/penalties/penalties.module';
 import { PhasesModule } from './modules/phases/phases.module';
 import { ProtestsModule } from './modules/protests/protests.module';
+import { LineupsModule } from './modules/lineups/lineups.module';
 import { AIProvidersModule } from './modules/ai-providers/ai-providers.module';
 import { AIUsageModule } from './modules/ai-usage/ai-usage.module';
 import { ProgrammeModule } from './modules/programme/programme.module';
@@ -102,6 +103,7 @@ import { throttlerOptions } from './common/throttling/throttler-options';
     LeaguesModule,
     PenaltiesModule,
     ProtestsModule,
+    LineupsModule,
     RegistrationsModule,
     TeamsModule,
     MatchesModule,

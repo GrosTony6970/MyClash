@@ -155,25 +155,25 @@ describe('a stamp that is wrong is cleared, and the card is saved', () => {
       'Marc on the red team’s card',
       { stamp: { teamSlotId: 'row-marc', position: 1 } },
       {},
-      'red stamp is cleared (row row-marc, number 1): not a row of team team-red',
+      'red stamp is not kept as sent (row row-marc, number 1): not a row of team team-red',
     ],
     [
       'Anna on the blue team’s card',
       { teamId: 'team-blue', ...ANNA },
       {},
-      'blue stamp is cleared (row row-anna, number 1): not a row of team team-blue',
+      'blue stamp is not kept as sent (row row-anna, number 1): not a row of team team-blue',
     ],
     [
       'the number 11',
       { stamp: { teamSlotId: 'row-anna', position: 11 } },
       {},
-      'red stamp is cleared (row row-anna, number 11): no number of a team',
+      'red stamp is not kept as sent (row row-anna, number 11): no number of a team',
     ],
     [
       'a Fighter’s card',
       { teamId: undefined, registrationId: 'reg-blue', ...ANNA },
       FIGHTERS,
-      'blue stamp is cleared (row row-anna, number 1): no team was found on that side',
+      'blue stamp is not kept as sent (row row-anna, number 1): no team was found on that side',
     ],
   ])('%s', async (_, body, bout, why) => {
     const t = teamCardBout({ members: MEMBERS, bout });

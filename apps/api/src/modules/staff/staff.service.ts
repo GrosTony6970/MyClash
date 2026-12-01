@@ -972,9 +972,9 @@ export class StaffService {
   }
 
   /**
-   * `whenOver` is `'leave-to-handler'` for a hit, a card, a protest, a clock
+   * `whenOver` is `'leave-to-handler'` for a hit, a card, a protest, a line-up, a clock
    * press sent late and a "Start round N+1" sent late, the only WRITES that pass
-   * it (rulings 233, 240, 240a; a protest as a card), and for the reads of
+   * it (rulings 233, 240, 240a; a protest and a line-up as a card), and for the reads of
    * `authorizeMatchScoringRead` (259). A pad queues those writes offline and
    * may send them after its Event is completed or archived; their handler
    * answers one the server already holds and refuses a new one with a code the

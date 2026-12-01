@@ -13,6 +13,7 @@ import {
   alreadyVoided,
   entryIdTaken,
   entryNotFound,
+  lineupNotASide,
   matchGone,
   matchNotFound,
   notASide,
@@ -87,7 +88,9 @@ describe('each refusal, as the pad receives it', () => {
     [alreadyVoided('Protest'), 'already_voided', 'Protest is already voided'],
     [entryIdTaken('hit'), 'entry_id_taken', 'This id is the id of another hit'],
     [entryIdTaken('press'), 'entry_id_taken', 'This id is the id of another press'],
+    [entryIdTaken('line-up'), 'entry_id_taken', 'This id is the id of another line-up'],
     [notASide('Its own words'), 'not_a_side', 'Its own words'],
+    [lineupNotASide(), 'lineup_not_a_side', 'This team is not a side of the Match'],
   ])('%s', (refusal, code, message) => {
     expect(problemOf(refusal)).toEqual(answered(400, code, message));
   });

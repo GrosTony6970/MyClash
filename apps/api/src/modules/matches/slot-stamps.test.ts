@@ -95,7 +95,7 @@ describe('checkedStamps', () => {
 
     expect(columns).toEqual({ ...NOBODY, blue_team_slot_id: 'row-marc', blue_position: 2 });
     expect(warned()).toEqual([
-      `Match m1: the red stamp is cleared (row ${row}, number 1): not a row of team lyon`,
+      `Match m1: the red stamp is not kept as sent (row ${row}, number 1): not a row of team lyon`,
     ]);
   });
 
@@ -104,7 +104,7 @@ describe('checkedStamps', () => {
 
     expect(columns).toEqual({ ...NOBODY, red_team_slot_id: 'row-anna', red_position: 1 });
     expect(warned()).toEqual([
-      'Match m1: the blue stamp is cleared (row row-chloe, number 2): not a row of team paris',
+      'Match m1: the blue stamp is not kept as sent (row row-chloe, number 2): not a row of team paris',
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('checkedStamps', () => {
     expect(columns).toEqual(NOBODY);
     expect(db.from).not.toHaveBeenCalled();
     expect(warned()).toEqual([
-      `Match m1: the red stamp is cleared (row row-anna, number ${n}): no number of a team`,
+      `Match m1: the red stamp is not kept as sent (row row-anna, number ${n}): no number of a team`,
     ]);
   });
 
@@ -134,8 +134,8 @@ describe('checkedStamps', () => {
     expect(columns).toEqual(NOBODY);
     expect(db.from).not.toHaveBeenCalled();
     expect(warned()).toEqual([
-      'Match m1: the red stamp is cleared (row row-anna, number 1): no team was found on that side',
-      'Match m1: the blue stamp is cleared (row null, number 2): no team was found on that side',
+      'Match m1: the red stamp is not kept as sent (row row-anna, number 1): no team was found on that side',
+      'Match m1: the blue stamp is not kept as sent (row null, number 2): no team was found on that side',
     ]);
   });
 

@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed, sequenceTaken } from '../../common/database-failed';
+import { unreadable } from '../../common/log-reason';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
 import { cardSideColumns } from '../penalties/card-side';
@@ -169,7 +170,7 @@ export class ProtestsService {
       .select('*')
       .single();
     // A server error, never a 400: the pad sends its undo again on a 5xx only.
-    if (error) throw new Error(`Protest ${protestId} was not voided: ${error.message}`);
+    if (error) throw unreadable('the write of match_protests', error);
     return data;
   }
 
@@ -232,7 +233,7 @@ export class ProtestsService {
       .select('*')
       .eq('client_uuid', clientUuid)
       .maybeSingle();
-    if (error) throw new Error(`Could not read a saved protest: ${error.message}`);
+    if (error) throw unreadable('the read of match_protests', error);
     const stored = data as Row | null;
     if (stored && stored['match_id'] !== matchId) {
       throw entryIdTaken('protest');

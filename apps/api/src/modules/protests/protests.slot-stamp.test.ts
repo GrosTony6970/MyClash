@@ -156,25 +156,25 @@ describe('a stamp that is wrong is cleared, and the protest is saved', () => {
       'Marc, when the red team protests',
       'm-team',
       { stamp: { teamSlotId: 'row-marc', position: 1 } },
-      `red stamp is cleared (row row-marc, number 1): not a row of team ${TEAM_RED}`,
+      `red stamp is not kept as sent (row row-marc, number 1): not a row of team ${TEAM_RED}`,
     ],
     [
       'Anna, when the blue team protests',
       'm-team',
       { teamId: TEAM_BLUE, ...ANNA },
-      `blue stamp is cleared (row row-anna, number 1): not a row of team ${TEAM_BLUE}`,
+      `blue stamp is not kept as sent (row row-anna, number 1): not a row of team ${TEAM_BLUE}`,
     ],
     [
       'the number 11',
       'm-team',
       { stamp: { teamSlotId: 'row-anna', position: 11 } },
-      'red stamp is cleared (row row-anna, number 11): no number of a team',
+      'red stamp is not kept as sent (row row-anna, number 11): no number of a team',
     ],
     [
       'a Fighter’s protest',
       'm1',
       { teamId: undefined, registrationId: BLUE, ...ANNA },
-      'blue stamp is cleared (row row-anna, number 1): no team was found on that side',
+      'blue stamp is not kept as sent (row row-anna, number 1): no team was found on that side',
     ],
   ])('%s', async (_, matchId, body, why) => {
     const t = pad(undefined, matchId);

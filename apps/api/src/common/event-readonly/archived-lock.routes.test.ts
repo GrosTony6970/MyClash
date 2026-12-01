@@ -115,6 +115,7 @@ describe('the archived-Event lock, API-wide', () => {
       'POST matches/:id/clock',
       'POST matches/:id/exchanges',
       'POST matches/:id/level-resolution/advance',
+      'POST matches/:id/lineups',
       'POST matches/:id/penalties',
       'POST matches/:id/protests',
       'POST matches/:id/rounds/advance',
@@ -179,7 +180,9 @@ describe('the archived-Event lock, API-wide', () => {
     // 207: a team's `POST`, `PATCH`, `DELETE` and logo `POST` under
     // `tournaments/:tournamentId/teams` (team Tournaments 1b-1), placed by their Tournament.
     // 208: a team's members `PUT …/teams/:teamId/members` (1c-2a), placed by its Tournament.
-    expect(placed).toHaveLength(208);
+    // 209: a line-up's `POST matches/:id/lineups` (0296), placed by its bout and opted out as a
+    // protest's is.
+    expect(placed).toHaveLength(209);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

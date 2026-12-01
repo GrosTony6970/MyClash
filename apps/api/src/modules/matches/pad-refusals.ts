@@ -6,6 +6,7 @@ import {
   PENALTY_NOT_FOUND_CODE,
   PROTEST_NOT_FOUND_CODE,
 } from '@myclash/types/entry-not-found';
+import { LINEUP_NOT_A_SIDE_CODE } from '@myclash/types/lineup-not-a-side';
 import { MATCH_NOT_FOUND_CODE } from '@myclash/types/match-not-found';
 import { NOT_A_SIDE_CODE } from '@myclash/types/not-a-side';
 
@@ -21,8 +22,8 @@ const gone = (noun: string, code: string) => ({ message: `${noun} not found`, co
 export const matchNotFound = () => new NotFoundException(gone('Match', MATCH_NOT_FOUND_CODE));
 
 /**
- * The same, a 400: of the check every queued entry passes (`FrozenResultsGuard`), and of the colour
- * swap, when the bout goes between its read and the swap.
+ * The same, a 400: of the check every queued entry passes (`FrozenResultsGuard`), and of a door whose
+ * bout goes after that check: the colour swap's write, the line-up's read and write.
  */
 export const matchGone = () => new BadRequestException(gone('Match', MATCH_NOT_FOUND_CODE));
 
@@ -44,7 +45,7 @@ export const alreadyVoided = (entry: SheetEntry) =>
   new BadRequestException({ message: `${entry} is already voided`, code: ALREADY_VOIDED_CODE });
 
 /** An entry or a press sent under an id the server holds for another one. */
-export const entryIdTaken = (entry: 'hit' | 'card' | 'protest' | 'press') =>
+export const entryIdTaken = (entry: 'hit' | 'card' | 'protest' | 'press' | 'line-up') =>
   new BadRequestException({
     message: `This id is the id of another ${entry}`,
     code: ENTRY_ID_TAKEN_CODE,
@@ -53,3 +54,10 @@ export const entryIdTaken = (entry: 'hit' | 'card' | 'protest' | 'press') =>
 /** A forfeit, a card or a protest that names no side of its Match, in its door's words. */
 export const notASide = (message: string) =>
   new BadRequestException({ message, code: NOT_A_SIDE_CODE });
+
+/** A line-up whose team is neither side of its Match. The pad says it by its own code. */
+export const lineupNotASide = () =>
+  new BadRequestException({
+    message: 'This team is not a side of the Match',
+    code: LINEUP_NOT_A_SIDE_CODE,
+  });

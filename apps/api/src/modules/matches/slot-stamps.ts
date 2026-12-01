@@ -6,11 +6,12 @@ import type { NamedSide } from './named-side';
 
 /**
  * Who was on the piste when a hit, a card or a protest was entered: the stamps a pad sends, as they
- * are stored (rulings 1180, 1183, 1184). The one owner of their checks.
+ * are stored (rulings 1180, 1183, 1184). The one owner of their checks, and of a line-up's row.
  *
  * A stamp never refuses an entry: one that names the wrong row, or no number of a team, is cleared
- * (row and number) and logged, and the entry is saved. The one throw is a read that FAILED: read as
- * "an unknown row", it would erase who struck, for good. The pad keeps the entry and sends it again.
+ * (row and number; a line-up's door keeps its number) and logged, and the entry is saved. The one
+ * throw is a read that FAILED: read as "an unknown row", it would erase who struck, for good. The pad
+ * keeps the entry and sends it again.
  *
  * THE RACE. The organiser's roster save, or a force delete, deletes a member's row between the check
  * below and the entry's insert. The entry's key is checked at commit (0297), so the insert fails
@@ -60,8 +61,8 @@ export interface EntryStamp {
 }
 
 /**
- * The stamp of the side a card or a protest names, a side of the bout (`isSideOfBout`, asked by the
- * door first), checked as a hit's.
+ * The stamp of the side a card, a protest or a line-up names, a side of the bout (`isSideOfBout`,
+ * asked by the door first), checked as a hit's.
  */
 export async function checkedEntryStamp(
   db: Client,
@@ -123,10 +124,10 @@ async function teamsOfRows(
   return new Map(rows.map((row) => [row.id, row.team_id]));
 }
 
-/** Ids and a number only: a name never reaches the log. */
+/** Ids and a number only: a name never reaches the log. Words that fit a line-up, which keeps its number. */
 function cleared(matchId: string, side: Side, stamp: SlotStamp, why: string): null {
   logger.warn(
-    `Match ${matchId}: the ${side} stamp is cleared (row ${stamp.teamSlotId}, number ${stamp.position}): ${why}`,
+    `Match ${matchId}: the ${side} stamp is not kept as sent (row ${stamp.teamSlotId}, number ${stamp.position}): ${why}`,
   );
   return null;
 }

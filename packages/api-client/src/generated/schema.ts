@@ -8124,6 +8124,24 @@ export interface paths {
     patch: operations['ProtestsController_voidProtest'];
     trace?: never;
   };
+  '/api/v1/matches/{id}/lineups': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the line-ups of a match, voided ones included */
+    get: operations['LineupsController_listMatchLineups'];
+    put?: never;
+    /** Record who is on the piste for a team of a match */
+    post: operations['LineupsController_createLineup'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/teams': {
     parameters: {
       query?: never;
@@ -13238,6 +13256,22 @@ export interface components {
     };
     VoidProtestDto: {
       reason?: string;
+    };
+    CreateLineupDto: {
+      /** Format: uuid */
+      clientUuid: string;
+      /** Format: uuid */
+      teamId: string;
+      turn: number;
+      position: number;
+      /** Format: uuid */
+      teamSlotId: string | null;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      sentAt: string;
+      /** Format: uuid */
+      rewrites?: string | null;
     };
     CreateTeamDto: {
       name: string;
@@ -25901,6 +25935,48 @@ export interface operations {
     };
     responses: {
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LineupsController_listMatchLineups: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LineupsController_createLineup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateLineupDto'];
+      };
+    };
+    responses: {
+      201: {
         headers: {
           [name: string]: unknown;
         };

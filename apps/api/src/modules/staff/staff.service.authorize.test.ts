@@ -8,6 +8,7 @@ import {
 import { roleAtLeast, type OrgRole } from '@myclash/types';
 import { describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
+import { problemOf } from '../../common/api-exception.filter';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
@@ -428,6 +429,22 @@ describe('authorizeMatchScoring', () => {
     await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  // A pad holds a line-up by this code (the 2a plan, call 14): any other 404 is no verdict.
+  it.each([
+    ['an account', 'user-1', bareRequest],
+    ['a PIN session', null, staffRequest],
+  ])('names a bout that is not there to %s at a queue’s door', async (_, userId, request) => {
+    const { svc } = build({ userId, match: null });
+    const refused = await svc
+      .authorizeMatchScoring(request(), MATCH, 'leave-to-handler')
+      .catch((e) => e);
+    expect(problemOf(refused)).toEqual({
+      statusCode: 404,
+      code: 'match_not_found',
+      message: 'Match not found',
+    });
   });
 });
 

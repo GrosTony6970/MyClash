@@ -177,6 +177,8 @@ const EXPECTED_PUBLIC = [
   // The pad's prev/next tiles: a hidden bout answers as an unknown one, and an
   // outsider's neighbours skip an unpublished Tournament's bouts (rulings 81-83).
   'GET /matches/:id/neighbors',
+  // Who was on the piste for each team, read as its protests are: a hidden bout answers [] (0296).
+  'GET /matches/:id/lineups',
   'GET /matches/:id/penalties',
   // A bout's protests, read as its cards are: a hidden bout answers [] (0276).
   'GET /matches/:id/protests',

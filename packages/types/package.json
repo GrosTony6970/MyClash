@@ -54,6 +54,10 @@
       "types": "./dist/hema-ratings-id-taken.d.ts",
       "default": "./dist/hema-ratings-id-taken.js"
     },
+    "./lineup-not-a-side": {
+      "types": "./dist/lineup-not-a-side.d.ts",
+      "default": "./dist/lineup-not-a-side.js"
+    },
     "./lineups": {
       "types": "./dist/lineups.d.ts",
       "default": "./dist/lineups.js"

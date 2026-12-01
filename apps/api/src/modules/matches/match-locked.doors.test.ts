@@ -49,6 +49,7 @@ describe('the refusal of a locked bout', () => {
 
   /** The doors that refuse a locked bout, and how many times each file throws. */
   const DOORS: Record<string, number> = {
+    'modules/lineups/lineups.service.ts': 1,
     'modules/matches/clock.service.ts': 2,
     'modules/matches/late-press.ts': 1,
     'modules/matches/level-step.ts': 2,
