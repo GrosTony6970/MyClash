@@ -50,7 +50,8 @@ export async function putBackSinceCard(
 /**
  * Whether any forfeit of the bout was taken back at or after the card was saved (ruling 1132). Any
  * forfeit counts, of either side and for any reason: a take-back puts the bout back in play, and a
- * resend must not end it again over the organiser's hand (ruling 1111). One a reserve closed (ruling
+ * resend must not end it again over the organiser's hand (ruling 1111). The take-back of a record
+ * whose bout was fought since puts nothing back, and counts too: that bout is over. One a reserve closed (ruling
  * 1215) counts for a card of its own side alone: its take-back puts nothing back in play, so it
  * stops no card of the reserve, but it is the organiser's hand on the Fighter it names, whom they
  * may have put back on the bout. The time of the take-back places it, not the time the forfeit was

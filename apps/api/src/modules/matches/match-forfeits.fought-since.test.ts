@@ -97,6 +97,7 @@ describe('the Void of a forfeit cut short, its bout moved on since', () => {
     ['won 5-3 by Ana, found waiting', WON_5_3, WAITING],
     ['lost by Ana', { ...WON_5_3, winner_registration_id: 'reg-marc' }, FOUND],
     ['in play now, found waiting', { ...FOUND, status: 'paused' }, WAITING],
+    // The take-back reads neither column: the proof is that nothing but the record is written.
     ['of a Pool, won 5-3 by Ana', { ...WON_5_3, pool_id: 'pool-1', bracket_slot_id: null }, FOUND],
     ['of a bracket, won 5-3 by Ana', { ...WON_5_3, bracket_slot_id: 'slot-1' }, FOUND],
   ])('%s: the record is voided, the bout is left alone, Ana is settled', async (_, bout, found) => {

@@ -2903,7 +2903,8 @@ export const organizer = {
       'Un seul enregistrement à la fois. Annulez celui-ci pour enregistrer un autre résultat.',
     voidRecord: 'Annuler cet enregistrement',
     voidRecordTitle: 'Annuler cet enregistrement ?',
-    voidRecordBodyRestores: 'L’assaut retrouve le résultat qu’il avait avant.',
+    voidRecordBodyRestores:
+      'L’assaut retrouve le résultat qu’il avait avant. S’il a été disputé après cet enregistrement, il garde le résultat obtenu.',
     voidRecordBodyUnadvances:
       'Dans un tableau, le combattant qualifié par cet enregistrement est retiré du tour suivant.',
     voidRecordBodyReopensOne:

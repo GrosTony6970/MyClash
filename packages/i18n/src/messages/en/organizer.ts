@@ -2932,7 +2932,8 @@ export const organizer = {
     // Assembled per record by void-confirm-copy.ts. The single string these
     // replace claimed "the other bouts this record closed are reopened too"
     // for EVERY record — false for a cascaded child, which closed none.
-    voidRecordBodyRestores: 'The match goes back to the result it had before.',
+    voidRecordBodyRestores:
+      'The match goes back to the result it had before. If it was fought after this record, it keeps the result of that fight.',
     voidRecordBodyUnadvances: 'On a bracket, whoever this record sent through is un-advanced.',
     voidRecordBodyReopensOne:
       'If nothing else holds the fighter out, they are back in the tournament, and the one other pool bout this record closed is reopened too. Otherwise that bout stays forfeited.',
