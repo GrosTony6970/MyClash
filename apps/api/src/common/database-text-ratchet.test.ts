@@ -86,6 +86,9 @@ export function rawTextSites(source: string): number[] {
  * text changes with the server and its language, and the test double says what it likes; the code does
  * neither. A line that asks the code too is right: the text then only says which constraint, or which
  * of a function's own words (`P0001`).
+ *
+ * What it cannot see: a decision that runs over two lines, and one that asks the code beside an `||`
+ * (`error.code === 'x' && a || /unique/.test(error.message)`).
  */
 const DECIDES_BY_TEXT = new RegExp(
   `${ERROR_LIKE}[!?]*\\.message\\??\\.(?:includes|match|startsWith|indexOf|toLowerCase)\\b` +
@@ -99,16 +102,19 @@ export function textDecisions(source: string): number[] {
     .flatMap((line, i) => (DECIDES_BY_TEXT.test(line) && !ASKS_THE_CODE.test(line) ? [i + 1] : []));
 }
 
-/** Not a database's text, or a function's own words under a code asked elsewhere. */
-const TEXT_IS_THE_ANSWER = [
-  'common/entrant-kind-refusal.ts', // a trigger's own words, after its P0001
-  'common/fastify-adapter-options.ts', // the server's own refusal of a body
-  'common/storage-bucket.ts', // the file store, which has no such code
-  'modules/clubs/clubs.service.ts', // the file store
-  'modules/leagues/leagues.service.ts', // the file store
-  'modules/teams/team-refusals.ts', // a function's own words, after its P0001
-  'modules/workshops/workshop-instructor-photo.ts', // the file store, twice
-];
+/**
+ * Not a database's text, or a function's own words under a code asked elsewhere: how many sites each
+ * file holds, so a new one in a file listed here is seen too.
+ */
+const TEXT_IS_THE_ANSWER: Record<string, number> = {
+  'common/entrant-kind-refusal.ts': 1, // a trigger's own words, after its P0001
+  'common/fastify-adapter-options.ts': 1, // the server's own refusal of a body
+  'common/storage-bucket.ts': 1, // the file store, which has no such code
+  'modules/clubs/clubs.service.ts': 1, // the file store
+  'modules/leagues/leagues.service.ts': 1, // the file store
+  'modules/teams/team-refusals.ts': 1, // a function's own words, after its P0001
+  'modules/workshops/workshop-instructor-photo.ts': 2, // the file store
+};
 
 describe('a refusal decided by the database’s text', () => {
   it('finds it, and passes one that asks the code', () => {
@@ -125,10 +131,13 @@ describe('a refusal decided by the database’s text', () => {
   });
 
   it('no site in the API', () => {
-    const found = walk(SRC)
-      .filter((full) => textDecisions(readFileSync(full, 'utf8')).length > 0)
-      .map((full) => path.relative(SRC, full).replace(/\\/g, '/'));
-    expect(found.sort(), 'ask the code: isUniqueViolation').toEqual(TEXT_IS_THE_ANSWER);
+    const found = walk(SRC).flatMap((full): Array<[string, number]> => {
+      const sites = textDecisions(readFileSync(full, 'utf8')).length;
+      return sites > 0 ? [[path.relative(SRC, full).replace(/\\/g, '/'), sites]] : [];
+    });
+    expect(Object.fromEntries(found), 'ask the code: isUniqueViolation').toEqual(
+      TEXT_IS_THE_ANSWER,
+    );
   });
 });
 
