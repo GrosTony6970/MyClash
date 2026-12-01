@@ -709,7 +709,8 @@ export class ReviewQueueService {
         status: 'rejected',
         rejection_reason: rejectionReason,
         reviewed_by_user_id: actorUserId,
-        reviewed_at: now,
+        // A club request has no `reviewed_at`: PostgREST would refuse the whole write.
+        ...(table === 'deletion_requests' ? { reviewed_at: now } : {}),
         updated_at: now,
       })
       .eq('id', id);
