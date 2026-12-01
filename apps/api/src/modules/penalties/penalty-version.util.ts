@@ -1,9 +1,14 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PenaltyCard } from '@myclash/rulesets';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
+
+/** A version snapshotted already: `UNIQUE(penalty_ruleset_id, version)`. */
+const UNIQUE_VIOLATION = '23505';
+/** The door of the freeze's reports (ruling 1155: the pin is saved by then). */
+const FREEZE_DOOR = 'penalties/freeze';
 
 /** One penalty_ruleset_entries row as serialised into a version snapshot. */
 export interface PenaltyVersionEntry {
@@ -106,24 +111,31 @@ export async function freezePenaltyRulesetVersion(
   rulesetId: string,
   actorUserId?: string,
 ): Promise<void> {
-  const { data } = await supabase.service
+  const { data, error: readError } = await supabase.service
     .from('penalty_rulesets')
     .select('*, penalty_ruleset_entries(*)')
     .eq('id', rulesetId)
     .maybeSingle();
+  if (readError) reportDatabaseFault('the read of penalty_rulesets', readError, FREEZE_DOOR);
   const ruleset = data as Row | null;
   if (!ruleset || ruleset['built_in']) return;
 
   const { error } = await supabase.service
     .from('penalty_ruleset_versions')
     .insert({ ...buildPenaltyVersionRow(ruleset, actorUserId), is_frozen: true });
-  if (error && /unique|duplicate/i.test(error.message)) {
-    // Already snapshotted (e.g. via publish) — just flip the freeze flag.
-    await supabase.service
-      .from('penalty_ruleset_versions')
-      .update({ is_frozen: true })
-      .eq('penalty_ruleset_id', rulesetId)
-      .eq('version', ruleset['version']);
+  if (!error) return;
+  if (error.code !== UNIQUE_VIOLATION) {
+    reportDatabaseFault('the write of penalty_ruleset_versions', error, FREEZE_DOOR);
+    return;
+  }
+  // Already snapshotted (e.g. via publish) — just flip the freeze flag.
+  const { error: flagError } = await supabase.service
+    .from('penalty_ruleset_versions')
+    .update({ is_frozen: true })
+    .eq('penalty_ruleset_id', rulesetId)
+    .eq('version', ruleset['version']);
+  if (flagError) {
+    reportDatabaseFault('the write of penalty_ruleset_versions', flagError, FREEZE_DOOR);
   }
 }
 
