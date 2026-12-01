@@ -23,7 +23,14 @@ import {
   type SupabaseRow,
   type WriteSink,
 } from './supabase-chain-internals';
-import { inRange, likeRow, notInRow, orPredicate } from './supabase-chain-predicates';
+import {
+  inRange,
+  likeRefusal,
+  likeRow,
+  notInRow,
+  orPredicate,
+  orRefusal,
+} from './supabase-chain-predicates';
 
 /**
  * Compare two PRESENT cells for `order`. Nulls never reach here — where they
@@ -205,8 +212,14 @@ function installNarrowing(chain: SupabaseChain, log: QueryLog, set: RowSet, mode
     if (operator !== 'eq') throw unsupported('not', `operator "${operator}"`);
     return narrow('not', [c, operator, v], (row) => row[c] !== v);
   });
-  chain.ilike = vi.fn((c: string, p: string) => narrow('ilike', [c, p], likeRow(c, p)));
-  chain.or = vi.fn((source: string) => narrow('or', [source], orPredicate(source)));
+  chain.ilike = vi.fn((c: string, p: string) => {
+    mode.refused ??= likeRefusal(p);
+    return narrow('ilike', [c, p], likeRow(c, p));
+  });
+  chain.or = vi.fn((source: string) => {
+    mode.refused ??= orRefusal(source);
+    return narrow('or', [source], orPredicate(source));
+  });
   installRanges(chain, narrow, mode);
   installPaging(chain, log, set);
 }

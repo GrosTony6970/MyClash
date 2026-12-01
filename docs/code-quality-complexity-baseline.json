@@ -287,7 +287,7 @@
     "apps/api/src/modules/fighters/referee-stats.ts:161",
     "apps/api/src/modules/hema-ratings/hema-ratings.service.ts:319",
     "apps/api/src/modules/hema-ratings/hema-ratings.service.ts:674",
-    "apps/api/src/modules/identity/global-person-resolver.service.ts:165",
+    "apps/api/src/modules/identity/global-person-resolver.service.ts:168",
     "apps/api/src/modules/leagues/league-membership-requests.service.test.ts:12",
     "apps/api/src/modules/leagues/league-membership-requests.service.ts:148",
     "apps/api/src/modules/leagues/league-membership-requests.service.ts:66",

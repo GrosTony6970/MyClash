@@ -131,6 +131,9 @@ function maskEmail(email: string): string {
  *           or the brother at the family address, whose profiles were minted
  *           without the email.
  *
+ * Tiers 2 and 3 keep the profiles of the SAME NAME (`sameName`): a `%` or a `_` an organiser typed
+ * is no wildcard. A name with no letter and no digit is no name, and links nothing there.
+ *
  * Each tier only auto-links on a UNIQUE hit; two or more candidates fall
  * through, so ambiguous namesakes still mint fresh. The conservatism is
  * intentional: a wrong auto-merge fragments cross-event identity in ways that

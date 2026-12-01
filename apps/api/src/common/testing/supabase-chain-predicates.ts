@@ -42,20 +42,29 @@ function rangeOrder(cell: unknown, value: unknown): number | null {
  * — so treating this as a plain substring test would quietly widen every exact
  * one and let those tests assert less than they appear to.
  *
- * Regex metacharacters are escaped FIRST, so the dots in an email match dots
- * rather than any character.
+ * PostgREST writes every `*` of the pattern as `%`. A backslash makes the next
+ * character a plain one; nothing after it is refused (`endsOnEscape`).
  *
  * A non-string cell never matches. `col ILIKE x` over NULL evaluates to NULL,
  * which is not TRUE, so Postgres does not return the row.
  */
 function likeMatcher(pattern: string): (cell: unknown) => boolean {
   const source = pattern
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/%/g, '.*')
-    .replace(/_/g, '.');
-  const expression = new RegExp(`^${source}$`, 'i');
+    .replace(/\*/g, '%')
+    .replace(/\\(.)|[%_]|[.+?^${}()|[\]\\]/gs, (found: string, plain: string | undefined) => {
+      if (plain !== undefined) return plain.replace(/[.*+?^${}()|[\]\\]/, '\\$&');
+      return { '%': '.*', _: '.' }[found] ?? `\\${found}`;
+    });
+  const expression = new RegExp(`^${source}$`, 'is');
   return (cell) => typeof cell === 'string' && expression.test(cell);
 }
+
+/** A pattern whose last backslash has nothing to escape: Postgres refuses it (22025). */
+const endsOnEscape = (pattern: string): boolean => /^(?:[^\\]|\\.)*\\$/s.test(pattern);
+
+/** The refusal of an `ilike` whose pattern ends so, as the filter or inside an `.or()`. */
+const LAST_ESCAPE = { code: '22025', message: 'LIKE pattern: last escape' };
+export const likeRefusal = (pattern: string) => (endsOnEscape(pattern) ? LAST_ESCAPE : undefined);
 
 /** `ilike` as a row predicate, compiled once per call — the shape `inRange` uses. */
 export const likeRow = (column: string, pattern: string) => {
@@ -106,6 +115,13 @@ export function orPredicate(source: string): (row: SupabaseRow) => boolean {
   const terms = parseOr(source).map((term) => orRow(term));
   return (row) => terms.some((matches) => matches(row));
 }
+
+/** The refusal of an `.or()` string: one of its `ilike` patterns ends on a lone backslash. */
+export const orRefusal = (source: string) =>
+  parseOr(source)
+    .filter(({ operator }) => operator === 'ilike')
+    .map(({ value }) => likeRefusal(value as string))
+    .find(Boolean);
 
 /**
  * `.not(column, 'in', '(a,b)')` as a row predicate.

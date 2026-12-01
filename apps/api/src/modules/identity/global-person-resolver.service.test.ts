@@ -114,7 +114,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('Tier 2 — links by name + club + DOB', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-ncd', email: null, date_of_birth: '1990-04-15' }],
+      data: [{ id: 'gp-ncd', given_name: 'Jean', family_name: 'Dupont' }],
       error: null,
     });
 
@@ -135,7 +135,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('Tier 3 — links by unique name + club when no DOB (the E2E-7 dedup case)', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-nc', email: null, date_of_birth: null }],
+      data: [{ id: 'gp-nc', given_name: 'Jean', family_name: 'Dupont' }],
       error: null,
     });
 
@@ -155,7 +155,8 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
 
   it('Tier 3 ambiguous (≥2 hits) mints fresh — no false merge', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
-    queue('global_persons', { data: [{ id: 'x' }, { id: 'y' }], error: null }); // Tier 3 ambiguous
+    const namesake = (id: string) => ({ id, given_name: 'Jean', family_name: 'Dupont' });
+    queue('global_persons', { data: [namesake('x'), namesake('y')], error: null }); // Tier 3 ambiguous
     queue('global_persons', { data: { id: 'gp-fresh2' }, error: null }); // mint
 
     const svc = new GlobalPersonResolverService(supabase as never);

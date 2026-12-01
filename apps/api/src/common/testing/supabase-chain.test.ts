@@ -386,6 +386,22 @@ describe('a seeded table refuses what it cannot model', () => {
     expect(idsFrom(single.data)).toEqual(['a', 'b', 'c', 'd']);
   });
 
+  it('reads * as %, and a character after a backslash as itself', async () => {
+    const from = supabaseFrom({
+      global_persons: { rows: [{ id: 'a%' }, { id: 'ab' }, { id: 'a\\' }] },
+    });
+    const matched = async (pattern: string) =>
+      idsFrom((await from('global_persons').select().ilike('id', pattern)).data);
+    expect(await matched('a*')).toEqual(['a%', 'ab', 'a\\']);
+    expect(await matched('a\\%')).toEqual(['a%']);
+    expect(await matched('a\\\\')).toEqual(['a\\']);
+  });
+
+  it('refuses a pattern that ends on a backslash, as Postgres does', async () => {
+    const answer = await supabaseFrom(NAMES)('global_persons').select().ilike('name', 'Lyon\\');
+    expect(answer).toMatchObject({ data: null, error: { code: '22025' } });
+  });
+
   it('reads a dot in the pattern literally rather than as any character', async () => {
     // `d` differs from `a` only at the dot. Leaving the regex escape out turns
     // every email lookup into a wildcard, which is how a login matches the

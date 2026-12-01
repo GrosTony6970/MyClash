@@ -977,8 +977,8 @@ export class PersonsService {
 
   /**
    * create_new: resolve to an existing global identity or mint a fresh one, via the shared
-   * resolver (Tier hema/name+club+DOB/name+club/email). This is what stops a roster imported
-   * per-event without email/DOB from minting a duplicate global_persons row per event.
+   * resolver (HEMA id and name, name+club+DOB, name+club, email and name). This is what stops a
+   * roster imported per-event without email/DOB from minting a duplicate global_persons row per event.
    */
   private async resolveProfile(
     personId: string,

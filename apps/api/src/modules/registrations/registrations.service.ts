@@ -584,7 +584,7 @@ export class RegistrationsService {
       return { fighterId: p.global_person_id, mintedIdentity: null };
     }
 
-    // Reuse an existing global identity when one matches (HEMA id, name+club+DOB,
+    // Reuse an existing global identity when one matches (HEMA id and name, name+club+DOB,
     // or a unique name+club) — only mint when there's no confident match. This
     // is what stops a person registered across events from accumulating a
     // duplicate global_persons row per event.
