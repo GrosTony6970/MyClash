@@ -82,7 +82,7 @@ const EXPECTED_ROUNDS: Readonly<Record<string, number>> = {
 };
 
 const MATCHES_CSV_HEADER =
-  'match_id,round_code,match_label,status,red_registration_id,blue_registration_id,red_score,blue_score,winner_registration_id,end_reason';
+  'match_id,round_code,match_label,status,red_registration_id,blue_registration_id,red_team_id,blue_team_id,red_score,blue_score,winner_registration_id,winner_team_id,end_reason';
 const EXCHANGES_CSV_HEADER =
   'exchange_id,match_id,sequence,type,first_striker,first_strike_value,afterblow_value,voided';
 const RANKINGS_CSV_HEADER = 'rank,name,wins,points_for,points_against';
@@ -144,7 +144,7 @@ test.describe('exports', () => {
     expect(matchLines).toHaveLength(MATCHES + 1);
 
     const matchRows = matchLines.slice(1).map((line) => {
-      const [id, roundCode, , status, , , redScore, blueScore, winner] = splitCsvRow(line);
+      const [id, roundCode, , status, , , , , redScore, blueScore, winner] = splitCsvRow(line);
       return {
         id: id!,
         roundCode: roundCode!,

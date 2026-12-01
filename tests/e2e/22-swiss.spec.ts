@@ -99,10 +99,10 @@ test.describe(SWISS ? 'Swiss system' : 'Swiss system (set E2E_SWISS=1 to run)', 
 
     expectEngineDecided(swiss);
 
-    // The bout labels the exchange round codes (`LSW-S3-M2`) are built from.
+    // Each bout is named by its code, in board order.
     for (const round of swiss.rounds) {
       for (const [index, match] of round.matches.entries()) {
-        expect(match.matchNumberLabel).toBe(`SW-R${round.roundNumber}-M${index + 1}`);
+        expect(match.roundCode).toBe(`LSW-S${round.roundNumber}-M${index + 1}`);
       }
     }
 

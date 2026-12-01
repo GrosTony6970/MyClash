@@ -167,14 +167,14 @@ export function expectedBuchholz(
 export function expectEngineDecided(swiss: SwissRounds): void {
   for (const round of swiss.rounds) {
     for (const match of round.matches) {
-      expect(match.status, `${match.matchNumberLabel} did not complete`).toBe('completed');
+      expect(match.status, `${match.roundCode} did not complete`).toBe('completed');
       expect(
         match.winnerRegistrationId,
-        `${match.matchNumberLabel} completed with no winner`,
+        `${match.roundCode} completed with no winner`,
       ).not.toBeNull();
       const winnerScore =
         match.winnerRegistrationId === match.redRegistrationId ? match.redScore : match.blueScore;
-      expect(winnerScore, `${match.matchNumberLabel} winner did not reach the cap`).toBe(POINT_CAP);
+      expect(winnerScore, `${match.roundCode} winner did not reach the cap`).toBe(POINT_CAP);
     }
   }
 }
