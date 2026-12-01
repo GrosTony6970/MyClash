@@ -115,7 +115,9 @@ describe('PenaltiesService.voidPenalty: a black card that ended its bout', () =>
 
     await undo();
 
-    expect(selectsFor(db.from, 'match_forfeits')[0]).toBe('id, replaced_at, created_at');
+    expect(selectsFor(db.from, 'match_forfeits')[0]).toBe(
+      'id, replaced_at, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+    );
     // The first read of the table is the leaf's; the forfeit service's follow.
     expect(filtersFor(db.from, 'match_forfeits', 'eq').slice(0, 2)).toEqual([
       ['match_id', 'm1'],

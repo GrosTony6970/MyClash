@@ -127,11 +127,11 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
       ['forfeiting_registration_id', 'reg-blue'],
       ['match_id', 'm1'],
     ]);
-    expect(selectsFor(again.db.from, 'match_forfeits')).toEqual([RECORD_SELECT, 'id']);
-    expect(filtersFor(again.db.from, 'match_forfeits', 'is')).toEqual([
-      ['voided_at', null],
-      ['replaced_at', null],
+    expect(selectsFor(again.db.from, 'match_forfeits')).toEqual([
+      RECORD_SELECT,
+      'id, replaced_at, forfeiting_registration_id, forfeiting_team_id',
     ]);
+    expect(filtersFor(again.db.from, 'match_forfeits', 'is')).toEqual([['voided_at', null]]);
     expect(log).toHaveBeenCalledWith(
       `A resend of the black card of registration reg-blue saved at ${SAVED_AT} forfeits nothing: a forfeit of bout m1 was taken back since`,
     );

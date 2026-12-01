@@ -31,7 +31,7 @@ const RECORD_SELECT =
   'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at';
 
 /** The read of a team black-card forfeit taken back since the card was saved. */
-const TAKEN_BACK_SELECT = 'id';
+const TAKEN_BACK_SELECT = 'id, replaced_at, forfeiting_registration_id, forfeiting_team_id';
 
 /** The forfeit's write that kept its result (`stampResultingState`). */
 const stamps = (db: ReturnType<typeof teamCardBout>['db']) =>

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { BLACK_CARD_REASONS } from '@myclash/rulesets';
-import { isReplaced } from '../matches/forfeit-replaced';
+import { hasLeftItsBout, isReplaced, SIDES_OF_ITS_BOUT } from '../matches/forfeit-replaced';
 import type { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -69,7 +69,8 @@ async function otherLiveBlackCardsOnBout(db: Client, card: Row) {
 }
 
 /**
- * The live forfeit this black card made on its bout, or null.
+ * The forfeit this black card made on its bout, or null: the live one before one a reserve closed
+ * (ruling 1215), as both stand when the Fighter came back on the bout and got a black card.
  *
  * Null too while ANOTHER live black card of that side is on the bout: a
  * black card given on an ended bout is saved and its own forfeit refused, so
@@ -82,12 +83,13 @@ async function blackCardForfeit(db: Client, card: Row): Promise<Row | null> {
   const side = savedCardSide(card);
   const forfeits = await db
     .from('match_forfeits')
-    .select('id, replaced_at, created_at')
+    .select(`id, replaced_at, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`)
     .eq('match_id', card['match_id'] as string)
     .eq(side.kind === 'team' ? 'forfeiting_team_id' : 'forfeiting_registration_id', side.id)
     .in('reason', BLACK_CARD_REASONS)
     .is('voided_at', null);
-  return rowsOf('The forfeit of the black card', forfeits)[0] ?? null;
+  const records = rowsOf('The forfeit of the black card', forfeits);
+  return records.find((record) => !isReplaced(record)) ?? records[0] ?? null;
 }
 
 /**
@@ -98,7 +100,8 @@ async function blackCardForfeit(db: Client, card: Row): Promise<Row | null> {
  * of the Event, with no super admin bypass: a super admin is the one caller
  * who gets this far. A reserve in the Fighter's place is not undone by it (it
  * never writes `bracket_slots`): the organiser voids the closed record first,
- * which brings back no bout, and the card then has no forfeit to take back.
+ * which brings back no bout, and the card then has no forfeit to take back. So is one whose close
+ * failed (`hasLeftItsBout`).
  *
  * A later forfeit of the Fighter and a confirmed review no longer refuse
  * (rulings 106, 107): they were refused only because the void wrote back the
@@ -110,7 +113,7 @@ async function assertUndoable(deps: Deps, forfeit: Row, card: Row): Promise<void
   if (await deps.frozenResults?.isEventOver(card['match_id'] as string)) {
     throw refused('The Event is over: nobody could end the bouts this black card closed');
   }
-  if (isReplaced(forfeit)) {
+  if (isReplaced(forfeit) || hasLeftItsBout(forfeit)) {
     throw refused('A reserve took the place of the fighter this black card put out');
   }
 }

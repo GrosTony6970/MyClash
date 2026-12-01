@@ -1,7 +1,8 @@
 import { ConflictException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { filtersFor, scopedTo, writesTo } from '../../common/testing/supabase-chain';
+import { scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import {
+  AFTER_THE_CARD,
   FORFEIT,
   REFUSED,
   blackCard,
@@ -96,7 +97,9 @@ describe('a black card of the reserve who took a no-show’s place', () => {
     await send(again);
 
     forfeitedByChloe(again);
-    expect(filtersFor(again.db.from, 'match_forfeits', 'is')).toContainEqual(['replaced_at', null]);
+    expect(selectsFor(again.db.from, 'match_forfeits')[1]).toBe(
+      'id, replaced_at, forfeiting_registration_id, forfeiting_team_id',
+    );
   });
 
   it('its take-back puts her bout back, and leaves Paul’s record', async () => {
@@ -130,6 +133,69 @@ describe('the black card of the Fighter a reserve replaced', () => {
     // The card is a cause of his status: he is settled, as after any card.
     expect(again.status.calls.map(({ input }) => input.registrationId)).toEqual(['reg-paul']);
     log.mockRestore();
+  });
+
+  // Ruling 1111: the organiser voided it and put him back on the bout, and kept the card.
+  it('sent again, his closed record taken back since and he back on the bout: nothing', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const again = door({
+      cards: [PAULS_CARD],
+      otherForfeits: [{ ...PAULS, voided_at: '2026-10-20T10:02:00.000Z' }],
+      bout: { blue_registration_id: 'reg-paul' },
+    });
+
+    await expect(send(again, 'reg-paul')).resolves.toMatchObject({ id: 'card-paul' });
+
+    expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
+    expect(writesTo(again.db, 'matches')).toEqual([]);
+    log.mockRestore();
+  });
+
+  // Both stand: he was put back by hand over his closed record, then got a black card.
+  const BACK = { blue_registration_id: 'reg-paul' };
+  const LIVE = {
+    ...PAULS,
+    id: 'forfeit-live',
+    replacement_registration_id: null,
+    replaced_at: null,
+  };
+
+  it('sent again over both his records: the live one is repaired', async () => {
+    const again = door({ cards: [PAULS_CARD], otherForfeits: [PAULS, LIVE], bout: BACK });
+
+    await send(again, 'reg-paul');
+
+    expect(writesTo(again.db, 'matches')).toHaveLength(1);
+    expect(writesTo(again.db, 'match_forfeits').map((write) => scopedTo(write, 'id'))).toEqual([
+      'forfeit-live',
+    ]);
+  });
+
+  it('is taken back over both his records: the live one is', async () => {
+    const ended = { ...AFTER_THE_CARD, ...BACK };
+    const { db, undo } = setup({
+      forfeit: null,
+      cards: [PAULS_CARD],
+      otherForfeits: [PAULS, { ...LIVE, resulting_match_state: AFTER_THE_CARD }],
+      bout: ended,
+    });
+
+    await undo('card-paul');
+
+    expect(writesTo(db, 'match_forfeits').map((write) => scopedTo(write, 'id'))).toEqual([
+      'forfeit-live',
+    ]);
+    expect(writesTo(db, 'match_penalties')).toHaveLength(1);
+  });
+
+  it('is not taken back when the close of its record failed', async () => {
+    const matches = { red_registration_id: 'reg-red', blue_registration_id: 'reg-blue' };
+    const { db, undo } = door({ cards: [PAULS_CARD], otherForfeits: [{ ...LIVE, matches }] });
+
+    const refusal = await undo('card-paul').catch((error: unknown) => error);
+
+    expect((refusal as ConflictException).getResponse()).toMatchObject(REFUSED);
+    expect(db.writes).toEqual([]);
   });
 
   it('is not taken back while its closed record stands', async () => {

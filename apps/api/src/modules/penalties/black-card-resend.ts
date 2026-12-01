@@ -1,5 +1,6 @@
 import { HttpException, Logger } from '@nestjs/common';
 import { BLACK_CARD_REASONS } from '@myclash/rulesets';
+import { isReplaced } from '../matches/forfeit-replaced';
 import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { MatchForfeitsService } from '../matches/match-forfeits.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -19,7 +20,10 @@ export interface BlackCardDeps {
   rescore: (bout: { id: string; status: string | null }, causedAt?: string) => Promise<void>;
 }
 
-/** The live forfeit a black card of this side made on the bout, or null. */
+/**
+ * The forfeit a black card of this side made on the bout, or null: the live one before one a reserve
+ * closed (ruling 1215), as both stand when the Fighter came back on the bout and got a black card.
+ */
 async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Promise<Row | null> {
   const { data, error } = await db
     .from('match_forfeits')
@@ -31,7 +35,8 @@ async function liveCardForfeit(db: Client, matchId: string, side: CardSide): Pro
     .is('voided_at', null);
   // Read as none, a resend forfeited the bout again over a record a first send left half done.
   if (error) throw new Error(`The forfeit of the black card was not read: ${error.message}`);
-  return ((data ?? []) as unknown as Row[])[0] ?? null;
+  const records = (data ?? []) as unknown as Row[];
+  return records.find((record) => !isReplaced(record)) ?? records[0] ?? null;
 }
 
 /** A refusal in a log's words: its status, its code when it has one, and its words, which are ours. */
@@ -86,7 +91,7 @@ export async function forfeitOnResend(
   const record = await liveCardForfeit(deps.db, bout.id, card.side);
   if (record) return deps.forfeits.repairCardForfeit(record, actor);
   if (bout.status === 'completed') return;
-  const stop = await putBackSinceCard(deps.db, bout, card.savedAt);
+  const stop = await putBackSinceCard(deps.db, bout, card);
   if (stop) {
     logger.log(
       `A resend of the black card of ${card.side.kind} ${card.side.id} saved at ${card.savedAt} forfeits nothing: ${stop}`,

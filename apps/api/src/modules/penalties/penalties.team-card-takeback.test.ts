@@ -27,7 +27,7 @@ const RECORD_SELECT =
   'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at';
 
 /** The read of a forfeit taken back since the card was saved. */
-const TAKEN_BACK_SELECT = 'id';
+const TAKEN_BACK_SELECT = 'id, replaced_at, forfeiting_registration_id, forfeiting_team_id';
 
 describe('a team black card sent again after its forfeit was taken back', () => {
   /** The card's forfeit, written after the card was saved, then voided by an organiser. */
