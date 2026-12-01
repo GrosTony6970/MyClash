@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../common/observability/sentry';
 import { scopedTo, supabaseChain } from '../../common/testing/supabase-chain';
+import { rescoreAfterSave } from './rescore-after-save';
 import {
   BOUT,
   hit,
@@ -41,7 +42,7 @@ const SWAPPED_BOUT = () =>
 // Léa's hits are blue now, Marc's red: 4-5.
 const SWAPPED_SHEET = [hit(1, 'blue', 3), hit(2, 'red', 2), hit(3, 'blue', 2), hit(4, 'red', 2)];
 
-describe('ScoringService.recomputeAfterColourSwap (ruling 1206)', () => {
+describe('ScoringService.recomputeKeepingResult (ruling 1206)', () => {
   it('a swapped semi-final stays finished, with its winner, and the bracket is not told', async () => {
     const { service, written, matchCompletion, leagueRescore } = setup(
       SWAPPED_BOUT(),
@@ -49,7 +50,7 @@ describe('ScoringService.recomputeAfterColourSwap (ruling 1206)', () => {
       RUNNING_EVENT,
     );
 
-    await expect(service.recomputeAfterColourSwap(BOUT)).resolves.toEqual({
+    await expect(service.recomputeKeepingResult(BOUT)).resolves.toEqual({
       redScore: 4,
       blueScore: 5,
     });
@@ -72,11 +73,11 @@ describe('ScoringService.recomputeAfterColourSwap (ruling 1206)', () => {
 
   // The swap has landed: an error is answered by a second press, which swaps back.
   it.each([
-    ['the bout', 'matches', 'the read of matches: no code'],
-    ['the record that may hold it', 'match_forfeits', null],
-    ['its hits', 'exchanges', null],
-    ['its cards', 'match_penalties', null],
-  ])('%s cannot be read: reported, never thrown', async (_, table, said) => {
+    ['the bout', 'matches', 'scoring/score-read'],
+    ['the record that may hold it', 'match_forfeits', 'matches/swap-colours'],
+    ['its hits', 'exchanges', 'matches/swap-colours'],
+    ['its cards', 'match_penalties', 'matches/swap-colours'],
+  ])('%s cannot be read: reported, never thrown', async (_, table, door) => {
     const logged: string[] = [];
     vi.spyOn(Logger.prototype, 'error').mockImplementation((line: unknown) => {
       logged.push(String(line));
@@ -93,16 +94,20 @@ describe('ScoringService.recomputeAfterColourSwap (ruling 1206)', () => {
       name === table ? supabaseChain(FETCH_FAILED) : real(name),
     ) as never;
 
-    await expect(service.recomputeAfterColourSwap(BOUT)).resolves.toBeNull();
+    // As the swap's door asks it.
+    await rescoreAfterSave(BOUT, 'matches/swap-colours', () =>
+      service.recomputeKeepingResult(BOUT),
+    );
 
     expect(written()).toBeUndefined();
-    expect(vi.mocked(captureApiException).mock.calls.map(([, at]) => at)).toEqual([
-      { door: 'matches/swap-colours' },
-    ]);
+    expect(vi.mocked(captureApiException).mock.calls.map(([, at]) => at)).toEqual([{ door }]);
     expect(logged).toHaveLength(1);
-    expect(logged[0]).toMatch(/^Match \S+ swapped, its score not read again: /);
+    expect(logged[0]).toMatch(
+      table === 'matches'
+        ? /^the read of matches failed: no code$/
+        : /^Match m1 was not scored again \(matches\/swap-colours\): /,
+    );
     expect(logged[0]).not.toContain('fetch');
-    if (said) expect(logged[0]).toContain(said);
   });
 
   it('the recompute of a correction still hands the same bout back (the question this skips)', async () => {

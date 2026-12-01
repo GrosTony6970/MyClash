@@ -17,8 +17,6 @@ import { MatchAlertRefresherService } from '../notifications/match-alert-refresh
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { databaseFailed, reportDatabaseFault, sequenceTaken } from '../../common/database-failed';
-import { logReason } from '../../common/log-reason';
-import { captureApiException } from '../../common/observability/sentry';
 import { matchSummaries } from './match-summaries';
 import { ScoringService } from './scoring.service';
 import { FrozenResultsGuard } from './frozen-results.guard';
@@ -36,6 +34,7 @@ import { assertIndividualPhase } from './manual-bout-kind';
 import { statusWinnerColumns } from './status-winner';
 import { unplayedMatchColumns } from './unplayed-match-columns';
 import { BOUT_RULES, afterblowModeOf, boutEngineOf, boutRulesOf } from './bout-rules';
+import { rescoreAfterSave } from './rescore-after-save';
 import { scoredMatchFormat, scoredRuleset } from './scored-match-format';
 import { nextSequence } from './timeline-sequence';
 // Value import (not `import type`): this is a NestJS DI dependency. A type-only
@@ -815,7 +814,9 @@ export class MatchesService {
     await this.writeExchangeAudit('exchange.voided', ex, context, { reason: dto.reason ?? null });
 
     // Recompute authoritative match score
-    await this.scoring.recomputeMatchScore(ex.match_id);
+    await rescoreAfterSave(ex.match_id, 'matches/exchange-void', () =>
+      this.scoring.recomputeMatchScore(ex.match_id),
+    );
     await this.frozenResults?.closeAnswered(exchangeId, 'void_exchange', context);
 
     return data;
@@ -867,7 +868,9 @@ export class MatchesService {
     await this.writeExchangeAudit('exchange.void_reverted', ex, context, {});
 
     // Recompute authoritative match score
-    await this.scoring.recomputeMatchScore(ex.match_id);
+    await rescoreAfterSave(ex.match_id, 'matches/exchange-restore', () =>
+      this.scoring.recomputeMatchScore(ex.match_id),
+    );
     await this.frozenResults?.closeAnswered(exchangeId, 'revert_void_exchange', context);
 
     return data;
@@ -1008,7 +1011,9 @@ export class MatchesService {
       await this.putVoidBack(matchId, exchangeId);
       throw databaseFailed('the write of exchanges', error);
     }
-    await this.scoring.recomputeMatchScore(matchId);
+    await rescoreAfterSave(matchId, 'matches/exchange-edit', () =>
+      this.scoring.recomputeMatchScore(matchId),
+    );
     // The hit a waiting request asked to void is gone, and another counts (ruling 254).
     await this.frozenResults?.closeAnswered(exchangeId, 'edit', context);
     return data;
@@ -1027,12 +1032,9 @@ export class MatchesService {
       .update({ voided: false, voided_reason: null })
       .eq('id', exchangeId);
     if (error) reportDatabaseFault('the write of exchanges', error, 'matches/exchange-edit');
-    try {
-      await this.scoring.recomputeMatchScore(matchId);
-    } catch (err) {
-      this.logger.error(`Match ${matchId} was not scored again after an edit: ${logReason(err)}`);
-      captureApiException(err, { door: 'matches/exchange-edit' });
-    }
+    await rescoreAfterSave(matchId, 'matches/exchange-edit', () =>
+      this.scoring.recomputeMatchScore(matchId),
+    );
   }
 
   async swapFighterColor(matchId: string, context?: MatchActor) {
@@ -1056,7 +1058,9 @@ export class MatchesService {
     if (error?.code === 'P0001' && error.message?.startsWith(BOUT_GONE)) throw matchGone();
     if (error) throw databaseFailed('the call of swap_exchange_sides', error);
     // A finished bout stays finished, with its winner (ruling 1206).
-    await this.scoring.recomputeAfterColourSwap(matchId);
+    await rescoreAfterSave(matchId, 'matches/swap-colours', () =>
+      this.scoring.recomputeKeepingResult(matchId),
+    );
     return data;
   }
 

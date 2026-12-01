@@ -154,7 +154,7 @@ describe('the edit of a hit (ruling 1153)', () => {
       [fault, { door: 'matches/exchange-edit' }],
     ]);
     expect(logged.mock.calls.map(([line]) => String(line))).toContain(
-      'Match m1 was not scored again after an edit: the read of exchanges: no code',
+      'Match m1 was not scored again (matches/exchange-edit): the read of exchanges: no code',
     );
   });
 

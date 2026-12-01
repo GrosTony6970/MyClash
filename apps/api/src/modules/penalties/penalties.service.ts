@@ -43,6 +43,7 @@ import { FighterStatusService } from '../matches/fighter-status.service';
 import { MatchForfeitsService } from '../matches/match-forfeits.service';
 import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
+import { rescoreAfterSave } from '../matches/rescore-after-save';
 import { cardChangeLocked, tournamentClockOf } from '../events/tournament-clock';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { dropSpentBlackCardReview, takeBackBlackCardForfeit } from './black-card-undo';
@@ -1255,7 +1256,10 @@ export class PenaltiesService {
     // A server error, never a 400: a black card's forfeit may be taken back by now, and the pad
     // sends again only on a 5xx; its retry voids the card and settles.
     if (error) throw new Error(`Penalty ${penaltyId} was not voided: ${error.message}`);
-    await this.scoring?.recomputeMatchScore(row['match_id'] as string);
+    // Never throws: the settle below must run (a black card's Fighter would stay out).
+    await rescoreAfterSave(match.id, 'penalties/card-void', async () =>
+      this.scoring?.recomputeMatchScore(match.id),
+    );
     await dropSpentBlackCardReview(this.supabase.service, row);
     await this.settleIfBlack(row, context);
     return data;

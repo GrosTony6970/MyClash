@@ -33,7 +33,7 @@ function setup(holds: boolean) {
       writtenWhenAsked.push(db.writes.length + db.rpc.mock.calls.length);
       if (holds) throw new BadRequestException('A forfeit holds this match');
     }),
-    recomputeAfterColourSwap: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
+    recomputeKeepingResult: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
   };
   const service = new MatchesService(
     db as never,
@@ -54,7 +54,7 @@ describe('MatchesService.swapFighterColor — a bout a forfeit record holds (rul
     expect(scoring.assertNoRecordHolds.mock.calls).toEqual([[BOUT]]);
     expect(db.writes).toEqual([]);
     expect(db.rpc).not.toHaveBeenCalled();
-    expect(scoring.recomputeAfterColourSwap).not.toHaveBeenCalled();
+    expect(scoring.recomputeKeepingResult).not.toHaveBeenCalled();
   });
 
   it('swaps a bout no record holds, and asks before its first write', async () => {
@@ -64,6 +64,6 @@ describe('MatchesService.swapFighterColor — a bout a forfeit record holds (rul
 
     expect(writtenWhenAsked).toEqual([0]);
     expect(db.rpc.mock.calls).toEqual([['swap_exchange_sides', { p_match_id: BOUT }]]);
-    expect(scoring.recomputeAfterColourSwap).toHaveBeenCalledWith(BOUT);
+    expect(scoring.recomputeKeepingResult).toHaveBeenCalledWith(BOUT);
   });
 });

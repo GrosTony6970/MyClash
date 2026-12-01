@@ -1,5 +1,7 @@
-import { ConflictException, HttpException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { ConflictException, HttpException, Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import {
   filtersFor,
   scopedTo,
@@ -18,6 +20,8 @@ import {
   written,
   type Seed,
 } from './penalties.void-black-card.fixtures';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 /**
  * Ruling 319: taking a black card back takes back what the card did. The bout
@@ -69,6 +73,24 @@ describe('PenaltiesService.voidPenalty: a black card that ended its bout', () =>
     expect(card?.row).toMatchObject({ voided: true, voided_reason: 'wrong fighter' });
     expect(scopedTo(card, 'id')).toBe('card-black');
     expect(scoring.recomputeMatchScore).toHaveBeenCalledWith('m1');
+  });
+
+  it('a score that cannot be read again is reported, and the Fighter is settled (1155)', async () => {
+    const { scoring, status, undo } = setup();
+    const fault = new OwnWordsError('the read of exchanges: no code');
+    scoring.recomputeMatchScore.mockRejectedValue(fault);
+    const line = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await expect(undo()).resolves.toMatchObject({ id: 'card-black' });
+
+    expect(vi.mocked(captureApiException).mock.calls).toEqual([
+      [fault, { door: 'penalties/card-void' }],
+    ]);
+    expect(line.mock.calls.map(([said]) => said)).toEqual([
+      'Match m1 was not scored again (penalties/card-void): the read of exchanges: no code',
+    ]);
+    line.mockRestore();
+    expect(settles(status).map(({ registrationId }) => registrationId)).toContain('reg-blue');
   });
 
   it('a record that kept no result, its bout fought since: voided, and the bout stands', async () => {
