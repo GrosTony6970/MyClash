@@ -950,11 +950,6 @@
       "why": "`liveProtestsOf` counts a side's protests by side key through `isRowOfSide` (`:19`): a Fighter's or a team's, a side with no key counts none; no side token left, listed by hand",
       "byHand": true
     },
-    "scripts/db-cascade-probe.mjs": {
-      "verdict": "no-side-read",
-      "hits": 8,
-      "why": "a probe's list of foreign-key names (`:104`-`:111`, `:253`)"
-    },
     "scripts/db-synthetic-fixture.mjs": {
       "verdict": "individual-only",
       "hits": 12,
@@ -964,6 +959,11 @@
       "verdict": "no-side-read",
       "hits": 4,
       "why": "stub rows the E2E server returns; reads no side"
+    },
+    "scripts/lib/cascade-probe-tables.mjs": {
+      "verdict": "no-side-read",
+      "hits": 8,
+      "why": "a probe's lists of foreign-key names: the keys checked at commit (`:32`-`:33`, `:35`-`:36`), the keys that may refuse a delete (`:93`-`:94`, `:108`-`:109`)"
     },
     "scripts/lib/fighter-status-probe-kit.mjs": {
       "verdict": "individual-only",
