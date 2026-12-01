@@ -24,12 +24,14 @@
  * Keeping this a free function, in the style of `insertAuditLog` and
  * `resolveRequestUserId`, sidesteps the whole class of problem.
  *
- * ## Fails closed, never throws
+ * ## A failed read: two answers
  *
- * A missing table (early bootstrap), a PostgREST error, or an unrecognised
- * `role` string all resolve to `null` — "holds no platform role". Every
- * previous call site wrapped its query in a bare `catch {}` that returned
- * false; that behaviour is preserved here once instead of fourteen times.
+ * `readPlatformRole` and `readPlatformTier` throw on one, for the callers their
+ * docstrings name. Every other reader fails closed: a missing table (early
+ * bootstrap) or a PostgREST error is "holds no platform role". Every previous
+ * call site wrapped its query in a bare `catch {}` that returned false; that
+ * behaviour is preserved here once instead of fourteen times. An unrecognised
+ * `role` string is no role for all of them.
  */
 import { ForbiddenException } from '@nestjs/common';
 import { parsePlatformRole, atLeastPlatformRole, type PlatformRole } from '@myclash/types';

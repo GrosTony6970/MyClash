@@ -10,8 +10,9 @@ const logger = new Logger('RescoreAfterSave');
  * be read again is logged and reported under `door`, and the door answers as its own save did.
  * An error would be answered by a second press, and none of them is safe to press again: the pad's
  * next undo takes the hit BEFORE the one meant, a swap swaps back, an edit or a restore is refused
- * with the score still old, and a black card's settle never runs. The bout's next hit or End scores
- * it from its sheet.
+ * with the score still old, and a black card's settle never runs. A bout in play is scored from its
+ * sheet by its next hit or End. A FINISHED bout takes neither: it keeps its old score and winner, and
+ * the winner stays in the next slot, until another correction or a Reopen.
  *
  * A new hit and a new card do not come here: their resend scores again (by `client_uuid`), so a
  * fault there is a 500 the pad sends again.

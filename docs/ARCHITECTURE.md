@@ -4188,7 +4188,9 @@ one (`matches/exchange-edit-saves.ts`): a void that fails stops it, and a new hi
 void back, so no hit is lost (ruling 1153). Each write names the state it expects, so the second of
 two edits is refused and a put-back takes back its own void alone; the bout keeps its result, as under
 a colour swap. A correction that landed whose score cannot be read again is reported and answered as
-done (`rescoreAfterSave`): a second press would undo another hit.
+done (`rescoreAfterSave`): a second press would undo another hit. A bout in play is scored again by
+its next hit or End. A finished one takes neither: it keeps its old score and its winner, who stays in
+the next bracket slot, until another correction or a Reopen.
 
 A best-of series holds one result per CLOSED round, in `matches.rounds_json` (ruling 247;
 `matches/closed-round-correction.ts` is the one owner). A closed round's score follows its own
@@ -4483,8 +4485,8 @@ What belongs here, because none of it is derivable from a route list:
   data-quality scan, a broadcast's recipient) is a refusal's words or ours (`storedReason`). The places
   that throw a plain `Error` with the database's sentence inside answer a scrubbed 500 and are left
   (ruling 1151).
-- **A failed call of the account server (GoTrue's admin API) is a refusal only when it judges the
-  account**: no such account, an address or a password it refuses (`judgesTheAccount`,
+- **In the platform consoles, a failed call of the account server (GoTrue's admin API) is a refusal
+  only when it judges the account**: no such account, an address or a password it refuses (`judgesTheAccount`,
   `modules/supabase/gotrue-failure.ts`). Down, throttled, or refusing our own service key, it is a
   fault, a 500. A temporary password is revealed only while it answers when the account last changed.
 - **A platform role that cannot be read is "no role"** (`hasPlatformTier`), which a guard wants. Where
@@ -5604,7 +5606,7 @@ Organizer tournament queries use organization BYOK (`organization_ai_settings`) 
 
 There is no coaches setting: MyClash has no coach role (ruling 988, migration `0286` turns old rows into `organizers_head_judges`). One check owns the rule: `assertQueryAccess` in `tournament-query/tournament-query.access.ts`. The panel's three routes and Claude (§28.5b) both call it. The panel's three routes hide a draft Tournament from a non-insider, as Claude does (ruling 1133): `readableQueryContext` runs the public Tournament gate by id before any setting is read, and a hidden one answers the same 404 as an unknown id (`tournamentNotFound`). The settings routes (org admin) are unaffected. A refusal is a `ForbiddenException`. A failed read is a plain error, never a "no".
 
-**`tournament_query_history`** - per-user query history for the selected tournament. Stores the question for that user's own history plus language, tool, summary, cost, and timestamp. The hourly limit counts these rows, so a question paid for always writes one: a one-sentence summary (a second paid call) that is refused or fails leaves the answer without it, and a question whose data cannot be read is a failure that counts. Technical logs must not store raw question/result content.
+**`tournament_query_history`** - per-user query history for the selected tournament. Stores the question for that user's own history plus language, tool, summary, cost, and timestamp. The hourly limit counts these rows, so a question paid for is counted even when its one-sentence summary (a second paid call) is refused or fails, which leaves the answer without it, and when its data cannot be read, which is a failure. Two paid questions write no row: one whose row's own write fails (reported), and one whose first call gave no answer in time (its estimate stays in the budget). Technical logs must not store raw question/result content.
 
 **Read-only views** - `vw_tournament_query_fighters`, `vw_tournament_query_pools`, `vw_tournament_query_matches`, `vw_tournament_query_exchange_summary`, and `vw_tournament_query_referees` provide the deterministic query surface. Tool implementations query these views; the LLM never sees SQL.
 

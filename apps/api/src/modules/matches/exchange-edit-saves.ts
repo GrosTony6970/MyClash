@@ -15,8 +15,10 @@ import type { ScoringService } from './scoring.service';
  * hit already void and is refused; unnamed, both voided it and both replacements counted. A Reset,
  * or an undo from a pad, between the void and its put-back: the put-back names the void THIS edit
  * wrote, and asks whether the bout was reset since, so it brings back no hit another hand took.
- * Left open: an undo with the edit's own reason, and an answer lost while the read that looks for it
- * fails too (the old hit is put back beside a replacement that may have landed).
+ * Left open: a void of the same hit under this edit's own reason (an undo's, or another edit's
+ * default `edited`) that lands as this edit's void fails: the put-back takes it for its own, and the
+ * old hit counts again, beside the other edit's replacement. And an answer lost while the read that
+ * looks for it fails too (the old hit is put back beside a replacement that may have landed).
  */
 
 type Client = SupabaseService['service'];
