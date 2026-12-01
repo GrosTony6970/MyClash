@@ -1,3 +1,4 @@
+import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import { describe, expect, it } from 'vitest';
 import {
   classifyQuarantineReason,
@@ -25,6 +26,20 @@ describe('classifyQuarantineReason', () => {
     expect(classifyQuarantineReason('HTTP 400')).toBe('other');
     expect(classifyQuarantineReason('')).toBe('other');
   });
+
+  // Ruling 1148: the API's fixed sentence for a taken number holds no word to match.
+  it('reads a taken number by its code, whatever its words', () => {
+    const words = "Another entry already holds this number on the bout's sheet.";
+    expect(classifyQuarantineReason(words, SEQUENCE_TAKEN_CODE)).toBe('sequence');
+    expect(classifyQuarantineReason(words)).toBe('other');
+  });
+
+  it('keeps the words of a refusal of another code', () => {
+    expect(classifyQuarantineReason('Round already closed', 'BAD_REQUEST')).toBe('match_closed');
+    expect(classifyQuarantineReason('The database refused this request.', 'database_refused')).toBe(
+      'other',
+    );
+  });
 });
 
 describe('summariseQuarantine', () => {
@@ -46,6 +61,13 @@ describe('summariseQuarantine', () => {
     ]);
     expect(summary.quarantinedCount).toBe(3);
     expect(summary.reasonCodes).toEqual(['match_closed', 'validation']);
+  });
+
+  it('reports a held taken number as a sequence collision', () => {
+    const summary = summariseQuarantine([
+      held({ rejectedReason: 'English of the API', rejectedCode: SEQUENCE_TAKEN_CODE }),
+    ]);
+    expect(summary.reasonCodes).toEqual(['sequence']);
   });
 
   it('reports the OLDEST rejection, whatever order the entries arrive in', () => {

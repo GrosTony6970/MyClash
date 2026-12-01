@@ -6,11 +6,13 @@
  * because a 400 body carries a real explanation and the operator inbox shows
  * it. That message must not leave the device: a refusal can embed the offending
  * value, and this repo is public (hard rule 7). So the report carries a closed
- * code set derived from the message, never the message.
+ * code set derived from the refusal's own code or its message, never the message.
  *
  * Pure: no fetch, no Dexie, no React — same shape as `failure-kind.ts` beside
  * it, and for the same reason. The mapping is a decision worth testing.
  */
+
+import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 
 export type QuarantineReasonCode =
   /** The match was already finished when the exchange arrived. */
@@ -25,12 +27,14 @@ export type QuarantineReasonCode =
 /**
  * Map a server refusal to a code.
  *
- * Substring matching against the API's real messages rather than a status code,
- * because the status says little: the drain holds a 400, a 409 (an Event that
- * is over) and a 403 (both bucket to 'other'). Unrecognised text buckets to 'other' instead of
- * being guessed at; a wrong code is worse than an honest unknown.
+ * A taken number is read by the refusal's own code (ruling 1148): the API's sentence for it is
+ * fixed words that name no reason. Everything else by substring matching against the API's real
+ * messages rather than a status code, because the status says little: the drain holds a 400, a 409
+ * (an Event that is over) and a 403 (both bucket to 'other'). Unrecognised text buckets to 'other'
+ * instead of being guessed at; a wrong code is worse than an honest unknown.
  */
-export function classifyQuarantineReason(reason: string): QuarantineReasonCode {
+export function classifyQuarantineReason(reason: string, code?: string): QuarantineReasonCode {
+  if (code === SEQUENCE_TAKEN_CODE) return 'sequence';
   const text = reason.toLowerCase();
   if (text.includes('already completed') || text.includes('already closed')) return 'match_closed';
   if (text.includes('sequence')) return 'sequence';
@@ -43,6 +47,8 @@ export function classifyQuarantineReason(reason: string): QuarantineReasonCode {
 /** The minimum a rejected entry has to expose to be summarised. */
 export interface QuarantinedForReport {
   rejectedReason: string;
+  /** The refusal's `code`, when it carried one (`RejectedEntry`). */
+  rejectedCode?: string;
   rejectedAt: number;
 }
 
@@ -66,7 +72,7 @@ export function summariseQuarantine(entries: QuarantinedForReport[]): Quarantine
   const codes = new Set<QuarantineReasonCode>();
   let oldest = entries[0]!.rejectedAt;
   for (const entry of entries) {
-    codes.add(classifyQuarantineReason(entry.rejectedReason));
+    codes.add(classifyQuarantineReason(entry.rejectedReason, entry.rejectedCode));
     if (entry.rejectedAt < oldest) oldest = entry.rejectedAt;
   }
   return {
