@@ -29,7 +29,15 @@ export interface PlatformLogEntry {
   occurrenceCount?: number;
   firstSeenAt?: string;
   resolvable?: boolean;
+  /** `ai_usage` only: a paid call that is not done, so its cost is an estimate, or 0. */
+  usageStatus?: 'pending' | 'failed';
 }
+
+/** What a paid call that is not done says under its detail. */
+export const USAGE_STATUS_KEYS = {
+  pending: 'admin.platformLog.usageStatus.pending',
+  failed: 'admin.platformLog.usageStatus.failed',
+} as const;
 
 export const CATEGORIES: PlatformLogCategory[] = [
   'ai_scan',

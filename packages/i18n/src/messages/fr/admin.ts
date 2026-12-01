@@ -2502,6 +2502,10 @@ export const admin = {
       query_error: 'Requête sans données ET en erreur',
     },
     occurrences: '{count} occurrences depuis {since}',
+    usageStatus: {
+      pending: 'Pas terminé : le coût est une estimation.',
+      failed: "L'appel a échoué.",
+    },
     resolve: 'Marquer comme traité',
     resolveError: 'Impossible de marquer cette entrée comme traitée.',
     panel: {

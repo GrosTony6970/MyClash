@@ -53,6 +53,16 @@ const FINDING = {
   href: '/admin/data-quality',
 };
 
+const USAGE = {
+  ...FINDING,
+  id: 'ai_usage:u1',
+  category: 'ai_usage',
+  severity: 'warning',
+  title: 'organizer_chat',
+  detail: 'some-model · €0.02',
+  href: null,
+};
+
 function feed(items: unknown[]) {
   return {
     ok: true,
@@ -118,6 +128,27 @@ describe('the Platform tab', () => {
     await click(rows()[0]?.cells[1]);
     expect(dialog()?.textContent).toContain('END-OF-DETAIL');
     expect(dialog()?.textContent).toContain('3 occurrences since');
+  });
+
+  it.each([
+    ['pending', 'Not finished: the cost is an estimate.'],
+    ['failed', 'The call failed.'],
+  ])('a paid AI call that is %s says so in its row and in the panel', async (status, words) => {
+    feedItems = [{ ...USAGE, usageStatus: status }, USAGE];
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <PlatformLogPanel />
+        </I18nProvider>,
+      );
+    });
+
+    expect(rows()[0]?.textContent).toContain(words);
+    expect(rows()[1]?.textContent).not.toContain(words);
+    await click(rows()[0]?.cells[1]);
+    expect(dialog()?.textContent).toContain(words);
   });
 
   it('a click on the event link does not open the panel', async () => {

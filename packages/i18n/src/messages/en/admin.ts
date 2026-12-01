@@ -2493,6 +2493,10 @@ export const admin = {
       query_error: 'Query returned no data AND errored',
     },
     occurrences: '{count} occurrences since {since}',
+    usageStatus: {
+      pending: 'Not finished: the cost is an estimate.',
+      failed: 'The call failed.',
+    },
     resolve: 'Mark handled',
     resolveError: 'Could not mark this as handled.',
     panel: {
