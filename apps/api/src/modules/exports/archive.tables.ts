@@ -432,6 +432,13 @@ const TABLES = {
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
     freshClientUuid: true,
   },
+  // Who was on the piste (0296), the voided ones too; nothing points at one. The coverage test does
+  // not ask for this table (it names no Event, Tournament or phase): its round trip does.
+  match_lineups: {
+    key: 'matchLineups',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    freshClientUuid: true,
+  },
 
   match_forfeits: {
     key: 'matchForfeits',

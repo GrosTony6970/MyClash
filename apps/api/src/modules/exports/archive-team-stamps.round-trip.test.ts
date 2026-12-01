@@ -3,8 +3,10 @@ import type { MyClashArchive } from './archive.types';
 import { makeService } from './archive.fixtures';
 
 /**
- * A team bout whose hit, card and protest say who was on the piste (0297), exported and restored:
- * each stamp names the copy's own Slot. In both scopes, since `team_slots` is carried in both.
+ * A team bout whose hit, card and protest say who was on the piste (0297), and its line-ups (0296),
+ * exported and restored: each names the copy's own Slot. In both scopes, since `team_slots` is carried
+ * in both. No guard asks for the line-ups (their table names no Event, Tournament or phase): this test
+ * is what holds them in the archive.
  *
  * Anna holds Lyon's Slot 1 (`ts-anna`), Paul holds Paris's Slot 2 (`ts-paul`). Lyon is in red. The
  * second hit carries a number and no Slot (ruling 1179).
@@ -86,21 +88,53 @@ const ROWS = {
       position: 2,
     },
   ],
+  match_lineups: [
+    // The turn before a reset of the bout, which voids it.
+    lineup('li-0', 'tm-lyon', 'ts-anna', 1, { voided: true, voided_reason: 'reset' }),
+    lineup('li-1', 'tm-lyon', 'ts-anna', 1),
+    lineup('li-2', 'tm-paris', 'ts-paul', 2),
+    lineup('li-3', 'tm-lyon', null, 3, { turn: 2 }),
+    lineup('li-9', 'tm-lyon', 'ts-anna', 1, { match_id: 'm-of-another-event' }),
+  ],
 };
+
+function lineup(
+  id: string,
+  team_id: string,
+  team_slot_id: string | null,
+  position: number,
+  over = {},
+) {
+  return {
+    id,
+    client_uuid: `cu-${id}`,
+    match_id: 'm-1',
+    team_id,
+    turn: 1,
+    position,
+    team_slot_id,
+    occurred_at: '2026-12-01T10:00:00+00:00',
+    by_user_id: 'user-claire',
+    staff_account_id: 'staff-1',
+    voided: false,
+    voided_reason: null,
+    ...over,
+  };
+}
 
 type Service = ReturnType<typeof makeService>['service'];
 
 const SCOPES = [
   {
     scope: 'event',
-    generate: (service: Service) =>
-      service.generateEventArchive('event-1', 'user-1', { include: 'scoring' }),
+    generate: (service: Service, include: 'scoring' | 'structure' = 'scoring') =>
+      service.generateEventArchive('event-1', 'user-1', { include }),
     target: { targetOrganizationId: 'org-1' },
   },
   {
     scope: 'tournament',
-    generate: (service: Service) =>
-      service.generateTournamentArchive('t-1', 'user-1', { include: 'scoring' }),
+    generate: (service: Service, include: 'scoring' | 'structure' = 'scoring') =>
+      service.generateTournamentArchive('t-1', 'user-1', { include }),
     target: { targetEventId: 'event-2' },
   },
 ] as const;
@@ -151,8 +185,61 @@ describe.each(SCOPES)('the slot stamps of an archive ($scope scope)', ({ generat
     archive.data.teamSlots = archive.data.teamSlots?.filter((slot) => slot['id'] !== 'ts-paul');
 
     await expect(restore(service, archive, target)).rejects.toThrow(
-      'This archive refers to 3 record(s) it does not contain, so it cannot be restored: exchanges.blue_team_slot_id ts-paul, exchanges.blue_team_slot_id ts-paul, match_protests.team_slot_id ts-paul.',
+      'This archive refers to 4 record(s) it does not contain, so it cannot be restored: exchanges.blue_team_slot_id ts-paul, exchanges.blue_team_slot_id ts-paul, match_protests.team_slot_id ts-paul, match_lineups.team_slot_id ts-paul.',
     );
     expect(inserted).toEqual({});
+  });
+});
+
+describe.each(SCOPES)('the line-ups of an archive ($scope scope)', ({ generate, target }) => {
+  it("are the copy's own: its bout, its teams, its Slots, the voided one still voided", async () => {
+    const { service, inserted } = makeService(structuredClone(ROWS));
+    await restore(service, await generate(service), target);
+
+    const idOf = (table: string, column: string, value: unknown) =>
+      inserted[table]?.find((row) => row[column] === value)?.['id'];
+    const bout = inserted.matches?.[0]?.['id'];
+    const [lyon, paris] = [idOf('teams', 'slug', 'lyon'), idOf('teams', 'slug', 'paris')];
+    const [anna, paul] = [idOf('team_slots', 'position', 1), idOf('team_slots', 'position', 2)];
+    const minted = [bout, lyon, paris, anna, paul];
+    expect(minted.map((id) => typeof id)).toEqual(Array(5).fill('string'));
+    for (const id of ['m-1', 'tm-lyon', 'tm-paris', 'ts-anna', 'ts-paul'])
+      expect(minted).not.toContain(id);
+
+    const kept = {
+      match_id: bout,
+      turn: 1,
+      occurred_at: '2026-12-01T10:00:00+00:00',
+      // Who recorded it is no row of the archive: as on a card and a protest.
+      by_user_id: 'user-claire',
+      staff_account_id: 'staff-1',
+      voided: false,
+      voided_reason: null,
+    };
+    const voided = { voided: true, voided_reason: 'reset' };
+    expect(inserted.match_lineups).toEqual(
+      [
+        { ...kept, team_id: lyon, team_slot_id: anna, position: 1, ...voided },
+        { ...kept, team_id: lyon, team_slot_id: anna, position: 1 },
+        { ...kept, team_id: paris, team_slot_id: paul, position: 2 },
+        { ...kept, team_id: lyon, team_slot_id: null, position: 3, turn: 2 },
+      ].map((row) => expect.objectContaining(row)),
+    );
+
+    for (const column of ['id', 'client_uuid']) {
+      const ids = inserted.match_lineups!.map((row) => row[column]);
+      expect(new Set(ids).size).toBe(4);
+      const sources = ROWS.match_lineups.map((row) => row[column as 'id']);
+      expect(ids.filter((id) => sources.includes(id as string))).toEqual([]);
+    }
+  });
+
+  it('are not in a structure-only archive', async () => {
+    const { service, inserted } = makeService(structuredClone(ROWS));
+    const archive = await generate(service, 'structure');
+    expect(archive.data.matchLineups).toEqual([]);
+    await restore(service, archive, target);
+    expect(inserted.team_slots).toHaveLength(2);
+    expect(inserted).not.toHaveProperty('match_lineups');
   });
 });
