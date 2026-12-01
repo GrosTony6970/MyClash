@@ -11,7 +11,8 @@ import {
 } from './broadcast-profile-recipients';
 import { instructorRecipients, workshopAttendeeIds } from './broadcast-workshop-recipients';
 import type { SendBroadcastNotificationDto } from './dto/notifications.dto';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { storedReason } from '../../common/log-reason';
 
 export type BroadcastSeverity = 'info' | 'warning' | 'alert';
 export type BroadcastTargetType =
@@ -226,14 +227,23 @@ export class BroadcastNotificationsService {
             severity,
           });
         } catch (err) {
-          const message = (err as Error).message;
+          // Never the queue's own sentence: it can name the job id, which holds an account id, and
+          // the Platform log shows the stored one.
+          const message = storedReason(err);
           this.logger.error(
             `broadcast ${broadcastId}: failed to queue delivery for recipient ${recipient.id}: ${message}`,
           );
-          await this.supabase.service
+          const { error } = await this.supabase.service
             .from('event_broadcast_recipients')
             .update({ delivery_status: 'failed', error: message })
             .eq('id', recipient.id);
+          if (error) {
+            reportDatabaseFault(
+              'the write of event_broadcast_recipients',
+              error,
+              'notifications/broadcasts',
+            );
+          }
         }
       }),
     );

@@ -27,6 +27,7 @@ import { draftsOfTeamFighters } from './unchecked-fighters';
 import { teamSpreadFields } from './team-spread-fields';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
+import { storedReason } from '../../common/log-reason';
 
 type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
 
@@ -490,6 +491,9 @@ export class OrganizerAIAssistantService {
    * have written part of its work (a schedule batch writes row by row; Generate Pools inserts the
    * phase, then fails), and a second Apply would run that again.
    *
+   * The draft's page and the Platform log show the stored reason, so it is a refusal's words or
+   * ours, never a message from below (`storedReason`): a failed read's can hold a value.
+   *
    * The race: the claim wrote `applied`, and no other path writes an `applied` row. The write
    * matches that status too, with the id and the Event, so it cannot touch a row another path
    * changed since the claim.
@@ -501,7 +505,7 @@ export class OrganizerAIAssistantService {
     err: unknown,
   ) {
     const total = draft.proposed_actions_json.length;
-    const message = err instanceof Error ? err.message : 'unknown error';
+    const message = storedReason(err);
     const { error: markError } = await this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .update({

@@ -1,5 +1,7 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { insertAuditLog } from '../../common/audit-log';
+import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import {
   chain,
@@ -10,6 +12,8 @@ import {
   type Chain,
   TOURNAMENT_1,
 } from './organizer-ai-assistant.harness';
+
+vi.mock('../../common/audit-log', () => ({ insertAuditLog: vi.fn() }));
 
 const DRAFTS = 'organizer_ai_assistant_drafts';
 
@@ -179,7 +183,7 @@ describe('OrganizerAIAssistantService.applyDraft, twice at once', () => {
   ])('keeps the draft closed when %s fails', async (_which, actions, applied) => {
     // Every action but the last completes; the last fails.
     actions.slice(1).forEach(() => mockGeneratePools.mockResolvedValueOnce({ poolCount: 4 }));
-    mockGeneratePools.mockRejectedValueOnce(new Error('pool phase exists'));
+    mockGeneratePools.mockRejectedValueOnce(new ConflictException('pool phase exists'));
     const { row, writes } = oneDraft({ actions });
 
     await expect(service().applyDraft('event-1', 'draft-1', 'user-1')).rejects.toThrow(
@@ -226,6 +230,34 @@ describe('OrganizerAIAssistantService.applyDraft, twice at once', () => {
       stopped,
     );
     expect(mockGeneratePools).toHaveBeenCalledTimes(actions.length);
+  });
+
+  // The draft's page, the chat and the Platform log show it: a failed read's own sentence can hold
+  // a value (a lock's read threw one), a 5xx's message is not for a screen either.
+  it.each([
+    ['a plain error', new Error('Could not read: Key (email)=(someone@example.org)'), 'Error'],
+    [
+      'our own words',
+      new OwnWordsError('the read of events: no code'),
+      'the read of events: no code',
+    ],
+    ['a refusal of ours', new BadRequestException('our refusal'), 'our refusal'],
+    ['a thrown value', 'Key (email)=(someone@example.org)', 'string'],
+  ])('stores and audits a failure in our words: %s', async (_case, failure, words) => {
+    vi.mocked(insertAuditLog).mockClear();
+    mockGeneratePools.mockRejectedValueOnce(failure);
+    const { row } = oneDraft();
+
+    await expect(service().applyDraft('event-1', 'draft-1', 'user-1')).rejects.toBe(failure);
+
+    expect(row['error']).toBe(`Partially applied 0/1 action(s) before failing: ${words}`);
+    const [, audited] = vi.mocked(insertAuditLog).mock.calls[0]!;
+    expect(audited.payload).toEqual({
+      draftType: 'pool_plan',
+      appliedCount: 0,
+      totalActions: 1,
+      error: words,
+    });
   });
 
   it("logs a failure mark the database refused, and still throws the action's error", async () => {
