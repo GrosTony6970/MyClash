@@ -13,7 +13,7 @@ import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedLengthOf } from '../schedule/planned-length';
 import { findLiceCollisions, liceCollisionMessage } from './lice-occupancy';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
-import { databaseFailed } from '../../common/database-failed';
+import { DATABASE_REFUSED_MESSAGE, databaseFailed } from '../../common/database-failed';
 
 /**
  * Putting a Match on a piste at a time — every door, one owner.
@@ -302,16 +302,15 @@ export class MatchPlacementService {
     );
     const fault = failed.find((result) => !(result.reason instanceof BadRequestException));
     if (fault) throw fault.reason;
-    const first = failed[0];
-    if (first) {
-      // A refusal from `databaseFailed`: its message is our fixed sentence, and its code stays.
+    if (failed.length > 0) {
+      // A refusal from `databaseFailed`: its fixed sentence and its code.
       const counts = { applied: rows.length - failed.length, total: rows.length };
       throw new BadRequestException({
         code: DATABASE_REFUSED_CODE,
         ...counts,
         message:
           `${counts.applied}/${counts.total} placements applied. ` +
-          `Reload the schedule before retrying. First failure: ${(first.reason as Error).message}`,
+          `Reload the schedule before retrying. First failure: ${DATABASE_REFUSED_MESSAGE}`,
       });
     }
   }

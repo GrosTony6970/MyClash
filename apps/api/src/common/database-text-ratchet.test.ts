@@ -9,18 +9,22 @@ import { describe, expect, it } from 'vitest';
  * and a failed file-store call through `storageFailed` (`storage-answer.ts`). No site does it any
  * more: a new one turns this test red, named by its file and line.
  *
- * A site is a 4xx exception whose first argument is an error's `.message`, or a template that
- * holds one; or an object whose `message:` is one, across lines. A 5xx is not a site: the exception
- * filter scrubs its body. Nor is a database function's own refusal or not-found (`P0001`,
+ * A site is a 4xx exception whose first argument is an error's text, or a template that holds one;
+ * or an object whose `message:` is one, across lines. An error's text is its `.message` (`?.`, `!.`,
+ * `['message']`, a cast, `e instanceof Error ? e.message`), its `.details` or `.hint`, or
+ * `String(error)`. A 5xx is not a site: the exception filter scrubs its body. Nor is a database function's own refusal or not-found (`P0001`,
  * `P0002`), whose words a migration wrote (`fighters/merge.service.ts`), nor an object whose
  * `message` is of something not named like an error (`refusal.message`: our own words).
  *
  * What it cannot see:
  * - an object form whose `message:` follows a nested object or a template that holds `}`: the
  *   pattern stops at the first `}`;
- * - an error under another name (`cause.message`, `(reason as Error).message`), or its text put in a
- *   variable first;
- * - a database's text in a 200 body, or in an `Error` that another place throws again as a 4xx;
+ * - in the object form, and for `.details`, `.hint` and `String()`, an error under another name
+ *   with no cast (`cause.message`);
+ * - an error's text put in a variable first, or handed to a helper that makes the exception
+ *   (`refused(err.message)`);
+ * - a database's text in a 200 body: a stored row a screen reads back (`storedReason` owns what such a
+ *   row may hold), or an `Error` that another place throws again as a 4xx;
  * - the sites that throw a plain `Error` with the database's text inside (363 when ruling 1151 was
  *   taken): their reply is a scrubbed 500, and the text reaches the log and Sentry alone. Ruling
  *   1151 leaves them.
@@ -34,11 +38,27 @@ const FOUR_XX =
 const IN_TEMPLATE = '(?:`[^`]*?\\$\\{\\s*)?';
 /** `error`, `err`, `e`, `readErr`, `insertError`, `res.error`. */
 const ERROR_LIKE = '(?:[\\w.]+\\.)?(?:error|err|e|\\w+Err|\\w+Error)\\b';
-const SITE = new RegExp(`${FOUR_XX}${IN_TEMPLATE}[\\w.]+\\??\\.message\\b`, 'g');
+/** `.message`, `?.message`, `!.message`, `['message']`. */
+const MESSAGE = `[!?]*(?:\\.message\\b|\\[['"]message['"]\\])`;
+/** Anything said to be an error: `(reason as Error)`, `e instanceof Error ? e`. */
+const SAID_ERROR = '(?:\\([\\w.]+ as \\w*Error\\)|[\\w.]+ instanceof \\w*Error\\s*\\?\\s*[\\w.]+)';
+/** The text of `thing`, or of anything said to be an error: its message, or what else is text. */
+const textOf = (thing: string) =>
+  `(?:(?:${SAID_ERROR}|${thing})${MESSAGE}` +
+  `|${ERROR_LIKE}[!?]*\\.(?:details|hint)\\b|String\\(\\s*${ERROR_LIKE}\\s*\\))`;
+const SITE = new RegExp(`${FOUR_XX}${IN_TEMPLATE}${textOf('[\\w.]+')}`, 'g');
 const OBJECT_SITE = new RegExp(
-  `${FOUR_XX}\\{[^}]*?\\bmessage:\\s*${IN_TEMPLATE}${ERROR_LIKE}\\??\\.message\\b`,
+  `${FOUR_XX}\\{[^}]*?\\bmessage:\\s*${IN_TEMPLATE}${textOf(ERROR_LIKE)}`,
   'g',
 );
+
+/** A site whose error is our own engine's, and no call runs inside its `try`: one site in each. */
+const OUR_WORDS = [
+  // The bracket generator's refusal of a size.
+  'modules/phases/bracket-shape.ts',
+  // The standings engine's refusal of an organiser's formula.
+  'modules/pool-standings/ruleset-scores.ts',
+];
 
 /** A function's own raise, said in a migration's words. */
 const OWN_RAISE = /\.code === 'P000[12]'/;
@@ -100,14 +120,38 @@ describe('the database’s text in a 4xx (ruling 1147)', () => {
     expect(rawTextSites(sample)).toEqual([1, 2, 6, 10]);
   });
 
+  it('finds the other shapes of an error’s text', () => {
+    const sample = [
+      'throw new BadRequestException(error!.message);',
+      "throw new BadRequestException(error['message']);",
+      'throw new BadRequestException(`Not placed: ${(first.reason as Error).message}`);',
+      "throw new BadRequestException(e instanceof Error ? e.message : 'x');",
+      'throw new BadRequestException(error.details);',
+      'throw new ConflictException(`Refused: ${res.error?.hint}`);',
+      'throw new BadRequestException(String(err));',
+      'throw new BadRequestException({ code: "x", message: (error as Error).message });',
+      "throw new BadRequestException({ message: err instanceof Error ? err.message : 'x' });",
+      'throw new BadRequestException({ message: String(error) });',
+      'throw new BadRequestException({ message: `Not placed: ${(first.reason as Error).message}` });',
+      'throw new BadRequestException(String(dto.size));',
+      'throw new BadRequestException(refusal.details);',
+      'throw new InternalServerErrorException(String(err));',
+    ].join('\n');
+    expect(rawTextSites(sample)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  });
+
   it('no site in the API', () => {
     const files = walk(SRC);
     expect(files.length).toBeGreaterThan(500);
-    const sites = files.flatMap((file) =>
-      rawTextSites(readFileSync(file, 'utf8')).map(
-        (line) => `${path.relative(SRC, file).replace(/\\/g, '/')}:${line}`,
-      ),
-    );
+    const found = files.flatMap((full) => {
+      const file = path.relative(SRC, full).replace(/\\/g, '/');
+      return rawTextSites(readFileSync(full, 'utf8')).map((line) => ({ file, line }));
+    });
+    const ours = found.filter(({ file }) => OUR_WORDS.includes(file));
+    expect(ours.map(({ file }) => file).sort()).toEqual(OUR_WORDS);
+    const sites = found
+      .filter(({ file }) => !OUR_WORDS.includes(file))
+      .map(({ file, line }) => `${file}:${line}`);
     expect(sites, 'a site answers with the database’s text: answer through databaseFailed').toEqual(
       [],
     );
