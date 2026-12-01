@@ -34,6 +34,7 @@ import {
 
 const DTO = { ownerUserId: 'user-new' };
 const OWNERS: ChainResult = { data: [{ user_id: 'old-owner' }], error: null };
+const TWO: ChainResult = { data: [{ user_id: 'owner-a' }, { user_id: 'owner-b' }], error: null };
 const NO_OWNERS: ChainResult = { data: [], error: null };
 const ADMIN_MEMBER: ChainResult = { data: { user_id: 'user-new', role: 'admin' }, error: null };
 /** A put-back that restored the row: the update answers it (`select('user_id')`). */
@@ -91,8 +92,8 @@ describe('reassignOwner — the order of the writes, and their undo (ruling 1169
     expect(memberWrites(writes)).toEqual(['insert owner user-new', 'update admin old-owner']);
   });
 
-  it('a failed step-down removes the new membership: the old owner stays the owner', async () => {
-    const { service, writes } = assign([OWNERS, OK, OK, FAULT, OK]);
+  it('a failed step-down puts the old owner back, then removes the new membership', async () => {
+    const { service, writes } = assign([OWNERS, OK, OK, FAULT, back('old-owner'), OK]);
     await expectFault(
       service.reassignOwner('org-1', DTO, 'actor'),
       'the write of organization_members: no code',
@@ -100,29 +101,28 @@ describe('reassignOwner — the order of the writes, and their undo (ruling 1169
     expect(memberWrites(writes)).toEqual([
       'insert owner user-new',
       'update admin old-owner',
+      'update owner old-owner',
       'delete user-new',
     ]);
   });
 
-  it('a failed step-down gives a promoted member back the role they had', async () => {
-    const { service, writes } = assign([OWNERS, ADMIN_MEMBER, OK, FAULT, back('user-new')]);
+  // The step-down landed and its answer was lost: the put-back is what gives the owner back.
+  it('a step-down whose answer was lost, its put-back failing too: the new owner is kept', async () => {
+    const { service, writes } = assign([OWNERS, OK, OK, FAULT, FAULT, OK]);
     await expectFault(
       service.reassignOwner('org-1', DTO, 'actor'),
       'the write of organization_members: no code',
     );
     expect(memberWrites(writes)).toEqual([
-      'update owner user-new',
+      'insert owner user-new',
       'update admin old-owner',
-      'update admin user-new',
+      'update owner old-owner',
     ]);
   });
 
-  it('puts back newest first: the first old owner, then the new membership', async () => {
-    const TWO: ChainResult = {
-      data: [{ user_id: 'owner-a' }, { user_id: 'owner-b' }],
-      error: null,
-    };
-    const { service, writes } = assign([TWO, OK, OK, OK, FAULT, back('owner-a'), OK]);
+  it('two old owners: the first steps down, the second fails, the first put-back fails: never none', async () => {
+    const errors = linesOf('error');
+    const { service, writes } = assign([TWO, OK, OK, OK, FAULT, back('owner-b'), FAULT, OK]);
     await expectFault(
       service.reassignOwner('org-1', DTO, 'actor'),
       'the write of organization_members: no code',
@@ -131,6 +131,48 @@ describe('reassignOwner — the order of the writes, and their undo (ruling 1169
       'insert owner user-new',
       'update admin owner-a',
       'update admin owner-b',
+      'update owner owner-b',
+      'update owner owner-a',
+    ]);
+    expect(errors()).toEqual([
+      'organization org-1 membership of owner-a not put back: no code',
+      'organization org-1 new owner kept: an old owner is not back',
+    ]);
+  });
+
+  it('a failed step-down gives a promoted member back the role they had', async () => {
+    const { service, writes } = assign([
+      OWNERS,
+      ADMIN_MEMBER,
+      OK,
+      FAULT,
+      back('old-owner'),
+      back('user-new'),
+    ]);
+    await expectFault(
+      service.reassignOwner('org-1', DTO, 'actor'),
+      'the write of organization_members: no code',
+    );
+    expect(memberWrites(writes)).toEqual([
+      'update owner user-new',
+      'update admin old-owner',
+      'update owner old-owner',
+      'update admin user-new',
+    ]);
+  });
+
+  it('puts back newest first: the old owners, then the new membership', async () => {
+    const puts = [back('owner-b'), back('owner-a')];
+    const { service, writes } = assign([TWO, OK, OK, OK, FAULT, ...puts, OK]);
+    await expectFault(
+      service.reassignOwner('org-1', DTO, 'actor'),
+      'the write of organization_members: no code',
+    );
+    expect(memberWrites(writes)).toEqual([
+      'insert owner user-new',
+      'update admin owner-a',
+      'update admin owner-b',
+      'update owner owner-b',
       'update owner owner-a',
       'delete user-new',
     ]);
@@ -153,7 +195,7 @@ describe('reassignOwner — the order of the writes, and their undo (ruling 1169
 
   it("an undo's own failure is logged in our words, and never replaces the first", async () => {
     const errors = linesOf('error');
-    const { service } = assign([OWNERS, OK, OK, FAULT, FAULT]);
+    const { service } = assign([OWNERS, OK, OK, FAULT, back('old-owner'), FAULT]);
     await expectFault(
       service.reassignOwner('org-1', DTO, 'actor'),
       'the write of organization_members: no code',

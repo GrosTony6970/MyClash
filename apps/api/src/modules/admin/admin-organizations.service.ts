@@ -576,11 +576,13 @@ export class AdminOrganizationsService {
       for (const cur of currentOwners ?? []) {
         const curUserId = (cur as { user_id: string }).user_id;
         if (curUserId === owner.userId) continue;
+        // Its undo before it: a step-down that landed and lost its answer reads as failed, and
+        // with no undo the catch removed the new owner, the last one left.
+        undo.push({ newOwner: false, run: () => this.putMemberBack(orgId, curUserId, 'owner') });
         const { error: demoteError } = await this.setMemberRole(orgId, curUserId, {
           role: 'admin',
         });
         if (demoteError) throw databaseFailed('the write of organization_members', demoteError);
-        undo.push({ newOwner: false, run: () => this.putMemberBack(orgId, curUserId, 'owner') });
       }
 
       const action: AssignOwnerResult['action'] = hadPriorOwner
