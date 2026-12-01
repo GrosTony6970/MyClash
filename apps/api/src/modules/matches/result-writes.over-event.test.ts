@@ -116,10 +116,10 @@ function spies() {
 function setup(status: string, caller: Caller) {
   const db = database(status, caller);
   // A member holds every role of the club, a scorekeeper that one alone.
-  const held = (role: string) =>
-    caller === 'member' || (caller === 'scorekeeper' && role === 'scorekeeper');
+  const held = (role: string) => caller === 'member' || caller === role;
   const assertOrgRole = vi.fn(async (_org: string, _user: string, role: string) => {
     if (!held(role)) throw new ForbiddenException('Not a member of this organization');
+    return caller === 'member' ? 'owner' : 'scorekeeper';
   });
   const orgs = { assertOrgRole };
   const staff = new StaffService(

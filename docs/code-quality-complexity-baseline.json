@@ -398,7 +398,7 @@
     "apps/api/src/modules/schedule/match-scheduler.ts:146",
     "apps/api/src/modules/schedule/schedule-grid.service.ts:113",
     "apps/api/src/modules/staff/staff.service.ts:1511",
-    "apps/api/src/modules/staff/staff.service.ts:1857",
+    "apps/api/src/modules/staff/staff.service.ts:1853",
     "apps/api/src/modules/tournament-placement/tournament-placement.service.ts:69",
     "apps/api/src/modules/tournament-query/tournament-query.service.ts:96",
     "apps/api/src/modules/venues/venues.service.ts:414",

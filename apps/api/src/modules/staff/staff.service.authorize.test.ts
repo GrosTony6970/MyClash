@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { roleAtLeast, type OrgRole } from '@myclash/types';
 import { describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
@@ -206,8 +207,8 @@ interface BuildOpts {
   userId?: string | null;
   /** Set = the REAL read of the account runs, and `getAuthUser` answers this. */
   authUser?: { id: string } | null;
-  /** Throws for the roles listed, resolves otherwise. */
-  denyRoles?: readonly string[];
+  /** The caller's role in the organisation (an editor, unless said). */
+  role?: OrgRole;
   /** `null` seeds the decoy alone, so the wanted match does not exist. */
   match?: Record<string, unknown> | null;
   account?: Record<string, unknown>;
@@ -241,9 +242,10 @@ function build(opts: BuildOpts = {}) {
 
   const getAuthUser = vi.fn().mockResolvedValue(opts.authUser ?? null);
   const supabase = { ...mockSupabase(tables), getAuthUser };
-  const assertOrgRole = vi.fn((_org: string, _user: string, role: string) => {
-    if (opts.denyRoles?.includes(role)) return Promise.reject(new ForbiddenException('no role'));
-    return Promise.resolve(undefined);
+  const held: OrgRole = opts.role ?? 'editor';
+  const assertOrgRole = vi.fn(async (_org: string, _user: string, min: OrgRole) => {
+    if (!roleAtLeast(held, min)) throw new ForbiddenException('no role');
+    return held;
   });
   const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff' }) };
 
@@ -307,35 +309,27 @@ describe('authorizeMatchScoring', () => {
       userId: 'user-1',
       canOverrideLocked: true,
     });
-    expect(assertOrgRole).toHaveBeenCalledWith(ORG, 'user-1', 'scorekeeper');
+    // One read: the role it answers says the override too.
+    expect(assertOrgRole.mock.calls).toEqual([[ORG, 'user-1', 'scorekeeper']]);
   });
 
   it('lets a scorekeeper who is not an editor score, without the override', async () => {
-    // `canOverrideLockedMatch` swallows the editor refusal on purpose. This is
-    // the only test of it: if the throw ever escaped, an ordinary
-    // scorekeeper's every scoring call would 403 instead of losing one power.
-    const { svc } = build({ userId: 'user-1', denyRoles: ['editor'] });
+    const { svc } = build({ userId: 'user-1', role: 'scorekeeper' });
     await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).resolves.toEqual({
       userId: 'user-1',
       canOverrideLocked: false,
     });
   });
 
-  // Read as "may not override", a blip made the bout's lock refuse an organiser's queued hit: a
-  // 400 the pad holds in Review. A fault is a 500 it sends again (ruling 1148).
-  it.each(FAULTS)(
-    'a fault of the editor check (%s) is a fault, never "no override"',
-    async (_, fault) => {
-      const { svc, assertOrgRole } = build({ userId: 'user-1' });
-      assertOrgRole.mockImplementation(async (_org: string, _user: string, role: string) => {
-        if (role === 'editor') throw fault;
-      });
-      await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBe(fault);
-    },
-  );
+  // A blip is never "no role here", which a pad says for good: a 500 it sends again (ruling 1148).
+  it.each(FAULTS)('a fault of the role check (%s) is a fault', async (_, fault) => {
+    const { svc, assertOrgRole } = build({ userId: 'user-1' });
+    assertOrgRole.mockRejectedValue(fault);
+    await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBe(fault);
+  });
 
   it('refuses an organizer without the scorekeeper role', async () => {
-    const { svc } = build({ userId: 'user-1', denyRoles: ['scorekeeper', 'editor'] });
+    const { svc } = build({ userId: 'user-1', role: 'read_only' });
     await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
@@ -464,7 +458,7 @@ describe('authorizeMatchOrganizer', () => {
   });
 
   it('refuses a non-editor organizer', async () => {
-    const { svc } = build({ userId: 'user-1', denyRoles: ['editor'] });
+    const { svc } = build({ userId: 'user-1', role: 'scorekeeper' });
     await expect(svc.authorizeMatchOrganizer(bareRequest(), MATCH)).rejects.toBeInstanceOf(
       ForbiddenException,
     );

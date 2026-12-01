@@ -94,6 +94,7 @@ function setup(status: string, caller: Caller) {
     caller === 'editor' || (caller === 'scorekeeper' && role === 'scorekeeper');
   const assertOrgRole = vi.fn(async (_org: string, _user: string, role: string) => {
     if (!held(role)) throw new ForbiddenException('Not a member of this organization');
+    return caller === 'editor' ? 'editor' : 'scorekeeper';
   });
   const verify = () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff' });
   const staff = new StaffService(

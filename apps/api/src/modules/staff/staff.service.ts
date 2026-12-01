@@ -38,6 +38,7 @@ import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   isWeakPin,
   parseStaffRole,
+  roleAtLeast,
 } from '@myclash/types';
 import type { PhaseType, StaffRole } from '@myclash/types';
 import { getEffectiveBestOf } from '@myclash/rulesets';
@@ -999,11 +1000,10 @@ export class StaffService {
       if (isOver(match.eventStatus) && (await this.isSuperAdmin(userId))) {
         return { userId, canOverrideLocked: true, correctsOverEvent: true };
       }
-      await mayScore(this.orgs.assertOrgRole(match.organizationId, userId, 'scorekeeper'));
-      return {
-        userId,
-        canOverrideLocked: await this.canOverrideLockedMatch(match.organizationId, userId),
-      };
+      const role = await mayScore(
+        this.orgs.assertOrgRole(match.organizationId, userId, 'scorekeeper'),
+      );
+      return { userId, canOverrideLocked: roleAtLeast(role, 'editor') };
     }
     const padWhenOver: WhenEventOver = whenOver === 'leave-to-handler' ? whenOver : 'refuse';
 
@@ -1710,10 +1710,6 @@ export class StaffService {
   /** `super_admin` exactly, as the over-Event guard of the handlers asks. A failed read throws. */
   private isSuperAdmin(userId: string): Promise<boolean> {
     return readPlatformTier(this.supabase, userId, 'super_admin');
-  }
-
-  private canOverrideLockedMatch(organizationId: string, userId: string): Promise<boolean> {
-    return isGranted(this.orgs.assertOrgRole(organizationId, userId, 'editor'));
   }
 
   private async getEventById(eventId: string): Promise<EventRow> {

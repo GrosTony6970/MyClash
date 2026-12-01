@@ -113,7 +113,7 @@ function database(status: string, odd: Odd) {
 /** The organisation's role check: it passes, refuses, or fails. */
 function roleCheck(odd: Odd) {
   const refused = odd.roleCheckFails ?? (odd.noRole ? new ForbiddenException('no role') : null);
-  return refused ? vi.fn().mockRejectedValue(refused) : vi.fn().mockResolvedValue(undefined);
+  return refused ? vi.fn().mockRejectedValue(refused) : vi.fn().mockResolvedValue('editor');
 }
 
 function setup(status: string, caller: Caller, odd: Odd = {}) {
