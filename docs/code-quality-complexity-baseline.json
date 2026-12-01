@@ -400,7 +400,7 @@
     "apps/api/src/modules/staff/staff.service.ts:1513",
     "apps/api/src/modules/staff/staff.service.ts:1859",
     "apps/api/src/modules/tournament-placement/tournament-placement.service.ts:69",
-    "apps/api/src/modules/tournament-query/tournament-query.service.ts:88",
+    "apps/api/src/modules/tournament-query/tournament-query.service.ts:96",
     "apps/api/src/modules/venues/venues.service.ts:414",
     "apps/api/src/modules/venues/venues.service.ts:652",
     "apps/api/src/modules/venues/venues.service.ts:728",
