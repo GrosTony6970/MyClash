@@ -3011,23 +3011,28 @@ export class PhasesService {
    * The bouts without her come first, then her seat. There is no transaction: she stays on the
    * screen until her seat goes, so a second call repairs a Remove that stopped half-way. A move that
    * stopped half-way may have left her bouts in a Pool she sits in no more: that Pool is made again
-   * too, or her bouts there would stay for good.
+   * too, unless it has started (`unstartedPools`).
    *
-   * THE RACE: a set of bouts made from seats read before her seat goes has her in it. Another
+   * THE RACES. A set of bouts made from seats read before her seat goes has her in it. Another
    * organiser seats somebody in this Pool, or takes a second Fighter out of it, in that moment. She
    * is then on no seat with bouts in the Pool; the next seat edit of this Pool, or of hers, makes
-   * them again. One organiser's page sends one seat edit at a time.
+   * them again. One organiser's page sends one seat edit at a time, but a first Remove whose answer
+   * was lost may still run behind the second one: it takes a seat given back in that moment.
    */
   async removePoolMember(poolId: string, entrantId: string, userId: string) {
     const pool = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
     const { member } = poolEntrantColumns(pool.entrantKind);
-    const leftPoolIds = await this.poolsLeftWithBoutsOf(poolId, pool.phaseId, member, entrantId);
-    for (const leftPoolId of leftPoolIds) await this.assertPoolEditable(leftPoolId);
+    const leftPoolIds = await this.unstartedPools(
+      await this.poolsLeftWithBoutsOf(poolId, pool.phaseId, member, entrantId),
+      entrantId,
+    );
     const rulesetStamp = await this.poolRulesetStamp(pool.phaseId);
 
-    for (const touchedPoolId of [poolId, ...leftPoolIds]) {
-      await this.regeneratePoolMatches(touchedPoolId, rulesetStamp, entrantId);
+    await this.regeneratePoolMatches(poolId, rulesetStamp, entrantId);
+    // No seat of hers to leave out there: one given to her since the read above is hers.
+    for (const leftPoolId of leftPoolIds) {
+      await this.regeneratePoolMatches(leftPoolId, rulesetStamp);
     }
     await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
 
@@ -3060,6 +3065,24 @@ export class PhasesService {
     if (error) throw databaseFailed('the read of pool_members', error);
     for (const seat of (data ?? []) as Array<{ pool_id: string }>) left.delete(seat.pool_id);
     return [...left];
+  }
+
+  /**
+   * Those of the Pools she left that have not started. A started one keeps its bouts, hers too: a
+   * refusal would keep her in the Pool she sits in, which has not started.
+   */
+  private async unstartedPools(poolIds: string[], entrantId: string): Promise<string[]> {
+    const unstarted: string[] = [];
+    for (const poolId of poolIds) {
+      const started = await this.scoredMatchesIn('pool_id', poolId);
+      if (started.length === 0) unstarted.push(poolId);
+      else {
+        this.logger.warn(
+          `Pool ${poolId} has started: its bouts of ${entrantId}, who sits there no more, stay`,
+        );
+      }
+    }
+    return unstarted;
   }
 
   /**

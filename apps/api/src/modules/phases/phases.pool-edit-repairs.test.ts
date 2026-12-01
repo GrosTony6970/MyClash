@@ -5,7 +5,7 @@
  * second call starts from what the first one left. No two edits run at once here: a set of "later"
  * bouts is seeded by its stamp, which proves the delete's filter and not the race.
  */
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { failCall, lostOf, type FailingCall } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
@@ -285,15 +285,50 @@ describe('Ada taken out of Pool 1', () => {
     expect(live.supabase.writes).toHaveLength(written);
   });
 
-  it('the Pool she left has started: refused, as a move is, and nothing is written', async () => {
+  const started = (live: Live, poolId: string) =>
+    live.inPool('matches', poolId).forEach((row) => Object.assign(row, { status: 'running' }));
+
+  it('the Pool she left has started: it is left alone, the log names it, and she is out', async () => {
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
     const live = await movedHalfWay(MOVE_FAULTS[2]![1]);
-    live.inPool('matches', 'pool-1').forEach((row) => Object.assign(row, { status: 'running' }));
+    started(live, 'pool-1');
+
+    await live.service.removePoolMember('pool-2', 'reg-ada', 'user-1');
+
+    expect(both(live)).toEqual({ seats: ADA_IS_OUT.seats, bouts: [POOL_1, ['cleo-dan']] });
+    expect(warned.mock.calls.filter(([line]) => String(line).includes('has started'))).toEqual([
+      ['Pool pool-1 has started: its bouts of reg-ada, who sits there no more, stay'],
+    ]);
+  });
+
+  it('the Pool she sits in has started: refused, and nothing is written', async () => {
+    const live = await movedHalfWay(MOVE_FAULTS[2]![1]);
+    started(live, 'pool-2');
     const written = live.supabase.writes.length;
 
     await expect(
       live.service.removePoolMember('pool-2', 'reg-ada', 'user-1'),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(live.supabase.writes).toHaveLength(written);
+  });
+
+  it('seated again in the Pool she left while the Remove runs: its new bouts have her', async () => {
+    const live = await movedHalfWay(MOVE_FAULTS[2]![1]);
+    const written = live.supabase.writes.length;
+    const ask = live.supabase.from.getMockImplementation()!;
+    let seated = false;
+    live.supabase.from.mockImplementation((table) => {
+      if (!seated && live.supabase.writes.length > written) {
+        seated = true;
+        ask('pool_members').insert({ pool_id: 'pool-1', registration_id: 'reg-ada', seed: 3 });
+      }
+      return ask(table);
+    });
+
+    await live.service.removePoolMember('pool-2', 'reg-ada', 'user-1');
+
+    expect(seats(live, 'pool-1')).toEqual(['ben', 'eve', 'ada']);
+    expect(bouts(live, 'pool-1')).toEqual(POOL_1);
   });
 
   it('a Remove from the Pool she has left already leaves the bouts of her new Pool alone', async () => {
