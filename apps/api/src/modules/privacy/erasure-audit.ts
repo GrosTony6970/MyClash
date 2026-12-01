@@ -38,7 +38,8 @@ export interface ErasedSubject {
  *
  * Best effort: a failure is logged and the rest goes on, because no failure here may stop the erasure
  * beside it. It is counted too (`audit_log.failed`, the reads and writes that failed): the receipt never claims a scrub
- * that did not happen.
+ * that did not happen. An erasure that throws after it writes no receipt, and loses its count: the next run
+ * counts what it finds then (the log keeps each failure).
  */
 export async function redactAuditPayloads(
   db: SupabaseService['service'],
