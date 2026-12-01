@@ -233,4 +233,15 @@ describe('the merged-away profiles an anonymisation reaches (ruling 1262)', () =
     await service.anonymiseGlobalPerson(GP_LEA);
     expect(profileOf('stranger')).toMatchObject({ ...ERASED, slug: slugFor('stranger') });
   });
+
+  it('merges that never stop landing fail it', async () => {
+    let landed = 0;
+    const { service } = world((call, { global_persons }) => {
+      if (call.table === 'persons' && call.op === 'update')
+        global_persons.push(profile(`late ${++landed}`, { merged_into_id: GP_LEA }));
+    });
+    await expect(service.anonymiseGlobalPerson(GP_LEA)).rejects.toThrow(
+      'the erasure kept finding new rows',
+    );
+  });
 });

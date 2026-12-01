@@ -27,6 +27,8 @@ import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-ph
 import { redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import {
+  addReach,
+  assertPassLeft,
   findReach,
   reachesNothing,
   updateUnlessAnotherHolds,
@@ -36,7 +38,8 @@ import {
   type FreshReach,
 } from './erasure-reach';
 import {
-  GLOBAL_PERSON_NULLED,
+  deletedAccountProfile,
+  erasedProfile,
   PERSON_NULLED,
   hashSlug,
   nulls,
@@ -53,15 +56,6 @@ function addCounts(a: RedactionCounts, b: RedactionCounts): RedactionCounts {
   for (const [table, n] of Object.entries(b)) sum[table] = (sum[table] ?? 0) + n;
   return sum;
 }
-
-/** What both erasures write on a profile, and an account deletion's FightBook switch beside it. */
-const erasedProfile = () => ({
-  ...nulls(GLOBAL_PERSON_NULLED),
-  account_deleted_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-});
-/** Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one. */
-const deletedAccountProfile = () => ({ ...erasedProfile(), fightbook_enabled: false });
 
 export interface AnonymiseResult {
   counts: RedactionCounts;
@@ -86,22 +80,25 @@ export class ErasureService {
    * What it reaches is found by the account's claims (`findReach`), so the writes that clear a claim
    * come last: a retry after a failure before them finds the same rows. Race: an import, a claim, an
    * organiser's save or a Fighter merge can land a row or a duplicate while this runs, so it reads
-   * again until a read finds nothing new. What lands after that read is written after the erasure.
+   * again until a read finds nothing new (`assertPassLeft` bounds it). What lands after that read is written after the erasure.
    * A merge that moves the claim to another profile after it is met by the last write.
    */
   async redactSubject(uid: string): Promise<RedactionCounts> {
     const db = this.supabase.service;
     const account = { uid, address: await verifiedAddress(this.supabase, uid) };
-    const reach: ErasureReach = { globalPersonIds: [], personIds: [] };
+    const read: ErasureReach = { globalPersonIds: [], personIds: [] };
+    const wrote: ErasureReach = { globalPersonIds: [], personIds: [] };
     let counts: RedactionCounts = {};
-    let fresh = await findReach(db, account, reach);
+    let fresh = await findReach(db, account, read);
     // Once even for an account that reaches nothing: the flags it is the subject of.
-    do {
-      counts = addCounts(counts, await this.redactReach(uid, fresh));
-      reach.globalPersonIds.push(...fresh.globalPersonIds);
-      reach.personIds.push(...fresh.personIds);
-      fresh = await findReach(db, account, reach);
-    } while (!reachesNothing(fresh));
+    for (let pass = 1; pass === 1 || !reachesNothing(fresh); pass += 1) {
+      assertPassLeft(pass);
+      const done = await this.redactReach(uid, fresh);
+      counts = addCounts(counts, done.counts);
+      addReach(read, fresh);
+      addReach(wrote, done.wrote);
+      fresh = await findReach(db, account, read);
+    }
     counts = addCounts(counts, await this.deleteOwnedRows(uid));
 
     const rows = await this.update('persons', 'claimed_by_user_id', uid, {
@@ -114,17 +111,21 @@ export class ErasureService {
       ...deletedAccountProfile(),
       claimed_by_user_id: null,
     });
+    addReach(wrote, { globalPersonIds: profiles, personIds: rows });
     return {
       ...counts,
-      global_persons: new Set([...reach.globalPersonIds, ...profiles]).size,
-      persons: new Set([...reach.personIds, ...rows]).size,
+      global_persons: wrote.globalPersonIds.length,
+      persons: wrote.personIds.length,
       // Governance trail: keep the row, scrub the personal values.
-      audit_log: await redactAuditPayloads(db, { uid, ...reach }),
+      audit_log: await redactAuditPayloads(db, { uid, ...wrote }),
     };
   }
 
-  /** One read's worth of `redactSubject`, the claims apart. */
-  private async redactReach(uid: string, reach: FreshReach): Promise<RedactionCounts> {
+  /**
+   * One read's worth of `redactSubject`, the claims apart. A linked row is found by its address, so the
+   * address goes last: a retry after a failure finds the row again.
+   */
+  private async redactReach(uid: string, reach: FreshReach) {
     const db = this.supabase.service;
     const { globalPersonIds, personIds, addresses } = reach;
     const aimed = await this.deleteRowsAimedAt(globalPersonIds);
@@ -135,14 +136,26 @@ export class ErasureService {
       // Even with no claimed profile: the flags an unlinked account is the subject of.
       await eraseFightBookFlags(db, uid, globalPersonIds),
     );
+    const { email, ...cleared } = nulls(PERSON_NULLED);
+    const clear = (ids: string[], patch: Record<string, unknown>) =>
+      updateUnlessAnotherHolds(db, 'persons', ids, uid, patch, addresses);
+    const rows = await clear(personIds, cleared);
     // Device telemetry: no historical value, delete outright.
-    const sessions = await this.deleteIn('guest_sessions', 'person_id', personIds);
-    const cleared = nulls(PERSON_NULLED);
-    await updateUnlessAnotherHolds(db, 'persons', personIds, uid, cleared, addresses);
+    const sessions = await this.deleteIn('guest_sessions', 'person_id', rows);
+    await clear(rows, { email });
     const erased = deletedAccountProfile();
-    await updateUnlessAnotherHolds(db, 'global_persons', globalPersonIds, uid, erased);
+    const profiles = await updateUnlessAnotherHolds(
+      db,
+      'global_persons',
+      globalPersonIds,
+      uid,
+      erased,
+    );
     const own = { workshop_instructors: workshopLines, guest_sessions: sessions };
-    return addCounts(addCounts(own, aimed), fightBook);
+    return {
+      counts: addCounts(addCounts(own, aimed), fightBook),
+      wrote: { globalPersonIds: profiles, personIds: rows },
+    };
   }
 
   /**
@@ -251,7 +264,8 @@ export class ErasureService {
     const globalPersonIds: string[] = [];
     const personIds: string[] = [];
     let fresh = [globalPersonId];
-    while (fresh.length > 0) {
+    for (let pass = 1; fresh.length > 0; pass += 1) {
+      assertPassLeft(pass);
       for (const id of fresh) {
         const written = await this.anonymiseProfile(id, pseudonym);
         counts['global_persons']! += written.profiles.length;

@@ -50,16 +50,10 @@ export interface Call {
   nth: number;
 }
 
-/**
- * An erasure over tables that KEEP what it writes, so a later read of it sees an earlier write, and
- * `after` can land another writer's row between two of its calls (a named race).
- */
-export function liveErasure(
-  seed: { global_persons: SupabaseRow[]; persons: SupabaseRow[] },
-  after: (call: Call) => void = () => undefined,
-  account: AccountAnswer = VERIFIED,
-) {
-  const db = mockSupabase(
+type Seed = { global_persons: SupabaseRow[]; persons: SupabaseRow[] };
+
+const tablesOf = (seed: Seed) =>
+  mockSupabase(
     {
       ...Object.fromEntries(OTHERS.map((table) => [table, { rows: [] }])),
       global_persons: { rows: seed.global_persons },
@@ -69,6 +63,17 @@ export function liveErasure(
     },
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );
+
+/**
+ * An erasure over tables that KEEP what it writes, so a later read of it sees an earlier write, and
+ * `after` can land another writer's row between two of its calls (a named race).
+ */
+export function liveErasure(
+  seed: Seed,
+  after: (call: Call) => void = () => undefined,
+  account: AccountAnswer = VERIFIED,
+) {
+  const db = tablesOf(seed);
   const calls = new Map<string, number>();
   const ask = db.from.getMockImplementation()!;
   db.from.mockImplementation((table) => {

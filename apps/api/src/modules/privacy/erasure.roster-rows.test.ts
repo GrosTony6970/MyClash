@@ -78,6 +78,17 @@ const between = (id: string, change: SupabaseRow) => (call: Call, persons: Supab
     );
 };
 
+/** What the audit scrub asked for. */
+const auditFilters = (db: ReturnType<typeof world>['db']) =>
+  db.from.mock.calls.flatMap(([table], i) => {
+    if (table !== 'audit_log') return [];
+    const chain = db.from.mock.results[i]!.value as Record<
+      string,
+      { mock: { calls: unknown[][] } }
+    >;
+    return [...chain['in']!.mock.calls, ...chain['contains']!.mock.calls];
+  });
+
 const ERASED = nulls(PERSON_NULLED);
 const kept = (id: string) => row(id, ROWS[id]!);
 const CLEARED = ['claimed', 'claimedUnlinked', 'linked'];
@@ -193,10 +204,17 @@ describe('the Event rows an account deletion clears (rulings 1261, 1269)', () =>
   // Race: another account claims the row between the read and the write.
   it('a row another account claims after the read is left alone', async () => {
     const claim = { claimed_by_user_id: PAUL, claim_status: 'claimed' };
-    const { service, find } = world(between('linked', claim));
-    await service.redactSubject(LEA);
+    const { service, find, db } = world(between('linked', claim));
+    const counts = await service.redactSubject(LEA);
 
     expect(find('linked')).toEqual({ ...kept('linked'), ...claim });
+    // Nor its device session, nor what the audit says of it.
+    const sessions = db.writes.filter((w) => w.table === 'guest_sessions');
+    expect(sessions.map((w) => w.filters[0]!.args)).toEqual([
+      ['person_id', ['claimed', 'claimedUnlinked']],
+    ]);
+    expect(JSON.stringify(auditFilters(db))).not.toContain('"linked"');
+    expect(counts['persons']).toBe(2);
   });
 
   // Race: an organiser gives the row another address (203a frees a claimed one): not hers any more.
@@ -211,6 +229,35 @@ describe('the Event rows an account deletion clears (rulings 1261, 1269)', () =>
     await service.redactSubject(LEA);
 
     expect(find(id)).toEqual({ ...kept(id), ...change });
+  });
+
+  // A linked row is found by its address, so the address goes last: after its sessions.
+  it('a failed delete of the sessions leaves the linked row to be found again', async () => {
+    const { service, db, find } = world();
+    failCall(db.from, { table: 'guest_sessions', verb: 'delete' });
+    await expect(service.redactSubject(LEA)).rejects.toThrow('guest_sessions');
+    expect(find('linked')).toMatchObject({ ...ERASED, email: kept('linked')['email'] });
+
+    await service.redactSubject(LEA);
+    expect(find('linked')).toMatchObject(ERASED);
+    const sessions = db.writes.filter((w) => w.table === 'guest_sessions').at(-1)!;
+    expect(sessions.filters[0]!.args).toEqual([
+      'person_id',
+      ['claimed', 'claimedUnlinked', 'linked'],
+    ]);
+  });
+
+  it('rows that never stop landing fail it, with the account and its claims as they were', async () => {
+    let landed = 0;
+    const { service, db, find } = world((call, persons) => {
+      if (call.table === 'persons' && call.op === 'update')
+        persons.push(row(`late ${++landed}`, { global_person_id: GP_LEA }));
+    });
+    await expect(service.redactSubject(LEA)).rejects.toThrow('the erasure kept finding new rows');
+
+    expect(find('claimed')).toMatchObject({ claimed_by_user_id: LEA, claim_status: 'claimed' });
+    expect(db.writes.filter((w) => w.table === 'push_subscriptions')).toEqual([]);
+    expect(db.rpc).toHaveBeenCalledTimes(5);
   });
 
   it('a failed read of the rows stops it before the profile forgets the account', async () => {

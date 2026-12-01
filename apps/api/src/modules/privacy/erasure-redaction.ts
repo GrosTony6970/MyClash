@@ -105,6 +105,16 @@ export function nulls(keys: readonly string[]): Record<string, null> {
   return Object.fromEntries(keys.map((key) => [key, null]));
 }
 
+/** What both erasures write on a profile. */
+export const erasedProfile = () => ({
+  ...nulls(GLOBAL_PERSON_NULLED),
+  account_deleted_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+});
+
+/** Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one. */
+export const deletedAccountProfile = () => ({ ...erasedProfile(), fightbook_enabled: false });
+
 /**
  * Stable, role-agnostic label for an anonymised profile.
  *

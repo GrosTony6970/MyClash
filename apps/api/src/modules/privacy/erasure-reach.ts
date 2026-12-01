@@ -53,6 +53,12 @@ export async function verifiedAddress(
 export const reachesNothing = (reach: ErasureReach): boolean =>
   reach.globalPersonIds.length === 0 && reach.personIds.length === 0;
 
+/** Adds to `reach` the ids of `more` that it does not hold yet. */
+export function addReach(reach: ErasureReach, more: ErasureReach): void {
+  for (const key of ['globalPersonIds', 'personIds'] as const)
+    reach[key] = [...new Set([...reach[key], ...more[key]])];
+}
+
 function idsOf(what: string, { data, error }: Answer): string[] {
   if (error) throw databaseFailed(what, error);
   return ((data ?? []) as { id: string }[]).map((row) => row.id);
@@ -131,7 +137,7 @@ async function linkedRowsAt(db: Db, profiles: string[], address: string) {
  * Writes `patch` on those of the rows that are still the account's AT THE WRITE: those it holds,
  * and those no account holds that carry one of `addresses` (`persons`; any of them on a profile). A
  * row another account claimed, or that an organiser gave another address, since it was read is left
- * alone.
+ * alone. The ids it wrote: what follows a row (its sessions, its audit payloads) goes by them.
  */
 export async function updateUnlessAnotherHolds(
   db: Db,
@@ -140,8 +146,8 @@ export async function updateUnlessAnotherHolds(
   uid: string,
   patch: Record<string, unknown>,
   addresses?: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
+): Promise<string[]> {
+  if (ids.length === 0) return [];
   const noAddress = addresses?.length === 0;
   const rows = () =>
     db
@@ -149,11 +155,24 @@ export async function updateUnlessAnotherHolds(
       .update(patch)
       .in('id', [...ids]);
   const free = () => rows().is('claimed_by_user_id', null);
+  const written = new Set<string>();
   for (const write of [
     () => rows().eq('claimed_by_user_id', uid),
     ...(noAddress ? [] : [() => (addresses ? free().in('email', [...addresses]) : free())]),
   ]) {
-    const { error } = await write();
-    if (error) throw databaseFailed(`the write of ${table}`, error);
+    const answer = await write().select('id');
+    for (const id of idsOf(`the write of ${table}`, answer)) written.add(id);
   }
+  return [...written];
+}
+
+/**
+ * How many times an erasure reads what it reaches. Something new each time is a writer that does not
+ * stop (a running import): the erasure fails, reported, with the claims that find it left as they
+ * were, so it can be tried again.
+ */
+const MAX_PASSES = 5;
+
+export function assertPassLeft(pass: number): void {
+  if (pass > MAX_PASSES) throw new OwnWordsError('the erasure kept finding new rows');
 }
