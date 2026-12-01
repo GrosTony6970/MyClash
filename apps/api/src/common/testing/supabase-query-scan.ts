@@ -187,12 +187,17 @@ function firstStringArg(args: string): string | null {
   }
 }
 
+/** A key as it is written: `updated_at`, and `updatedAt` too, which no table has. */
+const WRITTEN_KEY = /^[A-Za-z_$][\w$]*$/;
+
 /**
- * Top-level keys of a row literal, or null when the literal is not statically
- * knowable — a spread (`{ ...buildRow(x), is_frozen: true }` is real, in
- * `penalty-version.util.ts`), a computed key, or a value built at runtime.
+ * Top-level keys of a row literal, or null when the argument is not a literal at all (a value built
+ * at runtime). What a literal holds that names no key — a spread
+ * (`{ ...buildRow(x), is_frozen: true }` is real, in `penalty-version.util.ts`), a computed key —
+ * is counted and skipped, and the keys BESIDE it are read: `{ [side]: id, updated_at: now }` on a
+ * table without `updated_at` was refused whole by PostgREST, and one computed key hid it here.
  */
-function keysOfRowLiteral(args: string): string[] | null {
+function keysOfRowLiteral(args: string, skipped: Record<string, number>): string[] | null {
   const trimmed = args.trim();
   const bodies: string[] = [];
   if (trimmed.startsWith('{')) {
@@ -203,10 +208,10 @@ function keysOfRowLiteral(args: string): string[] | null {
     const inner = trimmed.slice(1, Math.max(1, matchingBrace(trimmed, 0)));
     for (const element of splitTopLevel(inner, ',')) {
       const object = element.trim();
-      if (!object.startsWith('{')) return null;
-      const end = matchingBrace(object, 0);
-      if (end === -1) return null;
-      bodies.push(object.slice(1, end));
+      if (!object) continue;
+      const end = object.startsWith('{') ? matchingBrace(object, 0) : -1;
+      if (end === -1) bump(skipped, 'row of a list not a literal');
+      else bodies.push(object.slice(1, end));
     }
   } else return null;
 
@@ -215,11 +220,12 @@ function keysOfRowLiteral(args: string): string[] | null {
     for (const raw of splitTopLevel(body, ',')) {
       const entry = raw.trim();
       if (!entry) continue;
-      if (entry.startsWith('...') || entry.startsWith('[')) return null;
       const key = splitTopLevel(entry, ':')[0]!.trim();
       const unquoted = key[0] === "'" || key[0] === '"' ? key.slice(1, -1) : key;
-      if (!PLAIN_COLUMN.test(unquoted)) return null;
-      keys.push(unquoted);
+      if (entry.startsWith('...')) bump(skipped, 'spread in a row');
+      else if (entry.startsWith('[')) bump(skipped, 'computed key in a row');
+      else if (WRITTEN_KEY.test(unquoted)) keys.push(unquoted);
+      else bump(skipped, 'key of a row unparsed');
     }
   }
   return keys;
@@ -282,7 +288,7 @@ function columnsFromCall(call: ChainCall, counts: ScanCounts): string[] {
   }
 
   if (ROW_LITERAL_ARG.has(call.name)) {
-    const keys = keysOfRowLiteral(call.args);
+    const keys = keysOfRowLiteral(call.args, counts.skipped);
     if (keys !== null) return keys;
     bump(counts.skipped, `${call.name}() row not a static literal`);
   }
