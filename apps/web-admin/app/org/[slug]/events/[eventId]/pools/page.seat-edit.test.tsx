@@ -206,7 +206,7 @@ describe('Pools page: a seat edit that may be half done', () => {
 
       expect(sent()).toEqual([call, call]);
       expect(poolReads()).toBe(before + 1);
-      expect(page()).toContain(HALF_DONE);
+      expect(page().split(HALF_DONE)).toHaveLength(2);
       expect(page()).not.toContain(API_SENTENCE);
     });
 
@@ -232,6 +232,19 @@ describe('Pools page: a seat edit that may be half done', () => {
     expect(page()).toContain(
       `Could not reach the server. Check your connection and try again. ${HALF_DONE}`,
     );
+  });
+
+  it.each([400, 403, 409, 429])('a fault, then a refusal (%i): both are said', async (status) => {
+    const refusal =
+      status === 403 ? { ...failed(403), kind: 'unauthenticated' } : failed(status, 'X');
+    serve(inTurn(FAULT, refusal));
+    await openPage();
+
+    await drag('Ada', 'Cleo');
+
+    expect(sent()).toEqual([MOVE_ADA, MOVE_ADA]);
+    expect(page()).toContain(status === 429 ? 'Too many requests' : API_SENTENCE);
+    expect(page().split(HALF_DONE)).toHaveLength(2);
   });
 
   it('says it in French, and of a team in a team Tournament', async () => {
@@ -267,6 +280,9 @@ describe('Pools page: a seat edit that may be half done', () => {
 });
 
 describe('Pools page: one seat edit at a time', () => {
+  /** One chip in a Pool, one in Unassigned. */
+  const draggable = () => ['Ben', 'Eve'].map((name) => chip(name).getAttribute('draggable'));
+
   it.each([
     ['a Pool', 'Cleo'],
     ['Unassigned', 'Eve'],
@@ -275,12 +291,15 @@ describe('Pools page: one seat edit at a time', () => {
     serve(() => new Promise((resolve) => (end = resolve)));
     await openPage();
     await takeOut('Ada');
+    expect(draggable()).toEqual(['false', 'false']);
 
+    // A drag that began before the edit did.
     await drag('Ben', onto);
     expect(sent()).toEqual([REMOVE_ADA]);
 
     await act(async () => end(DONE));
     await settle();
+    expect(draggable()).toEqual(['true', 'true']);
     await drag('Ben', onto);
     expect(sent()).toHaveLength(2);
     await act(async () => end(DONE));

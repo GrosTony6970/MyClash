@@ -475,11 +475,10 @@ export default function PoolsPage() {
     return false;
   }
 
-  /** A lost answer names the connection; the edit may be half done all the same. */
-  function seatEditWords(failure: ApiFailure): string | null {
+  /** The second answer says why it failed; the first call may have done half all the same. */
+  function addHalfDoneWords() {
     const halfDone = t(words.seatEditFailed);
-    const message = failureMessage(failure, t, halfDone);
-    return failure.kind === 'network' ? `${message} ${halfDone}` : message;
+    setError((said) => (said && said !== halfDone ? `${said} ${halfDone}` : halfDone));
   }
 
   /**
@@ -496,8 +495,12 @@ export default function PoolsPage() {
     setError(null);
     try {
       const first = await apiRequest(apiUrl, path, init);
-      const r = mayBeHalfDone(first) ? await apiRequest(apiUrl, path, init) : first;
-      handlePoolEditResult(r, seatEditWords);
+      const again = mayBeHalfDone(first);
+      const r = again ? await apiRequest(apiUrl, path, init) : first;
+      const ok = handlePoolEditResult(r, (failure) =>
+        failureMessage(failure, t, t(words.seatEditFailed)),
+      );
+      if (again && !ok) addHalfDoneWords();
       await loadPools(selectedTournament);
       await checkConflicts();
     } finally {
@@ -824,7 +827,7 @@ export default function PoolsPage() {
                       {pool.members.map((m) => (
                         <div
                           key={m.sideId}
-                          draggable={!isReadOnly}
+                          draggable={!isReadOnly && !editBusy}
                           onDragStart={() => setDragging({ seat: m, fromPoolId: pool.id })}
                           onDragEnd={() => setDragging(null)}
                           className="group inline-flex items-center gap-1.5 max-w-full bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border transition-colors"
@@ -1085,7 +1088,7 @@ export default function PoolsPage() {
                     {unassigned.map((u) => (
                       <div
                         key={u.sideId}
-                        draggable={!isReadOnly}
+                        draggable={!isReadOnly && !editBusy}
                         onDragStart={() => setDragging({ seat: u, fromPoolId: UNASSIGNED_DROP_ID })}
                         onDragEnd={() => setDragging(null)}
                         className="flex items-center justify-between gap-2 bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border"
