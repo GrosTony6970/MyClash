@@ -2904,7 +2904,7 @@ export class PhasesService {
    * leaves a half move that a second call finishes: the Pools are found by the bouts that name the
    * entrant too, and a Pool keeps its old bouts until the new ones are in. Anna, moved out of Pool 1,
    * whose bouts still name her; Anna, seated in Pool 2, which has no bout of hers, or still has the
-   * bouts of before her: a second drag makes both Pools again.
+   * bouts of before her: a second call makes both Pools again.
    */
   private async seatEntrant(
     dst: { tournamentId: string; phaseId: string },
@@ -3009,27 +3009,57 @@ export class PhasesService {
    * `entrantId` is the seat's side key: a team id in a team Tournament, else a Registration id.
    *
    * The bouts without her come first, then her seat. There is no transaction: she stays on the
-   * screen until her seat goes, so the same press repairs a Remove that stopped half-way.
+   * screen until her seat goes, so a second call repairs a Remove that stopped half-way. A move that
+   * stopped half-way may have left her bouts in a Pool she sits in no more: that Pool is made again
+   * too, or her bouts there would stay for good.
    *
-   * THE RACE: another organiser seats somebody in this Pool between the two. Their bouts are made
-   * from the seats, hers among them. She is then on no seat with bouts in the Pool; the next seat
-   * edit of this Pool, or of hers, makes them again.
+   * THE RACE: a set of bouts made from seats read before her seat goes has her in it. Another
+   * organiser seats somebody in this Pool, or takes a second Fighter out of it, in that moment. She
+   * is then on no seat with bouts in the Pool; the next seat edit of this Pool, or of hers, makes
+   * them again. One organiser's page sends one seat edit at a time.
    */
   async removePoolMember(poolId: string, entrantId: string, userId: string) {
     const pool = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
+    const { member } = poolEntrantColumns(pool.entrantKind);
+    const leftPoolIds = await this.poolsLeftWithBoutsOf(poolId, pool.phaseId, member, entrantId);
+    for (const leftPoolId of leftPoolIds) await this.assertPoolEditable(leftPoolId);
     const rulesetStamp = await this.poolRulesetStamp(pool.phaseId);
 
-    await this.regeneratePoolMatches(poolId, rulesetStamp, entrantId);
+    for (const touchedPoolId of [poolId, ...leftPoolIds]) {
+      await this.regeneratePoolMatches(touchedPoolId, rulesetStamp, entrantId);
+    }
+    await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
+
     const { error } = await this.supabase.service
       .from('pool_members')
       .delete()
       .eq('pool_id', poolId)
-      .eq(poolEntrantColumns(pool.entrantKind).member, entrantId);
+      .eq(member, entrantId);
     if (error) throw databaseFailed('the write of pool_members', error);
-
-    await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
     return { poolId, entrantId };
+  }
+
+  /**
+   * The Pools, `poolId` aside, whose bouts name an entrant who sits in none of them. A Pool she sits
+   * in is hers: a Remove of a seat she has left already must not make its placed bouts again.
+   */
+  private async poolsLeftWithBoutsOf(
+    poolId: string,
+    phaseId: string,
+    column: 'registration_id' | 'team_id',
+    entrantId: string,
+  ): Promise<string[]> {
+    const left = await this.poolsWithBoutsOf(phaseId, column, entrantId);
+    left.delete(poolId);
+    if (left.size === 0) return [];
+    const { data, error } = await this.supabase.service
+      .from('pool_members')
+      .select('pool_id')
+      .eq(column, entrantId);
+    if (error) throw databaseFailed('the read of pool_members', error);
+    for (const seat of (data ?? []) as Array<{ pool_id: string }>) left.delete(seat.pool_id);
+    return [...left];
   }
 
   /**
@@ -3061,15 +3091,17 @@ export class PhasesService {
   /**
    * One Pool's bouts, made from its seats (less `leavingId`'s). A failed read of the seats is a fault,
    * not an empty Pool (ruling 1162). The new bouts go in BEFORE the old ones go: there is no
-   * transaction, and a Pool left with no bout names nobody, so no second drag would find it. A
-   * failed insert leaves the old bouts; a failed delete leaves both sets. Both are repaired by the
-   * next edit of the Pool.
+   * transaction, and a Pool left with no bout names nobody, so no second call would find it. A
+   * failed insert leaves the old bouts; a failed delete, or an insert that landed with its answer
+   * lost, leaves both sets. Both are repaired by the next edit of the Pool.
    *
    * THE RACES. A reader between the two calls (a pad's list, the schedule board, a realtime refetch)
    * sees both sets for that moment, the new ones with no time and on no piste; the delete's own
    * event reads it again. An old bout started on a pad after `assertPoolEditable` goes with the old
    * set. Two edits of one Pool at once: each deletes the bouts OLDER than its own, so the later set
-   * stays. Deleting "every bout but mine" would leave the Pool with none.
+   * stays (made later, not always from later seats). Deleting "every bout but mine" would leave the
+   * Pool with none. An edit that leaves one seat or none makes no set, so its delete has no bound: it
+   * takes the other edit's set too, and that edit's second call makes it again.
    */
   private async remakePoolMatches(
     poolId: string,

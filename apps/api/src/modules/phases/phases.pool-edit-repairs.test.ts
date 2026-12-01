@@ -1,12 +1,19 @@
 /**
- * A Pool edit that stopped half-way is finished by the same press again. There is no transaction: the
- * seats are written, then each Pool's bouts are made. Each story runs on a double that APPLIES its
- * writes, so the second press starts from what the first one left.
+ * A Pool edit that stopped half-way is finished by a second call (the Pools page sends it, and "×" can
+ * be pressed again). There is no transaction: a move writes the seats, then each Pool's bouts; a Remove
+ * makes the bouts, then takes the seat. Each story runs on a double that APPLIES its writes, so the
+ * second call starts from what the first one left. No two edits run at once here: a set of "later"
+ * bouts is seeded by its stamp, which proves the delete's filter and not the race.
  */
+import { ConflictException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { failCall, lostOf, type FailingCall } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import type { RecordedWrite, SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  scopedTo,
+  type RecordedWrite,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { makeService, seat, SEATS } from './phases.pool-faults.fixtures';
 
 beforeEach(quietFailedCalls);
@@ -105,16 +112,17 @@ const bouts = (live: Live, poolId: string) =>
 const POOL_1 = ['ada-ben', 'ada-eve', 'ben-eve'];
 const POOL_2_WITH_ADA = ['ada-cleo', 'ada-dan', 'cleo-dan'];
 
-describe('a move of Ada from Pool 1 to Pool 2', () => {
-  const FAULTS: Array<[string, FailingCall]> = [
-    ["the insert of Pool 2's new bouts", { table: 'matches', verb: 'insert', nth: 1 }],
-    ["the delete of Pool 2's old bouts", { table: 'matches', verb: 'delete', nth: 1 }],
-    ["the insert of Pool 1's new bouts", { table: 'matches', verb: 'insert', nth: 2 }],
-    ["the delete of Pool 1's old bouts", { table: 'matches', verb: 'delete', nth: 2 }],
-  ];
+/** Ada's move from Pool 1 to Pool 2, stopped half-way: her seat is in Pool 2 already. */
+const MOVE_FAULTS: Array<[string, FailingCall]> = [
+  ["the insert of Pool 2's new bouts", { table: 'matches', verb: 'insert', nth: 1 }],
+  ["the delete of Pool 2's old bouts", { table: 'matches', verb: 'delete', nth: 1 }],
+  ["the insert of Pool 1's new bouts", { table: 'matches', verb: 'insert', nth: 2 }],
+  ["the delete of Pool 1's old bouts", { table: 'matches', verb: 'delete', nth: 2 }],
+];
 
-  it.each(FAULTS)(
-    '%s fails: no Pool is left without bouts, and the same drag ends it',
+describe('a move of Ada from Pool 1 to Pool 2', () => {
+  it.each(MOVE_FAULTS)(
+    '%s fails: no Pool is left without bouts, and a second call ends it',
     async (_, call) => {
       const live = livePools();
       const { service, supabase } = live;
@@ -139,7 +147,7 @@ describe('a move of Ada from Pool 1 to Pool 2', () => {
         POOL_2_WITH_ADA,
       ]);
 
-      // Ended: a third drag writes nothing.
+      // Ended: a third call writes nothing.
       const written = supabase.writes.length;
       await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).resolves.toMatchObject({
         moved: false,
@@ -150,7 +158,7 @@ describe('a move of Ada from Pool 1 to Pool 2', () => {
 });
 
 describe('a Fighter of no Pool seated in Pool 2', () => {
-  it('the delete of its old bouts fails: the same drag takes the first set away', async () => {
+  it('the delete of its old bouts fails: a second call takes the first set away', async () => {
     const live = livePools();
     const { service, supabase } = live;
     await service.removePoolMember('pool-1', 'reg-ada', 'user-1');
@@ -197,7 +205,7 @@ describe('Ada taken out of Pool 1', () => {
   ];
 
   it.each(FAULTS)(
-    '%s fails: she stays on the screen, and the same press ends it',
+    '%s fails: she stays on the screen, and a second call ends it',
     async (_, call, what, left) => {
       const live = livePools();
       const { service, supabase } = live;
@@ -216,7 +224,100 @@ describe('Ada taken out of Pool 1', () => {
     },
   );
 
-  it("another organiser's later set of bouts stays: each edit deletes the older ones only", async () => {
+  // The Pools page shows her in Pool 2, and Pool 1 still holds bouts of hers.
+  async function movedHalfWay(fault: FailingCall) {
+    const live = livePools();
+    failCall(live.supabase.from, fault);
+    await expect(live.service.addPoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
+      lostOf('the write of matches'),
+    );
+    return live;
+  }
+  const ADA_IS_OUT = {
+    seats: [
+      ['ben', 'eve'],
+      ['cleo', 'dan'],
+    ],
+    bouts: [['ben-eve'], ['cleo-dan']],
+  };
+  const both = (live: Live) => ({
+    seats: [seats(live, 'pool-1'), seats(live, 'pool-2')],
+    bouts: [bouts(live, 'pool-1'), bouts(live, 'pool-2')],
+  });
+
+  it.each(MOVE_FAULTS)(
+    'after a move where %s failed: no Pool holds a bout of hers',
+    async (_, call) => {
+      const live = await movedHalfWay(call);
+
+      await live.service.removePoolMember('pool-2', 'reg-ada', 'user-1');
+
+      expect(both(live)).toEqual(ADA_IS_OUT);
+    },
+  );
+
+  it('the bouts of the Pool she left cannot be made: she stays in Pool 2, and a second call ends it', async () => {
+    const live = await movedHalfWay(MOVE_FAULTS[2]![1]);
+    failCall(live.supabase.from, { table: 'matches', verb: 'insert', nth: 2 });
+
+    await expect(live.service.removePoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
+      lostOf('the write of matches'),
+    );
+    expect(seats(live, 'pool-2')).toEqual(['cleo', 'dan', 'ada']);
+
+    await live.service.removePoolMember('pool-2', 'reg-ada', 'user-1');
+    expect(both(live)).toEqual(ADA_IS_OUT);
+  });
+
+  it('a failed read of where she sits is a fault, and nothing is written', async () => {
+    const live = await movedHalfWay(MOVE_FAULTS[2]![1]);
+    const written = live.supabase.writes.length;
+    const failed = failCall(live.supabase.from, {
+      table: 'pool_members',
+      verb: 'select',
+      columns: 'pool_id',
+    });
+
+    await expect(live.service.removePoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
+      lostOf('the read of pool_members'),
+    );
+    expect(failed()).toBe(true);
+    expect(live.supabase.writes).toHaveLength(written);
+  });
+
+  it('the Pool she left has started: refused, as a move is, and nothing is written', async () => {
+    const live = await movedHalfWay(MOVE_FAULTS[2]![1]);
+    live.inPool('matches', 'pool-1').forEach((row) => Object.assign(row, { status: 'running' }));
+    const written = live.supabase.writes.length;
+
+    await expect(
+      live.service.removePoolMember('pool-2', 'reg-ada', 'user-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(live.supabase.writes).toHaveLength(written);
+  });
+
+  it('a Remove from the Pool she has left already leaves the bouts of her new Pool alone', async () => {
+    const live = livePools();
+    await live.service.addPoolMember('pool-2', 'reg-ada', 'user-1');
+    const written = live.supabase.writes.length;
+
+    await live.service.removePoolMember('pool-1', 'reg-ada', 'user-1');
+
+    expect(live.supabase.writes.slice(written).map((write) => scopedTo(write, 'pool_id'))).toEqual([
+      undefined, // the insert of Pool 1's bouts
+      'pool-1',
+      'pool-1',
+    ]);
+    expect(both(live)).toEqual({
+      seats: [
+        ['ben', 'eve'],
+        ['cleo', 'dan', 'ada'],
+      ],
+      bouts: [['ben-eve'], POOL_2_WITH_ADA],
+    });
+  });
+
+  it('a later set of bouts stays: the delete takes the older ones only', async () => {
     const later = bout('pool-1', 'ben', 'gil', 9);
     const live = livePools([later]);
     const { service } = live;

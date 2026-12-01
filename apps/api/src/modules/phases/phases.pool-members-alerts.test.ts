@@ -159,7 +159,9 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
   it('still names the Pool when the delete of its old bouts is refused: it may have landed', async () => {
     const { service, matchAlerts } = makeService({
       pool_members: { rows: [member('reg-2', 1), member('reg-3', 2)] },
+      // The read of her bouts in other Pools, the insert, the refused delete.
       matches: [
+        { data: [], error: null },
         { data: [{ created_at: '2026-06-01T10:00:00+00:00' }], error: null },
         { data: null, error: { message: 'boom', code: '23503' } },
       ],
@@ -186,15 +188,19 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
     });
     /** The writes of bouts that had landed each time the stamp was asked. */
     const boutWritesWhenStamped: string[][] = [];
+    /** Nor is her seat gone: a Remove that stops there has re-stamped its new bouts. */
+    const seatWritesWhenStamped: string[][] = [];
     const stamp = supabase.rpc.getMockImplementation()!;
     supabase.rpc.mockImplementation((name, args) => {
       boutWritesWhenStamped.push(writesTo(supabase, 'matches').map((write) => write.op));
+      seatWritesWhenStamped.push(writesTo(supabase, 'pool_members').map((write) => write.op));
       return stamp(name, args);
     });
 
     await service.removePoolMember('pool-1', 'reg-1', 'user-1');
 
     expect(boutWritesWhenStamped).toEqual([[], ['insert', 'delete']]);
+    expect(seatWritesWhenStamped).toEqual([[], []]);
     expect(supabase.rpc.mock.calls).toEqual([
       ['stamp_match_rules', { p_tournament_id: 't-1' }],
       ['stamp_match_rules', { p_tournament_id: 't-1' }],

@@ -339,6 +339,9 @@ describe('removePoolMember — a team', () => {
 
     expect(result).toEqual({ poolId: 'pool-0', entrantId: 'team-b' });
     expect(selectsFor(supabase.from, 'pools')).toEqual([POOL_CONTEXT, POOL_CONTEXT]);
+    expect(filtersFor(supabase.from, 'matches', 'or')).toEqual([
+      ['red_team_id.eq.team-b,blue_team_id.eq.team-b'],
+    ]);
     const removal = writesTo(supabase, 'pool_members').find((w) => w.op === 'delete');
     expect(removal).toBeDefined();
     expect(filtersFor(supabase.from, 'pool_members', 'eq')).toContainEqual(['team_id', 'team-b']);

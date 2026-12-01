@@ -122,10 +122,10 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
 });
 
 /**
- * There is no transaction: a move that stopped half-way is finished by the organiser's second drag.
- * The Pools it must make again are found by the bouts that still name the entrant.
+ * There is no transaction: a move that stopped half-way is finished by a second call (the Pools page
+ * sends it). The Pools it must make again are found by the bouts that still name the entrant.
  */
-describe('a second drag finishes a move that stopped half-way', () => {
+describe('a second call finishes a move that stopped half-way', () => {
   const bout = (id: string, poolId: string, red: string, blue: string): SupabaseRow => ({
     id,
     phase_id: 'phase-1',
@@ -177,7 +177,7 @@ describe('a second drag finishes a move that stopped half-way', () => {
     expect(remade(supabase)).toEqual(['pool-2', 'pool-1']);
   });
 
-  it('her bouts are in: the same drag again changes nothing', async () => {
+  it('her bouts are in: a second call changes nothing', async () => {
     const { service, supabase } = makeService({
       pool_members: { rows: ADA_IN_2 },
       matches: {
