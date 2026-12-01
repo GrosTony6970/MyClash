@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
+import { MATCH_NOT_FOUND_CODE } from '@myclash/types/match-not-found';
 import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { randomUUID } from 'node:crypto';
 import type { AfterblowMode } from '@myclash/types';
@@ -61,13 +62,20 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { MatchPlacementService } from './match-placement.service';
 import { voidResetEntries } from './void-reset-entries';
 import { forfeitHoldsMatch } from './forfeit-end-reason';
-import { alreadyVoided, entryIdTaken, entryNotFound, matchNotFound } from './pad-refusals';
+import {
+  alreadyVoided,
+  entryIdTaken,
+  entryNotFound,
+  matchGone,
+  matchNotFound,
+} from './pad-refusals';
 
 /** Postgres: a unique key refused the row. */
 const UNIQUE_VIOLATION = '23505';
 
 /** 0294's refusal of a bout a live forfeit record holds, by its prefix. */
 const HELD_BY_FORFEIT = `${MATCH_HELD_BY_FORFEIT_CODE}:`;
+const BOUT_GONE = `${MATCH_NOT_FOUND_CODE}:`;
 
 /**
  * Structurally `ScoringActor`. Kept local so this service does not import
@@ -1036,6 +1044,8 @@ export class MatchesService {
     if (error?.code === 'P0001' && error.message?.startsWith(HELD_BY_FORFEIT)) {
       throw forfeitHoldsMatch();
     }
+    // The bout deleted since the read above. Still a 400, as the database's refusals are.
+    if (error?.code === 'P0001' && error.message?.startsWith(BOUT_GONE)) throw matchGone(matchId);
     if (error) throw databaseFailed('the call of swap_exchange_sides', error);
     // A finished bout stays finished, with its winner (ruling 1206).
     await this.scoring.recomputeAfterColourSwap(matchId);

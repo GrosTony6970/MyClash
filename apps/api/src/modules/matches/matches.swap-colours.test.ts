@@ -111,7 +111,7 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
     quietDatabaseLog();
     const { service, order } = setup(() => ({
       data: null,
-      error: { code: 'P0001', message: 'match_not_found: the bout no longer exists' },
+      error: { code: 'P0001', message: 'another refusal, of match_not_found: too' },
     }));
 
     const refused = await service.swapFighterColor(BOUT).then(
@@ -124,6 +124,40 @@ describe('MatchesService.swapFighterColor (ruling 1193)', () => {
       message: DATABASE_REFUSED_MESSAGE,
     });
     expect(order).toEqual(['rpc swap_exchange_sides']);
+  });
+
+  it('a bout deleted since it was read: its own code, still a 400', async () => {
+    const { service, order } = setup(() => ({
+      data: null,
+      error: { code: 'P0001', message: 'match_not_found: the bout no longer exists' },
+    }));
+
+    const refused = await service.swapFighterColor(BOUT).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toEqual({
+      code: 'match_not_found',
+      message: 'Match not found',
+    });
+    expect(order).toEqual(['rpc swap_exchange_sides']);
+  });
+
+  it('the function raises the word the API reads', () => {
+    expect(lastFunctionBody('swap_exchange_sides')).toContain("'match_not_found: ");
+  });
+
+  it('a fault that says the word is a fault', async () => {
+    quietDatabaseLog();
+    const { service } = setup(() => ({
+      data: null,
+      error: { code: '', message: 'match_not_found: said by a proxy' },
+    }));
+
+    await expect(service.swapFighterColor(BOUT)).rejects.toEqual(
+      new OwnWordsError('the call of swap_exchange_sides: no code'),
+    );
   });
 
   it('a forfeit recorded after the question is refused as the question refuses', async () => {
