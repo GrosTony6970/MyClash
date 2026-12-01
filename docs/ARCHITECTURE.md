@@ -877,6 +877,8 @@ Forfeits are ruleset behavior, not fake exchanges. Every forfeit and disqualific
 
 Taking a black card back takes back what the card did (ruling 319, `penalties/black-card-undo.ts`). The void of a black card first voids the forfeit that card made on its bout, through `MatchForfeitsService.voidForfeit`: the bout returns to what it was, and the Fighter's status is settled again: if nothing else holds them out (a later forfeit, another black card under its rule, a confirmed review standing on two live cards, "disqualify after N", the organiser's hand), they are back in and their Pool bouts forfeited because they were out are back on; otherwise they stay out (rulings 106, 107). Whoever may score the bout may do it, a scoring pad included. It lands whole or not at all: where the forfeit cannot be taken back (a bout this one feeds was fought, the bout was fought again, a reserve took the Fighter's place, or the Event is over (ruling 337: the void would hand back bouts nobody can end there, and only a super admin reaches it)) the card stays and the answer is the coded refusal `black_card_undo_refused`. A pending second black card review goes with the card once fewer than two remain. The Reopen of such a bout is still refused (`forfeit_withdrew_fighter`): reopening a bout is not asking for the card back.
 
+A black card or a forfeit whose first send stopped half-way is finished by the next one (rulings 1205 to 1214). A card sent again by a tablet completes the bout whose record its first send wrote, or writes the forfeit it did not write, after counting the score again (`penalties/black-card-resend.ts`); it counts the fighter's black cards saved up to that card, so a first card stays a first. It does nothing when the forfeit was taken back, or the bout put back in play, after the card was saved (`taken-back-since-card.ts`, rulings 1111, 1209), and a forfeit refused meanwhile (the bout over or locked) leaves the card on record and answers done (rulings 240, 1210). The forfeit panel pressed again completes the bout, hands it on and settles the fighter: 201 when it repaired anything, `match_already_closed` when nothing was left to do (rulings 1211, 1212, 1214). A settle that fails answers an error, and the same press repairs it. The bouts a forfeited bout feeds are read again by its take-back (ruling 1205).
+
 ---
 
 ## 7. Scoring Engine & Ruleset Plugin System
@@ -1747,7 +1749,9 @@ bouts is where an official sees that entries still wait.
 > read-only mode, a server fault, or a read of the next free sequence that was not answered) leaves
 > the hit in the queue, filed as a first answer of that kind (ruling 344, `fileUnanswered`): nobody
 > refused it a second time. Only a second 400 holds the hit, under the words and the code of the
-> first one. A write to a locked bout by a caller who may not pass the lock is a 400 coded
+> first one. So a database fault never reaches Review: it is a 500, and the row waits and is sent
+> again by itself (ruling 1148). A refusal of the database is a 400 and does: the inbox says it by
+> its code (`database_refused`, `sequence_taken`), as every code of `refusal-copy.ts`. A write to a locked bout by a caller who may not pass the lock is a 400 coded
 > `match_locked`, the one refusal of every door that asks the lock
 > (`apps/api/src/modules/matches/match-locked.ts`): a tap, the notice of a refused undo and the
 > inbox say it in the reader's language.
@@ -2541,6 +2545,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | The other fighter marked "we sparred" | immediate         | yes        |
 | Your spar starts                      | 10 min before     | yes        |
 | A fighter sent a safety report        | immediate         | none       |
+| A bracket could not fill itself       | immediate         | none       |
 
 "yes" = its own switch (`PREFERENCE_TOGGLE_COLUMNS`; the two referee rows share "Schedule changes", the five FightBook rows share "FightBook")
 and the main switch (`enabled`); "main only" = the main switch alone, the lead time being a setting,
@@ -2548,7 +2553,8 @@ not a switch; "push only" = the main switch stops the push, and the broadcast th
 "none" = the safety report goes to the club's admins, or to the super admins, like any notice: a push
 to a phone that is set up, else an email. It passes the main switch (`PASSES_MAIN_SWITCH`, ruling
 698): an admin whose main switch is off still gets it, by email, without a buzz. It has no switch of
-its own and no names or reason in its text (§11septies.8).
+its own and no names or reason in its text (§11septies.8). The notice of a bracket that could not
+fill itself goes the same way (§11sexies.7).
 "Your spar starts" (`spar_starting`) is a scheduled notice with preference `fightbook`, by push only
 (no email fallback, ruling 746). It is set once, when a Spar with a time becomes agreed, and
 re-checked when it fires: a cancelled or finished Spar, or an account that no longer holds the
@@ -2561,7 +2567,7 @@ fighter, drops it (§11septies.10).
 - One address that fails does not fail the alert the other phones got (`apps/api/src/workers/push-delivery.ts`). An address the push service calls gone (404 or 410) is removed: the browser turned phone alerts off, or the phone is gone. With no phone rung and none unreachable, the reader has no phone alert set up and the email goes. A push service that cannot be reached removes nothing; when no phone rang at all, the job fails and is reported.
 - One push address, one account (operator ruling 238). A browser holds one address whoever is signed in, so it belongs to the account that last turned phone alerts on there: `push_subscriptions.endpoint` is unique (0219), and `POST notifications/me/subscribe` saves in one write that moves the address to its caller. Knowing an address is what lets a signed-in caller take it; an address is a long random URL only its browser holds. web-public keeps the browser and the server in step (`apps/web-public/src/lib/phone-alerts.ts`): a sign-out and a deleted account take the address out of the browser; "Turn off" removes it by the address (`POST notifications/me/unsubscribe`); the settings page asks the server whether the address is the caller's (`POST notifications/me/subscribed`) and says so when nobody could answer; and a personal space runs that check at each visit, taking out of the browser an address that is not the account's. A sign-out from web-admin cannot reach web-public's browser address: the check at the next personal-space visit removes it.
 - Offline-tolerant: if a user's device is offline, the push is queued by the OS; delivered on reconnect.
-- Off means off (operator ruling 200): a notice whose own switch is off, or any notice while the main switch is off (`enabled=false`), sends neither a push nor an email. There are two exceptions, and both pass the main switch only: a broadcast (an organiser's, or an instructor's to a Workshop) and the safety report alert (§11septies.8). Each still reaches a reader whose main switch is off, by email, when the recipient has an address. The email is the fallback of a reader with no push subscription, never the answer to a switch.
+- Off means off (operator ruling 200): a notice whose own switch is off, or any notice while the main switch is off (`enabled=false`), sends neither a push nor an email. There are three exceptions, and each passes the main switch only: a broadcast (an organiser's, or an instructor's to a Workshop), the safety report alert (§11septies.8) and the notice of a bracket that could not fill itself (§11sexies.7). Each still reaches a reader whose main switch is off, by email, when the recipient has an address. The email is the fallback of a reader with no push subscription, never the answer to a switch.
 - Every automatic notice is written in French and in English, side by side, French first (operator ruling 202): the API does not know a reader's language. The texts live in the `notices` namespace of `@myclash/i18n`, and `apps/api/src/modules/notifications/notice-texts/notice-texts.ts` is the one module that words a notice. A broadcast is sent as its organiser or instructor typed it.
 - Organizers can send event-scoped broadcasts with severity `info`, `warning`, or `alert` to all event Persons, fighters, referees, fighters+referees, Workshop attendees, instructors, or selected Persons. Broadcasts persist in `event_broadcast_notifications` and `event_broadcast_recipients`; claimed users get push first, while unclaimed/no-push recipients receive email fallback.
 - A broadcast to referees reaches a referee by his profile (operator ruling 216; `apps/api/src/modules/notifications/broadcast-profile-recipients.ts`). With a roster row in the Event he is a recipient like a Fighter: that row, its holder, its address. With none, he is told through the account that holds his profile, at that account's own address (`account_emails`); his recipient row names no roster row, and the address is not saved with it, because every member of the Event's organisation may read those rows. A referee with no roster row whose profile no account holds is left out of the broadcast and of its count, and logged: nobody can be told.
@@ -2880,6 +2886,10 @@ A team Tournament takes single elimination only: double elimination is refused 4
 ### 11sexies.6 Bye handling
 
 Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty): `registration_a_id` on an individual Tournament, `team_a_id` on a team Tournament. `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It reads the seeded side as one key (`sideKey`) and propagates it into its downstream slots, in the columns of the Tournament's kind, so round-2 matches can form as soon as the other seed completes. A team on a bye advances as a Fighter does. A bye slot has no bout.
+
+### 11sexies.7 A bracket that could not fill itself
+
+The last Pool or Swiss bout of a Tournament fills its bracket (`MatchCompletionService`). When that fails, the bout's own save stands, and nothing retries the fill. So a fault is reported, and the admins and owners of the Event's club get a notice, `bracket_not_filled` (`phases/bracket-not-filled-notice.ts`, ruling 1176): it names the Tournament and opens the bracket page, where "Auto-populate bracket" finishes it. The notice passes the main switch (`PASSES_MAIN_SWITCH`, ruling 1177). The save does not wait for it (hard rule 3).
 
 ---
 
@@ -4143,13 +4153,23 @@ winner, `winnerSideId`, one of its two sides, a Fighter or a team (ruling 1010, 
 result by hand is its winner alone. A level bout the clock ends as a draw stores `time_limit` with
 no winner; a clock End on a best-of bout still in play is refused (`series_not_decided`), since
 its rounds end it.
-A clock action over HTTP goes through `ScoringService.clockAction`: a bout a live record cut
-short (the record found it not completed) reads its sheet again once the clock has put it back
-in play. A bout fought to its end does not, by the board or under an override: a sheet at the
-cap would complete it again at once. An override over such a bout wrote its own score, so the
+A clock action over HTTP goes through `ScoringService.clockAction`: a bout that holds the result
+of a live record which cut it short (the record found it not completed) reads its sheet again once
+the clock has put it back in play. A bout fought to its end does not, by the board, under an
+override, or under a record whose send stopped before the bout was completed (`holdsResultOf`: the
+winner and the end reason are not the record's): a sheet at the cap would complete it again at once. An override over such a bout wrote its own score, so the
 door puts back the score the override found (ruling 332), in a write that names the score the
-row carried: a hit scored since keeps its own. The colour swap is refused on a held bout: its score would stay on the
-wrong Fighters. `MatchForfeitsService.voidForfeit` asks the recompute again once it has put
+row carried: a hit scored since keeps its own. The colour swap is refused on a held bout
+(`match_held_by_forfeit`): its score would stay on the wrong Fighters. The swap is one call of
+`swap_exchange_sides` (migration `0294`, ruling 1193; again in `0295`): the bout's two sides whole,
+its stored score, and each hit's colour and points move together or not at all, and the function asks
+again whether a forfeit holds the bout. A finished bout stays finished, with its winner
+(ruling 1206). A score that cannot be read again after the swap landed is reported, and the swap is
+answered as done: a second press would swap back.
+An End on a single fight in play first compares the stored score with the sheet's and saves the
+sheet's when they differ (`SheetEnds`, rulings 1156, 1157): a score write that failed after a hit
+(ruling 1155) must not name the winner. That read or write failing is a 500, before any clock row,
+and the pad sends the End again. `MatchForfeitsService.voidForfeit` asks the recompute again once it has put
 the bout back in play, and for each Pool bout of a cascade it puts back in play (ruling 330). A
 bout it restores as completed (an override over a fought bout) is left as restored: what was
 added to its sheet meanwhile counts at the next correction. On an over Event a grand final that the losers' side now wins makes no second final: the final ranking
@@ -4162,7 +4182,9 @@ transaction, so the four correction doors (an Exchange's void, its restore, its 
 void) ask `ScoringService.assertCorrectionLands` before their first write, about the sheet as it
 would read (`matches/correction-preflight.ts`). A Swiss round or a bracket seeded from a ranking
 is not fed by one result, so neither refuses (228). A new Exchange and a new card do not ask:
-that path is the pad's offline outbox.
+that path is the pad's offline outbox. An edit is two writes, the void of the old hit then the new
+one: a void that fails stops it, and a new hit that fails puts the void back, so no hit is lost
+(ruling 1153).
 
 A best-of series holds one result per CLOSED round, in `matches.rounds_json` (ruling 247;
 `matches/closed-round-correction.ts` is the one owner). A closed round's score follows its own
@@ -4443,13 +4465,32 @@ What belongs here, because none of it is derivable from a route list:
 - **5xx response messages are scrubbed.** A deliberate 503 will not say why unless it carries
   the operational-exception marker, which is the only opt-out.
 - **A failed database call answers through `databaseFailed`** (`common/database-failed.ts`,
-  rulings 1145 and 1147), never with the database's own text. A refusal the request's data caused
-  (a code `22…` or `23…`, a function's `P0001`, a `.single()` read with no row, `PGRST116`) is a
-  400 with a fixed sentence and the code `database_refused`; it stays a 400 so the pad still
-  re-reads its sequence on a 23505. Anything else is a fault: a scrubbed 500, reported. The log
-  line names the code in words, never the message (ruling 867). The sites that still put an
-  error's `.message` in a 4xx are counted by a ratchet (`common/database-text-ratchet.test.ts`)
-  whose pin only goes down; the pad's doors move last (ruling 1148).
+  rulings 1145 to 1149), never with the database's own text. A refusal the request's data caused
+  (a code `22…` or `23…`, a function's `P0001`, a `.single()` read with no row or with two,
+  `PGRST116`, ruling 1152) is a 400 with a fixed sentence and the code `database_refused`. Anything
+  else is a fault: a scrubbed 500, reported. The log line names the code in words, never the message
+  (ruling 867). A call site that names its own refusal (a 409 `team_name_taken`) maps it first, by
+  the database's code, never by its text. No site puts an error's `.message` in a 4xx:
+  `common/database-text-ratchet.test.ts` lists every one and expects none, and its header says what
+  it cannot see. The places that throw a plain `Error` with the database's sentence inside answer a
+  scrubbed 500 and are left (ruling 1151).
+- **A failed file-store call answers through `storageFailed`** (`common/storage-answer.ts`), by the
+  store's own `code`: a file too large, of a type the bucket does not take, or under a name that
+  exists is a 400 with the code `storage_refused`; anything else is a fault, a 500. One exception: a
+  bucket that cannot be read or made because the store gave no answer is a 503
+  (`ensurePublicBucket`), where an upload that got no answer is a 500.
+- **A write that follows a save is reported, not thrown, when its caller cannot retry safely**
+  (`reportDatabaseFault`, ruling 1155): the derived score of a bout after a hit, a card, an undo or
+  a colour swap, the second write of an AI usage row, the freeze of a pinned card ruleset. The
+  answer says what was saved, one line of the log and one report say what was not, and the next
+  write of the same thing repairs it. A read that fails before any write stops the door.
+- **A refusal the pad can meet carries a code**, and its English sentence names no id: the words on
+  screen are the pad's, by the code. One owner each: `matches/pad-refusals.ts` (`match_not_found`,
+  `exchange_not_found`, `penalty_not_found`, `protest_not_found`, `already_voided`,
+  `entry_id_taken`, `not_a_side`), `common/database-failed.ts` (`database_refused`,
+  `sequence_taken`: the number of a hit, a card or a protest is taken, a 400 the pad cures),
+  `match_already_closed`, `match_held_by_forfeit`, `clock_status_refused`, `no_penalty_ruleset` and
+  `organiser_only` at their doors. The values are in `packages/types`.
 - **`/health` answers only on `api.${DOMAIN}`.** The global prefix exclusion is host-bound.
 
 ### 14.3 Rate limits
@@ -5122,8 +5163,10 @@ Every API service test drives the same double, in `apps/api/src/common/testing/`
 
 The last three feed `common/db-schema-conformance.test.ts`, which holds the tables, columns and
 embeds the API names in a literal PostgREST call against the migrations: PostgREST refuses a whole
-read over one unknown column, and a mock never does. A select held in a named constant, or built
-with `${}`, is not read.
+read or write over one unknown column, and a mock never does. Of a row written as a literal, the
+literal keys are read, beside a computed key or a spread too. Not read: a select held in a named
+constant or built with `${}`, a row built in a variable or by a helper, `.from(variable)`, a filter a
+helper puts on, and the argument names of `.rpc()`. A test of such a write asserts its exact row.
 
 Reach for these before hand-rolling a mock. Two traps they exist to close: a mock ignores the
 projection, so a test over a read is only real if it asserts the SELECT string (`selectsFor` does
@@ -5465,7 +5508,7 @@ generateWithCap(orgId, eventId, feature, request): Promise<GenerationResult>
 getUsageSummary(eventId): Promise<{ totalSpendEur, cap, remainingEur, callCount }>
 ```
 
-`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum + estimate > cap` (ruling 1165: every budget refuses a call that would take its spend over it, and a call that lands exactly on it runs). The platform's monthly budget counts the organisations' keys AND the platform key (`AIUsageService.platformMonthlySpend`, which `GET admin/ai-settings` also answers as `spentMtdEur`; ruling 1167), and it stops the platform key's own calls too (`assertPlatformBudget`, ruling 1171). A `failed` row is not counted as a call, but its cost is summed. Otherwise it runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
+`generateWithCap()` checks `events.ai_spend_cap_eur`; sums `ai_usage_log.cost_eur` for the event; throws `SpendCapExceededException` (HTTP 402) when `sum + estimate > cap` (ruling 1165: every budget refuses a call that would take its spend over it, and a call that lands exactly on it runs). The platform's monthly budget counts the organisations' keys AND the platform key (`AIUsageService.platformMonthlySpend`, which `GET admin/ai-settings` also answers as `spentMtdEur`; ruling 1167), and it stops the platform key's own calls too (`assertPlatformBudget`, ruling 1171). Every spending limit (the key's, the organisation's, the platform's, the Event's cap) refuses with a 402 of one code, `ai_budget_exceeded`, and the limit in `details.limit`, so each screen and the chat say which one in the reader's language (rulings 1172, 1173; `aiBudgetRefusalOf` finds it in the API). An organisation's own AI switch is a 503 with the code `ai_switched_off`, an answer that is not reported. No adapter retries by itself (`maxRetries: 0`, ruling 1170): each attempt is its own metered call. A `failed` row is not counted as a call, but its cost is summed, and the Platform log says which calls are not done. Otherwise it runs the call through `AIProvidersService.run()`, which writes the `pending` usage row before the provider is called. `AIProvidersService.prepare()` resolves the active key, the model and the call's estimate once, before any budget is checked.
 
 **API endpoint:**
 

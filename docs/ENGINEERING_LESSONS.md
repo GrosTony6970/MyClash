@@ -24,6 +24,18 @@ here.
   `pnpm db:fightbook-probe`, `pnpm db:fightbook-race-probe`; the status and Swiss functions inside
   `pnpm db:rls-probe`). A rule moved into SQL is one no API test can see, so it gets a probe or it
   does not move.
+- A failed database call answers through `databaseFailed`, and a failed file-store call through
+  `storageFailed`: never `new BadRequestException(error.message)`, which puts the database's English
+  and its values on a screen, and calls our own fault the caller's. The database's code decides,
+  never its text. A read that fails is not an empty read: dropping its error deleted Pools, reseeded
+  brackets and named reserves over nothing.
+- A side-effect write after the save is **reported, not thrown**, when its caller cannot retry
+  safely (`reportDatabaseFault`). A colour swap sent again swaps back; an undo sent again takes the
+  hit before the one meant. Throw when the retry is safe, or when the next step would judge what was
+  not written (a clock End reads the sheet first). A read that decides a write goes BEFORE the write.
+- An error nobody read hides a write that never worked. The seat of a reserve named a column its
+  table never had, in silence, for months; the day the error was read, every reserve's bout was put
+  back. When you start reading an error, sweep the writes behind it against the replayed schema.
 - Separate frontend apps over a shared `packages/ui` beats one mega-app, because the staff app has
   materially different constraints (offline-first PWA). Three consume `packages/ui` — web-public,
   web-staff, web-admin. The fourth, web-marketing, is Astro and shares the palette by copy rather
@@ -375,6 +387,12 @@ here.
      `Object.assign(Promise.resolve(result), methods)`, where every builder method returns _the
      Promise object itself_. If a builder returns a different object,
      `await chain.select().eq()` awaits the wrong thing and resolves `undefined`.
+- **A mocked database error with no `code` is a fault**, so the door answers a 500
+  (`OwnWordsError`, `'<what>: no code'`). That is the real shape of a failed fetch (`code: ''`). A test
+  of a refusal gives a refusal's code (`23505`, `P0001`) and expects the 400 `database_refused`. A test
+  that drives a failure on purpose calls `quietFailedCalls()` (`common/testing/`), and a mock takes any
+  column: assert the exact row (`toEqual`), never `updated_at: expect.anything()` on a table you did
+  not check.
 - **TS2352 on `Promise & {...}` intersections**: cast through `unknown` first —
   `(chain as unknown as Record<string, unknown>)[key] = …`. Applies whenever you `Object.assign`
   onto a Promise and then mutate its properties.
