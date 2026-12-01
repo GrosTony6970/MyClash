@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { quietDatabaseLog } from '../../common/testing/quiet-database-log';
+import { buildMigrationSchema } from '../../common/testing/migration-schema';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { OrganizerChatToolsService, READ_FAILED } from './organizer-chat.tools.service';
 
@@ -9,6 +10,7 @@ import { OrganizerChatToolsService, READ_FAILED } from './organizer-chat.tools.s
  * A failed read gives the model one fixed sentence, never the error's own text, which can be the
  * database's (ruling 1175); our own refusal, which tells the model what to fix, is kept.
  */
+const OTHER = 'b0000000-0000-4000-8000-0000000000aa';
 const DB_TEXT = 'relation "tournaments" is locked by lea@example.com';
 
 describe('the organiser chat’s read tools', () => {
@@ -33,9 +35,49 @@ describe('the organiser chat’s read tools', () => {
     const result = await new OrganizerChatToolsService(db as never).executeRead(
       'event-1',
       'list_phases',
-      { tournamentId: 't-other' },
+      { tournamentId: OTHER },
     );
 
     expect(result).toEqual({ error: 'Tournament does not belong to this event' });
+  });
+
+  it('tell the model to list the Tournaments when it names one by its name, with one line', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    logged.mockClear();
+    warned.mockClear();
+    const db = mockSupabase({ tournaments: { rows: [] } });
+
+    const result = await new OrganizerChatToolsService(db as never).executeRead(
+      'event-1',
+      'list_phases',
+      { tournamentId: 'Longsword open' },
+    );
+
+    expect(result).toEqual({
+      error:
+        'tournamentId is not an id. Call list_tournaments and use the id of a Tournament it lists.',
+    });
+    expect(db.from).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+    expect(warned.mock.calls.map(([line]) => line)).toEqual([
+      'The organiser chat named a Tournament by something that is not an id',
+    ]);
+  });
+
+  it('say what a phase is, from its own column', async () => {
+    const db = mockSupabase({
+      tournaments: { rows: [{ id: OTHER, event_id: 'event-1' }] },
+      phases: { rows: [{ id: 'p-1', tournament_id: OTHER, type: 'pool' }] },
+    });
+
+    const result = await new OrganizerChatToolsService(db as never).executeRead(
+      'event-1',
+      'list_phases',
+      { tournamentId: OTHER },
+    );
+
+    expect(result).toEqual({ phases: [{ id: 'p-1', phaseType: 'pool' }] });
+    expect(buildMigrationSchema().columns.get('phases')).toContain('type');
   });
 });

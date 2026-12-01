@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { databaseFailed } from '../../common/database-failed';
 import { logReason } from '../../common/log-reason';
+import { isUuidShape } from '../../common/uuid-shape';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /** What the model is told when a read fails: our words, never the error's own (ruling 1175). */
@@ -76,7 +77,7 @@ export class OrganizerChatToolsService {
     return {
       phases: rows.map((r) => ({
         id: r['id'],
-        phaseType: r['phase_type'] ?? null,
+        phaseType: r['type'] ?? null,
       })),
     };
   }
@@ -175,6 +176,14 @@ export class OrganizerChatToolsService {
 
   private async assertTournament(eventId: string, tournamentId: string): Promise<void> {
     if (!tournamentId) throw new ToolRefusal('tournamentId is required');
+    // The database refuses the whole read over an id of another shape (22P02), which would read as
+    // a fault; the model can fix it.
+    if (!isUuidShape(tournamentId)) {
+      this.logger.warn('The organiser chat named a Tournament by something that is not an id');
+      throw new ToolRefusal(
+        'tournamentId is not an id. Call list_tournaments and use the id of a Tournament it lists.',
+      );
+    }
     const { data, error } = await this.supabase.service
       .from('tournaments')
       .select('id')
