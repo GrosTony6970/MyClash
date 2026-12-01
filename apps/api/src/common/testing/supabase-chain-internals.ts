@@ -188,13 +188,46 @@ function installWrites(chain: SupabaseChain, log: QueryLog, sink: WriteSink): vo
   }
 }
 
+/**
+ * What Postgres answers an upsert that names one row twice: two of its rows agree on every
+ * `onConflict` column, and DO UPDATE cannot touch a row a second time (21000, the whole statement).
+ * Null for one it takes: an `ignoreDuplicates` (DO NOTHING), a null cell (nulls are not equal), and
+ * an upsert that names no column (its key is the table's primary key, which the double does not know).
+ */
+function sameRowTwice(
+  written: unknown,
+  options: { onConflict?: string; ignoreDuplicates?: boolean } | undefined,
+): ChainResult | null {
+  if (!Array.isArray(written) || !options?.onConflict || options.ignoreDuplicates) return null;
+  const columns = options.onConflict.split(',').map((column) => column.trim());
+  const seen = new Set<string>();
+  for (const row of written as SupabaseRow[]) {
+    const key = columns.map((column) => row[column] ?? null);
+    if (key.includes(null)) continue;
+    const text = JSON.stringify(key);
+    if (seen.has(text)) {
+      return {
+        data: null,
+        error: {
+          code: '21000',
+          message: 'ON CONFLICT DO UPDATE command cannot affect row a second time',
+        },
+      };
+    }
+    seen.add(text);
+  }
+  return null;
+}
+
 /** The lazy core: every method chains, and nothing resolves before it is asked. */
 export function buildChain(
-  resolve: () => ChainResult,
+  answer: () => ChainResult,
   rows: (() => SupabaseRow[]) | null,
   log: QueryLog,
   sink: WriteSink,
 ): SupabaseChain {
+  let refusedUpsert: ChainResult | null = null;
+  const resolve = () => refusedUpsert ?? answer();
   const chain = lazyThenable(resolve);
 
   for (const method of CHAINABLE) {
@@ -206,6 +239,11 @@ export function buildChain(
     });
   }
   installWrites(chain, log, sink);
+  const takeUpsert = chain.upsert;
+  chain.upsert = vi.fn((row?: unknown, options?: { onConflict?: string }) => {
+    refusedUpsert = sameRowTwice(row, options);
+    return takeUpsert(row, options) as SupabaseChain;
+  });
 
   if (!rows) {
     for (const method of TERMINAL) chain[method] = vi.fn(() => Promise.resolve(resolve()));
