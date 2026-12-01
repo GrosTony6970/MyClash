@@ -1127,17 +1127,6 @@ export class LeaguesService {
       updates['group_id'] = update.groupId;
     }
 
-    const { data, error } = await this.supabase.service
-      .from('league_tournament_links')
-      .update(updates)
-      .eq('id', linkId)
-      .select('*')
-      .single();
-    if (error)
-      throw (
-        entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
-      );
-
     // Auto-grant the requesting org a `member` role on the league when
     // the tournament link is approved. The org gains read access to
     // league metadata, private results/rankings, the roster, and the
@@ -1149,6 +1138,17 @@ export class LeaguesService {
       await this.grantClubOf(String((link as Row)['tournament_id'] ?? ''), leagueId);
     }
 
+    const { data, error } = await this.supabase.service
+      .from('league_tournament_links')
+      .update(updates)
+      .eq('id', linkId)
+      .select('*')
+      .single();
+    if (error)
+      throw (
+        entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
+      );
+
     if (update.status !== undefined && update.status !== 'approved') {
       await this.dropLinkResults(leagueId, String((link as Row)['tournament_id'] ?? ''));
     }
@@ -1157,9 +1157,11 @@ export class LeaguesService {
   }
 
   /**
-   * The club of an approved Tournament becomes a member of the League. A failure is a fault: answered
-   * as done, the club never got its access. The link is approved by then, and a second Approve runs
-   * this again.
+   * The club of a Tournament being approved becomes a member of the League. A failure is a fault:
+   * answered as done, the club never got its access. Called BEFORE the link is approved, when every
+   * check has passed: the Requests list shows a link that is still asked for, so its Approve button is
+   * there after a reload and a second press runs this again. Left: a link whose own write then fails
+   * for good leaves the club a member.
    */
   private async grantClubOf(tournamentId: string, leagueId: string): Promise<void> {
     if (!tournamentId) return;

@@ -202,6 +202,15 @@ describe('a League read that fails', () => {
 
 // The club of an approved Tournament gets its access, or the manager reads that it did not.
 describe('an approval', () => {
+  it('grants nothing when a check refuses it', async () => {
+    const { db, leagues } = world(read('league_groups', 'no such read'));
+
+    await expect(
+      leagues.reviewTournamentLink('link-1', { status: 'approved', groupId: 'group-9' }, MANAGER),
+    ).rejects.toThrow('Group group-9 does not belong to league');
+    expect(db.writes).toEqual([]);
+  });
+
   it.each<[FailingCall, string]>([
     [read('tournaments', 'events ( organization_id )'), 'the read of tournaments'],
     [
@@ -214,6 +223,8 @@ describe('an approval', () => {
 
     await expect(approve()).rejects.toThrow(lostOf(what));
     expect(asked()).toBe(true);
+    // The link is still asked for, so its Approve button is there after a reload.
+    expect(writesTo(db, 'league_tournament_links')).toEqual([]);
 
     await expect(approve()).resolves.toMatchObject({ id: 'link-1' });
     const grants = writesTo(db, 'league_organization_roles');
