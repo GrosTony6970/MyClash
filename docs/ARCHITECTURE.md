@@ -4162,7 +4162,8 @@ door puts back the score the override found (ruling 332), in a write that names 
 row carried: a hit scored since keeps its own. The colour swap is refused on a held bout
 (`match_held_by_forfeit`): its score would stay on the wrong Fighters. The swap is one call of
 `swap_exchange_sides` (migration `0294`, ruling 1193; again in `0295`): the bout's two sides whole,
-its stored score, and each hit's colour and points move together or not at all, and the function asks
+its stored score, the round wins and closed rounds of a series, and each hit's colour and points
+move together or not at all, and the function asks
 again whether a forfeit holds the bout. A finished bout stays finished, with its winner
 (ruling 1206). A score that cannot be read again after the swap landed is reported, and the swap is
 answered as done: a second press would swap back.
@@ -4199,8 +4200,9 @@ it. The one exception is older and kept: the last closed round, when the engine 
 sheet no longer ends it, is reopened (and a clinched series un-completed, best effort). Not where
 nobody can take the series back out of completed (247a): on an over Event, with a later Swiss round
 drawn, or once a bout fed by the series was fought, the round that clinched it is a closed round
-like any other (`reopenableRound`). Known limits: a colour swap leaves the snapshots on the old
-colours; a series a forfeit record holds is not recomputed at all (ruling 322, above).
+like any other (`reopenableRound`). A colour swap moves the closed rounds and the round wins with
+their Fighters (`0295`). Known limit: a series a forfeit record holds is not recomputed at all
+(ruling 322, above).
 
 ### 12.6 Roles (unchanged from earlier draft)
 

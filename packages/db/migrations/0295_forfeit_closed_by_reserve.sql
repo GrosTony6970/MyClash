@@ -21,8 +21,12 @@
 --      only: the reserve's key is ON DELETE SET NULL, and a record whose reserve's Registration is
 --      gone stays closed (the reserve itself could not say it, for that reason).
 --   3. `match_forfeits_one_active_per_match` again: one record of a bout neither voided nor closed.
---   4. `swap_exchange_sides` again (0294, word for word but for one line): a closed record holds no
---      bout.
+--   4. `swap_exchange_sides` again (0294, word for word but for two parts): a closed record holds
+--      no bout, and a best-of series moves whole. Its round wins swap, and each closed round of
+--      `rounds_json` (0111) swaps its two scores and the colour of its winner; a round nobody won
+--      keeps no winner. Without it, Anna wins round 1 in red, the colours are swapped, round 1
+--      still says "red", which is now Marc: he wins round 2 and the series reads 2-0, not 1-1. A
+--      round's number and the reason it ended name no side.
 --
 -- THE ROWS OF BEFORE. Every record that names a reserve is closed, at its last write. A live record
 -- of a bout names one Fighter only, so no bout gets a second live record by it.
@@ -76,7 +80,25 @@ begin
          red_team_id          = blue_team_id,
          blue_team_id         = red_team_id,
          red_score            = blue_score,
-         blue_score           = red_score
+         blue_score           = red_score,
+         red_round_wins       = blue_round_wins,
+         blue_round_wins      = red_round_wins,
+         rounds_json          = case
+           when jsonb_typeof(rounds_json) = 'array' then (
+             select coalesce(
+                      jsonb_agg(
+                        r.round || jsonb_build_object(
+                          'redScore', r.round -> 'blueScore',
+                          'blueScore', r.round -> 'redScore',
+                          'winnerColor', case r.round ->> 'winnerColor'
+                                           when 'red' then 'blue'
+                                           when 'blue' then 'red'
+                                         end)
+                        order by r.place),
+                      '[]'::jsonb)
+               from jsonb_array_elements(rounds_json) with ordinality as r(round, place))
+           else rounds_json
+         end
    where id = p_match_id
   returning * into v_match;
   if not found then
@@ -111,7 +133,7 @@ end;
 $$;
 
 comment on function public.swap_exchange_sides(uuid) is
-  'Swaps a bout''s two sides, its stored score, and every hit''s colour and points, in one call (0294, 0295).';
+  'Swaps a bout''s two sides, its stored score, its closed rounds, and every hit''s colour and points, in one call (0294, 0295).';
 
 revoke all on function public.swap_exchange_sides(uuid)
   from public;

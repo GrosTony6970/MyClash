@@ -113,3 +113,61 @@ describe('ScoringService.recomputeAfterColourSwap (ruling 1206)', () => {
     expect(matchCompletion.onMatchUncompleted).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * A colour swap between two rounds. Anna won round 1 in red, 7-6; the colours are swapped (0294,
+ * 0295: the closed round moves with her, proved on a real database by the cascade probe,
+ * `scripts/lib/swap-sides-probe.mjs`); Marc, red now, wins round 2. One round each: the series goes
+ * on and nobody advances. With round 1 left on the old colour, Marc held both rounds.
+ */
+describe('ScoringService.recomputeMatchScore — a series swapped after round 1', () => {
+  const FORMAT = { pointCap: 7, bestOf: { pool: 3, bracket: 3, finals: 3 } };
+  const inRound2 = (row: ReturnType<typeof hit>) => ({ ...row, round_number: 2 });
+  const ROUND_1 = { round: 1, redScore: 6, blueScore: 7, endReason: 'first_to_points' };
+  // Round 1 as the swap leaves it: Anna's hits blue, Marc's red.
+  const AFTER_SWAP = [
+    hit(1, 'blue', 3),
+    hit(2, 'blue', 3),
+    hit(3, 'blue', 1),
+    hit(4, 'red', 3),
+    hit(5, 'red', 3),
+    inRound2(hit(6, 'red', 3)),
+    inRound2(hit(7, 'red', 3)),
+    inRound2(hit(8, 'red', 1)),
+  ];
+  const swapped = (winnerColor: 'red' | 'blue') =>
+    storedBout({
+      phases: phase('single_elim'),
+      match_rules: {
+        ruleset_code: 'TF_v1',
+        ruleset_version: '1.1.0',
+        ruleset_config: { matchFormat: FORMAT },
+        scoring_config_json: null,
+      },
+      match_number_label: 'QF1',
+      status: 'running',
+      winner_registration_id: null,
+      end_reason: null,
+      current_round: 2,
+      awaiting_round_advance: false,
+      red_registration_id: 'reg-marc',
+      blue_registration_id: 'reg-anna',
+      rounds_json: [{ ...ROUND_1, winnerColor }],
+      red_round_wins: 0,
+      blue_round_wins: 1,
+    });
+
+  it('is 1-1 once Marc wins round 2, and nobody advances', async () => {
+    const { service, written, matchCompletion } = setup(swapped('blue'), AFTER_SWAP, RUNNING_EVENT);
+
+    await service.recomputeMatchScore(BOUT);
+
+    expect(written()?.row).toMatchObject({
+      red_round_wins: 1,
+      blue_round_wins: 1,
+      awaiting_round_advance: true,
+    });
+    expect(written()?.row).not.toHaveProperty('status');
+    expect(matchCompletion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+});

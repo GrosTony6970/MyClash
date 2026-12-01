@@ -17,6 +17,9 @@
  *   - the score derived from the hits follows each Fighter: 3 for Blue Fighter, 1 for Red Fighter,
  *     and the stored score agrees with it;
  *   - a second call gives back the bout and its hits as they were, byte for byte;
+ *   - a best-of series moves its closed rounds (0295): each round's two scores and its winner, a
+ *     drawn round too, and the round wins; a second call gives them back, and a bout with no
+ *     closed round keeps none;
  *   - a team bout swaps its two teams, and its winner stays the team that won;
  *   - a bout that is gone is refused with P0001 `match_not_found:`, and nothing is written;
  *   - a completed bout whose row says a forfeit record ended it, with that record live, is refused
@@ -170,6 +173,51 @@ async function boutWithHits(sql, check) {
   );
 }
 
+// A best of 5 in its fourth round: red won two rounds, one was drawn at the doubles ceiling.
+const CLOSED_ROUNDS = [
+  { round: 1, redScore: 5, blueScore: 2, winnerColor: 'red', endReason: 'first_to_points' },
+  { round: 2, redScore: 3, blueScore: 3, winnerColor: null, endReason: 'max_doubles_draw' },
+  { round: 3, redScore: 4, blueScore: 1, winnerColor: 'red', endReason: 'time_limit' },
+];
+const SWAPPED_ROUNDS = [
+  { round: 1, redScore: 2, blueScore: 5, winnerColor: 'blue', endReason: 'first_to_points' },
+  { round: 2, redScore: 3, blueScore: 3, winnerColor: null, endReason: 'max_doubles_draw' },
+  { round: 3, redScore: 1, blueScore: 4, winnerColor: 'blue', endReason: 'time_limit' },
+];
+
+/** The bout's round wins and its closed rounds, beside `expected`: the database compares the JSON. */
+const roundsOf = async (tx, expected) =>
+  (
+    await tx`SELECT red_round_wins AS red, blue_round_wins AS blue, rounds_json::text AS said,
+                    rounds_json IS NOT DISTINCT FROM ${expected && tx.json(expected)}::jsonb AS same
+               FROM matches WHERE id = ${BOUT}`
+  )[0];
+
+async function seriesBout(sql, check) {
+  const { error, value } = await rolledBack(sql, async (tx) => {
+    await swap(tx, BOUT);
+    const none = await roundsOf(tx, null);
+    await tx`UPDATE matches SET red_round_wins = 2, blue_round_wins = 0, current_round = 4,
+                                rounds_json = ${tx.json(CLOSED_ROUNDS)} WHERE id = ${BOUT}`;
+    await swap(tx, BOUT);
+    const once = await roundsOf(tx, SWAPPED_ROUNDS);
+    await swap(tx, BOUT);
+    return { none, once, twice: await roundsOf(tx, CLOSED_ROUNDS) };
+  });
+  const said = error?.message ?? JSON.stringify(value);
+  check(
+    'a swapped series moves its round wins and each closed round to the other colour',
+    error === undefined && value.once.red === 0 && value.once.blue === 2 && value.once.same,
+    said,
+  );
+  check(
+    'a second swap gives back the closed rounds as they were',
+    error === undefined && value.twice.red === 2 && value.twice.blue === 0 && value.twice.same,
+    said,
+  );
+  check('a bout with no closed round keeps none', error === undefined && value.none.same, said);
+}
+
 async function teamBout(sql, check) {
   const { error, value } = await rolledBack(sql, async (tx) => {
     await swap(tx, TEAM_BOUT);
@@ -266,9 +314,10 @@ async function whoRunsIt(sql, check) {
   );
 }
 
-/** Every case; 15 checks. */
+/** Every case; 18 checks. */
 export async function swapSidesCases({ sql, check }) {
   await boutWithHits(sql, check);
+  await seriesBout(sql, check);
   await teamBout(sql, check);
   await goneBout(sql, check);
   await heldBout(sql, check);

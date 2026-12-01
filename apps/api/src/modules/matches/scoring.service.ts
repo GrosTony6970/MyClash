@@ -229,8 +229,8 @@ export class ScoringService {
    * never changes who won: a finished bout stays finished, with its winner, and the bracket it fed
    * is not touched. The score is still derived from the sheet; only the correction's question
    * ("does the result still stand?") is not asked, since it hands back any bout ended on time in a
-   * running Event, changed or not (`correctionOutcome`). A series has no such question here: a
-   * swap leaves its closed rounds as they were, and it never reopens its open round.
+   * running Event, changed or not (`correctionOutcome`). A series has no such question here: the
+   * swap moved its closed rounds with their Fighters (0295), and it never reopens its open round.
    *
    * Never throws: the swap has landed, with each side's stored score and each hit's points (0294),
    * and an error would be answered by a second press, which swaps back. A read that fails is

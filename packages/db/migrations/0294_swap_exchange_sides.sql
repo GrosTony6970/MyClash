@@ -34,7 +34,7 @@
 --
 -- WHAT DOES NOT CHANGE. No table, no column, no rule. Cards and protests name their side, not its
 -- colour, so they follow it. A best-of series keeps `red_round_wins`, `blue_round_wins` and the
--- closed rounds of `rounds_json` as they were, as before this function.
+-- closed rounds of `rounds_json` as they were, as before this function; 0295 swaps them too.
 --
 -- THE RACE. A pad's hit can land while the swap runs. The exchange update takes its own snapshot
 -- (READ COMMITTED): a hit committed before it is swapped with the others, which is right, since the

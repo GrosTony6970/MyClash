@@ -52,7 +52,7 @@
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;
- *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score and hits
+ *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score, rounds, hits
  *     swap in one call, a second gives them back, a held (by no closed forfeit) or gone one refused;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
@@ -92,7 +92,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 152;
+const EXPECTED_CHECKS = 155;
 const ROLLBACK = new Error('rollback');
 
 const CLUB = 'ca5c0000-0000-4000-8000-000000000001';

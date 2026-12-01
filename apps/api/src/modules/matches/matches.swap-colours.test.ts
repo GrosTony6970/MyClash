@@ -53,7 +53,7 @@ function setup(answer: RpcAnswer = () => ({ data: SWAPPED, error: null })) {
   );
   const scoring = {
     assertNoRecordHolds: vi.fn().mockResolvedValue(undefined),
-    // Ruling 1206: the swap's recompute keeps a finished bout's result (`scoring.service.swap.test.ts`).
+    // Ruling 1206: the swap's recompute keeps a finished bout's result (`scoring.service.swap-result.test.ts`).
     recomputeAfterColourSwap: vi.fn(async (matchId: string) => {
       order.push(`recompute ${matchId}`);
       return { redScore: 1, blueScore: 2 };
