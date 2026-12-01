@@ -101,4 +101,33 @@ describe('CreateExchangeDto — the payloads the scoring pad actually sends', ()
     // `.strict()` still refuses a field nobody declared.
     expect(schema.safeParse({ ...base, type: 'clean', bogus: 1 }).success).toBe(false);
   });
+
+  // Rulings 1183 and 1196: a pad of before sends no stamp, and a number no team has is cleared by
+  // the service, never a 400 (a held hit holds the rest of its bout).
+  it('takes a hit with no stamp as it is, and adds no key to it', () => {
+    const body = { ...base, type: 'clean' };
+    expect(schema.parse(body)).toEqual(body);
+    expect(Object.keys(schema.parse(body)).sort()).toEqual(Object.keys(body).sort());
+  });
+
+  it.each([
+    ['a row and a number', { teamSlotId: base.clientUuid, position: 1 }],
+    ['a number alone', { teamSlotId: null, position: 3 }],
+    ['a number no team has', { teamSlotId: base.clientUuid, position: 11 }],
+    ['null', null],
+  ])('takes a stamp: %s', (_, stamp) => {
+    const body = { ...base, type: 'clean', redStamp: stamp, blueStamp: stamp };
+    expect(schema.parse(body)).toEqual(body);
+  });
+
+  it.each([
+    ['a row that is no id', { teamSlotId: 'anna', position: 1 }],
+    ['half a number', { teamSlotId: null, position: 1.5 }],
+    ['no number', { teamSlotId: base.clientUuid }],
+    ['no row', { position: 1 }],
+    ['a name', { teamSlotId: null, position: 1, name: 'Anna' }],
+  ])('refuses a stamp of another shape: %s', (_, stamp) => {
+    expect(schema.safeParse({ ...base, type: 'clean', redStamp: stamp }).success).toBe(false);
+    expect(schema.safeParse({ ...base, type: 'clean', blueStamp: stamp }).success).toBe(false);
+  });
 });

@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ForfeitReasonSchema, isOverrideReason } from '@myclash/rulesets';
+import { slotStampSchema } from './slot-stamp.schema';
 
 const createMatchSchema = z
   .object({
@@ -90,6 +91,9 @@ const createExchangeSchema = z
     // configurable button point values pass.
     afterblowValue: z.number().int().min(0).max(10).nullable().optional(),
     noExchangeReason: z.string().nullable().optional(),
+    /** Who was on the piste for red, in a team bout; the same for blue. */
+    redStamp: slotStampSchema,
+    blueStamp: slotStampSchema,
   })
   .strict();
 export class CreateExchangeDto extends createZodDto(createExchangeSchema) {}

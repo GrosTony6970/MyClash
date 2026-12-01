@@ -11805,6 +11805,16 @@ export interface components {
       firstStrikeValue?: number | null;
       afterblowValue?: number | null;
       noExchangeReason?: string | null;
+      redStamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
+      blueStamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
     };
     RoundPressDto: {
       /** Format: uuid */
