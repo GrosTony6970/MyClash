@@ -6,8 +6,12 @@
  * Team bouts never enter `matchesAsFighter`: a force delete deletes every bout listed there, and
  * Lyon's bouts must survive Anna's delete. A running team bout blocks; a completed one does not.
  */
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { LOST, lostOf } from '../../common/testing/failing-call';
+import { lastFunctionParams } from '../../common/testing/migration-function';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   filtersFor,
   mockSupabase,
@@ -87,29 +91,43 @@ interface Seeds {
   slots?: Record<string, unknown>[];
   registrations?: TableSeed;
   persons?: TableSeed;
+  /** What `release_person_team_rows` answers; a `returns void` answers no data. */
+  release?: ChainResult;
 }
 
 function setup(options: Seeds = {}) {
-  const supabase = mockSupabase({
-    registrations: options.registrations ?? { data: [], error: null },
-    pool_members: { data: [], error: null },
-    bracket_slots: { data: [], error: null },
-    vw_tournament_query_matches: { data: [], error: null },
-    // No Global Person: no referee duty, and the board lock is another file's.
-    persons: options.persons ?? { data: { global_person_id: null }, error: null },
-    referee_assignments: { rows: [] },
-    team_slots: { rows: options.slots ?? SLOTS },
-    matches: { rows: (options.bouts ?? [COMPLETED, SCHEDULED]) as Record<string, unknown>[] },
-  });
+  /** The tables written before the team rows are released. */
+  let writtenBefore: string[] | undefined;
+  const supabase = mockSupabase(
+    {
+      registrations: options.registrations ?? { data: [], error: null },
+      pool_members: { data: [], error: null },
+      bracket_slots: { data: [], error: null },
+      vw_tournament_query_matches: { data: [], error: null },
+      // No Global Person: no referee duty, and the board lock is another file's.
+      persons: options.persons ?? { data: { global_person_id: null }, error: null },
+      referee_assignments: { rows: [] },
+      team_slots: { rows: options.slots ?? SLOTS },
+      matches: { rows: (options.bouts ?? [COMPLETED, SCHEDULED]) as Record<string, unknown>[] },
+    },
+    {
+      release_person_team_rows: () => {
+        writtenBefore = supabase.writes.map((write) => write.table);
+        return options.release ?? { data: null, error: null };
+      },
+    },
+  );
   const service = new AssignmentsService(supabase as never, { refreshPools: vi.fn() } as never);
-  return { supabase, service };
+  return { supabase, service, writtenBefore: () => writtenBefore };
 }
 
-const refusalOf = async (work: Promise<unknown>) => {
-  const error = await work.then(
+const failureOf = (work: Promise<unknown>) =>
+  work.then(
     () => null,
     (e: unknown) => e,
   );
+const refusalOf = async (work: Promise<unknown>) => {
+  const error = await failureOf(work);
   expect(error).toBeInstanceOf(ConflictException);
   return (error as ConflictException).getResponse() as Record<string, unknown>;
 };
@@ -199,19 +217,51 @@ describe("the delete report's team part", () => {
 });
 
 describe('force-deleting a Person on a team', () => {
-  it('empties every row of hers (seat, Reserve, captain mark, old rows), then deletes her', async () => {
-    const { supabase, service } = setup();
+  // Which rows go and which stay with no name is the function's (0298, ruling 1181):
+  // `scripts/lib/team-roster-history-probe.mjs` proves it on Postgres.
+  it('takes her off her teams in one call, then deletes her', async () => {
+    const { supabase, service, writtenBefore } = setup();
 
     await service.forceDeletePersonInEvent(ANNA, EVENT);
 
-    // The seat goes first: her Person delete would fail on the deferred key otherwise.
+    expect(supabase.rpc.mock.calls).toEqual([['release_person_team_rows', { p_person_id: ANNA }]]);
+    expect(Object.keys(supabase.rpc.mock.calls[0]![1]!)).toEqual(
+      lastFunctionParams('release_person_team_rows'),
+    );
+    // Her rows first: her Person delete would fail on the deferred key otherwise. No row of a team
+    // is written here: a hit could name it.
+    expect(writtenBefore()).toEqual([]);
     expect(supabase.writes.map((write) => `${write.op} ${write.table}`)).toEqual([
-      'delete team_slots',
       'delete persons',
     ]);
-    const [seats] = writesTo(supabase, 'team_slots');
-    expect(seats!.filters).toEqual([{ method: 'eq', args: ['person_id', ANNA] }]);
     expect(scopedTo(writesTo(supabase, 'persons')[0], 'id')).toBe(ANNA);
+  });
+
+  it('answers the 400 database_refused when the database refuses the call, and deletes nothing', async () => {
+    quietFailedCalls();
+    const { supabase, service } = setup({
+      release: { data: null, error: { code: '23503', message: 'team_slots_person_id_fkey' } },
+    });
+
+    const error = await failureOf(service.forceDeletePersonInEvent(ANNA, EVENT));
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
+    expect(supabase.writes).toEqual([]);
+  });
+
+  it('answers a fault in our words when the call is lost, and deletes nothing', async () => {
+    quietFailedCalls();
+    const { supabase, service } = setup({ release: LOST });
+
+    const error = await failureOf(service.forceDeletePersonInEvent(ANNA, EVENT));
+
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe(lostOf('the call of release_person_team_rows'));
+    expect(supabase.writes).toEqual([]);
   });
 
   it("keeps Lyon's scheduled bout: no bout delete is sent", async () => {
@@ -236,9 +286,10 @@ describe('force-deleting a Person on a team', () => {
       },
     ]);
     expect(supabase.writes).toEqual([]);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
-  // THE RACE: a roster save names her again between her seat delete and her Person delete.
+  // THE RACE: a roster save names her again between the release and her Person delete.
   it('answers person_in_team when the Person delete fails at commit on the team key', async () => {
     const keyFailed: ChainResult = {
       data: null,
@@ -283,5 +334,6 @@ describe('withdrawing her from an individual Tournament', () => {
     expect(supabase.writes.map((write) => `${write.op} ${write.table}`)).toEqual([
       'delete registrations',
     ]);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });

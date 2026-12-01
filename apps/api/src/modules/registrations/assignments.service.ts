@@ -499,7 +499,7 @@ export class AssignmentsService {
    *
    *   1. Probe the event-scoped assignment graph; refuse with 409 if
    *      any blocking match exists (fighter, team member or referee).
-   *   2. Delete the person's rows on teams: their seats empty (ruling 1107).
+   *   2. Take the person off their teams: their seats empty (rulings 1107, 1181).
    *      Then force-delete each of the person's registrations in the event
    *      (Slice B logic — deletes their unplayed matches, then the
    *      registration; pool_members cascade, bracket_slots null out).

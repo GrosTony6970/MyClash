@@ -20,15 +20,20 @@ function makeService(options: {
   ownDuties: number;
   locked: boolean;
 }) {
-  const supabase = mockSupabase({
-    referee_assignments: { rows: [...(options.locked ? [LOCK] : []), ...options.crews] },
-    registrations: {
-      rows: [{ id: 'reg-1', person_id: 'person-1', tournament_id: 't-1', tournaments: REG_EVENT }],
+  const supabase = mockSupabase(
+    {
+      referee_assignments: { rows: [...(options.locked ? [LOCK] : []), ...options.crews] },
+      registrations: {
+        rows: [
+          { id: 'reg-1', person_id: 'person-1', tournament_id: 't-1', tournaments: REG_EVENT },
+        ],
+      },
+      matches: { data: null, error: null },
+      persons: { data: null, error: null },
+      team_slots: { rows: [] },
     },
-    matches: { data: null, error: null },
-    persons: { data: null, error: null },
-    team_slots: { rows: [] },
-  });
+    { release_person_team_rows: () => ({ data: null, error: null }) },
+  );
   // The alerts of the Pools whose bouts go: `assignments.force-delete-alerts.test.ts`.
   const service = new AssignmentsService(supabase as never, { refreshPools: vi.fn() } as never);
   vi.spyOn(service, 'getEventAssignments').mockResolvedValue({

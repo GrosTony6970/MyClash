@@ -512,7 +512,8 @@ What is **not** derivable from the DDL, and so belongs here:
   Tournament stays hidden from the public (`enteredOnlyIn` in
   `apps/api/src/common/auth/hidden-entrants.ts` reads `team_slots`). A plain delete of a Person who
   holds a seat is refused and names the team. A force delete empties the seat, which stays, and
-  refuses only while a bout of that team runs (ruling 1107). A person's data export includes the
+  refuses only while a bout of that team runs (ruling 1107); a row that a hit, a card, a protest or
+  a line-up names stays with no name (ruling 1181). A person's data export includes the
   bouts of their teams (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
   archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
   dialog names the members, the Reserves and the Captain

@@ -147,12 +147,15 @@ export async function personInTeamRefusal(
 }
 
 /**
- * Force delete: every row of the Person on a team goes, live and retired, so the seat empties and
- * the captain mark goes with it. Called after every check, before the Person delete.
+ * Force delete: the Person leaves every team, in one database call (0298
+ * `release_person_team_rows`). A row that a hit, a card, a protest or a line-up names stays, retired,
+ * with no Person and no captain mark: the bout keeps its hits and loses the name (ruling 1181).
+ * Every other row goes, the retired ones too (ruling 1197). So each seat is empty. Called after every
+ * check, before the Person delete.
  */
 export async function deletePersonSlots(db: SupabaseClient, personId: string): Promise<void> {
-  const { error } = await db.from('team_slots').delete().eq('person_id', personId);
-  if (error) throw databaseFailed('the write of team_slots', error);
+  const { error } = await db.rpc('release_person_team_rows', { p_person_id: personId });
+  if (error) throw databaseFailed('the call of release_person_team_rows', error);
 }
 
 /**
