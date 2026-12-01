@@ -93,6 +93,7 @@ import { entryNotFound, matchNotFound } from '../matches/pad-refusals';
 import { normalizeStaffUsername } from './normalize-username';
 import {
   eventNotOpenForStaff,
+  isGranted,
   mayScore,
   organizerSessionRequired,
   staffAccountDisabled,
@@ -1048,7 +1049,7 @@ export class StaffService {
    * never promise an override the reset then refuses.
    *
    * The probe's refusal is a `false`, never a 403 — being unable to discard is
-   * not being unable to act.
+   * not being unable to act. A fault of it is a fault (`isGranted`).
    */
   async authorizeMatchScoringWithDiscard(
     req: FastifyRequest,
@@ -1059,10 +1060,7 @@ export class StaffService {
       door === 'read'
         ? await this.authorizeMatchScoringRead(req, matchId)
         : await this.authorizeMatchScoring(req, matchId);
-    const canDiscardDependentResults = await this.authorizeMatchOrganizer(req, matchId).then(
-      () => true,
-      () => false,
-    );
+    const canDiscardDependentResults = await isGranted(this.authorizeMatchOrganizer(req, matchId));
     return { ...actor, canDiscardDependentResults };
   }
 
@@ -1716,13 +1714,8 @@ export class StaffService {
     return hasPlatformTier(this.supabase, userId, 'super_admin');
   }
 
-  private async canOverrideLockedMatch(organizationId: string, userId: string): Promise<boolean> {
-    try {
-      await this.orgs.assertOrgRole(organizationId, userId, 'editor');
-      return true;
-    } catch {
-      return false;
-    }
+  private canOverrideLockedMatch(organizationId: string, userId: string): Promise<boolean> {
+    return isGranted(this.orgs.assertOrgRole(organizationId, userId, 'editor'));
   }
 
   private async getEventById(eventId: string): Promise<EventRow> {

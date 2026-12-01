@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
@@ -262,6 +263,43 @@ function build(opts: BuildOpts = {}) {
   return { svc, assertOrgRole, getAuthUser, from: supabase.from };
 }
 
+/** What a failed membership read throws: a plain error, our words, a 503, a 400 of the database's. */
+const FAULTS: Array<[string, Error]> = [
+  ['a read that failed', new OwnWordsError('the read of organization_members: no code')],
+  ['a service down', new ServiceUnavailableException()],
+  ['a value refused', new BadRequestException({ code: 'database_refused', message: 'refused' })],
+];
+
+describe('authorizeMatchScoringWithDiscard', () => {
+  it.each(FAULTS)(
+    'a fault of the probe (%s) is a fault, never "only an organiser"',
+    async (_, fault) => {
+      const { svc } = build({ userId: 'user-1' });
+      vi.spyOn(svc, 'authorizeMatchOrganizer').mockRejectedValue(fault);
+      await expect(svc.authorizeMatchScoringWithDiscard(bareRequest(), MATCH)).rejects.toBe(fault);
+    },
+  );
+
+  it.each([
+    ['a role too low', new ForbiddenException()],
+    ['a PIN session', new UnauthorizedException()],
+    ['a bout gone', new NotFoundException()],
+  ])('%s cannot discard, and may act all the same', async (_, refusal) => {
+    const { svc } = build({ userId: 'user-1' });
+    vi.spyOn(svc, 'authorizeMatchOrganizer').mockRejectedValue(refusal);
+    await expect(svc.authorizeMatchScoringWithDiscard(bareRequest(), MATCH)).resolves.toMatchObject(
+      { userId: 'user-1', canDiscardDependentResults: false },
+    );
+  });
+
+  it('an organiser can', async () => {
+    const { svc } = build({ userId: 'user-1' });
+    await expect(svc.authorizeMatchScoringWithDiscard(bareRequest(), MATCH)).resolves.toMatchObject(
+      { canDiscardDependentResults: true },
+    );
+  });
+});
+
 describe('authorizeMatchScoring', () => {
   it('gives an editor the power to override a lock', async () => {
     const { svc, assertOrgRole } = build({ userId: 'user-1' });
@@ -274,7 +312,7 @@ describe('authorizeMatchScoring', () => {
 
   it('lets a scorekeeper who is not an editor score, without the override', async () => {
     // `canOverrideLockedMatch` swallows the editor refusal on purpose. This is
-    // the only test of that try/catch: if the throw ever escaped, an ordinary
+    // the only test of it: if the throw ever escaped, an ordinary
     // scorekeeper's every scoring call would 403 instead of losing one power.
     const { svc } = build({ userId: 'user-1', denyRoles: ['editor'] });
     await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).resolves.toEqual({
@@ -282,6 +320,19 @@ describe('authorizeMatchScoring', () => {
       canOverrideLocked: false,
     });
   });
+
+  // Read as "may not override", a blip made the bout's lock refuse an organiser's queued hit: a
+  // 400 the pad holds in Review. A fault is a 500 it sends again (ruling 1148).
+  it.each(FAULTS)(
+    'a fault of the editor check (%s) is a fault, never "no override"',
+    async (_, fault) => {
+      const { svc, assertOrgRole } = build({ userId: 'user-1' });
+      assertOrgRole.mockImplementation(async (_org: string, _user: string, role: string) => {
+        if (role === 'editor') throw fault;
+      });
+      await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBe(fault);
+    },
+  );
 
   it('refuses an organizer without the scorekeeper role', async () => {
     const { svc } = build({ userId: 'user-1', denyRoles: ['scorekeeper', 'editor'] });

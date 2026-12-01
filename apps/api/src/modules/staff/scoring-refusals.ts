@@ -1,4 +1,5 @@
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, HttpException, UnauthorizedException } from '@nestjs/common';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { EVENT_RESULTS_FROZEN } from '../matches/event-results-frozen';
 
 /**
@@ -42,6 +43,26 @@ export const organizerSessionRequired = (pinSessionAlive: boolean) =>
       ? { message: 'Organizer session required', code: 'organizer_session_required' }
       : 'Organizer session required',
   );
+
+/**
+ * A power PROBED beside a door its caller passes: true, or false when it is refused (a role too low,
+ * a PIN session, a bout gone). A fault is no refusal, and throws: read as a "no", a blip told an
+ * organiser's pad "match locked", a 400 it holds in Review, where it sends a 500 again (ruling
+ * 1148). `database_refused` is a 400 that says nothing about the caller, so it throws too.
+ */
+export async function isGranted(probe: Promise<unknown>): Promise<boolean> {
+  try {
+    await probe;
+    return true;
+  } catch (refused) {
+    const isRefusal =
+      refused instanceof HttpException &&
+      refused.getStatus() < 500 &&
+      (refused.getResponse() as { code?: unknown }).code !== DATABASE_REFUSED_CODE;
+    if (!isRefusal) throw refused;
+    return false;
+  }
+}
 
 /**
  * An account's role check, for a scoring route: "no role in this organisation"
