@@ -13,6 +13,7 @@ const member = (
   position: number | null,
   hemaRatingsId: string | null,
 ): RosterMember => ({
+  teamSlotId: `slot-${name}`,
   personId: `p-${name}`,
   position,
   captain: false,

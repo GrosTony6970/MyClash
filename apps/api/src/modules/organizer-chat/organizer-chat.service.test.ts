@@ -95,6 +95,7 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
     team_slots: named
       ? [
           {
+            id: 'slot-anna',
             position: 1,
             person_id: 'p-anna',
             is_captain: true,

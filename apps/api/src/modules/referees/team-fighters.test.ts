@@ -13,6 +13,7 @@ import {
  * profile. Paris Fers (2 Slots): Dan, and Eve whose Person has no Global Person.
  */
 const member = (name: string, position: number | null, globalPersonId: string | null) => ({
+  teamSlotId: `slot-${name}`,
   personId: `p-${name}`,
   position,
   captain: false,

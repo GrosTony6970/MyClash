@@ -18,10 +18,12 @@ import { personName } from '../referees/referee-match-assignments';
  * (`inListChunks`): rule 8 must never miss a team.
  */
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 /** One named member, as the roster holds it. */
 export interface RosterMember {
+  /** The member's row of the team (`team_slots`): what a line-up and a stamp name. */
+  teamSlotId: string;
   personId: string;
   /** The Slot number; null for a Reserve. */
   position: number | null;
@@ -61,6 +63,7 @@ interface PersonColumns {
 }
 
 interface SlotRow {
+  id: string;
   position: number | null;
   person_id: string | null;
   is_captain: boolean;
@@ -170,6 +173,7 @@ function rosterOf(row: TeamRow): TeamRoster {
       : (person?.global_persons ?? null);
     return [
       {
+        teamSlotId: slot.id,
         personId: slot.person_id,
         position: slot.position,
         captain: slot.is_captain,

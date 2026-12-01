@@ -33,7 +33,7 @@ const BEN = '88888888-8888-4888-8888-888888888888';
 const ZOE = '99999999-9999-4999-8999-999999999999';
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
 const ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, ' +
   'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const lyon = {
@@ -47,6 +47,7 @@ const lyon = {
   logo_url: null,
   team_slots: [
     {
+      id: 'slot-anna',
       position: 1,
       person_id: ANNA,
       is_captain: true,

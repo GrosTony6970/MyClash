@@ -22,7 +22,7 @@ const T_A = '55555555-5555-4555-8555-555555555555';
 const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, ' +
   'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const person = (
@@ -41,7 +41,15 @@ const slot = (
   position: number | null,
   persons: ReturnType<typeof person>,
   extra: { is_captain?: boolean; retired_at?: string | null } = {},
-) => ({ position, person_id: personId, is_captain: false, retired_at: null, persons, ...extra });
+) => ({
+  id: personId.replace('p-', 'slot-'),
+  position,
+  person_id: personId,
+  is_captain: false,
+  retired_at: null,
+  persons,
+  ...extra,
+});
 
 const team = (id: string, name: string, slots: unknown[] = []) => ({
   id,
@@ -89,6 +97,7 @@ describe('teamRostersOf', () => {
     ]);
     expect(rosters[0]!.members).toEqual([
       {
+        teamSlotId: 'slot-ben',
         personId: 'p-ben',
         position: 1,
         captain: false,
@@ -97,6 +106,7 @@ describe('teamRostersOf', () => {
         hemaRatingsId: null,
       },
       {
+        teamSlotId: 'slot-anna',
         personId: 'p-anna',
         position: 2,
         captain: false,
@@ -105,6 +115,7 @@ describe('teamRostersOf', () => {
         hemaRatingsId: '101',
       },
       {
+        teamSlotId: 'slot-chloe',
         personId: 'p-chloe',
         position: null,
         captain: true,
@@ -160,6 +171,7 @@ describe('teamRostersOf', () => {
 
 describe('uncheckedTeam', () => {
   const member = (position: number | null, globalPersonId: string | null): RosterMember => ({
+    teamSlotId: `slot-${position}`,
     personId: `p-${position}`,
     position,
     captain: false,
@@ -204,6 +216,7 @@ describe('uncheckedTeamIdsOf', () => {
     members,
   });
   const linked: RosterMember = {
+    teamSlotId: 'slot-anna',
     personId: 'p-anna',
     position: 1,
     captain: false,

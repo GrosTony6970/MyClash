@@ -21,7 +21,7 @@ const staff = {
 const MATCH_SELECT =
   'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phases!inner(tournament_id, tournaments!inner(weapon, event_id))';
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const phases = (eventId = 'event-1') => ({
   tournament_id: 'tour-1',
@@ -36,6 +36,7 @@ const teamBout = {
   phases: phases(),
 };
 const slot = (personId: string, given: string, position: number | null) => ({
+  id: `slot-${personId}`,
   position,
   person_id: personId,
   is_captain: position === 1,
