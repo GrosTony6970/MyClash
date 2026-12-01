@@ -1296,6 +1296,7 @@ describe('MatchesService', () => {
       exchanges: { rows: [] },
       match_penalties: { rows: [] },
       match_protests: { rows: [] },
+      match_lineups: { rows: [] },
       match_events: { rows: [] },
     });
 
@@ -1411,8 +1412,8 @@ describe('MatchesService', () => {
       expect(scopedTo(writesTo(supabase, 'match_penalties')[0], 'match_id')).toBe('match-1');
     });
 
-    /** A reset Match starts at zero protests (the protest counter's design, call 3). */
-    it("a reset voids the bout's live protests", async () => {
+    /** A reset Match starts at zero protests (the protest counter's design, call 3), nobody on. */
+    it.each(['match_protests', 'match_lineups'])('a reset voids the live %s', async (table) => {
       const { service: resetService, supabase } = makeService(resettableMatch());
 
       await resetService.resetMatch('match-1', {
@@ -1420,7 +1421,7 @@ describe('MatchesService', () => {
         reason: 'replay the bout',
       });
 
-      const [write] = writesTo(supabase, 'match_protests');
+      const [write] = writesTo(supabase, table);
       expect(write?.row).toEqual({ voided: true, voided_reason: 'replay the bout' });
       expect(scopedTo(write, 'match_id')).toBe('match-1');
       expect(scopedTo(write, 'voided')).toBe(false);
