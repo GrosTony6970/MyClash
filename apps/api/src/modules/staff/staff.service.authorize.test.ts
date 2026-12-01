@@ -313,13 +313,16 @@ describe('authorizeMatchScoring', () => {
     expect(assertOrgRole.mock.calls).toEqual([[ORG, 'user-1', 'scorekeeper']]);
   });
 
-  it('lets a scorekeeper who is not an editor score, without the override', async () => {
-    const { svc } = build({ userId: 'user-1', role: 'scorekeeper' });
-    await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).resolves.toEqual({
-      userId: 'user-1',
-      canOverrideLocked: false,
-    });
-  });
+  it.each(['scorekeeper', 'referee', 'workshop_lead'] as const)(
+    'lets a %s, who is not an editor, score, without the override',
+    async (role) => {
+      const { svc } = build({ userId: 'user-1', role });
+      await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).resolves.toEqual({
+        userId: 'user-1',
+        canOverrideLocked: false,
+      });
+    },
+  );
 
   // A blip is never "no role here", which a pad says for good: a 500 it sends again (ruling 1148).
   it.each(FAULTS)('a fault of the role check (%s) is a fault', async (_, fault) => {
