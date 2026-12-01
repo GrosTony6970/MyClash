@@ -326,11 +326,13 @@ export class CompensationService {
 
     const poolMatchCounts = new Map<string, number>();
     if (poolIds.length > 0) {
-      const { data: poolMatches } = await this.supabase.service
+      // A failed read of the bouts would pay a referee less, in silence.
+      const { data: poolMatches, error } = await this.supabase.service
         .from('matches')
         .select('pool_id')
         .in('pool_id', poolIds)
         .eq('status', 'completed');
+      if (error) throw databaseFailed('the read of matches', error);
       for (const m of poolMatches ?? []) {
         const pid = (m as Record<string, string>)['pool_id'] ?? '';
         if (pid) poolMatchCounts.set(pid, (poolMatchCounts.get(pid) ?? 0) + 1);
@@ -355,11 +357,12 @@ export class CompensationService {
     // bucketed one by one — a session can mix Swiss rounds and bracket rounds.
     const liceMatchesByPhase = new Map<string, Map<CompensationPhase, number>>();
     if (liceIds.length > 0) {
-      const { data: liceMatches } = await this.supabase.service
+      const { data: liceMatches, error } = await this.supabase.service
         .from('matches')
         .select('lice_id, match_number_label, phases(type)')
         .in('lice_id', liceIds)
         .eq('status', 'completed');
+      if (error) throw databaseFailed('the read of matches', error);
       for (const m of (liceMatches ?? []) as unknown as LiceMatchRow[]) {
         const phaseRel = Array.isArray(m.phases) ? m.phases[0] : m.phases;
         const phase = compensationPhaseFor(phaseRel?.type, m.match_number_label);
@@ -387,10 +390,11 @@ export class CompensationService {
     };
     const matchRows = new Map<string, MatchRow>();
     if (matchIds.length > 0) {
-      const { data: matches } = await this.supabase.service
+      const { data: matches, error } = await this.supabase.service
         .from('matches')
         .select('id, match_number_label, status, phases(type)')
         .in('id', matchIds);
+      if (error) throw databaseFailed('the read of matches', error);
       for (const m of (matches ?? []) as unknown as MatchRow[]) {
         matchRows.set(m.id, m);
       }
@@ -423,10 +427,11 @@ export class CompensationService {
     const personIds = [...acc.keys()];
     const displayNames = new Map<string, string>();
     if (personIds.length > 0) {
-      const { data: gpRows } = await this.supabase.service
+      const { data: gpRows, error } = await this.supabase.service
         .from('global_persons')
         .select('id, given_name, family_name')
         .in('id', personIds);
+      if (error) throw databaseFailed('the read of global_persons', error);
       for (const gp of (gpRows ?? []) as Array<{
         id: string;
         given_name: string | null;
@@ -442,11 +447,12 @@ export class CompensationService {
     // lookup did not read.
     const paymentMap = new Map<string, { paid: boolean; paidAt: string | null }>();
     if (personIds.length > 0) {
-      const { data: payments } = await this.supabase.service
+      const { data: payments, error } = await this.supabase.service
         .from('referee_compensation_payments')
         .select('person_id, paid, paid_at')
         .eq('event_id', eventId)
         .in('person_id', personIds);
+      if (error) throw databaseFailed('the read of referee_compensation_payments', error);
       for (const p of (payments ?? []) as Array<Record<string, unknown>>) {
         paymentMap.set(p['person_id'] as string, {
           paid: Boolean(p['paid']),
@@ -595,13 +601,15 @@ export class CompensationService {
     return 0;
   }
 
+  /** A failed read is not a verdict: it throws, here and in `requireEventOrgAdmin`. */
   private async requireOrgAdmin(userId: string, organizationId: string): Promise<void> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('organization_members')
       .select('role')
       .eq('user_id', userId)
       .eq('organization_id', organizationId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of organization_members', error);
 
     if (!data || !['admin', 'owner'].includes((data as Record<string, string>)['role'] ?? '')) {
       throw new ForbiddenException('Admin access required');
@@ -610,11 +618,12 @@ export class CompensationService {
 
   /** An admin of the Event's organisation: every compensation read and write of an Event (ruling 63). */
   async requireEventOrgAdmin(eventId: string, userId: string): Promise<string> {
-    const { data: event } = await this.supabase.service
+    const { data: event, error } = await this.supabase.service
       .from('events')
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of events', error);
 
     if (!event) throw new NotFoundException('Event not found');
     const organizationId = (event as Record<string, string>)['organization_id'] ?? '';
