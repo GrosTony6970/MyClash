@@ -22,7 +22,10 @@ export interface RatedPerson {
  * Ratings export — because the ids the ratings lookup is asked for and the
  * ids each caller then looks up must be the same. The nightly sync fetches the
  * ratings of roster ids too (ruling 41), or a roster-only id would have no
- * rating to look up.
+ * rating to look up. An erased person has none on the profile and on the rows the
+ * erasure reaches (ruling 1260): there they read as unrated, and the HEMA Ratings
+ * file keeps their line with a blank id. A linked, unclaimed row with another
+ * address or none keeps it (ruling 1269).
  */
 export function eventHemaRatingsId(person: RatedPerson | null | undefined): string | null {
   return person?.hema_ratings_id?.trim() || person?.global_persons?.hema_ratings_id?.trim() || null;

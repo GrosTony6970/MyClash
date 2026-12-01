@@ -46,9 +46,16 @@ export const WORKSHOP_INSTRUCTOR_NULLED = ['bio', 'affiliation', 'photo_url'] as
 /**
  * Fields nulled on the event-scoped `persons` rows an erasure reaches: an account deletion, the rows
  * the account has claimed; an anonymisation, the rows linked to the profile. Names stay on a
- * deletion; an anonymisation replaces them.
+ * deletion; an anonymisation replaces them. The HEMA Ratings id goes (ruling 1260): it stays on the
+ * row of a live account (ruling 35), and names an erased person on another public site.
  */
-export const PERSON_NULLED = ['email', 'notes', 'date_of_birth', 'gender_category'] as const;
+export const PERSON_NULLED = [
+  'email',
+  'notes',
+  'date_of_birth',
+  'gender_category',
+  'hema_ratings_id',
+] as const;
 
 /**
  * Payload keys scrubbed from `audit_log.payload_json`, at any depth.

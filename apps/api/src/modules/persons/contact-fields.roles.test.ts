@@ -100,15 +100,17 @@ describe('mayReadContactFields (rulings 1259, 1267)', () => {
     expect(await mayReadContactFields(db as never, 'read_only', 'u-caller')).toBe(false);
   });
 
-  // The contact fields are those an erasure nulls on a roster row. A new column of `persons` turns
-  // this red: it is read for every member or it is one of them.
-  it('leaves out of a roster row the fields an erasure nulls, and no other column', () => {
+  // The contact fields are those an erasure nulls on a roster row it reaches, the HEMA Ratings id
+  // apart: the public list of participants reads it, until then and on a row no erasure reaches (a
+  // linked, unclaimed one with another address or none, 1269). A new column of `persons` turns this
+  // red: it is read for every member or it is one of them.
+  it('leaves out of a roster row the fields an erasure nulls but the HEMA Ratings id, and no other column', () => {
     const columns = [...(schema.columns.get('persons') ?? [])];
     expect(columns.length).toBeGreaterThan(10);
     const read = columnsFromSelect(PERSON_SELECT_WITHOUT_CONTACT, {});
     expect(read.filter((column) => !columns.includes(column))).toEqual([]);
     expect(columns.filter((column) => !read.includes(column)).sort()).toEqual(
-      [...PERSON_NULLED].sort(),
+      PERSON_NULLED.filter((column) => column !== 'hema_ratings_id').sort(),
     );
   });
 

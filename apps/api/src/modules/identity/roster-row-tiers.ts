@@ -2,8 +2,9 @@
  * roster-row-tiers.ts: the two tiers of the profile resolver that read ROSTER rows, not profiles.
  *
  * A profile does not always carry what would find it again: a HEMA Ratings id typed on a roster
- * row stays there (ruling 35), and a profile minted for a row whose address belongs to somebody
- * else is minted without the address (ruling 211). The roster rows keep both, and say which
+ * row stays there (ruling 35) until an erasure reaches it (ruling 1260; a linked, unclaimed row with
+ * another address or none is not reached, 1269), and a profile minted for a row whose address belongs to
+ * somebody else is minted without the address (ruling 211). The roster rows keep both, and say which
  * profile they sit on. Leaves of `GlobalPersonResolverService`, split out at the 400-line cap.
  */
 import type { Logger } from '@nestjs/common';
@@ -98,8 +99,8 @@ export async function profileOfRosterAddress(
  * wrong profile.
  *
  * Rows linked to two profiles link nothing. The profile must be live — erasure
- * blanks a profile's id but keeps the roster rows' own — and hold no HEMA
- * Ratings id of its own: once the fighter a typo sends strangers to sets
+ * blanks the roster rows' id with the profile's (ruling 1260), but a row typed
+ * since may carry one — and hold no HEMA Ratings id of its own: once the fighter a typo sends strangers to sets
  * their real id, it stops; so it does once the id's owner has a profile.
  */
 export async function profileOfRosterHemaId(

@@ -226,7 +226,8 @@ describe('the roster rows, as the last resort', () => {
   it.each([
     ['a merged', { merged_into_id: 'gp-other' }],
     ['a deleted', { deleted_at: '2026-01-01T00:00:00Z' }],
-    // Erasure blanks the profile's id but keeps the roster rows' own.
+    // An erasure blanks the id of the rows it reaches (1260): a linked, unclaimed row with another
+    // address or none keeps it (1269), and a row may be typed since.
     ['an erased', { account_deleted_at: '2026-01-01T00:00:00Z' }],
   ])('never links %s profile', async (_state, over) => {
     const { result } = resolve({

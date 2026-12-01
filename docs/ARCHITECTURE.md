@@ -2270,7 +2270,11 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
 - Stored in `hema_ratings_snapshots` with timestamp.
 - `global_persons.hema_ratings_id` is a profile's own link. An Event reads the roster row's
   `persons.hema_ratings_id` first, then the profile's (`eventHemaRatingsId`), and the daily job fetches
-  ratings for both: every profile's id, and the roster ids of Events not yet ended.
+  ratings for both: every profile's id, and the roster ids of Events not yet ended. An erasure and an
+  anonymisation clear the profile's and that of the roster rows they reach (ruling 1260, §12 lists
+  them): there the person reads as unrated, and the HEMA Ratings file keeps their line with a blank id.
+  After an account deletion a linked, unclaimed row with another address or none keeps it (ruling
+  1269).
 - Search: full-text search on the latest snapshot to suggest matches when registering.
 
 ### 11.3 Export format (for organizers to manually submit)

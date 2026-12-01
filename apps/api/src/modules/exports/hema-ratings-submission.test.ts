@@ -233,6 +233,26 @@ describe('buildSubmission', () => {
     expect(warning).toMatchObject({ count: 1, samples: ['Anna Berg'] });
   });
 
+  it('keeps the row of a fighter whose HEMA Ratings id an erasure cleared (1260), with a blank id', () => {
+    const result = buildSubmission({
+      ...baseInput,
+      fighters: [
+        fighter({
+          personId: 'p1',
+          givenName: 'Anna',
+          familyName: 'Berg',
+          clubId: 'c1',
+          nationality: null,
+          genderCategory: null,
+          hemaRatingsId: null,
+        }),
+        fighter({ personId: 'p2', givenName: 'Carl', familyName: 'Dahl' }),
+      ],
+    });
+    const anna = rowsOf(result.files['fighters.csv']!).find((row) => row[0] === 'Anna Berg');
+    expect(anna).toEqual(['Anna Berg', 'Lyon HEMA', '', '', '']);
+  });
+
   it('warns about a club with no country code', () => {
     const result = buildSubmission(baseInput);
     expect(result.warnings.find((w) => w.code === 'club_missing_country')?.samples).toEqual([

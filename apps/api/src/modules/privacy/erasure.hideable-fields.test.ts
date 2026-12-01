@@ -62,14 +62,19 @@ describe('what a Fighter may hide is erased', () => {
   });
 
   it.each(ERASURES)(
-    '$name nulls the gender category and the birth date of the event roster rows it reaches',
+    '$name nulls the HEMA Ratings id, the gender category and the birth date of the roster rows it reaches',
     async ({ run, rosterRows }) => {
       const { service, writes } = erasure();
       await run(service);
 
       const roster = writes.filter((w) => w.table === 'persons');
       expect(roster).toHaveLength(1);
-      expect(roster[0]!.row).toMatchObject({ gender_category: null, date_of_birth: null });
+      expect(roster[0]!.row).toMatchObject({
+        gender_category: null,
+        date_of_birth: null,
+        // Ruling 1260: it names her on a public site.
+        hema_ratings_id: null,
+      });
       expect(roster[0]!.filters.map((f) => f.args)).toEqual([rosterRows]);
     },
   );
