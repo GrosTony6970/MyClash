@@ -33,8 +33,12 @@ export function importProblemText(t: Translate, { reason, value = '' }: ImportRo
       return t('organizer.personsImport.reasons.repeated_in_file');
     case 'not_saved':
       return t('organizer.personsImport.reasons.not_saved');
+    case 'saved_without_profile':
+      return t('organizer.personsImport.reasons.saved_without_profile');
     case 'no_profile_to_overwrite':
       return t('organizer.personsImport.reasons.no_profile_to_overwrite');
+    case 'profile_not_live':
+      return t('organizer.personsImport.reasons.profile_not_live');
     case 'hema_ratings_id_taken':
       return t('organizer.personsImport.reasons.hema_ratings_id_taken', v);
   }

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
 import { apiRequest } from '@myclash/api-client';
+import { createTranslator, getMessages } from '@myclash/i18n';
 import type { CsvImportReport, ImportPreviewResponse } from '@myclash/types';
 import { EVENT_ID, openEventPage, type OpenedPage } from '../../archived-page.fixtures';
 import CsvImportPage from './page';
@@ -69,6 +70,7 @@ const REPORT: CsvImportReport = {
   created: 1,
   duplicates: [{ line: 2, name: 'Léa Martin', reason: 'already_on_roster', existingEmail: null }],
   invalid: [{ line: 6, reason: 'invalid_email', value: 'tom@', raw: 'Tom,Roux,tom@' }],
+  withoutProfile: [],
   newClubsForReview: [],
   unmatchableIdentities: [],
 };
@@ -81,11 +83,12 @@ const text = () => document.body.textContent ?? '';
 const button = (testId: string) =>
   document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!;
 
-async function previewed(): Promise<void> {
+async function previewed(locale: 'en' | 'fr' = 'en', report = REPORT): Promise<void> {
   page = await openEventPage(
     <CsvImportPage />,
     { [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open', status: 'published' } },
-    { [`POST ${BASE}/preview`]: PREVIEW, [`POST ${BASE}`]: REPORT },
+    { [`POST ${BASE}/preview`]: PREVIEW, [`POST ${BASE}`]: report },
+    { locale },
   );
   const input = document.querySelector<HTMLInputElement>('[data-testid="import-file-input"]')!;
   const file = new File(['given_name,family_name\n'], 'roster.csv', { type: 'text/csv' });
@@ -133,6 +136,37 @@ describe('the rows the roster import will not take', () => {
     expect(text()).toContain('Rows not imported');
     expect(text()).toContain('Line 6: This email is not valid: tom@');
     expect(text()).not.toContain('updated');
+  });
+
+  // Ruling 1273: a blip of the server saved person 12 without her fighter profile, and the screen
+  // said "60 created" and nothing else.
+  it.each([
+    ['en', 'Line 4: Paul Petit · Saved without a fighter profile.', '2 created'],
+    ['fr', 'Ligne 4 : Paul Petit · Enregistrée sans profil de combattant.', '2 créés'],
+  ] as const)('names who was saved without a profile, and what to do (%s)', async (...words) => {
+    const [locale, line, count] = words;
+    const t = createTranslator(getMessages(locale));
+    const title = t('organizer.personsImport.doneWithoutProfileTitle');
+    await previewed(locale, {
+      ...REPORT,
+      created: 2,
+      withoutProfile: [{ line: 4, name: 'Paul Petit', reason: 'saved_without_profile' }],
+    });
+    await act(async () => button('import-commit').click());
+    await page.settle();
+    expect(text()).toContain(count);
+    const section = [...document.querySelectorAll('section')].find(
+      (s) => s.querySelector('h3')?.textContent === title,
+    )!;
+    expect(section.textContent).toContain(t('organizer.personsImport.doneWithoutProfileBody'));
+    expect(section.querySelector('li')?.textContent).toBe(line);
+  });
+
+  it('says nothing of profiles when everyone has one', async () => {
+    await previewed();
+    await act(async () => button('import-commit').click());
+    await page.settle();
+    expect(text()).not.toContain('with no fighter profile');
   });
 
   // The server's answer when the upload reached it with no file: a problem of the whole

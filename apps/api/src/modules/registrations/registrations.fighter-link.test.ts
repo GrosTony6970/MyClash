@@ -1,4 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase as seededSupabase, writesTo } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { RegistrationsService } from './registrations.service';
@@ -126,6 +128,29 @@ describe('RegistrationsService fighter linking', () => {
       expect.objectContaining({ person_id: 'person-1' }),
     );
     expect(regChain.insert.mock.calls[0]?.[0]).not.toHaveProperty('fighter_id');
+  });
+
+  // The way a person saved without a profile gets one (ruling 1273): the link must be there.
+  it('registers nobody when the link to the profile is not written', async () => {
+    quietFailedCalls();
+    mockResolver.resolveOrCreateGlobalPerson.mockResolvedValue({ id: 'fighter-1', created: true });
+    const down = { data: null, error: { code: '57014', message: 'x' } };
+    const db = seededSupabase({
+      persons: [{ data: personRow() }, down],
+      tournaments: { rows: [{ id: 'tournament-1', max_participants: null }] },
+      registrations: { rows: [], returning: { id: 'reg-1' } },
+    });
+    const registrations = new RegistrationsService(
+      db as never,
+      mockResolver as never,
+      fighterStatusDouble(),
+      resultsOpen as never,
+    );
+    await expect(
+      registrations.create('tournament-1', { personId: 'person-1' }),
+    ).rejects.toBeInstanceOf(OwnWordsError);
+    expect(writesTo(db, 'registrations')).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it('reuses the existing global identity the resolver returns (no duplicate mint)', async () => {

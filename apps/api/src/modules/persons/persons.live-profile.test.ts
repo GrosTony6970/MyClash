@@ -86,6 +86,7 @@ describe('the import', () => {
     service({ rows: rows as never }).importCsv(EVENT, file, 'u-claire', [
       { rowIndex: 0, action: 'link', globalPersonId },
     ]);
+  const REFUSED = { line: 2, reason: PROFILE_NOT_LIVE_CODE, raw: 'Marc,Roux,' };
 
   describe.each([
     ['both halves of the name', MARC],
@@ -98,11 +99,50 @@ describe('the import', () => {
       expect(linkedTo('update')).toEqual([MARC.id]);
     });
 
-    it.each(NOT_LIVE)('is neither when it is %s', async (_state, over) => {
+    it.each(NOT_LIVE)('is neither when it is %s: its row is not saved', async (_state, over) => {
       expect(await offered([{ ...profile, ...over }])).toEqual([undefined]);
-      await linking([{ ...profile, ...over }], MARC.id);
-      expect(linkedTo('update')).toEqual(['gp-new']);
+      const report = await linking([{ ...profile, ...over }, ANNA], MARC.id);
+      expect(report).toMatchObject({ created: 0, invalid: [REFUSED], withoutProfile: [] });
+      expect(db.writes).toEqual([]);
+      expect(resolver.resolveOrCreateGlobalPerson).not.toHaveBeenCalled();
+      expect(askedIds()).toEqual([MARC.id]);
+      expect(selectsFor(db.from, 'global_persons').at(-1)).toBe('id');
     });
+  });
+
+  it('refuses an id of no profile the same way, and before it makes the Club of the row', async () => {
+    // The double refuses the Club's lookup, a function it does not know.
+    const file = Buffer.from('given_name,family_name,club\nMarc,Roux,Lyon\n');
+    const report = await linking([ANNA], MARC.id, file);
+    expect(report).toMatchObject({ created: 0, invalid: [REFUSED] });
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a refused row does not stop the next one, nor count as a person of the file', async () => {
+    const file = Buffer.from('given_name,family_name\nMarc,Roux\nMarc,Roux\n');
+    const report = await linking([ANNA], MARC.id, file);
+    expect(report).toMatchObject({ created: 1, invalid: [REFUSED], duplicates: [] });
+  });
+
+  it('a live profile the row does not match is no refusal: the row is resolved (O7)', async () => {
+    const report = await linking([MARC, ANNA], ANNA.id);
+    expect(report).toMatchObject({ created: 1, invalid: [] });
+    expect(linkedTo('update')).toEqual(['gp-new']);
+  });
+
+  it('a failed look at a pick nobody offers leaves the row saved, with no profile (1273)', async () => {
+    quietFailedCalls();
+    const nobody = { data: [], error: null };
+    const down = { data: null, error: { code: '57014', message: 'x' } };
+    const report = await service([nobody, nobody, down]).importCsv(EVENT, FILE, 'u-claire', [
+      { rowIndex: 0, action: 'link', globalPersonId: MARC.id },
+    ]);
+    expect(report).toMatchObject({
+      created: 1,
+      invalid: [],
+      withoutProfile: [{ line: 2, name: 'Marc Roux', reason: 'saved_without_profile' }],
+    });
+    expect(resolver.resolveOrCreateGlobalPerson).not.toHaveBeenCalled();
   });
 
   it('asks the three columns of both reads', async () => {

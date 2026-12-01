@@ -330,6 +330,7 @@ describe('an import with no file', () => {
       created: 0,
       duplicates: [],
       invalid: [{ line: null, reason: 'no_file', raw: '' }],
+      withoutProfile: [],
       newClubsForReview: [],
       unmatchableIdentities: [],
     });

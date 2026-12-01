@@ -4,8 +4,10 @@
  * import word one row the same way, because both ask `importDuplicateReason`.
  */
 import { BadRequestException, Logger } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockSupabase, type TableSeed } from '../../common/testing/supabase-chain';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
 import { CsvImportService } from './csv-import.service';
 import { PersonsService } from './persons.service';
 
@@ -101,6 +103,7 @@ describe('the import of a roster file', () => {
         { line: 5, name: 'Paul Petit', reason: 'repeated_in_file', existingEmail: null },
       ],
       invalid: [{ line: 6, reason: 'invalid_email', value: 'tom@', raw: 'Tom,Roux,tom@' }],
+      withoutProfile: [],
       newClubsForReview: [],
       unmatchableIdentities: [],
     });
@@ -113,6 +116,104 @@ describe('the import of a roster file', () => {
     expect(report.invalid).toEqual([{ line: 2, reason: 'not_saved', raw: 'Paul,Petit,' }]);
     expect(JSON.stringify(report)).not.toContain('violates');
   });
+});
+
+/**
+ * A row saved without its fighter profile (operator ruling 1273): a blip of the server left person 12
+ * with no profile, and the import said "60 created" and nothing else. It counts her, and names her.
+ */
+describe('a person saved without her profile', () => {
+  const TWO = Buffer.from('given_name,family_name\nPaul,Petit\nTom,Roux\n');
+  const PAUL = { line: 2, name: 'Paul Petit', reason: 'saved_without_profile' };
+  const DOWN = { data: null, error: { code: '57014', message: 'Marker' } };
+  const saved = (id: string) => ({ data: { id } });
+  const LINKED = { data: null };
+  const NO_ROSTER = { data: [] };
+  beforeEach(() => quietFailedCalls());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('names her when the profile cannot be found or made', async () => {
+    resolver.resolveOrCreateGlobalPerson.mockRejectedValueOnce(new Error('down'));
+    const report = await service(ROSTER).importCsv(EVENT, TWO, 'u-claire');
+    expect(report).toMatchObject({ created: 2, invalid: [], withoutProfile: [PAUL] });
+  });
+
+  it('names her when the link to it is not written, and nobody else', async () => {
+    resolver.resolveOrCreateGlobalPerson.mockResolvedValue({
+      id: 'gp-x',
+      created: true,
+      mintReason: 'unmatchable',
+    });
+    const persons = [NO_ROSTER, saved('p-paul'), DOWN, saved('p-tom'), LINKED];
+    const report = await service({ ...ROSTER, persons }).importCsv(EVENT, TWO, 'u-claire');
+    expect(report).toMatchObject({
+      created: 2,
+      withoutProfile: [PAUL],
+      // Paul is told of once: what he has to do is another thing.
+      unmatchableIdentities: ['Tom Roux'],
+    });
+    expect(JSON.stringify(report)).not.toContain('Marker');
+  });
+
+  it.each([
+    ['the names', [DOWN, NO_ROSTER]],
+    ['the surnames', [NO_ROSTER, DOWN]],
+  ])('names her when a link was asked and %s cannot be looked up', async (_, globalPersons) => {
+    const seed = { ...ROSTER, global_persons: globalPersons };
+    const report = await service(seed).importCsv(EVENT, TWO, 'u-claire', [
+      { rowIndex: 0, action: 'link', globalPersonId: 'gp-paul' },
+    ]);
+    // Not resolved instead: that would mint a second profile for the one she was linked to.
+    expect(report).toMatchObject({ created: 2, withoutProfile: [PAUL] });
+    expect(resolver.resolveOrCreateGlobalPerson).toHaveBeenCalledOnce();
+  });
+
+  it('gives a profile made for her its weapons, whatever becomes of the link', async () => {
+    resolver.resolveOrCreateGlobalPerson.mockResolvedValue({
+      id: 'gp-x',
+      created: true,
+      mintReason: 'first_sighting',
+    });
+    const db = mockSupabase({
+      ...ROSTER,
+      persons: [NO_ROSTER, saved('p-paul'), DOWN],
+      weapon_catalog: { rows: [{ id: 'w-ls', name: 'Longsword', slug: 'longsword' }] },
+      fighter_weapons: { rows: [] },
+    });
+    const file = Buffer.from('given_name,family_name,weapons\nPaul,Petit,Longsword\n');
+    const csv = new CsvImportService();
+    const persons = new PersonsService(db as never, csv, {} as never, resolver as never);
+    const report = await persons.importCsv(EVENT, file, 'u-claire');
+    expect(report.withoutProfile).toEqual([PAUL]);
+    expect(writesTo(db, 'fighter_weapons').length).toBeGreaterThan(0);
+  });
+
+  it('the preview offers nobody when the names cannot be looked up, and says so in the log', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const seed = { ...ROSTER, global_persons: DOWN };
+    const preview = await service(seed).previewImport(EVENT, TWO);
+    expect(preview.rows.map((row) => [row.status, row.globalPersonMatch])).toEqual([
+      ['ok', undefined],
+      ['ok', undefined],
+    ]);
+    expect(warn.mock.calls.flat().join(' ')).toContain('import: names not looked up');
+  });
+});
+
+it('imports nobody when the roster cannot be read: everybody on it would come twice', async () => {
+  quietFailedCalls();
+  const down = { data: null, error: { code: '57014', message: 'x' } };
+  const db = mockSupabase({ ...ROSTER, persons: down });
+  const persons = new PersonsService(
+    db as never,
+    new CsvImportService(),
+    {} as never,
+    resolver as never,
+  );
+  await expect(persons.importCsv(EVENT, FILE, 'u-claire')).rejects.toBeInstanceOf(OwnWordsError);
+  await expect(persons.previewImport(EVENT, FILE)).rejects.toBeInstanceOf(OwnWordsError);
+  expect(db.writes).toEqual([]);
+  vi.restoreAllMocks();
 });
 
 /**
@@ -147,7 +248,7 @@ describe('the import log', () => {
 
     await service(ROSTER).importCsv(EVENT, FILE, 'u-claire');
 
-    expect(warned(warn)).toContain('global person resolve failed');
+    expect(warned(warn)).toContain('import: no profile for person p-paul');
     expect(warned(warn)).toContain('BadRequestException');
     expect(warned(warn)).not.toContain('Marker-1990');
     warn.mockRestore();

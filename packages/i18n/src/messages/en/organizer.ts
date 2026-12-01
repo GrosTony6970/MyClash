@@ -2772,6 +2772,9 @@ export const organizer = {
     doneSummary: '{created} created · {skipped} skipped · {invalid} invalid',
     doneSkippedTitle: 'Skipped rows',
     doneInvalidTitle: 'Rows not imported',
+    doneWithoutProfileTitle: 'On the list, with no fighter profile',
+    doneWithoutProfileBody:
+      'The server could not read or save their profile. Delete them from the list and import the same file again (the people already on the list are skipped), or add them to an individual tournament: either gives them a profile.',
     reasons: {
       no_file: 'No file was sent.',
       unreadable_file: 'The file cannot be read from this line on (a quote left open?).',
@@ -2782,7 +2785,10 @@ export const organizer = {
       already_on_roster: 'Already on the roster.',
       repeated_in_file: 'Same person as a row above in this file.',
       not_saved: 'Not saved: the server refused this row.',
+      saved_without_profile: 'Saved without a fighter profile.',
       no_profile_to_overwrite: 'No profile to overwrite.',
+      profile_not_live:
+        'The profile picked for this row is no longer available. Import the same file again and pick again.',
       hema_ratings_id_taken: 'This HEMA Ratings number is already on another profile: {value}',
     },
     unmatchableTitle: '{count} imported without a way to recognise them again',

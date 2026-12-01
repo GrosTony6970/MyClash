@@ -53,9 +53,15 @@ export function ImportRowList({
   );
 }
 
-/** The report's skipped and refused rows, ready for `ImportRowList`. */
+/** The report's skipped, refused and profile-less rows, ready for `ImportRowList`. */
 export function reportRows(report: CsvImportReport) {
   return {
+    withoutProfile: report.withoutProfile.map(({ line, name, reason }): ListedRow => ({
+      key: `p${line}`,
+      line,
+      name,
+      reason,
+    })),
     skipped: report.duplicates.map(({ line, name, reason }): ListedRow => ({
       key: `d${line}`,
       line,
@@ -94,10 +100,12 @@ const DONE_TONES = { warning: 'text-warning', danger: 'text-danger' } as const;
 
 function DoneList({
   title,
+  body,
   rows,
   tone,
 }: {
   title: string;
+  body?: string;
   rows: ListedRow[];
   tone: keyof typeof DONE_TONES;
 }) {
@@ -105,15 +113,16 @@ function DoneList({
   return (
     <section className="mx-auto mb-4 max-w-xl">
       <h3 className={`mb-2 text-sm font-semibold ${DONE_TONES[tone]}`}>{title}</h3>
+      {body && <p className="mb-2 text-xs text-muted">{body}</p>}
       <ImportRowList rows={rows} tone={tone} />
     </section>
   );
 }
 
-/** The last screen: what was created, then every row skipped or refused, by its line. */
+/** The last screen: what was created, then each row with no profile, skipped or refused, by its line. */
 export function ImportDone({ report, onBack }: { report: CsvImportReport; onBack: () => void }) {
   const { t } = useI18n();
-  const { skipped, invalid } = reportRows(report);
+  const { withoutProfile, skipped, invalid } = reportRows(report);
   return (
     <div className="py-8">
       <div className="text-center">
@@ -130,6 +139,12 @@ export function ImportDone({ report, onBack }: { report: CsvImportReport; onBack
         </p>
       </div>
       <UnmatchableNotice names={report.unmatchableIdentities} />
+      <DoneList
+        title={t('organizer.personsImport.doneWithoutProfileTitle')}
+        body={t('organizer.personsImport.doneWithoutProfileBody')}
+        rows={withoutProfile}
+        tone="warning"
+      />
       <DoneList
         title={t('organizer.personsImport.doneSkippedTitle')}
         rows={skipped}

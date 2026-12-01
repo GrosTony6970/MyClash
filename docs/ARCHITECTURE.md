@@ -355,7 +355,7 @@ Three relationships are easy to get wrong, so they are worth stating explicitly:
   asked, a minted profile leaves the number out, and the next roster row of that number and name
   finds it through the rows. The cost: a Fighter whose name changed is not found by her number alone
   and gets a second profile, which an admin merge joins. A failed read of these tiers throws: it used
-  to mint a second profile. The sign-in reads names too (ruling 218,
+  to mint a second profile. The import then saves the row without one, and says so (§12.8, ruling 1273). The sign-in reads names too (ruling 218,
   `apps/api/src/modules/auth/roster-names-of-address.ts`): it gives an account the unclaimed profile
   that carries its email only when no roster row of that email has another name than the profile.
   Otherwise it gives nothing, and the person claims a profile from their page. Its limit: when the
@@ -4435,12 +4435,13 @@ When a row has `globalPersonMatch`, the organizer can override `defaultAction` (
     }
   ],
   "invalid": [{ "line": 18, "reason": "missing_given_name", "raw": ",Martin,,,,," }],
+  "withoutProfile": [{ "line": 13, "name": "Léa Roux", "reason": "saved_without_profile" }],
   "newClubsForReview": ["Hammaborg"],
   "unmatchableIdentities": []
 }
 ```
 
-The import only creates: a row whose person is already on the roster (`already_on_roster`) or repeats an earlier row of the file (`repeated_in_file`) is skipped and listed, never updated.
+The import only creates: a row whose person is already on the roster (`already_on_roster`) or repeats an earlier row of the file (`repeated_in_file`) is skipped and listed, never updated. A row whose picked profile is not live any more is not saved (`profile_not_live`): a new import offers it again. A row whose profile step failed (a read or a write) is saved, counted, and named in `withoutProfile` (operator ruling 1273). The same import again skips that person, and an edit of the row links nothing: a delete of the row and a new import gives one, or a Registration in an individual Tournament.
 
 Manual creation uses the same form, single-row, in `/org/[orgSlug]/events/[eventId]/persons/new`.
 

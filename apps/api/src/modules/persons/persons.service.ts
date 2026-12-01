@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import type {
   ClubResolution,
   CsvImportReport,
@@ -23,7 +24,6 @@ import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claim
 import { applyReachable } from '../fighters/directory-predicate';
 import { isLiveProfile, pickedProfileGone } from '../fighters/live-profile';
 import { GlobalPersonResolverService } from '../identity/global-person-resolver.service';
-import type { ResolveGlobalPersonResult } from '../identity/global-person-resolver.service';
 import { sameName } from '../identity/same-name';
 import { replaceFighterWeaponsFromCell } from '../fighters/weapon-import.util';
 import { personDeleteRefusal, personInTeamRefusal } from '../teams/person-team-seats';
@@ -416,6 +416,7 @@ export class PersonsService {
       created: 0,
       duplicates: [],
       invalid: invalid.map(({ index: _index, ...problem }) => problem),
+      withoutProfile: [],
       newClubsForReview: [],
       unmatchableIdentities: [],
     };
@@ -449,6 +450,14 @@ export class PersonsService {
         continue;
       }
 
+      const raw = `${row.given_name},${row.family_name},${emailKey ?? ''}`;
+      // The profile picked for it is gone: not saved, so that a new import offers the row again.
+      const pick = await this.pickedFor(row, decisionByIndex.get(row.index));
+      if (pick === 'gone') {
+        report.invalid.push({ line: row.line, reason: PROFILE_NOT_LIVE_CODE, raw });
+        continue;
+      }
+
       // Resolve or create club
       let clubId: string | null = null;
       if (row.club || row.club_abv) {
@@ -478,25 +487,17 @@ export class PersonsService {
         // The organiser reads "not saved" on the row; the log keeps the database's code. Its
         // words can quote the value it refused, a birth date among them (the ops agent reads logs).
         this.logger.warn(`import: row on line ${row.line} not saved: ${databaseReason(error)}`);
-        report.invalid.push({
-          line: row.line,
-          reason: 'not_saved',
-          raw: `${row.given_name},${row.family_name},${emailKey ?? ''}`,
-        });
+        report.invalid.push({ line: row.line, reason: 'not_saved', raw });
         continue;
       }
 
       const personId = (newPerson as { id: string }).id;
 
-      // Handle global person decision
-      const decision = decisionByIndex.get(row.index);
-      const minted = await this.applyGlobalPersonDecision(
-        personId,
-        row,
-        decision,
-        clubId,
-        createdByUserId,
-      );
+      const minted = await this.giveProfile(personId, row, pick, clubId);
+      if (minted === 'failed') {
+        const name = `${row.given_name} ${row.family_name}`.trim();
+        report.withoutProfile.push({ line: row.line, name, reason: 'saved_without_profile' });
+      }
       // Only the unmatchable kind is worth an organizer's attention: a first
       // sighting links on its own next time, this one never will.
       if (minted === 'unmatchable') {
@@ -537,20 +538,26 @@ export class PersonsService {
     return this.mapPerson(row);
   }
 
-  /** Links an imported row to its profile. */
+  /** Links an imported row to its profile. A write that failed throws: the row has no profile. */
   private async linkProfile(
     personId: string,
     updates: { global_person_id: string; club_id?: string },
   ): Promise<void> {
-    await this.supabase.service.from('persons').update(updates).eq('id', personId);
+    const { error } = await this.supabase.service
+      .from('persons')
+      .update(updates)
+      .eq('id', personId);
+    if (error) throw databaseFailed('the write of persons', error);
     await this.claimForProfileHolder(updates.global_person_id);
   }
 
   private async fetchExistingPersons(eventId: string) {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('persons')
       .select('id, email, given_name, family_name')
       .eq('event_id', eventId);
+    // Read as an empty roster, a failed read would import everybody on it a second time.
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as Array<{
       id: string;
       email: string | null;
@@ -810,20 +817,28 @@ export class PersonsService {
     return (newClub as { id: string }).id;
   }
 
-  /** The profile the preview offers a row: the first candidate (`globalPersonCandidates`). */
+  /**
+   * The profile the preview offers a row: the first candidate (`globalPersonCandidates`). Names that
+   * cannot be looked up offer nobody: a row nobody linked asks the resolver at the commit.
+   */
   private async findGlobalPersonMatch(
     givenName: string,
     familyName: string,
     hemaRatingsId?: string | null,
   ): Promise<GlobalPersonCandidate | null> {
-    const [best] = await this.globalPersonCandidates(givenName, familyName, hemaRatingsId);
+    const candidates = this.globalPersonCandidates(givenName, familyName, hemaRatingsId);
+    const [best] = await candidates.catch((cause: unknown) => {
+      this.logger.warn(`import: names not looked up: ${logReason(cause)}`);
+      return [];
+    });
     return best ? this.hydrateGlobalPersonMatch(best) : null;
   }
 
   /**
    * The profiles the matcher offers a row: the live profile of its HEMA Ratings ID, when it has the
    * row's name (ruling 1270: the number is public, so another Fighter may have typed it), else every
-   * live name match at 0.85 (ruling 1272: an erased profile keeps its name). The preview offers the first; the commit links a row only to one of these (O7).
+   * live name match at 0.85 (ruling 1272: an erased profile keeps its name). Names that cannot be
+   * looked up throw. The preview offers the first; the commit links a row only to one of these (O7).
    */
   private async globalPersonCandidates(
     givenName: string,
@@ -863,13 +878,16 @@ export class PersonsService {
     // candidate set actually contains the row we care about.
     const givenLike = `%${givenName.trim()}%`;
     const familyLike = `%${familyName.trim()}%`;
-    let { data } = await applyReachable(
+    const named = await applyReachable(
       this.supabase.service
         .from('global_persons')
         .select(SELECT)
         .ilike('given_name', givenLike)
         .ilike('family_name', familyLike),
     ).limit(20);
+
+    if (named.error) throw databaseFailed('the read of global_persons', named.error);
+    let data = named.data;
 
     // Loosened fallback when the joined filter found nothing — the
     // surname alone is more distinctive than the first name and
@@ -881,7 +899,8 @@ export class PersonsService {
           .select(SELECT)
           .ilike('family_name', familyLike),
       ).limit(20);
-      data = fallback.data ?? null;
+      if (fallback.error) throw databaseFailed('the read of global_persons', fallback.error);
+      data = fallback.data;
     }
     if (!data) return [];
 
@@ -938,6 +957,57 @@ export class PersonsService {
   }
 
   /**
+   * The profile of a row just saved. `'failed'`: a read or a write of it failed, so the row is saved
+   * without one, and the report names it (operator ruling 1273). One such row must not abort the import.
+   * What gives it one later is a Registration (`resolveFighterForRegistration`): a new import skips it.
+   */
+  private async giveProfile(
+    personId: string,
+    row: CsvRow,
+    pick: { linkTo: string | null } | 'failed',
+    clubId: string | null,
+  ): Promise<IdentityMintReason | 'failed' | null> {
+    if (pick === 'failed') return 'failed';
+    try {
+      return await this.applyGlobalPersonDecision(personId, row, pick.linkTo, clubId);
+    } catch (cause) {
+      this.logger.warn(`import: no profile for person ${personId}: ${logReason(cause)}`);
+      return 'failed';
+    }
+  }
+
+  /**
+   * The profile a row's `link` decision gives it, asked before the row is saved. Only one the matcher
+   * offers this row now (O7). The id comes from the request: taken as sent, a row was attached to any
+   * profile it named, and that profile's holder took the row and its address (`claimForProfileHolder`).
+   * Another live one is no link: the row is resolved. `'gone'`: the profile is not live any more, so the
+   * row is refused (ruling 1272). `'failed'`: a read failed, so the row is saved with none (ruling 1273).
+   */
+  private async pickedFor(
+    row: CsvRow & { line: number },
+    decision: ImportDecision | undefined,
+  ): Promise<{ linkTo: string | null } | 'gone' | 'failed'> {
+    const picked = decision?.action === 'link' ? decision.globalPersonId : undefined;
+    if (!picked) return { linkTo: null };
+    try {
+      const offered = await this.globalPersonCandidates(
+        row.given_name,
+        row.family_name,
+        row.hema_ratings_id ?? null,
+      );
+      if (offered.some((candidate) => candidate.id === picked)) return { linkTo: picked };
+      if (!(await isLiveProfile(this.supabase.service, picked))) return 'gone';
+    } catch (cause) {
+      this.logger.warn(`import: no profile for the row on line ${row.line}: ${logReason(cause)}`);
+      return 'failed';
+    }
+    this.logger.warn(
+      `import: the row on line ${row.line} asked for a profile it is not matched to; resolved instead`,
+    );
+    return { linkTo: null };
+  }
+
+  /**
    * Apply global person link or creation after person insert. Returns the mint
    * reason when a fresh identity was minted, `null` when one was linked or
    * reused — the import report collects the unmatchable ones for the organizer.
@@ -945,47 +1015,27 @@ export class PersonsService {
   private async applyGlobalPersonDecision(
     personId: string,
     row: CsvRow,
-    decision: ImportDecision | undefined,
+    linkTo: string | null,
     clubId: string | null,
-    _createdByUserId: string,
   ): Promise<IdentityMintReason | null> {
-    const action = decision?.action ?? 'create_new';
+    if (!linkTo) return this.resolveProfile(personId, row, clubId);
 
-    if (action === 'link' && decision?.globalPersonId) {
-      // Only to a profile the matcher offers this row now (O7). The id comes from the request:
-      // taken as sent, a row was attached to any profile it named, and that profile's holder
-      // took the row and its address (`claimForProfileHolder`).
-      const offered = await this.globalPersonCandidates(
-        row.given_name,
-        row.family_name,
-        row.hema_ratings_id ?? null,
-      );
-      if (!offered.some((candidate) => candidate.id === decision.globalPersonId)) {
-        this.logger.warn(
-          `import: person ${personId} asked for a profile its row is not matched to; resolved instead`,
-        );
-        return this.resolveProfile(personId, row, clubId);
-      }
-      // Inherit the global profile's club when the CSV row didn't
-      // supply one. Keeps persons.club_id consistent with
-      // global_persons.club_id at link time so views can drop the
-      // local/global COALESCE.
-      const updates: { global_person_id: string; club_id?: string } = {
-        global_person_id: decision.globalPersonId,
-      };
-      if (!clubId) {
-        const { data: gp } = await this.supabase.service
-          .from('global_persons')
-          .select('club_id')
-          .eq('id', decision.globalPersonId)
-          .maybeSingle();
-        const inherited = (gp as { club_id: string | null } | null)?.club_id ?? null;
-        if (inherited) updates.club_id = inherited;
-      }
-      await this.linkProfile(personId, updates);
-      return null;
+    // Inherit the global profile's club when the CSV row didn't
+    // supply one. Keeps persons.club_id consistent with
+    // global_persons.club_id at link time so views can drop the
+    // local/global COALESCE.
+    const updates: { global_person_id: string; club_id?: string } = { global_person_id: linkTo };
+    if (!clubId) {
+      const { data: gp } = await this.supabase.service
+        .from('global_persons')
+        .select('club_id')
+        .eq('id', linkTo)
+        .maybeSingle();
+      const inherited = (gp as { club_id: string | null } | null)?.club_id ?? null;
+      if (inherited) updates.club_id = inherited;
     }
-    return this.resolveProfile(personId, row, clubId);
+    await this.linkProfile(personId, updates);
+    return null;
   }
 
   /**
@@ -998,29 +1048,18 @@ export class PersonsService {
     row: CsvRow,
     clubId: string | null,
   ): Promise<IdentityMintReason | null> {
-    let resolved: ResolveGlobalPersonResult;
-    try {
-      resolved = await this.globalPersonResolver.resolveOrCreateGlobalPerson({
-        givenName: row.given_name,
-        familyName: row.family_name,
-        clubId,
-        hemaRatingsId: row.hema_ratings_id ?? null,
-        dateOfBirth: row.date_of_birth ?? null,
-        email: row.email ?? null,
-        genderCategory: row.gender_category ?? null,
-      });
-    } catch (resolveError) {
-      // One un-resolvable row must not abort the whole import.
-      this.logger.warn(
-        `import: global person resolve failed for person ${personId}: ${logReason(resolveError)}`,
-      );
-      return null;
-    }
+    const resolved = await this.globalPersonResolver.resolveOrCreateGlobalPerson({
+      givenName: row.given_name,
+      familyName: row.family_name,
+      clubId,
+      hemaRatingsId: row.hema_ratings_id ?? null,
+      dateOfBirth: row.date_of_birth ?? null,
+      email: row.email ?? null,
+      genderCategory: row.gender_category ?? null,
+    });
 
-    await this.linkProfile(personId, { global_person_id: resolved.id });
-
-    // Set weapons on a freshly minted profile only. Linking to an existing
-    // profile leaves its curated weapons untouched.
+    // Before the link, which may throw: a profile found later is no fresh one. Set weapons on a
+    // freshly minted profile only. Linking to an existing profile leaves its curated weapons untouched.
     if (resolved.created && row.weapons) {
       try {
         await replaceFighterWeaponsFromCell(
@@ -1037,6 +1076,7 @@ export class PersonsService {
       }
     }
 
+    await this.linkProfile(personId, { global_person_id: resolved.id });
     return resolved.mintReason;
   }
 

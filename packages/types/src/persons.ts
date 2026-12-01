@@ -4,6 +4,7 @@
  */
 
 import { HEMA_RATINGS_ID_TAKEN_CODE } from './hema-ratings-id-taken';
+import { PROFILE_NOT_LIVE_CODE } from './profile-not-live';
 
 export type ClaimStatus = 'unclaimed' | 'guest_active' | 'claimed';
 
@@ -97,7 +98,9 @@ export const IMPORT_ROW_REASONS = [
   'already_on_roster',
   'repeated_in_file',
   'not_saved',
+  'saved_without_profile',
   'no_profile_to_overwrite',
+  PROFILE_NOT_LIVE_CODE,
   HEMA_RATINGS_ID_TAKEN_CODE,
 ] as const;
 export type ImportRowReason = (typeof IMPORT_ROW_REASONS)[number];
@@ -122,10 +125,20 @@ export interface CsvImportInvalid extends ImportRowProblem {
   raw: string;
 }
 
+export interface CsvImportWithoutProfile {
+  /** The row's line in the file; the header is line 1. */
+  line: number;
+  name: string;
+  reason: 'saved_without_profile';
+}
+
 export interface CsvImportReport {
+  /** The people saved, those of `withoutProfile` among them. */
   created: number;
   duplicates: CsvImportDuplicate[];
   invalid: CsvImportInvalid[];
+  /** Saved, but the read or the write of their fighter profile failed (operator ruling 1273). */
+  withoutProfile: CsvImportWithoutProfile[];
   newClubsForReview: string[];
   /**
    * Names of imported people whose global identity was minted with nothing to

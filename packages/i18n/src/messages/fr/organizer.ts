@@ -2742,6 +2742,9 @@ export const organizer = {
     doneSummary: '{created} créés · {skipped} ignorés · {invalid} invalides',
     doneSkippedTitle: 'Lignes ignorées',
     doneInvalidTitle: 'Lignes non importées',
+    doneWithoutProfileTitle: 'Sur la liste, sans profil de combattant',
+    doneWithoutProfileBody:
+      'Le serveur n’a pas pu lire ou enregistrer leur profil. Supprimez ces personnes de la liste et réimportez le même fichier (les personnes déjà sur la liste sont ignorées), ou ajoutez-les à un tournoi individuel : l’un ou l’autre leur donne un profil.',
     reasons: {
       no_file: 'Aucun fichier n’a été envoyé.',
       unreadable_file:
@@ -2754,7 +2757,10 @@ export const organizer = {
       already_on_roster: 'Déjà sur la liste.',
       repeated_in_file: 'Même personne qu’une ligne plus haut dans ce fichier.',
       not_saved: 'Non enregistrée : le serveur a refusé cette ligne.',
+      saved_without_profile: 'Enregistrée sans profil de combattant.',
       no_profile_to_overwrite: 'Aucun profil à écraser.',
+      profile_not_live:
+        'Le profil choisi pour cette ligne n’est plus disponible. Réimportez le même fichier et choisissez à nouveau.',
       hema_ratings_id_taken: 'Ce numéro HEMA Ratings est déjà sur un autre profil : {value}',
     },
     unmatchableTitle: '{count} importés sans moyen de les reconnaître ensuite',

@@ -599,10 +599,12 @@ export class RegistrationsService {
         genderCategory: null,
       });
 
-    await this.supabase.service
+    const { error: linkError } = await this.supabase.service
       .from('persons')
       .update({ global_person_id: fighterId })
       .eq('id', p.id);
+    // Registered with no profile, the person would have no results on one, and nobody would know.
+    if (linkError) throw databaseFailed('the write of persons', linkError);
 
     return { fighterId, mintedIdentity: mintReason };
   }
