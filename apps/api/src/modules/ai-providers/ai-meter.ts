@@ -100,13 +100,16 @@ export async function meteredCall(
     await settle(meter, rowId, { status: 'failed', cost_eur: refused ? 0 : estimateEur });
     throw failure;
   }
+  // Every call sends at least one token: an answer that counts none carries no usage numbers (the
+  // adapters read 0), and it is billed. It keeps the estimate, or it left every budget.
+  const costEur = result.inputTokens > 0 ? result.costEur : estimateEur;
   await settle(meter, rowId, {
     status: 'done',
     input_tokens: result.inputTokens,
     output_tokens: result.outputTokens,
-    cost_eur: result.costEur,
+    cost_eur: costEur,
   });
-  return { ...result, model: model.id, provider: active.provider, keyId: active.id };
+  return { ...result, costEur, model: model.id, provider: active.provider, keyId: active.id };
 }
 
 /** The row's second write. Its failure is reported, never thrown: the row keeps its estimate. */

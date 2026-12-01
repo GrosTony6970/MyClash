@@ -134,6 +134,31 @@ describe('meteredCall (ruling 1163)', () => {
     expect(scopedTo(done, 'id')).toBe('usage-1');
   });
 
+  // Billed, with no usage numbers: settled at 0 it left every budget.
+  it('keeps the estimate of an answer that carries no usage numbers', async () => {
+    const { db, run } = meterOn([ROW, { data: null, error: null }]);
+    generate.mockResolvedValue({ ...ANSWER, inputTokens: 0, outputTokens: 0, costEur: 0 });
+
+    await expect(run()).resolves.toMatchObject({ text: 'Three pools.', costEur: ESTIMATE });
+
+    expect(writesTo(db, 'ai_usage_log')[1]?.row).toEqual({
+      status: 'done',
+      input_tokens: 0,
+      output_tokens: 0,
+      cost_eur: ESTIMATE,
+    });
+  });
+
+  // A refusal can write nothing: its real cost is the prompt's.
+  it('takes the real cost of an answer with no output', async () => {
+    const { db, run } = meterOn([ROW, { data: null, error: null }]);
+    generate.mockResolvedValue({ ...ANSWER, outputTokens: 0, costEur: 0.0004 });
+
+    await expect(run()).resolves.toMatchObject({ costEur: 0.0004 });
+
+    expect(writesTo(db, 'ai_usage_log')[1]?.row).toMatchObject({ cost_eur: 0.0004 });
+  });
+
   it('never calls the provider when the pending row cannot be written', async () => {
     const { run } = meterOn([FAULT]);
 
