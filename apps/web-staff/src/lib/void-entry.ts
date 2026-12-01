@@ -1,6 +1,7 @@
-import type { ApiResult } from '@myclash/api-client';
+import { failureCode, type ApiResult } from '@myclash/api-client';
 import { createTranslator } from '@myclash/i18n/runtime';
 import { messages } from '@myclash/i18n/staff';
+import { ALREADY_VOIDED_CODE } from '@myclash/types/already-voided';
 import { padRequest } from '../offline/drill-request';
 
 /**
@@ -25,15 +26,23 @@ const VOID_PATH: Record<ServerEntry['kind'], (id: string) => string> = {
   protest: (id) => `/api/v1/match-protests/${id}/void`,
 };
 
-/** The one request that voids an entry for the pad's undo, with its fixed reason. */
-export function askVoid(
+/**
+ * The one request that voids an entry for the pad's undo, with its fixed reason.
+ *
+ * The race is another undo (another tablet's, or this one's earlier void whose answer was lost)
+ * that voids the entry between the pad's read of it and this request. The entry is voided, as the
+ * referee asked: that answer is a void that landed, not a refusal.
+ */
+export async function askVoid(
   apiUrl: string,
   entry: ServerEntry,
   signal?: AbortSignal,
 ): Promise<ApiResult<{ pendingReview?: boolean } | null>> {
-  return padRequest(apiUrl, VOID_PATH[entry.kind](entry.id), {
-    method: 'PATCH',
-    body: { reason: CLEAR_LAST_REASON },
-    signal,
-  });
+  const result = await padRequest<{ pendingReview?: boolean } | null>(
+    apiUrl,
+    VOID_PATH[entry.kind](entry.id),
+    { method: 'PATCH', body: { reason: CLEAR_LAST_REASON }, signal },
+  );
+  const voidedAlready = !result.ok && failureCode(result) === ALREADY_VOIDED_CODE;
+  return voidedAlready ? { ok: true, data: null } : result;
 }

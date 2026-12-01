@@ -80,11 +80,11 @@ describe('voidOnServer', () => {
   });
 
   it('a refusal the pad has no sentence for is said as the server worded it', async () => {
-    answer(400, { status: 400, detail: 'Exchange is already voided', code: 'BAD_REQUEST' });
+    answer(400, { status: 400, detail: 'Validation failed', code: 'BAD_REQUEST' });
 
     await expect(voidOnServer(API_URL, HIT, t)).resolves.toEqual({
       kind: 'failed',
-      message: 'Exchange is already voided',
+      message: 'Validation failed',
     });
   });
 
