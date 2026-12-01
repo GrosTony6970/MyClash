@@ -7,14 +7,14 @@ import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { mockSupabase, supabaseChain, type TableSeed } from '../../common/testing/supabase-chain';
+import { failCall, lostOf, type FailingCall } from '../../common/testing/failing-call';
+import { mockSupabase, type TableSeed } from '../../common/testing/supabase-chain';
 import {
   AdminUsersService,
   DELETION_REFERENCE_CHECKS as REFERENCE_CHECKS,
 } from './admin-users.service';
 
 const CLEANUP_DELETIONS = REFERENCE_CHECKS.filter((check) => check.cleanup);
-const BLIP = { data: null, error: { message: 'connection to db.internal lost', code: '08006' } };
 const EMPTY = { data: [], error: null };
 const answer = (status: number) => ({
   ok: status < 400 && status > 0,
@@ -37,26 +37,17 @@ function usersOver(
   accounts: Record<string, unknown>,
   seeds: Record<string, TableSeed> = {},
   generateLink: unknown = undefined,
-  fails?: (table: string, verb: string, columns: unknown) => boolean,
+  fails?: FailingCall,
 ) {
   const supabase = mockSupabase(tables(seeds));
+  const asked = fails ? failCall(supabase.from, fails) : () => false;
   const service = { ...supabase.service, auth: { admin: { generateLink } } };
-  const from = supabase.from.getMockImplementation()!;
-  supabase.from.mockImplementation((table) => {
-    const chain = from(table);
-    for (const verb of ['select', 'update', 'delete'] as const) {
-      const ask = chain[verb].getMockImplementation() as (...args: unknown[]) => unknown;
-      chain[verb].mockImplementation((...args: unknown[]) =>
-        fails && fails(table, verb, args[0]) ? supabaseChain(BLIP) : ask(...args),
-      );
-    }
-    return chain;
-  });
-  return new AdminUsersService(
+  const users = new AdminUsersService(
     { service, ...accounts } as never,
     { sendMagicLink: vi.fn() } as never,
     { get: () => undefined } as never,
   );
+  return Object.assign(users, { asked });
 }
 const failureOf = (call: Promise<unknown>) =>
   call.then(
@@ -191,53 +182,34 @@ describe('a deletion whose references cannot be read, or cleaned up', () => {
   beforeEach(quietFailedCalls);
   afterEach(() => vi.restoreAllMocks());
 
-  // One read each: the rows she claimed, a reference, what she owns, and who else owns it (the
-  // second read of that column; the first is the reference check's).
-  it.each([
-    ['persons', 'id', 1],
-    ['follows', 'follower_user_id', 1],
-    ['organization_members', 'organization_id', 1],
-    ['organization_members', 'user_id', 2],
-  ])(
-    'the read of %s (%s, no. %i) is a fault, and nothing is deleted',
-    async (table, column, nth) => {
-      const deleteAuthAdminUser = vi.fn().mockResolvedValue(answer(200));
-      const owned = { data: [{ organization_id: 'org-1', user_id: 'other' }], error: null };
-      let asked = 0;
-      const failing = (from: string, verb: string, columns: unknown) =>
-        from === table && verb === 'select' && columns === column && ++asked === nth;
-      const users = usersOver(
-        { deleteAuthAdminUser },
-        { organization_members: owned },
-        undefined,
-        failing,
-      );
-
-      const failure = await failureOf(users.deletePlatformUser('u', 'actor', 'safe'));
-
-      expect(failure).toBeInstanceOf(OwnWordsError);
-      expect((failure as Error).message).toBe(`the read of ${table}: connection_failure (08006)`);
-      expect(asked).toBe(nth);
-      expect(deleteAuthAdminUser).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    ['persons', 'update'],
-    ['global_persons', 'update'],
-    [CLEANUP_DELETIONS[0]!.table, 'delete'],
-  ])('a clean-up of %s that fails is a fault, and no account is deleted', async (table, verb) => {
+  // The rows she claimed, a reference, what she owns, who else owns it (the second read of that
+  // column; the first is the reference check's), then the clean-up.
+  it.each<[FailingCall & { how: 'read' | 'write' }]>([
+    [{ table: 'persons', verb: 'select', columns: 'id', how: 'read' }],
+    [{ table: 'follows', verb: 'select', columns: 'follower_user_id', how: 'read' }],
+    [{ table: 'organization_members', verb: 'select', columns: 'organization_id', how: 'read' }],
+    [{ table: 'organization_members', verb: 'select', columns: 'user_id', nth: 2, how: 'read' }],
+    [{ table: 'persons', verb: 'update', how: 'write' }],
+    [{ table: 'global_persons', verb: 'update', how: 'write' }],
+    [{ table: 'follows', verb: 'delete', how: 'write' }],
+  ])('%o is a fault, and no account is deleted', async ({ how, ...call }) => {
     const deleteAuthAdminUser = vi.fn().mockResolvedValue(answer(200));
-    const failing = (asked: string, how: string) => asked === table && how === verb;
-    const failure = await failureOf(
-      usersOver({ deleteAuthAdminUser }, {}, undefined, failing).deletePlatformUser(
-        'u',
-        'actor',
-        'cleanup',
-      ),
+    const owned = { data: [{ organization_id: 'org-1', user_id: 'other' }], error: null };
+    const two = { data: [...owned.data, { organization_id: 'org-1', user_id: 'u' }], error: null };
+    const users = usersOver(
+      { deleteAuthAdminUser },
+      { organization_members: how === 'read' ? owned : two },
+      undefined,
+      call,
     );
+
+    const failure = await failureOf(
+      users.deletePlatformUser('u', 'actor', how === 'read' ? 'safe' : 'cleanup'),
+    );
+
+    expect(users.asked()).toBe(true);
     expect(failure).toBeInstanceOf(OwnWordsError);
-    expect((failure as Error).message).toBe(`the write of ${table}: connection_failure (08006)`);
+    expect((failure as Error).message).toBe(lostOf(`the ${how} of ${call.table}`));
     expect(deleteAuthAdminUser).not.toHaveBeenCalled();
   });
 });
