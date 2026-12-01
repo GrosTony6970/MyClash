@@ -24,9 +24,11 @@
  *     (Postgres checks RESTRICT at once), and any immediate NO ACTION key, whose child and parent
  *     both die by cascade from one ancestor; and, so an empty scan cannot pass, the same search
  *     without the "immediate" filter finds exactly the deferred keys (the nine of 0237,
- *     `team_slots.person_id` of 0281, and the four Team sides of a Match and a forfeit, 0282);
+ *     `team_slots.person_id` of 0281, the four Team sides of a Match and a forfeit, 0282, and the
+ *     slot of a line-up, 0296);
  *   - each seeded row was written;
- *   - a delete of the Event, the Tournament, the phase and the club succeeds and takes the bouts;
+ *   - a delete of the Event, the Tournament, the phase and the club succeeds and takes the bouts,
+ *     and one of the team Tournament its bout, the bout's line-up and the line-up's slot (0296);
  *   - a delete of a registration a bout names, a team a bout names (0282's keys checked at commit),
  *     a person with a registration, the copy a bout holds, a referee skill slots list and a
  *     compensation plan an Event uses is refused (23503) by one of the keys that protect it;
@@ -54,6 +56,8 @@
  *     deadlock), and no web role executes it; its rows go with the club delete;
  *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score, rounds, hits
  *     swap in one call, a second gives them back, a held (by no closed forfeit) or gone one refused;
+ *   - the write of who is on the piste (0296, `lib/lineup-write-probe.mjs`): the later tap wins,
+ *     or the one that corrects it, on one connection and on two, and a team that is no side of the bout is refused;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -79,6 +83,7 @@ import {
   SKILL,
   TOURNAMENT,
 } from './lib/cascade-probe-tables.mjs';
+import { lineupWriteCases } from './lib/lineup-write-probe.mjs';
 import {
   noTombstoneBeforeDeletes,
   photoTombstoneCases,
@@ -107,7 +112,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 155;
+const EXPECTED_CHECKS = 190;
 
 let checks = 0;
 const failures = [];
@@ -179,6 +184,7 @@ try {
     await teamKindRaces({ databaseUrl, watch: sql, check, event: EVENT });
     await teamRosterCases({ databaseUrl, watch: sql, check, event: EVENT });
     await swapSidesCases(probe);
+    await lineupWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);
@@ -193,7 +199,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, the colour swap moves a bout's Fighters and every hit with them in one call.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, the colour swap moves a bout's Fighters and every hit with them in one call, the later tap of who is on the piste is the one stored.`,
     );
   }
 } catch (error) {

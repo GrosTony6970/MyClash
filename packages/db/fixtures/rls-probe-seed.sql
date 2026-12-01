@@ -20,6 +20,7 @@
 --     through the Tournament at all (`using (true …)`). They cannot catch a rule that skips the
 --     Tournament's status: the `tournaments` read rule hides the draft row from its subquery
 --     anyway, so the status clauses of the team rules are defence in depth.
+--   - a bout of each of those two, with a line-up of its team (0296): the draft one's is hidden.
 --   - a referee assigned to a piste of the published Event and to a Pool and a bout of its published
 --     Tournament (public), to a piste of the draft Event, and to a Pool and a bout of the draft
 --     Tournament (hidden): the Event's status alone let anon read those last two until 0204.
@@ -134,6 +135,32 @@ INSERT INTO team_slots (id, team_id, tournament_id, position, person_id, is_capt
    '77777777-0000-4000-8000-00000000007a', 1, 'bbbbbbbb-0000-4000-8000-00000000000a', true),
   ('75100000-0000-4000-8000-00000000000c', '7ea00000-0000-4000-8000-00000000000c',
    '77777777-0000-4000-8000-00000000007c', 1, 'bbbbbbbb-0000-4000-8000-00000000000a', false);
+-- A bout of each team Tournament, its team in red and nobody in blue yet, and who is on the piste
+-- for that team: the captain's slot on the public one, number 1 with nobody named on the draft one
+-- (0296).
+INSERT INTO phases (id, tournament_id, type) VALUES
+  ('99999999-0000-4000-8000-00000000007a', '77777777-0000-4000-8000-00000000007a', 'pool'),
+  ('99999999-0000-4000-8000-00000000007c', '77777777-0000-4000-8000-00000000007c', 'pool');
+INSERT INTO match_rules (id, tournament_id, ruleset_code, ruleset_version, ruleset_config, scoring_config_json, digest) VALUES
+  ('ad000000-0000-4000-8000-00000000007a', '77777777-0000-4000-8000-00000000007a', 'TF_v1', '1.1.0', '{}', '{}',
+   'rls-probe-7a'),
+  ('ad000000-0000-4000-8000-00000000007c', '77777777-0000-4000-8000-00000000007c', 'TF_v1', '1.1.0', '{}', '{}',
+   'rls-probe-7c');
+INSERT INTO matches (id, phase_id, match_rules_id, red_team_id) VALUES
+  ('dddddddd-0000-4000-8000-00000000007a', '99999999-0000-4000-8000-00000000007a',
+   'ad000000-0000-4000-8000-00000000007a', '7ea00000-0000-4000-8000-00000000000a'),
+  ('dddddddd-0000-4000-8000-00000000007c', '99999999-0000-4000-8000-00000000007c',
+   'ad000000-0000-4000-8000-00000000007c', '7ea00000-0000-4000-8000-00000000000c');
+INSERT INTO match_lineups (id, client_uuid, match_id, team_id, turn, position, team_slot_id, occurred_at) VALUES
+  ('11e00000-0000-4000-8000-00000000000a', '11e00000-0000-4000-8000-0000000000c1',
+   'dddddddd-0000-4000-8000-00000000007a', '7ea00000-0000-4000-8000-00000000000a', 1, 1,
+   '75100000-0000-4000-8000-00000000000a', '2026-10-01 10:00:00+00'),
+  ('11e00000-0000-4000-8000-00000000000c', '11e00000-0000-4000-8000-0000000000c2',
+   'dddddddd-0000-4000-8000-00000000007c', '7ea00000-0000-4000-8000-00000000000c', 1, 1,
+   NULL, '2026-10-01 10:00:00+00');
+-- Their deferred keys, as the forfeit's above: a mistyped id fails the seed with the key's message.
+SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey IMMEDIATE;
+SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey DEFERRED;
 INSERT INTO pools (id, phase_id, name) VALUES
   ('90010000-0000-4000-8000-00000000000a', '99999999-0000-4000-8000-00000000000a', 'A'),
   ('90010000-0000-4000-8000-00000000000c', '99999999-0000-4000-8000-00000000000c', 'A');

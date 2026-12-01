@@ -203,7 +203,7 @@ Whether a person may referee a Pool or Match is answered at one of three levels:
 - DB tables: `events`, `tournaments`, `phases`, `pools`, `bracket_slots`, `swiss_rounds`, `matches`,
   `exchanges`, `match_penalties`, `match_protests`, `registrations`, `persons`, `global_persons`,
   `workshops`, `workshop_sessions`, `workshop_instructors`, `venues`, `venue_areas`, `venue_lices`,
-  `lices`, `leagues`, `event_photos`, `spar_requests`, `teams`, `team_slots`.
+  `lices`, `leagues`, `event_photos`, `spar_requests`, `teams`, `team_slots`, `match_lineups`.
 - API routes: `/api/v1/events/:id`, `/api/v1/events/:id/tournaments`, `/api/v1/tournaments/:id`,
   `/api/v1/events/:id/workshops`, `/api/v1/events/:id/persons`.
 - App URLs:

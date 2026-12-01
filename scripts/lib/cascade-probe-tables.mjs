@@ -13,6 +13,11 @@ export const COPY = 'ca5c0000-0000-4000-8000-0000000000d1';
 export const RED_PERSON = 'ca5c0000-0000-4000-8000-000000000101';
 export const RED = 'ca5c0000-0000-4000-8000-000000000201';
 export const BOUT = 'ca5c0000-0000-4000-8000-000000000301';
+export const TEAM_TOURNAMENT = 'ca5c0000-0000-4000-8000-0000000000f2';
+export const TEAM_BOUT = 'ca5c0000-0000-4000-8000-000000000c31';
+export const TEAM_SLOT = 'ca5c0000-0000-4000-8000-000000000c21';
+// Who is on the piste for the team bout's red side (0296).
+export const LINEUP = 'ca5c0000-0000-4000-8000-000000000c61';
 // The red side and the winner of the team bout, and the winner of its forfeit.
 export const TEAM = 'ca5c0000-0000-4000-8000-000000000c11';
 export const REFEREE = 'ca5c0000-0000-4000-8000-000000000701';
@@ -21,7 +26,7 @@ export const PLAN = 'ca5c0000-0000-4000-8000-000000000a01';
 
 /**
  * The keys checked at commit, sorted: the nine 0237 made deferred, the team slot's Person (0281),
- * the Team sides of a Match and of a forfeit (0282).
+ * the Team sides of a Match and of a forfeit (0282), the slot of a line-up (0296).
  */
 export const DEFERRED_KEYS = [
   'event_slot_config_default_skills_skill_id_fkey',
@@ -29,6 +34,7 @@ export const DEFERRED_KEYS = [
   'match_forfeits_forfeiting_team_id_fkey',
   'match_forfeits_winner_registration_id_fkey',
   'match_forfeits_winner_team_id_fkey',
+  'match_lineups_team_slot_id_fkey',
   'matches_blue_registration_id_fkey',
   'matches_blue_team_id_fkey',
   'matches_match_rules_id_fkey',
@@ -70,16 +76,18 @@ export const SEEDED = [
   ['referee_compensation_plans', 'id', PLAN],
   ['referee_compensation_event_settings', 'plan_id', PLAN],
   // A team Tournament of the Event, its phase and copy of the rules, a team and a named slot (0281).
-  ['tournaments', 'id', 'ca5c0000-0000-4000-8000-0000000000f2'],
+  ['tournaments', 'id', TEAM_TOURNAMENT],
   ['phases', 'id', 'ca5c0000-0000-4000-8000-0000000000b2'],
   ['match_rules', 'id', 'ca5c0000-0000-4000-8000-0000000000d2'],
   ['teams', 'id', 'ca5c0000-0000-4000-8000-000000000c11'],
-  ['team_slots', 'id', 'ca5c0000-0000-4000-8000-000000000c21'],
+  ['team_slots', 'id', TEAM_SLOT],
   // A second team, a team bout with a winner, its forfeit and a protest (0282).
   ['teams', 'id', 'ca5c0000-0000-4000-8000-000000000c12'],
-  ['matches', 'id', 'ca5c0000-0000-4000-8000-000000000c31'],
+  ['matches', 'id', TEAM_BOUT],
   ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000c41'],
   ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000c51'],
+  // Who is on the piste for its red team (0296).
+  ['match_lineups', 'id', LINEUP],
   PHOTO_SEEDED,
   REPORT_SEEDED,
 ];

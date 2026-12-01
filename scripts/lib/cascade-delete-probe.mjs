@@ -8,8 +8,12 @@ import {
   CLUB,
   DEFERRED_KEYS,
   EVENT,
+  LINEUP,
   PHASE,
   REFUSALS,
+  TEAM_BOUT,
+  TEAM_SLOT,
+  TEAM_TOURNAMENT,
   TOURNAMENT,
 } from './cascade-probe-tables.mjs';
 
@@ -77,19 +81,39 @@ export async function tryAndRollBack({ sql }, statement, after = async () => {})
   return { error: null, observed };
 }
 
+// What a delete that takes the individual Tournament's bout, and the team Tournament's own, must
+// leave nothing of (0296: the team bout, its line-up and the slot the line-up names).
+const BOUT_ROWS = [['matches', 'id', BOUT]];
+const TEAM_ROWS = [
+  ['matches', 'id', TEAM_BOUT],
+  ['match_lineups', 'id', LINEUP],
+  ['team_slots', 'id', TEAM_SLOT],
+];
+
 export async function deletesSucceed({ sql, check }) {
   const cases = [
-    ['the Event', (tx) => tx`DELETE FROM events WHERE id = ${EVENT}`],
-    ['the Tournament', (tx) => tx`DELETE FROM tournaments WHERE id = ${TOURNAMENT}`],
-    ['the phase', (tx) => tx`DELETE FROM phases WHERE id = ${PHASE}`],
-    ['the club', (tx) => tx`DELETE FROM organizations WHERE id = ${CLUB}`],
+    ['the Event', (tx) => tx`DELETE FROM events WHERE id = ${EVENT}`, BOUT_ROWS],
+    ['the Tournament', (tx) => tx`DELETE FROM tournaments WHERE id = ${TOURNAMENT}`, BOUT_ROWS],
+    ['the phase', (tx) => tx`DELETE FROM phases WHERE id = ${PHASE}`, BOUT_ROWS],
+    ['the club', (tx) => tx`DELETE FROM organizations WHERE id = ${CLUB}`, BOUT_ROWS],
+    [
+      'the team Tournament',
+      (tx) => tx`DELETE FROM tournaments WHERE id = ${TEAM_TOURNAMENT}`,
+      TEAM_ROWS,
+    ],
   ];
-  for (const [what, statement] of cases) {
-    const { error, observed } = await tryAndRollBack({ sql }, statement, (tx) =>
-      rowExists(tx, ['matches', 'id', BOUT]),
-    );
+  for (const [what, statement, rows] of cases) {
+    const { error, observed } = await tryAndRollBack({ sql }, statement, async (tx) => {
+      const left = [];
+      for (const row of rows) if (await rowExists(tx, row)) left.push(row[0]);
+      return left;
+    });
     check(`delete of ${what}`, error === null, error?.message ?? '');
-    check(`delete of ${what} took the bout`, error !== null || observed === false, 'bout left');
+    check(
+      `delete of ${what} took ${rows.map((row) => row[0]).join(', ')}`,
+      error !== null || observed.length === 0,
+      `left ${observed?.join(', ')}`,
+    );
   }
 }
 
