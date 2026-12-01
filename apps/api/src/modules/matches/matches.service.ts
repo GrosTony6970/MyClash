@@ -16,7 +16,7 @@ import { DEFAULT_EVENT_TIMEZONE, dayStartUtcIso } from '@myclash/time';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
-import { databaseFailed, sequenceTaken } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation, sequenceTaken } from '../../common/database-failed';
 import { matchSummaries } from './match-summaries';
 import { ScoringService } from './scoring.service';
 import { FrozenResultsGuard } from './frozen-results.guard';
@@ -71,9 +71,6 @@ import {
   matchGone,
   matchNotFound,
 } from './pad-refusals';
-
-/** Postgres: a unique key refused the row. */
-const UNIQUE_VIOLATION = '23505';
 
 /** 0294's refusal of a bout a live forfeit record holds, by its prefix. */
 const HELD_BY_FORFEIT = `${MATCH_HELD_BY_FORFEIT_CODE}:`;
@@ -638,9 +635,6 @@ export class MatchesService {
         })
         .select('*')
         .single();
-    // By the database's code, never its text (the plan's call 7).
-    const isUniqueViolation = (failed: { code?: string } | null) =>
-      failed?.code === UNIQUE_VIOLATION;
 
     let { data, error } = await insertRow(dto.sequence);
 
