@@ -347,6 +347,14 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
   },
 };
 
+/** What is recorded on the subject's own matches, by table, and the file each lands in. */
+export const FILE_OF_MATCH_TABLE: Readonly<Record<string, string>> = {
+  match_events: 'exchanges.csv',
+  match_penalties: 'penalties.csv',
+  match_protests: 'protests.csv',
+  match_forfeits: 'matches.csv',
+};
+
 // The excluded set and its reasons live in ./subject-export.excluded.ts; re-exported here so
 // the importers of this module keep working unchanged.
 export { SUBJECT_EXPORT_EXCLUDED_TABLES } from './subject-export.excluded';

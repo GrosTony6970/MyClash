@@ -16,6 +16,7 @@ import { toCsvCell } from '@myclash/types';
 import { createStoredZip } from '../../common/stored-zip';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
+  FILE_OF_MATCH_TABLE,
   SUBJECT_EXPORT_TABLES,
   type SubjectReach,
   type SubjectTableSpec,
@@ -24,14 +25,6 @@ import { scrubPii } from './erasure-redaction';
 
 /** PostgREST refuses absurd `in` lists; chunk anchor ids well under any limit. */
 const ID_CHUNK = 200;
-
-/** What is recorded on the subject's own matches, by table, and the file each lands in. */
-const FILE_OF_MATCH_TABLE: Readonly<Record<string, string>> = {
-  match_events: 'exchanges.csv',
-  match_penalties: 'penalties.csv',
-  match_protests: 'protests.csv',
-  match_forfeits: 'matches.csv',
-};
 
 /**
  * The subject's identifiers, resolved once and reused for every table.
