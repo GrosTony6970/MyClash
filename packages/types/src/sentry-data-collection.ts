@@ -120,7 +120,9 @@ const SELECTOR_REMOVED = '[selector-removed]';
 // Stops at a space, a quote or a backslash too: in a log line the code is followed by
 // ` HTTP/2.0"` or `","`, and a URL holds none of them, so a URL is masked as before.
 const PASS_TOKEN = /(\/event-passes\/)[^/?#\s"'\\]+/g;
-const ABSOLUTE = /^([a-z][a-z0-9+.-]*:)\/\/(?:[^@/?#]*@)?([^/?#]*)(.*)$/i;
+// The rest starts at the character that ends the host, or is empty: a rest free to start anywhere
+// was tried at every length of the host when a line break made it fail (quadratic).
+const ABSOLUTE = /^([a-z][a-z0-9+.-]*:)\/\/(?:[^@/?#]*@)?([^/?#]*)([/?#].*|)$/i;
 const SELECTOR_ATTRIBUTE = /\[([\w-]+)="[^"]*"\]/g;
 const SELECTOR_OPENER = /\[[\w-]+="/;
 
@@ -206,7 +208,9 @@ function setField(bag: Bag | undefined, key: string, fn: (s: string) => string):
   }
 }
 
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>()]+/gi;
+// From the LAST letter of the scheme: the letters before it are text the scrub keeps as they are.
+// From the first, a long run of letters with no `://` was read again from each one (quadratic).
+const URL_IN_TEXT = /[a-z][0-9+.-]*:\/\/[^\s"'<>()]+/gi;
 
 /** Free text (a console argument, a stack, an error message) can quote a URL:
  *  each one in it is scrubbed. Found by the probe: a console stack held the

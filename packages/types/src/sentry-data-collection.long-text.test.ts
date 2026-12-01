@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+
+import { createSentryScrubbers } from './sentry-data-collection';
+
+// Synthetic marker only: a plain string, never shaped like a real token.
+const M = 'probe-marker-1';
+
+const server = createSentryScrubbers({
+  ownHosts: [],
+  domain: 'example.test',
+  runtime: 'server',
+});
+
+const scrubbed = (message: string): string => {
+  const event = { message };
+  server.beforeSend(event);
+  return event.message;
+};
+
+describe('a URL quoted in a text', () => {
+  // One letter, one letter then 40 digits, 50 letters, a digit last, upper case, glued to a word.
+  it.each(['a', `a${'1'.repeat(40)}`, 'a'.repeat(50), 's3', 'HTTPS', 'xhttps'])(
+    'is scrubbed whatever its scheme, and the text glued to it stays: %s',
+    (scheme) => {
+      expect(scrubbed(`see 1+${scheme}://u:${M}@push.other.test/send/${M}?t=${M}#${M}, and`)).toBe(
+        `see 1+${scheme}://push.other.test and`,
+      );
+      expect(scrubbed(`(${scheme}://app.example.test/p?t=${M})`)).toBe(
+        `(${scheme}://app.example.test/p)`,
+      );
+    },
+  );
+
+  it('needs a letter before its separator, as it always did', () => {
+    expect(scrubbed('12://app.example.test/p?t=kept')).toBe('12://app.example.test/p?t=kept');
+  });
+});
+
+describe('100,000 characters of one kind, where each was read again from each character', () => {
+  const long = 100_000;
+  const timed = (work: () => void): number => {
+    const start = performance.now();
+    work();
+    return performance.now() - start;
+  };
+
+  // A base64 text, a hash, or what a visitor typed, quoted in an error. Old pattern: 8.5 s.
+  it.each(['a', 'a1', 'a.'])('a text of "%s" is scrubbed in under a second', (unit) => {
+    const text = unit.repeat(long / unit.length);
+    expect(timed(() => expect(scrubbed(text)).toBe(text))).toBeLessThan(1000);
+  });
+
+  // A line break after the path made the old pattern try every length of the host: 7.5 s.
+  it.each(['"', 'é'])('a host of %s and a line break are read in under a second', (unit) => {
+    const url = `a://${unit.repeat(long)}/\n`;
+    expect(timed(() => expect(server.scrubUrl(url)).toBe(url))).toBeLessThan(1000);
+    const span = { name: 'GET', attributes: { 'url.full': url } };
+    expect(timed(() => server.beforeSendSpan(span))).toBeLessThan(1000);
+  });
+});
