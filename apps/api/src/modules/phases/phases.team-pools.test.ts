@@ -211,7 +211,7 @@ function membersService(kind: 'team' | 'individual', seed: Record<string, TableS
     pools: { rows: [pool('pool-0', kind), pool('pool-1', kind)] },
     phases: { rows: [{ id: 'phase-1', tournament_id: TEAM_T, tournaments: TF }] },
     tournaments: { rows: [{ id: TEAM_T, ...TF }] },
-    matches: { rows: [] },
+    matches: { rows: [], returning: { created_at: '2026-06-01T10:00:00+00:00' } },
     ...seed,
   });
 }
@@ -346,13 +346,9 @@ describe('removePoolMember — a team', () => {
       'registration_id',
       'team-b',
     ]);
-    // The double keeps its three seats; what is checked is that the bouts are team bouts.
+    // The bouts of the two teams left: the seat that goes is still there when they are made.
     const bouts = boutsWritten(supabase);
-    expect(bouts.map((b) => [b['red_team_id'], b['blue_team_id']])).toEqual([
-      ['team-b', 'team-c'],
-      ['team-a', 'team-c'],
-      ['team-a', 'team-b'],
-    ]);
+    expect(bouts.map((b) => [b['red_team_id'], b['blue_team_id']])).toEqual([['team-a', 'team-c']]);
     for (const bout of bouts) expect(bout).not.toHaveProperty('red_registration_id');
   });
 });

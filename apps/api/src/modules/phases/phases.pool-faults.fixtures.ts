@@ -23,6 +23,12 @@ export const TIMEOUT: ChainResult = {
 /** A fetch that failed: supabase-js answers it with no code. */
 export const NO_ANSWER: ChainResult = { data: null, error: { message: 'fetch failed' } };
 export const NO_ROWS: ChainResult = { data: [], error: null };
+/** The Pool bouts' table: what the database stamps a new bout with. */
+export const MADE_AT = '2026-06-01T10:00:00.000001+00:00';
+export const boutsTable = (rows: SupabaseRow[] = []): TableSeed => ({
+  rows,
+  returning: { created_at: MADE_AT },
+});
 
 export const pool = (id: 'pool-1' | 'pool-2'): SupabaseRow => ({
   id,
@@ -71,7 +77,7 @@ export function makeService(seed: Record<string, TableSeed>) {
           },
         ],
       },
-      matches: { rows: [] },
+      matches: boutsTable(),
       registrations: {
         rows: ['reg-ada', 'reg-ben', 'reg-cleo', 'reg-dan', 'reg-eve'].map((id) => ({
           id,

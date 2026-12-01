@@ -12,7 +12,9 @@ import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
+  boutsTable,
   makeService,
+  MADE_AT,
   NO_ANSWER,
   NO_ROWS,
   seat,
@@ -85,23 +87,22 @@ describe('a Pool member added, moved or removed — a failed call stops the edit
     expect(supabase.writes).toEqual([]);
   });
 
-  it('a failed read of the seats left is a fault, and the bouts stay as they were', async () => {
+  it('a failed read of the seats left is a fault, and nothing is written', async () => {
     quietFailedCalls();
-    // Ben's seat goes; then the seats left cannot be read to make the bouts again.
-    const { service, supabase } = makeService({ pool_members: [NO_ROWS, TIMEOUT, NO_ROWS] });
+    const { service, supabase } = makeService({ pool_members: [TIMEOUT, NO_ROWS] });
 
     await expect(service.removePoolMember('pool-1', 'reg-ben', 'user-1')).rejects.toThrow(
       new OwnWordsError('the read of pool_members: query_canceled (57014)'),
     );
-    expect(writesTo(supabase, 'matches')).toEqual([]);
+    expect(supabase.writes).toEqual([]);
   });
 
   it('a failed write of a seat number is reported, and the bouts are made', async () => {
     quietFailedCalls();
-    // Ada's seat goes; Ben and a newcomer are left at seats 2 and 3, and Ben's move to 1 fails.
-    const left = [seat('reg-ben', 2, 'pool-1'), seat('reg-eve', 3, 'pool-1')];
+    // Ada goes; Ben and a newcomer are left at seats 2 and 3, and Ben's move to 1 fails.
+    const seats = [SEATS[0], seat('reg-ben', 2, 'pool-1'), seat('reg-eve', 3, 'pool-1')];
     const { service, supabase } = makeService({
-      pool_members: [NO_ROWS, { data: left, error: null }, NO_ANSWER, NO_ROWS],
+      pool_members: [{ data: seats, error: null }, NO_ANSWER, NO_ROWS],
     });
 
     await service.removePoolMember('pool-1', 'reg-ada', 'user-1');
@@ -136,6 +137,7 @@ describe('a second drag finishes a move that stopped half-way', () => {
   const POOL_2_BOUT = bout('m-2', 'pool-2', 'reg-cleo', 'reg-dan');
   const ADA_IN_2 = [seat('reg-ben', 2, 'pool-1'), ...SEATS.slice(2), seat('reg-ada', 3, 'pool-2')];
   const ADA_NOWHERE = ADA_IN_2.slice(0, 3);
+  /** The Pools whose older bouts went. A Pool of one seat has no new bout to be older than. */
   const remade = (supabase: ReturnType<typeof mockSupabase>) =>
     writesTo(supabase, 'matches')
       .filter((write) => write.op === 'delete')
@@ -146,7 +148,7 @@ describe('a second drag finishes a move that stopped half-way', () => {
   it('she is seated in Pool 2, which has none of her bouts, and Pool 1 still has one', async () => {
     const { service, supabase } = makeService({
       pool_members: { rows: ADA_IN_2 },
-      matches: { rows: [POOL_1_BOUT, POOL_2_BOUT] },
+      matches: boutsTable([POOL_1_BOUT, POOL_2_BOUT]),
     });
 
     await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).resolves.toMatchObject({
@@ -155,6 +157,8 @@ describe('a second drag finishes a move that stopped half-way', () => {
 
     expect(seatsWritten(supabase)).toEqual([]);
     expect(remade(supabase)).toEqual(['pool-2', 'pool-1']);
+    expect(filtersFor(supabase.from, 'matches', 'lt')).toEqual([['created_at', MADE_AT]]);
+    expect(selectsFor(supabase.from, 'matches')).toContain('created_at');
     expect(selectsFor(supabase.from, 'matches')).toContain('pool_id');
     expect(filtersFor(supabase.from, 'matches', 'or')).toEqual([
       ['red_registration_id.eq.reg-ada,blue_registration_id.eq.reg-ada'],
@@ -164,7 +168,7 @@ describe('a second drag finishes a move that stopped half-way', () => {
   it('she sits nowhere, and Pool 1 still has one of her bouts', async () => {
     const { service, supabase } = makeService({
       pool_members: { rows: ADA_NOWHERE },
-      matches: { rows: [POOL_1_BOUT, POOL_2_BOUT] },
+      matches: boutsTable([POOL_1_BOUT, POOL_2_BOUT]),
     });
 
     await service.addPoolMember('pool-2', 'reg-ada', 'user-1');
@@ -176,12 +180,34 @@ describe('a second drag finishes a move that stopped half-way', () => {
   it('her bouts are in: the same drag again changes nothing', async () => {
     const { service, supabase } = makeService({
       pool_members: { rows: ADA_IN_2 },
-      matches: { rows: [POOL_2_BOUT, bout('m-3', 'pool-2', 'reg-cleo', 'reg-ada')] },
+      matches: {
+        rows: [
+          POOL_2_BOUT,
+          bout('m-3', 'pool-2', 'reg-cleo', 'reg-ada'),
+          bout('m-4', 'pool-2', 'reg-dan', 'reg-ada'),
+        ],
+      },
     });
 
     await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).resolves.toMatchObject({
       moved: false,
     });
+    expect(supabase.writes).toEqual([]);
+    // The bouts that name her, then how many the Pool holds.
+    expect(selectsFor(supabase.from, 'matches').slice(-2)).toEqual(['pool_id', 'id']);
+    expect(filtersFor(supabase.from, 'matches', 'eq').at(-1)).toEqual(['pool_id', 'pool-2']);
+  });
+
+  it("a failed count of the Pool's bouts is a fault, never two sets called done", async () => {
+    quietFailedCalls();
+    const { service, supabase } = makeService({
+      pool_members: { rows: ADA_IN_2 },
+      matches: [NO_ROWS, { data: [{ pool_id: 'pool-2' }], error: null }, TIMEOUT],
+    });
+
+    await expect(service.addPoolMember('pool-2', 'reg-ada', 'user-1')).rejects.toThrow(
+      new OwnWordsError('the read of matches: query_canceled (57014)'),
+    );
     expect(supabase.writes).toEqual([]);
   });
 

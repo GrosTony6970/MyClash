@@ -2899,10 +2899,12 @@ export class PhasesService {
    * Seats one entrant in `poolId`, out of any other Pool of its Tournament, and makes the bouts
    * of every Pool it touched again. False when it already sits there and the bouts say so.
    *
-   * There is no transaction, so every read comes before the first write, and a second call finishes
-   * a move that stopped half-way: the Pools are found by the bouts that name the entrant too. Anna,
-   * moved out of Pool 1, whose bouts still name her; Anna, seated in Pool 2, which has no bout of
-   * hers: a second drag makes both Pools again.
+   * There is no transaction. What the move is decided from is read before the first write, so a
+   * failed read there changes nothing; each Pool's bouts are made after the seats, and a fault there
+   * leaves a half move that a second call finishes: the Pools are found by the bouts that name the
+   * entrant too, and a Pool keeps its old bouts until the new ones are in. Anna, moved out of Pool 1,
+   * whose bouts still name her; Anna, seated in Pool 2, which has no bout of hers, or still has the
+   * bouts of before her: a second drag makes both Pools again.
    */
   private async seatEntrant(
     dst: { tournamentId: string; phaseId: string },
@@ -2937,7 +2939,9 @@ export class PhasesService {
       [...seatPoolIds, ...boutPoolIds].filter((fromPoolId) => fromPoolId !== poolId),
     );
     const boutsHere = boutPoolIds.has(poolId) || seeds.length < 2;
-    if (seatedHere && boutsHere && sourcePoolIds.size === 0) return false;
+    if (seatedHere && boutsHere && sourcePoolIds.size === 0) {
+      if (await this.hasOneRoundRobin(poolId, seeds.length)) return false;
+    }
     for (const fromPoolId of sourcePoolIds) await this.assertPoolEditable(fromPoolId);
 
     const rulesetStamp = await this.poolRulesetStamp(dst.phaseId);
@@ -2991,12 +2995,32 @@ export class PhasesService {
     return new Set(((data ?? []) as Array<{ pool_id: string }>).map((bout) => bout.pool_id));
   }
 
-  /** `entrantId` is the seat's side key: a team id in a team Tournament, else a Registration id. */
+  /** Not two sets of bouts: the old ones stay when the new ones are in and their delete failed. */
+  private async hasOneRoundRobin(poolId: string, seats: number): Promise<boolean> {
+    const { count, error } = await this.supabase.service
+      .from('matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('pool_id', poolId);
+    if (error) throw databaseFailed('the read of matches', error);
+    return count === (seats * (seats - 1)) / 2;
+  }
+
+  /**
+   * `entrantId` is the seat's side key: a team id in a team Tournament, else a Registration id.
+   *
+   * The bouts without her come first, then her seat. There is no transaction: she stays on the
+   * screen until her seat goes, so the same press repairs a Remove that stopped half-way.
+   *
+   * THE RACE: another organiser seats somebody in this Pool between the two. Their bouts are made
+   * from the seats, hers among them. She is then on no seat with bouts in the Pool; the next seat
+   * edit of this Pool, or of hers, makes them again.
+   */
   async removePoolMember(poolId: string, entrantId: string, userId: string) {
     const pool = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
     const rulesetStamp = await this.poolRulesetStamp(pool.phaseId);
 
+    await this.regeneratePoolMatches(poolId, rulesetStamp, entrantId);
     const { error } = await this.supabase.service
       .from('pool_members')
       .delete()
@@ -3004,16 +3028,13 @@ export class PhasesService {
       .eq(poolEntrantColumns(pool.entrantKind).member, entrantId);
     if (error) throw databaseFailed('the write of pool_members', error);
 
-    await this.regeneratePoolMatches(poolId, rulesetStamp);
     await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
     return { poolId, entrantId };
   }
 
   /**
    * The ruleset a Pool's bouts made again are stamped with, read BEFORE a member is added or
-   * removed: a read that fails throws, and thrown after the member write and the wipe of the
-   * bouts it left the Pool with no bouts (and, for a move, its source Pools too, all of one
-   * Tournament).
+   * removed: a read that fails throws, and nothing is written yet (one Tournament's Pools share it).
    */
   private poolRulesetStamp(phaseId: string): Promise<MatchRulesetStamp> {
     return matchRulesetForPhase(this.supabase.service, phaseId);
@@ -3023,21 +3044,38 @@ export class PhasesService {
    * Make a Pool's bouts again after a member came or went, then bring its referees' alerts in
    * line. The new bouts have no time, so a locked duty on the Pool has no start any more, and
    * its "your duty starts soon" would still ring at the old minute (operator ruling 221).
-   * `finally`: the old bouts can be gone when a later step is refused.
+   * `finally`: the old bouts can be gone under a delete whose answer was lost.
    */
-  private async regeneratePoolMatches(poolId: string, rulesetStamp: MatchRulesetStamp) {
+  private async regeneratePoolMatches(
+    poolId: string,
+    rulesetStamp: MatchRulesetStamp,
+    leavingId?: string,
+  ) {
     try {
-      await this.remakePoolMatches(poolId, rulesetStamp);
+      await this.remakePoolMatches(poolId, rulesetStamp, leavingId);
     } finally {
       await this.matchAlerts?.refreshPools([poolId]);
     }
   }
 
   /**
-   * The seats are read BEFORE the bouts are wiped: a failed read is a fault, not an empty Pool, and
-   * it leaves the bouts as they were (ruling 1162).
+   * One Pool's bouts, made from its seats (less `leavingId`'s). A failed read of the seats is a fault,
+   * not an empty Pool (ruling 1162). The new bouts go in BEFORE the old ones go: there is no
+   * transaction, and a Pool left with no bout names nobody, so no second drag would find it. A
+   * failed insert leaves the old bouts; a failed delete leaves both sets. Both are repaired by the
+   * next edit of the Pool.
+   *
+   * THE RACES. A reader between the two calls (a pad's list, the schedule board, a realtime refetch)
+   * sees both sets for that moment, the new ones with no time and on no piste; the delete's own
+   * event reads it again. An old bout started on a pad after `assertPoolEditable` goes with the old
+   * set. Two edits of one Pool at once: each deletes the bouts OLDER than its own, so the later set
+   * stays. Deleting "every bout but mine" would leave the Pool with none.
    */
-  private async remakePoolMatches(poolId: string, rulesetStamp: MatchRulesetStamp) {
+  private async remakePoolMatches(
+    poolId: string,
+    rulesetStamp: MatchRulesetStamp,
+    leavingId?: string,
+  ) {
     const ctx = await this.getPoolContext(poolId);
     const { data: members, error: membersErr } = await this.supabase.service
       .from('pool_members')
@@ -3045,39 +3083,53 @@ export class PhasesService {
       .eq('pool_id', poolId)
       .order('seed', { ascending: true });
     if (membersErr) throw databaseFailed('the read of pool_members', membersErr);
-    const ordered = (members ?? []) as Array<{ id: string; seed: number } & PoolSeatColumns>;
-
-    // Wipe existing matches for the pool
-    const { error: delErr } = await this.supabase.service
-      .from('matches')
-      .delete()
-      .eq('pool_id', poolId);
-    if (delErr) throw databaseFailed('the write of matches', delErr);
+    const { member } = poolEntrantColumns(ctx.entrantKind);
+    const ordered = (
+      (members ?? []) as Array<{ id: string; seed: number } & PoolSeatColumns>
+    ).filter((seat) => seat[member] !== leavingId);
 
     await this.renumberSeats(ordered);
-    const entrantIds = ordered.map((m) => m[poolEntrantColumns(ctx.entrantKind).member]);
-    if (entrantIds.length < 2) return; // no matches possible
+    const madeAt = await this.insertPoolBouts(
+      ctx,
+      ordered.map((seat) => seat[member]),
+      rulesetStamp,
+    );
+
+    const old = this.supabase.service.from('matches').delete().eq('pool_id', poolId);
+    const { error: delErr } = await (madeAt === null ? old : old.lt('created_at', madeAt));
+    if (delErr) throw databaseFailed('the write of matches', delErr);
+  }
+
+  /** When the new bouts were made, by the database's clock; null when one seat or none makes no bout. */
+  private async insertPoolBouts(
+    pool: { poolId: string; poolName: string; phaseId: string; entrantKind: EntrantKind },
+    entrantIds: Array<string | null>,
+    rulesetStamp: MatchRulesetStamp,
+  ): Promise<string | null> {
+    if (entrantIds.length < 2) return null;
 
     const poolNumberLabel =
-      typeof ctx.poolName === 'string' ? ctx.poolName.replace(/\D+/gu, '') || '1' : '1';
+      typeof pool.poolName === 'string' ? pool.poolName.replace(/\D+/gu, '') || '1' : '1';
     const bergerMatches = bergerSchedule(entrantIds.length, {
       liceLabel: '1',
       poolLabel: poolNumberLabel,
     });
     const matchInserts = bergerMatches.map((bm) => ({
-      phase_id: ctx.phaseId,
-      pool_id: poolId,
-      ...poolBoutSides(ctx.entrantKind, entrantIds, bm),
+      phase_id: pool.phaseId,
+      pool_id: pool.poolId,
+      ...poolBoutSides(pool.entrantKind, entrantIds, bm),
       ...rulesetStamp,
       match_number_label: bm.label,
       status: 'scheduled',
       red_score: 0,
       blue_score: 0,
     }));
-    if (matchInserts.length > 0) {
-      const { error: insErr } = await this.supabase.service.from('matches').insert(matchInserts);
-      if (insErr) throw databaseFailed('the write of matches', insErr);
-    }
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .insert(matchInserts)
+      .select('created_at');
+    if (error) throw databaseFailed('the write of matches', error);
+    return (data as Array<{ created_at: string }>)[0]!.created_at;
   }
 
   /**
