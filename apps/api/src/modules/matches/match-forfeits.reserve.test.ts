@@ -13,6 +13,7 @@ import {
   blipOnWrite,
   door,
   FETCH_FAILED,
+  noRow,
   reports,
   updates,
   type Db,
@@ -231,17 +232,17 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
   });
 
   it.each([
-    ['still waits (its side was renamed)', { data: { status: 'scheduled' }, error: null }],
-    ['is gone', { data: null, error: null }],
-    ['cannot be read', { data: null, error: FETCH_FAILED }],
-  ])('no row matched and the bout %s: reported as a failed write', async (_, read) => {
+    ['still waits (its side was renamed)', { data: { status: 'scheduled' }, error: null }, []],
+    ['is gone', { data: null, error: null }, []],
+    ['cannot be read', { data: null, error: FETCH_FAILED }, [blip('the read of matches')]],
+  ])('no row matched and the bout %s: reported', async (_, read, reads) => {
     const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { db, forfeit } = door('single_elim', 'scheduled');
     unmatched(db, 'matches', 'red_registration_id', read);
 
     await expect(forfeit()).resolves.toMatchObject({ id: 'forfeit-1' });
 
-    expect(reports()).toEqual([blip('the write of matches')]);
+    expect(reports()).toEqual([...reads, noRow('the write of matches')]);
     expect(slotNames(db)).toEqual([]);
     expect(warned).not.toHaveBeenCalled();
     warned.mockRestore();
@@ -255,6 +256,6 @@ describe('a no-show’s reserve takes the place only of a bout that waits to be 
 
     expect(slotNames(db)).toEqual(['reg-zoe']);
     expect(updates(db, 'matches')).toEqual([ZOE_ON_BOUT, PAUL_ON_BOUT, COMPLETED]);
-    expect(reports()).toEqual([blip('the write of bracket_slots')]);
+    expect(reports()).toEqual([noRow('the write of bracket_slots')]);
   });
 });

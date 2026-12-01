@@ -106,6 +106,7 @@ export function blipOnWrite(db: Db, table: string, fails: (row: Row) => boolean)
 
 export const reports = () => vi.mocked(captureApiException).mock.calls;
 export const blip = (what: string) => [new OwnWordsError(`${what}: no code`), DOOR];
+export const noRow = (what: string) => [new OwnWordsError(`${what}: no row matched`), DOOR];
 export const updates = (db: Db, table: string) =>
   writesTo(db, table)
     .filter((write) => write.op === 'update')

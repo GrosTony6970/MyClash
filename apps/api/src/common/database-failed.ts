@@ -66,10 +66,12 @@ export function sequenceTaken(what: string): BadRequestException {
 }
 
 /**
- * A write that records work already done (a paid AI call's answer, a chat's activity, a query's
- * history, a scan's end): its failure must not undo that work or hide it from the caller, so it is
- * logged in our words and reported, never thrown (ruling 1155). `door` names the route or job for
- * the report.
+ * A call that failed beside work already done: a write that records it (a paid AI call's answer, a
+ * scan's end, a bout's derived score), or a read a later step of it needs (the slots a reserve is
+ * looked for in). Its failure must not undo that work or hide it from the caller, so it is logged in
+ * our words and reported, never thrown (ruling 1155). `door` names the route or job for the report.
+ * `error` is the database's own: a write that matched no row has none, and its caller reports it in
+ * its own words.
  */
 export function reportDatabaseFault(
   what: string,

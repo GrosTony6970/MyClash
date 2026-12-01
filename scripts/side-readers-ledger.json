@@ -112,8 +112,8 @@
     },
     "apps/api/src/modules/matches/fighter-reconcile.ts": {
       "verdict": "individual-only",
-      "hits": 17,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); forfeits and brings back one Fighter's own bouts, read by Registration (`:101`); the Registration id is the winner side key `completeMatch` writes through `winnerColumns` (`:192`, `:221`), with the bout's Registration sides (`registrationSides`, `:145`-`:152`)"
+      "hits": 15,
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); forfeits and brings back one Fighter's own bouts, read by Registration (`:101`); the Registration id is the winner side key `completeMatch` writes through `winnerColumns` (`:194`), with the bout's Registration sides (`registrationSides`); a bout already held is completed by `completeFromRecord`"
     },
     "apps/api/src/modules/matches/fighter-status.service.ts": {
       "verdict": "individual-only",
@@ -1031,8 +1031,8 @@
       "why": "one person's history: the engine judges that person's own bout, sides by Registration (`:94`-`:96`)"
     },
     "apps/api/src/modules/matches/fighter-reconcile.ts": {
-      "count": 2,
-      "why": "individual-only: the reconcile selects by Registration (`:101`); the Fighter's Registration id is the winner side key it hands `completeMatch` (`:192`, `:221`)"
+      "count": 1,
+      "why": "individual-only: the reconcile selects by Registration (`:101`); the Fighter's Registration id is the winner side key it hands `completeMatch` (`:194`)"
     },
     "apps/api/src/modules/matches/dto/matches.dto.ts": {
       "count": 1,

@@ -95,7 +95,10 @@ export const holdsResultOf = (bout: Row, record: Row): boolean =>
 const winnerOfRow = (row: Row): string | null =>
   sideKey(row['winner_registration_id'] as string | null, row['winner_team_id'] as string | null);
 
-/** A record that kept no result: only a completed bout is ever stamped on it. */
+/**
+ * A record that kept no result: its send was cut short before the bout it ended was stamped on it
+ * (`stampResultingState`, of a completed bout alone).
+ */
 export const keptNoResult = (record: Row): boolean =>
   Object.keys((record['resulting_match_state'] as Row | null) ?? {}).length === 0;
 

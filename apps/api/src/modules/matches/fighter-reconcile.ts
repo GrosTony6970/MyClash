@@ -19,6 +19,7 @@ import {
 import { causeOf, liveForfeitsOf, rowsOf, type Cause, type Fighter } from './fighter-cause';
 import { swissPhasesOver } from './fighter-swiss';
 import { forfeitEndReason } from './forfeit-end-reason';
+import { completeFromRecord } from './forfeit-side';
 import { isReplaced } from './forfeit-replaced';
 import { recordedResultDiverged } from './recorded-result';
 import { stampForfeitVoided, type ForfeitVoidActor } from './forfeit-void';
@@ -216,15 +217,7 @@ async function finishHeldBout(deps: BoutDeps, fighter: Fighter, bout: Row): Prom
   if (!held || held['forfeiting_registration_id'] !== fighter.id || !held['auto_created']) {
     return false;
   }
-  const redForfeits = bout['red_registration_id'] === fighter.id;
-  const own = Number(held['forfeiting_score']);
-  const other = Number(held['opponent_score']);
-  await completeMatch(deps, bout['id'] as string, {
-    winnerSideId: (held['winner_registration_id'] as string | null) ?? null,
-    sides: registrationSides(bout),
-    scores: { redScore: redForfeits ? own : other, blueScore: redForfeits ? other : own },
-    endReason: forfeitEndReason(held['reason'] as string),
-  });
+  await completeFromRecord(deps, bout, held);
   await stampResultingState(deps.db, held['id'] as string, bout['id'] as string);
   return true;
 }

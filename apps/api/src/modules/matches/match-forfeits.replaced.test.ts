@@ -239,6 +239,18 @@ describe('the replaced Fighter is settled at every press on the bout (ruling 121
     expect(opened.db.writes).toEqual([]);
   });
 
+  // Put back on the bout by hand and replaced again: two closed records of his.
+  it('pressed for Paul over two closed records: the first settle moved him, so it is done', async () => {
+    const opened = door([PAULS, { ...PAULS, id: 'forfeit-paul-2' }]);
+    opened.status.settle.mockResolvedValueOnce(MOVED);
+
+    await expect(opened.press('reg-paul')).resolves.toMatchObject({
+      forfeiting_registration_id: 'reg-paul',
+    });
+
+    expect(opened.status.settle).toHaveBeenCalledTimes(2);
+  });
+
   it('pressed for Paul, nothing left to settle: refused', async () => {
     const opened = door();
 

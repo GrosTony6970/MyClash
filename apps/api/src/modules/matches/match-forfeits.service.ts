@@ -27,7 +27,7 @@ import {
 } from '../penalties/forfeit-rules-in-force';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
-import { logReason } from '../../common/log-reason';
+import { logReason, OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
 // silently injects undefined (see di-wiring.regression.test.ts).
@@ -518,8 +518,9 @@ export class MatchForfeitsService {
     let moved = false;
     for (const record of replaced) {
       const settle = async () => (await this.settleFighterOf(record, actor)).moved;
-      if (record['forfeiting_registration_id'] === side.id) moved = await settle();
-      else
+      if (record['forfeiting_registration_id'] === side.id) {
+        if (await settle()) moved = true;
+      } else
         await this.orReported(
           record['match_id'] as string,
           'the settle of a replaced Fighter',
@@ -1358,9 +1359,8 @@ export class MatchForfeitsService {
       const onSlot = await this.nameOnSlot(seat, forfeitingId, reserveId);
       if (onSlot === 'named') return true;
       // Its slot names another: a write we did not make, so not ours to undo.
-      if (onSlot === 'unmatched') {
-        reportDatabaseFault('the write of bracket_slots', {}, FORFEIT_DOOR);
-      } else await this.nameOnSlot(seat, reserveId, forfeitingId);
+      if (onSlot === 'unmatched') this.reportNoRow('the write of bracket_slots');
+      else await this.nameOnSlot(seat, reserveId, forfeitingId);
     }
     await this.nameOnBout(seat, reserveId, forfeitingId);
     return false;
@@ -1368,8 +1368,8 @@ export class MatchForfeitsService {
 
   /**
    * No row of the bout took the reserve. A bout no longer waiting to be fought is the race above:
-   * logged in our words. Anything else (deleted, its side renamed, or still waiting as far as the
-   * read says) is not explained by it: reported as a write that failed.
+   * logged in our words. Anything else (deleted, its side renamed, still waiting as far as the read
+   * says, or not read) is not explained by it: reported.
    */
   private async sayWhyNotSeated(matchId: string): Promise<void> {
     const { data, error } = await this.supabase.service
@@ -1382,7 +1382,14 @@ export class MatchForfeitsService {
       this.logger.warn(`No reserve was seated on bout ${matchId}: it no longer waits to be fought`);
       return;
     }
-    reportDatabaseFault('the write of matches', error ?? {}, FORFEIT_DOOR);
+    if (error) reportDatabaseFault('the read of matches', error, FORFEIT_DOOR);
+    this.reportNoRow('the write of matches');
+  }
+
+  /** A write the database took, and that matched no row: no error of its own to report. */
+  private reportNoRow(what: string): void {
+    this.logger.error(`${what} matched no row`);
+    captureApiException(new OwnWordsError(`${what}: no row matched`), { door: FORFEIT_DOOR });
   }
 
   /**
