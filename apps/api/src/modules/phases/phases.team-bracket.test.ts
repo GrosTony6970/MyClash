@@ -10,6 +10,8 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -72,6 +74,8 @@ const team = (id: string, seed: number | null, hour: string, tournamentId = TEAM
 });
 /** Team Rapier's team, next door: a read that drops the Tournament filter places it. */
 const OTHER_TEAM = team('team-other', 1, '06', 't-other');
+/** The draw's team read, paged by id: the page, then the empty one after it. */
+const TEAMS_READ = ['id, seed, created_at', 'id, seed, created_at'];
 
 const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
@@ -198,10 +202,31 @@ describe('populateBracket — a team Tournament', () => {
 
       expect(result).toMatchObject({ source: 'registration-seed', slotsSeeded: 2 });
       expect(slotWrites(supabase)).toEqual(placed);
-      expect(selectsFor(supabase.from, 'teams')).toEqual(['id, seed, created_at']);
+      expect(selectsFor(supabase.from, 'teams')).toEqual(TEAMS_READ);
       expect(queriedTables(supabase.from)).not.toContain('registrations');
     },
   );
+
+  // Ruling 1162: the pool phase read dropped its error, so a fault read as "no Pools" and the
+  // bracket was seeded from the teams' own seeds.
+  it('a failed read of the pool phase stops the populate, never seeds from the teams', async () => {
+    quietFailedCalls();
+    const { service, supabase } = makeService({
+      // The bracket phase, then the pool phase.
+      phases: [
+        { data: BRACKET, error: null },
+        { data: null, error: { message: 'connection reset' } },
+      ],
+      bracket_slots: { rows: R1_SLOTS },
+      matches: { rows: [SLOT_1_BOUT] },
+      teams: { rows: [team('team-a', 1, '07'), team('team-b', 2, '08')] },
+    });
+
+    await expect(service.populateBracket(TEAM_T, {}, 'system')).rejects.toThrow(
+      new OwnWordsError('the read of phases: no code'),
+    );
+    expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
+  });
 
   it('draws a random bracket that its stored seed replays', async () => {
     const teams = [
@@ -242,24 +267,6 @@ describe('populateBracket — a team Tournament', () => {
     expect(slotWrites(second.supabase)).toEqual(slotWrites(first.supabase));
     const config = writesTo(first.supabase, 'phases').at(-1)?.row as SupabaseRow;
     expect(config['config_json']).toMatchObject({ seedingRandomSeed: 4242 });
-  });
-
-  it('refuses a seeding by rating with the named 409, and writes nothing', async () => {
-    const { service, supabase } = makeService({
-      phases: { rows: [{ ...BRACKET, config_json: { seedingStrategy: 'by-rating' } }] },
-      bracket_slots: { rows: R1_SLOTS },
-      matches: { rows: [SLOT_1_BOUT] },
-      teams: { rows: [OTHER_TEAM] },
-    });
-
-    const refusal = await service.populateBracket(TEAM_T, {}, 'system').catch((e: unknown) => e);
-
-    expect(refusal).toBeInstanceOf(ConflictException);
-    expect((refusal as ConflictException).getResponse()).toMatchObject({
-      reason: 'rating_needs_named_members',
-    });
-    expect(supabase.writes).toEqual([]);
-    expect(queriedTables(supabase.from)).not.toContain('teams');
   });
 });
 
@@ -305,18 +312,18 @@ describe('reseedBracketRoundOne — a team Tournament', () => {
     );
   });
 
-  it.each([
-    ['by-rating', 'rating_needs_named_members'],
-    ['by-swiss-rank', 'team_tournament_not_supported'],
-  ] as const)('refuses %s with the named 409 %s, and writes nothing', async (strategy, reason) => {
+  // A seed by rating is made (ruling 1109, `phases.team-rating.test.ts`).
+  it('refuses by-swiss-rank with the named 409, and writes nothing', async () => {
     const { service, supabase } = reseedService();
 
     const refusal = await service
-      .reseedBracketRoundOne('bracket-1', 'actor-1', { strategy })
+      .reseedBracketRoundOne('bracket-1', 'actor-1', { strategy: 'by-swiss-rank' })
       .catch((e: unknown) => e);
 
     expect(refusal).toBeInstanceOf(ConflictException);
-    expect((refusal as ConflictException).getResponse()).toMatchObject({ reason });
+    expect((refusal as ConflictException).getResponse()).toMatchObject({
+      reason: 'team_tournament_not_supported',
+    });
     expect(supabase.writes).toEqual([]);
   });
 });
@@ -359,7 +366,7 @@ describe('generateBracket — a team Tournament', () => {
     const bouts = writesTo(supabase, 'matches')[0]?.row as SupabaseRow[];
     expect(bouts.length).toBeGreaterThan(0);
     for (const bout of bouts) expect(bout).toMatchObject(teamBout(null, null));
-    expect(selectsFor(supabase.from, 'teams')).toEqual(['id, seed, created_at']);
+    expect(selectsFor(supabase.from, 'teams')).toEqual(TEAMS_READ);
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id, entrant_kind, events!inner(organization_id)',
     ]);

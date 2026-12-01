@@ -26,6 +26,8 @@ import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
 import { teamSpreadFields } from './team-spread-fields';
 import { readableDraftActions } from './readable-draft';
+import { databaseFailed } from '../../common/database-failed';
+import { storedReason } from '../../common/log-reason';
 
 type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
 
@@ -255,7 +257,8 @@ export class OrganizerAIAssistantService {
       .insert(row)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to save draft');
+    if (error || !data)
+      throw databaseFailed('the write of organizer_ai_assistant_drafts', error ?? {});
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data['id'], {
       draftType: dto.draftType,
@@ -311,7 +314,8 @@ export class OrganizerAIAssistantService {
       .insert(row)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to save draft');
+    if (error || !data)
+      throw databaseFailed('the write of organizer_ai_assistant_drafts', error ?? {});
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data['id'], {
       ...opts.auditExtra,
@@ -350,7 +354,7 @@ export class OrganizerAIAssistantService {
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_ai_assistant_drafts', error);
     return this.draftViews(eventId, (data ?? []) as DraftRow[]);
   }
 
@@ -370,7 +374,7 @@ export class OrganizerAIAssistantService {
       .select('*')
       .eq('event_id', eventId)
       .in('id', ids);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_ai_assistant_drafts', error);
     const views = await this.draftViews(eventId, (data ?? []) as DraftRow[]);
     return new Map(views.map((view) => [view.id as string, view]));
   }
@@ -413,7 +417,7 @@ export class OrganizerAIAssistantService {
       .is('applied_at', null)
       .select('*')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizer_ai_assistant_drafts', error);
     if (!data) throw draftClosed('This draft is already applied or rejected.');
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_updated', draftId, {
@@ -476,7 +480,7 @@ export class OrganizerAIAssistantService {
       .select('id, entrant_kind')
       .eq('event_id', eventId)
       .in('id', [tournamentId]);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return storedKind((data as Array<{ entrant_kind?: unknown }> | null)?.[0]?.entrant_kind);
   }
 
@@ -486,6 +490,9 @@ export class OrganizerAIAssistantService {
    * 997, `closedReason`), even when `applied` is 0: an action that did not complete may still
    * have written part of its work (a schedule batch writes row by row; Generate Pools inserts the
    * phase, then fails), and a second Apply would run that again.
+   *
+   * The draft's page and the Platform log show the stored reason, so it is a refusal's words or
+   * ours, never a message from below (`storedReason`): a failed read's can hold a value.
    *
    * The race: the claim wrote `applied`, and no other path writes an `applied` row. The write
    * matches that status too, with the id and the Event, so it cannot touch a row another path
@@ -498,7 +505,7 @@ export class OrganizerAIAssistantService {
     err: unknown,
   ) {
     const total = draft.proposed_actions_json.length;
-    const message = err instanceof Error ? err.message : 'unknown error';
+    const message = storedReason(err);
     const { error: markError } = await this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .update({
@@ -601,7 +608,7 @@ export class OrganizerAIAssistantService {
       .eq('updated_at', draft.updated_at)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizer_ai_assistant_drafts', error);
     if (!data)
       throw draftClosed(
         'This draft changed since it was opened. Reload it to see where it stands.',
@@ -739,7 +746,7 @@ export class OrganizerAIAssistantService {
       })
       .select('id')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_assignments', error);
     return data;
   }
 
@@ -800,7 +807,7 @@ export class OrganizerAIAssistantService {
       '{"kind":"generate_pools","tournamentId":<string>, plus at least one of ' +
       '"poolCount":<number> or "targetSize":<number>; optional ' +
       '"enforceSchoolSeparation":<boolean>,"enforceSkillBalance":<boolean>,"seed":<number>. ' +
-      'A team tournament instead takes "teamSpread":"seed"|"random" (required), and "seed":<number> ' +
+      'A team tournament instead takes "teamSpread":"seed"|"random"|"rating" (required), and "seed":<number> ' +
       'only with "random"; it takes no enforceSchoolSeparation or enforceSkillBalance}',
     bracket_plan:
       '{"kind":"generate_bracket","tournamentId":<string>; optional ' +
@@ -877,7 +884,7 @@ export class OrganizerAIAssistantService {
       .select('id, organization_id, name')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return data as EventRow;
   }
@@ -889,7 +896,7 @@ export class OrganizerAIAssistantService {
       .eq('organization_id', orgId)
       .eq('is_active', true)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_ai_keys', error);
     if (!data) throw new NotFoundException('No AI provider configured for this organization');
   }
 
@@ -899,7 +906,7 @@ export class OrganizerAIAssistantService {
       .select('id, phases(tournaments(event_id))')
       .eq('id', poolId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
     const phase = (
       data as { phases?: { tournaments?: { event_id?: string } | null } | null } | null
     )?.phases;
@@ -915,7 +922,7 @@ export class OrganizerAIAssistantService {
       .eq('id', draftId)
       .eq('event_id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_ai_assistant_drafts', error);
     if (!data) throw new NotFoundException(`AI assistant draft ${draftId} not found`);
     return data as DraftRow;
   }

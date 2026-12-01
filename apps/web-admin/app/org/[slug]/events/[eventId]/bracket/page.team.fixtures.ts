@@ -83,17 +83,3 @@ export const PLAYED = {
     }),
   ],
 };
-
-export const RATING_SENTENCE =
-  'A team is rated by its named members, so a team bracket cannot be seeded by rating yet.';
-
-/** The API's answer to a team bracket seeded by rating. */
-export const RATING_REFUSED = {
-  ok: false,
-  kind: 'http',
-  status: 409,
-  detail: RATING_SENTENCE,
-  code: 'CONFLICT',
-  details: { reason: 'rating_needs_named_members', message: RATING_SENTENCE },
-  validationErrors: null,
-};

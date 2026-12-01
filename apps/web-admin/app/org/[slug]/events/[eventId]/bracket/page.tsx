@@ -44,6 +44,7 @@ import {
   type BracketPhaseType,
   type SeedingStrategy,
 } from './bracket-kind';
+import { isFault, type CutShortForfeit } from './cut-short-forfeit';
 import { diffRoleAssignments } from './diff-role-assignments';
 import { seedingDriftBanner, type SeedingDrift } from './seeding-drift-banner';
 import { countPlayedMatches } from './regenerate-impact';
@@ -306,11 +307,15 @@ export default function BracketPage() {
   const [forfeitReason, setForfeitReason] = useState<ForfeitReason>('voluntary');
   const [forfeitBusy, setForfeitBusy] = useState(false);
   const [forfeitError, setForfeitError] = useState<string | null>(null);
+  // Kept while the dialog is open: the live channel can complete the bout before the fault is
+  // answered, and the section is then the only way to press again.
+  const [cutShort, setCutShort] = useState<CutShortForfeit | null>(null);
 
   function resetForfeitDraft() {
     setForfeitSide(null);
     setForfeitReason('voluntary');
     setForfeitError(null);
+    setCutShort(null);
   }
 
   async function submitForfeit() {
@@ -318,19 +323,24 @@ export default function BracketPage() {
     if (!matchId || !forfeitSide) return;
     const slot = bracket?.slots.find((s) => s.id === overrideModal.slotId);
     // The side's Registration, or its team (`forfeitingTeamId`).
-    const forfeiting = slot ? slotForfeitingSide(slot, forfeitSide) : null;
-    if (!forfeiting) {
+    const entrant =
+      cutShort?.side === forfeitSide
+        ? cutShort.entrant
+        : (slot ? slotForfeitingSide(slot, forfeitSide) : null)?.body;
+    if (!entrant) {
       setForfeitError(t('admin.common.sideNoEntrantYet'));
       return;
     }
+    const name = forfeitNameOf(slot ?? null, forfeitSide);
     setForfeitBusy(true);
     setForfeitError(null);
     try {
       const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}/forfeit`, {
         method: 'POST',
-        body: { ...forfeiting.body, reason: forfeitReason },
+        body: { ...entrant, reason: forfeitReason },
       });
       if (!r.ok) {
+        setCutShort(isFault(r) ? { side: forfeitSide, entrant, name } : null);
         // A forfeit is refused by the engine's own rule — the bout is already
         // scored, the void is narrower than this — and that sentence used to be
         // replaced by the invented line "HTTP 409".
@@ -344,6 +354,11 @@ export default function BracketPage() {
     } finally {
       setForfeitBusy(false);
     }
+  }
+  /** Who a side of the forfeit section names: after a press cut short, the entrant it named. */
+  function forfeitNameOf(slot: TournamentBracketSlotWire | null, side: 'red' | 'blue') {
+    if (cutShort?.side === side) return cutShort.name;
+    return (side === 'red' ? slot?.redFighterName : slot?.blueFighterName) ?? null;
   }
   /**
    * Registrations for the picker inside the override modal. Loaded once
@@ -636,7 +651,7 @@ export default function BracketPage() {
       : [];
 
   // The slot open in the edit modal + whether it can be forfeited (both sides
-  // resolved, not yet completed) — gates the modal's Forfeit section.
+  // resolved, not yet completed) — gates the modal's Forfeit section, with `cutShort`.
   const editSlot = overrideModal
     ? (bracket?.slots.find((s) => s.id === overrideModal.slotId) ?? null)
     : null;
@@ -1800,15 +1815,14 @@ export default function BracketPage() {
                 })}
               </div>
             )}
-            {canForfeit && editSlot && (
+            {(canForfeit || cutShort) && editSlot && (
               <div className="mb-4 rounded-lg border border-danger/30 bg-danger/10 p-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">
                   {t('organizer.bracketPage.forfeitTitle')}
                 </p>
                 <div className="mb-2 space-y-1.5">
                   {(['red', 'blue'] as const).map((side) => {
-                    const name =
-                      side === 'red' ? editSlot.redFighterName : editSlot.blueFighterName;
+                    const name = forfeitNameOf(editSlot, side);
                     const active = forfeitSide === side;
                     return (
                       <button
@@ -1849,7 +1863,11 @@ export default function BracketPage() {
                     {t('organizer.bracketPage.forfeitReasonConduct')}
                   </option>
                 </select>
-                {forfeitError && <p className="mb-2 text-xs text-danger">{forfeitError}</p>}
+                {cutShort && (
+                  <p className="mb-2 text-xs text-danger">
+                    {t('organizer.bracketPage.forfeitPressAgain')}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => void submitForfeit()}
@@ -1860,6 +1878,8 @@ export default function BracketPage() {
                 </button>
               </div>
             )}
+            {/* Outside the section: the bout may be completed by now, and the section gone. */}
+            {forfeitError && <p className="text-danger text-sm mb-3">{forfeitError}</p>}
             {overrideError && <p className="text-danger text-sm mb-3">{overrideError}</p>}
             {overrideRefusal && (
               <RefereeRefusalNotice

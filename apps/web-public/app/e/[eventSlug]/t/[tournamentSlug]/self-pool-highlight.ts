@@ -6,7 +6,8 @@
  *
  * The viewer's identity is matched by the same stable display fields the
  * fighter overlay already uses (no extra public IDs):
- *   - fighter pool: a pool whose members include `highlightRegistrationId`.
+ *   - fighter pool: a pool whose members include `highlightSideId`, her side key: her
+ *     Registration, or her team in a team Tournament (ruling 1137).
  *   - referee pool/row: a `refereeOf` entry whose `tournamentName` + `poolName`
  *     resolve to a pool here; the footer row matches on `role`.
  */
@@ -20,8 +21,8 @@ interface RefereeAssignmentLike {
 interface PoolLike {
   id: string;
   name: string;
-  /** A team's seat has no Registration: null, and never the viewer's. */
-  members: { registrationId: string | null }[];
+  /** Each seat's side key (`sideKey`): a Fighter's Registration, or a team. */
+  members: { sideId: string }[];
 }
 
 export interface SelfPoolHighlightInput {
@@ -29,8 +30,8 @@ export interface SelfPoolHighlightInput {
   /** Display name of the tournament being viewed (scopes `refereeOf`). */
   tournamentName: string;
   pools: PoolLike[];
-  /** The viewer's registration id for this tournament; null when referee-only. */
-  highlightRegistrationId: string | null;
+  /** The viewer's side key in this tournament (her Registration or her team); null when referee-only. */
+  highlightSideId: string | null;
 }
 
 export interface SelfPoolHighlight {
@@ -44,12 +45,11 @@ export interface SelfPoolHighlight {
 
 /** Build the Pool List self-highlight from the viewer's roles in this tournament. */
 export function buildSelfPoolHighlight(input: SelfPoolHighlightInput): SelfPoolHighlight {
-  const { refereeOf, tournamentName, pools, highlightRegistrationId } = input;
+  const { refereeOf, tournamentName, pools, highlightSideId } = input;
 
-  // Fighting pool — the (first) pool whose members include the viewer's reg id.
-  const fighterPoolId = highlightRegistrationId
-    ? (pools.find((p) => p.members.some((m) => m.registrationId === highlightRegistrationId))?.id ??
-      null)
+  // Fighting pool — the (first) pool whose members include the viewer's side.
+  const fighterPoolId = highlightSideId
+    ? (pools.find((p) => p.members.some((m) => m.sideId === highlightSideId))?.id ?? null)
     : null;
 
   // Refereed pools — scope `refereeOf` to this tournament, resolve each to a

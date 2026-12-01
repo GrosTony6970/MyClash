@@ -1,7 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { teamTournamentNotSupported } from '../../common/entrant-kind-refusal';
 import { storedKind } from '../events/tournament-kind';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The phase's Tournament kind (`tournaments.entrant_kind`, 0281). */
 export const MANUAL_BOUT_KIND_READ = 'id, tournaments!inner(entrant_kind)';
@@ -22,7 +23,7 @@ export async function assertIndividualPhase(db: SupabaseClient, phaseId: string)
     .select(MANUAL_BOUT_KIND_READ)
     .eq('id', phaseId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of phases', error);
   if (!data) throw new NotFoundException(`Phase ${phaseId} not found`);
   const kind = (data as { tournaments?: { entrant_kind?: unknown } }).tournaments?.entrant_kind;
   if (storedKind(kind) === 'team') throw teamTournamentNotSupported(MANUAL_BOUT_REFUSED);

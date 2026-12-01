@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 import { hasBeenFought } from '../matches/fought-match';
 import { buildSelfRef, type PhaseConfig } from './bracket-refs';
 import { loadMatch, loadPhase, loadSlot } from './bracket-downstream';
@@ -133,14 +134,15 @@ async function loadPhaseGraph(supabase: Client, matchId: string): Promise<PhaseG
   const phase = await loadPhase(supabase, rootSlot.phase_id);
   if (!phase) return null;
 
-  const { data: slotData } = await supabase
+  const { data: slotData, error: slotError } = await supabase
     .from('bracket_slots')
     .select('id, round, position, source_a_ref, source_b_ref')
     .eq('phase_id', rootSlot.phase_id);
+  if (slotError) throw databaseFailed('the read of bracket_slots', slotError);
   const slots = (slotData ?? []) as SlotRow[];
   if (slots.length === 0) return null;
 
-  const { data: matchData } = await supabase
+  const { data: matchData, error: matchError } = await supabase
     .from('matches')
     .select('id, bracket_slot_id, status, started_at, locked_at')
     .in(
@@ -148,6 +150,8 @@ async function loadPhaseGraph(supabase: Client, matchId: string): Promise<PhaseG
       slots.map((slot) => slot.id),
     )
     .not('status', 'eq', 'voided');
+  // A blip is not "none fought": a Reset would clear a bout already fought.
+  if (matchError) throw databaseFailed('the read of matches', matchError);
   const liveMatch = new Map<string, MatchRow>();
   for (const row of (matchData ?? []) as MatchRow[]) liveMatch.set(row.bracket_slot_id, row);
 
@@ -235,5 +239,5 @@ export async function clearDependentPairing(supabase: Client, matchId: string): 
     .from('matches')
     .update({ ...clearedSeat('red'), ...clearedSeat('blue') })
     .eq('id', matchId);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the write of matches', error);
 }

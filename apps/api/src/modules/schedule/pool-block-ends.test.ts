@@ -1,7 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { barInstant } from '../../common/event-clock';
+import type * as EventClock from '../../common/event-clock';
+import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { endWithBlock, resolvePoolBlocks } from './pool-block-ends';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { resolvePoolBlocks } from './pool-block-ends';
+
+// The real clock, watched: which owner places a bar is part of what is tested.
+vi.mock('../../common/event-clock', async (importOriginal) => {
+  const real = await importOriginal<typeof EventClock>();
+  return { ...real, barInstant: vi.fn(real.barInstant) };
+});
+afterEach(() => vi.mocked(barInstant).mockClear());
 
 /**
  * A two-day Event in Paris (UTC+2 in May). The Longsword Pool bar runs 09:00–12:00 on
@@ -78,38 +90,37 @@ describe('resolvePoolBlocks', () => {
     expect(supabase.from).not.toHaveBeenCalled();
   });
 
-  it('logs a failed read with the Event and answers no bar', async () => {
+  // Ruling 1138: read as "no bar", every Pool would end at its last bout and look free.
+  it('fails a failed read in our words, never an empty map', async () => {
+    quietFailedCalls();
     const { client } = db({ data: null, error: { message: 'blocks exploded' } });
-    const log = { warn: vi.fn() };
 
-    expect(await resolvePoolBlocks(client, log, EVENT, ['t-long'])).toEqual(new Map());
-    expect(log.warn).toHaveBeenCalledTimes(1);
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT);
-    expect(String(log.warn.mock.calls[0]?.[0])).toContain('blocks exploded');
-  });
-});
+    const read = resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long']);
 
-describe('endWithBlock', () => {
-  const saturday = { startMs: at('2027-05-22T07:00:00Z'), endMs: at('2027-05-22T10:00:00Z') };
-  const sunday = { startMs: at('2027-05-23T07:00:00Z'), endMs: at('2027-05-23T08:00:00Z') };
-  const pool = { startsAt: '2027-05-22T07:00:00.000Z', endsAt: '2027-05-22T09:33:00.000Z' };
-
-  it("stretches a Pool that ends before its bar to the bar's end", () => {
-    expect(endWithBlock(pool, [saturday])).toBe('2027-05-22T10:00:00.000Z');
+    await expect(read).rejects.toBeInstanceOf(OwnWordsError);
+    await expect(read).rejects.toThrow('the read of event_programme_blocks: no code');
   });
 
-  it('keeps the end of a bout that runs past its bar', () => {
-    const late = { ...pool, endsAt: '2027-05-22T10:20:00.000Z' };
-    expect(endWithBlock(late, [saturday])).toBe('2027-05-22T10:20:00.000Z');
+  // Through `barInstant`, the one owner of "a bar → instants", as the programme lays it.
+  it('places each edge of a bar through barInstant, by its minute of the day', async () => {
+    const { client } = db({ rows: [bar({ start_time: '20:00:00', end_time: '24:00:00' })] });
+
+    const blocks = await resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long']);
+
+    expect(blocks.get('t-long')).toEqual([
+      { startMs: at('2027-05-22T18:00:00Z'), endMs: at('2027-05-22T22:00:00Z') },
+    ]);
+    expect(vi.mocked(barInstant).mock.calls).toEqual([
+      ['2027-05-22', 1200, 'Europe/Paris'],
+      ['2027-05-22', 1440, 'Europe/Paris'],
+    ]);
   });
 
-  it('ignores a bar the Pool does not overlap: Saturday is not stretched to Sunday', () => {
-    expect(endWithBlock(pool, [sunday])).toBe(pool.endsAt);
-    expect(endWithBlock(pool, [saturday, sunday])).toBe('2027-05-22T10:00:00.000Z');
-  });
+  it('fails a bar that cannot be placed on the clock with a 400', async () => {
+    const { client } = db({ rows: [bar({ start_time: 'nonsense' })] });
 
-  it('returns a span with no start or no end as it came', () => {
-    expect(endWithBlock({ startsAt: null, endsAt: pool.endsAt }, [saturday])).toBe(pool.endsAt);
-    expect(endWithBlock({ startsAt: pool.startsAt, endsAt: null }, [saturday])).toBeNull();
+    await expect(resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long'])).rejects.toThrow(
+      new BadRequestException(`A Pool bar of event ${EVENT} on day 0 cannot be placed`),
+    );
   });
 });

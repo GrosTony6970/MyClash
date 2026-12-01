@@ -1,5 +1,13 @@
-import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
+import 'reflect-metadata';
+import {
+  BadRequestException,
+  ConflictException,
+  UnauthorizedException,
+  type ArgumentMetadata,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
+import { PersonEmailChangeController } from './person-email-change.controller';
 import { PersonEmailChangeService } from './person-email-change.service';
 
 const getUserMock = vi.fn();
@@ -117,11 +125,24 @@ describe('PersonEmailChangeService', () => {
     ).rejects.toThrow(UnauthorizedException);
   });
 
-  it('rejects invalid and unchanged email values', async () => {
-    await expect(
-      service.requestEmailChange(makeRequest('token'), { newEmail: 'not-an-email' }),
-    ).rejects.toThrow(BadRequestException);
+  it('the request door refuses what is no address, before the service', async () => {
+    const params = Reflect.getMetadata(
+      'design:paramtypes',
+      PersonEmailChangeController.prototype,
+      'request',
+    ) as ArgumentMetadata['metatype'][];
+    const pipe = new ZodOrClassValidationPipe();
+    const body: ArgumentMetadata = { type: 'body', metatype: params[1], data: '' };
 
+    for (const newEmail of ['not-an-email', 'a@b', 'a b@c.example', 'a@@c.example', '']) {
+      await expect(pipe.transform({ newEmail }, body)).rejects.toThrow(BadRequestException);
+    }
+    await expect(pipe.transform({ newEmail: 'new@example.com' }, body)).resolves.toEqual({
+      newEmail: 'new@example.com',
+    });
+  });
+
+  it('rejects an unchanged email value', async () => {
     await expect(
       service.requestEmailChange(makeRequest('token'), { newEmail: 'OLD@example.com' }),
     ).rejects.toThrow(BadRequestException);

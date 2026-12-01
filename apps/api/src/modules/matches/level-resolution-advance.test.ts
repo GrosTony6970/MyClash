@@ -184,9 +184,10 @@ describe('ClockService.advanceLevelResolution', () => {
 
   it('refuses a completed bout, and a locked one', async () => {
     const completed = level(SPENT, { status: 'completed' });
-    await expect(completed.clock.advanceLevelResolution(BOUT, STAFF)).rejects.toThrow(
-      /already completed/,
-    );
+    await expect(completed.clock.advanceLevelResolution(BOUT, STAFF)).rejects.toMatchObject({
+      status: 400,
+      response: { message: 'Match is already completed', code: 'bout_completed' },
+    });
     wroteNothing(completed.db);
 
     const locked = level(SPENT, { locked_at: at('10:30:00') });

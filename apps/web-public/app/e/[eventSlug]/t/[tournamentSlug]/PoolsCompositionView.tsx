@@ -13,7 +13,13 @@
  * Server component — fed by the SSR fetch on the tournament page.
  */
 
-import { SkillBadge, TournamentColorDot, tintTextClassFor, statusLabel } from '@myclash/ui';
+import {
+  SkillBadge,
+  TournamentColorDot,
+  isOwnSide,
+  tintTextClassFor,
+  statusLabel,
+} from '@myclash/ui';
 import { createTranslator, getMessages, type Locale } from '@myclash/i18n';
 import { localeToBcp47 } from '@myclash/time';
 import type { SideSeat } from '@myclash/types/pool-standings';
@@ -73,7 +79,7 @@ interface Props {
    */
   colorToken?: string | null;
   /** Personal space: mark the viewer's own member row with a "YOU" chip. */
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
   /**
    * Personal space: pool ids to ring as "yours" — the pool you fight in and/or
    * referee. Undefined on the public page → no ring. Resolved client-side by
@@ -127,7 +133,7 @@ export function PoolsCompositionView({
   pools,
   accentColor,
   colorToken,
-  highlightRegistrationId,
+  highlightSideId,
   ringPoolIds,
   refereeRowKeys,
   wide = false,
@@ -218,9 +224,7 @@ export function PoolsCompositionView({
                     ) : (
                       <ul className="flex flex-col divide-y divide-border">
                         {pool.members.map((m) => {
-                          const isYou =
-                            !!highlightRegistrationId &&
-                            m.registrationId === highlightRegistrationId;
+                          const isYou = isOwnSide(m.sideId, highlightSideId);
                           return (
                             <li
                               key={m.sideId}

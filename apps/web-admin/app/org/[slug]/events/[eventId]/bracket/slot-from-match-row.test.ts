@@ -8,8 +8,6 @@ const LIVE: BracketSlotData = {
   position: 1,
   redFighterName: 'Anna',
   blueFighterName: 'Eve',
-  redRegistrationId: 'reg-anna',
-  blueRegistrationId: 'reg-eve',
   redSideId: 'reg-anna',
   blueSideId: 'reg-eve',
   red: null,
@@ -40,9 +38,8 @@ describe('slotFromMatchRow', () => {
   });
 
   it("takes a team bout's winner from its team column", () => {
-    const team = { ...LIVE, redRegistrationId: null, blueRegistrationId: null };
     const done = slotFromMatchRow(
-      { ...team, redSideId: 'team-a', blueSideId: 'team-b' },
+      { ...LIVE, redSideId: 'team-a', blueSideId: 'team-b' },
       {
         id: 'match-1',
         status: 'completed',

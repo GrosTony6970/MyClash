@@ -4,19 +4,22 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
 import { tickFromDesk, untickFromDesk } from '../workshops/workshop-check-in';
 import { zonedDay } from '@myclash/time';
+import { inListChunks } from '../../common/postgrest-in-list';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import type { MarkArrivalDto } from './dto';
 import { PassService } from './pass.service';
+import { nextMatchesOf } from './next-bout-read';
 import { queryEventRoster, ROSTER_LIMIT, type RosterPage } from './roster-query';
 import {
   mapRosterRow,
   type ArrivalRow,
   type DeskList,
   type DeskToday,
-  type NextMatch,
   type RosterEntry,
   type RosterPersonRow,
 } from './roster';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The desk's answer: the roster, and whether the ceiling cut it short. */
 export type RosterList = DeskList<RosterEntry>;
@@ -161,7 +164,7 @@ export class CheckinService {
       )
       .select('person_id,state,via,marked_at,reversed_at')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_arrivals', error);
     // The Workshops whose switch is on tick the person in that day's sessions (rulings 540,
     // 543-547). Awaited before the answer, so an Undo the scan overlay offers runs after it.
     await this.workshopTicks('written', staff.event_id, personId, (warn) =>
@@ -214,7 +217,7 @@ export class CheckinService {
       .eq('person_id', personId)
       .select('person_id,state,via,marked_at,reversed_at')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_arrivals', error);
     // The desk's Workshop ticks of the day the undo is pressed go with it (547); a tap stays.
     if (data) {
       const now = new Date().toISOString();
@@ -269,52 +272,31 @@ export class CheckinService {
     personIds: string[],
   ): Promise<Map<string, ArrivalRow>> {
     if (personIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('event_arrivals')
-      .select('person_id,state,via,marked_at,reversed_at')
-      .eq('event_id', eventId)
-      .in('person_id', personIds);
-    if (error) throw new BadRequestException(error.message);
-    return new Map(((data ?? []) as unknown as ArrivalRow[]).map((row) => [row.person_id, row]));
+    // One row per Person (unique on event + person), so a piece of 200 cannot pass the cut of
+    // 1000: chunked, not paged. The long list is what outgrows the request line (1138).
+    const rows: ArrivalRow[] = [];
+    for (const piece of inListChunks(personIds)) {
+      const { data, error } = await this.supabase.service
+        .from('event_arrivals')
+        .select('person_id,state,via,marked_at,reversed_at')
+        .eq('event_id', eventId)
+        .in('person_id', piece);
+      if (error) throw databaseFailed('the read of event_arrivals', error);
+      rows.push(...((data ?? []) as unknown as ArrivalRow[]));
+    }
+    return new Map(rows.map((row) => [row.person_id, row]));
   }
 
-  /**
-   * Each person's soonest scheduled bout.
-   *
-   * Two hops because `matches` has NO event_id: person → registrations (scoped
-   * to this event's tournaments by the registration ids we already hold) →
-   * matches on either side.
-   */
+  /** Each person's soonest scheduled bout, alone or in a team (next-bout-read.ts). */
   private async nextMatchByPerson(personIds: string[]) {
-    const { data: regs, error: regErr } = await this.supabase.service
-      .from('registrations')
-      .select('id,person_id')
-      .in('person_id', personIds);
-    if (regErr) throw new BadRequestException(regErr.message);
-
-    const personByReg = new Map(
-      ((regs ?? []) as Array<{ id: string; person_id: string }>).map((r) => [r.id, r.person_id]),
-    );
-    if (personByReg.size === 0) return new Map<string, never>();
-
-    const regIds = [...personByReg.keys()];
-    const { data: matches, error: matchErr } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id,scheduled_at,red_registration_id,blue_registration_id,lices(name),pools(name),phases(tournaments(name))',
-      )
-      .eq('status', 'scheduled')
-      .not('scheduled_at', 'is', null)
-      .or(
-        `red_registration_id.in.(${regIds.join(',')}),blue_registration_id.in.(${regIds.join(',')})`,
-      )
-      .order('scheduled_at', { ascending: true });
-    if (matchErr) throw new BadRequestException(matchErr.message);
-
-    return indexEarliestByPerson(
-      (matches ?? []) as unknown as Array<Record<string, unknown>>,
-      personByReg,
-    );
+    // A refused page answers through `databaseFailed`, as every other desk read does.
+    try {
+      return await nextMatchesOf(this.supabase.service, personIds);
+    } catch (err) {
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of the next bouts', err);
+      throw err;
+    }
   }
 
   private async assertPersonInEvent(eventId: string, personId: string): Promise<void> {
@@ -324,36 +306,9 @@ export class CheckinService {
       .eq('event_id', eventId)
       .eq('id', personId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     // A scan or a stale tab can name someone from another event. Refusing here
     // is what keeps a desk account's reach equal to its own event.
     if (!data) throw new BadRequestException('Person is not on this event roster');
   }
-}
-
-/**
- * First match wins per person — the query is already ordered by
- * `scheduled_at`, so the earliest is simply the first one seen.
- */
-function indexEarliestByPerson(
-  matches: Array<Record<string, unknown>>,
-  personByReg: Map<string, string>,
-) {
-  const byPerson = new Map<string, NextMatch>();
-  for (const match of matches) {
-    const sides = [match['red_registration_id'], match['blue_registration_id']];
-    for (const regId of sides) {
-      const personId = typeof regId === 'string' ? personByReg.get(regId) : undefined;
-      if (!personId || byPerson.has(personId)) continue;
-      byPerson.set(personId, {
-        scheduledAt: (match['scheduled_at'] as string | null) ?? null,
-        liceName: (match['lices'] as { name?: string } | null)?.name ?? null,
-        poolName: (match['pools'] as { name?: string } | null)?.name ?? null,
-        tournamentName:
-          (match['phases'] as { tournaments?: { name?: string } } | null)?.tournaments?.name ??
-          null,
-      });
-    }
-  }
-  return byPerson;
 }

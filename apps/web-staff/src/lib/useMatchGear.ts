@@ -1,24 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { MatchGear } from '@myclash/types/match-gear';
 import { api } from './api';
-import type { GearResult } from './useGear';
-
-export interface MatchGearSide {
-  /** Null when this fighter has never been checked for this bout's weapon. */
-  result: GearResult | null;
-  reason: string | null;
-  checkedAt: string | null;
-}
-
-export interface MatchGear {
-  weaponName: string | null;
-  red: MatchGearSide;
-  blue: MatchGearSide;
-}
 
 /**
- * The two fighters' gear standing, for the pad header.
+ * The two sides' gear standing, for the pad header: each Fighter, or each
+ * named member of a team (rulings 1113, 1136).
  *
  * BEST EFFORT, and that is the whole design. Offline scoring is
  * non-negotiable, so this must never be something the pad waits on: there is

@@ -11,12 +11,13 @@
  * order the pad's Next and Previous tiles walk.
  */
 
-import { BadRequestException, NotFoundException, type Logger } from '@nestjs/common';
+import { NotFoundException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withBoutRules } from '../matches/bout-answer';
 import { matchSummaries, type MatchSummary } from '../matches/match-summaries';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { compareLiceMatchOrder, LICE_MATCH_STATUSES } from './lice-matches';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface LiceBoutsPayload {
   liceId: string;
@@ -45,7 +46,7 @@ export async function liceBouts(
     .select('id,name')
     .eq('id', liceId)
     .maybeSingle();
-  if (liceError) throw new BadRequestException(liceError.message);
+  if (liceError) throw databaseFailed('the read of lices', liceError);
   if (!lice) throw new NotFoundException('Lice not found');
 
   const { data, error } = await db
@@ -55,7 +56,7 @@ export async function liceBouts(
     )
     .eq('lice_id', liceId)
     .in('status', [...LICE_MATCH_STATUSES]);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of matches', error);
 
   const rows = ((data ?? []) as Array<Record<string, unknown>>).sort(compareLiceMatchOrder);
   const summaries = await matchSummaries(

@@ -259,6 +259,7 @@ export {
   orderedWithNumbers,
   exchangeOptionLabel,
   isRowOfSide,
+  isOwnSide,
   NO_EXCHANGE_REASONS,
   NO_EXCHANGE_REASON_KEYS,
 } from './utils/exchange-timeline';

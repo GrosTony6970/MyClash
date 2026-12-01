@@ -5,9 +5,10 @@
  * ruling 221). The Pool is named to the alert seam after its bouts changed.
  *
  * The seeded double applies no write: `pool_members` is seeded as it reads AFTER the change.
+ * The new bouts go in before the old ones go (`remakePoolMatches`).
  */
 import { BadRequestException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
   writesTo,
@@ -16,6 +17,10 @@ import {
 } from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietFailedCalls);
 
 const pool = (id: string) => ({
   id,
@@ -40,6 +45,11 @@ const member = (registrationId: string, seed: number, poolId = 'pool-1') => ({
   seed,
   pools: { phase_id: 'phase-1', phases: { tournament_id: 't-1' } },
 });
+/** One old bout, and the time the database stamps a new one with. */
+const BOUTS = {
+  rows: [{ id: 'old-1', pool_id: 'pool-1' }],
+  returning: { created_at: '2026-06-01T10:00:00+00:00' },
+};
 const PHASES = {
   rows: [
     {
@@ -96,7 +106,7 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
   it('names the Pool once its bouts are deleted, when one Fighter is left and no bout is made', async () => {
     const { service, matchAlerts, boutWritesWhenAsked } = makeService({
       pool_members: { rows: [member('reg-2', 1)] },
-      matches: { rows: [{ id: 'old-1', pool_id: 'pool-1' }] },
+      matches: BOUTS,
     });
 
     await service.removePoolMember('pool-1', 'reg-1', 'user-1');
@@ -108,14 +118,14 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
   it('names the Pool once its new bouts are in', async () => {
     const { service, matchAlerts, boutWritesWhenAsked } = makeService({
       pool_members: { rows: [member('reg-2', 1), member('reg-3', 2)] },
-      matches: { rows: [{ id: 'old-1', pool_id: 'pool-1' }] },
+      matches: BOUTS,
       phases: PHASES,
     });
 
     await service.removePoolMember('pool-1', 'reg-1', 'user-1');
 
     expect(matchAlerts.refreshPools.mock.calls).toEqual([[['pool-1']]]);
-    expect(boutWritesWhenAsked).toEqual([['delete', 'insert']]);
+    expect(boutWritesWhenAsked).toEqual([['insert', 'delete']]);
   });
 
   // The ruleset is read before any write: a read that fails threw after the member and the
@@ -123,12 +133,12 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
   it('writes nothing when the ruleset of the Pool cannot be read', async () => {
     const { service, supabase } = makeService({
       pool_members: { rows: [member('reg-2', 1), member('reg-3', 2)] },
-      matches: { rows: [{ id: 'old-1', pool_id: 'pool-1' }] },
+      matches: BOUTS,
       phases: { data: null, error: { message: 'connection reset' } },
     });
 
     await expect(service.removePoolMember('pool-1', 'reg-1', 'user-1')).rejects.toThrow(
-      'The ruleset of phase phase-1 was not read: connection reset',
+      'The ruleset of phase phase-1 was not read: no code',
     );
     expect(supabase.writes).toEqual([]);
   });
@@ -138,7 +148,7 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
       registrations: { rows: [{ id: 'reg-1', status: 'registered', tournament_id: 't-1' }] },
       // reg-1 sits in pool-0 and moves to pool-1, which holds reg-2.
       pool_members: { rows: [member('reg-1', 1, 'pool-0'), member('reg-2', 1)] },
-      matches: { rows: [] },
+      matches: BOUTS,
     });
 
     await service.addPoolMember('pool-1', 'reg-1', 'user-1');
@@ -146,13 +156,14 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
     expect(matchAlerts.refreshPools.mock.calls).toEqual([[['pool-1']], [['pool-0']]]);
   });
 
-  it('still names the Pool when its bouts are deleted and the new ones are refused', async () => {
+  it('still names the Pool when the delete of its old bouts is refused: it may have landed', async () => {
     const { service, matchAlerts } = makeService({
       pool_members: { rows: [member('reg-2', 1), member('reg-3', 2)] },
-      // The delete lands, the insert is refused.
+      // The read of her bouts in other Pools, the insert, the refused delete.
       matches: [
-        { data: null, error: null },
-        { data: null, error: { message: 'boom' } },
+        { data: [], error: null },
+        { data: [{ created_at: '2026-06-01T10:00:00+00:00' }], error: null },
+        { data: null, error: { message: 'boom', code: '23503' } },
       ],
       phases: PHASES,
     });
@@ -170,27 +181,31 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
   it('re-stamps its new bouts with the ruleset in force once they are in', async () => {
     const { service, supabase } = makeService({
       pool_members: { rows: [member('reg-2', 1), member('reg-3', 2)] },
-      matches: { rows: [{ id: 'old-1', pool_id: 'pool-1' }] },
+      matches: BOUTS,
       tournaments: {
         rows: [{ id: 't-1', ruleset_code: 'Generic_PointsCap', ruleset_version: '1' }],
       },
     });
     /** The writes of bouts that had landed each time the stamp was asked. */
     const boutWritesWhenStamped: string[][] = [];
+    /** Nor is her seat gone: a Remove that stops there has re-stamped its new bouts. */
+    const seatWritesWhenStamped: string[][] = [];
     const stamp = supabase.rpc.getMockImplementation()!;
     supabase.rpc.mockImplementation((name, args) => {
       boutWritesWhenStamped.push(writesTo(supabase, 'matches').map((write) => write.op));
+      seatWritesWhenStamped.push(writesTo(supabase, 'pool_members').map((write) => write.op));
       return stamp(name, args);
     });
 
     await service.removePoolMember('pool-1', 'reg-1', 'user-1');
 
-    expect(boutWritesWhenStamped).toEqual([[], ['delete', 'insert']]);
+    expect(boutWritesWhenStamped).toEqual([[], ['insert', 'delete']]);
+    expect(seatWritesWhenStamped).toEqual([[], []]);
     expect(supabase.rpc.mock.calls).toEqual([
       ['stamp_match_rules', { p_tournament_id: 't-1' }],
       ['stamp_match_rules', { p_tournament_id: 't-1' }],
     ]);
-    const bouts = writesTo(supabase, 'matches')[1]?.row as SupabaseRow[];
+    const bouts = writesTo(supabase, 'matches')[0]?.row as SupabaseRow[];
     expect(bouts).toMatchObject([{ match_rules_id: rulesOf('t-1') }]);
     // The copy holds the pair; the bout's row carries none of its own.
     expect(bouts[0]).not.toHaveProperty('ruleset_code');
@@ -201,7 +216,7 @@ describe("a Pool's members change: its referees' alerts follow (ruling 221)", ()
   it('never names the bouts to the bout door: the old ones are gone, the new ones have no time', async () => {
     const { service, matchAlerts } = makeService({
       pool_members: { rows: [member('reg-2', 1), member('reg-3', 2)] },
-      matches: { rows: [{ id: 'old-1', pool_id: 'pool-1' }] },
+      matches: BOUTS,
       phases: PHASES,
     });
 

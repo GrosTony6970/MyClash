@@ -1,4 +1,6 @@
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, HttpException, UnauthorizedException } from '@nestjs/common';
+import type { OrgRole } from '@myclash/types';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { EVENT_RESULTS_FROZEN } from '../matches/event-results-frozen';
 
 /**
@@ -44,15 +46,36 @@ export const organizerSessionRequired = (pinSessionAlive: boolean) =>
   );
 
 /**
+ * A power PROBED beside a door its caller passes: true, or false when it is refused (a role too low,
+ * a PIN session, a bout gone). A fault is no refusal, and throws: read as a "no", a blip told an
+ * organiser "only an organiser", for good, where a 500 is asked again (ruling 1148).
+ * `database_refused` is a 400 that says nothing about the caller, so it throws too.
+ */
+export async function isGranted(probe: Promise<unknown>): Promise<boolean> {
+  try {
+    await probe;
+    return true;
+  } catch (refused) {
+    const isRefusal =
+      refused instanceof HttpException &&
+      refused.getStatus() < 500 &&
+      (refused.getResponse() as { code?: unknown }).code !== DATABASE_REFUSED_CODE;
+    if (!isRefusal) throw refused;
+    return false;
+  }
+}
+
+/**
  * An account's role check, for a scoring route: "no role in this organisation"
  * is said with its own code. A failed read and a missing login pass through as
- * they are: neither is a verdict about the account.
+ * they are: neither is a verdict about the account. Answers the role, so what else
+ * it allows is asked with no second read.
  */
-export async function mayScore(roleCheck: Promise<unknown>): Promise<void> {
+export async function mayScore(roleCheck: Promise<OrgRole>): Promise<OrgRole> {
   try {
-    await roleCheck;
-  } catch (error) {
-    if (!(error instanceof ForbiddenException)) throw error;
-    throw new ForbiddenException({ message: error.message, code: 'account_cannot_score' });
+    return await roleCheck;
+  } catch (refused) {
+    if (!(refused instanceof ForbiddenException)) throw refused;
+    throw new ForbiddenException({ message: refused.message, code: 'account_cannot_score' });
   }
 }

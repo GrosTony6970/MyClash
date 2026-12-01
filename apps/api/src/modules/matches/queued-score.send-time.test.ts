@@ -55,10 +55,12 @@ const BOUT = {
   match_rules: { penalty_ruleset_id: null },
 };
 
+const SAVED_CARD = { id: 'card-new', recorded_at: NOW };
+
 function setup() {
   const db = mockSupabase({
     exchanges: { rows: [], returning: { id: 'ex-new' } },
-    match_penalties: { rows: [], returning: { id: 'card-new' } },
+    match_penalties: { rows: [], returning: SAVED_CARD },
     matches: { rows: [BOUT] },
     match_events: { rows: [] },
     phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1' }] },

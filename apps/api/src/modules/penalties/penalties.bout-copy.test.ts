@@ -97,7 +97,11 @@ function bout(story: Story) {
     penalty_ruleset_entries: {
       rows: [{ id: 'entry-1', group_number: 3, ref_number: '6', sanctions: ['yellow', 'red'] }],
     },
-    match_penalties: { rows: story.cards ?? [], returning: { id: 'card-new' } },
+    match_penalties: {
+      rows: story.cards ?? [],
+      returning: { id: 'card-new', recorded_at: '2026-10-20T10:00:00.000Z' },
+    },
+    match_forfeits: { rows: [] },
     match_events: { rows: [] },
     registrations: { rows: [{ id: 'reg-blue', status: 'confirmed' }] },
   });
@@ -145,7 +149,7 @@ describe('a card on a bout is priced by the card rules its copy pins', () => {
     expect(card?.row).toMatchObject({ card: 'yellow', score_delta: -1, ruleset_id: 'cards-a' });
     // A mock ignores the projection: the copy's pin is read only if the read asks for it.
     expect(selectsFor(db.from, 'matches')[0]).toBe(
-      'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, match_rules(penalty_ruleset_id)',
+      'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, match_rules(penalty_ruleset_id)',
     );
   });
 
@@ -198,8 +202,8 @@ const PRICE_COLUMNS =
   'id, yellow_card_points, red_card_points, black_card_points, first_black_card_forfeit, second_black_card_forfeit, forfeit_rules';
 
 describe('a card whose rules cannot be read is an error, never a default', () => {
-  // Before the card is written: written first, a black card would stand with no forfeit, and the
-  // tablet's resend answers the saved card and creates none.
+  // Before the card is written: written first, a black card would stand with no forfeit, until a
+  // resend of the tablet whose own read of the rules answers (ruling 1207).
   it.each<[string, string, string, Partial<Story>, string]>([
     [
       'the Tournament pin',
@@ -303,6 +307,7 @@ describe('how far a black card reaches is the Tournament’s of now', () => {
       card: 'black',
       voided: false,
       causes_match_forfeit: true,
+      recorded_at: '2026-10-20T10:00:00.000Z',
     };
     const again = bout({ ...story, cards: [saved] });
 

@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { SwissSeedingService } from './swiss-seeding.service';
@@ -48,6 +50,31 @@ describe('rankFromCompletedPools', () => {
     seed,
     'pools.phase_id': phaseId,
     pools: { sort_order: sortOrder, phase_id: phaseId },
+  });
+
+  it.each(['phases', 'matches', 'pool_members'])(
+    'a failed read of %s is a fault, never a refusal or an empty order (ruling 1162)',
+    async (table) => {
+      quietFailedCalls();
+      const supabase = mockSupabase({
+        ...completedPool,
+        pool_members: { rows: [member('reg-1', 1, 0)] },
+        [table]: { data: null, error: { code: '', message: 'TypeError: fetch failed' } },
+      });
+      await expect(
+        new SwissSeedingService(as(supabase)).rankFromCompletedPools('t1', null),
+      ).rejects.toEqual(new OwnWordsError(`the read of ${table}: no code`));
+    },
+  );
+
+  it('a failed read of the weapon is a fault, never "0% rated"', async () => {
+    quietFailedCalls();
+    const supabase = mockSupabase({
+      tournaments: { data: null, error: { code: '', message: 'TypeError: fetch failed' } },
+    });
+    await expect(new SwissSeedingService(as(supabase)).ratingsFor('t1', [])).rejects.toEqual(
+      new OwnWordsError('the read of tournaments: no code'),
+    );
   });
 
   it('refuses when the tournament has no pool phase', async () => {

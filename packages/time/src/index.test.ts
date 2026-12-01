@@ -41,6 +41,13 @@ describe('zonedToUtcIso', () => {
     expect(zonedToUtcIso('', '09:00', PARIS)).toBeNull();
     expect(zonedToUtcIso('2027-13-01', '09:00', PARIS)).toBeNull();
   });
+
+  it('returns null on an array, which a search param may be', () => {
+    const day = ['2027-06-21'] as unknown as string;
+    const hhmm = ['09:00'] as unknown as string;
+    expect(zonedToUtcIso(day, '09:00', PARIS)).toBeNull();
+    expect(zonedToUtcIso('2027-06-21', hhmm, PARIS)).toBeNull();
+  });
 });
 
 describe('utcToZonedParts / zonedDay', () => {

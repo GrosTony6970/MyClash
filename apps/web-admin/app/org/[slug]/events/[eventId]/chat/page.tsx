@@ -79,7 +79,8 @@ type StreamEvent =
   | { type: 'assistant'; content: string }
   | { type: 'notice'; content: string }
   | { type: 'done'; conversation: ConversationView }
-  | { type: 'error'; message?: string };
+  // What the API's exception filter would have sent, a >=500 scrubbed (ruling 1175).
+  | { type: 'error'; status: number; code: string; detail: string; details?: unknown };
 
 /** What a refused stream says: its problem+json reason, as any other refusal (ruling 378). */
 async function streamRefusal(res: Response, t: (key: string) => string): Promise<string | null> {
@@ -214,7 +215,8 @@ export default function EventChatPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ content }),
+          // The screen's language: the chat writes its notes in it (ruling 1172).
+          body: JSON.stringify({ content, locale }),
         },
       );
       if (!res.ok) {
@@ -246,7 +248,13 @@ export default function EventChatPage() {
             setActive(evt.conversation);
             finished = true;
           } else if (evt.type === 'error') {
-            setError(evt.message ?? t('organizer.chat.errorSend'));
+            // As any other refusal: its reason in the reader's language (rulings 378, 1175).
+            const message = failureMessage(
+              responseFailure(evt.status, evt),
+              t,
+              t('organizer.chat.errorSend'),
+            );
+            if (message) setError(message);
           } else {
             const line = activityLine(evt);
             if (line) setActivity((prev) => [...prev, line]);
@@ -269,7 +277,7 @@ export default function EventChatPage() {
     try {
       const r = await apiRequest<ConversationView | { conversation: ConversationView }>(
         apiUrl,
-        `/api/v1/events/${eventId}/chat/conversations/${active.id}/proposals/${draftId}/${decision}`,
+        `/api/v1/events/${eventId}/chat/conversations/${active.id}/proposals/${draftId}/${decision}?locale=${locale}`,
         { method: 'POST' },
       );
       if (!r.ok) {

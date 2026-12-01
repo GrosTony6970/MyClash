@@ -8,9 +8,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { UploadLimit } from '../../common/read-upload';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
-import { hasPlatformTier, NON_USER_IDS } from '../../common/auth/platform-role';
+import { hasPlatformTier, NON_USER_IDS, readPlatformTier } from '../../common/auth/platform-role';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
 // silently injects undefined (see matches/di-wiring.regression.test.ts).
@@ -21,6 +22,8 @@ import type {
   UpdateOrganizationDto,
 } from './dto/organizations.dto';
 import { roleAtLeast, rolesAtLeast, type OrgRole } from '@myclash/types';
+import { databaseFailed, isPastTheEnd, reportDatabaseFault } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 
 /** Page size for the public organiser directory, and its hard cap. */
 const DEFAULT_PUBLIC_ORG_PAGE = 24;
@@ -67,7 +70,7 @@ export class OrganizationsService {
       .select('*, organization_members(user_id, role)')
       .order('created_at', { ascending: false });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     return data ?? [];
   }
 
@@ -86,7 +89,7 @@ export class OrganizationsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     if (!data) throw new NotFoundException(`Organization ${id} not found`);
     return data;
   }
@@ -104,7 +107,7 @@ export class OrganizationsService {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     if (!data) throw new NotFoundException(`Organization "${slug}" not found`);
     if (!(await hasPlatformTier(this.supabase, userId, 'platform_viewer'))) {
       await this.assertOrgRole((data as { id: string }).id, userId, 'read_only');
@@ -129,7 +132,7 @@ export class OrganizationsService {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizations', error);
     const org = data as {
       id: string;
       name: string;
@@ -194,7 +197,8 @@ export class OrganizationsService {
     if (term) q = q.ilike('name', `%${term}%`) as typeof q;
 
     const { data, error, count } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (isPastTheEnd(error)) return { items: [], total: 0 };
+    if (error) throw databaseFailed('the read of organizations', error);
 
     const rows = (data ?? []) as Array<{
       id: string;
@@ -237,7 +241,7 @@ export class OrganizationsService {
       .from('organization_follows')
       .select('followed_organization_id')
       .in('followed_organization_id', orgIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_follows', error);
 
     const counts = new Map<string, number>();
     for (const row of (data ?? []) as Array<{ followed_organization_id: string }>) {
@@ -259,7 +263,7 @@ export class OrganizationsService {
       .in('organization_id', orgIds)
       .in('status', ['published', 'running'])
       .neq('event_kind', 'test');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
 
     const counts = new Map<string, number>();
     for (const row of (data ?? []) as Array<{ organization_id: string }>) {
@@ -279,7 +283,7 @@ export class OrganizationsService {
       .from('events')
       .select('id, start_date')
       .eq('organization_id', orgId);
-    if (eventsError) throw new BadRequestException(eventsError.message);
+    if (eventsError) throw databaseFailed('the read of events', eventsError);
 
     const eventRows = (events ?? []) as Array<{ id: string; start_date?: string | null }>;
     const eventIds = eventRows.map((event) => event.id);
@@ -295,7 +299,7 @@ export class OrganizationsService {
         .from('tournaments')
         .select('id')
         .in('event_id', eventIds);
-      if (tournamentsError) throw new BadRequestException(tournamentsError.message);
+      if (tournamentsError) throw databaseFailed('the read of tournaments', tournamentsError);
 
       const tournamentIds = ((tournaments ?? []) as Array<{ id: string }>).map(
         (tournament) => tournament.id,
@@ -307,7 +311,8 @@ export class OrganizationsService {
           .from('registrations')
           .select('id')
           .in('tournament_id', tournamentIds);
-        if (registrationsError) throw new BadRequestException(registrationsError.message);
+        if (registrationsError)
+          throw databaseFailed('the read of registrations', registrationsError);
         fighterParticipations = (registrations ?? []).length;
       }
 
@@ -316,7 +321,7 @@ export class OrganizationsService {
         .select('id')
         .eq('active', true)
         .in('event_id', eventIds);
-      if (refereesError) throw new BadRequestException(refereesError.message);
+      if (refereesError) throw databaseFailed('the read of referee_qualifications', refereesError);
       refereeParticipations = (referees ?? []).length;
     }
 
@@ -331,12 +336,13 @@ export class OrganizationsService {
 
   async create(dto: CreateOrganizationDto, createdByUserId: string) {
     // Check slug uniqueness
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: slugError } = await this.supabase.service
       .from('organizations')
       .select('id')
       .eq('slug', dto.slug)
       .maybeSingle();
 
+    if (slugError) throw databaseFailed('the read of organizations', slugError);
     if (existing) throw new ConflictException(`Slug "${dto.slug}" is already taken`);
 
     const { data, error } = await this.supabase.service
@@ -351,14 +357,25 @@ export class OrganizationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizations', error);
 
     // Auto-add creator as owner
-    await this.supabase.service.from('organization_members').insert({
-      organization_id: (data as { id: string }).id,
+    const orgId = (data as { id: string }).id;
+    const { error: ownerError } = await this.supabase.service.from('organization_members').insert({
+      organization_id: orgId,
       user_id: createdByUserId,
       role: 'owner',
     });
+    if (ownerError) {
+      // A club with no owner holds its slug for good and nobody can open it: remove it, so a second
+      // try finds the slug free (as `OnboardingService` does).
+      const { error: undoError } = await this.supabase.service
+        .from('organizations')
+        .delete()
+        .eq('id', orgId);
+      if (undoError) reportDatabaseFault('the write of organizations', undoError, 'organizations');
+      throw databaseFailed('the write of organization_members', ownerError);
+    }
 
     return data;
   }
@@ -382,7 +399,7 @@ export class OrganizationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizations', error);
     return data;
   }
 
@@ -413,7 +430,7 @@ export class OrganizationsService {
     const { error } = await this.supabase.service.storage
       .from(ORG_LOGO_BUCKET)
       .upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of an organization logo', error);
 
     // Same-origin relative path — the IMG resolves to whichever
     // admin/app origin loaded the bundle, sidestepping the
@@ -426,7 +443,7 @@ export class OrganizationsService {
       .from('organizations')
       .update({ logo_url: url, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of organizations', updateError);
 
     return { url };
   }
@@ -442,7 +459,7 @@ export class OrganizationsService {
       .select('user_id, role, created_at')
       .eq('organization_id', orgId)
       .order('created_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_members', error);
 
     const rows = (data ?? []) as Array<{ user_id: string; role: string; created_at: string }>;
     const resolved =
@@ -487,7 +504,7 @@ export class OrganizationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
     return data;
   }
 
@@ -495,12 +512,13 @@ export class OrganizationsService {
   async removeMember(orgId: string, targetUserId: string, requestingUserId: string) {
     await this.assertOrgRole(orgId, requestingUserId, 'owner');
 
-    const { data: target } = await this.supabase.service
+    const { data: target, error: targetError } = await this.supabase.service
       .from('organization_members')
       .select('role')
       .eq('organization_id', orgId)
       .eq('user_id', targetUserId)
       .maybeSingle();
+    if (targetError) throw databaseFailed('the read of organization_members', targetError);
     if (!target) throw new NotFoundException('Member not found in this organization');
     if ((target as { role: string }).role === 'owner') {
       throw new BadRequestException(
@@ -513,7 +531,7 @@ export class OrganizationsService {
       .delete()
       .eq('organization_id', orgId)
       .eq('user_id', targetUserId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organization_members', error);
     return { removed: true };
   }
 
@@ -524,9 +542,8 @@ export class OrganizationsService {
     const perPage = 1000;
     while (page <= 10) {
       const response = await this.supabase.listAuthAdminUsers(page, perPage);
-      if (!response.ok || !response.data) {
-        throw new BadRequestException('Could not look up accounts by email');
-      }
+      // The page and its size are ours: no failure of this list is the request's.
+      if (!response.ok || !response.data) throw new OwnWordsError('the list of accounts failed');
       const user = response.data.users.find(
         (candidate) => candidate.email?.toLowerCase() === target,
       );
@@ -553,10 +570,10 @@ export class OrganizationsService {
    * built to show on both its Platform and Organiser tabs.
    *
    * Forward-only, as before: it blocks ADDING a membership, and says nothing
-   * about accounts that already hold one.
+   * about accounts that already hold one. A failed read throws: it is not "no role".
    */
   private async assertNotSuperAdmin(userId: string) {
-    if (await hasPlatformTier(this.supabase, userId, 'super_admin')) {
+    if (await readPlatformTier(this.supabase, userId, 'super_admin')) {
       throw new ForbiddenException(
         'Cannot add a super-admin to an organization. Revoke super-admin status first.',
       );

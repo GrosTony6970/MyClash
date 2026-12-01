@@ -8,6 +8,7 @@ import type {
   ToolCall,
   ToolDefinition,
 } from './provider-adapter.interface';
+import { classifiedCall } from './ai-call-failure';
 import { findModel, getDefaultModel } from '../model-registry';
 
 // @google/genai is an ESM-only package; under moduleResolution: "node16" a
@@ -125,11 +126,21 @@ export class GoogleAdapter implements ProviderAdapter {
         : {}),
     };
 
-    const response = await ai.models.generateContent({
-      model: request.model,
-      contents: contents as never,
-      config: config as never,
-    });
+    // The client sets no `httpOptions.retryOptions`, so the SDK sends once (ruling 1170): each
+    // attempt is its own metered call (`ai-call-failure.ts`). Its `ApiError` is read only when a
+    // call fails.
+    const response = await classifiedCall(
+      () =>
+        ai.models.generateContent({
+          model: request.model,
+          contents: contents as never,
+          config: config as never,
+        }),
+      async (error) => {
+        const { ApiError } = await import('@google/genai');
+        return error instanceof ApiError ? error.status : undefined;
+      },
+    );
 
     const text = response.text ?? '';
     const toolCalls: ToolCall[] = (response.functionCalls ?? []).map((c, i) => ({

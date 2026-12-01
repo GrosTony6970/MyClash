@@ -1,19 +1,21 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { ADMIN_LOCKDOWN_CODE, READ_ONLY_MODE_CODE, SIGNUPS_DISABLED_CODE } from '@myclash/types';
+import { AI_SWITCHED_OFF_CODE, AiSwitchedOffException } from './ai-switched-off.exception';
 import { OperationalUnavailableException } from './operational-exception';
 
 /**
- * The refusals a super admin's switch makes on purpose (operator ruling 340). Each is an
- * answer, not a fault, so none is reported: with read-only mode on, every refused save of
- * every pad and every organiser buried the real faults. Only an
- * `OperationalUnavailableException` can carry one of these codes as far as the check: the
- * code of a plain 5xx is replaced first. An ops-runner failure has another code, or none,
- * and is still reported.
+ * The refusals a super admin's switch makes on purpose (operator ruling 340), and an
+ * organisation's own AI switch. Each is an answer, not a fault, so none is reported: with
+ * read-only mode on, every refused save of every pad and every organiser buried the real
+ * faults. Only an `OperationalUnavailableException` or an `AiSwitchedOffException` can carry
+ * one of these codes as far as the check: the code of a plain 5xx is replaced first. An
+ * ops-runner failure has another code, or none, and is still reported.
  */
 const SWITCH_REFUSALS = new Set<string>([
   READ_ONLY_MODE_CODE,
   ADMIN_LOCKDOWN_CODE,
   SIGNUPS_DISABLED_CODE,
+  AI_SWITCHED_OFF_CODE,
 ]);
 
 /**
@@ -69,14 +71,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<RequestLike>();
     const response = http.getResponse<ReplyLike>();
-    const statusCode =
-      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
-    const normalized = normalizeException(exception, statusCode);
+    const { statusCode, ...normalized } = problemOf(exception);
     const requestId = firstHeaderValue(request.headers?.['x-request-id']);
     const path = request.url ?? '';
     const method = request.method ?? '';
 
-    if (statusCode >= 500 && !SWITCH_REFUSALS.has(normalized.code)) {
+    if (isReportedFault({ statusCode, code: normalized.code })) {
       this.reportException?.(exception, {
         statusCode,
         path,
@@ -109,6 +109,28 @@ export class ApiExceptionFilter implements ExceptionFilter {
   }
 }
 
+/**
+ * What the browser is told about `exception`: its status, `code`, message and `details`, with
+ * every >=500 message scrubbed. The one owner of that answer: the filter sends it as problem+json,
+ * and a route that already answered its headers (the organiser chat's stream) sends the same
+ * fields in its own frame, so its error never carries text the filter would hide.
+ */
+export function problemOf(exception: unknown): {
+  statusCode: number;
+  code: string;
+  message: string;
+  details?: unknown;
+} {
+  const statusCode =
+    exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+  return { statusCode, ...normalizeException(exception, statusCode) };
+}
+
+/** Is this answer a fault to report? Every >=500, except the refusals of a switch. */
+export function isReportedFault(problem: { statusCode: number; code: string }): boolean {
+  return problem.statusCode >= 500 && !SWITCH_REFUSALS.has(problem.code);
+}
+
 function normalizeException(
   exception: unknown,
   statusCode: number,
@@ -128,7 +150,10 @@ function normalizeException(
   // new code throwing a generic 5xx cannot start leaking by accident.
   if (statusCode >= 500 && !(exception instanceof OperationalUnavailableException)) {
     return {
-      code: httpStatusCodeToCode(statusCode),
+      code:
+        exception instanceof AiSwitchedOffException
+          ? AI_SWITCHED_OFF_CODE
+          : httpStatusCodeToCode(statusCode),
       message: 'Internal server error',
     };
   }

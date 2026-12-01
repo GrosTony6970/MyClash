@@ -10,7 +10,8 @@ import { EventBanner } from '../../src/components/EventBanner';
 import { PersonRow } from '../../src/components/PersonRow';
 import { ScanOverlay } from '../../src/components/ScanOverlay';
 import { RosterNotice } from '../../src/components/RosterNotice';
-import { useDesk, type NextMatch, type RosterEntry } from '../../src/lib/useDesk';
+import type { NextMatch } from '@myclash/types/checkin-roster';
+import { useDesk, type RosterEntry } from '../../src/lib/useDesk';
 import {
   arrivedEarlierDay,
   countMatchingQuery,
@@ -313,6 +314,7 @@ function NextBout({ next }: { next: NextMatch | null }) {
     next.tournamentName,
     next.poolName,
     next.liceName,
+    next.teamName,
   ].filter(Boolean);
 
   return <p className="mt-2 text-xs font-semibold text-warning">{parts.join(' · ')}</p>;

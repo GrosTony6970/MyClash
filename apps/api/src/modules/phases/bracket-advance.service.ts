@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { sideKey } from '@myclash/types/side-key';
 import type { EntrantKind } from '../events/tournament-kind';
 import { sidesOf } from '../matches/bout-sides';
@@ -31,6 +31,8 @@ import {
   type SeatColumns,
   type SlotSides,
 } from './seat-columns';
+import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 
 @Injectable()
 export class BracketAdvanceService {
@@ -40,21 +42,22 @@ export class BracketAdvanceService {
 
   // ── Public entry points ───────────────────────────────────────────────────
 
-  async onMatchCompleted(matchId: string): Promise<void> {
+  /** True when it changed the bracket; false too when it failed, which is logged. */
+  async onMatchCompleted(matchId: string): Promise<boolean> {
     try {
       const match = await this.loadMatch(matchId);
       // The winner by side: a Registration or a team. A bout with no winner does not advance.
       const winner = match ? sideKey(match.winner_registration_id, match.winner_team_id) : null;
-      if (!match?.bracket_slot_id || !winner) return;
+      if (!match?.bracket_slot_id || !winner) return false;
 
       const slot = await this.loadSlot(match.bracket_slot_id);
-      if (!slot) return;
+      if (!slot) return false;
 
       const phase = await this.loadPhase(slot.phase_id);
-      if (!phase) return;
+      if (!phase) return false;
 
       const config = (phase.config_json ?? {}) as PhaseConfig;
-      if (config.autoAdvance === false) return;
+      if (config.autoAdvance === false) return false;
 
       // Not merely skipped — UN-MADE. The reset slot is the one slot with no
       // generation-time placeholder, so when the losers-bracket entrant wins it
@@ -64,27 +67,28 @@ export class BracketAdvanceService {
       // below, so the worst case is the phantom surviving with an error logged
       // — never worse than the bare return was.
       if (grandFinalEndsBracket(phase.type as string, config, slot, match)) {
-        await retractGrandFinalReset(this.supabase.service, matchId);
-        return;
+        return await retractGrandFinalReset(this.supabase.service, matchId);
       }
 
       const selfRef = buildSelfRef(slot.round, slot.position, phase.type as string, config);
-      // The SLOT is authoritative for who is in a bracket match — populate and
-      // advancement both write it before the matches row, so the row can lag.
-      // Reading the pairing from the match alone is what froze play-in double
-      // elims: the seeded side was null there, so the loser resolved to null
-      // and nothing was ever fed into the losers bracket. Each side by its key.
+      // Who lost is the bout's other side: its two sides are who fought it. The slot can name
+      // another, a reserve's seat cut short (`MatchForfeitsService.seatReserve`), and an entrant who
+      // never fought is not sent on as its loser. A bout with a side empty asks its SLOT — populate
+      // and advancement both write it before the matches row, so the row can lag. Reading the
+      // pairing from the match alone is what froze play-in double elims: the seeded side was null
+      // there, so the loser resolved to null and nothing was ever fed into the losers bracket. Each
+      // side by its key.
       const slotSides = sidesOfSlot(slot);
       const boutSides = sidesOf(match);
-      const loser = resolveLoser(
-        winner,
-        slotSides.a ?? boutSides.red,
-        slotSides.b ?? boutSides.blue,
-      );
+      const whole = boutSides.red !== null && boutSides.blue !== null;
+      const loser = whole
+        ? resolveLoser(winner, boutSides.red, boutSides.blue)
+        : resolveLoser(winner, slotSides.a ?? boutSides.red, slotSides.b ?? boutSides.blue);
 
-      await this.advanceFromSlot(slot.phase_id, kindOfPhase(phase), selfRef, winner, loser);
+      return await this.advanceFromSlot(slot.phase_id, kindOfPhase(phase), selfRef, winner, loser);
     } catch (err) {
-      this.logger.error(`Bracket advance failed for match ${matchId}: ${String(err)}`);
+      this.logger.error(`Bracket advance failed for match ${matchId}: ${logReason(err)}`);
+      return false;
     }
   }
 
@@ -121,23 +125,32 @@ export class BracketAdvanceService {
   /**
    * Called after seeds are populated at bracket generation time — advances bye slots immediately.
    * The seeded side of a bye is side A, a Registration or a team; a bye with no seed placed waits.
+   *
+   * A failure reaches the caller (ruling 1162): the populate's. An organiser's click gets an error
+   * and retries; the auto-populate after the last Pool bout reports it and tells the organisers
+   * (ruling 1176). Swallowed here, the bye fighters waited with nobody told.
+   *
+   * True when it changed the bracket.
    */
-  async advanceByeSlots(phaseId: string): Promise<void> {
+  async advanceByeSlots(phaseId: string): Promise<boolean> {
     try {
-      const { data: byeSlots } = await this.supabase.service
+      const { data: byeSlots, error } = await this.supabase.service
         .from('bracket_slots')
         .select('id, round, position, source_b_type, registration_a_id, team_a_id')
         .eq('phase_id', phaseId)
         .eq('source_b_type', 'bye');
+      // A fault is not "no bye": the byes would never advance.
+      if (error) throw databaseFailed('the read of bracket_slots', error);
 
-      if (!byeSlots?.length) return;
+      if (!byeSlots?.length) return false;
 
       const phase = await this.loadPhase(phaseId);
-      if (!phase) return;
+      if (!phase) return false;
 
       const config = (phase.config_json ?? {}) as PhaseConfig;
       const kind = kindOfPhase(phase);
 
+      let moved = false;
       for (const slot of byeSlots) {
         const s = slot as {
           round: number;
@@ -148,10 +161,12 @@ export class BracketAdvanceService {
         const seeded = sideKey(s.registration_a_id, s.team_a_id);
         if (seeded === null) continue;
         const selfRef = buildSelfRef(s.round, s.position, phase.type as string, config);
-        await this.advanceFromSlot(phaseId, kind, selfRef, seeded, null);
+        if (await this.advanceFromSlot(phaseId, kind, selfRef, seeded, null)) moved = true;
       }
+      return moved;
     } catch (err) {
-      this.logger.error(`Bye advancement failed for phase ${phaseId}: ${String(err)}`);
+      this.logger.error(`Bye advancement failed for phase ${phaseId}: ${logReason(err)}`);
+      throw err;
     }
   }
 
@@ -192,7 +207,7 @@ export class BracketAdvanceService {
       .eq('id', slotId)
       .select('id, registration_a_id, registration_b_id, team_a_id, team_b_id')
       .maybeSingle();
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of bracket_slots', updateError);
     if (!persisted) throw new NotFoundException(`Bracket slot ${slotId} not found`);
     const stored = sidesOfSlot(persisted as SlotSides);
     this.logger.log(
@@ -217,6 +232,7 @@ export class BracketAdvanceService {
   /**
    * Fill the sides this result feeds. `winner` and `loser` are side keys (`sideKey`); each is
    * written into the columns of the Tournament's kind (`seatColumns`), the other kind cleared.
+   * True when a slot or its bout changed.
    */
   private async advanceFromSlot(
     phaseId: string,
@@ -224,7 +240,7 @@ export class BracketAdvanceService {
     selfRef: string,
     winner: string,
     loser: string | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const fed: FedRefs = {
       winnerRef: `winner of ${selfRef}`,
       loserRef: `loser of ${selfRef}`,
@@ -233,7 +249,7 @@ export class BracketAdvanceService {
     };
     const { winnerRef, loserRef } = fed;
 
-    const { data: downstream } = await this.supabase.service
+    const { data: downstream, error } = await this.supabase.service
       .from('bracket_slots')
       .select(
         'id, round, position, phase_id, source_a_type, source_a_ref, source_b_type, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
@@ -243,8 +259,11 @@ export class BracketAdvanceService {
         `source_a_ref.eq.${winnerRef},source_b_ref.eq.${winnerRef},source_a_ref.eq.${loserRef},source_b_ref.eq.${loserRef}`,
       );
 
-    if (!downstream?.length) return;
+    // A blip is not "nothing fed": the advance would end in silence.
+    if (error) throw databaseFailed('the read of bracket_slots', error);
+    if (!downstream?.length) return false;
 
+    let moved = false;
     for (const rawSlot of downstream) {
       const ds = rawSlot as DownstreamSlotRow;
       let updated: DownstreamSlotRow = ds;
@@ -268,6 +287,7 @@ export class BracketAdvanceService {
         const columns = seatColumns(kind, seat, entrant);
         await this.writeSlotSide(ds.id, columns);
         updated = { ...updated, ...columns };
+        moved = true;
       }
 
       // The slot as it now stands, handed to the ONE owner of its matches row.
@@ -275,8 +295,10 @@ export class BracketAdvanceService {
       // serves several downstream slots — throwing on one bout already under
       // way would abandon the others. `overrideSlot` passes 'throw': an
       // operator clicked Save and deserves the 409.
-      await syncMatchToSlot(this.supabase.service, updated, { onStarted: 'skip' });
+      if (await syncMatchToSlot(this.supabase.service, updated, { onStarted: 'skip' }))
+        moved = true;
     }
+    return moved;
   }
 
   /**
@@ -306,7 +328,7 @@ export class BracketAdvanceService {
       .eq('id', slotId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of bracket_slots', error);
     if (!data) throw new NotFoundException(`Bracket slot ${slotId} not found`);
   }
 

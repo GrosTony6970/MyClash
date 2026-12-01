@@ -7,7 +7,6 @@ import {
   liveMatchIds,
   matchSnapshot,
   readSheetAgain,
-  recordedResultDiverged,
   reopenClockTakenBack,
   resolveScores,
   restoreMatchState,
@@ -20,6 +19,9 @@ import {
 import { causeOf, liveForfeitsOf, rowsOf, type Cause, type Fighter } from './fighter-cause';
 import { swissPhasesOver } from './fighter-swiss';
 import { forfeitEndReason } from './forfeit-end-reason';
+import { completeFromRecord } from './forfeit-side';
+import { isReplaced } from './forfeit-replaced';
+import { recordedResultDiverged } from './recorded-result';
 import { stampForfeitVoided, type ForfeitVoidActor } from './forfeit-void';
 import type { SideColumns } from './winner-columns';
 
@@ -209,20 +211,13 @@ async function finishHeldBout(deps: BoutDeps, fighter: Fighter, bout: Row): Prom
       .from('match_forfeits')
       .select('*')
       .eq('match_id', bout['id'] as string)
-      .is('voided_at', null),
+      .is('voided_at', null)
+      .is('replaced_at', null),
   )[0];
   if (!held || held['forfeiting_registration_id'] !== fighter.id || !held['auto_created']) {
     return false;
   }
-  const redForfeits = bout['red_registration_id'] === fighter.id;
-  const own = Number(held['forfeiting_score']);
-  const other = Number(held['opponent_score']);
-  await completeMatch(deps, bout['id'] as string, {
-    winnerSideId: (held['winner_registration_id'] as string | null) ?? null,
-    sides: registrationSides(bout),
-    scores: { redScore: redForfeits ? own : other, blueScore: redForfeits ? other : own },
-    endReason: forfeitEndReason(held['reason'] as string),
-  });
+  await completeFromRecord(deps, bout, held);
   await stampResultingState(deps.db, held['id'] as string, bout['id'] as string);
   return true;
 }
@@ -265,7 +260,10 @@ export async function bringBack(
   if (records.length === 0) return back;
 
   // Every read that can fail before the first write.
-  const rulesets = await rulesetsOfBoutsPutBack(deps.db, records);
+  const rulesets = await rulesetsOfBoutsPutBack(
+    deps.db,
+    records.filter((f) => !isReplaced(f)),
+  );
   const live = await liveMatchIds(
     deps.db,
     records.map((f) => f['match_id'] as string),
@@ -328,10 +326,10 @@ async function voidedAmong(db: Client, ids: string[]): Promise<Set<string>> {
 }
 
 /**
- * One record voided, its bout put back. Two reasons to leave the bout alone, and the record voids
- * either way: it is in play ('running' or 'paused'), or it was fought again to a result of its own
- * (the divergence check). Its clock reopens and its sheet is read again (ruling 330). True when
- * the bout was put back.
+ * One record voided, its bout put back. Three reasons to leave the bout alone, and the record voids
+ * either way: a reserve has the Fighter's place on it (ruling 1215), it is in play ('running' or
+ * 'paused'), or it was fought again to a result of its own (the divergence check). A bout put back
+ * has its clock reopened and its sheet read again (ruling 330). True when the bout was put back.
  */
 async function putBack(
   deps: BoutDeps,
@@ -343,7 +341,7 @@ async function putBack(
   const matchId = record['match_id'] as string;
   const diverged = await recordedResultDiverged(deps.db, matchId, record);
   const previous = (record['previous_match_state'] as Row | null) ?? {};
-  const restored = !live.has(matchId) && diverged !== true;
+  const restored = !isReplaced(record) && !live.has(matchId) && diverged !== true;
   if (restored) await restoreMatchState(deps.db, matchId, previous, rulesets);
   await stampForfeitVoided(deps.db, record['id'] as string, actor, true);
   if (!restored) return false;

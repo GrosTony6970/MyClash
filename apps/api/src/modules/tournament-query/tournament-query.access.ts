@@ -1,12 +1,17 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { eventZone, unknownZoneWarning } from '../../common/event-clock';
+import { canReadTournament } from '../../common/auth/competition-visibility';
+import { storedKind } from '../events/tournament-kind';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { TournamentContext } from './tournament-query.types';
+import { databaseFailed } from '../../common/database-failed';
 
 export const DEFAULT_RATE_LIMIT = 60;
 
@@ -15,8 +20,11 @@ type TournamentRow = {
   event_id: string;
   name: string;
   weapon?: string | null;
-  events?: { organization_id?: string | null } | null;
+  entrant_kind?: unknown;
+  events?: { organization_id?: string | null; timezone?: string | null } | null;
 };
+
+const logger = new Logger('TournamentQueryAccess');
 
 export type QuerySettingsRow = {
   access_policy?: string | null;
@@ -30,27 +38,54 @@ export function mapQuerySettings(row: QuerySettingsRow | null) {
   };
 }
 
+/** The 404 of an unknown Tournament and of a hidden (draft) one alike, in the same words. */
+export function tournamentNotFound(tournamentId: string): NotFoundException {
+  return new NotFoundException(`Tournament ${tournamentId} not found`);
+}
+
+/**
+ * The Tournament the panel's routes ask about, when the caller may see it (ruling 1133). The public
+ * Tournament gate runs first, by id, before any setting is read: a draft Tournament is unknown to
+ * a non-insider, whatever the setting admits, as it is to Claude.
+ */
+export async function readableQueryContext(
+  deps: { supabase: SupabaseService; organizations: OrganizationsService },
+  tournamentId: string,
+  userId: string,
+): Promise<TournamentContext> {
+  const gate = { supabase: deps.supabase, orgs: deps.organizations };
+  if (!(await canReadTournament(gate, tournamentId, { userId, staff: null }))) {
+    throw tournamentNotFound(tournamentId);
+  }
+  return queryTournamentContext(deps.supabase, tournamentId);
+}
+
 export async function queryTournamentContext(
   supabase: SupabaseService,
   tournamentId: string,
 ): Promise<TournamentContext> {
   const { data, error } = await supabase.service
     .from('tournaments')
-    .select('id, event_id, name, weapon, events(organization_id)')
+    .select('id, event_id, name, weapon, entrant_kind, events(organization_id, timezone)')
     .eq('id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
-  if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
+  if (error) throw databaseFailed('the read of tournaments', error);
+  if (!data) throw tournamentNotFound(tournamentId);
   const row = data as TournamentRow;
   const organizationId = row.events?.organization_id;
   if (!organizationId)
     throw new BadRequestException('Tournament organization could not be resolved');
+  const { zone, unknownZone } = eventZone(row.events?.timezone);
+  if (unknownZone) logger.warn(unknownZoneWarning(row.event_id, row.events?.timezone));
   return {
     tournamentId: row.id,
     eventId: row.event_id,
     organizationId,
+    timeZone: zone,
     name: row.name,
     weapon: row.weapon ?? null,
+    // The one reader of the kind: a row read without it throws, never passes for individual.
+    entrantKind: storedKind(row.entrant_kind),
     weapons: row.weapon ? [row.weapon] : [],
     poolNames: [],
     liceNumbers: [],
@@ -64,7 +99,7 @@ export async function readQuerySettings(supabase: SupabaseService, tournamentId:
     .select('access_policy, rate_limit_per_hour')
     .eq('tournament_id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of tournament_query_settings', error);
   return mapQuerySettings(data as QuerySettingsRow | null);
 }
 

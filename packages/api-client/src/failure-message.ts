@@ -66,9 +66,21 @@ import type { ApiFailure } from './request';
  * outside the sign-in, public and health addresses. And a file over its route's
  * limit (`file_too_large`, ruling 207): one reader (`read-upload.ts`) answers it
  * on all fourteen upload routes, with the limit it read under in
- * `details.maxBytes`, so the sentence can name the limit. These
- * five are the exception, not a pattern: each is answered by one check to
- * many screens. Another coded refusal belongs in its own screens' mapper.
+ * `details.maxBytes`, so the sentence can name the limit. And a refusal the
+ * database made of the request's data (`database_refused`, rulings 1145 and
+ * 1147): one helper (`databaseFailed`, the API's `common/database-failed.ts`)
+ * answers it, with a fixed English sentence, wherever a database call fails on
+ * a value or a constraint, so any screen can receive it. And a refusal the
+ * file store made of a file (`storage_refused`): one helper (`storageFailed`,
+ * the API's `common/storage-answer.ts`) answers it, with a fixed English
+ * sentence, wherever the store refuses an uploaded image for what the file
+ * is (its size, its type, a name already taken), on any upload screen. And a
+ * refusal by an AI spending limit (`ai_budget_exceeded`, rulings 1172 and
+ * 1173): one code for the key's, the organisation's and the platform's budgets
+ * and the Event's cap, answered to every AI screen, with the limit in
+ * `details.limit`, so the sentence names the limit. These eight are the
+ * exception, not a pattern: each is answered by one check to many screens.
+ * Another coded refusal belongs in its own screens' mapper.
  *
  * ── An intermediary is not a dead session ──────────────────────────────────
  * The API fills `detail` AND `code` on every problem+json body it sends, so a
@@ -207,6 +219,48 @@ function fileTooLargeMessage(
   return t('common.apiFailure.fileTooLarge', { mb: String(Math.floor(maxBytes / MIB)) });
 }
 
+/** A refusal one check answers to many screens, said by its code over `detail` — see the header. */
+function codedRefusalMessage(
+  failure: Extract<ApiFailure, { kind: 'http' }>,
+  t: Translate,
+): string | null {
+  // The maintenance lockdown, by its code — see the header (ruling 326).
+  if (failure.code === 'admin_lockdown') {
+    return t('common.apiFailure.adminLockdown');
+  }
+  // Read-only mode, by its code: every save on every screen (ruling 334).
+  if (failure.code === 'read_only_mode') {
+    return t('common.apiFailure.readOnlyMode');
+  }
+  // The database refused this request's data, by its code — see the header (ruling 1147).
+  if (failure.code === 'database_refused') {
+    return t('common.apiFailure.databaseRefused');
+  }
+  // The file store refused this file, by its code — see the header.
+  if (failure.code === 'storage_refused') {
+    return t('common.apiFailure.storageRefused');
+  }
+  // An AI spending limit refused the call, by its code, said by which limit (rulings 1172, 1173).
+  if (failure.code === 'ai_budget_exceeded') {
+    return aiBudgetMessage(failure.details?.['limit'], t);
+  }
+  return null;
+}
+
+/** One sentence per limit, whole literal keys (the i18n sweep reads them as text). */
+const AI_BUDGET_KEYS = new Map<unknown, string>([
+  ['key', 'common.apiFailure.aiBudgetExceeded.key'],
+  ['organization', 'common.apiFailure.aiBudgetExceeded.organization'],
+  ['platform', 'common.apiFailure.aiBudgetExceeded.platform'],
+  ['event', 'common.apiFailure.aiBudgetExceeded.event'],
+]);
+
+/** The limit's sentence; `null` for a limit this client does not know, which keeps `detail`. */
+function aiBudgetMessage(limit: unknown, t: Translate): string | null {
+  const key = AI_BUDGET_KEYS.get(limit);
+  return key ? t(key) : null;
+}
+
 export function failureMessage(
   failure: ApiFailure,
   t: Translate,
@@ -237,20 +291,19 @@ export function failureMessage(
       if (failure.status >= 500 && failure.status !== 503) {
         return fallback ?? t('common.error');
       }
-      // The maintenance lockdown, by its code — see the header (ruling 326).
-      if (failure.code === 'admin_lockdown') {
-        return t('common.apiFailure.adminLockdown');
-      }
-      // Read-only mode, by its code: every save on every screen (ruling 334).
-      if (failure.code === 'read_only_mode') {
-        return t('common.apiFailure.readOnlyMode');
-      }
-      // Every rejected field, ahead of `detail`, which is only the first of
-      // them. Deliberately not guarded on length: with one entry the join IS
+      // A refusal one check answers to many screens, by its code. Then every
+      // rejected field, ahead of `detail`, which is only the first of them.
+      // Deliberately not guarded on length: with one entry the join IS
       // `detail`, so a `length > 1` test would be a branch whose two arms
       // cannot be told apart.
-      if (failure.validationErrors) return failure.validationErrors.join(VALIDATION_SEPARATOR);
-      return fileTooLargeMessage(failure, t) ?? failure.detail ?? fallback ?? t('common.error');
+      return (
+        codedRefusalMessage(failure, t) ??
+        failure.validationErrors?.join(VALIDATION_SEPARATOR) ??
+        fileTooLargeMessage(failure, t) ??
+        failure.detail ??
+        fallback ??
+        t('common.error')
+      );
   }
 }
 

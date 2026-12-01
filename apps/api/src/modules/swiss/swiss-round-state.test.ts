@@ -88,7 +88,7 @@ describe('SwissRoundStateService.refresh', () => {
       'm1',
     );
 
-    expect(next).toBe('running');
+    expect(next).toEqual({ status: 'running', moved: true });
     // A fresh chain per from() call, so the write is on the second one.
     expect(updateCalls(supabase)).toEqual([{ status: 'running' }]);
   });
@@ -105,7 +105,7 @@ describe('SwissRoundStateService.refresh', () => {
       'round-1',
     );
 
-    expect(next).toBe('completed');
+    expect(next).toEqual({ status: 'completed', moved: false });
     expect(updateCalls(supabase)).toEqual([]);
   });
 
@@ -123,7 +123,7 @@ describe('SwissRoundStateService.refresh', () => {
       'match-from-elsewhere',
     );
 
-    expect(next).toBe('completed');
+    expect(next).toEqual({ status: 'completed', moved: false });
   });
 
   it('writes the new status to the round it read, and to no other', async () => {

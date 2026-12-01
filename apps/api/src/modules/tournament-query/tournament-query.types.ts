@@ -1,6 +1,9 @@
+import type { Locale } from '@myclash/i18n';
 import type { ToolDefinition } from '../ai-providers/adapters/provider-adapter.interface';
+import type { EntrantKind } from '../events/tournament-kind';
 
-export type QueryLanguage = 'en' | 'fr';
+/** The screen's language: it words the whole answer, the summary too (ruling 1140). */
+export type QueryLanguage = Locale;
 export type QueryKind = 'result' | 'clarification' | 'refusal';
 export type RenderHint = 'table' | 'list' | 'card' | 'comparison' | 'summary_stats' | 'empty';
 export type PhaseFilter = 'pools' | 'elimination' | 'all';
@@ -19,8 +22,12 @@ export interface TournamentContext extends TournamentToolContext {
   tournamentId: string;
   eventId: string;
   organizationId: string;
+  /** The IANA zone of the Event's wall clock: the panel's times print in it (ruling 1142). */
+  timeZone: string;
   name: string;
   weapon: string | null;
+  /** Who enters: Fighters, or teams (ruling 1110: in a team Tournament the team is the entrant). */
+  entrantKind: EntrantKind;
 }
 
 export interface ToolCall {
@@ -62,9 +69,7 @@ export interface QueryEstimateResponse {
   allowed: boolean;
 }
 
-export interface ToolValidationResult {
-  ok: boolean;
-  message?: string;
-}
+/** A tool call's check: it passes, or it is refused with the sentence that says why. */
+export type ToolValidationResult = { ok: true } | { ok: false; message: string };
 
 export type TournamentToolDefinition = ToolDefinition;

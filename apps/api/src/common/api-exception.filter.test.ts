@@ -7,12 +7,14 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { AiSwitchedOffException } from './ai-switched-off.exception';
 import { OperationalUnavailableException } from './operational-exception';
 import type { ArgumentsHost } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiExceptionFilter,
   PROBLEM_JSON_CONTENT_TYPE,
+  problemOf,
   type ApiErrorResponse,
 } from './api-exception.filter';
 
@@ -363,6 +365,17 @@ describe('ApiExceptionFilter, what it reports (ruling 340)', () => {
   // plain 5xx, so new code cannot silence its own fault by borrowing a switch's code.
   it('still reports a plain 503 that borrows the code of a switch', () => {
     expect(reported(new ServiceUnavailableException({ code: 'read_only_mode' }))).toBe(1);
+  });
+
+  // An organisation that switched its own AI off: an answer too. Its words stay scrubbed.
+  it("does not report an organisation's own AI switch, and keeps its code, not its message", () => {
+    const off = new AiSwitchedOffException('AI features are disabled for this organization');
+    expect(reported(off)).toBe(0);
+    expect(problemOf(off)).toEqual({
+      statusCode: 503,
+      code: 'ai_switched_off',
+      message: 'Internal server error',
+    });
   });
 
   it('reports nothing below 500, as before', () => {

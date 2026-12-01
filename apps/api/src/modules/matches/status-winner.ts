@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { winnerColumns, type SideColumns } from './winner-columns';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The four side columns of a bout: a side is a Registration or a team (0282). */
 export const STATUS_WINNER_READ =
@@ -26,7 +27,7 @@ export async function statusWinnerColumns(
     .select(STATUS_WINNER_READ)
     .eq('id', matchId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of matches', error);
   if (!data) throw new NotFoundException(`Match ${matchId} not found`);
   try {
     return winnerColumns(data as SideColumns, winnerSideId);

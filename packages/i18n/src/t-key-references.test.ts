@@ -58,8 +58,8 @@ function findRepoRoot(): string {
 const REPO_ROOT = findRepoRoot();
 
 // Every surface that references i18n keys: the three FE app trees, the shared
-// packages that call `t()` / hold key literals, and the one API directory that
-// words the notices. Verified exhaustive — no key is referenced only outside
+// packages that call `t()` / hold key literals, and the two API directories that
+// word the notices and the query panel's answers. Verified exhaustive — no key is referenced only outside
 // this set (packages/i18n itself excluded; the rest of the API names no key).
 //
 // A root missing from this list does not weaken the FORWARD check, it breaks
@@ -98,6 +98,14 @@ const ROOTS = [
   // namespace as a whole literal. Only this directory, not the API's whole
   // source: a job id built there in a template would become a key prefix.
   'apps/api/src/modules/notifications/notice-texts',
+  // The query panel's answers (rulings 1138, 1140): the API words every key of the queryAnswers
+  // namespace there as a whole literal, in the screen's language, and Claude gets the English.
+  // Only this directory: no template in it may start with a dotted prefix.
+  'apps/api/src/modules/tournament-query',
+  // The organiser chat's notes (rulings 1172, 1173): the API words every key of the chatNotes
+  // namespace there as a whole literal, in the language of the screen that sent the message.
+  // Only this directory: no template in it may start with a dotted prefix.
+  'apps/api/src/modules/organizer-chat',
 ];
 
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);

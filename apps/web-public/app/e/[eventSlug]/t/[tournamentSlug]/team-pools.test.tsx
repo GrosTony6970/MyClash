@@ -145,12 +145,7 @@ describe("a team Pool's bout list", () => {
 
   it("still marks the reader's own bout by Registration, with no chip for a Fighter", async () => {
     await drawWithRead(
-      <PoolMatchesView
-        eventSlug="e"
-        tournamentSlug="t"
-        teams={false}
-        highlightRegistrationId="reg-ada"
-      />,
+      <PoolMatchesView eventSlug="e" tournamentSlug="t" teams={false} highlightSideId="reg-ada" />,
       read([FIGHTER_BOUT]),
     );
 

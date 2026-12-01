@@ -1,6 +1,7 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { assertQueryAccess } from './tournament-query.access';
+import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
+import { assertQueryAccess, queryTournamentContext } from './tournament-query.access';
 import type { TournamentContext } from './tournament-query.types';
 
 const eventId = '00000000-0000-4000-8000-000000000002';
@@ -58,6 +59,51 @@ const expected: Record<string, Record<Reader, boolean>> = {
   organizers_head_judges: { admin: true, referee: true, roster: false, stranger: false },
   anyone_with_tournament_access: { admin: true, referee: true, roster: true, stranger: false },
 };
+
+describe('queryTournamentContext', () => {
+  function readContext(zone: unknown, kind: unknown = 'individual') {
+    const row = {
+      id: 't1',
+      event_id: eventId,
+      name: 'Open',
+      weapon: null,
+      entrant_kind: kind,
+      events: { organization_id: orgId, timezone: zone },
+    };
+    const { calls, deps } = setup('admin', { tournaments: { data: row, error: null } });
+    return {
+      calls,
+      run: () => queryTournamentContext((deps as { supabase: never }).supabase, 't1'),
+    };
+  }
+
+  it('reads the Event zone and the kind with the Tournament, by the exact select', async () => {
+    const { calls, run } = readContext('America/New_York');
+    const context = await run();
+    expect(calls.map((call) => [call.table, call.select, call.eq])).toEqual([
+      [
+        'tournaments',
+        'id, event_id, name, weapon, entrant_kind, events(organization_id, timezone)',
+        [['id', 't1']],
+      ],
+    ]);
+    expect(context.timeZone).toBe('America/New_York');
+    expect(context.entrantKind).toBe('individual');
+  });
+
+  // Ruling 1110: in a team Tournament the team is the entrant; the tools read the kind here.
+  it('carries a team Tournament as team, and throws on a row read without its kind', async () => {
+    expect((await readContext('Europe/Paris', 'team').run()).entrantKind).toBe('team');
+    await expect(readContext('Europe/Paris', null).run()).rejects.toThrow(
+      "The Tournament's kind was not read",
+    );
+  });
+
+  it('reads an Event with no usable zone on the zone every reader falls back to', async () => {
+    expect((await readContext(null).run()).timeZone).toBe(DEFAULT_EVENT_TIMEZONE);
+    expect((await readContext('Mars/Olympus').run()).timeZone).toBe(DEFAULT_EVENT_TIMEZONE);
+  });
+});
 
 describe('assertQueryAccess', () => {
   for (const [policy, readers] of Object.entries(expected)) {

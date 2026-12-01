@@ -157,7 +157,10 @@ describe('the record of a bout (ruling 255)', () => {
   it.each(READS)('a bout that does not exist answers 404 for %s', async (_n, read) => {
     const s = setup('completed', 'editor');
 
-    await expect(read(s, 'm-none')).rejects.toThrow('Match not found');
+    await expect(read(s, 'm-none')).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Match not found', code: 'match_not_found' },
+    });
     expect(s.audit.listForMatch).not.toHaveBeenCalled();
     expect(s.forfeits.getActiveForfeit).not.toHaveBeenCalled();
   });

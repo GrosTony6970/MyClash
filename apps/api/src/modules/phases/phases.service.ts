@@ -41,15 +41,24 @@ import {
   poolEntrantColumns,
   type PoolSeatColumns,
 } from './pool-entrant';
-import { teamDrawOf, teamPoolMap, type DrawTeam } from './team-pool-draw';
+import { teamDrawOf, teamPoolMap, type TeamOrder } from './team-pool-draw';
+import {
+  countActiveRegistrations,
+  readPoolRegistrations,
+  readRatedRegistrations,
+  readTeamsForDraw,
+  readTournamentRosters,
+} from './entrant-reads';
+import { slotHolderHemaIds, teamRatings } from '../teams/team-rating';
 import {
   assertTeamBracket,
   assertTeamBracketType,
   assertTeamSeeding,
+  rankTeamsByRating,
   rankTeamsBySeed,
   rankTeamsRandom,
 } from './team-bracket-ranking';
-import { EMPTY_SLOT_SIDES, seatColumns } from './seat-columns';
+import { EMPTY_SLOT_SIDES, holdsSeats, seatColumns, type SlotSides } from './seat-columns';
 import { OrganizationsService } from '../organizations/organizations.service';
 // Value import: a DI dependency (see di-wiring.regression.test.ts).
 import { AssignmentBoardService, type JudgedWrite } from '../referees/assignment-board.service';
@@ -101,7 +110,10 @@ import {
 } from '@myclash/rules/results';
 import { rankBySeed, rankByRating, rankRandom, type SeedableEntrant } from '@myclash/rules/results';
 // Value import, not `import type`: Nest DI metadata.
-import { SwissStandingsService } from '../swiss/swiss-standings.service';
+import {
+  SwissStandingsService,
+  type SwissStandingsResponse,
+} from '../swiss/swiss-standings.service';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 
 /**
@@ -177,14 +189,31 @@ type SeedingResolution =
       warnings: SeedingWarning[];
       randomSeed?: number;
     }
-  | { ok: false; reason: 'no_pool_data' | 'pools_not_finished'; message: string };
+  | {
+      ok: false;
+      reason: 'no_pool_data' | 'pools_not_finished' | 'swiss_not_finished';
+      refusal: string;
+      /** What an organiser's click is answered, when it is not the 409 of the Pool gates. */
+      click?: BadRequestException;
+    };
+
+/** The Swiss phase a bracket seeds from is not over, or not there yet: not a fault, a wait. */
+class SwissNotFinished extends BadRequestException {}
+
+const swissIsOver = (standings: SwissStandingsResponse): boolean =>
+  Boolean(standings.finalized) ||
+  (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount);
+
 // Value import (not `import type`): NestJS DI dependency. Type-only erases the
 // runtime metadata, so poolStandings resolved to `undefined` — which made
 // computePoolGate vacuously "complete" and populateBracket fall back to
 // registration-seed instead of seeding from pool standings.
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
+import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { databaseReason, logReason } from '../../common/log-reason';
 
 @Injectable()
 export class PhasesService {
@@ -255,9 +284,10 @@ export class PhasesService {
       .select('weapon, event_id, entrant_kind, events(organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (tournamentError) throw new BadRequestException(tournamentError.message);
+    if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
     const kind = storedKind((tournament as { entrant_kind?: unknown } | null)?.entrant_kind);
-    // A team Tournament's Pools are drawn by seed or at random (ruling 971); refused fields first.
+    // A team Tournament's Pools are drawn by seed, by rating or at random (rulings 971, 1109);
+    // refused fields first.
     const teamDraw = teamDrawOf(kind, dto, () => randomInt(2 ** 31));
     const tournamentWeapon = (tournament as { weapon?: string | null } | null)?.weapon ?? null;
     const eventId = (tournament as { event_id?: string | null } | null)?.event_id ?? null;
@@ -276,23 +306,10 @@ export class PhasesService {
 
     // Fetch the entrants: the teams of a team Tournament (a team has no status: every one), else
     // the active registrations.
-    const teams = teamDraw ? await this.readTeamsForDraw(tournamentId) : [];
-    let allRegs: unknown[] = [];
-    if (!teamDraw) {
-      const { data: regs, error: regsError } = await this.supabase.service
-        .from('registrations')
-        .select(
-          // Walk persons.global_person_id to reach global_persons —
-          // registrations.fighter_id was retired in 0083. The rating is the
-          // roster row's, else the profile's (eventHemaRatingsId).
-          'id, seed, bib_number, persons(club_id, hema_ratings_id, global_persons(hema_ratings_id))',
-        )
-        .eq('tournament_id', tournamentId)
-        .in('status', ['registered', 'checked_in']);
-
-      if (regsError) throw new BadRequestException(regsError.message);
-      allRegs = regs ?? [];
-    }
+    const teams = teamDraw ? await readTeamsForDraw(this.supabase.service, tournamentId) : [];
+    const allRegs: unknown[] = teamDraw
+      ? []
+      : await readPoolRegistrations(this.supabase.service, tournamentId);
     const fighterCount = teamDraw ? teams.length : allRegs.length;
 
     // Resolve pool count. When there are zero fighters we still need a sensible
@@ -333,7 +350,14 @@ export class PhasesService {
     let costReport: unknown = null;
 
     if (fighterCount > 0 && teamDraw) {
-      for (const [poolIndex, ids] of teamPoolMap(teams, poolCount, teamDraw)) {
+      const order: TeamOrder =
+        teamDraw.teamSpread === 'rating'
+          ? {
+              teamSpread: 'rating',
+              ratings: await this.teamRatingsOf(tournamentId, tournamentWeapon),
+            }
+          : teamDraw;
+      for (const [poolIndex, ids] of teamPoolMap(teams, poolCount, order)) {
         poolMap.set(poolIndex, ids);
       }
     } else if (fighterCount > 0) {
@@ -417,8 +441,7 @@ export class PhasesService {
       .select('id')
       .single();
 
-    if (phaseError || !phase)
-      throw new BadRequestException(phaseError?.message ?? 'Failed to create phase');
+    if (phaseError || !phase) throw databaseFailed('the write of phases', phaseError ?? {});
     const phaseId = (phase as { id: string }).id;
 
     const createdPools: Array<{ id: string; name: string; matchCount: number }> = [];
@@ -436,8 +459,7 @@ export class PhasesService {
         .select('id')
         .single();
 
-      if (poolError || !pool)
-        throw new BadRequestException(poolError?.message ?? 'Failed to create pool');
+      if (poolError || !pool) throw databaseFailed('the write of pools', poolError ?? {});
       const poolId = (pool as { id: string }).id;
 
       // Insert pool_members — only when this pool has fighters. PostgREST
@@ -451,8 +473,7 @@ export class PhasesService {
             seed: seed + 1,
           })),
         );
-        if (memberRes.error)
-          throw new BadRequestException(memberRes.error.message ?? 'Failed to insert pool members');
+        if (memberRes.error) throw databaseFailed('the write of pool_members', memberRes.error);
 
         // bergerSchedule throws for n < 2 ("Need at least 2 players for a
         // round-robin"). The poolCount cap above prevents this on the
@@ -478,8 +499,7 @@ export class PhasesService {
               blue_score: 0,
             }));
             const matchRes = await this.supabase.service.from('matches').insert(matchInserts);
-            if (matchRes.error)
-              throw new BadRequestException(matchRes.error.message ?? 'Failed to insert matches');
+            if (matchRes.error) throw databaseFailed('the write of matches', matchRes.error);
           }
         }
       }
@@ -636,7 +656,7 @@ export class PhasesService {
     // A switch to team that committed after the kind check above: the database refuses a team
     // Tournament's double elimination (0290), and the door names it as its own check does.
     if (phaseError) {
-      throw entrantKindRefusal(phaseError) ?? new BadRequestException(phaseError.message);
+      throw entrantKindRefusal(phaseError) ?? databaseFailed('the write of phases', phaseError);
     }
     if (!phase) throw new BadRequestException('Failed to create phase');
     const phaseId = (phase as { id: string }).id;
@@ -651,26 +671,28 @@ export class PhasesService {
       );
 
     if (slotInsertError) {
-      throw new BadRequestException(slotInsertError.message);
+      throw databaseFailed('the write of bracket_slots', slotInsertError);
     }
 
+    await this.createInitialBracketMatches(insertedSlots ?? [], rulesetStamp, resetRound);
+    await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
+
     // Single-elim: identify the bronze slot (source_a_type === 'loser_of') and
-    // record its id in config_json so the frontend can locate it directly.
+    // record its id in config_json so the frontend can locate it directly. Last: a write that
+    // fails leaves a bracket with its bouts, which the organiser generates again.
     if (!isDoubleElim) {
       const bronzeSlot = (insertedSlots ?? []).find(
         (s) => (s as { source_a_type?: string }).source_a_type === 'loser_of',
       ) as { id: string } | undefined;
       if (bronzeSlot) {
         configJson['bronzeSlotId'] = bronzeSlot.id;
-        await this.supabase.service
+        const { error: bronzeErr } = await this.supabase.service
           .from('phases')
           .update({ config_json: configJson })
           .eq('id', phaseId);
+        if (bronzeErr) throw databaseFailed('the write of phases', bronzeErr);
       }
     }
-
-    await this.createInitialBracketMatches(insertedSlots ?? [], rulesetStamp, resetRound);
-    await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
 
     // Note: bye advancement moved to populateBracket — it only
     // makes sense once R1 has registrations.
@@ -708,7 +730,7 @@ export class PhasesService {
       .select('id, entrant_kind, events!inner(organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     let organizationId: string | null = null;
     if (actorUserId !== 'system') {
       const eventEmbed = (tournamentRow as Record<string, unknown> | null)?.['events'];
@@ -731,14 +753,9 @@ export class PhasesService {
    */
   private async countBracketEntrants(tournamentId: string, kind: EntrantKind): Promise<number> {
     if (kind === 'team') {
-      return (await this.readTeamsForDraw(tournamentId)).length;
+      return (await readTeamsForDraw(this.supabase.service, tournamentId)).length;
     }
-    const { data: regs } = await this.supabase.service
-      .from('registrations')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .in('status', ['registered', 'checked_in', 'done']);
-    return regs?.length ?? 0;
+    return countActiveRegistrations(this.supabase.service, tournamentId);
   }
 
   private async createInitialBracketMatches(
@@ -773,7 +790,7 @@ export class PhasesService {
     const { error } = await this.supabase.service
       .from('matches')
       .insert(readySlots.map((slot) => placeholderMatchRow(slot, rulesetStamp)));
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
   }
 
   /**
@@ -803,18 +820,20 @@ export class PhasesService {
       .select('config_json')
       .eq('id', phaseId)
       .maybeSingle();
-    if (phaseErr) throw new BadRequestException(phaseErr.message);
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     if (!phaseRow) throw new NotFoundException(`Phase ${phaseId} not found`);
     const config = ((phaseRow as { config_json?: Record<string, unknown> }).config_json ??
       {}) as Record<string, unknown>;
 
     // Refuse if the final or bronze match has already completed.
-    const { data: completed } = await this.supabase.service
+    const { data: completed, error: completedErr } = await this.supabase.service
       .from('matches')
       .select('id')
       .eq('phase_id', phaseId)
       .eq('status', 'completed')
       .limit(1);
+    // A fault is not "none completed": the lock would let the edit through.
+    if (completedErr) throw databaseFailed('the read of matches', completedErr);
     if ((completed ?? []).length > 0) {
       throw new ConflictException(
         'Bracket configuration is locked because at least one match has completed.',
@@ -855,7 +874,7 @@ export class PhasesService {
       .eq('id', phaseId)
       .select('id, config_json')
       .single();
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of phases', updateErr);
 
     await insertAuditLog(this.supabase.service, {
       actorUserId,
@@ -882,6 +901,9 @@ export class PhasesService {
    * The slot is taken from the generator rather than hand-written here: the
    * advancement ref strings must agree EXACTLY with what it emits, and a
    * second copy of them is a silent permanent stall waiting to happen.
+   *
+   * A read of the reset slot that fails is a fault, not "no reset slot yet": a second one would
+   * be made (ruling 1162).
    */
   private async syncGrandFinalResetSlot(
     phaseId: string,
@@ -894,22 +916,23 @@ export class PhasesService {
     const bracketSize = config['bracketSize'];
     if (typeof wbRounds !== 'number' || typeof lbRounds !== 'number') return;
     const resetRound = wbRounds + lbRounds + 2;
-
     if (!enabled) {
-      await this.supabase.service
+      const { error: deleteErr } = await this.supabase.service
         .from('bracket_slots')
         .delete()
         .eq('phase_id', phaseId)
         .eq('round', resetRound);
+      if (deleteErr) throw databaseFailed('the write of bracket_slots', deleteErr);
       return;
     }
 
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingErr } = await this.supabase.service
       .from('bracket_slots')
       .select('id')
       .eq('phase_id', phaseId)
       .eq('round', resetRound)
       .limit(1);
+    if (existingErr) throw databaseFailed('the read of bracket_slots', existingErr);
     if ((existing ?? []).length > 0) return;
     if (typeof fighterCount !== 'number' || typeof bracketSize !== 'number') return;
 
@@ -920,7 +943,7 @@ export class PhasesService {
     const reset = regenerated.slots.find((s) => s.section === 'RESET');
     if (!reset) return;
 
-    await this.supabase.service.from('bracket_slots').insert({
+    const { error: insertErr } = await this.supabase.service.from('bracket_slots').insert({
       phase_id: phaseId,
       round: reset.round,
       position: reset.position,
@@ -930,6 +953,7 @@ export class PhasesService {
       source_b_ref: reset.awaySource,
       ...EMPTY_SLOT_SIDES,
     });
+    if (insertErr) throw databaseFailed('the write of bracket_slots', insertErr);
   }
 
   /**
@@ -973,7 +997,7 @@ export class PhasesService {
       .in('round', [0, r1Round])
       .order('round', { ascending: true })
       .order('position', { ascending: true });
-    if (slotsErr) throw new BadRequestException(slotsErr.message);
+    if (slotsErr) throw databaseFailed('the read of bracket_slots', slotsErr);
     const slots = (r1Slots ?? []) as Array<{
       id: string;
       round: number;
@@ -987,12 +1011,14 @@ export class PhasesService {
     // Refuse if any R1 match has started.
     const slotIds = slots.map((s) => s.id);
     if (slotIds.length > 0) {
-      const { data: blockingMatches } = await this.supabase.service
+      const { data: blockingMatches, error: blockingErr } = await this.supabase.service
         .from('matches')
         .select('id, bracket_slot_id, status')
         .in('bracket_slot_id', slotIds)
         .not('status', 'eq', 'scheduled')
         .not('status', 'eq', 'voided');
+      // A fault is not "none started": the reseed would move the fighters of a bout under way.
+      if (blockingErr) throw databaseFailed('the read of matches', blockingErr);
       if ((blockingMatches ?? []).length > 0) {
         throw new ConflictException({
           message: 'Cannot reseed Round 1 — at least one match has already started.',
@@ -1032,6 +1058,17 @@ export class PhasesService {
     );
     const planBySlotId = new Map(plan.map((p) => [p.slotId, p]));
 
+    // The config the strategy is stamped into, read before any write: a fault here writes nothing.
+    // A fault is not an empty config either: the write after the slots would wipe the bracket's shape.
+    const { data: phaseRow, error: phaseErr } = await this.supabase.service
+      .from('phases')
+      .select('config_json')
+      .eq('id', phaseId)
+      .maybeSingle();
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
+    const config = ((phaseRow as { config_json?: Record<string, unknown> })?.config_json ??
+      {}) as Record<string, unknown>;
+
     for (const slot of slots) {
       const entrantA = planBySlotId.get(slot.id)?.entrantAId ?? null;
       const entrantB = planBySlotId.get(slot.id)?.entrantBId ?? null;
@@ -1039,14 +1076,16 @@ export class PhasesService {
         .from('bracket_slots')
         .update({ ...seatColumns(kind, 'a', entrantA), ...seatColumns(kind, 'b', entrantB) })
         .eq('id', slot.id);
-      if (updateErr) throw new BadRequestException(updateErr.message);
+      if (updateErr) throw databaseFailed('the write of bracket_slots', updateErr);
 
       // Update any scheduled match for this slot to point to the new fighters.
-      const { data: existingMatches } = await this.supabase.service
+      const { data: existingMatches, error: matchReadErr } = await this.supabase.service
         .from('matches')
         .select('id, status')
         .eq('bracket_slot_id', slot.id)
         .eq('status', 'scheduled');
+      // A fault is not "no bout yet": a second bout would be made for the slot.
+      if (matchReadErr) throw databaseFailed('the read of matches', matchReadErr);
       if (entrantA && entrantB) {
         const sides = {
           ...seatColumns(kind, 'red', entrantA),
@@ -1054,9 +1093,13 @@ export class PhasesService {
         };
         if ((existingMatches ?? []).length > 0) {
           const matchId = (existingMatches![0] as { id: string }).id;
-          await this.supabase.service.from('matches').update(sides).eq('id', matchId);
+          const { error: matchErr } = await this.supabase.service
+            .from('matches')
+            .update(sides)
+            .eq('id', matchId);
+          if (matchErr) throw databaseFailed('the write of matches', matchErr);
         } else {
-          await this.supabase.service.from('matches').insert({
+          const { error: matchErr } = await this.supabase.service.from('matches').insert({
             phase_id: phaseId,
             bracket_slot_id: slot.id,
             ...sides,
@@ -1065,23 +1108,21 @@ export class PhasesService {
             red_score: 0,
             blue_score: 0,
           });
+          if (matchErr) throw databaseFailed('the write of matches', matchErr);
         }
       }
     }
 
     // Persist the chosen strategy in config_json for future reference.
-    const { data: phaseRow } = await this.supabase.service
-      .from('phases')
-      .select('config_json')
-      .eq('id', phaseId)
-      .maybeSingle();
-    const config = ((phaseRow as { config_json?: Record<string, unknown> })?.config_json ??
-      {}) as Record<string, unknown>;
     config['seedingStrategy'] = dto.strategy;
     if (usedRandomSeed !== undefined) {
       config['seedingRandomSeed'] = usedRandomSeed;
     }
-    await this.supabase.service.from('phases').update({ config_json: config }).eq('id', phaseId);
+    const { error: configErr } = await this.supabase.service
+      .from('phases')
+      .update({ config_json: config })
+      .eq('id', phaseId);
+    if (configErr) throw databaseFailed('the write of phases', configErr);
 
     await insertAuditLog(this.supabase.service, {
       actorUserId,
@@ -1121,6 +1162,8 @@ export class PhasesService {
     seedingMode: 'overall' | 'top-n-per-pool';
     slotsSeeded: number;
     skipped?: string;
+    /** Whether the bracket changed: a populate that draws the same one again moves nothing. */
+    moved: boolean;
     /**
      * Which ranking source drove the bracket seeding. The FE branches
      * the success toast on this so straight-to-bracket tournaments
@@ -1135,7 +1178,7 @@ export class PhasesService {
     warnings: SeedingWarning[];
   }> {
     // 1. Bracket phase + auth context (joined via tournaments + events).
-    const { data: bracketPhase } = await this.supabase.service
+    const { data: bracketPhase, error: bracketPhaseErr } = await this.supabase.service
       .from('phases')
       .select(
         'id, type, config_json, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))',
@@ -1143,12 +1186,15 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .in('type', ['single_elim', 'double_elim'])
       .maybeSingle();
+    // A fault is not "no bracket": the organiser would be told to generate one.
+    if (bracketPhaseErr) throw databaseFailed('the read of phases', bracketPhaseErr);
     if (!bracketPhase) {
       if (options?.silentIfGateNotMet) {
         return {
           phaseId: '',
           seedingMode: 'overall',
           slotsSeeded: 0,
+          moved: false,
           skipped: 'no_bracket',
           source: 'pool-standings',
           warnings: [],
@@ -1183,44 +1229,54 @@ export class PhasesService {
     //    stay empty and the play-in can't be played (its winners never reach
     //    the round-1 "winner of R0Px" slots). Power-of-two brackets have no
     //    round-0 slots, so [0, 1] is a no-op for them.
-    const { data: seedSlots } = await this.supabase.service
+    const { data: seedSlots, error: seedSlotsErr } = await this.supabase.service
       .from('bracket_slots')
-      .select('id, round, position, source_a_ref, source_b_ref')
+      .select(
+        'id, round, position, source_a_ref, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
+      )
       .eq('phase_id', phaseId)
       .in('round', [0, 1])
       .order('round', { ascending: true })
       .order('position', { ascending: true });
+    // A fault is not "no Round-1 slot": the started check below would then look at nothing.
+    if (seedSlotsErr) throw databaseFailed('the read of bracket_slots', seedSlotsErr);
     const slots = (
-      (seedSlots ?? []) as Array<{
-        id: string;
-        round: number;
-        position: number;
-        source_a_ref: string | null;
-        source_b_ref: string | null;
-      }>
+      (seedSlots ?? []) as Array<
+        SlotSides & {
+          id: string;
+          round: number;
+          position: number;
+          source_a_ref: string | null;
+          source_b_ref: string | null;
+        }
+      >
     ).map((s) => ({
       id: s.id,
       position: s.position,
       // Map each side to the fighter whose rank == the slot's intended seed.
       seedA: parseSeed(s.source_a_ref),
       seedB: parseSeed(s.source_b_ref),
+      stored: s,
     }));
 
     // 5. Refuse if any R1 match has already started.
     if (slots.length > 0) {
       const slotIds = slots.map((s) => s.id);
-      const { data: blockingMatches } = await this.supabase.service
+      const { data: blockingMatches, error: blockingErr } = await this.supabase.service
         .from('matches')
         .select('id, bracket_slot_id, status')
         .in('bracket_slot_id', slotIds)
         .not('status', 'eq', 'scheduled')
         .not('status', 'eq', 'voided');
+      // A fault is not "none started": the populate would reseed a bracket under way.
+      if (blockingErr) throw databaseFailed('the read of matches', blockingErr);
       if ((blockingMatches ?? []).length > 0) {
         if (options?.silentIfGateNotMet) {
           return {
             phaseId,
             seedingMode,
             slotsSeeded: 0,
+            moved: false,
             skipped: 'r1_already_started',
             source: 'pool-standings',
             warnings: [],
@@ -1255,30 +1311,58 @@ export class PhasesService {
           phaseId,
           seedingMode,
           slotsSeeded: 0,
+          moved: false,
           skipped: resolved.reason,
           source: 'pool-standings',
           warnings: [],
         };
       }
-      throw new ConflictException(resolved.message);
+      throw resolved.click ?? new ConflictException(resolved.refusal);
     }
     const { rankings, source, warnings } = resolved;
     const usedRandomSeed = resolved.randomSeed;
 
-    // 7. Compute the plan + apply per-slot updates + match upsert.
+    // 7. Compute the plan.
     const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
     const plan = buildR1SeedingPlan(rankings, slots);
+
+    // 8. Persist seeding mode + topN on the phase config so the
+    //    auto-hook can reapply with the operator's last choice, and the PRNG
+    //    seed so it reproduces this draw exactly (and a contested draw can be
+    //    replayed). Written FIRST, before any slot: a failure here writes
+    //    nothing, and a failure in the slots below leaves the seed stored, so
+    //    the next populate draws the same bracket and then advances the byes.
+    //    Written last, its failure left a bracket that looked seeded with its
+    //    byes never advanced (step 10 is the only place they advance).
+    config['populateSeedingMode'] = seedingMode;
+    if (seedingMode === 'top-n-per-pool' && dto.topNPerPool !== undefined) {
+      config['populateTopNPerPool'] = dto.topNPerPool;
+    }
+    if (usedRandomSeed !== undefined) {
+      config['seedingRandomSeed'] = usedRandomSeed;
+    }
+    const { error: configErr } = await this.supabase.service
+      .from('phases')
+      .update({ config_json: config })
+      .eq('id', phaseId);
+    if (configErr) throw databaseFailed('the write of phases', configErr);
+
+    // 9. Apply per-slot updates + match upsert.
     let slotsSeeded = 0;
-    const slotPosById = new Map<string, number>(slots.map((s) => [s.id, s.position]));
+    let moved = false;
+    const slotById = new Map(slots.map((s) => [s.id, s]));
     for (const update of plan) {
+      const seats = {
+        ...seatColumns(kind, 'a', update.entrantAId),
+        ...seatColumns(kind, 'b', update.entrantBId),
+      };
       const { error: slotErr } = await this.supabase.service
         .from('bracket_slots')
-        .update({
-          ...seatColumns(kind, 'a', update.entrantAId),
-          ...seatColumns(kind, 'b', update.entrantBId),
-        })
+        .update(seats)
         .eq('id', update.slotId);
-      if (slotErr) throw new BadRequestException(slotErr.message);
+      if (slotErr) throw databaseFailed('the write of bracket_slots', slotErr);
+      const stored = slotById.get(update.slotId)?.stored;
+      if (!stored || !holdsSeats(stored, seats)) moved = true;
 
       // Match row: push whatever sides we know into the placeholder row
       // pre-created at generation (createInitialBracketMatches), inserting
@@ -1301,53 +1385,34 @@ export class PhasesService {
       const bothSidesKnown = !!update.entrantAId && !!update.entrantBId;
 
       if (Object.keys(knownSides).length > 0) {
-        const { data: existingMatch } = await this.supabase.service
-          .from('matches')
-          .select('id, status')
-          .eq('bracket_slot_id', update.slotId)
-          .maybeSingle();
-        if (existingMatch) {
-          await this.supabase.service
-            .from('matches')
-            .update(knownSides)
-            .eq('id', (existingMatch as { id: string }).id);
-        } else if (bothSidesKnown) {
-          await this.supabase.service.from('matches').insert({
-            phase_id: phaseId,
-            bracket_slot_id: update.slotId,
-            ...seatColumns(kind, 'red', update.entrantAId),
-            ...seatColumns(kind, 'blue', update.entrantBId),
-            ...rulesetStamp,
-            status: 'scheduled',
-            red_score: 0,
-            blue_score: 0,
-            match_number_label: String(slotPosById.get(update.slotId) ?? ''),
-          });
+        const toMake = bothSidesKnown
+          ? {
+              phase_id: phaseId,
+              bracket_slot_id: update.slotId,
+              ...seatColumns(kind, 'red', update.entrantAId),
+              ...seatColumns(kind, 'blue', update.entrantBId),
+              ...rulesetStamp,
+              status: 'scheduled',
+              red_score: 0,
+              blue_score: 0,
+              match_number_label: String(slotById.get(update.slotId)?.position ?? ''),
+            }
+          : null;
+        // The slot's LIVE bout: a voided one keeps its slot beside it (0094).
+        if (await seatSlotMatch(this.supabase.service, update.slotId, knownSides, toMake)) {
+          moved = true;
         }
       }
       // Counts slots seeded on BOTH sides, i.e. playable now — unchanged.
       if (bothSidesKnown) slotsSeeded++;
     }
 
-    // 8. Persist seeding mode + topN on the phase config so the
-    //    auto-hook can reapply with the operator's last choice.
-    config['populateSeedingMode'] = seedingMode;
-    if (seedingMode === 'top-n-per-pool' && dto.topNPerPool !== undefined) {
-      config['populateTopNPerPool'] = dto.topNPerPool;
-    }
-    // Persist the PRNG seed so the auto-hook reapplying this draw reproduces
-    // it exactly, and so the draw can be replayed if it is ever contested.
-    if (usedRandomSeed !== undefined) {
-      config['seedingRandomSeed'] = usedRandomSeed;
-    }
-    await this.supabase.service.from('phases').update({ config_json: config }).eq('id', phaseId);
-
-    // 9. Advance bye slots so single-side R1 slots cascade.
+    // 10. Advance bye slots so single-side R1 slots cascade.
     if (this.bracketAdvance) {
-      await this.bracketAdvance.advanceByeSlots(phaseId);
+      if (await this.bracketAdvance.advanceByeSlots(phaseId)) moved = true;
     }
 
-    // 10. Audit log.
+    // 11. Audit log.
     await insertAuditLog(this.supabase.service, {
       actorUserId,
       action: 'phase.bracket_populated',
@@ -1369,7 +1434,7 @@ export class PhasesService {
       `Populated bracket (phase=${phaseId}, mode=${seedingMode}, strategy=${strategy}, slotsSeeded=${slotsSeeded}, source=${source})`,
     );
     await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
-    return { phaseId, seedingMode, slotsSeeded, source, warnings };
+    return { phaseId, seedingMode, slotsSeeded, moved, source, warnings };
   }
 
   /**
@@ -1388,12 +1453,14 @@ export class PhasesService {
   private async loadPoolSeedingContext(
     tournamentId: string,
   ): Promise<{ hasPoolPhase: boolean; perPool: PerPoolStandings | null }> {
-    const { data: poolPhase } = await this.supabase.service
+    const { data: poolPhase, error: poolPhaseError } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
+    // A fault is not "no pool phase": that would seed the bracket from the Registrations.
+    if (poolPhaseError) throw databaseFailed('the read of phases', poolPhaseError);
     if (!poolPhase) return { hasPoolPhase: false, perPool: null };
     if (!this.poolStandings) return { hasPoolPhase: true, perPool: null };
     // Need per-pool data to (a) check completion + (b) feed the snake builder
@@ -1409,9 +1476,11 @@ export class PhasesService {
    * Extracted from `populateBracket` so a READ can ask the same question
    * without a write path's right to throw: the bracket page needs to know
    * whether the slots still agree with the standings, and a 409 is not an
-   * answer it can render. The two pool gates therefore come back as
-   * `ok: false`; `populateBracket` maps them onto the `skipped` strings and
-   * exception it has always returned, so nothing about that endpoint changed.
+   * answer it can render. The two pool gates and the Swiss one therefore come
+   * back as `ok: false`; `populateBracket` maps them onto the `skipped` strings
+   * and exception it has always returned, so nothing about that endpoint changed.
+   * The auto-populate asks after EVERY Pool and Swiss bout, so "not yet" must
+   * never read as a failure to fill the bracket (ruling 1176).
    *
    * The two BadRequests below stay throws on purpose. They are not "not yet" —
    * they are a misconfigured tournament, and the read never reaches them (it
@@ -1441,16 +1510,15 @@ export class PhasesService {
       // instead. Refusing is the entire behavioural difference between
       // `by-pool-rank` and the default.
       if (strategy === 'by-pool-rank') {
-        throw new BadRequestException(
+        const click = new BadRequestException(
           'Seeding strategy "by-pool-rank" requires a pool phase — this tournament has none. Pick another strategy or generate pools first.',
         );
+        if (!(await this.swissUnderWay(tournamentId))) throw click;
+        return { ok: false, reason: 'swiss_not_finished', refusal: click.message, click };
       }
       // FE branches the success toast on `source` so straight-to-bracket
       // tournaments see an honest message instead of the pool-standings text.
-      return {
-        ok: true,
-        ...(await this.resolveRegistrationRanking(tournamentId, input.kind, strategy, input)),
-      };
+      return this.rankedByRegistrations(tournamentId, input);
     }
 
     // Empty perPool means "pool phase exists but no pools created yet" (or the
@@ -1462,11 +1530,11 @@ export class PhasesService {
       return {
         ok: false,
         reason: 'no_pool_data',
-        message: 'No pool data available — generate pools and play matches first.',
+        refusal: 'No pool data available — generate pools and play matches first.',
       };
     }
     if (!perPool.every((p) => p.status === 'completed')) {
-      return { ok: false, reason: 'pools_not_finished', message: 'Pools have not finished yet' };
+      return { ok: false, reason: 'pools_not_finished', refusal: 'Pools have not finished yet' };
     }
 
     if (strategy === 'by-rating' || strategy === 'random' || strategy === 'by-swiss-rank') {
@@ -1474,10 +1542,7 @@ export class PhasesService {
       // data that has nothing to do with pool results. `by-swiss-rank` is here
       // because a three-stage tournament (pools → Swiss → bracket) HAS a pool
       // phase but seeds its bracket from the Swiss phase that came after it.
-      return {
-        ok: true,
-        ...(await this.resolveRegistrationRanking(tournamentId, input.kind, strategy, input)),
-      };
+      return this.rankedByRegistrations(tournamentId, input);
     }
 
     if (input.seedingMode === 'top-n-per-pool') {
@@ -1511,6 +1576,27 @@ export class PhasesService {
     };
   }
 
+  /** `resolveRegistrationRanking`, its Swiss gate as the Pool gates are: "not yet", not a throw. */
+  private async rankedByRegistrations(
+    tournamentId: string,
+    input: { kind: EntrantKind; strategy: SeedingStrategy; randomSeed?: number },
+  ): Promise<SeedingResolution> {
+    const { kind, strategy } = input;
+    try {
+      const ranking = await this.resolveRegistrationRanking(tournamentId, kind, strategy, input);
+      return { ok: true, ...ranking };
+    } catch (err) {
+      if (!(err instanceof SwissNotFinished)) throw err;
+      return { ok: false, reason: 'swiss_not_finished', refusal: err.message, click: err };
+    }
+  }
+
+  /** A Swiss phase of this Tournament still has rounds to fight. */
+  private async swissUnderWay(tournamentId: string): Promise<boolean> {
+    const standings = await this.swissStandings?.getSwissStandings(tournamentId);
+    return standings?.phaseId != null && !swissIsOver(standings);
+  }
+
   async listTournamentPools(tournamentId: string) {
     const { data: phase, error: phaseError } = await this.supabase.service
       .from('phases')
@@ -1518,7 +1604,7 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
-    if (phaseError) throw new BadRequestException(phaseError.message);
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     if (!phase) return { phaseId: null, pools: [] };
 
     const phaseId = (phase as { id: string }).id;
@@ -1531,13 +1617,15 @@ export class PhasesService {
       )
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
 
-    const weightedRatings = await this.weightedRatingsForTournament(tournamentId);
+    const weightedRatings = await this.weightedRatingsForTournament(tournamentId, true);
+    const rows = (data ?? []) as Array<Record<string, unknown>>;
+    const teamRatings = await this.poolTeamRatings(tournamentId, rows);
 
     return {
       phaseId,
-      pools: ((data ?? []) as Array<Record<string, unknown>>).map((pool) => ({
+      pools: rows.map((pool) => ({
         id: pool['id'],
         name: pool['name'],
         members: ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>).map((member) => ({
@@ -1545,6 +1633,7 @@ export class PhasesService {
             member['registrations'] as PoolSeatRegistration | null,
             member['teams'] as TeamEmbed | null,
             weightedRatings,
+            teamRatings,
           ),
           seed: member['seed'] ?? 0,
         })),
@@ -1593,12 +1682,14 @@ export class PhasesService {
     const select = opts.withRatings
       ? 'id, seed, bib_number, persons(hema_ratings_id, global_persons(hema_ratings_id))'
       : 'id, seed, bib_number';
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select(select)
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in', 'done'])
       .order('seed', { ascending: true, nullsFirst: false });
+    // A fault is not "nobody to seed": the bracket would be filled with empty slots.
+    if (error) throw databaseFailed('the read of registrations', error);
     return ((data ?? []) as unknown as Array<Record<string, unknown>>).map((row) => {
       // registrations.person_id is a plain FK, so `persons` embeds as an
       // object, not an array (see the embed-flip trap in the docs).
@@ -1650,8 +1741,8 @@ export class PhasesService {
 
   /**
    * The Round-1 order of a team Tournament's teams (ruling 982, call 3): by seed, ranked 1..N in
-   * that order, or a draw its seed replays. A strategy a team does not take is refused before the
-   * read.
+   * that order; by the teams' rating (ruling 1109), the unrated last; or a draw its seed replays.
+   * A strategy a team does not take is refused before the read.
    */
   private async resolveTeamRanking(
     tournamentId: string,
@@ -1659,7 +1750,11 @@ export class PhasesService {
     opts: { randomSeed?: number },
   ): Promise<EntrantRanking> {
     assertTeamSeeding(strategy);
-    const teams = await this.readTeamsForDraw(tournamentId);
+    const teams = await readTeamsForDraw(this.supabase.service, tournamentId);
+    if (strategy === 'by-rating') {
+      const ratings = await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId));
+      return { rankings: rankTeamsByRating(teams, ratings), source: 'rating', warnings: [] };
+    }
     if (strategy !== 'random') {
       return { rankings: rankTeamsBySeed(teams), source: 'registration-seed', warnings: [] };
     }
@@ -1690,15 +1785,12 @@ export class PhasesService {
     }
     const standings = await this.swissStandings.getSwissStandings(tournamentId);
     if (!standings.phaseId) {
-      throw new BadRequestException(
+      throw new SwissNotFinished(
         'by-swiss-rank seeding needs a Swiss phase on this tournament; none was found.',
       );
     }
-    const complete =
-      Boolean(standings.finalized) ||
-      (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount);
-    if (!complete) {
-      throw new BadRequestException(
+    if (!swissIsOver(standings)) {
+      throw new SwissNotFinished(
         `by-swiss-rank seeding needs the Swiss phase to be finished — ${standings.roundsCompleted} of ${standings.roundCount} rounds are complete. Finalise it early if the phase is being cut short.`,
       );
     }
@@ -1748,28 +1840,72 @@ export class PhasesService {
     ];
   }
 
-  private async weightedRatingsForTournament(tournamentId: string): Promise<Map<string, number>> {
-    if (!this.hemaRatings) return new Map<string, number>();
-    const { data: tournament } = await this.supabase.service
+  /** The Tournament's weapon, to rate by; null with no ratings service or no weapon. */
+  private async ratingWeapon(tournamentId: string): Promise<string | null> {
+    if (!this.hemaRatings) return null;
+    const { data: tournament, error } = await this.supabase.service
       .from('tournaments')
       .select('weapon')
       .eq('id', tournamentId)
       .maybeSingle();
-    const weapon = (tournament as { weapon?: string | null } | null)?.weapon ?? null;
-    if (!weapon) return new Map<string, number>();
-    const { data: regs } = await this.supabase.service
-      .from('registrations')
-      .select('persons(hema_ratings_id, global_persons(hema_ratings_id))')
-      .eq('tournament_id', tournamentId);
+    // A failed read is not "no weapon": that would seed by seed and still say "by rating".
+    if (error) throw databaseFailed('the read of tournaments', error);
+    return (tournament as { weapon?: string | null } | null)?.weapon ?? null;
+  }
+
+  /** The ratings of the teams seated in these Pools. A Pool of Fighters reads no roster. */
+  private async poolTeamRatings(
+    tournamentId: string,
+    pools: Array<Record<string, unknown>>,
+  ): Promise<Map<string, number>> {
+    const seatsATeam = pools.some((pool) =>
+      ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>).some(
+        (member) => member['teams'] != null,
+      ),
+    );
+    if (!seatsATeam) return new Map<string, number>();
+    return this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId), true);
+  }
+
+  private async weightedRatingsForTournament(
+    tournamentId: string,
+    display = false,
+  ): Promise<Map<string, number>> {
+    const weapon = await this.ratingWeapon(tournamentId);
+    if (!this.hemaRatings || !weapon) return new Map<string, number>();
+    const regs = await readRatedRegistrations(this.supabase.service, tournamentId);
     const hemaIds = Array.from(
       new Set(
-        ((regs ?? []) as Array<Record<string, unknown>>)
+        regs
           .map((reg) => eventHemaRatingsId(reg['persons'] as RatedPerson | null))
           .filter((id): id is string => Boolean(id)),
       ),
     );
     if (hemaIds.length === 0) return new Map<string, number>();
-    return this.hemaRatings.resolveWeightedRatings(hemaIds, weapon);
+    // A draw reads strict (a failed read stops it); a screen that only paints ratings best-effort.
+    return display
+      ? this.hemaRatings.resolveWeightedRatings(hemaIds, weapon, { bestEffort: true })
+      : this.hemaRatings.resolveWeightedRatings(hemaIds, weapon);
+  }
+
+  /**
+   * Each rated team's rating, by team id (`teamRatings`, ruling 1109). No ratings service or no
+   * weapon rates nobody, so every order falls back to seed order, as a Fighter's does. A team the
+   * roster read does not return is unrated, never dropped: the draw keeps its own team read.
+   */
+  private async teamRatingsOf(
+    tournamentId: string,
+    weapon: string | null,
+    display = false,
+  ): Promise<Map<string, number>> {
+    if (!this.hemaRatings || !weapon) return new Map<string, number>();
+    const rosters = await readTournamentRosters(this.supabase.service, tournamentId);
+    const holders = slotHolderHemaIds(rosters);
+    // A draw reads strict; a screen that only paints each seat's rating, best-effort.
+    const ratings = display
+      ? await this.hemaRatings.resolveWeightedRatings(holders, weapon, { bestEffort: true })
+      : await this.hemaRatings.resolveWeightedRatings(holders, weapon);
+    return teamRatings(rosters, ratings);
   }
 
   /**
@@ -1809,10 +1945,12 @@ export class PhasesService {
     // because referee_assignments_scope_check forbids a null match_id at
     // scope_type='match'. Migration 0179 makes those FKs CASCADE, so the DB is
     // now the one owner of this cleanup and every other delete path gets it too.
-    const { data: matchRows } = await this.supabase.service
+    const { data: matchRows, error: matchesErr } = await this.supabase.service
       .from('matches')
       .select('id')
       .eq('phase_id', phaseId);
+    // Read before the delete, so a fault stops it: the audit trail would count no bout gone.
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matchIds = ((matchRows ?? []) as Array<{ id: string }>).map((m) => m.id);
 
     // Drop the phase — bracket_slots, matches, and match_events cascade.
@@ -1843,10 +1981,12 @@ export class PhasesService {
   ): Promise<void> {
     const { organizationId, actorUserId, confirmed } = by;
     await this.assertForceRegenerationAllowed(phaseId, organizationId, actorUserId, confirmed);
-    const { data: doomed } = await this.supabase.service
+    const { data: doomed, error: doomedErr } = await this.supabase.service
       .from('matches')
       .select('id, status')
       .eq('phase_id', phaseId);
+    // Read before the delete, so a fault stops it: the audit trail would count no bout gone.
+    if (doomedErr) throw databaseFailed('the read of matches', doomedErr);
     const doomedRows = (doomed ?? []) as Array<{ status: string }>;
 
     await this.deletePhaseAndBouts(phaseId, actorUserId);
@@ -1877,7 +2017,7 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .in('type', ['single_elim', 'double_elim'])
       .maybeSingle();
-    if (phaseError) throw new BadRequestException(phaseError.message);
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     if (!phase) return null;
 
     const phaseId = (phase as { id: string }).id;
@@ -1889,7 +2029,7 @@ export class PhasesService {
       )
       .eq('phase_id', phaseId)
       .order('round', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of bracket_slots', error);
 
     // Enrich slots so the response shape matches BracketSlotData on
     // the frontend. The projection used to return raw bracket_slots
@@ -1925,12 +2065,15 @@ export class PhasesService {
       }
     >();
     if (slotIds.length > 0) {
-      const { data: matchRows } = await this.supabase.service
+      const { data: matchRows, error: matchesErr } = await this.supabase.service
         .from('matches')
         .select(
           'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, lice_id, scheduled_at',
         )
         .in('bracket_slot_id', slotIds);
+      // Strict: who won each bout ranks the Tournament (`tournament-placement`), and a fault is
+      // not "no bout played".
+      if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
       for (const m of (matchRows ?? []) as Array<{
         id: string;
         bracket_slot_id: string;
@@ -1971,10 +2114,13 @@ export class PhasesService {
     );
     const regById = new Map<string, RegistrationEmbed<Club>>();
     if (regIds.length > 0) {
-      const { data: regRows } = await this.supabase.service
+      const { data: regRows, error: regErr } = await this.supabase.service
         .from('registrations')
         .select('id, persons(given_name, family_name, clubs(name))')
         .in('id', regIds);
+      // Strict: the final ranking skips a side with no name (`final-ranking-core.ts`), so a
+      // nameless bracket ranks nobody, and a League recompute would delete its results.
+      if (regErr) throw databaseFailed('the read of registrations', regErr);
       for (const r of (regRows ?? []) as RegRow[]) {
         const person = Array.isArray(r.persons) ? (r.persons[0] ?? null) : r.persons;
         const clubsEmbed = person?.clubs ?? null;
@@ -1994,11 +2140,13 @@ export class PhasesService {
     let entrantKind: unknown;
     let weapon: string | null = null;
     if (rawSlots.length > 0) {
-      const { data: tournamentRow } = await this.supabase.service
+      const { data: tournamentRow, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
         .select('event_id, entrant_kind, weapon')
         .eq('id', tournamentId)
         .maybeSingle();
+      // Strict: the seeding drift judges by the kind, and a guessed one could raise a false banner.
+      if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
       const row = tournamentRow as {
         event_id: string | null;
         entrant_kind?: unknown;
@@ -2008,10 +2156,17 @@ export class PhasesService {
       weapon = row?.weapon ?? null;
       const eventId = row?.event_id ?? null;
       if (eventId) {
-        const { data: liceRows } = await this.supabase.service
+        const { data: liceRows, error: liceErr } = await this.supabase.service
           .from('lices')
           .select('id, name')
           .eq('event_id', eventId);
+        // Best-effort, logged (ruling 1162): a piste name only paints a card, nothing decides
+        // with it, so a fault shows the bracket without them rather than taking the page down.
+        if (liceErr) {
+          this.logger.warn(
+            `the read of lices failed, the bracket is shown without piste names: ${databaseReason(liceErr)}`,
+          );
+        }
         for (const l of (liceRows ?? []) as Array<{ id: string; name: string | null }>) {
           if (l.name) liceNameById.set(l.id, l.name);
         }
@@ -2137,7 +2292,7 @@ export class PhasesService {
       perPool: poolGate.perPool,
     }).catch((error: unknown) => {
       this.logger.warn(
-        `Seeding-drift check failed for tournament ${tournamentId}: ${String(error)}`,
+        `Seeding-drift check failed for tournament ${tournamentId}: ${logReason(error)}`,
       );
       return {
         state: 'not-applicable',
@@ -2298,10 +2453,7 @@ export class PhasesService {
     try {
       const standings = await this.swissStandings.getSwissStandings(tournamentId);
       if (!standings.phaseId || standings.rows.length === 0) return false;
-      return (
-        Boolean(standings.finalized) ||
-        (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount)
-      );
+      return swissIsOver(standings);
     } catch {
       return false;
     }
@@ -2359,7 +2511,7 @@ export class PhasesService {
       .eq('id', phaseId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of phases', error);
     if (!data) throw new NotFoundException(`Phase ${phaseId} not found`);
     return data as Record<string, unknown>;
   }
@@ -2374,7 +2526,7 @@ export class PhasesService {
       )
       .eq('id', poolId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
     if (!data) throw new NotFoundException(`Pool ${poolId} not found`);
     const row = data as Record<string, unknown>;
     const phase = row['phases'] as Record<string, unknown>;
@@ -2427,7 +2579,7 @@ export class PhasesService {
       .select('id, status')
       .eq(column, id)
       .in('status', [...FOUGHT_STATUSES]);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []).map((row) => (row as { id: string }).id);
   }
 
@@ -2558,7 +2710,7 @@ export class PhasesService {
       // just changed is one round trip instead of two, and cannot drift.
       .eq('pool_id', poolId)
       .select('id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
 
     // The time did not move, only the piste, and a queued alert names the piste
     // as well as the time. Frozen at enqueue, it would go on naming the piste
@@ -2591,7 +2743,7 @@ export class PhasesService {
       .select('id, scheduled_at')
       .eq('pool_id', poolId)
       .order('match_number_label', { ascending: true });
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matches = ((matchesData ?? []) as Array<{ id: string; scheduled_at: string | null }>).map(
       (m) => ({ id: m.id, scheduledAt: m.scheduled_at }),
     );
@@ -2646,7 +2798,7 @@ export class PhasesService {
       .from('matches')
       .select('id')
       .eq('pool_id', poolId);
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
 
     let judged: JudgedWrite = { stored: [], matchIds, skippedMatchIds: [] };
@@ -2669,7 +2821,7 @@ export class PhasesService {
         p_match_ids: judged.matchIds,
         p_conflicts: judged.stored,
       });
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the call of replace_match_referee_role', error);
     }
 
     return { poolId, role, refereeId, skippedMatchIds: judged.skippedMatchIds };
@@ -2687,7 +2839,7 @@ export class PhasesService {
       .eq('id', poolId)
       .select('id, name')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of pools', error);
     return data;
   }
 
@@ -2702,12 +2854,13 @@ export class PhasesService {
     // The Registration must be of the Pool's own Tournament: an editor of one club's Event must
     // not pool a Registration of another's. The refusal is the one of a missing id, so an
     // outsider learns nothing about an id that exists elsewhere.
-    const { data: registration } = await this.supabase.service
+    const { data: registration, error } = await this.supabase.service
       .from('registrations')
       .select('id, status')
       .eq('id', registrationId)
       .eq('tournament_id', dst.tournamentId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of registrations', error);
     if (!registration) {
       throw new BadRequestException(`Registration ${registrationId} not found`);
     }
@@ -2735,7 +2888,7 @@ export class PhasesService {
       .eq('id', teamId)
       .eq('tournament_id', dst.tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of teams', error);
     if (!team) throw new BadRequestException(`Team ${teamId} not found`);
 
     const moved = await this.seatEntrant(dst, poolId, 'team_id', teamId);
@@ -2744,7 +2897,14 @@ export class PhasesService {
 
   /**
    * Seats one entrant in `poolId`, out of any other Pool of its Tournament, and makes the bouts
-   * of every Pool it touched again. False when it already sits there.
+   * of every Pool it touched again. False when it already sits there and the bouts say so.
+   *
+   * There is no transaction. What the move is decided from is read before the first write, so a
+   * failed read there changes nothing; each Pool's bouts are made after the seats, and a fault there
+   * leaves a half move that a second call finishes: the Pools are found by the bouts that name the
+   * entrant too, and a Pool keeps its old bouts until the new ones are in. Anna, moved out of Pool 1,
+   * whose bouts still name her; Anna, seated in Pool 2, which has no bout of hers, or still has the
+   * bouts of before her: a second call makes both Pools again.
    */
   private async seatEntrant(
     dst: { tournamentId: string; phaseId: string },
@@ -2753,59 +2913,59 @@ export class PhasesService {
     entrantId: string,
   ): Promise<boolean> {
     // Find any existing membership for this entrant in pools of the same tournament.
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingErr } = await this.supabase.service
       .from('pool_members')
       .select('id, pool_id, pools!inner(phase_id, phases!inner(tournament_id))')
       .eq(column, entrantId);
+    // A fault is not "seated nowhere": the entrant would sit in two Pools.
+    if (existingErr) throw databaseFailed('the read of pool_members', existingErr);
     const stale = ((existing ?? []) as Array<Record<string, unknown>>).filter((row) => {
       const pool = row['pools'] as Record<string, unknown>;
       const phase = pool['phases'] as Record<string, unknown>;
       return (phase['tournament_id'] as string) === dst.tournamentId;
     });
 
-    const sourcePoolIds = new Set<string>();
-    for (const row of stale) {
-      const fromPoolId = row['pool_id'] as string;
-      if (fromPoolId === poolId) {
-        // Already in destination; no-op
-        return false;
-      }
-      sourcePoolIds.add(fromPoolId);
-      await this.assertPoolEditable(fromPoolId);
+    const { data: dstMembers, error: dstErr } = await this.supabase.service
+      .from('pool_members')
+      .select('seed')
+      .eq('pool_id', poolId);
+    if (dstErr) throw databaseFailed('the read of pool_members', dstErr);
+    const seeds = ((dstMembers ?? []) as Array<{ seed: number }>).map((m) => m.seed ?? 0);
+
+    const boutPoolIds = await this.poolsWithBoutsOf(dst.phaseId, column, entrantId);
+    const seatPoolIds = stale.map((row) => row['pool_id'] as string);
+    const seatedHere = seatPoolIds.includes(poolId);
+    const sourcePoolIds = new Set(
+      [...seatPoolIds, ...boutPoolIds].filter((fromPoolId) => fromPoolId !== poolId),
+    );
+    const boutsHere = boutPoolIds.has(poolId) || seeds.length < 2;
+    if (seatedHere && boutsHere && sourcePoolIds.size === 0) {
+      if (await this.hasOneRoundRobin(poolId, seeds.length)) return false;
     }
+    for (const fromPoolId of sourcePoolIds) await this.assertPoolEditable(fromPoolId);
 
     const rulesetStamp = await this.poolRulesetStamp(dst.phaseId);
 
     // Remove any stale membership rows for this entrant
-    if (stale.length > 0) {
+    const left = seatPoolIds.filter((fromPoolId) => fromPoolId !== poolId);
+    if (left.length > 0) {
       const { error: delErr } = await this.supabase.service
         .from('pool_members')
         .delete()
         .eq(column, entrantId)
-        .in(
-          'pool_id',
-          stale.map((row) => row['pool_id'] as string),
-        );
-      if (delErr) throw new BadRequestException(delErr.message);
+        .in('pool_id', left);
+      if (delErr) throw databaseFailed('the write of pool_members', delErr);
     }
 
     // Append at the end (next seed in destination)
-    const { data: dstMembers } = await this.supabase.service
-      .from('pool_members')
-      .select('seed')
-      .eq('pool_id', poolId);
-    const nextSeed =
-      ((dstMembers ?? []) as Array<{ seed: number }>).reduce(
-        (max, m) => Math.max(max, m.seed ?? 0),
-        0,
-      ) + 1;
-
-    const { error: insErr } = await this.supabase.service.from('pool_members').insert({
-      pool_id: poolId,
-      [column]: entrantId,
-      seed: nextSeed,
-    });
-    if (insErr) throw new BadRequestException(insErr.message);
+    if (!seatedHere) {
+      const { error: insErr } = await this.supabase.service.from('pool_members').insert({
+        pool_id: poolId,
+        [column]: entrantId,
+        seed: Math.max(0, ...seeds) + 1,
+      });
+      if (insErr) throw databaseFailed('the write of pool_members', insErr);
+    }
 
     await this.regeneratePoolMatches(poolId, rulesetStamp);
     for (const sourcePoolId of sourcePoolIds) {
@@ -2819,29 +2979,115 @@ export class PhasesService {
     return true;
   }
 
-  /** `entrantId` is the seat's side key: a team id in a team Tournament, else a Registration id. */
+  /** The Pools of a phase whose bouts name this entrant. */
+  private async poolsWithBoutsOf(
+    phaseId: string,
+    column: 'registration_id' | 'team_id',
+    entrantId: string,
+  ): Promise<Set<string>> {
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .select('pool_id')
+      .eq('phase_id', phaseId)
+      .not('pool_id', 'is', null)
+      .or(`red_${column}.eq.${entrantId},blue_${column}.eq.${entrantId}`);
+    if (error) throw databaseFailed('the read of matches', error);
+    return new Set(((data ?? []) as Array<{ pool_id: string }>).map((bout) => bout.pool_id));
+  }
+
+  /** Not two sets of bouts: the old ones stay when the new ones are in and their delete failed. */
+  private async hasOneRoundRobin(poolId: string, seats: number): Promise<boolean> {
+    const { count, error } = await this.supabase.service
+      .from('matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('pool_id', poolId);
+    if (error) throw databaseFailed('the read of matches', error);
+    return count === (seats * (seats - 1)) / 2;
+  }
+
+  /**
+   * `entrantId` is the seat's side key: a team id in a team Tournament, else a Registration id.
+   *
+   * The bouts without her come first, then her seat. There is no transaction: she stays on the
+   * screen until her seat goes, so a second call repairs a Remove that stopped half-way. A move that
+   * stopped half-way may have left her bouts in a Pool she sits in no more: that Pool is made again
+   * too, unless it has started (`unstartedPools`).
+   *
+   * THE RACES. A set of bouts made from seats read before her seat goes has her in it. Another
+   * organiser seats somebody in this Pool, or takes a second Fighter out of it, in that moment. She
+   * is then on no seat with bouts in the Pool; the next seat edit of this Pool, or of hers, makes
+   * them again. One organiser's page sends one seat edit at a time, but a first Remove whose answer
+   * was lost may still run behind the second one: it takes a seat given back in that moment.
+   */
   async removePoolMember(poolId: string, entrantId: string, userId: string) {
     const pool = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
+    const { member } = poolEntrantColumns(pool.entrantKind);
+    const leftPoolIds = await this.unstartedPools(
+      await this.poolsLeftWithBoutsOf(poolId, pool.phaseId, member, entrantId),
+      entrantId,
+    );
     const rulesetStamp = await this.poolRulesetStamp(pool.phaseId);
+
+    await this.regeneratePoolMatches(poolId, rulesetStamp, entrantId);
+    // No seat of hers to leave out there: one given to her since the read above is hers.
+    for (const leftPoolId of leftPoolIds) {
+      await this.regeneratePoolMatches(leftPoolId, rulesetStamp);
+    }
+    await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
 
     const { error } = await this.supabase.service
       .from('pool_members')
       .delete()
       .eq('pool_id', poolId)
-      .eq(poolEntrantColumns(pool.entrantKind).member, entrantId);
-    if (error) throw new BadRequestException(error.message);
-
-    await this.regeneratePoolMatches(poolId, rulesetStamp);
-    await restampAfterInsert(this.supabase.service, { phaseId: pool.phaseId }, this.logger);
+      .eq(member, entrantId);
+    if (error) throw databaseFailed('the write of pool_members', error);
     return { poolId, entrantId };
   }
 
   /**
+   * The Pools, `poolId` aside, whose bouts name an entrant who sits in none of them. A Pool she sits
+   * in is hers: a Remove of a seat she has left already must not make its placed bouts again.
+   */
+  private async poolsLeftWithBoutsOf(
+    poolId: string,
+    phaseId: string,
+    column: 'registration_id' | 'team_id',
+    entrantId: string,
+  ): Promise<string[]> {
+    const left = await this.poolsWithBoutsOf(phaseId, column, entrantId);
+    left.delete(poolId);
+    if (left.size === 0) return [];
+    const { data, error } = await this.supabase.service
+      .from('pool_members')
+      .select('pool_id')
+      .eq(column, entrantId);
+    if (error) throw databaseFailed('the read of pool_members', error);
+    for (const seat of (data ?? []) as Array<{ pool_id: string }>) left.delete(seat.pool_id);
+    return [...left];
+  }
+
+  /**
+   * Those of the Pools she left that have not started. A started one keeps its bouts, hers too: a
+   * refusal would keep her in the Pool she sits in, which has not started.
+   */
+  private async unstartedPools(poolIds: string[], entrantId: string): Promise<string[]> {
+    const unstarted: string[] = [];
+    for (const poolId of poolIds) {
+      const started = await this.scoredMatchesIn('pool_id', poolId);
+      if (started.length === 0) unstarted.push(poolId);
+      else {
+        this.logger.warn(
+          `Pool ${poolId} has started: its bouts of ${entrantId}, who sits there no more, stay`,
+        );
+      }
+    }
+    return unstarted;
+  }
+
+  /**
    * The ruleset a Pool's bouts made again are stamped with, read BEFORE a member is added or
-   * removed: a read that fails throws, and thrown after the member write and the wipe of the
-   * bouts it left the Pool with no bouts (and, for a move, its source Pools too, all of one
-   * Tournament).
+   * removed: a read that fails throws, and nothing is written yet (one Tournament's Pools share it).
    */
   private poolRulesetStamp(phaseId: string): Promise<MatchRulesetStamp> {
     return matchRulesetForPhase(this.supabase.service, phaseId);
@@ -2851,63 +3097,108 @@ export class PhasesService {
    * Make a Pool's bouts again after a member came or went, then bring its referees' alerts in
    * line. The new bouts have no time, so a locked duty on the Pool has no start any more, and
    * its "your duty starts soon" would still ring at the old minute (operator ruling 221).
-   * `finally`: the old bouts can be gone when a later step is refused.
+   * `finally`: the old bouts can be gone under a delete whose answer was lost.
    */
-  private async regeneratePoolMatches(poolId: string, rulesetStamp: MatchRulesetStamp) {
+  private async regeneratePoolMatches(
+    poolId: string,
+    rulesetStamp: MatchRulesetStamp,
+    leavingId?: string,
+  ) {
     try {
-      await this.remakePoolMatches(poolId, rulesetStamp);
+      await this.remakePoolMatches(poolId, rulesetStamp, leavingId);
     } finally {
       await this.matchAlerts?.refreshPools([poolId]);
     }
   }
 
-  private async remakePoolMatches(poolId: string, rulesetStamp: MatchRulesetStamp) {
+  /**
+   * One Pool's bouts, made from its seats (less `leavingId`'s). A failed read of the seats is a fault,
+   * not an empty Pool (ruling 1162). The new bouts go in BEFORE the old ones go: there is no
+   * transaction, and a Pool left with no bout names nobody, so no second call would find it. A
+   * failed insert leaves the old bouts; a failed delete, or an insert that landed with its answer
+   * lost, leaves both sets. Both are repaired by the next edit of the Pool.
+   *
+   * THE RACES. A reader between the two calls (a pad's list, the schedule board, a realtime refetch)
+   * sees both sets for that moment, the new ones with no time and on no piste; the delete's own
+   * event reads it again. An old bout started on a pad after `assertPoolEditable` goes with the old
+   * set. Two edits of one Pool at once: each deletes the bouts OLDER than its own, so the later set
+   * stays (made later, not always from later seats). Deleting "every bout but mine" would leave the
+   * Pool with none. An edit that leaves one seat or none makes no set, so its delete has no bound: it
+   * takes the other edit's set too, and that edit's second call makes it again.
+   */
+  private async remakePoolMatches(
+    poolId: string,
+    rulesetStamp: MatchRulesetStamp,
+    leavingId?: string,
+  ) {
     const ctx = await this.getPoolContext(poolId);
-
-    // Wipe existing matches for the pool
-    const { error: delErr } = await this.supabase.service
-      .from('matches')
-      .delete()
-      .eq('pool_id', poolId);
-    if (delErr) throw new BadRequestException(delErr.message);
-
-    // Resequence seeds 1..N in current order
-    const { data: members } = await this.supabase.service
+    const { data: members, error: membersErr } = await this.supabase.service
       .from('pool_members')
       .select('id, registration_id, team_id, seed')
       .eq('pool_id', poolId)
       .order('seed', { ascending: true });
-    const ordered = (members ?? []) as Array<{ id: string; seed: number } & PoolSeatColumns>;
-    for (let i = 0; i < ordered.length; i++) {
-      if (ordered[i]!.seed !== i + 1) {
-        await this.supabase.service
-          .from('pool_members')
-          .update({ seed: i + 1 })
-          .eq('id', ordered[i]!.id);
-      }
-    }
-    const entrantIds = ordered.map((m) => m[poolEntrantColumns(ctx.entrantKind).member]);
-    if (entrantIds.length < 2) return; // no matches possible
+    if (membersErr) throw databaseFailed('the read of pool_members', membersErr);
+    const { member } = poolEntrantColumns(ctx.entrantKind);
+    const ordered = (
+      (members ?? []) as Array<{ id: string; seed: number } & PoolSeatColumns>
+    ).filter((seat) => seat[member] !== leavingId);
+
+    await this.renumberSeats(ordered);
+    const madeAt = await this.insertPoolBouts(
+      ctx,
+      ordered.map((seat) => seat[member]),
+      rulesetStamp,
+    );
+
+    const old = this.supabase.service.from('matches').delete().eq('pool_id', poolId);
+    const { error: delErr } = await (madeAt === null ? old : old.lt('created_at', madeAt));
+    if (delErr) throw databaseFailed('the write of matches', delErr);
+  }
+
+  /** When the new bouts were made, by the database's clock; null when one seat or none makes no bout. */
+  private async insertPoolBouts(
+    pool: { poolId: string; poolName: string; phaseId: string; entrantKind: EntrantKind },
+    entrantIds: Array<string | null>,
+    rulesetStamp: MatchRulesetStamp,
+  ): Promise<string | null> {
+    if (entrantIds.length < 2) return null;
 
     const poolNumberLabel =
-      typeof ctx.poolName === 'string' ? ctx.poolName.replace(/\D+/gu, '') || '1' : '1';
+      typeof pool.poolName === 'string' ? pool.poolName.replace(/\D+/gu, '') || '1' : '1';
     const bergerMatches = bergerSchedule(entrantIds.length, {
       liceLabel: '1',
       poolLabel: poolNumberLabel,
     });
     const matchInserts = bergerMatches.map((bm) => ({
-      phase_id: ctx.phaseId,
-      pool_id: poolId,
-      ...poolBoutSides(ctx.entrantKind, entrantIds, bm),
+      phase_id: pool.phaseId,
+      pool_id: pool.poolId,
+      ...poolBoutSides(pool.entrantKind, entrantIds, bm),
       ...rulesetStamp,
       match_number_label: bm.label,
       status: 'scheduled',
       red_score: 0,
       blue_score: 0,
     }));
-    if (matchInserts.length > 0) {
-      const { error: insErr } = await this.supabase.service.from('matches').insert(matchInserts);
-      if (insErr) throw new BadRequestException(insErr.message);
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .insert(matchInserts)
+      .select('created_at');
+    if (error) throw databaseFailed('the write of matches', error);
+    return (data as Array<{ created_at: string }>)[0]!.created_at;
+  }
+
+  /**
+   * Seeds 1..N in the order read. A seat number that cannot be written costs nothing (the bouts are
+   * made from that order): it is reported, and the bouts are made.
+   */
+  private async renumberSeats(ordered: Array<{ id: string; seed: number }>) {
+    for (let i = 0; i < ordered.length; i++) {
+      if (ordered[i]!.seed === i + 1) continue;
+      const { error } = await this.supabase.service
+        .from('pool_members')
+        .update({ seed: i + 1 })
+        .eq('id', ordered[i]!.id);
+      if (error) reportDatabaseFault('the write of pool_members', error, 'phases/pool-seats');
     }
   }
 
@@ -2925,25 +3216,25 @@ export class PhasesService {
       )
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in']);
-    if (regErr) throw new BadRequestException(regErr.message);
+    if (regErr) throw databaseFailed('the read of registrations', regErr);
 
     // 2. Fetch all pool_members for this tournament's pools
     const { data: pooled, error: poolErr } = await this.supabase.service
       .from('pool_members')
       .select('registration_id, pools!inner(phase_id, phases!inner(tournament_id))')
       .eq('pools.phases.tournament_id', tournamentId);
-    if (poolErr) throw new BadRequestException(poolErr.message);
+    if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
     const assignedIds = new Set(
       ((pooled ?? []) as Array<Record<string, unknown>>).map(
         (row) => row['registration_id'] as string,
       ),
     );
 
-    const weightedRatings = await this.weightedRatingsForTournament(tournamentId);
+    const weightedRatings = await this.weightedRatingsForTournament(tournamentId, true);
 
     return ((regs ?? []) as unknown as PoolSeatRegistration[])
       .filter((reg) => !assignedIds.has(reg.id))
-      .map((reg) => poolSeatOf(reg, null, weightedRatings));
+      .map((reg) => poolSeatOf(reg, null, weightedRatings, new Map()));
   }
 
   /**
@@ -2964,7 +3255,7 @@ export class PhasesService {
       .select('entrant_kind')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return storedKind((data as { entrant_kind?: unknown } | null)?.entrant_kind);
   }
 
@@ -2975,31 +3266,24 @@ export class PhasesService {
       .select('id, name, color, logo_url')
       .eq('tournament_id', tournamentId)
       .order('name', { ascending: true });
-    if (teamErr) throw new BadRequestException(teamErr.message);
+    if (teamErr) throw databaseFailed('the read of teams', teamErr);
 
     const { data: pooled, error: poolErr } = await this.supabase.service
       .from('pool_members')
       .select('team_id, pools!inner(phase_id, phases!inner(tournament_id))')
       .eq('pools.phases.tournament_id', tournamentId);
-    if (poolErr) throw new BadRequestException(poolErr.message);
+    if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
     const seated = new Set(
       ((pooled ?? []) as Array<{ team_id: string | null }>).map((row) => row.team_id),
     );
 
-    return ((teams ?? []) as TeamEmbed[])
-      .filter((team) => !seated.has(team.id))
-      .map((team) => poolSeatOf(null, team, new Map()));
-  }
+    const waiting = ((teams ?? []) as TeamEmbed[]).filter((team) => !seated.has(team.id));
+    const ratings =
+      waiting.length > 0
+        ? await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId), true)
+        : new Map<string, number>();
 
-  /** A team Tournament's teams as the draw reads them, in id order (`orderTeams`). */
-  private async readTeamsForDraw(tournamentId: string): Promise<DrawTeam[]> {
-    const { data, error } = await this.supabase.service
-      .from('teams')
-      .select('id, seed, created_at')
-      .eq('tournament_id', tournamentId)
-      .order('id', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
-    return (data ?? []) as DrawTeam[];
+    return waiting.map((team) => poolSeatOf(null, team, new Map(), ratings));
   }
 
   // ── Pool lifecycle (delete one / delete all / add empty) ─────────────────
@@ -3016,24 +3300,34 @@ export class PhasesService {
 
     // Cascade by hand — FK cascade is not enabled everywhere in the schema.
     const matchesRes = await this.supabase.service.from('matches').delete().eq('pool_id', poolId);
-    if (matchesRes.error) throw new BadRequestException(matchesRes.error.message);
+    if (matchesRes.error) throw databaseFailed('the write of matches', matchesRes.error);
 
     const membersRes = await this.supabase.service
       .from('pool_members')
       .delete()
       .eq('pool_id', poolId);
-    if (membersRes.error) throw new BadRequestException(membersRes.error.message);
+    if (membersRes.error) throw databaseFailed('the write of pool_members', membersRes.error);
 
     const poolRes = await this.supabase.service.from('pools').delete().eq('id', poolId);
-    if (poolRes.error) throw new BadRequestException(poolRes.error.message);
+    if (poolRes.error) throw databaseFailed('the write of pools', poolRes.error);
 
-    // If this was the last pool in the phase, drop the phase too.
-    const { data: siblings } = await this.supabase.service
+    // If this was the last pool in the phase, drop the phase too. The Pool is gone by now: a step
+    // that fails is reported, and the empty phase stays (a new Pool uses it, "delete all" drops it).
+    // Read after the delete on purpose: a Pool added meanwhile keeps its phase.
+    const { data: siblings, error: siblingsErr } = await this.supabase.service
       .from('pools')
       .select('id')
       .eq('phase_id', ctx.phaseId);
+    // A fault is not "none left": the phase delete cascades to every other Pool and its bouts.
+    if (siblingsErr) {
+      reportDatabaseFault('the read of pools', siblingsErr, 'phases/pool-delete');
+      return;
+    }
     if (!siblings || siblings.length === 0) {
-      await this.supabase.service.from('phases').delete().eq('id', ctx.phaseId);
+      const phaseRes = await this.supabase.service.from('phases').delete().eq('id', ctx.phaseId);
+      if (phaseRes.error) {
+        reportDatabaseFault('the write of phases', phaseRes.error, 'phases/pool-delete');
+      }
     }
   }
 
@@ -3043,19 +3337,21 @@ export class PhasesService {
    * no pool phase yet.
    */
   async deleteAllPools(tournamentId: string, userId: string): Promise<void> {
-    const { data: phase } = await this.supabase.service
+    const { data: phase, error: phaseErr } = await this.supabase.service
       .from('phases')
       .select('id, tournament_id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     if (!phase) return;
     if (this.orgs) {
-      const { data: tournament } = await this.supabase.service
+      const { data: tournament, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
         .select('events ( organization_id )')
         .eq('id', tournamentId)
         .maybeSingle();
+      if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
       const organizationId = (tournament as { events?: { organization_id?: string } | null } | null)
         ?.events?.organization_id;
       if (!organizationId) throw new BadRequestException('Could not resolve organization');
@@ -3068,26 +3364,27 @@ export class PhasesService {
 
     // Order matters: matches → pool_members → pools → phase.
     const matchesRes = await this.supabase.service.from('matches').delete().eq('phase_id', phaseId);
-    if (matchesRes.error) throw new BadRequestException(matchesRes.error.message);
+    if (matchesRes.error) throw databaseFailed('the write of matches', matchesRes.error);
 
-    const { data: pools } = await this.supabase.service
+    const { data: pools, error: poolsErr } = await this.supabase.service
       .from('pools')
       .select('id')
       .eq('phase_id', phaseId);
+    if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
     const poolIds = (pools ?? []).map((p) => (p as { id: string }).id);
     if (poolIds.length > 0) {
       const membersRes = await this.supabase.service
         .from('pool_members')
         .delete()
         .in('pool_id', poolIds);
-      if (membersRes.error) throw new BadRequestException(membersRes.error.message);
+      if (membersRes.error) throw databaseFailed('the write of pool_members', membersRes.error);
 
       const poolsRes = await this.supabase.service.from('pools').delete().eq('phase_id', phaseId);
-      if (poolsRes.error) throw new BadRequestException(poolsRes.error.message);
+      if (poolsRes.error) throw databaseFailed('the write of pools', poolsRes.error);
     }
 
     const phaseRes = await this.supabase.service.from('phases').delete().eq('id', phaseId);
-    if (phaseRes.error) throw new BadRequestException(phaseRes.error.message);
+    if (phaseRes.error) throw databaseFailed('the write of phases', phaseRes.error);
   }
 
   /**
@@ -3102,11 +3399,12 @@ export class PhasesService {
   ): Promise<{ id: string; name: string; sortOrder: number }> {
     // Org auth — same check generatePools does (org admin).
     if (this.orgs) {
-      const { data: tournament } = await this.supabase.service
+      const { data: tournament, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
         .select('events ( organization_id )')
         .eq('id', tournamentId)
         .maybeSingle();
+      if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
       const organizationId = (tournament as { events?: { organization_id?: string } | null } | null)
         ?.events?.organization_id;
       if (!organizationId) throw new BadRequestException('Could not resolve organization');
@@ -3129,16 +3427,17 @@ export class PhasesService {
         })
         .select('id')
         .single();
-      if (phaseError || !phase)
-        throw new BadRequestException(phaseError?.message ?? 'Failed to create phase');
+      if (phaseError || !phase) throw databaseFailed('the write of phases', phaseError ?? {});
       phaseId = (phase as { id: string }).id;
     }
 
     // Next sort_order = max existing + 1.
-    const { data: existingPools } = await this.supabase.service
+    const { data: existingPools, error: poolsErr } = await this.supabase.service
       .from('pools')
       .select('sort_order')
       .eq('phase_id', phaseId);
+    // A fault is not "no Pool yet": a second "Pool 1" would be made.
+    if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
     const nextSortOrder =
       ((existingPools ?? []).reduce(
         (max, p) => Math.max(max, (p as { sort_order: number }).sort_order ?? 0),
@@ -3154,8 +3453,7 @@ export class PhasesService {
       })
       .select('id, name, sort_order')
       .single();
-    if (poolError || !pool)
-      throw new BadRequestException(poolError?.message ?? 'Failed to create pool');
+    if (poolError || !pool) throw databaseFailed('the write of pools', poolError ?? {});
 
     const row = pool as { id: string; name: string; sort_order: number };
     return { id: row.id, name: row.name, sortOrder: row.sort_order };
@@ -3178,13 +3476,15 @@ export class PhasesService {
     }>
   > {
     // 1. Get the pool phase
-    const { data: phase } = await this.supabase.service
+    // Every read below is strict: a fault is not "no Pools" or "no bouts", which the Matches tab
+    // and the piste screen would show as true.
+    const { data: phase, error: phaseErr } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
-
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     if (!phase) return [];
     const phaseId = (phase as { id: string }).id;
 
@@ -3195,25 +3495,26 @@ export class PhasesService {
     // fetch below can scope by event (post-0063 the FK lives on
     // referee_assignments.event_id → events.id and the table is shared
     // across every tournament in the deploy).
-    const { data: tournament } = await this.supabase.service
+    const { data: tournament, error: tournamentErr } = await this.supabase.service
       .from('tournaments')
       .select('event_id, weapon')
       .eq('id', tournamentId)
       .maybeSingle();
+    if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
     const weapon = (tournament as { weapon: string | null } | null)?.weapon ?? null;
     const eventId = (tournament as { event_id: string | null } | null)?.event_id ?? null;
 
     // 2. Get pools ordered by sort_order
-    const { data: pools } = await this.supabase.service
+    const { data: pools, error: poolsErr } = await this.supabase.service
       .from('pools')
       .select('id, name, sort_order')
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });
-
+    if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
     if (!pools || pools.length === 0) return [];
 
     // 3. Get enriched matches from view
-    const { data: viewMatches } = await this.supabase.service
+    const { data: viewMatches, error: viewErr } = await this.supabase.service
       .from('vw_tournament_query_matches')
       .select(
         'match_id, pool_id, lice_id, lice_name, lice_number, red_registration_id, blue_registration_id, red_name, blue_name, red_club, blue_club, red_score, blue_score, winner_registration_id, status, match_number_label, scheduled_at, red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color',
@@ -3221,6 +3522,7 @@ export class PhasesService {
       .eq('tournament_id', tournamentId)
       .eq('phase_type', 'pool')
       .order('match_number_label', { ascending: true });
+    if (viewErr) throw databaseFailed('the read of vw_tournament_query_matches', viewErr);
 
     // 4. Per-role match referee assignments (scope_type='match').
     // The pool tab renders one column per role with the referee's NAME.
@@ -3274,7 +3576,7 @@ export class PhasesService {
         )
         .eq('event_id', eventId)
         .in('scope_type', ['pool', 'match']);
-      if (assignErr) throw new BadRequestException(assignErr.message);
+      if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
       assignmentRows = (data ?? []) as unknown as RefereeAssignmentRow[];
     }
     // One skills query for the whole tournament, however many assignments it

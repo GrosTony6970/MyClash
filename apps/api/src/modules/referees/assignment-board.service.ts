@@ -54,9 +54,14 @@ import {
   slatePools,
   switchesOf,
   unitIndex,
-  unitLabel,
   unitTarget,
 } from './event-commitments';
+import { unitLabel } from './block-commitments';
+import { resolvePoolBlocks } from '../schedule/pool-block-ends';
+import { READ_PAGE, inListChunks } from '../../common/postgrest-in-list';
+import { inBracketOrder } from './bracket-board-order';
+import { type PageAnswer, PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
 import { refereeBoardLocked } from './referee-lock';
@@ -74,6 +79,7 @@ import {
 import { finishBoardUnits, lengthInputsOf, type DraftBoardUnit } from './board-unit-ends';
 import { flagUncheckedUnits, teamFightersOf, teamIdsOf } from './team-fighters';
 import { teamRostersOf } from '../teams/team-roster-read';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The three legacy skill IDs. R3 made the engine accept any skill_id, so
@@ -184,12 +190,18 @@ export interface AssignmentBoardPool {
     redTeamId?: string | null;
     blueTeamId?: string | null;
     /**
-     * A bracket bout's status and recorded winner, so the checker knows who is out of the
-     * bracket (`event-commitments.ts`, operator 2026-11-23). Absent on Pool and Swiss bouts.
+     * The bout's status: a voided bout leaves its block's span (`block-commitments.ts`, call 19).
+     * Every loader reads it.
      */
     status?: string;
+    /**
+     * A bracket bout's recorded winner and end reason, so the checker knows who is out of the
+     * bracket (operator 2026-11-23): no winner is a draw, unless the bout ended as a double loss.
+     * Absent on Pool and Swiss bouts.
+     */
     winnerRegistrationId?: string | null;
     winnerTeamId?: string | null;
+    endReason?: string | null;
   }>;
   /**
    * One entry per slot in the tournament's resolved `pool` config.
@@ -351,6 +363,7 @@ function toSwissBoardPool(
       liceId: m.liceId,
       redRegistrationId: m.redRegistrationId,
       blueRegistrationId: m.blueRegistrationId,
+      status: m.status,
     })),
     roleSlots: [],
   };
@@ -479,6 +492,7 @@ interface MatchRow {
   blue_registration_id: string | null;
   red_team_id: string | null;
   blue_team_id: string | null;
+  status: string;
 }
 
 interface PoolRow {
@@ -738,7 +752,7 @@ export class AssignmentBoardService {
       .from('referee_skills')
       .select('id, name')
       .in('id', orderedDistinct);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_skills', error);
 
     const nameById = new Map<string, string>(
       ((skills ?? []) as Array<{ id: string; name: string }>).map((s) => [s.id, s.name]),
@@ -761,7 +775,7 @@ export class AssignmentBoardService {
       .from('referee_assignments')
       .select('id, status')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     const rows = (data ?? []) as Array<{ id: string; status: string }>;
     if (rows.some((r) => r.status === 'confirmed')) {
       throw new ConflictException('Assignments are locked. Unlock the board before clearing.');
@@ -771,7 +785,7 @@ export class AssignmentBoardService {
       .from('referee_assignments')
       .delete()
       .eq('event_id', eventId);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
     return { deleted: rows.length };
   }
 
@@ -786,7 +800,7 @@ export class AssignmentBoardService {
       .from('matches')
       .select('id')
       .eq('pool_id', poolId);
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
 
     const { data: poolRows, error: poolErr } = await this.supabase.service
@@ -794,7 +808,7 @@ export class AssignmentBoardService {
       .select('id, status')
       .eq('scope_type', 'pool')
       .eq('pool_id', poolId);
-    if (poolErr) throw new BadRequestException(poolErr.message);
+    if (poolErr) throw databaseFailed('the read of referee_assignments', poolErr);
 
     let matchRows: Array<{ id: string; status: string }> = [];
     if (matchIds.length > 0) {
@@ -803,7 +817,7 @@ export class AssignmentBoardService {
         .select('id, status')
         .eq('scope_type', 'match')
         .in('match_id', matchIds);
-      if (mErr) throw new BadRequestException(mErr.message);
+      if (mErr) throw databaseFailed('the read of referee_assignments', mErr);
       matchRows = (m ?? []) as Array<{ id: string; status: string }>;
     }
 
@@ -819,7 +833,7 @@ export class AssignmentBoardService {
         'id',
         all.map((r) => r.id),
       );
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
     return { deleted: all.length };
   }
 
@@ -839,7 +853,7 @@ export class AssignmentBoardService {
       .select('id, status, scope_type, match_id, role, event_id')
       .eq('id', assignmentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     if (!data) throw new NotFoundException(`Assignment ${assignmentId} not found`);
     const row = data as {
       id: string;
@@ -858,7 +872,7 @@ export class AssignmentBoardService {
       .from('referee_assignments')
       .delete()
       .in('id', ids);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
     return { deleted: ids.length };
   }
 
@@ -892,7 +906,7 @@ export class AssignmentBoardService {
       .eq('swiss_round_id', match.swiss_round_id);
     query = match.lice_id ? query.eq('lice_id', match.lice_id) : query.is('lice_id', null);
     const { data: siblingMatches, error: mErr } = await query;
-    if (mErr) throw new BadRequestException(mErr.message);
+    if (mErr) throw databaseFailed('the read of matches', mErr);
     const matchIds = ((siblingMatches ?? []) as Array<{ id: string }>).map((m) => m.id);
     if (matchIds.length === 0) return [row.id];
 
@@ -903,7 +917,7 @@ export class AssignmentBoardService {
       .eq('scope_type', 'match')
       .eq('role', row.role)
       .in('match_id', matchIds);
-    if (aErr) throw new BadRequestException(aErr.message);
+    if (aErr) throw databaseFailed('the read of referee_assignments', aErr);
     const ids = ((siblings ?? []) as Array<{ id: string }>).map((s) => s.id);
     return ids.length > 0 ? ids : [row.id];
   }
@@ -918,7 +932,7 @@ export class AssignmentBoardService {
       .from('matches')
       .select('id')
       .eq('swiss_round_id', roundId);
-    if (matchesErr) throw new BadRequestException(matchesErr.message);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
     if (matchIds.length === 0) return { deleted: 0 };
 
@@ -927,7 +941,7 @@ export class AssignmentBoardService {
       .select('id, status')
       .eq('scope_type', 'match')
       .in('match_id', matchIds);
-    if (rowsErr) throw new BadRequestException(rowsErr.message);
+    if (rowsErr) throw databaseFailed('the read of referee_assignments', rowsErr);
 
     const all = (rows ?? []) as Array<{ id: string; status: string }>;
     if (all.some((r) => r.status === 'confirmed')) {
@@ -942,7 +956,7 @@ export class AssignmentBoardService {
         'id',
         all.map((r) => r.id),
       );
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
     return { deleted: all.length };
   }
 
@@ -1278,7 +1292,8 @@ export class AssignmentBoardService {
   /**
    * Everything a board read needs: the rows (`loadBoardRows`), and on top of them every
    * commitment in the Event as the one checker reads them (`event-commitments.ts`, ADR-016)
-   * with each referee's declared availability.
+   * with each referee's declared availability, and the Pool-phase programme bars a Pool's
+   * span ends with (`resolvePoolBlocks`, call 19; a failed read is a 400).
    */
   private async loadContext(eventId: string) {
     const rows = await this.loadBoardRows(eventId);
@@ -1291,6 +1306,12 @@ export class AssignmentBoardService {
     // No unit, nothing to judge: the Workshop read is skipped.
     const sessions =
       rows.pools.length === 0 ? [] : await loadWorkshopSessions(this.supabase.service, eventId);
+    const poolTournamentIds = rows.pools.flatMap((unit) =>
+      (unit.kind ?? 'pool') === 'pool' && unit.tournamentId ? [unit.tournamentId] : [],
+    );
+    const poolBars = await resolvePoolBlocks(this.supabase.service, this.logger, eventId, [
+      ...new Set(poolTournamentIds),
+    ]);
     const clock = boardClock(rows.pools, (iso) => zonedDay(iso, rows.eventTimezone));
     const commitments = buildCommitments({
       units: rows.pools,
@@ -1299,6 +1320,7 @@ export class AssignmentBoardService {
       personIdsByTeam: rows.personIdsByTeam,
       assignments: rows.assignments,
       sessions,
+      poolBars,
     });
     // The picker asks about every candidate for every slot: hand it one person's list.
     const commitmentsByPerson = byPerson(commitments);
@@ -1307,6 +1329,7 @@ export class AssignmentBoardService {
       ...rows,
       personIdByRegistration,
       sessions,
+      poolBars,
       clock,
       commitments,
       commitmentsByPerson,
@@ -1336,7 +1359,7 @@ export class AssignmentBoardService {
       .select('id, tournament_id, type')
       .in('tournament_id', tournamentIds)
       .in('type', ['single_elim', 'double_elim']);
-    if (phErr) throw new BadRequestException(phErr.message);
+    if (phErr) throw databaseFailed('the read of phases', phErr);
     const phases = (bracketPhases ?? []) as Array<{
       id: string;
       tournament_id: string;
@@ -1345,18 +1368,11 @@ export class AssignmentBoardService {
     if (phases.length === 0) return [];
     const phaseById = new Map(phases.map((p) => [p.id, p]));
 
-    const { data: matches, error: mErr } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id',
-      )
-      .in(
-        'phase_id',
-        phases.map((p) => p.id),
-      );
-    if (mErr) throw new BadRequestException(mErr.message);
-
-    const matchRows = (matches ?? []) as Array<{
+    const matchRows = (await this.readMatchesPaged(
+      'phase_id',
+      phases.map((p) => p.id),
+      'id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, bracket_slot_id, match_number_label, status, winner_registration_id, red_team_id, blue_team_id, winner_team_id, end_reason',
+    )) as Array<{
       id: string;
       phase_id: string;
       planned_duration_override_minutes: number | null;
@@ -1371,6 +1387,7 @@ export class AssignmentBoardService {
       red_team_id: string | null;
       blue_team_id: string | null;
       winner_team_id: string | null;
+      end_reason: string | null;
     }>;
     if (matchRows.length === 0) return [];
 
@@ -1380,12 +1397,14 @@ export class AssignmentBoardService {
       new Set(matchRows.map((m) => m.bracket_slot_id).filter((id): id is string => !!id)),
     );
     const slotInfo = new Map<string, { round: number; position: number; phaseId: string }>();
-    if (slotIds.length > 0) {
+    // In pieces of 200 ids: a bracket of more bouts outgrows one request line. A piece of 200
+    // ids holds at most 200 rows, so it is not paged.
+    for (const piece of inListChunks(slotIds)) {
       const { data: slots, error: slErr } = await this.supabase.service
         .from('bracket_slots')
         .select('id, phase_id, round, position')
-        .in('id', slotIds);
-      if (slErr) throw new BadRequestException(slErr.message);
+        .in('id', piece);
+      if (slErr) throw databaseFailed('the read of bracket_slots', slErr);
       for (const r of (slots ?? []) as Array<{
         id: string;
         phase_id: string;
@@ -1405,7 +1424,8 @@ export class AssignmentBoardService {
       if (info.round > current) maxRoundByPhase.set(info.phaseId, info.round);
     }
 
-    return matchRows.map((m) => {
+    // Put back in the order the bracket runs: the rows came in id order (`inBracketOrder`).
+    const units = matchRows.map((m) => {
       const phase = phaseById.get(m.phase_id);
       const tournament = phase ? tournamentById.get(phase.tournament_id) : undefined;
       const info = m.bracket_slot_id ? (slotInfo.get(m.bracket_slot_id) ?? null) : null;
@@ -1455,11 +1475,13 @@ export class AssignmentBoardService {
             redTeamId: m.red_team_id,
             blueTeamId: m.blue_team_id,
             winnerTeamId: m.winner_team_id,
+            endReason: m.end_reason,
           },
         ],
         roleSlots: [],
       };
     });
+    return inBracketOrder(units);
   }
 
   /**
@@ -1517,7 +1539,7 @@ export class AssignmentBoardService {
       .select('id, tournament_id')
       .in('tournament_id', tournamentIds)
       .eq('type', 'swiss');
-    if (phErr) throw new BadRequestException(phErr.message);
+    if (phErr) throw databaseFailed('the read of phases', phErr);
     const phases = (swissPhases ?? []) as Array<{ id: string; tournament_id: string }>;
     if (phases.length === 0) return null;
 
@@ -1528,7 +1550,7 @@ export class AssignmentBoardService {
         'phase_id',
         phases.map((p) => p.id),
       );
-    if (rErr) throw new BadRequestException(rErr.message);
+    if (rErr) throw databaseFailed('the read of swiss_rounds', rErr);
     const rounds = (
       (roundRows ?? []) as Array<{ id: string; phase_id: string; round_number: number }>
     ).map<SwissUnitRound>((r) => ({
@@ -1550,15 +1572,13 @@ export class AssignmentBoardService {
 
   /** Every match of the given Swiss rounds, in the units grouper's shape. */
   private async loadSwissMatchRows(roundIds: string[]): Promise<SwissUnitMatch[]> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, phase_id, planned_duration_override_minutes, swiss_round_id, scheduled_at, lice_id, red_registration_id, blue_registration_id',
-      )
-      .in('swiss_round_id', roundIds);
-    if (error) throw new BadRequestException(error.message);
+    const data = await this.readMatchesPaged(
+      'swiss_round_id',
+      roundIds,
+      'id, phase_id, planned_duration_override_minutes, swiss_round_id, scheduled_at, lice_id, red_registration_id, blue_registration_id, status',
+    );
     return (
-      (data ?? []) as Array<{
+      data as Array<{
         id: string;
         phase_id: string;
         planned_duration_override_minutes: number | null;
@@ -1567,6 +1587,7 @@ export class AssignmentBoardService {
         lice_id: string | null;
         red_registration_id: string | null;
         blue_registration_id: string | null;
+        status: string;
       }>
     )
       .filter((m): m is typeof m & { swiss_round_id: string } => m.swiss_round_id !== null)
@@ -1579,7 +1600,35 @@ export class AssignmentBoardService {
         scheduledAt: m.scheduled_at,
         redRegistrationId: m.red_registration_id,
         blueRegistrationId: m.blue_registration_id,
+        status: m.status,
       }));
+  }
+
+  /**
+   * Every bout of these phases or Swiss rounds, page after page by id (ruling 1138: PostgREST
+   * cuts a read at 1,000 rows and says nothing, and a cut bracket would look free). A refused
+   * page answers through `databaseFailed`, like the board's other failed reads.
+   */
+  private async readMatchesPaged(
+    column: 'phase_id' | 'swiss_round_id',
+    ids: readonly string[],
+    columns: string,
+  ): Promise<Array<Record<string, unknown>>> {
+    try {
+      return await readEveryRowInChunks<string, Record<string, unknown>>(ids, (piece, after) => {
+        const query = this.supabase.service
+          .from('matches')
+          .select(columns)
+          .in(column, piece)
+          .order('id', { ascending: true });
+        const page = (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+        // `columns` is no literal, so the client cannot type the rows: each caller names them.
+        return page as unknown as PromiseLike<PageAnswer<Record<string, unknown>>>;
+      });
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw databaseFailed('a paged read of matches', err);
+      throw err;
+    }
   }
 
   /**
@@ -1601,7 +1650,7 @@ export class AssignmentBoardService {
         'id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))',
       )
       .in('id', registrationIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     for (const row of (data ?? []) as unknown as RegistrationPersonRow[]) {
       const person = this.firstRelation(row.persons);
       const club = this.firstRelation(person?.clubs);
@@ -1645,7 +1694,7 @@ export class AssignmentBoardService {
       .select('id, name, weapon')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return (data ?? []) as TournamentRow[];
   }
 
@@ -1656,7 +1705,7 @@ export class AssignmentBoardService {
       .select('id, tournament_id')
       .in('tournament_id', tournamentIds)
       .eq('type', 'pool');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of phases', error);
     return (data ?? []) as PhaseRow[];
   }
 
@@ -1669,11 +1718,11 @@ export class AssignmentBoardService {
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id)',
+        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
       )
       .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
 
     return ((data ?? []) as unknown as PoolRow[]).map((pool) => {
       const matches = pool.matches ?? [];
@@ -1699,6 +1748,7 @@ export class AssignmentBoardService {
           blueRegistrationId: match.blue_registration_id,
           redTeamId: match.red_team_id,
           blueTeamId: match.blue_team_id,
+          status: match.status,
         })),
         roleSlots: [],
       };
@@ -1743,7 +1793,7 @@ export class AssignmentBoardService {
       .from('event_referees')
       .select('person_id')
       .eq('event_id', eventId);
-    if (refError) throw new BadRequestException(refError.message);
+    if (refError) throw databaseFailed('the read of event_referees', refError);
     const eventReferees = (refRows ?? []) as EventRefereeRow[];
     if (eventReferees.length === 0) return [];
 
@@ -1759,7 +1809,7 @@ export class AssignmentBoardService {
       .eq('event_id', eventId)
       .eq('active', true)
       .in('person_id', personIds);
-    if (qualError) throw new BadRequestException(qualError.message);
+    if (qualError) throw databaseFailed('the read of referee_qualifications', qualError);
     for (const q of (qualRows ?? []) as QualificationRow[]) {
       const list = qualificationsByPerson.get(q.person_id) ?? [];
       list.push({ role: q.role, rating: q.rating ?? null });
@@ -1831,7 +1881,7 @@ export class AssignmentBoardService {
       .select('id, person_id, tournament_id, persons(global_person_id)')
       .in('tournament_id', tournamentIds)
       .in('status', ['registered', 'checked_in']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     type Raw = {
       id: string;
       person_id: string;
@@ -1859,7 +1909,7 @@ export class AssignmentBoardService {
       .select('id, person_id, pool_id, match_id, role, status, auto_assigned, conflicts_jsonb')
       .eq('event_id', eventId)
       .in('scope_type', ['pool', 'match']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     return (data ?? []) as RefereeAssignmentRow[];
   }
 
@@ -1940,6 +1990,7 @@ export class AssignmentBoardService {
       personIdsByTeam: context.personIdsByTeam,
       assignments: context.assignments.filter((row) => !row.auto_assigned),
       sessions: context.sessions,
+      poolBars: context.poolBars,
     });
   }
 
@@ -2255,7 +2306,7 @@ export class AssignmentBoardService {
         query = query.in('match_id', matchIds);
       }
       const { error: deleteError } = await query;
-      if (deleteError) throw new BadRequestException(deleteError.message);
+      if (deleteError) throw databaseFailed('the write of referee_assignments', deleteError);
     }
 
     // Post-0063: assignments + candidates key on personId. The engine
@@ -2335,7 +2386,7 @@ export class AssignmentBoardService {
     }
 
     const { error } = await this.supabase.service.from('referee_assignments').insert(rows);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_assignments', error);
   }
 
   private firstRelation<T>(value: T | T[] | null | undefined): T | null {

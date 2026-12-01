@@ -1,6 +1,12 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AIDataQualityService, detectPlaceholderName } from './ai-data-quality.service';
+import { OwnWordsError } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 const fromMock = vi.fn();
 const generateMock = vi.fn();
@@ -107,7 +113,7 @@ describe('AIDataQualityService', () => {
     expect(generateMock).not.toHaveBeenCalled();
   });
 
-  it('creates deterministic duplicate findings, AI-ranks them, and logs platform usage', async () => {
+  it('creates deterministic duplicate findings, AI-ranks them on the metered platform key', async () => {
     const scanInsert = chain({ id: 'scan-1' });
     const findingsUpsert = chain(null);
     const scanUpdate = chain(null);
@@ -186,12 +192,13 @@ describe('AIDataQualityService', () => {
     expect(result.findingCount).toBeGreaterThanOrEqual(2);
     expect(generateMock).toHaveBeenCalled();
     expect(findingsUpsert.upsert).toHaveBeenCalled();
-    expect(usageInsert.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        feature: 'super_admin_data_quality',
-        actor_user_id: actorUuid,
-      }),
-    );
+    // The platform key's door meters each call before it runs (ruling 1164): the scan names who
+    // started it and the feature, and writes no usage row of its own.
+    expect(generateMock).toHaveBeenCalledWith(expect.anything(), {
+      actorUserId: actorUuid,
+      feature: 'super_admin_data_quality',
+    });
+    expect(usageInsert.insert).not.toHaveBeenCalled();
     const persisted = findingsUpsert.upsert.mock.calls[0]?.[0] as Array<{
       finding_type: string;
       evidence_json?: { reasons?: string[] };
@@ -892,6 +899,109 @@ describe('AIDataQualityService', () => {
     await newService().startScan('22222222-2222-4222-8222-222222222222');
 
     expect(capped.update).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'resolved' }));
+  });
+
+  // ── A scan's own writes (rulings 1155, 1174) ────────────────────────────
+
+  /** The noisy roster, with the scans table and the findings table the test holds. */
+  function scanWorld(scanId: string, findings = findingsTable()) {
+    const scans = chain({ id: scanId });
+    const roster = noisyRosterTables(findings, scanId);
+    fromMock.mockImplementation((table: string) =>
+      table === 'ai_data_quality_scans' ? scans : roster(table),
+    );
+    return { scans, findings };
+  }
+  const OPERATOR = '22222222-2222-4222-8222-222222222222';
+  const scanStatuses = (scans: ReturnType<typeof chain>) =>
+    scans.update.mock.calls.map(([patch]) => (patch as { status: string }).status);
+
+  // Ruling 1174: a budget that stops the scan keeps what it already paid for.
+  it('saves the rankings it has when a budget stops it, and ends as budget_reached', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { scans, findings } = scanWorld('scan-stopped');
+    generateMock
+      .mockResolvedValueOnce({ text: '{}', inputTokens: 1, outputTokens: 1, costEur: 0.001 })
+      .mockResolvedValueOnce({ text: '{}', inputTokens: 1, outputTokens: 1, costEur: 0.001 })
+      .mockRejectedValueOnce(new BudgetExceededException('platform'));
+
+    const result = await newService().startScan(OPERATOR);
+
+    expect(upsertedRows(findings)).toHaveLength(2);
+    expect(result.findingCount).toBe(2);
+    expect(scanStatuses(scans)).toEqual(['budget_reached']);
+    expect(generateMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('still fails the scan on a failed call that is not a budget', async () => {
+    const { scans } = scanWorld('scan-broken');
+    generateMock.mockRejectedValueOnce(new Error('provider down'));
+
+    await expect(newService().startScan(OPERATOR)).rejects.toThrow('provider down');
+    expect(scanStatuses(scans)).toEqual(['failed']);
+  });
+
+  // The scans' list and the Platform log show it: a provider's sentence can quote a part of a key.
+  it.each([
+    ['the AI scan', () => newService().startScan(OPERATOR)],
+    ['the deterministic scan', () => newService().runDeterministicScan(null)],
+  ])('%s stores its failure in our words', async (_case, run) => {
+    const stored = async (failure: unknown) => {
+      const { scans } = scanWorld('scan-broken');
+      const finders = AIDataQualityService.prototype as unknown as {
+        collectAllCandidates: () => Promise<never>;
+      };
+      vi.spyOn(finders, 'collectAllCandidates').mockRejectedValueOnce(failure);
+      await run().catch(() => undefined);
+      const patch = scans.update.mock.calls[0]?.[0] as { error_message: string };
+      return patch.error_message;
+    };
+
+    expect(await stored(new Error('Incorrect API key sk-live-1234'))).toBe('Error');
+    expect(await stored(new ServiceUnavailableException('key sk-live-1234 refused'))).not.toContain(
+      'sk-live',
+    );
+    expect(await stored(new OwnWordsError('the read of clubs: no code'))).toBe(
+      'the read of clubs: no code',
+    );
+    expect(await stored(new BadRequestException('our own refusal'))).toBe('our own refusal');
+  });
+
+  // A scan never says "completed" with nothing saved, and never reconciles against that.
+  it.each([
+    ['the AI scan', () => newService().startScan(OPERATOR)],
+    ['the deterministic scan', () => newService().runDeterministicScan(null)],
+  ])('fails %s when its findings cannot be saved', async (_case, run) => {
+    quietFailedCalls();
+    const findings = findingsTable();
+    findings.upsert.mockReturnValue(chain(null, { message: 'connection to db.internal lost' }));
+    const { scans } = scanWorld('scan-unsaved', findings);
+
+    const failure = await run().then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the write of ai_data_quality_findings: no code');
+    expect(scanStatuses(scans)).toEqual(['failed']);
+    expect(findings.select).not.toHaveBeenCalled();
+  });
+
+  // Ruling 1155: the findings are saved; a failed end-of-scan write is reported, not thrown.
+  it('reports a scan end it could not write, and still answers', async () => {
+    quietFailedCalls();
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { scans, findings } = scanWorld('scan-unended');
+    scans.update.mockReturnValue(chain(null, { message: 'connection to db.internal lost' }));
+
+    const result = await newService().startScan(OPERATOR);
+
+    expect(result.findingCount).toBe(100);
+    expect(upsertedRows(findings)).toHaveLength(100);
+    expect(captureApiException).toHaveBeenCalledOnce();
+    const [reported] = vi.mocked(captureApiException).mock.calls[0]!;
+    expect((reported as Error).message).toBe('the write of ai_data_quality_scans: no code');
   });
 });
 

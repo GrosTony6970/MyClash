@@ -1,7 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import { ConflictException } from '@nestjs/common';
-import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
-import { assertSlotMatchRewritable, loadSlotMatch, syncMatchToSlot } from './bracket-match-sync';
+import {
+  mockSupabase,
+  selectsFor,
+  writesTo,
+  type ChainResult,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { BracketAdvanceService } from './bracket-advance.service';
+import {
+  assertSlotMatchRewritable,
+  loadSlotMatch,
+  seatSlotMatch,
+  syncMatchToSlot,
+} from './bracket-match-sync';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
 
 /**
@@ -57,6 +71,52 @@ describe('loadSlotMatch', () => {
     expect(await loadSlotMatch(client([other]), 'slot-1')).toBeNull();
   });
 });
+
+describe('a failed read of the slot’s bout is a fault, never "no bout" (ruling 1162)', () => {
+  const unread = (answer: ChainResult) => mockSupabase({ matches: answer });
+  const NO_ANSWER = { data: null, error: { code: '', message: 'TypeError: fetch failed' } };
+  const FAULT = new OwnWordsError('the read of matches: no code');
+
+  it('stops the question a slot edit asks before its write', async () => {
+    quietFailedCalls();
+    const { service } = unread(NO_ANSWER);
+    await expect(assertSlotMatchRewritable(service as never, 'slot-1')).rejects.toEqual(FAULT);
+  });
+
+  it('stops an override before the slot moves', async () => {
+    quietFailedCalls();
+    const db = mockSupabase({ matches: NO_ANSWER, bracket_slots: { rows: [] } });
+    const advance = new BracketAdvanceService(db as never);
+    await expect(
+      advance.overrideSlot('slot-1', { kind: 'individual', id: 'reg-a' }, null),
+    ).rejects.toEqual(FAULT);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a slot with one side known and no bout gets none', async () => {
+    const db = unread(NONE);
+    await expect(seatSlotMatch(db.service as never, 'slot-1', {}, null)).resolves.toBe(false);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a populate makes no second bout, and a refusal that is no race is a refusal', async () => {
+    quietFailedCalls();
+    const db = unread(NO_ANSWER);
+    await expect(
+      seatSlotMatch(db.service as never, 'slot-1', {}, { bracket_slot_id: 'slot-1' }),
+    ).rejects.toEqual(FAULT);
+    expect(db.writes).toEqual([]);
+
+    const taken = mockSupabase({
+      matches: [NONE, { data: null, error: { code: '23505', message: '' } }, NONE],
+    });
+    await expect(
+      seatSlotMatch(taken.service as never, 'slot-1', {}, { bracket_slot_id: 'slot-1' }),
+    ).rejects.toMatchObject({ response: { code: 'database_refused' } });
+  });
+});
+
+const NONE: ChainResult = { data: null, error: null };
 
 describe('assertSlotMatchRewritable', () => {
   /**
@@ -162,22 +222,49 @@ describe('syncMatchToSlot — a slot of teams', () => {
 
   it('creates the bout once both teams are known', async () => {
     const supabase = seeded([]);
-    await syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(true);
 
     const writes = writesTo(supabase, 'matches');
     expect(writes.map((write) => write.op)).toEqual(['insert']);
     expect(writes[0]?.row).toMatchObject({ bracket_slot_id: 'slot-1', ...TEAM_SIDES });
   });
 
-  it('rewrites the existing bout with the teams', async () => {
+  // Ruling 1214: the sides are written every time; what moved the row is another matter.
+  it.each([
+    ['with no side yet', {}, true],
+    ['with another team on a side', { ...TEAM_SIDES, blue_team_id: 'team-c' }, true],
+    ['with these sides already', TEAM_SIDES, false],
+    [
+      'with its colours swapped (0294)',
+      { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-a' },
+      false,
+    ],
+    [
+      'with one of these teams on the other side and another team',
+      { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-c' },
+      true,
+    ],
+  ])('rewrites the existing bout %s, and answers whether it changed', async (_, held, moved) => {
     const supabase = seeded([
-      { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null },
+      { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null, ...held },
     ]);
-    await syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(moved);
 
     const writes = writesTo(supabase, 'matches');
     expect(writes.map((write) => write.op)).toEqual(['update']);
     expect(writes[0]?.row).toEqual(TEAM_SIDES);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([
+      'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
+    ]);
+  });
+
+  it('leaves a bout under way as it is: nothing changed', async () => {
+    const supabase = seeded([{ ...LIVE_RUNNING }]);
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(false);
+    expect(writesTo(supabase, 'matches')).toEqual([]);
   });
 
   it('makes no bout while a team is still to come', async () => {

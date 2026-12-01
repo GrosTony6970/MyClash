@@ -149,8 +149,6 @@ export function statusPillClass(
 
 // ── Per-domain mappers ────────────────────────────────────────────
 
-export type TournamentStatus = 'draft' | 'published' | 'running' | 'completed' | 'archived';
-
 export function tournamentStatusSemantic(status: string): StatusSemantic {
   switch (status) {
     case 'running':

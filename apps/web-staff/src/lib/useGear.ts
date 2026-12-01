@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { failureFromError, type ApiFailure } from '@myclash/api-client';
 import { api } from './api';
+import type { GearResult } from '@myclash/types/match-gear';
 import type { RosterEntry } from './useDesk';
 
-export type GearResult = 'pass' | 'fail' | 'conditional';
+export type { GearResult };
 
 export interface WeaponStatus {
   weaponId: string;

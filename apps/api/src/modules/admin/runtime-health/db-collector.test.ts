@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { OwnWordsError } from '../../../common/log-reason';
 import { collectDb } from './db-collector';
 
 function mockSupabase(rpcResult: unknown, error: unknown = null) {
@@ -21,8 +22,10 @@ describe('collectDb', () => {
     expect(result.cacheHitRatio).toBe(0.994);
   });
 
-  it('throws when the rpc returns an error', async () => {
-    const supabase = mockSupabase(null, { message: 'permission denied' });
-    await expect(collectDb(supabase)).rejects.toThrow('permission denied');
+  it('throws in our words when the rpc returns an error: the tile shows it', async () => {
+    const refused = { message: 'permission denied for function of db.internal', code: '42501' };
+    await expect(collectDb(mockSupabase(null, refused))).rejects.toEqual(
+      new OwnWordsError('the call of admin_runtime_db_stats: insufficient_privilege (42501)'),
+    );
   });
 });

@@ -102,6 +102,7 @@ describe('a withdrawal by hand (ruling 110)', () => {
         after: 'withdrawn',
         forfeited: 0,
         broughtBack: 0,
+        moved: true,
       })
       .mockRejectedValueOnce(entryChanged());
 
@@ -118,6 +119,7 @@ describe('a withdrawal by hand (ruling 110)', () => {
         after: 'withdrawn',
         forfeited: 0,
         broughtBack: 0,
+        moved: true,
       })
       .mockRejectedValueOnce(new Error('the database is away'));
 

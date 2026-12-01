@@ -12,13 +12,13 @@ import { GlobalPersonResolverService, classifyMint } from './global-person-resol
  * below that exist to keep it off (the exact row seeded behind look-alikes)
  * cannot fail — the decision would be untested and the ruling 47 lesson lost.
  *
- * `select` strings are RECORDED, per table. Like every double here it answers
- * from its queue whatever the projection asks for, so a column dropped from a
- * read still arrives in the fixture and every assertion about the value stays
- * green — while PostgREST would hand back `undefined` and the decision reading
- * it would silently invert. The email link is exactly that shape.
+ * `select` strings are RECORDED, per table. Like every double here it answers from its queue
+ * whatever the projection asks for, so a column dropped from a read still arrives in the fixture
+ * and every assertion about the value stays green — while PostgREST would hand back `undefined` and
+ * the decision reading it would silently invert. The email link is exactly that shape.
  */
 type MockResult = { data: unknown; error: unknown };
+const EMAIL_TAKEN = { code: '23505', message: 'global_persons_email_lower_idx' };
 
 function makeChain(
   result: MockResult,
@@ -242,7 +242,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('on a mint email collision, links to the colliding row', async () => {
     const { supabase, queue } = makeSupabase();
     queue('global_persons', { data: [], error: null }); // email link → none
-    queue('global_persons', { data: null, error: { message: 'duplicate key value' } }); // mint fails
+    queue('global_persons', { data: null, error: EMAIL_TAKEN }); // mint fails
     queue('global_persons', {
       data: [
         { id: 'gp-collide', email: 'jean@example.com', given_name: 'Jean', family_name: 'Dupont' },
@@ -318,7 +318,7 @@ describe('the email link compares the address exactly', () => {
   it('refuses the same look-alike on the duplicate-key retry', async () => {
     const { supabase, queue } = makeSupabase();
     queue('global_persons', { data: [], error: null }); // email link → none
-    queue('global_persons', { data: null, error: { message: 'duplicate key value' } });
+    queue('global_persons', { data: null, error: EMAIL_TAKEN });
     queue('global_persons', { data: [LOOKALIKE], error: null }); // collision read
 
     await expect(

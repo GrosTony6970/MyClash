@@ -21,6 +21,7 @@ import {
   writesTo,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { GlobalPersonResolverService } from './global-person-resolver.service';
 import { sameName } from './same-name';
 
@@ -31,7 +32,13 @@ const holder = (profile: Record<string, unknown> | null) => ({
   error: null,
 });
 const MINTED = { data: { id: 'gp-new' }, error: null };
-const TAKEN = { data: null, error: { message: 'duplicate key value violates unique constraint' } };
+const TAKEN = {
+  data: null,
+  error: {
+    message: 'duplicate key value violates unique constraint "global_persons_email_lower_idx"',
+    code: '23505',
+  },
+};
 
 function resolve(
   globalPersons: TableSeed,
@@ -352,9 +359,13 @@ describe('a profile that takes the address while Tom is being minted', () => {
 
   it('refuses a mint that fails without an address to blame', async () => {
     // The address is Léa's, so Tom is minted without it: a failure is then not about the address.
+    quietFailedCalls();
     const { answer } = resolve([holder(LEA), TAKEN], TOM);
 
-    await expect(answer).rejects.toThrow('duplicate key value violates unique constraint');
+    await expect(answer).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'database_refused', message: 'The database refused this request.' },
+    });
   });
 });
 

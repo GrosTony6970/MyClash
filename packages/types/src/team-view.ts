@@ -49,3 +49,22 @@ export interface TeamMemberPerson {
   personId: string;
   personName: string;
 }
+
+/** One Person of the Event on a side, as the schedule board's person check reads her. */
+export interface SidePerson {
+  /** `persons.id` — the Person of the Event, never her Global Person: never empty. */
+  personId: string;
+  personName: string;
+}
+
+/**
+ * One side of the Event's Matches and who fights for it (`referee-match-assignments`, `sides`):
+ * a Registration's Fighter, or a team's Slot holders and Reserves (ruling 1106). Every side is
+ * listed, a team with nobody named too (no people), so the board can tell a side it has not heard
+ * of from a side with nobody on it. An empty Slot names nobody.
+ */
+export interface SidePeople {
+  /** The side key (`sideKey`): the Registration's id or the team's id. */
+  sideId: string;
+  people: SidePerson[];
+}

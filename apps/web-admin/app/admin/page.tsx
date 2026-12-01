@@ -84,28 +84,18 @@ export default function SuperAdminDashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const now = new Date();
-    // Month-to-date window (UTC) so spend is comparable to the monthly ceiling;
-    // a bare summary call returns all-time totals.
-    const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-    void Promise.all([
-      apiRequest<{ total: { costEur: number } }>(
-        apiUrl,
-        `/api/v1/admin/ai-usage/summary?from=${encodeURIComponent(from)}`,
-        { signal: controller.signal },
-      ),
-      apiRequest<{ monthlyBudgetEur: number | null }>(apiUrl, '/api/v1/admin/ai-settings', {
-        signal: controller.signal,
-      }),
-    ]).then(([usage, cfg]) => {
-      // A summary card, not a screen: if neither read landed the section stays
+    // The month's spend against the ceiling is the platform budget's own number: the
+    // organisations' keys + the platform key (ruling 1167), as the budget check counts it.
+    void apiRequest<{ monthlyBudgetEur: number | null; spentMtdEur: number }>(
+      apiUrl,
+      '/api/v1/admin/ai-settings',
+      { signal: controller.signal },
+    ).then((cfg) => {
+      // A summary card, not a screen: if the read did not land the section stays
       // hidden, exactly as before. The dashboard's own error line belongs to
       // the stats read above.
-      if (!usage.ok && !cfg.ok) return;
-      setAiSummary({
-        spent: usage.ok ? usage.data.total.costEur : 0,
-        ceiling: cfg.ok ? cfg.data.monthlyBudgetEur : null,
-      });
+      if (!cfg.ok) return;
+      setAiSummary({ spent: cfg.data.spentMtdEur, ceiling: cfg.data.monthlyBudgetEur });
     });
     return () => controller.abort();
   }, [apiUrl]);

@@ -10,21 +10,77 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ai-budget-exceeded": {
+      "types": "./dist/ai-budget-exceeded.d.ts",
+      "default": "./dist/ai-budget-exceeded.js"
+    },
+    "./already-voided": {
+      "types": "./dist/already-voided.d.ts",
+      "default": "./dist/already-voided.js"
+    },
     "./bracket-side": {
       "types": "./dist/bracket-side.d.ts",
       "default": "./dist/bracket-side.js"
+    },
+    "./checkin-roster": {
+      "types": "./dist/checkin-roster.d.ts",
+      "default": "./dist/checkin-roster.js"
+    },
+    "./clock-status-refused": {
+      "types": "./dist/clock-status-refused.d.ts",
+      "default": "./dist/clock-status-refused.js"
+    },
+    "./database-refused": {
+      "types": "./dist/database-refused.d.ts",
+      "default": "./dist/database-refused.js"
     },
     "./effective-rules": {
       "types": "./dist/effective-rules.d.ts",
       "default": "./dist/effective-rules.js"
     },
+    "./entry-id-taken": {
+      "types": "./dist/entry-id-taken.d.ts",
+      "default": "./dist/entry-id-taken.js"
+    },
+    "./entry-not-found": {
+      "types": "./dist/entry-not-found.d.ts",
+      "default": "./dist/entry-not-found.js"
+    },
     "./forfeit-rules": {
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
     },
+    "./match-already-closed": {
+      "types": "./dist/match-already-closed.d.ts",
+      "default": "./dist/match-already-closed.js"
+    },
+    "./match-gear": {
+      "types": "./dist/match-gear.d.ts",
+      "default": "./dist/match-gear.js"
+    },
+    "./match-held-by-forfeit": {
+      "types": "./dist/match-held-by-forfeit.d.ts",
+      "default": "./dist/match-held-by-forfeit.js"
+    },
+    "./match-not-found": {
+      "types": "./dist/match-not-found.d.ts",
+      "default": "./dist/match-not-found.js"
+    },
     "./match-winner": {
       "types": "./dist/match-winner.d.ts",
       "default": "./dist/match-winner.js"
+    },
+    "./no-penalty-ruleset": {
+      "types": "./dist/no-penalty-ruleset.d.ts",
+      "default": "./dist/no-penalty-ruleset.js"
+    },
+    "./not-a-side": {
+      "types": "./dist/not-a-side.d.ts",
+      "default": "./dist/not-a-side.js"
+    },
+    "./organiser-only": {
+      "types": "./dist/organiser-only.d.ts",
+      "default": "./dist/organiser-only.js"
     },
     "./person-assignments": {
       "types": "./dist/person-assignments.d.ts",
@@ -42,13 +98,29 @@
       "types": "./dist/sentry-trace-propagation.d.ts",
       "default": "./dist/sentry-trace-propagation.js"
     },
+    "./sequence-taken": {
+      "types": "./dist/sequence-taken.d.ts",
+      "default": "./dist/sequence-taken.js"
+    },
     "./side-key": {
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"
     },
+    "./storage-refused": {
+      "types": "./dist/storage-refused.d.ts",
+      "default": "./dist/storage-refused.js"
+    },
+    "./tournament-query-refusals": {
+      "types": "./dist/tournament-query-refusals.d.ts",
+      "default": "./dist/tournament-query-refusals.js"
+    },
     "./team-view": {
       "types": "./dist/team-view.d.ts",
       "default": "./dist/team-view.js"
+    },
+    "./word-keys": {
+      "types": "./dist/word-keys.d.ts",
+      "default": "./dist/word-keys.js"
     }
   },
   "scripts": {

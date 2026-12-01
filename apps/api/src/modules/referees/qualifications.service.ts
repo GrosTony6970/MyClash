@@ -34,6 +34,7 @@ import {
 } from './referee-availability';
 import { isRefereeBoardLocked, refereeBoardLocked } from './referee-lock';
 import { rosterDisplayName } from './roster-display-name';
+import { databaseFailed } from '../../common/database-failed';
 
 // ── Referee Skill types ───────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ export class QualificationsService {
     if (activeOnly) q = q.eq('active', true) as typeof q;
 
     const { data, error } = await q.order('role').order('rating', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_qualifications', error);
     return (data ?? []).map((r) => this.map(r as Record<string, unknown>));
   }
 
@@ -149,7 +150,7 @@ export class QualificationsService {
       .eq('person_id', personId)
       .eq('active', true);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_qualifications', error);
     return (data ?? []).map((r) => this.map(r as Record<string, unknown>));
   }
 
@@ -168,7 +169,7 @@ export class QualificationsService {
       .eq('id', role)
       .maybeSingle();
 
-    if (skillError) throw new BadRequestException(skillError.message);
+    if (skillError) throw databaseFailed('the read of referee_skills', skillError);
     if (!skill) throw new BadRequestException(`Invalid role: ${role}`);
     const skillRow = skill as { id: string; is_system: boolean; event_id: string | null };
     if (!skillRow.is_system && skillRow.event_id !== eventId) {
@@ -198,7 +199,7 @@ export class QualificationsService {
         .select('*')
         .single();
 
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of referee_qualifications', error);
       return this.map(data as Record<string, unknown>);
     }
 
@@ -222,7 +223,7 @@ export class QualificationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_qualifications', error);
     return this.map(data as Record<string, unknown>);
   }
 
@@ -254,7 +255,7 @@ export class QualificationsService {
       .order('is_system', { ascending: false })
       .order('sort_order', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_skills', error);
 
     // Slice 6: compose isHidden per event from event_hidden_skills. Catalog
     // callers still need every skill (so they can render the toggle); the
@@ -263,7 +264,7 @@ export class QualificationsService {
       .from('event_hidden_skills')
       .select('skill_id')
       .eq('event_id', eventId);
-    if (hiddenErr) throw new BadRequestException(hiddenErr.message);
+    if (hiddenErr) throw databaseFailed('the read of event_hidden_skills', hiddenErr);
     const hidden = new Set((hiddenRows ?? []).map((r) => (r as { skill_id: string }).skill_id));
 
     return (data ?? []).map((r) => {
@@ -296,14 +297,14 @@ export class QualificationsService {
       const { error } = await this.supabase.service
         .from('event_hidden_skills')
         .upsert({ event_id: eventId, skill_id: skillId }, { onConflict: 'event_id,skill_id' });
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of event_hidden_skills', error);
     } else {
       const { error } = await this.supabase.service
         .from('event_hidden_skills')
         .delete()
         .eq('event_id', eventId)
         .eq('skill_id', skillId);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of event_hidden_skills', error);
     }
   }
 
@@ -334,7 +335,7 @@ export class QualificationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_skills', error);
     return this.mapSkill(data as Record<string, unknown>);
   }
 
@@ -354,7 +355,7 @@ export class QualificationsService {
       .eq('id', skillId)
       .maybeSingle();
 
-    if (fetchError) throw new BadRequestException(fetchError.message);
+    if (fetchError) throw databaseFailed('the read of referee_skills', fetchError);
     if (!existing) throw new NotFoundException(`Skill ${skillId} not found`);
 
     const row = existing as Record<string, unknown>;
@@ -388,7 +389,7 @@ export class QualificationsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_skills', error);
     return this.mapSkill(data as Record<string, unknown>);
   }
 
@@ -445,7 +446,7 @@ export class QualificationsService {
         .from('referee_skills')
         .update({ sort_order: i, updated_at: new Date().toISOString() })
         .eq('id', id);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of referee_skills', error);
     }
   }
 
@@ -457,7 +458,7 @@ export class QualificationsService {
       .eq('id', skillId)
       .maybeSingle();
 
-    if (fetchError) throw new BadRequestException(fetchError.message);
+    if (fetchError) throw databaseFailed('the read of referee_skills', fetchError);
     if (!existing) throw new NotFoundException(`Skill ${skillId} not found`);
 
     const row = existing as Record<string, unknown>;
@@ -475,7 +476,7 @@ export class QualificationsService {
       .eq('role', skillId)
       .eq('active', true);
 
-    if (countError) throw new BadRequestException(countError.message);
+    if (countError) throw databaseFailed('the read of referee_qualifications', countError);
 
     // R4 of the staffing overhaul (migration 0060): a skill referenced by
     // a tournament_slot_allowed_skills or event_slot_config_default_skills
@@ -492,8 +493,8 @@ export class QualificationsService {
           .select('skill_id', { count: 'exact', head: true })
           .eq('skill_id', skillId),
       ]);
-    if (sErr1) throw new BadRequestException(sErr1.message);
-    if (sErr2) throw new BadRequestException(sErr2.message);
+    if (sErr1) throw databaseFailed('the read of tournament_slot_allowed_skills', sErr1);
+    if (sErr2) throw databaseFailed('the read of event_slot_config_default_skills', sErr2);
 
     const activeCount = count ?? 0;
     const slotCount = (slotTournamentCount ?? 0) + (slotEventCount ?? 0);
@@ -508,7 +509,7 @@ export class QualificationsService {
 
     const { error } = await this.supabase.service.from('referee_skills').delete().eq('id', skillId);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of referee_skills', error);
   }
 
   // ── Task 3: Event referees ────────────────────────────────────────────────────
@@ -536,7 +537,7 @@ export class QualificationsService {
       .select('id, is_referee')
       .eq('id', personId)
       .maybeSingle();
-    if (gpErr) throw new BadRequestException(gpErr.message);
+    if (gpErr) throw databaseFailed('the read of global_persons', gpErr);
 
     let resolvedGlobalId: string | null = (globalPerson as { id: string } | null)?.id ?? null;
     let isRefereeRaw: boolean | string | null =
@@ -554,7 +555,7 @@ export class QualificationsService {
         .eq('id', personId)
         .eq('event_id', eventId)
         .maybeSingle();
-      if (pErr) throw new BadRequestException(pErr.message);
+      if (pErr) throw databaseFailed('the read of persons', pErr);
 
       const linkedGlobalId =
         (personsRow as { global_person_id: string | null } | null)?.global_person_id ?? null;
@@ -584,7 +585,7 @@ export class QualificationsService {
         { onConflict: 'event_id,person_id', ignoreDuplicates: true },
       );
 
-    if (upsertError) throw new BadRequestException(upsertError.message);
+    if (upsertError) throw databaseFailed('the write of event_referees', upsertError);
 
     const alreadyReferee = isRefereeRaw === true || isRefereeRaw === 'true';
     if (!alreadyReferee) {
@@ -636,7 +637,7 @@ export class QualificationsService {
       .eq('event_id', eventId)
       .eq('person_id', personId);
 
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of event_referees', delErr);
   }
 
   /**
@@ -671,7 +672,7 @@ export class QualificationsService {
       : await this.supabase.service
           .from('event_referees')
           .insert({ event_id: eventId, person_id: personId });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_referees', error);
 
     await applyAvailability(this.supabase.service, eventId, personId, plan);
   }
@@ -690,7 +691,7 @@ export class QualificationsService {
       .select('person_id')
       .eq('event_id', eventId);
 
-    if (refError) throw new BadRequestException(refError.message);
+    if (refError) throw databaseFailed('the read of event_referees', refError);
     const rows = (refRows ?? []) as Array<{ person_id: string }>;
 
     if (rows.length === 0) return [];
@@ -705,7 +706,7 @@ export class QualificationsService {
       .eq('event_id', eventId)
       .eq('active', true)
       .in('person_id', personIds);
-    if (qualError) throw new BadRequestException(qualError.message);
+    if (qualError) throw databaseFailed('the read of referee_qualifications', qualError);
     for (const q of (qualRows ?? []) as Array<{
       person_id: string;
       role: string;
@@ -822,7 +823,7 @@ export class QualificationsService {
       .eq('id', eventId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return data as { id: string; organization_id: string };
   }
@@ -854,7 +855,7 @@ export class QualificationsService {
       .select('id, name')
       .eq('event_id', eventId);
 
-    if (tErr) throw new BadRequestException(tErr.message);
+    if (tErr) throw databaseFailed('the read of tournaments', tErr);
     const tournaments = (tournamentRows ?? []) as Array<{ id: string; name: string }>;
     if (tournaments.length === 0) return result;
 
@@ -866,7 +867,7 @@ export class QualificationsService {
       .select('id, tournament_id')
       .in('tournament_id', tournamentIds);
 
-    if (phErr) throw new BadRequestException(phErr.message);
+    if (phErr) throw databaseFailed('the read of phases', phErr);
     const phases = (phaseRows ?? []) as Array<{ id: string; tournament_id: string }>;
     const phaseToTournament = new Map(phases.map((p) => [p.id, p.tournament_id]));
     const phaseIds = phases.map((p) => p.id);
@@ -879,7 +880,7 @@ export class QualificationsService {
       .select('id, phase_id')
       .in('phase_id', phaseIds);
 
-    if (plErr) throw new BadRequestException(plErr.message);
+    if (plErr) throw databaseFailed('the read of pools', plErr);
     const pools = (poolRows ?? []) as Array<{ id: string; phase_id: string }>;
     const poolToTournament = new Map<string, string>();
     for (const pool of pools) {
@@ -893,7 +894,7 @@ export class QualificationsService {
       .select('id, phase_id, pool_id')
       .in('phase_id', phaseIds);
 
-    if (mErr) throw new BadRequestException(mErr.message);
+    if (mErr) throw databaseFailed('the read of matches', mErr);
     const matches = (matchRows ?? []) as Array<{
       id: string;
       phase_id: string;
@@ -915,7 +916,7 @@ export class QualificationsService {
       // not a determinate match list, so they don't contribute to per-tournament match counts.
       .in('scope_type', ['pool', 'match']);
 
-    if (aErr) throw new BadRequestException(aErr.message);
+    if (aErr) throw databaseFailed('the read of referee_assignments', aErr);
     const assignments = (assignmentRows ?? []) as Array<{
       person_id: string;
       scope_type: string;

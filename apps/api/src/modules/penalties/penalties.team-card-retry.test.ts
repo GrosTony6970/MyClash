@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import {
   filtersFor,
   queriedTables,
@@ -6,12 +7,13 @@ import {
   supabaseChain,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { refuseFirstUpdate } from '../matches/match-forfeits.team.fixtures';
 import {
   BLACK_CARD,
-  CARD_SAVED_AT,
   ENDED_BY_THE_CARD,
-  TEAM_BOUT,
+  RECORD,
+  cardOf,
   keptCard,
   keptForfeit,
   teamCardBout,
@@ -26,10 +28,10 @@ import {
  */
 
 const RECORD_SELECT =
-  'id, match_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state';
+  'id, match_id, tournament_id, reason, forfeiting_registration_id, forfeiting_team_id, winner_registration_id, winner_team_id, forfeiting_score, opponent_score, resulting_match_state, replaced_at, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)';
 
 /** The read of a team black-card forfeit taken back since the card was saved. */
-const TAKEN_BACK_SELECT = 'id';
+const TAKEN_BACK_SELECT = 'id, replaced_at, forfeiting_registration_id, forfeiting_team_id';
 
 /** The forfeit's write that kept its result (`stampResultingState`). */
 const stamps = (db: ReturnType<typeof teamCardBout>['db']) =>
@@ -82,16 +84,29 @@ describe('a team black card sent again after a send cut short', () => {
       RECORD_SELECT,
       TAKEN_BACK_SELECT,
     ]);
+    // The take-back read: this bout, voided, at or after the card less the clock allowance; no
+    // team, no reason (ruling 1132).
     expect(filtersFor(again.db.from, 'match_forfeits', 'gte')).toEqual([
-      ['created_at', CARD_SAVED_AT],
+      ['voided_at', '2026-11-25T09:59:54.000Z'],
+    ]);
+    expect(filtersFor(again.db.from, 'match_forfeits', 'not').slice(0, 1)).toEqual([
+      ['voided_at', 'is', null],
+    ]);
+    // The live read's two, then the take-back read's one: it names no team.
+    expect(filtersFor(again.db.from, 'match_forfeits', 'eq').slice(0, 3)).toEqual([
+      ['match_id', 'm1'],
+      ['forfeiting_team_id', 'team-red'],
+      ['match_id', 'm1'],
     ]);
   });
 
-  it('the result was not kept: the resend stamps the completed bout and hands it on', async () => {
+  it('the result was not kept: a resend stamps the completed bout and hands it on', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const first = teamCardBout();
     refuseFirstUpdate(first.db, 'match_forfeits');
-    await expect(first.send(BLACK_CARD)).rejects.toThrow(/did not keep its result/);
-    expect(first.completion.onMatchCompleted).not.toHaveBeenCalled();
+    // The card is answered (ruling 1205's shape); its answer can still be lost on the way.
+    await expect(first.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
+    expect(first.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
 
     const again = teamCardBout({
       bout: ENDED_BY_THE_CARD,
@@ -124,9 +139,7 @@ describe('a team black card sent again after a send cut short', () => {
         : seeded(name),
     );
 
-    await expect(again.send(BLACK_CARD)).rejects.toThrow(
-      'The forfeit of the team black card was not read: connection lost',
-    );
+    await expect(again.send(BLACK_CARD)).rejects.toThrow('the read of match_forfeits: no code');
     expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
     expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
   });
@@ -141,162 +154,95 @@ describe('a team black card sent again after a send cut short', () => {
   });
 });
 
-describe('a team black card sent again after its forfeit was taken back', () => {
-  /** The card's forfeit, written after the card was saved, then voided by an organiser. */
-  const TAKEN_BACK = { ...RECORD, voided_at: '2026-11-25T10:05:00.000Z' };
-  /** An earlier card's forfeit, taken back before this card was saved. */
-  const EARLIER = { ...TAKEN_BACK, id: 'ff-earlier', created_at: '2026-11-25T09:00:00.000Z' };
-
-  it('its forfeit ran and was taken back: the resend leaves the bout in play', async () => {
-    // The organiser put the bout back; the tablet never heard the first answer and sends again.
-    const again = teamCardBout({ cards: [cardOf()], forfeits: [TAKEN_BACK] });
-
+/**
+ * Ruling 1210: a card the server holds is answered whatever its forfeit answers, as a Fighter's is
+ * (ruling 240), or the pad holds a saved card as refused. A fault is sent again.
+ */
+describe('a team black card sent again whose forfeit is refused', () => {
+  const warnings = () => vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  const answeredAndLogged = async (
+    again: ReturnType<typeof teamCardBout>,
+    refusal: string,
+  ): Promise<void> => {
+    const warned = warnings();
     await expect(again.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
 
-    expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
     expect(written(again.db, 'matches', 'update')).toEqual([]);
     expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
-    expect(selectsFor(again.db.from, 'match_forfeits')).toEqual([RECORD_SELECT, TAKEN_BACK_SELECT]);
+    expect(warned).toHaveBeenCalledWith(
+      `A resend of a black card on bout m1 forfeits nothing: ${refusal}`,
+    );
+    warned.mockRestore();
+  };
+
+  it.each([
+    [
+      'a locked bout',
+      { locked_at: '2026-11-25T10:01:00.000Z' },
+      '400 match_locked, Match is locked',
+    ],
+    ['a voided bout', { status: 'voided' }, '400 match_already_closed, Match is already closed'],
+  ])('%s: the card is answered, and it says so', async (_, bout, refusal) => {
+    await answeredAndLogged(teamCardBout({ bout, cards: [cardOf()] }), refusal);
   });
 
-  it('a later black card, after an earlier forfeit was taken back, forfeits on its first send', async () => {
-    const first = teamCardBout({ forfeits: [EARLIER] });
+  it('an Event over: the same', async () => {
+    const again = teamCardBout({ cards: [cardOf()] });
+    vi.spyOn(again.forfeits, 'createForfeit').mockRejectedValueOnce(
+      new ConflictException({ code: 'event_results_frozen', message: 'Event results are frozen' }),
+    );
 
-    await first.send(BLACK_CARD);
-
-    expect(written(first.db, 'match_forfeits', 'insert')).toEqual([
-      expect.objectContaining({ forfeiting_team_id: 'team-red', reason: 'black_card_1' }),
-    ]);
-    expect(first.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
+    await answeredAndLogged(again, '409 event_results_frozen, Event results are frozen');
   });
 
-  it('and on its resend, when that first send stopped before its forfeit', async () => {
-    const again = teamCardBout({ cards: [cardOf()], forfeits: [EARLIER] });
-
-    await again.send(BLACK_CARD);
-
-    expect(written(again.db, 'match_forfeits', 'insert')).toEqual([
-      expect.objectContaining({ forfeiting_team_id: 'team-red', reason: 'black_card_1' }),
-    ]);
-    expect(again.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
-  });
-
-  it('a read of the take-backs that fails is an error: nothing is forfeited', async () => {
+  it('a record the database refuses: the same, with the code', async () => {
+    quietFailedCalls();
     const again = teamCardBout({ cards: [cardOf()] });
     const seeded = again.db.from.getMockImplementation()!;
-    let reads = 0;
-    again.db.from.mockImplementation((name: string) =>
-      name === 'match_forfeits' && ++reads === 2
+    again.db.from.mockImplementation((name: string) => {
+      const chain = seeded(name);
+      if (name === 'match_forfeits')
+        chain.insert = vi.fn(() =>
+          supabaseChain({ data: null, error: { code: '23514', message: 'a check' } }),
+        ) as never;
+      return chain;
+    });
+
+    await answeredAndLogged(again, '400 database_refused, The database refused this request.');
+  });
+
+  it('a lost connection on its forfeit is an error the pad sends again', async () => {
+    quietFailedCalls();
+    const again = teamCardBout({ cards: [cardOf()] });
+    const seeded = again.db.from.getMockImplementation()!;
+    again.db.from.mockImplementation((name: string) => {
+      const chain = seeded(name);
+      if (name === 'match_forfeits')
+        chain.insert = vi.fn(() =>
+          supabaseChain({ data: null, error: { code: '', message: 'TypeError: fetch failed' } }),
+        ) as never;
+      return chain;
+    });
+
+    await expect(again.send(BLACK_CARD)).rejects.toThrow('the write of match_forfeits: no code');
+    expect(written(again.db, 'matches', 'update')).toEqual([]);
+  });
+
+  it('a server error of 5xx, and the read of its rules, are errors the pad sends again', async () => {
+    const down = teamCardBout({ cards: [cardOf()] });
+    vi.spyOn(down.forfeits, 'createForfeit').mockRejectedValueOnce(
+      new ServiceUnavailableException('down'),
+    );
+    await expect(down.send(BLACK_CARD)).rejects.toThrow('down');
+
+    const noRules = teamCardBout({ cards: [cardOf()] });
+    const seeded = noRules.db.from.getMockImplementation()!;
+    noRules.db.from.mockImplementation((name: string) =>
+      name === 'penalty_rulesets'
         ? supabaseChain({ data: null, error: { message: 'connection lost' } })
         : seeded(name),
     );
-
-    await expect(again.send(BLACK_CARD)).rejects.toThrow(
-      'The taken-back forfeits of the team were not read: connection lost',
-    );
-    expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
-    expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
-  });
-});
-
-/**
- * A resend reads two things of the bout's forfeits: the live one its card made, to repair it, and
- * one its card made since and an organiser took back. Each read keeps to this bout, this team and
- * a black card's reasons; a forfeit outside any of the three is not this card's.
- */
-describe('a team black card sent again keeps to its bout, its team and a black card', () => {
-  /** When an organiser took a forfeit back, after the card was saved. */
-  const VOIDED_AT = '2026-11-25T10:05:00.000Z';
-  /** The bout as the blue team's black card left it: the blue team lost it, 7 to 0. */
-  const ENDED_BY_BLUE = { ...ENDED_BY_THE_CARD, winner_team_id: 'team-red' };
-  /** The blue team's black-card forfeit, written after the red card was saved. */
-  const BLUE = {
-    ...RECORD,
-    id: 'ff-blue',
-    forfeiting_team_id: 'team-blue',
-    winner_team_id: 'team-red',
-    resulting_match_state: {},
-  };
-  /** The red team's withdrawal from the bout, written after the card was saved. */
-  const WITHDRAWAL = {
-    ...RECORD,
-    id: 'ff-withdrawal',
-    reason: 'voluntary',
-    resulting_match_state: {},
-  };
-
-  /** The resend forfeited this bout for the red team's black card. */
-  const forfeitedThisBout = (again: ReturnType<typeof teamCardBout>) => {
-    expect(written(again.db, 'match_forfeits', 'insert')).toEqual([
-      expect.objectContaining({
-        match_id: 'm1',
-        forfeiting_team_id: 'team-red',
-        reason: 'black_card_1',
-      }),
-    ]);
-    expect(again.completion.onMatchCompleted).toHaveBeenCalledWith('m1');
-  };
-
-  /** The resend touched no forfeit and handed nothing on. */
-  const leftAlone = (again: ReturnType<typeof teamCardBout>) => {
-    expect(writesTo(again.db, 'match_forfeits')).toEqual([]);
-    expect(written(again.db, 'matches', 'update')).toEqual([]);
-    expect(again.completion.onMatchCompleted).not.toHaveBeenCalled();
-  };
-
-  it('a forfeit of the team on another bout is not its own: the resend forfeits this bout', async () => {
-    // The red team's live black-card forfeit of bout m2, written after this card was saved.
-    const again = teamCardBout({
-      cards: [cardOf()],
-      forfeits: [{ ...RECORD, id: 'ff-m2', match_id: 'm2' }],
-    });
-
-    await again.send(BLACK_CARD);
-
-    forfeitedThisBout(again);
-  });
-
-  it('the other team’s live forfeit, which ended the bout, is not its own to repair', async () => {
-    const again = teamCardBout({ bout: ENDED_BY_BLUE, cards: [cardOf()], forfeits: [BLUE] });
-
-    await expect(again.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
-
-    leftAlone(again);
-  });
-
-  it('the other team’s forfeit taken back is not its own take-back: the resend forfeits', async () => {
-    const again = teamCardBout({
-      cards: [cardOf()],
-      forfeits: [{ ...BLUE, voided_at: VOIDED_AT }],
-    });
-
-    await again.send(BLACK_CARD);
-
-    forfeitedThisBout(again);
-  });
-
-  it('the team’s live forfeit for another reason is not its own to repair', async () => {
-    const ENDED_BY_WITHDRAWAL = { ...ENDED_BY_THE_CARD, end_reason: 'forfeit' };
-    const again = teamCardBout({
-      bout: ENDED_BY_WITHDRAWAL,
-      cards: [cardOf()],
-      forfeits: [WITHDRAWAL],
-    });
-
-    await expect(again.send(BLACK_CARD)).resolves.toMatchObject({ id: 'card-new' });
-
-    leftAlone(again);
-  });
-
-  it('the team’s forfeit for another reason, taken back, does not stop the resend', async () => {
-    const again = teamCardBout({
-      cards: [cardOf()],
-      forfeits: [{ ...WITHDRAWAL, voided_at: VOIDED_AT }],
-    });
-
-    await again.send(BLACK_CARD);
-
-    forfeitedThisBout(again);
+    await expect(noRules.send(BLACK_CARD)).rejects.toThrow('connection lost');
   });
 });
 
@@ -347,47 +293,3 @@ describe('a team black card taken back', () => {
     expect(queriedTables(db.from)).not.toContain('tournament_penalty_reviews');
   });
 });
-
-/** The live forfeit the team black card made on the bout. */
-const RECORD = {
-  id: 'ff-m1',
-  match_id: 'm1',
-  tournament_id: 'tournament-1',
-  forfeiting_registration_id: null,
-  forfeiting_team_id: 'team-red',
-  winner_registration_id: null,
-  winner_team_id: 'team-blue',
-  replacement_registration_id: null,
-  reason: 'black_card_1',
-  parent_forfeit_id: null,
-  voided_at: null,
-  downstream_match_ids: [],
-  previous_match_state: {
-    status: TEAM_BOUT.status,
-    red_score: TEAM_BOUT.red_score,
-    blue_score: TEAM_BOUT.blue_score,
-    winner_registration_id: null,
-    winner_team_id: null,
-    ended_at: null,
-    end_reason: null,
-  },
-  resulting_match_state: { ...ENDED_BY_THE_CARD, winner_registration_id: null },
-  created_at: '2026-11-25T10:00:00.000Z',
-};
-
-/** The team black card as the server holds it. */
-function cardOf() {
-  return {
-    id: 'card-new',
-    client_uuid: 'card-uuid',
-    match_id: 'm1',
-    tournament_id: 'tournament-1',
-    registration_id: null,
-    team_id: 'team-red',
-    source: 'direct',
-    card: 'black',
-    reason: 'brutality',
-    voided: false,
-    recorded_at: CARD_SAVED_AT,
-  };
-}

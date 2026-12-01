@@ -7,7 +7,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { LeagueScoringSystemsService, bumpPatch } from './league-scoring-systems.service';
 
-type Result = { data: unknown; error: { message: string } | null };
+type Result = { data: unknown; error: { message: string; code?: string } | null };
 
 function buildSupabase(handlers: {
   platformRole?: Result;
@@ -180,7 +180,10 @@ describe('LeagueScoringSystemsService', () => {
 
   it('translates duplicate-key inserts into ConflictException', async () => {
     const { service } = buildSupabase({
-      insertResult: { data: null, error: { message: 'duplicate key violates unique constraint' } },
+      insertResult: {
+        data: null,
+        error: { message: 'duplicate key violates unique constraint', code: '23505' },
+      },
     });
     const svc = new LeagueScoringSystemsService(service as never);
     await expect(

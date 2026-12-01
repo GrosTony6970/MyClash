@@ -1,6 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 import { ClockRowCollided } from './late-press';
+import { entryIdTaken } from './pad-refusals';
 import { nextSequence } from './timeline-sequence';
 
 type Database = SupabaseService['service'];
@@ -41,7 +42,7 @@ export async function savedRoundPress(
   const row = data as { match_id: string; type: string; sequence: number } | null;
   if (!row) return null;
   if (row.match_id !== press.matchId || row.type !== press.type) {
-    throw new BadRequestException('This id is the id of another press');
+    throw entryIdTaken('press');
   }
   return { sequence: row.sequence };
 }
@@ -85,5 +86,5 @@ export async function writeRoundRow(
   });
   if (!error) return sequence;
   if (late && error.code === UNIQUE_VIOLATION) throw new ClockRowCollided();
-  throw new BadRequestException(error.message);
+  throw databaseFailed('the write of match_events', error);
 }

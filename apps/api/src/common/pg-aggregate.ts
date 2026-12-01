@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { databaseFailed } from './database-failed';
 
 /**
  * Client-side SUM/COUNT over a filtered PostgREST query.
@@ -32,7 +32,7 @@ export async function sumAndCount(
   page: (
     from: number,
     to: number,
-  ) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>,
+  ) => PromiseLike<{ data: unknown[] | null; error: { code?: string | null } | null }>,
   column: string,
 ): Promise<{ total: number; count: number }> {
   const PAGE = 1000;
@@ -45,7 +45,7 @@ export async function sumAndCount(
 
   for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
     const { data, error } = await page(offset, offset + PAGE - 1);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('a paged read of a total', error);
     // A filtered (non-`.single()`) PostgREST read always returns an array; treat
     // anything else as empty rather than throwing an opaque TypeError deep in
     // the loop.
@@ -65,7 +65,7 @@ export async function countRows(
   page: (
     from: number,
     to: number,
-  ) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>,
+  ) => PromiseLike<{ data: unknown[] | null; error: { code?: string | null } | null }>,
 ): Promise<number> {
   return (await sumAndCount(page, '__none__')).count;
 }

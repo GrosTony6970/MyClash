@@ -390,7 +390,8 @@ export function ScheduleView({
           timeLabel={fmtTime(m.scheduledAt)}
           place={m.liceName}
           title={`${t('publicApp.me.schedule.vs')} ${m.opponentName ?? t('publicApp.me.schedule.tbd')}`}
-          meta={m.poolName}
+          // Her team last, for a bout she fights as a member of one: where every surface puts it.
+          meta={[m.poolName, m.teamName].filter(Boolean).join(' · ') || null}
           status={statusFor(m)}
           conflict={conflictLabel}
           isNext={item.key === nextKey}

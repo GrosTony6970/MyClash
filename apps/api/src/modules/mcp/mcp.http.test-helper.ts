@@ -142,7 +142,7 @@ export function useMcpDoor(): void {
     setRefereeRoleAssignment.mockReset();
     createDraftFromAction.mockReset();
     from.mockClear();
-    getUpcoming.mockReset().mockResolvedValue([]);
+    getUpcoming.mockReset().mockResolvedValue({ items: [], partial: false });
     getMyDashboard.mockReset();
     listMyEvents.mockReset().mockResolvedValue([
       {

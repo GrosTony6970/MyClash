@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Minimal structural view of the Supabase service client used to read the
@@ -17,7 +18,10 @@ interface CatalogWeaponQuery {
     eq: (
       column: string,
       value: unknown,
-    ) => PromiseLike<{ data: Array<{ name: string }> | null; error: { message: string } | null }>;
+    ) => PromiseLike<{
+      data: Array<{ name: string }> | null;
+      error: { code?: string | null } | null;
+    }>;
   };
 }
 
@@ -56,7 +60,7 @@ export async function catalogWeaponName(
   const { data, error } = await (client.from('weapon_catalog') as CatalogWeaponQuery)
     .select('name')
     .eq('active', true);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of weapon_catalog', error);
   const match = (data ?? []).find((w) => w.name.trim().toLowerCase() === wanted);
   return match?.name ?? null;
 }

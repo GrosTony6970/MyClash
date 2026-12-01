@@ -30,9 +30,8 @@ export class PlatformAISettingsController {
 
   @Patch('budget')
   @ApiOperation({ summary: 'Set the platform monthly AI ceiling' })
-  async setBudget(@Body() dto: UpdateBudgetDto) {
-    await this.settings.updateBudget(dto.monthlyBudgetEur);
-    return this.settings.getConfig();
+  setBudget(@Body() dto: UpdateBudgetDto) {
+    return this.settings.saveBudget(dto.monthlyBudgetEur);
   }
 
   @Post('model-sync')

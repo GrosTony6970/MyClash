@@ -80,6 +80,16 @@ describe('the assistant generates Pools for a team Tournament', () => {
     });
   });
 
+  it('sends the rating spread with no draw seed and no club or rating rule', async () => {
+    const { generatePools } = await apply('team', { ...modelAction, teamSpread: 'rating' });
+
+    expect(generatePools.mock.calls[0]?.[1]).toEqual({
+      targetSize: 4,
+      teamSpread: 'rating',
+      discardScoredResults: 0,
+    });
+  });
+
   it('sends no spread the model did not name, for the door to refuse by name', async () => {
     const { generatePools } = await apply('team', { ...modelAction, teamSpread: 'best' });
 
@@ -102,9 +112,12 @@ describe('the assistant generates Pools for an individual Tournament', () => {
 });
 
 describe('the chat tool generate_pools', () => {
-  it('offers the team spread, as seed or random', () => {
+  it('offers the team spread, as seed, random or rating', () => {
     const tool = ORGANIZER_CHAT_TOOLS.find((t) => t.name === 'generate_pools');
     const properties = (tool?.parameters as { properties: Record<string, unknown> }).properties;
-    expect(properties['teamSpread']).toEqual({ type: 'string', enum: ['seed', 'random'] });
+    expect(properties['teamSpread']).toEqual({
+      type: 'string',
+      enum: ['seed', 'random', 'rating'],
+    });
   });
 });

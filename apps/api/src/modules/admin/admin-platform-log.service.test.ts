@@ -172,6 +172,33 @@ describe('AdminPlatformLogService', () => {
     expect(result.items[0]!.severity).toBe('warning'); // high → warning
   });
 
+  it('says which paid AI calls are not done: pending is not a completed call, failed warns', async () => {
+    const call = (status: string, minute: number) => ({
+      id: `u-${status}`,
+      feature: 'organizer_chat',
+      model: 'some-model',
+      provider: 'openai',
+      cost_eur: 0.02,
+      called_at: `2026-06-01T10:0${minute}:00.000Z`,
+      status,
+    });
+    wireTables({
+      ai_usage_log: { data: [call('done', 3), call('pending', 2), call('failed', 1)], error: null },
+    });
+
+    const { items } = await service.list({ category: 'ai_usage' });
+
+    expect(items.map((item) => [item.id, item.severity, item.usageStatus])).toEqual([
+      ['ai_usage:u-done', 'info', undefined],
+      ['ai_usage:u-pending', 'info', 'pending'],
+      ['ai_usage:u-failed', 'warning', 'failed'],
+    ]);
+    const asked = fromMock.mock.results
+      .map(({ value }) => value as { select: { mock: { calls: unknown[][] } } })
+      .flatMap((chain) => chain.select.mock.calls.map(([columns]) => columns));
+    expect(asked).toContain('id, feature, model, provider, cost_eur, called_at, status');
+  });
+
   it('flags truncation at the per-source cap and clamps/slices pagination', async () => {
     const usage = Array.from({ length: 200 }, (_, i) => ({
       id: `u-${i}`,

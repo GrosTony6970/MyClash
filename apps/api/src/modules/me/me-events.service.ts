@@ -26,12 +26,16 @@ import {
   type EventKind,
   type PhotoMode,
 } from '@myclash/types';
+import { sideKey } from '@myclash/types/side-key';
 import {
   type CompetitionEvent,
   type PublicReader,
   visibleTournaments,
 } from '../../common/auth/competition-visibility';
 import { knownRosterRows, readableEvents } from '../../common/auth/hidden-entrants';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { type PersonSchedule, PublicScheduleService } from '../persons/public-schedule.service';
@@ -40,6 +44,10 @@ import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from '../persons/match-kind.util';
 import { resolveDutyWindows } from '../schedule/duty-windows';
 import { inStartOrder } from '../workshops/session-order';
+import { sidesOf } from '../matches/bout-sides';
+import { ownBoutsFilter } from '../persons/own-bout-side';
+import { readEachEventApart } from './upcoming-apart';
+import { type MySeat, readMySeats } from './my-team-seats';
 
 type Row = Record<string, unknown>;
 
@@ -81,6 +89,11 @@ export interface MyEventTournament {
   swissRoundCount: number | null;
   seed: number | null;
   bibNumber: number | null;
+  /**
+   * Her team, in a team Tournament she holds a live seat in (`registered` is then true, with no
+   * `registrationId`). `position` is her Slot; null for a Reserve. Null for a Fighter's entry.
+   */
+  team: { id: string; name: string; position: number | null } | null;
 }
 
 export interface MyEventRefereeOf {
@@ -156,8 +169,16 @@ export interface UpcomingItem {
   poolName: string | null;
   liceName: string | null;
   opponentName: string | null;
+  /** Her team, for a bout she fights as a member of one (`ScheduleMatch.teamName`); else null. */
+  teamName: string | null;
   isRed: boolean | null;
   role: string | null;
+}
+
+/** "Next up": her soonest items, and whether an Event of hers could not be read (ruling 1143). */
+export interface UpcomingAnswer {
+  items: UpcomingItem[];
+  partial: boolean;
 }
 
 /**
@@ -375,12 +396,14 @@ export class MeEventsService {
 
     const personIds = claimedPersons.map((p) => p.id);
 
-    const [refAssignments, workshopEvents, instructorEvents, registrations] = await Promise.all([
-      this.fetchRefereeAssignments(globalPersonId),
-      this.fetchWorkshopEventIds(personIds),
-      this.fetchInstructorEventIds(globalPersonId),
-      this.fetchRegistrations(personIds),
-    ]);
+    const [refAssignments, workshopEvents, instructorEvents, registrations, seats] =
+      await Promise.all([
+        this.fetchRefereeAssignments(globalPersonId),
+        this.fetchWorkshopEventIds(personIds),
+        this.fetchInstructorEventIds(globalPersonId),
+        this.fetchRegistrations(personIds),
+        readMySeats(this.supabase.service, personIds),
+      ]);
 
     // What of it she may see (ruling 164): an Event hidden from her is left out whatever ties
     // her to it, and so is a duty in a Tournament hidden from her.
@@ -458,7 +481,7 @@ export class MeEventsService {
     }
 
     const listed = [...events.keys()].flatMap((id) => visible.get(id) ?? []);
-    await this.addTournaments(events, listed, registrations);
+    await this.addTournaments(events, listed, registrations, seats);
 
     // Sort: live first, then by start date desc.
     return [...events.values()].sort((a, b) => {
@@ -470,51 +493,57 @@ export class MeEventsService {
   }
 
   /**
-   * Each listed Event's Tournaments she may see, flagging the ones she is entered in, and her
-   * bout count per Event. An entry in a Tournament not listed is neither flagged nor counted.
+   * Each listed Event's Tournaments she may see, flagging the ones she is entered in, by a
+   * Registration or by a live seat on a team, and her bout count per Event, by her side in each.
+   * An entry in a Tournament not listed is neither flagged nor counted.
    */
   private async addTournaments(
     events: Map<string, MyEvent>,
     tournaments: EventTournament[],
     registrations: Awaited<ReturnType<MeEventsService['fetchRegistrations']>>,
+    seats: MySeat[],
   ): Promise<void> {
     const [swissByTournament, matchCounts] = await Promise.all([
       this.fetchSwissProgress(tournaments.map((t) => t.id)),
-      this.fetchMatchCounts(registrations.map((r) => r.id)),
+      this.fetchMatchCounts(
+        registrations.map((r) => r.id),
+        seats.map((s) => s.teamId),
+      ),
     ]);
+    // One claimed row per Event (0220), so one entry of hers per Tournament at most.
     const regByTournament = new Map(registrations.map((r) => [r.tournamentId, r]));
-    const tournamentToEvent = new Map(tournaments.map((t) => [t.id, t.eventId]));
+    const seatByTournament = new Map(seats.map((s) => [s.tournamentId, s]));
 
     for (const t of tournaments) {
       const entry = events.get(t.eventId);
       if (!entry) continue;
       const reg = regByTournament.get(t.id);
-      if (reg) {
+      // A team Tournament has no Registration: her seat is her entry there. One Tournament never
+      // holds both, by three refusals of 0281: a Registration in a team Tournament and a team in
+      // an individual one (`entrant_kind_holds`), a seat of a team of another Tournament
+      // (`team_slots_team_fkey`), and a change of kind once there are entrants
+      // (`entrant_kind_is_settled`). Were it to, `sideKey` throws: the list fails rather than
+      // pick one of her two entries.
+      const seat = seatByTournament.get(t.id);
+      const side = sideKey(reg?.id, seat?.teamId);
+      if (side !== null) {
         entry.roles.isCompetitor = true;
+        entry.counts.matches += matchCounts.get(side) ?? 0;
       }
       entry.tournaments.push({
         id: t.id,
         slug: t.slug,
         name: t.name,
         weapon: t.weapon,
-        registered: Boolean(reg),
+        registered: Boolean(reg ?? seat),
         registrationId: reg?.id ?? null,
-        poolName: reg?.poolName ?? null,
+        poolName: (reg ?? seat)?.poolName ?? null,
         swissRoundsCompleted: swissByTournament.get(t.id)?.completed ?? null,
         swissRoundCount: swissByTournament.get(t.id)?.total ?? null,
         seed: reg?.seed ?? null,
         bibNumber: reg?.bibNumber ?? null,
+        team: seat ? { id: seat.teamId, name: seat.teamName, position: seat.position } : null,
       });
-    }
-
-    // Match counts (user's fights) per event, mapped via registration→tournament→event.
-    for (const mc of matchCounts) {
-      const reg = registrations.find((r) => r.id === mc.registrationId);
-      if (!reg) continue;
-      const eventId = tournamentToEvent.get(reg.tournamentId);
-      if (!eventId) continue;
-      const entry = events.get(eventId);
-      if (entry) entry.counts.matches += mc.count;
     }
   }
 
@@ -565,7 +594,7 @@ export class MeEventsService {
 
   // ── /me/upcoming ──────────────────────────────────────────────────────────
 
-  async getUpcoming(reader: PublicReader, limit: number): Promise<UpcomingItem[]> {
+  async getUpcoming(reader: PublicReader, limit: number): Promise<UpcomingAnswer> {
     const claimedPersons = await this.fetchClaimedPersons(reader.userId);
     // A draft Event hidden from her is left out (ruling 164); `getSchedule` already leaves out her
     // bouts and duties in a draft Tournament, for everyone.
@@ -577,20 +606,19 @@ export class MeEventsService {
     const targets = claimedPersons.flatMap((p) =>
       p.event && readable.has(p.event.id) ? [{ personId: p.id, event: p.event }] : [],
     );
-    if (targets.length === 0) return [];
-
-    const items = await Promise.all(
-      targets.map(async (t) =>
+    const { items, partial } = await readEachEventApart(
+      targets,
+      async (t) =>
         this.upcomingItems(
           t.event,
           await this.schedule.getSchedule(t.event.id, t.personId, t.personId),
         ),
-      ),
+      this.logger,
     );
-    return items
-      .flat()
-      .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
-      .slice(0, limit);
+    return {
+      items: items.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, limit),
+      partial,
+    };
   }
 
   /** One Event's timed bouts and duties, as "Next up" items. */
@@ -611,6 +639,7 @@ export class MeEventsService {
         poolName: m.poolName,
         liceName: m.liceName,
         opponentName: m.opponentName,
+        teamName: m.teamName,
         isRed: m.isRed,
         role: null,
       });
@@ -630,6 +659,7 @@ export class MeEventsService {
         poolName: s.poolName,
         liceName: null,
         opponentName: null,
+        teamName: null,
         isRed: null,
         role: s.role,
       });
@@ -1012,11 +1042,12 @@ export class MeEventsService {
     }>
   > {
     if (personIds.length === 0) return [];
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select('id, tournament_id, seed, bib_number, status')
       .in('person_id', personIds)
       .neq('status', 'withdrawn');
+    if (error) throw new Error(`My events: entries not read: ${error.message}`);
     const rows = Array.isArray(data) ? (data as Row[]) : [];
     const regs = rows.map((r) => ({
       id: String(r['id']),
@@ -1029,10 +1060,11 @@ export class MeEventsService {
     // Resolve each registration's pool (if any) via pool_members → pools.
     const regIds = regs.map((r) => r.id);
     if (regIds.length > 0) {
-      const { data: members } = await this.supabase.service
+      const { data: members, error: membersError } = await this.supabase.service
         .from('pool_members')
         .select('registration_id, pools ( name )')
         .in('registration_id', regIds);
+      if (membersError) throw new Error(`My events: Pools not read: ${membersError.message}`);
       const memberRows = Array.isArray(members) ? (members as Row[]) : [];
       const poolByReg = new Map<string, string | null>();
       for (const m of memberRows) {
@@ -1064,27 +1096,49 @@ export class MeEventsService {
     }));
   }
 
+  /**
+   * Her bouts, counted by her side: by each of her Registrations, and by each of her teams, whose
+   * every Match she fights, Slot holder or Reserve (ruling 1106). Keyed by side key (`sidesOf`).
+   */
   private async fetchMatchCounts(
     registrationIds: string[],
-  ): Promise<Array<{ registrationId: string; count: number }>> {
-    if (registrationIds.length === 0) return [];
-    const ids = registrationIds.join(',');
-    const { data } = await this.supabase.service
-      .from('matches')
-      .select('red_registration_id, blue_registration_id')
-      .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`);
-    const rows = Array.isArray(data) ? (data as Row[]) : [];
-    const counts = new Map<string, number>();
-    const bump = (id: unknown) => {
-      if (typeof id === 'string' && registrationIds.includes(id)) {
-        counts.set(id, (counts.get(id) ?? 0) + 1);
+    teamIds: string[],
+  ): Promise<Map<string, number>> {
+    const sides = [
+      ...registrationIds.map((id) => ({ id, team: false })),
+      ...teamIds.map((id) => ({ id, team: true })),
+    ];
+    const idsOf = (piece: typeof sides, team: boolean) =>
+      piece.filter((side) => side.team === team).map((side) => side.id);
+    // Past 1000 bouts PostgREST cuts a read and says nothing (1138): page by id, piece by piece.
+    // A bout whose two sides sit in two pieces is read twice: it counts once, by its id. No side,
+    // no piece, no read.
+    let read: Row[];
+    try {
+      read = await readEveryRowInChunks<(typeof sides)[number], Row>(sides, (piece, after) => {
+        const query = this.supabase.service
+          .from('matches')
+          .select('id, red_registration_id, blue_registration_id, red_team_id, blue_team_id')
+          // A piece is never empty (`inListChunks`), so its filter names a side.
+          .or(ownBoutsFilter(idsOf(piece, false), idsOf(piece, true)) as string)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      });
+    } catch (err) {
+      if (err instanceof PageReadFailed) {
+        throw new Error(`My events: bout counts not read: ${err.message}`, { cause: err });
       }
-    };
-    for (const m of rows) {
-      bump(m['red_registration_id']);
-      bump(m['blue_registration_id']);
+      throw err;
     }
-    return [...counts.entries()].map(([registrationId, count]) => ({ registrationId, count }));
+    const own = new Set(sides.map((side) => side.id));
+    const counts = new Map<string, number>();
+    for (const bout of new Map(read.map((m) => [String(m['id']), m])).values()) {
+      const { red, blue } = sidesOf(bout);
+      for (const side of [red, blue]) {
+        if (side !== null && own.has(side)) counts.set(side, (counts.get(side) ?? 0) + 1);
+      }
+    }
+    return counts;
   }
 
   private mapEvent(row: Row | null): MyEventInfo | null {

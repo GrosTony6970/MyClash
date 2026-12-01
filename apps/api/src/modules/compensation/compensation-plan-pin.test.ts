@@ -13,7 +13,9 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { pinnableCompensationPlan } from './compensation-plan-pin';
 import { CompensationService } from './compensation.service';
 
@@ -69,11 +71,12 @@ describe('pinnableCompensationPlan', () => {
   });
 
   it('throws on a failed read: it is not a verdict', async () => {
+    quietFailedCalls();
     const failing = mockSupabase({
       referee_compensation_plans: { data: null, error: { message: 'connection reset' } },
     });
     await expect(pinnableCompensationPlan(failing as never, PRIVATE_A, 'org-a')).rejects.toThrow(
-      'connection reset',
+      new OwnWordsError('the read of referee_compensation_plans: no code'),
     );
   });
 
@@ -83,6 +86,23 @@ describe('pinnableCompensationPlan', () => {
     expect(selectsFor(db.from, 'referee_compensation_plans')).toEqual([
       'organization_id, built_in, public_visibility',
     ]);
+  });
+});
+
+// Ruling 1160 (b): the list read the organiser's clubs and dropped the error, so a fault hid
+// every plan of her own clubs and listed only the built-in and the shared ones.
+describe('the list of plans', () => {
+  it("a failed read of the organiser's clubs is a fault, never a shorter list", async () => {
+    quietFailedCalls();
+    const failing = mockSupabase({
+      organization_members: { data: null, error: { message: 'connection reset' } },
+      referee_compensation_plans: { data: [], error: null },
+    });
+    const listing = new CompensationService({ service: failing.service } as never);
+    await expect(listing.listPlans('u-admin-a')).rejects.toThrow(
+      new OwnWordsError('the read of organization_members: no code'),
+    );
+    expect(selectsFor(failing.from, 'organization_members')).toEqual(['organization_id']);
   });
 });
 

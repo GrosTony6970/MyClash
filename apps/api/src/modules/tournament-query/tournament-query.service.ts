@@ -1,4 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { countRows } from '../../common/pg-aggregate';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -13,16 +16,23 @@ import {
   assertQueryAccess,
   mapQuerySettings,
   queryTournamentContext,
+  readableQueryContext,
   readQuerySettings,
   type QuerySettingsRow,
 } from './tournament-query.access';
 import {
+  noAiProvider,
+  questionTooLong,
+  rateLimitRange,
+  rateLimitReached,
+} from './tournament-query.refusals';
+import {
   buildTournamentToolDefinitions,
-  detectQueryLanguage,
   normalizeQuestionAliases,
   validateToolCall,
 } from './tournament-query.tools';
 import { TournamentQueryToolsService } from './tournament-query.tools.service';
+import { queryWords } from './tournament-query.words';
 import type {
   QueryEstimateResponse,
   QueryLanguage,
@@ -30,13 +40,20 @@ import type {
   ToolCall,
   ToolResult,
   TournamentContext,
+  TournamentToolContext,
 } from './tournament-query.types';
+import type { GenerationRequest } from '../ai-providers/adapters/provider-adapter.interface';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 const FEATURE = 'natural_language_query';
-const ESTIMATED_COST_EUR = 0.003;
+
+/** Where a failure behind an answered question is reported from. */
+const QUERY_DOOR = 'tournaments/query';
 
 @Injectable()
 export class TournamentQueryService {
+  private readonly logger = new Logger(TournamentQueryService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
@@ -49,20 +66,30 @@ export class TournamentQueryService {
     actorUserId: string,
     dto: TournamentQueryDto,
   ): Promise<QueryEstimateResponse> {
-    this.assertQuestion(dto.question);
-    const tournament = await queryTournamentContext(this.supabase, tournamentId);
+    const question = this.assertQuestion(dto.question);
+    const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     await assertQueryAccess(
       this.accessDeps(),
       tournament,
       actorUserId,
       await readQuerySettings(this.supabase, tournamentId),
     );
-    const usage = await this.aiUsage.getUsageSummary(tournament.eventId);
+    // The hint prices the question's first call, the one the Ask reserves, and compares it with
+    // the Event cap only: a summary call may follow, and the key's, the organisation's and the
+    // platform's budgets are checked when the question is asked.
+    const { request } = await this.questionRequest(tournament, dto.locale, question);
+    const [estimate, usage] = await Promise.all([
+      this.aiUsage.estimateCall(tournament.organizationId, request),
+      this.aiUsage.getUsageSummary(tournament.eventId),
+    ]);
+    // No active key: no price to show, and the Ask answers the named `noAiProvider` refusal.
+    const estimatedCostEur = estimate ?? 0;
     return {
-      estimatedCostEur: ESTIMATED_COST_EUR,
+      estimatedCostEur,
       currentSpend: usage.totalSpendEur,
       cap: usage.cap,
-      allowed: usage.cap === null || usage.totalSpendEur + ESTIMATED_COST_EUR <= usage.cap,
+      allowed:
+        estimate === null || usage.cap === null || usage.totalSpendEur + estimate <= usage.cap,
     };
   }
 
@@ -72,88 +99,62 @@ export class TournamentQueryService {
     dto: TournamentQueryDto,
   ): Promise<QueryResponse> {
     const question = this.assertQuestion(dto.question);
-    const language = detectQueryLanguage(question);
-    const tournament = await queryTournamentContext(this.supabase, tournamentId);
+    // The screen's language words the whole answer, whatever the question's (ruling 1140).
+    const language = dto.locale;
+    const t = queryWords(language);
+    const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     const settings = await readQuerySettings(this.supabase, tournamentId);
     await assertQueryAccess(this.accessDeps(), tournament, actorUserId, settings);
     await this.assertOrganizerAIKey(tournament.organizationId);
     await this.assertRateLimit(tournamentId, actorUserId, settings.rateLimitPerHour);
 
-    const toolContext = await this.tools.getToolContext(tournament);
+    const { request, toolContext } = await this.questionRequest(tournament, language, question);
     const generation = await this.aiUsage.generateWithCap(
       tournament.organizationId,
       tournament.eventId,
       FEATURE,
-      {
-        system: this.systemPrompt(language),
-        user: JSON.stringify({
-          tournament: {
-            id: tournament.tournamentId,
-            name: tournament.name,
-            weapon: tournament.weapon,
-          },
-          language,
-          question: normalizeQuestionAliases(question),
-        }),
-        model: 'default',
-        maxTokens: 900,
-        temperature: 0.1,
-        tools: buildTournamentToolDefinitions(toolContext),
-        toolChoice: 'required',
-      },
+      request,
     );
+
+    /** The question's own row, which the hourly limit counts. */
+    const record = (toolName: string | null, summary: string | null, costEur: number) =>
+      this.persistHistory(tournament, actorUserId, question, language, toolName, summary, costEur);
 
     const toolCall = generation.toolCall as ToolCall | undefined;
     if (!toolCall) {
       const response = this.messageResponse(
         'clarification',
         language,
-        this.clarification(language),
+        t('queryAnswers.clarification'),
         generation.costEur,
       );
-      await this.persistHistory(
-        tournament,
-        actorUserId,
-        question,
-        language,
-        null,
-        null,
-        generation.costEur,
-      );
+      await record(null, null, generation.costEur);
       return response;
     }
 
-    const validation = validateToolCall(toolCall, toolContext);
+    const validation = validateToolCall(toolCall, toolContext, t);
     if (!validation.ok) {
       const response = this.messageResponse(
         'clarification',
         language,
-        validation.message ?? this.clarification(language),
+        validation.message,
         generation.costEur,
       );
-      await this.persistHistory(
-        tournament,
-        actorUserId,
-        question,
-        language,
-        toolCall.name,
-        response.message ?? null,
-        generation.costEur,
-      );
+      await record(toolCall.name, response.message ?? null, generation.costEur);
       return response;
     }
 
-    const result = await this.tools.execute(tournament, toolCall.name, toolCall.arguments);
+    let result: ToolResult;
+    try {
+      result = await this.tools.execute(tournament, toolCall.name, toolCall.arguments, t);
+    } catch (failure) {
+      // The question is paid for: without its row the hourly limit does not count it, and each
+      // retry pays again.
+      await record(toolCall.name, null, generation.costEur);
+      throw failure;
+    }
     const summary = await this.maybeSummarize(tournament, question, language, result);
-    await this.persistHistory(
-      tournament,
-      actorUserId,
-      question,
-      language,
-      toolCall.name,
-      summary.text ?? result.title,
-      generation.costEur + summary.cost,
-    );
+    await record(toolCall.name, summary.text ?? result.title, generation.costEur + summary.cost);
     const usage = await this.aiUsage.getUsageSummary(tournament.eventId);
     return {
       kind: 'result',
@@ -167,7 +168,7 @@ export class TournamentQueryService {
   }
 
   async history(tournamentId: string, actorUserId: string) {
-    const tournament = await queryTournamentContext(this.supabase, tournamentId);
+    const tournament = await readableQueryContext(this.accessDeps(), tournamentId, actorUserId);
     await assertQueryAccess(
       this.accessDeps(),
       tournament,
@@ -181,7 +182,7 @@ export class TournamentQueryService {
       .eq('user_id', actorUserId)
       .order('created_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournament_query_history', error);
     return { queries: data ?? [] };
   }
 
@@ -196,7 +197,7 @@ export class TournamentQueryService {
     await this.organizations.assertOrgRole(tournament.organizationId, actorUserId, 'admin');
     const rateLimit = dto.rateLimitPerHour ?? DEFAULT_RATE_LIMIT;
     if (!Number.isInteger(rateLimit) || rateLimit < 1 || rateLimit > 500) {
-      throw new BadRequestException('Rate limit must be between 1 and 500 queries per hour');
+      throw rateLimitRange();
     }
     const accessPolicy = dto.accessPolicy ?? 'organizers_only';
     if (!(QUERY_ACCESS_POLICIES as readonly string[]).includes(accessPolicy)) {
@@ -213,12 +214,41 @@ export class TournamentQueryService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournament_query_settings', error);
     return mapQuerySettings(data as QuerySettingsRow);
   }
 
   private accessDeps() {
     return { supabase: this.supabase, organizations: this.organizations };
+  }
+
+  /** The question's call, built once for the Ask and for its cost hint, so the hint prices it. */
+  private async questionRequest(
+    tournament: TournamentContext,
+    language: QueryLanguage,
+    question: string,
+  ): Promise<{ request: GenerationRequest; toolContext: TournamentToolContext }> {
+    const toolContext = await this.tools.getToolContext(tournament);
+    const request: GenerationRequest = {
+      system: this.systemPrompt(language),
+      user: JSON.stringify({
+        tournament: {
+          id: tournament.tournamentId,
+          name: tournament.name,
+          weapon: tournament.weapon,
+          // 'team': the team is the entrant, so `fighter` takes a team's name (ruling 1110).
+          entrant_kind: tournament.entrantKind,
+        },
+        language,
+        question: normalizeQuestionAliases(question),
+      }),
+      model: 'default',
+      maxTokens: 900,
+      temperature: 0.1,
+      tools: buildTournamentToolDefinitions(toolContext),
+      toolChoice: 'required',
+    };
+    return { request, toolContext };
   }
 
   private async assertOrganizerAIKey(orgId: string) {
@@ -228,8 +258,8 @@ export class TournamentQueryService {
       .eq('organization_id', orgId)
       .eq('is_active', true)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException('No AI provider configured for this organization');
+    if (error) throw databaseFailed('the read of organization_ai_keys', error);
+    if (!data) throw noAiProvider();
   }
 
   private async assertRateLimit(tournamentId: string, userId: string, limit: number) {
@@ -249,10 +279,15 @@ export class TournamentQueryService {
         .range(from, to),
     );
     if (count >= limit) {
-      throw new BadRequestException('Natural-language query rate limit reached');
+      throw rateLimitReached();
     }
   }
 
+  /**
+   * One sentence over a long result, from a second paid call. It is an extra: the first call is paid
+   * and its answer is ready, so a summary that is refused (a spending limit, a switch) or fails leaves
+   * the answer without one. A fault is logged in our words and reported, as the chat does.
+   */
   private async maybeSummarize(
     tournament: TournamentContext,
     question: string,
@@ -263,22 +298,32 @@ export class TournamentQueryService {
     if (!['table', 'comparison', 'summary_stats'].includes(result.render_hint) || rowCount <= 3) {
       return { text: null, cost: 0 };
     }
-    const generated = await this.aiUsage.generateWithCap(
-      tournament.organizationId,
-      tournament.eventId,
-      FEATURE,
-      {
-        system:
-          language === 'fr'
-            ? 'Resume ce resultat en UNE phrase francaise, maximum 30 mots. Utilise seulement les faits fournis.'
-            : 'Summarise this result in ONE sentence, max 30 words. Use only facts from the data.',
-        user: JSON.stringify({ question, result }),
-        model: 'default',
-        maxTokens: 80,
-        temperature: 0.2,
-      },
-    );
-    return { text: generated.text.trim() || null, cost: generated.costEur };
+    const request: GenerationRequest = {
+      system:
+        language === 'fr'
+          ? 'Resume ce resultat en UNE phrase francaise, maximum 30 mots. Utilise seulement les faits fournis.'
+          : 'Summarise this result in ONE sentence, max 30 words. Use only facts from the data.',
+      user: JSON.stringify({ question, result }),
+      model: 'default',
+      maxTokens: 80,
+      temperature: 0.2,
+    };
+    const { organizationId, eventId } = tournament;
+    try {
+      const generated = await this.aiUsage.generateWithCap(
+        organizationId,
+        eventId,
+        FEATURE,
+        request,
+      );
+      return { text: generated.text.trim() || null, cost: generated.costEur };
+    } catch (failure) {
+      if (isReportedFault(problemOf(failure))) {
+        this.logger.error(`The summary of a query answer failed: ${logReason(failure)}`);
+        captureApiException(failure, { door: QUERY_DOOR });
+      }
+      return { text: null, cost: 0 };
+    }
   }
 
   private async persistHistory(
@@ -290,7 +335,9 @@ export class TournamentQueryService {
     summary: string | null,
     costEur: number,
   ) {
-    await this.supabase.service.from('tournament_query_history').insert({
+    // The history of a question already answered and paid for: a failed write is logged and
+    // reported, not thrown, so the organiser still gets the answer (ruling 1155).
+    const { error } = await this.supabase.service.from('tournament_query_history').insert({
       tournament_id: tournament.tournamentId,
       event_id: tournament.eventId,
       user_id: userId,
@@ -300,6 +347,9 @@ export class TournamentQueryService {
       summary,
       cost_eur: costEur,
     });
+    if (error) {
+      reportDatabaseFault('the write of tournament_query_history', error, QUERY_DOOR);
+    }
   }
 
   private messageResponse(
@@ -322,16 +372,10 @@ export class TournamentQueryService {
     ].join('\n');
   }
 
-  private clarification(language: QueryLanguage) {
-    return language === 'fr'
-      ? 'Pouvez-vous preciser la poule, la piste, le combattant ou l arme ?'
-      : 'Please specify the pool, lice, fighter, or weapon.';
-  }
-
   private assertQuestion(question: string) {
     const trimmed = question?.trim();
     if (!trimmed) throw new BadRequestException('Question is required');
-    if (trimmed.length > 500) throw new BadRequestException('Question is too long');
+    if (trimmed.length > 500) throw questionTooLong();
     return trimmed;
   }
 }

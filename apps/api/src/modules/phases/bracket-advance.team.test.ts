@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
 import {
   mockSupabase,
   scopedTo,
@@ -7,6 +8,10 @@ import {
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
 import { BracketAdvanceService } from './bracket-advance.service';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * A team bracket's byes and an operator's slot edit write a side by its kind: a team goes into
@@ -94,7 +99,7 @@ describe('advanceByeSlots — a team bracket', () => {
   it('advances the seeded team into the team column of the next slot', async () => {
     const { supabase, service } = setup();
 
-    await service.advanceByeSlots('bracket-1');
+    await expect(service.advanceByeSlots('bracket-1')).resolves.toBe(true);
 
     const slotWrites = writesTo(supabase, 'bracket_slots');
     expect(slotWrites.map((write) => [scopedTo(write, 'id'), write.row])).toEqual([
@@ -116,16 +121,20 @@ describe('advanceByeSlots — a team bracket', () => {
   it('leaves a next side that already holds a team as it is', async () => {
     const { supabase, service } = setup({ r2p1: { team_a_id: 'team-earlier' } });
 
-    await service.advanceByeSlots('bracket-1');
+    await expect(service.advanceByeSlots('bracket-1')).resolves.toBe(false);
 
     expect(slotWritesOf(supabase)).toEqual([]);
   });
 
   // Like `matches.create-match-kind.test.ts`: a read with no kind must not pass for individual.
-  it('writes no slot when the phase read carries no kind', async () => {
+  // The failure reaches the populate that called (ruling 1162): its byes did not advance.
+  it('writes no slot when the phase read carries no kind, and throws', async () => {
     const { supabase, service } = setup({ phase: PHASE_WITHOUT_KIND });
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
-    await service.advanceByeSlots('bracket-1');
+    await expect(service.advanceByeSlots('bracket-1')).rejects.toThrow(
+      "The Tournament's kind was not read (entrant_kind is undefined)",
+    );
 
     expect(slotWritesOf(supabase)).toEqual([]);
   });

@@ -37,7 +37,7 @@ const nextBout = (forfeited: boolean) => ({
   status: forfeited ? 'completed' : 'scheduled',
   winner_registration_id: null,
   ended_at: null,
-  end_reason: null,
+  end_reason: forfeited ? 'forfeit' : null,
 });
 
 function anaWith(row: Record<string, unknown>, forfeits: Record<string, unknown>[] = []) {

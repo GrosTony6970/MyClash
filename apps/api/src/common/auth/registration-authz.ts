@@ -20,6 +20,7 @@ import {
   type OrgRole,
 } from './event-authz';
 import { eventIdForPerson } from './person-authz';
+import { databaseFailed } from '../database-failed';
 
 /**
  * The tournament a phase belongs to — `phases.tournament_id`. `missing` is the
@@ -36,7 +37,7 @@ export async function tournamentIdForPhase(
     .select('tournament_id')
     .eq('id', phaseId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of phases', error);
   if (!data) throw new NotFoundException(missing);
   return String((data as { tournament_id: string }).tournament_id);
 }
@@ -65,7 +66,7 @@ export async function assertCanManageRegistration(
     .select('tournament_id')
     .eq('id', registrationId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of registrations', error);
   if (!data) throw new NotFoundException(`Registration ${registrationId} not found`);
   const tournamentId = String((data as { tournament_id: string }).tournament_id);
   return assertCanManageTournament(deps, tournamentId, userId, minRole);
@@ -115,7 +116,7 @@ export async function assertEnteredInTournament(
     .select('id')
     .eq('tournament_id', tournamentId)
     .in('id', named);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of registrations', error);
   const entered = new Set(((data ?? []) as Array<{ id: string }>).map((row) => row.id));
   if (named.some((id) => !entered.has(id))) throw new BadRequestException(refusal);
 }

@@ -8,6 +8,7 @@ import type {
   ToolCall,
   ToolDefinition,
 } from './provider-adapter.interface';
+import { classifiedCall } from './ai-call-failure';
 import { findModel, getDefaultModel } from '../model-registry';
 
 // @mistralai/mistralai is an ESM-only package; under moduleResolution: "node16"
@@ -89,7 +90,9 @@ function parseArgs(raw: unknown): Record<string, unknown> {
 export class MistralAdapter implements ProviderAdapter {
   async generate(apiKey: string, request: GenerationRequest): Promise<GenerationResult> {
     const { Mistral } = await import('@mistralai/mistralai');
-    const client = new Mistral({ apiKey });
+    // No retry (ruling 1170), said even though it is the SDK's default today: each attempt is its
+    // own metered call (`ai-call-failure.ts`).
+    const client = new Mistral({ apiKey, retryConfig: { strategy: 'none' } });
     const model = findModel('mistral', request.model);
     const supportsTemperature = model?.supportsTemperature ?? true;
     const messages: MistralMsg[] = request.messages
@@ -98,18 +101,27 @@ export class MistralAdapter implements ProviderAdapter {
           { role: 'system', content: request.system },
           { role: 'user', content: request.user ?? '' },
         ];
-    const response = await client.chat.complete({
-      model: request.model,
-      maxTokens: request.maxTokens,
-      ...(supportsTemperature ? { temperature: request.temperature } : {}),
-      messages: messages as never,
-      ...(request.tools?.length
-        ? {
-            tools: mapTools(request.tools),
-            toolChoice: request.toolChoice === 'required' ? 'required' : 'auto',
-          }
-        : {}),
-    });
+    // `statusCode` is on every `MistralError`, a `ResponseValidationError` too: a 200 that failed
+    // the SDK's schema, billed, so read as unanswered. The class is read only when a call fails.
+    const response = await classifiedCall(
+      () =>
+        client.chat.complete({
+          model: request.model,
+          maxTokens: request.maxTokens,
+          ...(supportsTemperature ? { temperature: request.temperature } : {}),
+          messages: messages as never,
+          ...(request.tools?.length
+            ? {
+                tools: mapTools(request.tools),
+                toolChoice: request.toolChoice === 'required' ? 'required' : 'auto',
+              }
+            : {}),
+        }),
+      async (error) => {
+        const { MistralError } = await import('@mistralai/mistralai/models/errors');
+        return error instanceof MistralError ? error.statusCode : undefined;
+      },
+    );
 
     const choice = response?.choices?.[0];
     const text = typeof choice?.message?.content === 'string' ? choice.message.content : '';

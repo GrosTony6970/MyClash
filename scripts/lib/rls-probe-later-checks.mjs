@@ -4,6 +4,7 @@
  */
 
 import { accountEmailsFailures } from './account-emails-probe.mjs';
+import { aiUsageStatusFailures } from './ai-usage-status-probe.mjs';
 import { deadPolicyFailures } from './dead-policy-probe.mjs';
 import { fighterStatusFailures } from './fighter-status-probe.mjs';
 import { fightersStatusUnderFailures } from './fighters-status-under-probe.mjs';
@@ -14,6 +15,7 @@ import { globalPersonsDoorFailures } from './global-persons-door-probe.mjs';
 import { matchRulesFailures } from './match-rules-probe.mjs';
 import { programmeWritesFailures } from './programme-writes-probe.mjs';
 import { pushAddressFailures } from './push-address-probe.mjs';
+import { replacedForfeitFailures } from './replaced-forfeit-probe.mjs';
 import { rosterHolderFailures } from './roster-holder-probe.mjs';
 import { rulesWriteFailures } from './rules-write-probe.mjs';
 import { rulesetPairFailures } from './ruleset-pair-probe.mjs';
@@ -47,5 +49,7 @@ export async function laterCheckFailures(tx) {
     ...(await deadPolicyFailures(tx)),
     ...(await functionDoorFailures(tx)),
     ...(await teamTablesFailures(tx)),
+    ...(await aiUsageStatusFailures(tx)),
+    ...(await replacedForfeitFailures(tx)),
   ];
 }

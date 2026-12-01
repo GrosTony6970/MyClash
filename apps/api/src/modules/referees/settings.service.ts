@@ -6,8 +6,9 @@
  * no per-Tournament row is ever written. The Impossible rules of ADR-016 have no setting at all.
  */
 
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface PoolAssignmentSettings {
   id: string;
@@ -112,7 +113,7 @@ export class SettingsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of pool_assignment_settings', error);
     return this.map(data as Record<string, unknown>);
   }
 

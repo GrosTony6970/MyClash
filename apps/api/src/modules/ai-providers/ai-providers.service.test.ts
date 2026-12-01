@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { AIProvidersService } from './ai-providers.service';
 import { encryptAiKey } from './ai-key-crypto';
+import { prepareCall } from './ai-meter';
+import type * as Registry from './model-registry';
 
 // ── Adapter mocks ──────────────────────────────────────────────────────────
 const mockGenerate = vi.fn();
@@ -23,6 +28,12 @@ vi.mock('./adapters/google.adapter', () => ({
   GoogleAdapter: vi.fn(function () {
     return { generate: mockGenerate };
   }),
+}));
+
+// Every call is estimated at €0.05: Marc's numbers for the budget boundary (ruling 1165).
+vi.mock('./model-registry', async (importOriginal) => ({
+  ...(await importOriginal<typeof Registry>()),
+  estimateMaxCostEur: () => 0.05,
 }));
 
 // ── Supabase mock ──────────────────────────────────────────────────────────
@@ -96,22 +107,24 @@ describe('AIProvidersService', () => {
     expect(() => s.onModuleInit()).toThrow();
   });
 
-  it('generate resolves the active org key, decrypts it, and calls the adapter', async () => {
+  const REQUEST = { system: 's', user: 'u', model: 'default', maxTokens: 10, temperature: 0 };
+  const OWNER = { eventId: 'event-1', organizationId: 'org-1' };
+  /** The organisation's active key, and the pending row's id where a usage row is written. */
+  function orgTables(key: ReturnType<typeof activeKeyRow>) {
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'organization_ai_keys') return chain({ data: key, error: null });
+      if (table === 'ai_usage_log') return chain({ data: { id: 'usage-1' }, error: null });
+      return chain({ data: null, error: null });
+    });
+  }
+
+  it('prepare + run resolve the active org key, decrypt it, and call the adapter', async () => {
     const originalKey = 'sk-anthropic-secret-key';
-    fromMock.mockImplementation((table: string) =>
-      table === 'organization_ai_keys'
-        ? chain({ data: activeKeyRow(originalKey), error: null })
-        : chain({ data: null, error: null }),
-    );
+    orgTables(activeKeyRow(originalKey));
     mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0.001 });
 
-    const result = await service.generate('org-1', {
-      system: 's',
-      user: 'u',
-      model: 'default',
-      maxTokens: 10,
-      temperature: 0,
-    });
+    const prepared = await service.prepare('org-1', REQUEST);
+    const result = await service.run(prepared, OWNER, 'nlq');
 
     expect(result.text).toBe('ok');
     expect(result.keyId).toBe('k1');
@@ -123,41 +136,23 @@ describe('AIProvidersService', () => {
     );
   });
 
-  it('generate honors the stored model for the "default" sentinel', async () => {
-    fromMock.mockImplementation((table: string) =>
-      table === 'organization_ai_keys'
-        ? chain({ data: activeKeyRow('sk-key', { model: 'claude-opus-5-5' }), error: null })
-        : chain({ data: null, error: null }),
-    );
+  it('prepare honors the stored model for the "default" sentinel', async () => {
+    orgTables(activeKeyRow('sk-key', { model: 'claude-opus-5-5' }));
     mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0 });
 
-    await service.generate('org-1', {
-      system: 's',
-      user: 'u',
-      model: 'default',
-      maxTokens: 10,
-      temperature: 0,
-    });
+    await service.run(await service.prepare('org-1', REQUEST), OWNER, 'nlq');
     expect(mockGenerate).toHaveBeenCalledWith(
       'sk-key',
       expect.objectContaining({ model: 'claude-opus-5-5' }),
     );
   });
 
-  it('generate throws when no active org key is configured', async () => {
+  it('prepare throws when no active org key is configured', async () => {
     fromMock.mockReturnValue(chain({ data: null, error: null }));
-    await expect(
-      service.generate('org-1', {
-        system: 's',
-        user: 'u',
-        model: 'default',
-        maxTokens: 1,
-        temperature: 0,
-      }),
-    ).rejects.toThrow(/No AI provider configured/);
+    await expect(service.prepare('org-1', REQUEST)).rejects.toThrow(/No AI provider configured/);
   });
 
-  it('generate blocks when the active key is over its per-key budget', async () => {
+  it('prepare blocks when the active key is over its per-key budget', async () => {
     fromMock.mockImplementation((table: string) => {
       if (table === 'organization_ai_keys')
         return chain({ data: activeKeyRow('sk-key', { budget: 5 }), error: null });
@@ -165,16 +160,86 @@ describe('AIProvidersService', () => {
       if (table === 'ai_usage_log') return chain({ data: [{ cost_eur: '10' }], error: null });
       return chain({ data: null, error: null });
     });
-    await expect(
-      service.generate('org-1', {
-        system: 's',
-        user: 'u',
-        model: 'default',
-        maxTokens: 1,
-        temperature: 0,
-      }),
-    ).rejects.toMatchObject({ status: 402 });
+    await expect(service.prepare('org-1', REQUEST)).rejects.toMatchObject({ status: 402 });
     expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
+  // The cost hint's read: the key's provider and model, never the secret it would decrypt.
+  it('activeModel reads the active key’s model without its secret', async () => {
+    const keys = chain({ data: { provider: 'anthropic', model: 'claude-opus-5-5' }, error: null });
+    fromMock.mockReturnValue(keys);
+    expect((await service.activeModel('org-1'))?.id).toBe('claude-opus-5-5');
+    expect(keys['select']).toHaveBeenCalledWith('provider, model');
+    expect(keys['eq']).toHaveBeenCalledWith('is_active', true);
+
+    fromMock.mockReturnValue(chain({ data: null, error: null }));
+    expect(await service.activeModel('org-1')).toBeNull();
+  });
+
+  // Ruling 1165, with Marc's numbers: a €5.00 key budget, a call estimated at €0.05.
+  describe.each([
+    ['the organisation key', 'organization_ai_keys', 'ai_usage_log'],
+    ['the Fighter key', 'fighter_ai_keys', 'fighter_ai_usage_log'],
+  ])('the budget of %s counts this call', (_key, keyTable, usageTable) => {
+    it.each([
+      ['refuses a call that would go over it (4.98 + 0.05)', '4.98', false],
+      ['allows a call that stays under it (4.90 + 0.05)', '4.90', true],
+      ['allows a call that lands exactly on it (4.95 + 0.05)', '4.95', true],
+    ])('%s', async (_case, spent, runs) => {
+      fromMock.mockImplementation((table: string) => {
+        if (table === keyTable)
+          return chain({ data: activeKeyRow('sk', { budget: 5 }), error: null });
+        if (table === usageTable) {
+          const usage = chain({ data: [{ cost_eur: spent }], error: null });
+          usage['single'] = vi.fn().mockResolvedValue({ data: { id: 'usage-1' }, error: null });
+          return usage;
+        }
+        return chain({ data: null, error: null });
+      });
+      mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0 });
+
+      const call =
+        keyTable === 'fighter_ai_keys'
+          ? service.generateForFighter('gp-1', REQUEST)
+          : service.prepare('org-1', REQUEST).then((p) => service.run(p, OWNER, 'nlq'));
+      const outcome = await call.then(
+        () => 'ran',
+        (e: { status?: number; message?: string }) => [e.status, e.message],
+      );
+
+      expect(outcome).toEqual(
+        runs ? 'ran' : [402, "This call would go over your key's AI budget."],
+      );
+      expect(mockGenerate).toHaveBeenCalledTimes(runs ? 1 : 0);
+    });
+  });
+
+  // The whole pending row, once per scope (the mocks ignore columns): the organisation's.
+  it('run writes the organisation’s pending row before the call', async () => {
+    const insert = vi.fn(() => chain({ data: { id: 'usage-1' }, error: null }));
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'organization_ai_keys') return chain({ data: activeKeyRow('sk'), error: null });
+      if (table === 'ai_usage_log') return { ...chain({ data: null, error: null }), insert };
+      return chain({ data: null, error: null });
+    });
+    mockGenerate.mockResolvedValue({ text: 'ok', inputTokens: 1, outputTokens: 1, costEur: 0 });
+
+    const prepared = await service.prepare('org-1', REQUEST);
+    await service.run(prepared, OWNER, 'nlq');
+
+    expect(insert).toHaveBeenCalledWith({
+      event_id: 'event-1',
+      organization_id: 'org-1',
+      organization_ai_key_id: 'k1',
+      feature: 'nlq',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      status: 'pending',
+      cost_eur: prepared.estimateEur,
+    });
+    expect(insert.mock.invocationCallOrder[0]).toBeLessThan(
+      mockGenerate.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('getProviderConfig returns null when no config row and no active key', async () => {
@@ -206,8 +271,9 @@ describe('AIProvidersService', () => {
     });
   });
 
-  it('generateForFighter runs on the fighter key and meters usage', async () => {
-    const insertSpy = vi.fn(() => chain({ data: null, error: null }));
+  // The whole pending row, once per scope (the mocks ignore columns): the Fighter's.
+  it('generateForFighter runs on the fighter key and writes its pending row first', async () => {
+    const insertSpy = vi.fn(() => chain({ data: { id: 'usage-1' }, error: null }));
     fromMock.mockImplementation((table: string) => {
       if (table === 'fighter_ai_keys')
         return chain({ data: activeKeyRow('sk-fighter', { id: 'fk1' }), error: null });
@@ -233,13 +299,86 @@ describe('AIProvidersService', () => {
 
     expect(result.text).toBe('insight');
     expect(result.keyId).toBe('fk1');
-    expect(insertSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fighter_ai_key_id: 'fk1',
-        global_person_id: 'gp-1',
-        feature: 'fighter_insight',
-        cost_eur: 0.02,
-      }),
+    expect(insertSpy).toHaveBeenCalledWith({
+      global_person_id: 'gp-1',
+      fighter_ai_key_id: 'fk1',
+      feature: 'fighter_insight',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      status: 'pending',
+      cost_eur: prepareCall(
+        { id: 'fk1', provider: 'anthropic', model: null, apiKey: 'x', monthlyBudgetEur: null },
+        { system: 's', user: 'u', model: 'default', maxTokens: 10, temperature: 0 },
+      ).estimateEur,
+    });
+    expect(insertSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      mockGenerate.mock.invocationCallOrder[0]!,
     );
+  });
+
+  // Ruling 1161: the AI settings read dropped its error, the two writes threw the database's
+  // text, and a Fighter's usage write dropped its error.
+  describe('a failed read or write of the AI settings and usage', () => {
+    const FAULT = { data: null, error: { message: 'fetch to lea@example.com failed' } };
+    const failure = (call: Promise<unknown>) =>
+      call.then(
+        () => null,
+        (e: unknown) => e,
+      );
+    async function expectFault(call: Promise<unknown>, message: string) {
+      const fault = await failure(call);
+      expect(fault).toBeInstanceOf(OwnWordsError);
+      expect((fault as Error).message).toBe(message);
+    }
+
+    beforeEach(() => quietFailedCalls());
+
+    it('a failed settings read is a fault, never "no ceiling, nothing switched off"', async () => {
+      fromMock.mockImplementation((table: string) =>
+        table === 'organization_ai_settings' ? chain(FAULT) : chain({ data: null, error: null }),
+      );
+      await expectFault(
+        service.getProviderConfig('org-1'),
+        'the read of organization_ai_settings: no code',
+      );
+    });
+
+    it('a failed ceiling or switch write answers in our words, a refusal the 400', async () => {
+      fromMock.mockReturnValue(chain(FAULT));
+      await expectFault(
+        service.updateBudget('org-1', 20),
+        'the write of organization_ai_settings: no code',
+      );
+      await expectFault(
+        service.updateFlags('org-1', { aiFeaturesDisabled: true }),
+        'the write of organization_ai_settings: no code',
+      );
+      fromMock.mockReturnValue(chain({ data: null, error: { message: 'x', code: '23514' } }));
+      const refused = await failure(service.updateBudget('org-1', -1));
+      expect(refused).toBeInstanceOf(BadRequestException);
+      expect((refused as BadRequestException).getResponse()).toMatchObject({
+        code: 'database_refused',
+      });
+    });
+
+    // Ruling 1163: the usage row is what the key's monthly budget sums, so a call whose pending
+    // row cannot be written never runs, and the provider never bills it.
+    it("a failed write of a Fighter's pending row stops the call before the provider", async () => {
+      fromMock.mockImplementation((table: string) => {
+        if (table === 'fighter_ai_keys')
+          return chain({ data: activeKeyRow('sk-fighter', { id: 'fk1' }), error: null });
+        if (table === 'fighter_ai_usage_log') return chain(FAULT);
+        return chain({ data: null, error: null });
+      });
+      await expectFault(
+        service.generateForFighter(
+          'gp-1',
+          { system: 's', user: 'u', model: 'default', maxTokens: 10, temperature: 0 },
+          'fighter_insight',
+        ),
+        'the write of fighter_ai_usage_log: no code',
+      );
+      expect(mockGenerate).not.toHaveBeenCalled();
+    });
   });
 });

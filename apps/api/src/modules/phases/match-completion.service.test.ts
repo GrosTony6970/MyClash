@@ -52,8 +52,8 @@ const BRACKET = { type: 'single_elim', tournament_id: 't1' };
 
 describe('MatchCompletionService.onMatchCompleted', () => {
   it('advances the bracket', async () => {
-    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(undefined) };
-    const phases = { populateBracket: vi.fn().mockResolvedValue(undefined) };
+    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(false) };
+    const phases = { populateBracket: vi.fn().mockResolvedValue({ moved: false }) };
 
     await new MatchCompletionService(
       supabaseFor(BRACKET) as never,
@@ -67,8 +67,8 @@ describe('MatchCompletionService.onMatchCompleted', () => {
 
   /** The regression: a completed POOL match must try to seed the bracket. */
   it('attempts the pool auto-populate after a pool match', async () => {
-    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(undefined) };
-    const phases = { populateBracket: vi.fn().mockResolvedValue(undefined) };
+    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(false) };
+    const phases = { populateBracket: vi.fn().mockResolvedValue({ moved: false }) };
 
     await new MatchCompletionService(
       supabaseFor(POOL) as never,
@@ -84,8 +84,8 @@ describe('MatchCompletionService.onMatchCompleted', () => {
   });
 
   it('does not auto-populate after a bracket match', async () => {
-    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(undefined) };
-    const phases = { populateBracket: vi.fn().mockResolvedValue(undefined) };
+    const bracketAdvance = { onMatchCompleted: vi.fn().mockResolvedValue(false) };
+    const phases = { populateBracket: vi.fn().mockResolvedValue({ moved: false }) };
 
     await new MatchCompletionService(
       supabaseFor(BRACKET) as never,
@@ -113,7 +113,7 @@ describe('MatchCompletionService.onMatchCompleted', () => {
         bracketAdvance as never,
         phases as never,
       ).onMatchCompleted('m1'),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(bracketAdvance.onMatchCompleted).toHaveBeenCalled();
     expect(phases.populateBracket).toHaveBeenCalled();
@@ -124,8 +124,28 @@ describe('MatchCompletionService.onMatchCompleted', () => {
       new MatchCompletionService(supabaseFor(POOL) as never, openEvent() as never).onMatchCompleted(
         'm1',
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
+
+  // Ruling 1214: each step's own answer, so a repeat that finds the rest done is false.
+  it.each(['the bracket', 'the populate', 'the Swiss phase', 'the Tournament', 'nothing'])(
+    'answers whether it moved something: %s moved',
+    async (mover) => {
+      const step = (name: string) => vi.fn().mockResolvedValue(mover === name);
+      const service = new MatchCompletionService(
+        supabaseFor(POOL) as never,
+        openEvent() as never,
+        { onMatchCompleted: step('the bracket') } as never,
+        {
+          populateBracket: vi.fn().mockResolvedValue({ moved: mover === 'the populate' }),
+        } as never,
+        { onMatchCompleted: step('the Swiss phase') } as never,
+        { settleAfterBout: step('the Tournament') } as never,
+      );
+
+      await expect(service.onMatchCompleted('m1')).resolves.toBe(mover !== 'nothing');
+    },
+  );
 
   // Ruling 892: the bout that ends a bracket completes its Tournament. Asked of THIS bout's
   // Tournament (the seeded second bout is in another one), and after the advance, which is what
@@ -165,7 +185,7 @@ describe('MatchCompletionService.onMatchCompleted', () => {
         undefined,
         completion as never,
       ).onMatchCompleted('m1'),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     expect(completion.settleAfterBout).toHaveBeenCalled();
   });
 });
@@ -488,7 +508,7 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
         id: 'forfeit-1',
         match_id: 'match-r1p1',
         forfeiting_registration_id: 'reg-a',
-        replacement_registration_id: null,
+        replaced_at: null,
         parent_forfeit_id: null,
         auto_created: false,
         voided_at: null,
@@ -599,7 +619,7 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
           id: 'forfeit-child',
           match_id: 'pool-later',
           forfeiting_registration_id: 'reg-a',
-          replacement_registration_id: null,
+          replaced_at: null,
           parent_forfeit_id: 'forfeit-1',
           auto_created: true,
           voided_at: null,
@@ -640,26 +660,30 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
     expect(selectsFor(supabase.from, 'match_forfeits')[0]).toContain('auto_created');
   });
 
-  it('voids a record that swapped a reserve in, without touching the bracket', async () => {
-    // Reachable only once the reserve has actually fought — and at that point
-    // `voidForfeit` refuses forever (`resulting_match_state` says 'scheduled'),
-    // so refusing here too would leave the record unremovable by any route while
-    // the HEMA export keeps dropping a real bout as a walkover.
-    //
-    // Entering a substitute changed the FIELD, not this result. Undoing a result
-    // must not un-enter a fighter who may have fought elsewhere since.
+  it('leaves a record a reserve closed: it refuses nothing, and is not voided (ruling 1215)', async () => {
+    // The result undone is the reserve's. The record put its own Fighter out, which refuses a
+    // live one; closed, it is the cause of that status and nothing of this bout.
     const supabase = uncompleteSupabase({
       ...bracketFixture(false),
-      ...matchOnlyForfeit({ replacement_registration_id: 'reg-reserve' }),
+      ...matchOnlyForfeit({
+        replaced_at: '2026-10-01T10:00:00.000Z',
+        fighter_outcome: 'disqualified',
+      }),
+      registrations: [{ id: 'reg-a', status: 'disqualified' }],
     });
-
-    await new MatchCompletionService(
+    const service = new MatchCompletionService(
       supabase as never,
-      openEvent() as never,
+      { ...openEvent(), isEventOver: async () => false } as never,
       { clearDownstreamOf: vi.fn().mockResolvedValue(undefined) } as never,
-    ).onMatchUncompleted('match-r1p1', { actor: ORGANISER });
+    );
 
-    expect(supabase.writes.filter((w) => w.table === 'match_forfeits')).toHaveLength(1);
+    await expect(service.previewUncompletion('match-r1p1', ORGANISER)).resolves.toMatchObject({
+      forfeitsToVoid: 0,
+      forfeitBlocked: false,
+    });
+    await service.onMatchUncompleted('match-r1p1', { actor: ORGANISER });
+
+    expect(supabase.writes.filter((w) => w.table === 'match_forfeits')).toEqual([]);
     expect(supabase.writes.some((w) => w.table === 'bracket_slots')).toBe(false);
   });
 

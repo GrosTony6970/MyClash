@@ -4,19 +4,20 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { aiBudgetRefusalOf } from '../ai-usage/budget-exceeded.exception';
 import { createHash } from 'crypto';
 import type {
   AIProvider,
   GenerationRequest,
-  GenerationResult,
 } from '../ai-providers/adapters/provider-adapter.interface';
 import { parseModelJson } from '../../common/model-json';
-import { UUID_SHAPE as UUID_RE } from '../../common/uuid-shape';
 import { getCheapestModel } from '../ai-providers/model-registry';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminFeatureFlagsService } from './admin-feature-flags.service';
 import type { DataQualityFindingStatus } from './dto/data-quality.dto';
-import { PlatformAISettingsService } from './platform-ai-settings.service';
+import { PlatformAISettingsService, toActorUuid } from './platform-ai-settings.service';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { storedReason } from '../../common/log-reason';
 
 type FindingType =
   | 'global_person_duplicate'
@@ -46,18 +47,8 @@ type AIRanking = {
 
 const FALLBACK_AI_SUMMARY = 'AI summary unavailable.';
 
-/**
- * Coerce an actor identifier to a value the UUID `actor_user_id`
- * columns (scans, usage log) will accept. The daily cron has no human
- * actor, and the controller falls back to the string 'unknown' when
- * identity is unresolved — neither is a UUID, and Postgres rejects the
- * insert outright ("invalid input syntax for type uuid"). Anything that
- * isn't a UUID is stored as NULL; both columns are nullable FKs to
- * auth.users, and NULL already means "no linked user".
- */
-function toActorUuid(actorUserId: string | null): string | null {
-  return actorUserId && UUID_RE.test(actorUserId) ? actorUserId : null;
-}
+/** Where a scan's failed bookkeeping write is reported from. */
+const SCAN_DOOR = 'admin/data-quality/scans';
 
 /**
  * Cap how many candidates we feed to the LLM ranker — one paid call each.
@@ -119,6 +110,21 @@ function chunked<T>(items: T[], size: number): T[][] {
 
 function fingerprintsOf(candidates: Candidate[]): Set<string> {
   return new Set(candidates.map((candidate) => candidate.fingerprint));
+}
+
+/**
+ * Each fingerprint once, the first candidate of it. Findings are saved in one upsert on the
+ * fingerprint, and one that names a row twice is refused whole (21000): a finder that makes the
+ * same candidate twice must not lose the scan.
+ */
+function oncePerFingerprint(candidates: Candidate[]): Candidate[] {
+  const byFingerprint = new Map<string, Candidate>();
+  for (const candidate of candidates) {
+    if (!byFingerprint.has(candidate.fingerprint)) {
+      byFingerprint.set(candidate.fingerprint, candidate);
+    }
+  }
+  return [...byFingerprint.values()];
 }
 
 /** A row with its normalised fields computed once, not once per pair. */
@@ -257,27 +263,33 @@ export class AIDataQualityService {
 
     try {
       const allCandidates = await this.collectAllCandidates();
-      const findings = await this.rankWithinBudget(allCandidates, activeKey, actorUserId, scan.id);
+      const { findings, budgetReached } = await this.rankWithinBudget(
+        allCandidates,
+        activeKey,
+        actorUserId,
+        scan.id,
+      );
 
-      if (findings.length > 0) {
-        await this.supabase.service
-          .from('ai_data_quality_findings')
-          .upsert(findings, { onConflict: 'fingerprint' });
-      }
-
+      await this.saveFindings(findings);
       await this.reconcileFindingStatuses(fingerprintsOf(allCandidates), startedAt);
       // The true candidate total, not the capped one. Reporting the capped
       // number made the two modes disagree on the same data, and hid the
       // truncation completely — `finding_count < candidate_count` is now
-      // exactly what "the cap fired" looks like.
-      await this.finishScan(scan.id, 'completed', allCandidates.length, findings.length);
+      // exactly what "the cap fired" looks like, unless a budget stopped the
+      // scan first, which its status says (ruling 1174).
+      await this.finishScan(
+        scan.id,
+        budgetReached ? 'budget_reached' : 'completed',
+        allCandidates.length,
+        findings.length,
+      );
       return {
         scanId: scan.id,
         candidateCount: allCandidates.length,
         findingCount: findings.length,
       };
     } catch (error) {
-      await this.failScan(scan.id, error instanceof Error ? error.message : 'Unknown scan error');
+      await this.failScan(scan.id, storedReason(error));
       throw error;
     }
   }
@@ -302,19 +314,27 @@ export class AIDataQualityService {
         this.toDeterministicFindingRow(scan.id, candidate),
       );
 
-      if (findings.length > 0) {
-        await this.supabase.service
-          .from('ai_data_quality_findings')
-          .upsert(findings, { onConflict: 'fingerprint' });
-      }
-
+      await this.saveFindings(findings);
       await this.reconcileFindingStatuses(fingerprintsOf(candidates), startedAt);
       await this.finishScan(scan.id, 'completed', candidates.length, findings.length);
       return { scanId: scan.id, candidateCount: candidates.length, findingCount: findings.length };
     } catch (error) {
-      await this.failScan(scan.id, error instanceof Error ? error.message : 'Unknown scan error');
+      await this.failScan(scan.id, storedReason(error));
       throw error;
     }
+  }
+
+  /**
+   * Upsert a scan's findings. A failed write fails the scan (the caller's catch marks it failed),
+   * so a scan never says "completed" with nothing saved, and the reconcile pass, which would
+   * resolve findings against a save that did not happen, never runs.
+   */
+  private async saveFindings(findings: Array<Record<string, unknown>>): Promise<void> {
+    if (findings.length === 0) return;
+    const { error } = await this.supabase.service
+      .from('ai_data_quality_findings')
+      .upsert(findings, { onConflict: 'fingerprint' });
+    if (error) throw databaseFailed('the write of ai_data_quality_findings', error);
   }
 
   /**
@@ -333,7 +353,7 @@ export class AIDataQualityService {
       this.loadEventPersons(),
       this.loadRegistrations(),
     ]);
-    return [
+    return oncePerFingerprint([
       ...this.findGlobalPersonDuplicates(persons),
       ...this.findClubDuplicates(clubs),
       ...this.findUnlinkedReferees(refereeQualifications, persons),
@@ -341,7 +361,7 @@ export class AIDataQualityService {
       ...this.findPlaceholderNames(persons, eventPersons, clubs),
       ...this.findEventPersonDuplicates(eventPersons),
       ...this.findMissingFields(eventPersons),
-    ];
+    ]);
   }
 
   async listScans() {
@@ -349,7 +369,7 @@ export class AIDataQualityService {
       .from('ai_data_quality_scans')
       .select('*')
       .order('started_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of ai_data_quality_scans', error);
     return data ?? [];
   }
 
@@ -370,7 +390,7 @@ export class AIDataQualityService {
     if (filters.severity) query = query.eq('severity', filters.severity);
 
     const { data, error } = await query;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of ai_data_quality_findings', error);
     return data ?? [];
   }
 
@@ -391,7 +411,7 @@ export class AIDataQualityService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of ai_data_quality_findings', error);
     return data;
   }
 
@@ -406,7 +426,7 @@ export class AIDataQualityService {
       .select('id')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of ai_data_quality_scans', error);
     return data as { id: string };
   }
 
@@ -442,7 +462,7 @@ export class AIDataQualityService {
       .in('status', ['open', 'resolved'])
       .is('reviewed_at', null)
       .lt('updated_at', scanStartedAt);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of ai_data_quality_findings', error);
 
     const rows = (data ?? []) as Array<{ id: string; fingerprint: string; status: string }>;
     const toClose = rows.filter((row) => row.status === 'open' && !seen.has(row.fingerprint));
@@ -473,7 +493,7 @@ export class AIDataQualityService {
         .in('id', chunk)
         .eq('status', from)
         .is('reviewed_at', null);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of ai_data_quality_findings', error);
     }
   }
 
@@ -487,7 +507,7 @@ export class AIDataQualityService {
       .select(
         'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at',
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     const rows = (data ?? []) as Array<
       GlobalPersonRow & { clubs?: { name: string | null } | { name: string | null }[] | null }
     >;
@@ -503,7 +523,7 @@ export class AIDataQualityService {
       // No `verified` column exists — verification is derived from the
       // `unverified` TEXT flag ('true'/'false') below.
       .select('id, name, abbreviation, city, country_code, unverified');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of clubs', error);
     return (data ?? []) as ClubRow[];
   }
 
@@ -517,7 +537,7 @@ export class AIDataQualityService {
       .select(
         'id, person_id, global_person_id, global_persons!referee_qualifications_person_id_fkey(given_name, family_name, display_name)',
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_qualifications', error);
     return (data ?? []) as RefereeQualificationRow[];
   }
 
@@ -925,7 +945,7 @@ export class AIDataQualityService {
     const { data, error } = await this.supabase.service
       .from('persons')
       .select('id, event_id, given_name, family_name, global_person_id, club_id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as EventPersonRow[];
   }
 
@@ -935,7 +955,7 @@ export class AIDataQualityService {
     const { data, error } = await this.supabase.service
       .from('registrations')
       .select('id, persons!inner(global_person_id)');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     const rows = (data ?? []) as Array<{
       id: string;
       persons: { global_person_id: string | null } | { global_person_id: string | null }[] | null;
@@ -976,13 +996,19 @@ export class AIDataQualityService {
    * Spend the AI ranking budget and build the finding rows for what it
    * paid for. Returns only the ranked slice — the caller reports the full
    * candidate total, which is what keeps the two scan modes agreeing.
+   *
+   * A spending limit that refuses the next call (the platform key's own
+   * budget, or the platform's, which the organisations' spend can fill)
+   * stops the loop, and the rankings already paid for are kept: the caller
+   * saves them and ends the scan as `budget_reached` (ruling 1174). Any
+   * other failure still fails the scan.
    */
   private async rankWithinBudget(
     allCandidates: Candidate[],
     activeKey: { id: string; provider: AIProvider },
     actorUserId: string,
     scanId: string,
-  ) {
+  ): Promise<{ findings: Array<Record<string, unknown>>; budgetReached: boolean }> {
     const candidates = interleaveByType(allCandidates, AI_RANK_CAP);
     if (candidates.length < allCandidates.length) {
       this.logger.warn(
@@ -992,21 +1018,27 @@ export class AIDataQualityService {
 
     const findings = [];
     for (const candidate of candidates) {
-      const { ranking, usage, keyId } = await this.rankCandidate(candidate, activeKey.provider);
-      await this.logUsage(actorUserId, activeKey.provider, usage, keyId ?? activeKey.id);
+      let ranking: AIRanking;
+      try {
+        ranking = await this.rankCandidate(candidate, activeKey.provider, actorUserId);
+      } catch (error) {
+        if (!aiBudgetRefusalOf(error)) throw error;
+        this.logger.warn(
+          `Data quality AI scan stopped by a budget after ${findings.length} of ${candidates.length} rankings; they are saved`,
+        );
+        return { findings, budgetReached: true };
+      }
       findings.push(this.toFindingRow(scanId, candidate, ranking));
     }
-    return findings;
+    return { findings, budgetReached: false };
   }
 
+  /** One paid call, metered by the platform key's own door before it runs (ruling 1164). */
   private async rankCandidate(
     candidate: Candidate,
     provider: AIProvider,
-  ): Promise<{
-    ranking: AIRanking;
-    usage: Pick<GenerationResult, 'inputTokens' | 'outputTokens' | 'costEur'>;
-    keyId?: string;
-  }> {
+    actorUserId: string,
+  ): Promise<AIRanking> {
     const request: GenerationRequest = {
       system:
         'You review MyClash platform data-quality candidates. Return strict JSON only with confidence, severity, explanation, and recommendedAction. Do not ask to auto-edit records.',
@@ -1024,16 +1056,11 @@ export class AIDataQualityService {
       temperature: 0.1,
     };
 
-    const result = await this.platformAI.generate(request);
-    return {
-      ranking: this.parseAIRanking(result.text, candidate),
-      usage: {
-        inputTokens: result.inputTokens,
-        outputTokens: result.outputTokens,
-        costEur: result.costEur,
-      },
-      keyId: result.keyId,
-    };
+    const result = await this.platformAI.generate(request, {
+      actorUserId,
+      feature: 'super_admin_data_quality',
+    });
+    return this.parseAIRanking(result.text, candidate);
   }
 
   private parseAIRanking(text: string, candidate: Candidate): AIRanking {
@@ -1063,24 +1090,6 @@ export class AIDataQualityService {
     }
   }
 
-  private async logUsage(
-    actorUserId: string,
-    provider: string,
-    usage: Pick<GenerationResult, 'inputTokens' | 'outputTokens' | 'costEur'>,
-    keyId?: string,
-  ): Promise<void> {
-    await this.supabase.service.from('platform_ai_usage_log').insert({
-      actor_user_id: toActorUuid(actorUserId),
-      feature: 'super_admin_data_quality',
-      provider,
-      platform_ai_key_id: keyId ?? null,
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      cost_eur: usage.costEur,
-      created_at: new Date().toISOString(),
-    });
-  }
-
   private toFindingRow(scanId: string, candidate: Candidate, ranking: AIRanking) {
     return {
       scan_id: scanId,
@@ -1097,13 +1106,17 @@ export class AIDataQualityService {
     };
   }
 
+  /**
+   * The scan's end. Its findings are saved by then, so a failed write is logged and reported, not
+   * thrown: the scan stays "running" in its history, and the findings are there (ruling 1155).
+   */
   private async finishScan(
     scanId: string,
-    status: 'completed',
+    status: 'completed' | 'budget_reached',
     candidateCount: number,
     findingCount: number,
   ): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('ai_data_quality_scans')
       .update({
         status,
@@ -1112,10 +1125,12 @@ export class AIDataQualityService {
         completed_at: new Date().toISOString(),
       })
       .eq('id', scanId);
+    if (error) reportDatabaseFault('the write of ai_data_quality_scans', error, SCAN_DOOR);
   }
 
+  /** A failed scan's end. Its own failure is reported; the scan's error is what is thrown. */
   private async failScan(scanId: string, errorMessage: string): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('ai_data_quality_scans')
       .update({
         status: 'failed',
@@ -1123,6 +1138,7 @@ export class AIDataQualityService {
         completed_at: new Date().toISOString(),
       })
       .eq('id', scanId);
+    if (error) reportDatabaseFault('the write of ai_data_quality_scans', error, SCAN_DOOR);
   }
 
   private candidate(
@@ -1151,7 +1167,7 @@ export class AIDataQualityService {
       confidence,
       entityIds,
       evidence: payload.evidence,
-      fingerprint: fingerprint(type, entityIds),
+      fingerprint: fingerprint(type, entityIds, payload.evidence['gap_code']),
     };
   }
 
@@ -1331,12 +1347,19 @@ function similarity(first: string, second: string): number {
   return union === 0 ? 0 : intersection / union;
 }
 
-function fingerprint(type: FindingType, entityIds: Record<string, string[]>): string {
+/** One finding's key. `gapCode`: one person can hold two identity gaps, each its own finding. */
+function fingerprint(
+  type: FindingType,
+  entityIds: Record<string, string[]>,
+  gapCode: unknown,
+): string {
   const stableIds = Object.entries(entityIds)
     .map(([key, ids]) => `${key}:${[...ids].sort().join(',')}`)
     .sort()
     .join('|');
-  return createHash('sha256').update(`${type}:${stableIds}`).digest('hex');
+  return createHash('sha256')
+    .update(`${type}:${stableIds}${gapCode ? `:${String(gapCode)}` : ''}`)
+    .digest('hex');
 }
 
 function clampConfidence(value: unknown): number {

@@ -4,6 +4,7 @@
 // unit-tested in isolation — same shape as `workshop-rows.ts`, which already
 // does this for the Workshops section.
 
+import type { Translator } from '@myclash/next-i18n/client';
 import type { MyEventRefereeOf, MyEventTournament, ScheduleMatch } from './types';
 
 /** ISO comparator: ascending, `null` (unscheduled) always last. */
@@ -47,6 +48,18 @@ export function competingStarts(tr: MyEventTournament, matches: ScheduleMatch[])
     .filter((m) => m.tournamentName === tr.name && m.scheduledAt)
     .map((m) => m.scheduledAt as string)
     .sort();
+}
+
+/**
+ * Her team and her place on it, for a team Tournament (ruling 1137): "Lyon Blades · Seat 2", or
+ * "Lyon Blades · Reserve". Null for a Fighter's own entry.
+ */
+export function teamSeatLabel(tr: MyEventTournament, t: Translator): string | null {
+  if (!tr.team) return null;
+  const { name, position } = tr.team;
+  return position === null
+    ? t('publicApp.me.hub.teamReserve', { team: name })
+    : t('publicApp.me.hub.teamSeat', { team: name, n: position });
 }
 
 /** Earliest scheduled match start for the user in this tournament, else null. */

@@ -217,7 +217,10 @@ test.describe('AI generation', () => {
       // assistant has no reason to propose a write action.
       const turn = await api.json<{ messages: { role: string; content: string }[] }>(
         await api.post(`events/${eventId}/chat/conversations/${conversation.id}/messages`, {
-          data: { content: 'How many tournaments does this event have? Just answer, do nothing.' },
+          data: {
+            content: 'How many tournaments does this event have? Just answer, do nothing.',
+            locale: 'en',
+          },
         }),
       );
 
@@ -253,7 +256,7 @@ test.describe('AI generation', () => {
       // which is what keeps the UI from looking hung during a multi-turn run.
       const stream = await api.ok(
         await api.post(`events/${eventId}/chat/conversations/${conversation.id}/messages/stream`, {
-          data: { content: 'And how many pistes? Just answer.' },
+          data: { content: 'And how many pistes? Just answer.', locale: 'en' },
         }),
       );
       const body = await stream.text();

@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { assertEventMember } from '../../common/auth/event-authz';
-import type { TeamMemberPerson } from '@myclash/types/team-view';
-import { PageReadFailed } from '../../common/read-every-row-by-id';
-import { teamRostersOf } from '../teams/team-roster-read';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { teamMemberPersonsOf } from './team-fighters';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -11,10 +12,12 @@ import { SettingsService } from './settings.service';
 import {
   toRefereeMatchAssignments,
   toRegistrationPersons,
+  toSidePeople,
   type RawRefereeAssignmentRow,
   type RawRegistrationRow,
   type RefereeMatchAssignmentsPayload,
 } from './referee-match-assignments';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Serves the schedule board what it needs to run the one referee checker
@@ -33,16 +36,12 @@ import {
  * pool to another's bracket is the case most likely to be missed by eye, and a
  * per-tournament read cannot see it.
  *
+ * The same read lists every side and its people by Person of the Event (`sides`), for the
+ * board's person check (ruling 1105); the board re-reads it when it goes stale (ruling 1138).
+ *
  * Rows to payload is in ./referee-match-assignments, which is pure and carries
  * the id-space rule. This file is the query and the authorization.
  */
-
-/**
- * Same explicit limit `schedule-grid.service.ts` uses. PostgREST deployments
- * with a `max-rows` cap truncate silently, and a truncated conflict input does
- * not look broken — it looks like a clean board.
- */
-const ROW_LIMIT = 10_000;
 
 @Injectable()
 export class RefereeMatchAssignmentsService {
@@ -59,19 +58,7 @@ export class RefereeMatchAssignmentsService {
 
     // `referee_assignments.event_id` is a real column, so the per-match crew
     // needs no walk down through tournaments and phases.
-    const { data: assignmentRows, error: assignmentErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select(
-        'scope_type, match_id, pool_id, role, conflicts_jsonb, global_persons ( id, given_name, family_name, display_name )',
-      )
-      .eq('event_id', eventId)
-      .in('scope_type', ['match', 'pool'])
-      .limit(ROW_LIMIT);
-    if (assignmentErr) throw new BadRequestException(assignmentErr.message);
-
-    const assignments = toRefereeMatchAssignments(
-      (assignmentRows ?? []) as unknown as RawRefereeAssignmentRow[],
-    );
+    const assignments = toRefereeMatchAssignments(await this.dutiesOf(eventId));
     const rules = switchesOf(await this.settings.getSettings(eventId));
 
     // `registrations` keys on `tournament_id` and carries no event id, so the
@@ -80,38 +67,81 @@ export class RefereeMatchAssignmentsService {
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
-    if (tournamentErr) throw new BadRequestException(tournamentErr.message);
+    if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
     const tournamentIds = ((tournamentRows ?? []) as Array<{ id: string }>).map((t) => t.id);
     if (tournamentIds.length === 0) {
-      return { assignments, registrations: [], teamMembers: [], rules };
+      return { assignments, registrations: [], teamMembers: [], sides: [], rules };
     }
 
-    const { data: registrationRows, error: registrationErr } = await this.supabase.service
-      .from('registrations')
-      .select('id, persons ( id, global_person_id, given_name, family_name )')
-      .in('tournament_id', tournamentIds)
-      .limit(ROW_LIMIT);
-    if (registrationErr) throw new BadRequestException(registrationErr.message);
-
+    const registrationRows = await this.registrationsOf(tournamentIds);
+    const rosters = await this.rostersOf(tournamentIds);
     return {
       assignments,
-      registrations: toRegistrationPersons(
-        (registrationRows ?? []) as unknown as RawRegistrationRow[],
-      ),
-      teamMembers: await this.teamMembersOf(tournamentIds),
+      registrations: toRegistrationPersons(registrationRows),
+      teamMembers: teamMemberPersonsOf(rosters),
+      sides: toSidePeople(registrationRows, rosters),
       rules,
     };
   }
 
   /**
-   * The named members of every team of the Event, by Global Person. A refused page is a 400: the
-   * board then says its referee check is unavailable, never an all-clear read from half a roster.
+   * Every duty of the Event, both scopes, page after page (ruling 1138): PostgREST cuts a read at
+   * 1,000 rows without an error, and a short list reads as a clean board. A refused page answers
+   * through `databaseFailed`.
    */
-  private async teamMembersOf(tournamentIds: string[]): Promise<TeamMemberPerson[]> {
+  private async dutiesOf(eventId: string): Promise<RawRefereeAssignmentRow[]> {
     try {
-      return teamMemberPersonsOf(await teamRostersOf(this.supabase.service, { tournamentIds }));
+      const { rows } = await readEveryRowById<Record<string, unknown>>((after) => {
+        const query = this.supabase.service
+          .from('referee_assignments')
+          .select(
+            'id, scope_type, match_id, pool_id, role, conflicts_jsonb, global_persons ( id, given_name, family_name, display_name )',
+          )
+          .eq('event_id', eventId)
+          .in('scope_type', ['match', 'pool'])
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      });
+      return rows as unknown as RawRefereeAssignmentRow[];
     } catch (err) {
-      if (err instanceof PageReadFailed) throw new BadRequestException(err.message);
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of referee_assignments', err);
+      throw err;
+    }
+  }
+
+  /** Every Registration of the Event's Tournaments with her Person, paged like the duties. */
+  private async registrationsOf(tournamentIds: string[]): Promise<RawRegistrationRow[]> {
+    try {
+      const rows = await readEveryRowInChunks<string, Record<string, unknown>>(
+        tournamentIds,
+        (piece, after) => {
+          const query = this.supabase.service
+            .from('registrations')
+            .select('id, persons ( id, global_person_id, given_name, family_name )')
+            .in('tournament_id', piece)
+            .order('id', { ascending: true });
+          return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+        },
+      );
+      return rows as unknown as RawRegistrationRow[];
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw databaseFailed('a paged read of registrations', err);
+      throw err;
+    }
+  }
+
+  /**
+   * Every team of the Event with its named members, an empty team too. A refused page fails:
+   * the board then says its referee check is unavailable, never an all-clear read from half a
+   * roster.
+   */
+  private async rostersOf(tournamentIds: string[]): Promise<TeamRoster[]> {
+    try {
+      return await teamRostersOf(this.supabase.service, { tournamentIds });
+    } catch (err) {
+      if (err instanceof PageReadFailed)
+        throw databaseFailed('a paged read of the team rosters', err);
       throw err;
     }
   }

@@ -193,7 +193,13 @@ describe('referee rule 8 by member: a team side', () => {
 
   beforeEach(() => {
     service = new AssignmentBoardService(
-      mockSupabase({ workshops: { rows: [] }, referee_assignments: { rows: [] } }) as never,
+      mockSupabase({
+        workshops: { rows: [] },
+        referee_assignments: { rows: [] },
+        // The Pool bars (call 19): none here.
+        events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
+        event_programme_blocks: { rows: [] },
+      }) as never,
       {} as never,
       {} as never,
     );

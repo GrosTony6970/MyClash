@@ -16,10 +16,11 @@ import { FighterStatusService } from '../matches/fighter-status.service';
 import { SwissPairingService } from './swiss-pairing.service';
 import { SwissSeedingService } from './swiss-seeding.service';
 import type { SwissConfig } from './dto/swiss-config.dto';
-import { writeSwissConfig } from './swiss-phase-config';
+import { findSwissPhase, hasFoughtBout, writeSwissConfig } from './swiss-phase-config';
 import { deleteRefusal, FIGHTER_OUT } from './swiss-refusals';
 import { SWISS_DEFAULTS, type GenerateSwissDto, type UpdateSwissConfigDto } from './dto/swiss.dto';
 import type { SwissSeeding } from './swiss-seeding.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Swiss phase lifecycle: create it, configure it, freeze it, unfreeze it.
@@ -79,7 +80,7 @@ export class SwissService {
       .maybeSingle();
     // A switch to team that committed after the kind check above: the database refuses a team
     // Tournament's Swiss phase (0290), and the door names it as its own check does.
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error) throw entrantKindRefusal(error) ?? databaseFailed('the write of phases', error);
     if (!inserted) throw new BadRequestException('Swiss phase insert persisted nothing');
     const phaseId = (inserted as { id: string }).id;
 
@@ -168,7 +169,7 @@ export class SwissService {
     if (error?.code === 'P0002') {
       throw new NotFoundException(`Fighter ${registrationId} is not in this Swiss phase`);
     }
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the call of swiss_withdraw', error);
     if (!data)
       throw new BadRequestException(`The withdrawal of ${registrationId} was answered nothing`);
     const { withdrawnAtRound, changed } = data as { withdrawnAtRound: number; changed: boolean };
@@ -207,7 +208,7 @@ export class SwissService {
         code: FIGHTER_OUT,
       });
     }
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the call of swiss_put_back', error);
     if (!data)
       throw new BadRequestException(`The put-back of ${registrationId} was answered nothing`);
     const answer = data as { status: 'in' | 'put_back'; missedRounds: number[] };
@@ -289,7 +290,7 @@ export class SwissService {
     const { error } = await this.supabase.service
       .from('swiss_entrants')
       .insert(registrationIds.map((id) => ({ phase_id: phaseId, registration_id: id })));
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of swiss_entrants', error);
   }
 
   /**
@@ -332,7 +333,7 @@ export class SwissService {
       .select('entrant_kind')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     const kind = (data as { entrant_kind?: unknown } | null)?.entrant_kind;
     if (storedKind(kind) === 'team') throw teamTournamentNotSupported();
   }
@@ -345,51 +346,20 @@ export class SwissService {
    * phase would cascade the rounds and their results away.
    */
   private async clearExistingPhase(tournamentId: string, force: boolean): Promise<void> {
-    const existing = await this.findPhase(tournamentId);
+    const existing = await findSwissPhase(this.supabase, tournamentId);
     if (!existing) return;
     if (!force) {
       throw new ConflictException(
         'A Swiss phase already exists for this tournament. Use ?force=true to regenerate.',
       );
     }
-    if (await this.hasStartedMatch(existing)) {
+    if (await hasFoughtBout(this.supabase, existing)) {
       throw new ConflictException(
         'This Swiss phase has a bout under way and cannot be regenerated.',
       );
     }
-    await this.supabase.service.from('phases').delete().eq('id', existing);
-  }
-
-  private async findPhase(tournamentId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'swiss')
-      .maybeSingle();
-    return (data as { id?: string } | null)?.id ?? null;
-  }
-
-  /**
-   * Is any bout in this phase being fought?
-   *
-   * FOUGHT_STATUSES, not `.neq('status','scheduled')`. The old spelling counted
-   * a VOIDED bout as under way, so a phase whose only activity had already been
-   * undone could not be regenerated even with `?force=true` — and voided is the
-   * one status that is neither scheduled nor in play.
-   *
-   * The set rather than `hasBeenFought`, because this is an existence probe:
-   * `.limit(1)` has to stay, and calling the predicate would mean loading every
-   * match in the phase to filter it in JS.
-   */
-  private async hasStartedMatch(phaseId: string): Promise<boolean> {
-    const { data } = await this.supabase.service
-      .from('matches')
-      .select('id, status')
-      .eq('phase_id', phaseId)
-      .in('status', [...FOUGHT_STATUSES])
-      .limit(1);
-    return ((data ?? []) as unknown[]).length > 0;
+    const { error } = await this.supabase.service.from('phases').delete().eq('id', existing);
+    if (error) throw databaseFailed('the write of phases', error);
   }
 }
 

@@ -230,3 +230,27 @@ Global Person, in Pools and in the bracket. A bracket bout carries the same noti
 when its team has an empty Slot or a member with no Global Person. One owner shows the notice on
 every screen that assigns referees. The MCP referee tools (preview and apply) say it too, from the
 board's same flag (ruling 1126, 2026-11-28). The notice blocks nothing there either.
+
+## 2026-11-29 — a Fighter's blocks are the person page's (ruling 1139)
+
+The span of a block a Fighter is busy for (a Pool, a Swiss phase, a bracket) now comes from the
+one owner the person page and the schedule board use (`@myclash/schedule-core`, `busy-blocks.ts`).
+The checker keeps its own block ids. Three verdicts change:
+
+- **(b) A Pool runs to the end of its programme bar.** A Pool's span ends no earlier than the end
+  of a Pool-phase bar it overlaps. Under a bar that covers the whole day, every Fighter of that Pool
+  is busy for the bar's length: refereeing anywhere else that day is Discouraged ("a Pool one fights
+  in is running"), and auto-assign proposes none of them. The organiser can still confirm one by
+  hand, or switch the rule off. A Pool crew's duty keeps the hull of its bouts.
+- **(c) A draw keeps a Fighter in the bracket.** A completed bracket bout with no winner, and no
+  double-loss end, does not put its Fighters out. Before, it read as a loss for both.
+- **(d) A voided bout is no bout.** It leaves the span of a Pool, a Swiss phase and a bracket. A
+  Fighter whose every bout of a Swiss phase or a bracket is voided is not in that block. A Fighter
+  who holds a seat in a Pool and at least one bout there, every one of them voided, is still in the
+  Pool with no span: refereeing her own Pool still asks to confirm, and the Pool running no longer
+  holds her elsewhere, as her own page shows no span. A seat with no bout drawn yet keeps the whole
+  Pool's span, as before. A voided bout is still a fight of its own, at its own time.
+
+These change only the whole-block rule, which is Discouraged. The Impossible rules keep their
+reach: a Fighter's own bout, at its own time, is still two places at once. The board reads the bars
+once per read; a failed read is an error, never "no bar".

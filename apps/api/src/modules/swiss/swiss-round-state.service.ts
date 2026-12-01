@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * `swiss_rounds.status` transitions, driven by the matches in the round.
@@ -24,7 +25,7 @@ export class SwissRoundStateService {
    * Recompute one round's status from its matches and persist any change.
    *
    * Returns the resulting status so a caller that just completed a match can
-   * decide whether to advance without a second read.
+   * decide whether to advance without a second read, and whether it was written.
    *
    * `asIfUnplayed` PROJECTS ONE MATCH AS `scheduled` INSTEAD OF READING IT.
    * The un-completion owner runs BEFORE the caller writes the row — that
@@ -39,13 +40,13 @@ export class SwissRoundStateService {
   async refresh(
     roundId: string,
     asIfUnplayed?: string,
-  ): Promise<'pending' | 'running' | 'completed' | null> {
+  ): Promise<{ status: 'pending' | 'running' | 'completed'; moved: boolean } | null> {
     const { data, error } = await this.supabase.service
       .from('swiss_rounds')
       .select('id, status, matches(id, status)')
       .eq('id', roundId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
     if (!data) return null;
 
     const row = data as { status: string; matches?: Array<{ id: string; status: string }> };
@@ -59,10 +60,10 @@ export class SwissRoundStateService {
         .from('swiss_rounds')
         .update({ status: next })
         .eq('id', roundId);
-      if (updateError) throw new BadRequestException(updateError.message);
+      if (updateError) throw databaseFailed('the write of swiss_rounds', updateError);
       this.logger.log(`swiss round ${roundId} ${row.status} → ${next}`);
     }
-    return next;
+    return { status: next, moved: next !== row.status };
   }
 
   /** True when the round is still `pending`, i.e. open to pairing edits. */

@@ -119,6 +119,8 @@ interface ParsedRecord {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The longest address mail takes (RFC 5321). The pattern is quadratic: a longer cell never meets it. */
+const EMAIL_MAX = 254;
 
 /** A record's cells keyed by column (`csv-columns.ts`), or why the record is refused. */
 function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
@@ -129,7 +131,9 @@ function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
   if (!givenName) return { reason: 'missing_given_name' };
   if (!familyName) return { reason: 'missing_family_name' };
   // Email is optional — validate format only when present
-  if (email && !EMAIL_RE.test(email)) return { reason: 'invalid_email', value: email };
+  if (email && (email.length > EMAIL_MAX || !EMAIL_RE.test(email))) {
+    return { reason: 'invalid_email', value: email };
+  }
   // date_of_birth is optional — accept DD/MM/YYYY (preferred, French convention)
   // or ISO YYYY-MM-DD (legacy fallback) and normalize to ISO before downstream.
   // MM/DD/YYYY stays ambiguous and gets rejected — admins re-save as ISO.

@@ -38,6 +38,20 @@ vi.mock('../phases/match-ruleset', async (original) => ({
  */
 type Writes = { writes: RecordedWrite[] };
 
+/** A record of red's, and the bout it ended. */
+const BY_RED = {
+  forfeiting_registration_id: 'reg-red',
+  winner_registration_id: 'reg-blue',
+  reason: 'injury',
+};
+const RED_V_BLUE = { red_registration_id: 'reg-red', blue_registration_id: 'reg-blue' };
+const FORFEITED_BY_RED = {
+  ...RED_V_BLUE,
+  status: 'completed',
+  winner_registration_id: 'reg-blue',
+  end_reason: 'forfeit',
+};
+
 const writesOf = (supabase: Writes, table: string, op: RecordedWrite['op']): RecordedWrite[] =>
   writesTo(supabase, table).filter((write) => write.op === op);
 
@@ -238,6 +252,8 @@ describe('MatchForfeitsService', () => {
     expect(status.calls[0]!.writesBefore.map((write) => write.table)).toContain('matches');
   });
 
+  // Ruling 1205: the bouts it feeds are read when the void runs. The record's own list is empty
+  // here, as a read that failed after the forfeit left it: the guard still sees the bout.
   it('rejects void when a downstream dependent match has started', async () => {
     const supabase = mockSupabase({
       match_forfeits: {
@@ -245,24 +261,32 @@ describe('MatchForfeitsService', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
-            downstream_match_ids: ['downstream-1'],
+            ...BY_RED,
+            downstream_match_ids: [],
             voided_at: null,
           },
         ],
       },
       matches: { rows: [{ id: 'downstream-1', status: 'running' }] },
     });
+    const bracketAdvance = {
+      findDownstreamMatchIds: vi.fn(async () => ['downstream-1']),
+      clearDownstreamOf: vi.fn(async () => {}),
+    };
     const service = new MatchForfeitsService(
       supabase as never,
       undefined as never,
       undefined,
-      undefined,
+      bracketAdvance as never,
       undefined,
       undefined,
       fighterStatusDouble(),
     );
 
     await expect(service.voidForfeit('forfeit-1')).rejects.toThrow(BadRequestException);
+    expect(bracketAdvance.findDownstreamMatchIds).toHaveBeenCalledWith('match-1');
+    expect(bracketAdvance.clearDownstreamOf).not.toHaveBeenCalled();
+    expect(supabase.writes).toEqual([]);
   });
 
   /**
@@ -700,6 +724,13 @@ function matchRow(input: { phaseType: string; status: string }) {
  * correction cannot recur".
  */
 describe('MatchForfeitsService — override regressions', () => {
+  const LIVE_RECORD = {
+    id: 'forfeit-1',
+    match_id: 'match-1',
+    forfeiting_registration_id: 'reg-red',
+    voided_at: null,
+  };
+
   it('refuses a second override with a conflict instead of silently discarding it', async () => {
     // Was: the early return handed back the existing row, the route answered
     // 201, and the admin page reported success while the score never moved.
@@ -707,7 +738,7 @@ describe('MatchForfeitsService — override regressions', () => {
     // the case migration 0177 exists for — was impossible through any UI.
     const supabase = mockSupabase({
       matches: { rows: [matchRow({ phaseType: 'pool', status: 'completed' })] },
-      match_forfeits: { rows: [{ id: 'forfeit-1', match_id: 'match-1', voided_at: null }] },
+      match_forfeits: { rows: [LIVE_RECORD] },
     });
     const service = new MatchForfeitsService(
       supabase as never,
@@ -735,7 +766,7 @@ describe('MatchForfeitsService — override regressions', () => {
     // return the existing row rather than erroring at the referee.
     const supabase = mockSupabase({
       matches: { rows: [matchRow({ phaseType: 'pool', status: 'running' })] },
-      match_forfeits: { rows: [{ id: 'forfeit-1', match_id: 'match-1', voided_at: null }] },
+      match_forfeits: { rows: [LIVE_RECORD] },
     });
     const service = new MatchForfeitsService(
       supabase as never,
@@ -1033,6 +1064,7 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             parent_forfeit_id: null,
             downstream_match_ids: ['downstream-9'],
             voided_at: null,
@@ -1042,7 +1074,7 @@ describe('MatchForfeitsService — override regressions', () => {
       },
       matches: {
         rows: [
-          { id: 'match-1', status: 'completed', locked_at: null },
+          { id: 'match-1', locked_at: null, ...FORFEITED_BY_RED },
           { id: 'downstream-9', status: 'scheduled' },
           // A bout fought to a finish that this record does not feed. The
           // dependent check reads the ids it was handed and no others — a wider
@@ -1089,6 +1121,7 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             parent_forfeit_id: null,
             downstream_match_ids: ['downstream-7'],
             voided_at: null,
@@ -1098,7 +1131,7 @@ describe('MatchForfeitsService — override regressions', () => {
       },
       matches: {
         rows: [
-          { id: 'match-1', status: 'completed', locked_at: null },
+          { id: 'match-1', locked_at: null, ...FORFEITED_BY_RED },
           { id: 'downstream-7', status: 'voided', started_at: '2026-08-12T09:00:00.000Z' },
         ],
       },
@@ -1136,6 +1169,7 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             voided_at: null,
             previous_match_state: { status: 'scheduled', red_score: 0, blue_score: 0 },
             // What the forfeit left: a 0–3 walkover to blue.
@@ -1156,6 +1190,7 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'match-1',
             locked_at: null,
+            ...RED_V_BLUE,
             status: 'completed',
             red_score: 5,
             blue_score: 2,
@@ -1199,13 +1234,14 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             voided_at: null,
             previous_match_state: { status: 'scheduled', red_score: 0, blue_score: 0 },
             resulting_match_state: result,
           },
         ],
       },
-      matches: { rows: [{ id: 'match-1', locked_at: null, ...result }] },
+      matches: { rows: [{ id: 'match-1', locked_at: null, ...RED_V_BLUE, ...result }] },
     });
     const service = new MatchForfeitsService(
       supabase as never,
@@ -1224,16 +1260,17 @@ describe('MatchForfeitsService — override regressions', () => {
     );
   });
 
-  it('voids a record written before the post-state was captured', async () => {
-    // Pre-0186 rows carry `{}`. Refusing on no evidence would make every
-    // historical record permanently unvoidable, so the guard abstains and the
-    // old status-shaped protection is what remains.
+  it('voids a record that kept no result, and leaves its match fought since alone', async () => {
+    // Its send stopped before the stamp (an API restart, or a write that failed):
+    // the void put a fought bout back to 0-0. `recorded-result.test.ts` has every
+    // case of the bout, `match-forfeits.fought-since.test.ts` every case of the void.
     const supabase = mockSupabase({
       match_forfeits: {
         rows: [
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             voided_at: null,
             previous_match_state: { status: 'scheduled', red_score: 0, blue_score: 0 },
             resulting_match_state: {},
@@ -1245,6 +1282,7 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'match-1',
             locked_at: null,
+            ...RED_V_BLUE,
             status: 'completed',
             red_score: 5,
             blue_score: 2,
@@ -1266,9 +1304,10 @@ describe('MatchForfeitsService — override regressions', () => {
 
     await service.voidForfeit('forfeit-1');
 
-    expect(rowsOf(supabase, 'matches', 'update')).toContainEqual(
-      expect.objectContaining({ status: 'scheduled' }),
-    );
+    expect(rowsOf(supabase, 'matches', 'update')).toEqual([]);
+    expect(rowsOf(supabase, 'match_forfeits', 'update')).toEqual([
+      expect.objectContaining({ voided_at: expect.any(String) }),
+    ]);
   });
 
   it('re-advances the bracket when the void restores a decided result', async () => {
@@ -1283,6 +1322,8 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'override-1',
             match_id: 'match-1',
+            ...BY_RED,
+            reason: 'admin_correction',
             downstream_match_ids: ['downstream-9'],
             voided_at: null,
             previous_match_state: {
@@ -1296,7 +1337,7 @@ describe('MatchForfeitsService — override regressions', () => {
       },
       matches: {
         rows: [
-          { id: 'match-1', locked_at: null },
+          { id: 'match-1', locked_at: null, ...FORFEITED_BY_RED, end_reason: 'override' },
           { id: 'downstream-9', status: 'scheduled' },
         ],
       },
@@ -1330,13 +1371,14 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             downstream_match_ids: [],
             voided_at: null,
             previous_match_state: { status: 'running', red_score: 2, blue_score: 3 },
           },
         ],
       },
-      matches: { rows: [{ id: 'match-1', locked_at: null }] },
+      matches: { rows: [{ id: 'match-1', locked_at: null, ...FORFEITED_BY_RED }] },
     });
     const matchCompletion = { onMatchCompleted: vi.fn(async () => {}) };
     const service = new MatchForfeitsService(
@@ -1361,6 +1403,7 @@ describe('MatchForfeitsService — override regressions', () => {
           {
             id: 'forfeit-1',
             match_id: 'match-1',
+            ...BY_RED,
             downstream_match_ids: [],
             voided_at: null,
             previous_match_state: {
@@ -1372,7 +1415,7 @@ describe('MatchForfeitsService — override regressions', () => {
           },
         ],
       },
-      matches: { rows: [{ id: 'match-1', locked_at: null }] },
+      matches: { rows: [{ id: 'match-1', locked_at: null, ...FORFEITED_BY_RED }] },
     });
     const service = new MatchForfeitsService(
       supabase as never,
@@ -1495,7 +1538,7 @@ describe('MatchForfeitsService — the void of a withdrawal', () => {
     id: 'forfeit-1',
     match_id: 'match-1',
     tournament_id: 'tournament-1',
-    forfeiting_registration_id: 'reg-red',
+    ...BY_RED,
     parent_forfeit_id: null,
     fighter_outcome: 'withdrawn',
     voided_at: null,
@@ -1518,13 +1561,13 @@ describe('MatchForfeitsService — the void of a withdrawal', () => {
       match_forfeits: { rows: [PARENT_ROW, CHILD_ROW] },
       matches: {
         rows: [
-          { id: 'match-1', status: 'completed', locked_at: null },
+          { id: 'match-1', locked_at: null, ...FORFEITED_BY_RED },
           { id: 'later-1', status: 'completed' },
         ],
       },
     });
     const status = fighterStatusDouble(
-      { before: 'withdrawn', after: 'checked_in', forfeited: 0, broughtBack: answer },
+      { before: 'withdrawn', after: 'checked_in', forfeited: 0, broughtBack: answer, moved: true },
       () => supabase.writes,
     );
     const service = new MatchForfeitsService(
@@ -1965,7 +2008,15 @@ describe('MatchForfeitsService — cascade context on the read', () => {
     { id: 'solo-1', match_id: 'match-20', parent_forfeit_id: null, voided_at: null },
   ];
 
-  const readState = () => ({ match_forfeits: { rows: RECORDS } });
+  const readState = () => ({
+    match_forfeits: { rows: RECORDS.map((record) => ({ ...BY_RED, ...record })) },
+    matches: {
+      rows: [...new Set(RECORDS.map((record) => record.match_id))].map((id) => ({
+        id,
+        ...RED_V_BLUE,
+      })),
+    },
+  });
 
   it('reports a child, and whether the record that withdrew the fighter still stands', async () => {
     const supabase = mockSupabase(readState());

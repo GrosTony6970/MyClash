@@ -40,6 +40,26 @@ describe('voidConfirmCopy', () => {
     ]);
   });
 
+  // Ruling 1215: the bout is the reserve's, so no result goes back and nobody is un-advanced.
+  it.each([
+    ['standalone', { role: 'standalone', childCount: 0, parentActive: false }, []],
+    ['a child', { role: 'child', childCount: 0, parentActive: true }, []],
+    ['not read', null, []],
+    [
+      'a root',
+      { role: 'root', childCount: 3, parentActive: false },
+      [{ key: 'organizer.bracketPage.voidRecordBodyReopensMany', values: { count: 3 } }],
+    ],
+  ] as const)(
+    'says a record a reserve closed leaves the match as it is (%s)',
+    (_, cascade, rest) => {
+      const copy = voidConfirmCopy(cascade, true);
+
+      const line = { key: 'organizer.bracketPage.voidRecordBodyReplaced' };
+      expect(copy).toEqual({ body: [line, ...rest], hint: line });
+    },
+  );
+
   it('uses the singular sentence for a single reopened bout', () => {
     // `t()` has no plural engine, so a count of one needs its own key rather
     // than "the 1 other bouts".

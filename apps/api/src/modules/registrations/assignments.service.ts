@@ -17,6 +17,7 @@ import { MatchAlertRefresherService } from '../notifications/match-alert-refresh
 import { SupabaseService } from '../supabase/supabase.service';
 import { isRefereeBoardLocked, refereeBoardLocked } from '../referees/referee-lock';
 import { deletePersonSlots, personDeleteRefusal, reportTeamPart } from '../teams/person-team-seats';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Operational blocking set for force-delete: a match in any of these
@@ -115,7 +116,7 @@ export class AssignmentsService {
       .select('global_person_id')
       .eq('id', personId)
       .maybeSingle();
-    if (personErr) throw new BadRequestException(personErr.message);
+    if (personErr) throw databaseFailed('the read of persons', personErr);
     const globalPersonId =
       (personRow as { global_person_id: string | null } | null)?.global_person_id ?? null;
     if (globalPersonId === null) return [];
@@ -130,7 +131,7 @@ export class AssignmentsService {
       )
       .eq('event_id', eventId)
       .eq('person_id', globalPersonId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     return data ?? [];
   }
 
@@ -159,7 +160,7 @@ export class AssignmentsService {
       .select('id, tournament_id, tournaments!inner(id, name, event_id)')
       .eq('person_id', personId)
       .eq('tournaments.event_id', eventId);
-    if (regErr) throw new BadRequestException(regErr.message);
+    if (regErr) throw databaseFailed('the read of registrations', regErr);
 
     const allRegs = ((regRows ?? []) as unknown as RegistrationRow[]).filter(
       (r) => firstEmbed(r.tournaments)?.event_id === eventId,
@@ -181,7 +182,7 @@ export class AssignmentsService {
         .from('pool_members')
         .select('registration_id, pools(id, name, phases(tournament_id, tournaments(id, name)))')
         .in('registration_id', regIds);
-      if (poolErr) throw new BadRequestException(poolErr.message);
+      if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
       pools = (
         (poolRows ?? []) as unknown as Array<{
           registration_id: string;
@@ -219,7 +220,7 @@ export class AssignmentsService {
           'id, round, position, registration_a_id, registration_b_id, phases(tournament_id, tournaments(id, name))',
         )
         .or(`registration_a_id.in.(${inList}),registration_b_id.in.(${inList})`);
-      if (slotErr) throw new BadRequestException(slotErr.message);
+      if (slotErr) throw databaseFailed('the read of bracket_slots', slotErr);
       bracketSlots = (
         (slotRows ?? []) as unknown as Array<{
           id: string;
@@ -264,7 +265,7 @@ export class AssignmentsService {
           'match_id, match_number_label, status, tournament_id, red_registration_id, blue_registration_id',
         )
         .or(`red_registration_id.in.(${inList}),blue_registration_id.in.(${inList})`);
-      if (matchErr) throw new BadRequestException(matchErr.message);
+      if (matchErr) throw databaseFailed('the read of vw_tournament_query_matches', matchErr);
       matchesAsFighter = (
         (matchRows ?? []) as unknown as Array<{
           match_id: string;
@@ -415,7 +416,7 @@ export class AssignmentsService {
       .select('id, person_id, tournament_id, tournaments(id, name, event_id)')
       .eq('id', registrationId)
       .maybeSingle();
-    if (regErr) throw new BadRequestException(regErr.message);
+    if (regErr) throw databaseFailed('the read of registrations', regErr);
     if (!reg) throw new NotFoundException(`Registration ${registrationId} not found`);
     const r = reg as unknown as {
       id: string;
@@ -450,7 +451,7 @@ export class AssignmentsService {
       .from('registrations')
       .delete()
       .eq('id', registrationId);
-    if (delRegErr) throw new BadRequestException(delRegErr.message);
+    if (delRegErr) throw databaseFailed('the write of registrations', delRegErr);
   }
 
   /**
@@ -466,7 +467,7 @@ export class AssignmentsService {
       .delete()
       .in('id', matchIds)
       .select('pool_id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     const bouts = (data ?? []) as Array<{ pool_id: string | null }>;
     await this.matchAlerts.refreshPools(bouts.map((bout) => bout.pool_id));
   }
@@ -533,7 +534,7 @@ export class AssignmentsService {
       .select('id, tournament_id, tournaments!inner(id, name, event_id)')
       .eq('person_id', personId)
       .eq('tournaments.event_id', eventId);
-    if (regErr) throw new BadRequestException(regErr.message);
+    if (regErr) throw databaseFailed('the read of registrations', regErr);
 
     const regIds = (regRows ?? [])
       .map((r) => (r as { id: string }).id)
@@ -549,7 +550,7 @@ export class AssignmentsService {
         .from('registrations')
         .delete()
         .in('id', regIds);
-      if (delRegsErr) throw new BadRequestException(delRegsErr.message);
+      if (delRegsErr) throw databaseFailed('the write of registrations', delRegsErr);
     }
 
     // Step 3 — referee cleanup: the person's referee_assignments rows in this
@@ -563,7 +564,7 @@ export class AssignmentsService {
         .from('referee_assignments')
         .delete()
         .in('id', refAssignmentIds);
-      if (delRaErr) throw new BadRequestException(delRaErr.message);
+      if (delRaErr) throw databaseFailed('the write of referee_assignments', delRaErr);
     }
 
     // Step 4 — delete the person.

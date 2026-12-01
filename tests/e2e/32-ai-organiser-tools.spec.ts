@@ -172,6 +172,7 @@ test.describe('AI organiser tools', () => {
             content:
               `Create a tournament named "E2E Chat Reject" with slug "${rejectSlug}", ` +
               'weapon Longsword. Propose it now.',
+            locale: 'en',
           },
         }),
       );
@@ -196,7 +197,7 @@ test.describe('AI organiser tools', () => {
       // ── Dismiss it ────────────────────────────────────────────────────────
       await api.ok(
         await api.post(
-          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${proposed!.id}/reject`,
+          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${proposed!.id}/reject?locale=en`,
         ),
       );
       const afterReject = await api.json<Draft>(
@@ -219,6 +220,7 @@ test.describe('AI organiser tools', () => {
             content:
               `Now create a tournament named "E2E Chat Confirm" with slug "${confirmSlug}", ` +
               'weapon Longsword. Propose it now.',
+            locale: 'en',
           },
         }),
       );
@@ -229,7 +231,7 @@ test.describe('AI organiser tools', () => {
 
       await api.ok(
         await api.post(
-          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${second_proposal!.id}/confirm`,
+          `events/${eventId}/chat/conversations/${conversation.id}/proposals/${second_proposal!.id}/confirm?locale=en`,
         ),
       );
 
@@ -283,7 +285,9 @@ test.describe('AI organiser tools', () => {
       allowed: boolean;
       cap: number | null;
     }>(
-      await api.post(`${base}/estimate`, { data: { question: 'How many fighters are entered?' } }),
+      await api.post(`${base}/estimate`, {
+        data: { question: 'How many fighters are entered?', locale: 'en' },
+      }),
     );
     expect(estimate.estimatedCostEur).toBeGreaterThan(0);
     expect(estimate.allowed, 'no event cap is set, so the query must be allowed').toBe(true);
@@ -301,7 +305,9 @@ test.describe('AI organiser tools', () => {
       summary?: string;
       message?: string;
       costEur: number;
-    }>(await api.post(base, { data: { question: 'How many fighters are entered?' } }));
+    }>(
+      await api.post(base, { data: { question: 'How many fighters are entered?', locale: 'en' } }),
+    );
 
     expect(
       answer.kind,

@@ -1,8 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
-import { barDay, barInstant, eventZone, readEventClock } from './event-clock';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { eventZone, readEventClock } from './event-clock';
+import { OwnWordsError } from './log-reason';
 import { mockSupabase, selectsFor, type TableSeed } from './testing/supabase-chain';
+import { quietFailedCalls } from './testing/quiet-failed-calls';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietFailedCalls);
 
 describe('eventZone', () => {
   it('keeps an IANA zone', () => {
@@ -15,34 +20,6 @@ describe('eventZone', () => {
       expect(eventZone(stored)).toEqual({ zone: 'Europe/Paris', unknownZone: true });
     });
   }
-});
-
-describe('barDay', () => {
-  it('counts calendar days from the first day', () => {
-    expect(barDay('2026-11-07', 0)).toBe('2026-11-07');
-    expect(barDay('2026-11-07', 2)).toBe('2026-11-09');
-  });
-
-  it('is null on a day that is not a date', () => {
-    expect(barDay('2026-13-40', 0)).toBeNull();
-  });
-});
-
-describe('barInstant', () => {
-  it("reads 09:00 on the Event's own clock", () => {
-    expect(barInstant('2026-11-07', 540, 'America/New_York')).toBe('2026-11-07T14:00:00.000Z');
-    expect(barInstant('2026-11-07', 540, 'Europe/Paris')).toBe('2026-11-07T08:00:00.000Z');
-    expect(barInstant('2026-11-07', 540, 'Asia/Tokyo')).toBe('2026-11-07T00:00:00.000Z');
-  });
-
-  it("puts a minute past midnight on the next day's clock", () => {
-    // 1500 = 25:00, so 01:00 Paris on 11-08.
-    expect(barInstant('2026-11-07', 1500, 'Europe/Paris')).toBe('2026-11-08T00:00:00.000Z');
-  });
-
-  it('is null on a negative minute', () => {
-    expect(barInstant('2026-11-07', -30, 'Europe/Paris')).toBeNull();
-  });
 });
 
 describe('readEventClock', () => {
@@ -82,10 +59,10 @@ describe('readEventClock', () => {
     await expect(run()).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('is a 400 when the read fails', async () => {
+  it('is a fault in our words when the read fails, never the database’s text', async () => {
     const { run } = read({ data: null, error: { message: 'events exploded' } });
-    await expect(run()).rejects.toThrow(BadRequestException);
-    await expect(run()).rejects.toThrow('events exploded');
+    await expect(run()).rejects.toThrow(OwnWordsError);
+    await expect(run()).rejects.toThrow('the read of events: no code');
   });
 
   for (const startDate of ['next spring', null]) {

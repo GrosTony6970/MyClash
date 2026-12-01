@@ -289,7 +289,13 @@ export class PhasesController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
-    return this.phases.populateBracket(tournamentId, dto, userId);
+    // `moved` is the completion's own signal (ruling 1214): no screen reads it.
+    const { moved: _moved, ...answer } = await this.phases.populateBracket(
+      tournamentId,
+      dto,
+      userId,
+    );
+    return answer;
   }
 
   @Patch('phases/:phaseId/bracket-config')

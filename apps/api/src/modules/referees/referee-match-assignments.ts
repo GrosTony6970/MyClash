@@ -35,7 +35,8 @@ import {
   type RefereeSwitches,
   type StoredRefereeReason,
 } from '@myclash/rulesets/scheduling/referee-checker';
-import type { TeamMemberPerson } from '@myclash/types/team-view';
+import type { SidePeople, TeamMemberPerson } from '@myclash/types/team-view';
+import type { TeamRoster } from '../teams/team-roster-read';
 
 /** One referee duty: a whole Pool (`scopeType: 'pool'`) or one bout (`'match'`). */
 export interface RefereeMatchAssignment {
@@ -65,6 +66,12 @@ export interface RefereeMatchAssignmentsPayload {
   registrations: RegistrationPerson[];
   /** Every named member of the Event's teams, a Reserve too, by Global Person (ruling 1106). */
   teamMembers: TeamMemberPerson[];
+  /**
+   * Every side of the Event and its people, by PERSON OF THE EVENT (`persons.id`): the board's
+   * person check (ruling 1105). The referee check never reads it: its lists above are by Global
+   * Person, another id space.
+   */
+  sides: SidePeople[];
   /** The Event's Discouraged switches, so the board grades amber as the server does. */
   rules: RefereeSwitches;
 }
@@ -160,4 +167,33 @@ export function toRegistrationPersons(rows: readonly RawRegistrationRow[]): Regi
     });
   }
   return registrations;
+}
+
+/**
+ * Every side of the Event and its people, by Person of the Event (`persons.id`, the person check's
+ * id space, not the referee one above): a Registration's Fighter, a team's Slot holders and
+ * Reserves (the roster holds live, named members only). A side whose Person was not read, or a
+ * team with nobody named, is still listed, with no people: the board knows the side, and nobody
+ * is put under an empty id.
+ */
+export function toSidePeople(
+  registrations: readonly RawRegistrationRow[],
+  rosters: readonly TeamRoster[],
+): SidePeople[] {
+  const fighters = registrations.map((row): SidePeople => {
+    const person = one(row.persons) as (PersonNameColumns & { id?: string | null }) | null;
+    const personId = person?.id;
+    return {
+      sideId: row.id,
+      people: personId ? [{ personId, personName: personName(person) }] : [],
+    };
+  });
+  const teams = rosters.map((roster): SidePeople => ({
+    sideId: roster.teamId,
+    people: roster.members.map((member) => ({
+      personId: member.personId,
+      personName: member.name,
+    })),
+  }));
+  return [...fighters, ...teams];
 }

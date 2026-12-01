@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { isOver } from '../../common/live-status';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { ClockService } from './clock.service';
@@ -15,6 +16,7 @@ import {
   pressTooOld,
   type LatePress,
 } from './late-press';
+import { matchNotFound } from './pad-refusals';
 import { assertPressedAfterBackInPlay } from './press-before-reopen';
 import { savedRoundPress, writeRoundRow } from './round-rows';
 import { nextSequence, takeBackRow } from './timeline-sequence';
@@ -95,8 +97,14 @@ export function lateRoundPressOf(body: {
 }
 
 async function readBout(db: Database, matchId: string): Promise<Record<string, unknown>> {
-  const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
-  if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+  const { data, error } = await db
+    .from('matches')
+    .select(BOUT_COLUMNS)
+    .eq('id', matchId)
+    .maybeSingle();
+  // A blip is a fault (the pad sends the press again), never "no such bout".
+  if (error) throw databaseFailed('the read of matches', error);
+  if (!data) throw matchNotFound();
   return data as unknown as Record<string, unknown>;
 }
 
@@ -234,10 +242,13 @@ async function advanceNow(
 ): Promise<{ currentRound: number }> {
   const bout = await readBout(deps.db, matchId);
   if (!bout['awaiting_round_advance']) {
-    throw new BadRequestException('No round is awaiting advance');
+    throw new BadRequestException({
+      message: 'No round is awaiting advance',
+      code: ROUND_NOT_WAITING,
+    });
   }
   if (bout['status'] === 'completed') {
-    throw new BadRequestException('Match is already completed');
+    throw new BadRequestException({ message: 'Match is already completed', code: BOUT_COMPLETED });
   }
   const round = roundOf(bout) + 1;
   const sequence = await writeRoundRow(deps.db, matchId, advanceTo(round), actor);

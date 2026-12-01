@@ -160,6 +160,7 @@ describe('what a settle asks the database', () => {
       after: 'withdrawn',
       forfeited: 0,
       broughtBack: 0,
+      moved: true,
     });
   });
 });

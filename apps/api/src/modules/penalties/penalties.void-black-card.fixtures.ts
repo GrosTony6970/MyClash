@@ -5,6 +5,8 @@ import type { BlackCardEffect } from '@myclash/rulesets';
 import { CLUB_START_FORFEIT_RULES, type ForfeitRules } from '@myclash/types/forfeit-rules';
 import { PenaltiesService } from './penalties.service';
 import { fighterStatusDouble, forfeitsOver } from '../matches/fighter-status.fixtures';
+import { MatchForfeitsService } from '../matches/match-forfeits.service';
+import type { FighterStatusService } from '../matches/fighter-status.service';
 
 /** The seeded bout of `penalties.void-black-card*.test.ts`: a black card, its forfeit, its Fighter. */
 export const SCORER = 'a0000000-0000-4000-8000-000000000001';
@@ -41,8 +43,12 @@ export interface Seed {
   /** Every call on the reviews table answers an error. */
   reviewsFault?: boolean;
   eventStatus?: string;
+  /** The bouts the card's bout feeds, as the bracket answers them when the take-back runs. */
+  fed?: string[];
   /** Opt-in: a card sent through the real forfeit path (`penalties.card-effect.test.ts`). */
   cardPath?: CardPath;
+  /** When the card being sent is saved (`recorded_at`, the database's clock). */
+  sentAt?: string;
 }
 
 /**
@@ -64,6 +70,9 @@ export interface CardPath {
 
 export const CARD_RULES = 'cards-now';
 
+/** When a card being sent is saved, after every seeded one. */
+const SENT_AT = '2026-10-21T10:00:00.000Z';
+
 export const blackCard = (over: Record<string, unknown> = {}) => ({
   id: 'card-black',
   match_id: 'm1',
@@ -71,6 +80,7 @@ export const blackCard = (over: Record<string, unknown> = {}) => ({
   registration_id: 'reg-blue',
   card: 'black',
   voided: false,
+  recorded_at: '2026-10-06T10:00:00.000Z',
   ...over,
 });
 
@@ -162,23 +172,54 @@ function cardPathTables(path: CardPath | undefined): Record<string, TableSeed> {
   };
 }
 
-/** A written row read back with the id a database gives it. */
-const stamped = (path: CardPath | undefined, id: (row: Record<string, unknown>) => string) =>
-  path ? { returning: (row: Record<string, unknown>) => ({ id: id(row) }) } : {};
+/** A written row read back with the id, and the rest, a database gives it. */
+const stamped = (
+  path: CardPath | undefined,
+  id: (row: Record<string, unknown>) => string,
+  rest: Record<string, unknown> = {},
+) => (path ? { returning: (row: Record<string, unknown>) => ({ id: id(row), ...rest }) } : {});
+
+/** The forfeit service over a bracket whose bout feeds `fed`: the take-back reads them now. */
+function feedingForfeits(db: unknown, status: FighterStatusService, fed: string[]) {
+  const bracketAdvance = {
+    findDownstreamMatchIds: async () => fed,
+    clearDownstreamOf: async () => {},
+  };
+  return new MatchForfeitsService(
+    db as never,
+    undefined,
+    undefined,
+    bracketAdvance as never,
+    undefined,
+    undefined,
+    status,
+  );
+}
+
+/** A record as its reader asks for it: with the sides of its bout now (`SIDES_OF_ITS_BOUT`). */
+const withItsBout =
+  (bouts: Array<Record<string, unknown>>) => (record: Record<string, unknown>) => {
+    const bout = bouts.find((row) => row['id'] === record['match_id']);
+    return { matches: bout, ...record };
+  };
 
 export function setup(seed: Seed = {}) {
   const event = { organization_id: 'org-1', status: seed.eventStatus ?? 'running' };
   const path = seed.cardPath;
+  const bouts = boutRows(seed, phaseOf(path, event));
   const db = mockSupabase({
-    match_penalties: { rows: seed.cards ?? [blackCard()], ...stamped(path, () => 'card-new') },
+    match_penalties: {
+      rows: seed.cards ?? [blackCard()],
+      ...stamped(path, () => 'card-new', { recorded_at: seed.sentAt ?? SENT_AT }),
+    },
     match_forfeits: {
       rows: [
         ...(seed.forfeit === null ? [] : [{ ...FORFEIT, ...seed.forfeit }]),
         ...(seed.otherForfeits ?? []),
-      ],
+      ].map(withItsBout(bouts)),
       ...stamped(path, (row) => `forfeit-${String(row['match_id'])}`),
     },
-    matches: { rows: boutRows(seed, phaseOf(path, event)) },
+    matches: { rows: bouts },
     registrations: { rows: [{ id: 'reg-blue', status: path ? 'checked_in' : 'disqualified' }] },
     tournament_penalty_reviews: seed.reviewsFault
       ? { data: null, error: { message: 'connection lost' } }
@@ -195,7 +236,7 @@ export function setup(seed: Seed = {}) {
   };
   // One settle for both services: a story reads every settle of its doors, in order.
   const status = fighterStatusDouble(undefined, () => db.writes);
-  const forfeits = forfeitsOver(db, status);
+  const forfeits = seed.fed ? feedingForfeits(db, status, seed.fed) : forfeitsOver(db, status);
   const service = new PenaltiesService(
     db as never,
     scoring as never,

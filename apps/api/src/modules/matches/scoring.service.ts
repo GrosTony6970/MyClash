@@ -4,13 +4,7 @@
  * AGENTS.md hard rule #1: scores are ALWAYS derived from exchanges via the
  * ruleset engine. Never store computed scores as the source of truth.
  */
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 // Value imports, not `import type`: Nest needs the runtime classes for DI metadata.
 import { MatchCompletionService } from '../phases/match-completion.service';
 import { LeagueRescoreService } from './league-rescore.service';
@@ -36,6 +30,8 @@ import type {
   Ruleset,
 } from '@myclash/rulesets';
 import { sideKey } from '@myclash/types/side-key';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { unreadable } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RulesetResolver } from './ruleset-resolver.service';
 import { scoredMatchFormat, scoredRuleset } from './scored-match-format';
@@ -48,12 +44,16 @@ import {
 } from './reopen-match-columns';
 import { endedAtOf } from './ended-at';
 import { endRefusal } from './level-at-time-refusal';
-import { endedByForfeitRecord } from './forfeit-end-reason';
-import { againOnCollision, elapsedAt, eventStatusOf } from './late-press';
+import { endedByForfeitRecord, forfeitHoldsMatch } from './forfeit-end-reason';
+import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from './forfeit-replaced';
+import { holdsResultOf } from './forfeit-side';
+import { againOnCollision, BOUT_COMPLETED, elapsedAt, eventStatusOf } from './late-press';
 import { nextSequence } from './timeline-sequence';
 import { advanceRound, type LateRoundPress } from './round-advance';
 import { writeRoundRow } from './round-rows';
-import { placeLateRoundEnd, type RoundEndBout } from './round-end';
+import { placeLateRoundEnd, ROUND_NOT_OPEN, type RoundEndBout } from './round-end';
+import { ROUND_AWAITS_ADVANCE } from './round-awaits-advance';
+import { matchNotFound } from './pad-refusals';
 import { countAtStart, type StartCountDeps } from './start-count';
 import { isLevelBout } from './time-limit-result';
 import { correctedClosedRound, type ClosedRound } from './closed-round-correction';
@@ -124,8 +124,28 @@ export const ROUND_CONTEXT_SELECT =
   'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status, winner_registration_id, winner_team_id, match_number_label, current_round, rounds_json, red_round_wins, blue_round_wins, awaiting_round_advance, back_in_play_at, phases(type, tournaments(events(status))), ' +
   BOUT_RULES;
 
+/** A completed bout's result and its score, asked whose it is (`holdsResultOf`). */
+const HELD_BOUT_SELECT =
+  'status, end_reason, winner_registration_id, winner_team_id, red_score, blue_score';
+
+/** A live record of it: its result, and whether its Fighter left the bout (`hasLeftItsBout`). */
+const HELD_RECORD_SELECT = `reason, winner_registration_id, winner_team_id, previous_match_state, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`;
+
 /** A side's id column of a `matches` row: an id, or null while the side is not that kind. */
 type Id = string | null;
+
+/** The fixed phrase of the score write's log line and report (`writeMatchScore`). */
+const SCORE_WRITE = 'the write of the Match score';
+const MATCH_READ = 'the read of matches';
+
+/**
+ * What a failed score write does (`writeMatchScore`): reported beside a save that landed, or thrown
+ * by the End and by a black card's resend, which must not judge the bout on the row the write left.
+ */
+type FailedScoreWrite = 'report' | 'throw';
+
+/** Whether a recompute judges a finished bout's result again (`judge`) or keeps it (`keep`, 1206). */
+type ResultCheck = 'judge' | 'keep';
 
 /** Map a `matches` row, its copy embedded (`BOUT_RULES`), to the ruleset's own type. */
 function rulesetMatch(
@@ -191,14 +211,49 @@ export class ScoringService {
    * tablet kept it in a queue (`scoredAtServer`). If it decides the bout or
    * closes a round, the clock is stopped at that time, not at the time the
    * queue arrives. Every other caller is a person with a network: now.
+   *
+   * `failed`: `throw` for a caller that goes on to what the score decides and is sent again on a
+   * fault (a black card's resend, ruling 1213): the bout not read, or its score not written, is
+   * then an error, never "scored".
    */
   async recomputeMatchScore(
     matchId: string,
     causedAt?: string,
+    failed: FailedScoreWrite = 'report',
   ): Promise<{ redScore: number; blueScore: number }> {
-    const m = await this.loadMatchRow(matchId);
+    return this.recompute(matchId, causedAt, 'judge', failed);
+  }
+
+  /**
+   * The recompute of a sheet that gives the result it gave before (ruling 1206): after a colour
+   * swap, and after an edit that was not saved is taken back. A swap moves each Fighter with her
+   * hits, so it never changes who won: a finished bout stays finished, with its winner, and the
+   * bracket it fed is not touched. The score is still derived from the sheet; only the correction's question
+   * ("does the result still stand?") is not asked, since it hands back any bout ended on time in a
+   * running Event, changed or not (`correctionOutcome`). A series has no such question here: the
+   * swap moved its closed rounds with their Fighters (0295), and it never reopens its open round.
+   *
+   * Its callers have saved by then: they ask it through `rescoreAfterSave`.
+   */
+  async recomputeKeepingResult(matchId: string): Promise<{ redScore: number; blueScore: number }> {
+    return this.recompute(matchId, undefined, 'keep');
+  }
+
+  /**
+   * `recomputeMatchScore`'s body; `result` says whether a finished bout's result is judged. A bout
+   * that cannot be read is reported as a failed score write is, or a fault (`failed`).
+   */
+  private async recompute(
+    matchId: string,
+    causedAt: string | undefined,
+    result: ResultCheck,
+    failed: FailedScoreWrite = 'report',
+  ): Promise<{ redScore: number; blueScore: number }> {
+    const { row: m, error } = await this.readMatchRow(matchId);
+    if (error && failed === 'throw') throw unreadable(MATCH_READ, error);
+    if (error) reportDatabaseFault(MATCH_READ, error, 'scoring/score-read');
     if (!m) {
-      this.logger.error(`Cannot recompute score for match ${matchId}: not found`);
+      if (!error) this.logger.error(`Cannot recompute score for match ${matchId}: not found`);
       return { redScore: 0, blueScore: 0 };
     }
     // Ruling 322: a forfeit's result is not the sheet's. See `heldByLiveRecord`.
@@ -206,14 +261,16 @@ export class ScoringService {
       this.logger.log(`Match ${matchId} keeps the result of its forfeit record beside its sheet`);
       return { redScore: Number(m['red_score'] ?? 0), blueScore: Number(m['blue_score'] ?? 0) };
     }
-    return this.recomputeFromSheet(matchId, m, causedAt);
+    return this.recomputeFromSheet(matchId, m, causedAt, result, failed);
   }
 
   /** The sheet's half of `recomputeMatchScore`: a single fight, or a series' open round. */
   private async recomputeFromSheet(
     matchId: string,
     m: Record<string, unknown>,
-    causedAt?: string,
+    causedAt: string | undefined,
+    result: ResultCheck,
+    failed: FailedScoreWrite,
   ): Promise<{ redScore: number; blueScore: number }> {
     const bout = await this.loadBout(m);
     const { match, matchFormat } = bout;
@@ -221,9 +278,25 @@ export class ScoringService {
     // Best-of-N (bestOf > 1) runs the round lifecycle instead of the single-fight
     // path below. bestOf = 1 falls through to the exact existing behaviour.
     if (getEffectiveBestOf(match, matchFormat) > 1) {
-      return this.recomputeBestOfRounds({ matchId, ...bout, matchRow: m, causedAt });
+      return this.recomputeBestOfRounds({ matchId, ...bout, matchRow: m, causedAt, failed });
     }
+    return this.recomputeSingleFight(matchId, m, bout, causedAt, failed, result);
+  }
 
+  /**
+   * A single fight's half of `recomputeFromSheet`, from the bout as read. Returns the score it
+   * COMPUTED, also when its write failed: `countAtStart` reads the row again and compares.
+   * `failed`: see `writeMatchScore`.
+   */
+  private async recomputeSingleFight(
+    matchId: string,
+    m: Record<string, unknown>,
+    bout: LoadedBout,
+    causedAt?: string,
+    failed: FailedScoreWrite = 'report',
+    result: ResultCheck = 'judge',
+  ): Promise<{ redScore: number; blueScore: number }> {
+    const { match } = bout;
     const scored = this.scoreSingleFight(bout, bout);
     const { score, decision } = scored;
     // True only on the transition INTO completed — the guard makes the
@@ -246,9 +319,12 @@ export class ScoringService {
     }
 
     // A bout that was ALREADY completed: the score just moved under a result
-    // somebody recorded. `correctionOutcome` owns what happens to that result.
+    // somebody recorded. `correctionOutcome` owns what happens to that result,
+    // unless a colour swap asks (ruling 1206: the result follows the Fighter).
     const correction =
-      match.status === 'completed' ? await this.correctionOrNone(bout, scored) : null;
+      match.status === 'completed' && result === 'judge'
+        ? await this.correctionOrNone(bout, scored)
+        : null;
     const outcome = correction?.outcome ?? { kind: 'unchanged' };
     // The side effects of an un-completion run BEFORE the row write, because
     // `onMatchUncompleted` can REFUSE and there is no transaction to undo a
@@ -270,14 +346,42 @@ export class ScoringService {
       this.logger.warn(`Match ${matchId} kept its result beside a new score: ${outcome.code}`);
     }
 
-    // Persist derived scores back to matches row
-    await this.supabase.service.from('matches').update(matchUpdates).eq('id', matchId);
+    const computed = { redScore: score.redScore, blueScore: score.blueScore };
+    // A write that failed stops here, before every after-effect: the clock's End would judge the
+    // row it left, and give the bout to whoever led before the deciding hit (ruling 1155).
+    if (!(await this.writeMatchScore(matchId, matchUpdates, failed))) return computed;
 
     const redecided = outcome.kind === 'redecide' && correction ? correction : null;
     await this.afterFightWrite(matchId, justCompleted, redecided, causedAt);
     await this.rescoreLeagues(matchId, justCompleted || match.status === 'completed');
 
-    return { redScore: score.redScore, blueScore: score.blueScore };
+    return computed;
+  }
+
+  /**
+   * The one write of a derived score onto its Match: a single fight's, a series' open round, a
+   * round put back in play (rulings 1153, 1155). True when it landed.
+   *
+   * A failed write is logged in our words and reported, and the caller answers as its own save
+   * did: that save (a hit, a card, a void) has landed, and a refusal would break the doors (the
+   * pad never resends an undo the server holds, a resent colour swap swaps back). The bout stays
+   * in play on its old row, and its next hit or End writes the score again from the sheet.
+   *
+   * `throw`: the End's save (`sheetEnds`) and a black card's resend (ruling 1213). Always a fault
+   * (a 500 the pad sends again), even for a
+   * refusal code: the database refusing our own derived score is our fault, and a 400 would file
+   * the End in Review. Not reported here: the filter reports the 500.
+   */
+  private async writeMatchScore(
+    matchId: string,
+    updates: Record<string, unknown>,
+    failed: FailedScoreWrite = 'report',
+  ): Promise<boolean> {
+    const { error } = await this.supabase.service.from('matches').update(updates).eq('id', matchId);
+    if (!error) return true;
+    if (failed === 'throw') throw unreadable(SCORE_WRITE, error);
+    reportDatabaseFault(SCORE_WRITE, error, 'scoring/score-write');
+    return false;
   }
 
   /** What a single fight's row write is followed by. AFTER it: the bracket reads the row. */
@@ -460,14 +564,25 @@ export class ScoringService {
     return (data ?? []) as Record<string, unknown>[];
   }
 
-  /** The bout's own row, with the format it is fought under. `null` when gone. */
+  /**
+   * The bout's own row, with the format it is fought under, asked BEFORE a write. `null` when
+   * gone. A failed read is a 500 the pad sends again, never "no bout": the End (`sheetEnds`) would
+   * judge the row its door read, and a correction would land past the question that forbids it
+   * (`assertCorrectionLands`, rulings 226 and 247).
+   */
   private async loadMatchRow(matchId: string): Promise<Record<string, unknown> | null> {
+    const { row, error } = await this.readMatchRow(matchId);
+    if (error) throw unreadable(MATCH_READ, error);
+    return row;
+  }
+
+  private async readMatchRow(matchId: string) {
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(MATCH_ROW_SELECT)
       .eq('id', matchId)
       .maybeSingle();
-    return error || !data ? null : (data as unknown as Record<string, unknown>);
+    return { row: (data as unknown as Record<string, unknown> | null) ?? null, error };
   }
 
   /** Everything a score is derived from: the live exchanges, the live cards, the ruleset. */
@@ -934,6 +1049,7 @@ export class ScoringService {
     penaltyRows: Record<string, unknown>[];
     matchRow: Record<string, unknown>;
     causedAt?: string;
+    failed: FailedScoreWrite;
   }): Promise<{ redScore: number; blueScore: number }> {
     const { matchId, match, ruleset, config, afterblowMode, matchFormat, rawRows, penaltyRows } =
       args;
@@ -969,8 +1085,8 @@ export class ScoringService {
     let justCompleted = false;
 
     if (snapshots.reopens) {
-      const at = args.causedAt;
-      return this.reopenClosedRound({ matchId, match, matchRow, updates, openRed, openBlue, at });
+      const open = { openRed, openBlue, at: args.causedAt, failed: args.failed };
+      return this.reopenClosedRound({ matchId, match, matchRow, updates, ...open });
     }
 
     if (!currentAlreadyClosed && ev.autoOver) {
@@ -1001,12 +1117,14 @@ export class ScoringService {
         currentAlreadyClosed && !series.over && match.status !== 'completed';
     }
 
-    await this.supabase.service.from('matches').update(updates).eq('id', matchId);
+    // A failed write stops before the clock and the Leagues, as a single fight's does.
+    const open = { redScore: openRed, blueScore: openBlue };
+    if (!(await this.writeMatchScore(matchId, updates, args.failed))) return open;
     const awaiting = updates['awaiting_round_advance'] === true;
     await this.stopSeriesClock(matchId, justCompleted, awaiting, args.causedAt);
     await this.rescoreLeagues(matchId, justCompleted || match.status === 'completed');
 
-    return { redScore: openRed, blueScore: openBlue };
+    return open;
   }
 
   /**
@@ -1057,6 +1175,7 @@ export class ScoringService {
     openBlue: number;
     /** The mark of the round put back in play (`backInPlayColumns`): none is now. */
     at?: string;
+    failed: FailedScoreWrite;
   }): Promise<{ redScore: number; blueScore: number }> {
     const { matchId, match, matchRow, updates, openRed, openBlue } = args;
     const popped = popLastClosedRoundColumns(
@@ -1068,7 +1187,9 @@ export class ScoringService {
       Object.assign(updates, popped, backInPlayColumns(args.at, matchRow['back_in_play_at']));
       if (seriesWasClinched) Object.assign(updates, reopenedResultColumns());
     }
-    await this.supabase.service.from('matches').update(updates).eq('id', matchId);
+    // Named (plan "Races"): a failed write after a clinched series was un-completed leaves the
+    // bout completed with its next slot cleared; reported, and the organiser reopens again.
+    await this.writeMatchScore(matchId, updates, args.failed);
     return { redScore: openRed, blueScore: openBlue };
   }
 
@@ -1114,7 +1235,7 @@ export class ScoringService {
     // Before the bout is read (S11): a row written meanwhile collides with the late one.
     const sequence = late ? await nextSequence(db, matchId) : null;
     const ctx = await this.loadRoundContext(matchId);
-    if (!ctx) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!ctx) throw matchNotFound();
     const currentRound = (ctx.matchRow['current_round'] as number) ?? 1;
     const closedRounds = this.parseRoundsJson(ctx.matchRow['rounds_json']);
     const placed =
@@ -1219,13 +1340,19 @@ export class ScoringService {
     closedRounds: ClosedRound[],
   ): void {
     if (ctx.match.status === 'completed') {
-      throw new BadRequestException('Match is already completed');
+      throw new BadRequestException({
+        message: 'Match is already completed',
+        code: BOUT_COMPLETED,
+      });
     }
     if (ctx.matchRow['awaiting_round_advance']) {
-      throw new BadRequestException('Round already ended — advance to the next round');
+      throw new BadRequestException({
+        message: 'Round already ended — advance to the next round',
+        code: ROUND_AWAITS_ADVANCE,
+      });
     }
     if (closedRounds.some((r) => r.round === currentRound)) {
-      throw new BadRequestException('Round already closed');
+      throw new BadRequestException({ message: 'Round already closed', code: ROUND_NOT_OPEN });
     }
   }
 
@@ -1287,6 +1414,30 @@ export class ScoringService {
     throw endRefusal({ reason: 'level', step });
   }
 
+  /**
+   * The live hits and cards of a match, as a round door reads them. A blip is a fault (the pad sends
+   * the press again): read as an empty sheet, it closed the round as drawn, or for the wrong side.
+   */
+  private async roundSheet(matchId: string) {
+    const hits = await this.supabase.service
+      .from('exchanges')
+      .select('*')
+      .eq('match_id', matchId)
+      .eq('voided', false)
+      .order('sequence', { ascending: true });
+    if (hits.error) throw databaseFailed('the read of exchanges', hits.error);
+    const cards = await this.supabase.service
+      .from('match_penalties')
+      .select('score_delta, registration_id, team_id, round_number')
+      .eq('match_id', matchId)
+      .eq('voided', false);
+    if (cards.error) throw databaseFailed('the read of match_penalties', cards.error);
+    return {
+      rawRows: (hits.data ?? []) as Record<string, unknown>[],
+      penaltyRows: (cards.data ?? []) as Record<string, unknown>[],
+    };
+  }
+
   /** Load the full scoring context (match + exchanges + config) for a match. */
   private async loadRoundContext(matchId: string): Promise<{
     match: RulesetMatch;
@@ -1298,26 +1449,17 @@ export class ScoringService {
     rawRows: Record<string, unknown>[];
     penaltyRows: Record<string, unknown>[];
   } | null> {
-    const { data: matchData } = await this.supabase.service
+    const { data: matchData, error } = await this.supabase.service
       .from('matches')
       .select(ROUND_CONTEXT_SELECT)
       .eq('id', matchId)
       .maybeSingle();
+    // A blip is a fault, never "no such bout".
+    if (error) throw databaseFailed('the read of matches', error);
     if (!matchData) return null;
     const m = matchData as unknown as Record<string, unknown>;
 
-    const { data: exchangeRows } = await this.supabase.service
-      .from('exchanges')
-      .select('*')
-      .eq('match_id', matchId)
-      .eq('voided', false)
-      .order('sequence', { ascending: true });
-    const { data: penaltyRows } = await this.supabase.service
-      .from('match_penalties')
-      .select('score_delta, registration_id, team_id, round_number')
-      .eq('match_id', matchId)
-      .eq('voided', false);
-
+    const sheet = await this.roundSheet(matchId);
     const match = rulesetMatch(m, this.phaseType(m['phases']));
 
     const ruleset = await scoredRuleset(this.rulesets, match.rulesetCode, match.rulesetVersion);
@@ -1334,8 +1476,7 @@ export class ScoringService {
       config,
       afterblowMode,
       matchFormat,
-      rawRows: (exchangeRows ?? []) as Record<string, unknown>[],
-      penaltyRows: (penaltyRows ?? []) as Record<string, unknown>[],
+      ...sheet,
     };
   }
 
@@ -1407,7 +1548,8 @@ export class ScoringService {
       .from('match_forfeits')
       .select('id')
       .eq('match_id', m['id'] as string)
-      .is('voided_at', null);
+      .is('voided_at', null)
+      .is('replaced_at', null);
     if (error) throw new Error(`Could not read the forfeit record of a match: ${error.message}`);
     return (data ?? []).length > 0;
   }
@@ -1421,7 +1563,7 @@ export class ScoringService {
   async assertNoRecordHolds(matchId: string): Promise<void> {
     const m = await this.loadMatchRow(matchId);
     if (m && (await this.heldByLiveRecord(m))) {
-      throw new BadRequestException('A forfeit holds this match: take the forfeit back first');
+      throw forfeitHoldsMatch();
     }
   }
 
@@ -1483,29 +1625,39 @@ export class ScoringService {
   }
 
   /**
-   * An End on a bout in play whose board reads level asks the sheet first; true when the sheet
-   * ended the bout, so the End adds nothing.
+   * An End on a single fight in play judges the sheet's score, never a stale row (rulings 1156,
+   * 1157). Asked by the clock's two doors (`SheetEnds`), once their refusals have passed.
    *
-   * A Reopen does not read the sheet again (ruling 331: the referee may correct it first). A
+   * When the row's score is not the sheet's (a score write that failed after a hit, a forfeit's
+   * void, the score of an override put back by a Reopen, ruling 332), the sheet's score is saved
+   * first. A save that ends the bout answers `ended`: the End adds nothing. One that does not
+   * answers the score it saved (`rescored`), which the door lays over the row it read: no read
+   * again. A failed read or save throws, before the door writes any clock row: a 500, and the pad
+   * sends the End again.
+   *
+   * A row that holds the sheet's score is the End's to decide, as before, but for one board: a
    * bout that counts down and ended with both out of points keeps a board of 0 - 0, which names
-   * no leader: the End read it as level and gave a draw, or "play sudden death", to a bout the
-   * fighter less far below zero had won (under an edition since 2026-10-11). The sheet's own end
-   * decides it, with its winner, by the bout's version. A board with a leader is the End's to
-   * decide, as before, and so is a sheet still level. A series ends its rounds by its own door
-   * (`endRoundOnTime`).
+   * no leader, and the End gave a draw, or "play sudden death", to a bout the fighter less far
+   * below zero had won (under an edition since 2026-10-11). The sheet's own end decides it, with
+   * its winner, by the bout's version. A Reopen does not read the sheet (ruling 331: the referee
+   * may correct it first). A series ends its rounds by its own door (`endRoundOnTime`).
    *
-   * Asked by the clock's two doors (`SheetEnds`), once their refusals have passed. A completed
-   * bout is never asked, so neither is one a forfeit record holds (ruling 322): a record holds
-   * only a completed bout (`endedByForfeitRecord`).
+   * A completed bout is never asked, so neither is one a forfeit record holds (ruling 322): a
+   * record holds only a completed bout (`endedByForfeitRecord`). Cost: the sheet's two reads on
+   * every End of a single fight.
    */
   private readonly sheetEnds: SheetEnds = async (matchId, causedAt) => {
     const m = await this.loadMatchRow(matchId);
-    if (!m || m['status'] === 'completed' || !isLevelBout(m)) return false;
+    if (!m || m['status'] === 'completed') return 'unchanged';
     const bout = await this.loadBout(m);
-    if (getEffectiveBestOf(bout.match, bout.matchFormat) > 1) return false;
-    if (!this.scoreSingleFight(bout, bout).decision.isOver) return false;
-    await this.recomputeMatchScore(matchId, causedAt);
-    return true;
+    if (getEffectiveBestOf(bout.match, bout.matchFormat) > 1) return 'unchanged';
+    const { score, decision } = this.scoreSingleFight(bout, bout);
+    const stale =
+      score.redScore !== bout.stored.redScore || score.blueScore !== bout.stored.blueScore;
+    if (!stale && !(decision.isOver && isLevelBout(m))) return 'unchanged';
+    await this.recomputeSingleFight(matchId, m, bout, causedAt, 'throw');
+    if (decision.isOver) return 'ended';
+    return { rescored: { red_score: score.redScore, blue_score: score.blueScore } };
   };
 
   private startCount(): StartCountDeps {
@@ -1524,26 +1676,31 @@ export class ScoringService {
   /**
    * A completed bout a live record holds (a forfeit, a black card, an
    * override): the score on its row and what the record found, or null. The
-   * record is asked, not the row's end reason. A bout being fought pays the
-   * first read only.
+   * bout holds the record's own result (`holdsResultOf`): one that ended on the
+   * board under a record its send cut short was fought, and its sheet, counted
+   * after a Reopen, would end it again at once. A bout being fought pays the
+   * first read only. Not a record whose Fighter left the bout, its close failed
+   * (ruling 1215): the result is the reserve's.
    */
   private async heldResult(matchId: string): Promise<HeldResult | null> {
     const bout = await this.supabase.service
       .from('matches')
-      .select('status, red_score, blue_score')
+      .select(HELD_BOUT_SELECT)
       .eq('id', matchId)
       .maybeSingle();
     if (bout.error) throw new Error(`Could not read a match's status: ${bout.error.message}`);
-    const row = bout.data as (HeldResult['row'] & { status?: string }) | null;
-    if (row?.status !== 'completed') return null;
+    const row = bout.data as (HeldResult['row'] & Record<string, unknown>) | null;
+    if (row?.['status'] !== 'completed') return null;
     const { data, error } = await this.supabase.service
       .from('match_forfeits')
-      .select('previous_match_state')
+      .select(HELD_RECORD_SELECT)
       .eq('match_id', matchId)
-      .is('voided_at', null);
+      .is('voided_at', null)
+      .is('replaced_at', null);
     if (error) throw new Error(`Could not read the forfeit record of a match: ${error.message}`);
-    const record = ((data ?? []) as Array<{ previous_match_state: HeldResult['found'] }>)[0];
-    return record ? { row, found: record.previous_match_state } : null;
+    const records = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    const record = records.find((live) => !hasLeftItsBout(live) && holdsResultOf(row, live));
+    return record ? { row, found: record['previous_match_state'] as HeldResult['found'] } : null;
   }
 
   /**

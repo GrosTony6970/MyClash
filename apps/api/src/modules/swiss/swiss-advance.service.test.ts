@@ -1,11 +1,14 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { captureApiException } from '../../common/observability/sentry';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SwissPairingService } from './swiss-pairing.service';
 import type { SwissRoundStateService } from './swiss-round-state.service';
 import { DEFAULT_SWISS_POINTS, DEFAULT_SWISS_TIEBREAK_CHAIN } from './dto/swiss-config.dto';
 import { SwissAdvanceService } from './swiss-advance.service';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 const as = (supabase: { service: unknown }): SupabaseService =>
   supabase as unknown as SupabaseService;
@@ -24,8 +27,10 @@ const config = (over: Record<string, unknown> = {}) => ({
 const pairingStub = (committed: unknown = null) =>
   ({ commitNextRound: vi.fn().mockResolvedValue(committed) }) as unknown as SwissPairingService;
 
-const roundStateStub = (status: string) =>
-  ({ refresh: vi.fn().mockResolvedValue(status) }) as unknown as SwissRoundStateService;
+const roundStateStub = (status: string, moved = false) =>
+  ({
+    refresh: vi.fn().mockResolvedValue({ status, moved }),
+  }) as unknown as SwissRoundStateService;
 
 /**
  * A matches row whose embed resolves to round 2 of a Swiss phase on `phase-1`,
@@ -94,7 +99,7 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
     // Both are @Optional(); without them the service must not even read.
     const supabase = mockSupabase({});
     const service = new SwissAdvanceService(as(supabase));
-    await expect(service.onMatchCompleted('m1')).resolves.toBeUndefined();
+    await expect(service.onMatchCompleted('m1')).resolves.toBe(false);
     expect(queriedTables(supabase.from)).toEqual([]);
   });
 
@@ -267,24 +272,95 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
       new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
         'm1',
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
 
-  it('swallows a pairing failure instead of failing the completion that triggered it', async () => {
+  // Ruling 1214: the round's status it wrote, or the round it paired.
+  it.each([
+    ['the round moved, and waits', 'running', true, null, {}, true],
+    ['the round was there, and waits', 'running', false, null, {}, false],
+    ['the last round closed', 'completed', true, null, {}, true],
+    ['the next round paired', 'completed', false, { roundNumber: 3 }, {}, true],
+    [
+      'the round of a finalised phase closed',
+      'completed',
+      true,
+      null,
+      { finalized: { atRound: 2, at: '2026-08-18T10:00:00.000Z', byUserId: null } },
+      true,
+    ],
+  ])('answers whether it moved something: %s', async (_, status, moved, committed, over, want) => {
+    const supabase = mockSupabase({
+      matches: swissMatchRow(),
+      phases: phaseRows(over),
+      swiss_rounds: roundRows(),
+    });
+    const service = new SwissAdvanceService(
+      as(supabase),
+      pairingStub(committed),
+      roundStateStub(status, moved),
+    );
+    await expect(service.onMatchCompleted('m1')).resolves.toBe(want);
+  });
+
+  it('an earlier round closed again answers whether its status moved', async () => {
+    const later = { id: 'round-3', phase_id: 'phase-1', round_number: 3, status: 'pending' };
+    for (const moved of [true, false]) {
+      const supabase = mockSupabase({
+        matches: swissMatchRow(),
+        phases: phaseRows(),
+        swiss_rounds: roundRows([{ ...later, matches: [] }]),
+      });
+      const service = new SwissAdvanceService(
+        as(supabase),
+        pairingStub({ roundNumber: 5 }),
+        roundStateStub('completed', moved),
+      );
+      await expect(service.onMatchCompleted('m1')).resolves.toBe(moved);
+    }
+  });
+
+  it('swallows a pairing failure instead of failing the completion that triggered it, and reports it', async () => {
     // The bout is already scored. Throwing here would lose it to a pairing bug.
+    const failure = new Error('pairing exploded');
     const supabase = mockSupabase({
       matches: swissMatchRow(),
       phases: { data: { config_json: config() }, error: null },
       swiss_rounds: roundsAhead(0),
     });
     const pairing = {
-      commitNextRound: vi.fn().mockRejectedValue(new Error('pairing exploded')),
+      commitNextRound: vi.fn().mockRejectedValue(failure),
     } as unknown as SwissPairingService;
+    vi.mocked(captureApiException).mockClear();
     await expect(
       new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
         'm1',
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
+    expect(vi.mocked(captureApiException).mock.calls).toEqual([
+      [failure, { door: 'swiss/auto-advance' }],
+    ]);
+  });
+
+  it('a refusal is the organiser’s to fix: logged, not reported', async () => {
+    const supabase = mockSupabase({
+      matches: swissMatchRow(),
+      phases: { data: { config_json: config() }, error: null },
+      swiss_rounds: roundsAhead(0),
+    });
+    const pairing = {
+      commitNextRound: vi.fn().mockRejectedValue(new ConflictException('the field changed')),
+    } as unknown as SwissPairingService;
+    vi.mocked(captureApiException).mockClear();
+    const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await expect(
+      new SwissAdvanceService(as(supabase), pairing, roundStateStub('completed')).onMatchCompleted(
+        'm1',
+      ),
+    ).resolves.toBe(false);
+    expect(captureApiException).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('the field changed'));
+    warned.mockRestore();
   });
 
   it('swallows a non-Error rejection too', async () => {
@@ -294,7 +370,7 @@ describe('SwissAdvanceService.onMatchCompleted', () => {
     } as unknown as SwissRoundStateService;
     await expect(
       new SwissAdvanceService(as(supabase), pairingStub(), roundState).onMatchCompleted('m1'),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
 });
 

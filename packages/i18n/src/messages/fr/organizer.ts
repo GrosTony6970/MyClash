@@ -787,8 +787,6 @@ export const organizer = {
       badge: 'Équipe',
       teamNotSupported:
         "La double élimination et la phase suisse ne prennent pas encore d'équipes.",
-      ratingNeedsNamedMembers:
-        'Une équipe est classée par ses membres nommés : un tableau par équipes ne peut pas encore être tiré au classement.',
       mismatch:
         "Ce tournoi accueille l'autre type de participant : un tournoi par équipes accueille des équipes, un tournoi individuel des combattants.",
       fieldRefused:
@@ -1505,6 +1503,9 @@ export const organizer = {
       clubsApart: 'clubs séparés',
       skillBalanced: 'niveaux équilibrés',
       seed: 'tirage n° {seed}',
+      teamSpreadSeed: 'équipes réparties par tête de série',
+      teamSpreadRandom: 'équipes réparties par tirage au sort',
+      teamSpreadRating: 'équipes réparties par classement',
       replacesPools: 'remplace ses poules actuelles',
       bracket: 'Faire le tableau de {tournament}',
       qualify: 'les {count} premiers qualifiés',
@@ -1544,6 +1545,12 @@ export const organizer = {
     ask: 'Demander',
     asking: 'Analyse...',
     queryError: 'La requête a échoué. Réessayez.',
+    refusals: {
+      questionTooLong: 'La question est trop longue. Gardez moins de 500 caractères.',
+      rateLimitReached: 'La limite horaire de questions est atteinte. Réessayez plus tard.',
+      noAiProvider: "Cette organisation n'a pas encore de fournisseur d'IA.",
+      rateLimitRange: 'La limite horaire doit être comprise entre 1 et 500.',
+    },
     estimate: 'Environ {cost} EUR par question - {spent} EUR / {cap} utilisés',
     estimatePending: 'Tapez une question pour estimer le coût.',
     metadata: 'Métadonnées',
@@ -1777,7 +1784,6 @@ export const organizer = {
     breadcrumbPools: 'Poules',
     poolsTitle: 'Gestion des poules',
     notifyParticipants: 'Notifier les participants',
-    updateError: 'Impossible de modifier la visibilité.',
     poolsReadyTitle: 'Les poules sont prêtes',
     poolsReadyBody: 'Les poules sont publiées. Consultez votre poule et votre planning.',
     bracketReadyTitle: 'Le tableau est prêt',
@@ -2070,6 +2076,11 @@ export const organizer = {
     refereesUnassign: 'Retirer',
     refereesUnassigned: 'Non affecté',
   },
+  // A block's name in a clash line, on the schedule board and the Workshops board alike.
+  blockNames: {
+    elimination: 'Élimination',
+    swiss: 'Suisse',
+  },
   schedulePage: {
     placement: {
       title: 'Où se trouve {lice} ?',
@@ -2252,6 +2263,8 @@ export const organizer = {
       groupScheduleFailedPrefix: 'Échec de la programmation groupée :',
       saveFailedPrefix: 'Modification non enregistrée :',
       saveFailedOffline: 'Le serveur est injoignable.',
+      partlyPlaced:
+        '{applied} combat(s) sur {total} enregistré(s) à leur place. La base de données a refusé le reste : vérifiez le planning, puis replacez-les.',
       pastMidnightMove:
         'Déplacer « {bar} » de {delta} min ferait passer {what} après minuit ({from} deviendrait {to}). Rien n’a été déplacé.',
       pastMidnightDelay:
@@ -2264,6 +2277,8 @@ export const organizer = {
       conflictSegIsInBoth: 'est à la fois dans',
       conflictSegAnd: 'et',
       conflictSegAt: 'à',
+      personCheckUnavailable:
+        "La vérification des personnes n'a pas pu se charger : une personne prévue à deux endroits peut manquer.",
       refereeTitle: "⚠ Conflits d'arbitrage",
       refereeLiveGroup: "Vérifié à l'instant, combat par combat",
       refereeCrewGroup: 'Équipes de poule, dernière lecture à {time}',
@@ -2567,8 +2582,6 @@ export const organizer = {
       teachesClash: '{name} enseigne aussi {against} à ce moment-là',
       refereesClash: '{name} arbitre {against} à ce moment-là',
       fightsClash: '{name} combat dans {against} à ce moment-là',
-      eliminationBlock: 'Élimination',
-      swissBlock: 'Suisse',
       busyUnchecked: "Les combats et l'arbitrage des instructeurs n'ont pas pu être vérifiés.",
       busyChecking: "Vérification des combats et de l'arbitrage des instructeurs…",
       unscheduleAria: 'Déprogrammer',
@@ -2616,8 +2629,6 @@ export const organizer = {
       'Le forfait enregistré sur cet assaut est annulé : il cesse de compter au classement.',
     uncompleteBodyForfeitBlocked:
       'Cet assaut a été clôturé par un forfait qui a retiré le combattant du tournoi, ou le combattant est désormais hors du tournoi. Annulez d’abord cet enregistrement, depuis le panneau forfait de cet assaut.',
-    uncompleteBodyForfeitReplacement:
-      'Un remplaçant a pris la place du combattant absent dans le tableau. Cela reste inchangé.',
     uncompleteBodySwissRoundDrawn:
       'La ronde {round} a déjà été tirée à partir de ce classement et annoncée aux combattants. Elle reste telle quelle — supprimez-la depuis l’onglet des rondes suisses si vous voulez la retirer.',
     uncompleteBodySwissRoundFought:
@@ -2865,6 +2876,8 @@ export const organizer = {
     save: 'Enregistrer',
     saving: 'Enregistrement…',
     forfeitTitle: 'Enregistrer un forfait',
+    forfeitPressAgain:
+      'Le forfait n’est peut-être enregistré qu’à moitié. Appuyez de nouveau pour terminer.',
     forfeitRed: 'Forfait du combattant 1',
     forfeitBlue: 'Forfait du combattant 2',
     forfeitRedTeam: "Forfait de l'équipe 1",
@@ -2891,7 +2904,8 @@ export const organizer = {
       'Un seul enregistrement à la fois. Annulez celui-ci pour enregistrer un autre résultat.',
     voidRecord: 'Annuler cet enregistrement',
     voidRecordTitle: 'Annuler cet enregistrement ?',
-    voidRecordBodyRestores: 'L’assaut retrouve le résultat qu’il avait avant.',
+    voidRecordBodyRestores:
+      'L’assaut retrouve le résultat qu’il avait avant. S’il a été disputé après cet enregistrement, il garde le résultat obtenu.',
     voidRecordBodyUnadvances:
       'Dans un tableau, le combattant qualifié par cet enregistrement est retiré du tour suivant.',
     voidRecordBodyReopensOne:
@@ -2902,6 +2916,9 @@ export const organizer = {
       'Seul cet assaut est rouvert, et il le reste tant que le combattant est hors du tournoi. L’enregistrement qui l’a fermé tient toujours le combattant hors du tournoi : l’annuler le fait revenir, sauf si autre chose l’en tient écarté.',
     voidRecordBodyChildParentGone:
       'Seul cet assaut est rouvert. Le forfait qui l’avait fermé a déjà été annulé, donc rien d’autre ne change.',
+    voidRecordBodyReplaced:
+      'Un remplaçant a pris la place de ce combattant, donc l’assaut reste tel quel. Seul le forfait du combattant est annulé.',
+    replacedRecordTitle: 'Un remplaçant a pris la place du combattant déclaré forfait',
     voidRecordFailed: 'Impossible d’annuler cet enregistrement.',
     seedingDriftPending:
       'Un résultat de poule a changé. Le tableau se réamorce tout seul dès que cette poule est de nouveau terminée — rien à faire ici pour l’instant.',
@@ -2970,12 +2987,14 @@ export const organizer = {
       save: 'Enregistrer',
       delete: 'Supprimer',
       renameTitle: 'Renommer la poule',
+      renameFailed: 'Impossible de renommer la poule.',
       fightersCountSingular: '{count} combattant',
       fightersCountPlural: '{count} combattants',
       teamsCountSingular: '{count} équipe',
       teamsCountPlural: '{count} équipes',
       deletePoolTitle: 'Supprimer cette poule',
       hemaRatingTitle: 'Note pondérée HEMA',
+      hemaRatingTitleTeam: 'Note HEMA moyenne des titulaires nommés',
       moveToUnassignedTitle: 'Déplacer vers les non-assignés',
       dropFightersHere: 'Déposez des combattants ici.',
       dropTeamsHere: 'Déposez des équipes ici.',
@@ -3011,6 +3030,10 @@ export const organizer = {
         'Tous les combattants inscrits sont dans une poule. Glissez un combattant ici pour le retirer de sa poule.',
       unassignedTeamsEmpty:
         'Toutes les équipes sont dans une poule. Glissez une équipe ici pour la retirer de sa poule.',
+      seatEditFailed:
+        'Cette modification n’est peut-être faite qu’à moitié. Sortez le combattant de sa poule, puis remettez-le où vous le voulez.',
+      seatEditFailedTeam:
+        'Cette modification n’est peut-être faite qu’à moitié. Sortez l’équipe de sa poule, puis remettez-la où vous la voulez.',
       deletePoolConfirmTitle: 'Supprimer la poule',
       deletePoolFallbackDesc: 'Supprimer cette poule ? Ses matchs seront supprimés.',
       deletePoolDesc:
@@ -3026,9 +3049,10 @@ export const organizer = {
       teamSpread: 'Répartir les équipes',
       teamSpreadSeed: 'Par tête de série',
       teamSpreadRandom: 'Tirage au sort',
+      teamSpreadRating: 'Par note',
       help: {
         teamSpread:
-          'Par tête de série : les équipes sont distribuées dans les poules dans l’ordre des têtes de série, en aller-retour. Tirage au sort : les équipes sont tirées au hasard.',
+          'Par tête de série : les équipes sont distribuées dans les poules dans l’ordre des têtes de série, en aller-retour. Par note : de même, dans l’ordre de la note HEMA moyenne de chaque équipe ; une équipe sans membre noté passe en dernier. Tirage au sort : les équipes sont tirées au hasard.',
         schoolSeparation:
           'Les combattants du même club sont placés dans des poules différentes autant que possible.',
         skillBalance:
@@ -3331,6 +3355,9 @@ export const organizer = {
     // `archive_data_too_large` (ruling 409).
     dataTooLarge:
       'Les données de cette archive dépassent la limite de {mb} Mo. Elle ne peut pas être restaurée.',
+    // And one with two brackets for one Tournament, by the code `archive_two_brackets` (ruling 1145).
+    twoBrackets:
+      "Cette archive contient deux tableaux pour un même tournoi. Un tournoi n'a qu'un tableau : l'archive ne peut pas être restaurée.",
     scopes: {
       event: 'Événement',
       tournament: 'Tournoi',

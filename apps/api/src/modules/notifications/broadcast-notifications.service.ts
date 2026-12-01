@@ -11,6 +11,8 @@ import {
 } from './broadcast-profile-recipients';
 import { instructorRecipients, workshopAttendeeIds } from './broadcast-workshop-recipients';
 import type { SendBroadcastNotificationDto } from './dto/notifications.dto';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { storedReason } from '../../common/log-reason';
 
 export type BroadcastSeverity = 'info' | 'warning' | 'alert';
 export type BroadcastTargetType =
@@ -151,7 +153,7 @@ export class BroadcastNotificationsService {
       .select('id, recipient_count')
       .single();
     if (broadcastError || !broadcast) {
-      throw new BadRequestException(broadcastError?.message ?? 'Failed to create broadcast');
+      throw databaseFailed('the write of event_broadcast_notifications', broadcastError ?? {});
     }
 
     const broadcastId = (broadcast as { id: string }).id;
@@ -170,7 +172,8 @@ export class BroadcastNotificationsService {
         })),
       )
       .select('id, person_id, user_id, email');
-    if (recipientsError) throw new BadRequestException(recipientsError.message);
+    if (recipientsError)
+      throw databaseFailed('the write of event_broadcast_recipients', recipientsError);
 
     await this.audit(actorUserId, eventId, {
       broadcastId,
@@ -224,14 +227,23 @@ export class BroadcastNotificationsService {
             severity,
           });
         } catch (err) {
-          const message = (err as Error).message;
+          // Never the queue's own sentence: it can name the job id, which holds an account id, and
+          // the Platform log shows the stored one.
+          const message = storedReason(err);
           this.logger.error(
             `broadcast ${broadcastId}: failed to queue delivery for recipient ${recipient.id}: ${message}`,
           );
-          await this.supabase.service
+          const { error } = await this.supabase.service
             .from('event_broadcast_recipients')
             .update({ delivery_status: 'failed', error: message })
             .eq('id', recipient.id);
+          if (error) {
+            reportDatabaseFault(
+              'the write of event_broadcast_recipients',
+              error,
+              'notifications/broadcasts',
+            );
+          }
         }
       }),
     );
@@ -247,7 +259,7 @@ export class BroadcastNotificationsService {
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_broadcast_notifications', error);
     return (data ?? []).map((row) => this.mapBroadcast(row as Record<string, unknown>));
   }
 
@@ -260,7 +272,7 @@ export class BroadcastNotificationsService {
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_broadcast_recipients', error);
 
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
       const broadcast = row['event_broadcast_notifications'] as Record<string, unknown> | null;
@@ -291,7 +303,7 @@ export class BroadcastNotificationsService {
       .select('id, organization_id, slug, name')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return data as EventRow;
   }
@@ -334,7 +346,7 @@ export class BroadcastNotificationsService {
       .select('id, claimed_by_user_id, email')
       .eq('event_id', eventId)
       .order('family_name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return this.mapPersons(data ?? []);
   }
 
@@ -351,7 +363,7 @@ export class BroadcastNotificationsService {
         .select('id, claimed_by_user_id, email')
         .eq('event_id', eventId)
         .in('id', piece);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of persons', error);
       recipients.push(...this.mapPersons(data ?? []));
     }
     return recipients;
@@ -364,7 +376,7 @@ export class BroadcastNotificationsService {
         .select('id')
         .eq('event_id', eventId)
         .eq('id', tournamentId);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of tournaments', error);
       if (!data || (data as Array<unknown>).length === 0) {
         throw new BadRequestException('Tournament must belong to this event');
       }
@@ -375,7 +387,7 @@ export class BroadcastNotificationsService {
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return ((data ?? []) as Array<{ id: string }>).map((row) => row.id);
   }
 
@@ -391,7 +403,7 @@ export class BroadcastNotificationsService {
       .select('person_id')
       .in('tournament_id', tournamentIds)
       .in('status', ['registered', 'checked_in', 'done']);
-    if (registrationError) throw new BadRequestException(registrationError.message);
+    if (registrationError) throw databaseFailed('the read of registrations', registrationError);
 
     const personIds = Array.from(
       new Set(
@@ -418,7 +430,7 @@ export class BroadcastNotificationsService {
         .from('phases')
         .select('id')
         .eq('tournament_id', tournamentId);
-      if (phasesError) throw new BadRequestException(phasesError.message);
+      if (phasesError) throw databaseFailed('the read of phases', phasesError);
       const phaseIds = ((phases ?? []) as Array<{ id: string }>).map((row) => row.id);
       if (phaseIds.length === 0) return [];
 
@@ -427,8 +439,8 @@ export class BroadcastNotificationsService {
           this.supabase.service.from('pools').select('id').in('phase_id', phaseIds),
           this.supabase.service.from('matches').select('id').in('phase_id', phaseIds),
         ]);
-      if (poolsError) throw new BadRequestException(poolsError.message);
-      if (matchesError) throw new BadRequestException(matchesError.message);
+      if (poolsError) throw databaseFailed('the read of pools', poolsError);
+      if (matchesError) throw databaseFailed('the read of matches', matchesError);
       const poolIds = new Set(((pools ?? []) as Array<{ id: string }>).map((row) => row.id));
       const matchIds = new Set(((matches ?? []) as Array<{ id: string }>).map((row) => row.id));
 
@@ -436,7 +448,7 @@ export class BroadcastNotificationsService {
         .from('referee_assignments')
         .select('person_id, pool_id, match_id')
         .eq('event_id', eventId);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of referee_assignments', error);
       const personIds = Array.from(
         new Set(
           (
@@ -471,8 +483,10 @@ export class BroadcastNotificationsService {
           .select('person_id')
           .eq('event_id', eventId),
       ]);
-    if (qualificationError) throw new BadRequestException(qualificationError.message);
-    if (error) throw new BadRequestException(error.message);
+    if (qualificationError) {
+      throw databaseFailed('the read of referee_qualifications', qualificationError);
+    }
+    if (error) throw databaseFailed('the read of referee_assignments', error);
 
     const personIds = Array.from(
       new Set(

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mapRosterRow, type ArrivalRow, type NextMatch, type RosterPersonRow } from './roster';
+import type { NextMatch } from '@myclash/types/checkin-roster';
+import { mapRosterRow, type ArrivalRow, type RosterPersonRow } from './roster';
 
 function person(over: Partial<RosterPersonRow> & { id: string }): RosterPersonRow {
   return {
@@ -87,6 +88,7 @@ describe('mapRosterRow', () => {
       liceName: 'Lice 3',
       poolName: 'Pool A',
       tournamentName: 'Longsword Open',
+      teamName: null,
     };
 
     expect(rowOf(person({ id: 'p1' }), null, next).next).toEqual(next);

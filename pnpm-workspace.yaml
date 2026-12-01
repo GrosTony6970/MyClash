@@ -130,7 +130,10 @@ overrides:
   # >=4.2.3 clears the same four advisories on the 4.x line. A tilde, as above. Through
   # fast-json-stringify 7 (^4.0.0), under fastify: it ships in the API image.
   'fast-uri@4': ~4.2.3
-  cross-spawn: ^7.0.6
+  # >=7.1.0 clears GHSA-ghv9-86vm-4v8m (command injection on Windows when a batch file is
+  # spawned). It ships in the API image through the MCP SDK, and arrives through eslint.
+  # A caret: both ask for 7.x.
+  cross-spawn: ^7.1.0
   picomatch: ^4.0.7
   # >=0.35.0 cleared GHSA-f88m-g3jw-g9cj (four inherited libvips CVEs); >=0.35.4
   # clears GHSA-rgj7-g3m4-5g8c (two more, in libheif). next asks ^0.35.5 and astro 7

@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { supabaseChain, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import {
   BOUT,
@@ -154,6 +155,7 @@ describe('"End round" of the pad of before, with no id', () => {
   });
 
   it('closes the round also when its line cannot be written', async () => {
+    quietFailedCalls();
     const { db, scoring } = series();
     collide(db, 1);
 
@@ -164,25 +166,35 @@ describe('"End round" of the pad of before, with no id', () => {
     expect(writesTo(db, 'matches')[0]?.row).toMatchObject({ awaiting_round_advance: true });
   });
 
-  it.each<[string, SupabaseRow, string]>([
-    ['a completed bout', { status: 'completed' }, 'Match is already completed'],
+  it.each<[string, SupabaseRow, string, string]>([
+    ['a completed bout', { status: 'completed' }, 'Match is already completed', 'bout_completed'],
     [
       'a round that waits for the next one',
       { ...ROUND_1_CLOSED, status: 'completed' },
       'Match is already completed',
+      'bout_completed',
     ],
-    ['a round already ended', ROUND_1_CLOSED, 'Round already ended — advance to the next round'],
+    [
+      'a round already ended',
+      ROUND_1_CLOSED,
+      'Round already ended — advance to the next round',
+      'round_awaits_advance',
+    ],
     [
       'a round already closed',
       { ...ROUND_1_CLOSED, awaiting_round_advance: false },
       'Round already closed',
+      'round_not_open',
     ],
-  ])('refuses %s in the words the pad of today reads', async (_, bout, words) => {
+  ])('refuses %s in the words the pad of today reads', async (_, bout, words, code) => {
     const { db, scoring } = series(BLUE_LEADS, HALTED, bout);
 
     const refused = scoring.endRoundOnTime(BOUT, STAFF);
 
-    await expect(refused).rejects.toMatchObject({ status: 400, response: { message: words } });
+    await expect(refused).rejects.toMatchObject({
+      status: 400,
+      response: { message: words, code },
+    });
     wroteNothing(db);
   });
 });

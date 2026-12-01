@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiKeyStore, type AiKeyScopeConfig } from './ai-key-store';
 import { encryptAiKey } from './ai-key-crypto';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { mockSupabase } from '../../common/testing/supabase-chain';
 
 const AI_KEY_SECRET = 'b'.repeat(64);
 const SECRET_BUF = Buffer.from(AI_KEY_SECRET, 'hex');
@@ -184,16 +187,100 @@ describe('AiKeyStore', () => {
     await expect(store().keyMonthlySpend('k1')).resolves.toBe(4.25);
   });
 
+  // Ruling 1166: a failed call that may have been billed keeps its estimate, and every budget
+  // counts it. A pending call counts at its estimate the same way. The simulated table filters.
+  it('keyMonthlySpend sums every status, a failed call’s estimate included', async () => {
+    const now = new Date().toISOString();
+    const db = mockSupabase({
+      ai_usage_log: {
+        rows: [
+          { organization_ai_key_id: 'k1', called_at: now, cost_eur: '1.00', status: 'done' },
+          { organization_ai_key_id: 'k1', called_at: now, cost_eur: '0.05', status: 'failed' },
+          { organization_ai_key_id: 'k1', called_at: now, cost_eur: '0.10', status: 'pending' },
+          { organization_ai_key_id: 'k2', called_at: now, cost_eur: '9.00', status: 'done' },
+        ],
+      },
+    });
+    const spent = await new AiKeyStore(db as never, SECRET_BUF, ORG_SCOPE).keyMonthlySpend('k1');
+    expect(spent).toBeCloseTo(1.15, 12);
+  });
+
   it('keyMonthlySpend surfaces a query error instead of reporting zero spend', async () => {
     // The regression this whole change exists for. Every one of these call
     // sites used to drop `error` and return 0, so a rejected aggregate query
     // read as "nothing spent" and every budget and cap silently never fired.
+    // A fault with no code is ours to answer (a 500), in our words, never the database's.
+    quietFailedCalls();
     setQueue({ ai_usage_log: [{ data: null, error: { message: 'aggregates not enabled' } }] });
-    await expect(store().keyMonthlySpend('k1')).rejects.toThrow('aggregates not enabled');
+    const err = await store()
+      .keyMonthlySpend('k1')
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OwnWordsError);
+    expect((err as Error).message).toBe('a paged read of a total: no code');
   });
 
   it('activate calls the scope set-active function', async () => {
     await store().activate('org-1', 'k9');
     expect(rpcMock).toHaveBeenCalledWith('set_active_org_ai_key', { p_org: 'org-1', p_key: 'k9' });
+  });
+
+  // One store serves three scopes: a failure names the scope's own table or function.
+  it("names the scope's own table and function when a call fails, never the database text", async () => {
+    quietFailedCalls();
+    const failed = { data: null, error: { message: 'boom' } };
+    const fault = (call: Promise<unknown>) => call.catch((e: unknown) => (e as Error).message);
+    // Each table's answers in the order the calls below ask: the list, then the delete (which
+    // reads whether the key is active first), then a list whose spend read fails.
+    setQueue({
+      organization_ai_keys: [
+        failed,
+        { data: { is_active: false }, error: null },
+        failed,
+        { data: [{ id: 'k1' }], error: null },
+      ],
+      ai_usage_log: [failed],
+    });
+    expect(await fault(store().list('org-1'))).toBe('the read of organization_ai_keys: no code');
+    expect(await fault(store().delete('org-1', 'k1'))).toBe(
+      'the write of organization_ai_keys: no code',
+    );
+    expect(await fault(store().list('org-1'))).toBe('the read of ai_usage_log: no code');
+    rpcMock.mockResolvedValueOnce({ error: { message: 'boom' } });
+    expect(await fault(store().activate('org-1', 'k9'))).toBe(
+      'the call of set_active_org_ai_key: no code',
+    );
+  });
+
+  // Ruling 1160 (b): each of these reads dropped its error, so a fault read as "no key", "not
+  // active" or "nothing to promote". Each is now a 500 in our words.
+  it('a failed read of the keys is a fault, never "no key"', async () => {
+    quietFailedCalls();
+    const failed = { data: null, error: { message: 'connection reset' } };
+    const fault = (call: Promise<unknown>) =>
+      call.then(
+        () => 'answered',
+        (e: unknown) => (e instanceof OwnWordsError ? e.message : String(e)),
+      );
+    const READ = 'the read of organization_ai_keys: no code';
+    // The answers in the order the calls below ask for them.
+    setQueue({
+      organization_ai_keys: [
+        failed, // hasActiveKey
+        failed, // resolveActiveKey
+        failed, // resolveKeyById
+        failed, // delete: is the key active?
+        { data: { is_active: true }, error: null }, // delete: it is
+        { error: null }, // delete: the delete
+        failed, // delete: which key to promote
+        failed, // update: the stored provider
+      ],
+    });
+    expect(await fault(store().hasActiveKey('org-1'))).toBe(READ);
+    expect(await fault(store().resolveActiveKey('org-1'))).toBe(READ);
+    expect(await fault(store().resolveKeyById('org-1', 'k1'))).toBe(READ);
+    expect(await fault(store().delete('org-1', 'k1'))).toBe(READ);
+    expect(await fault(store().delete('org-1', 'k1'))).toBe(READ);
+    expect(await fault(store().update('org-1', 'k1', { model: 'claude-sonnet-5' }))).toBe(READ);
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 });

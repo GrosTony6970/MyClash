@@ -47,16 +47,15 @@ export class TournamentCompletionService {
   /**
    * Asked when a bout ends, or ends again with another result. Completes an open Tournament whose
    * bracket has a champion (rule 1); runs again a completed one that has a bout to fight (a reset
-   * a correction made) while its Event is not over.
+   * a correction made) while its Event is not over. True when this call moved its status.
    */
-  async settleAfterBout(tournamentId: string): Promise<void> {
+  async settleAfterBout(tournamentId: string): Promise<boolean> {
     const status = await this.statusOf(tournamentId);
     if (status === 'completed') {
-      if ((await this.unfinishedBouts(tournamentId)) > 0) await this.reopen(tournamentId);
-      return;
+      return (await this.unfinishedBouts(tournamentId)) > 0 && (await this.reopen(tournamentId));
     }
-    if (!isOpen(status) || !(await this.bracketHasChampion(tournamentId))) return;
-    await this.complete(tournamentId, status, true);
+    if (!isOpen(status) || !(await this.bracketHasChampion(tournamentId))) return false;
+    return this.complete(tournamentId, status, true);
   }
 
   /** A bout of this Tournament is about to be reopened: a completed one runs again. */
@@ -167,9 +166,9 @@ export class TournamentCompletionService {
     return true;
   }
 
-  private async reopen(tournamentId: string): Promise<void> {
-    if (await this.eventIsOver(tournamentId)) return;
-    await this.moveStatus(tournamentId, 'completed', 'running');
+  private async reopen(tournamentId: string): Promise<boolean> {
+    if (await this.eventIsOver(tournamentId)) return false;
+    return this.moveStatus(tournamentId, 'completed', 'running');
   }
 
   private async eventIsOver(tournamentId: string): Promise<boolean> {

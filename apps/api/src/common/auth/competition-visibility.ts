@@ -185,6 +185,10 @@ export async function readableEvent(
   return event;
 }
 
+/** The columns `canReadTournament` reads: the status, and the Event's visibility columns. */
+export const TOURNAMENT_VISIBILITY_SELECT =
+  'status, events!inner(id, status, organization_id, event_kind)';
+
 /**
  * May the caller see this Tournament's contents (ruling 82)? A hidden one only
  * an insider may. An unknown id is `true`: the route then answers it as it
@@ -197,7 +201,7 @@ export async function canReadTournament(
 ): Promise<boolean> {
   const { data, error } = await deps.supabase.service
     .from('tournaments')
-    .select('status, events!inner(id, status, organization_id, event_kind)')
+    .select(TOURNAMENT_VISIBILITY_SELECT)
     .eq('id', tournamentId)
     .maybeSingle();
   // A 5xx: a failed read is not "unknown", and not the database's words in a 400.

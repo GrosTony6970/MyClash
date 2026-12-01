@@ -94,6 +94,7 @@ function setup(status: string, caller: Caller) {
     caller === 'editor' || (caller === 'scorekeeper' && role === 'scorekeeper');
   const assertOrgRole = vi.fn(async (_org: string, _user: string, role: string) => {
     if (!held(role)) throw new ForbiddenException('Not a member of this organization');
+    return caller === 'editor' ? 'editor' : 'scorekeeper';
   });
   const verify = () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff' });
   const staff = new StaffService(
@@ -226,7 +227,10 @@ describe('three reads of a bout answer on an over Event (ruling 259)', () => {
   it.each(READS)('a bout that does not exist answers 404 for %s', async (_n, read) => {
     const s = setup('completed', 'editor');
 
-    await expect(read(s, 'm-none')).rejects.toThrow('Match not found');
+    await expect(read(s, 'm-none')).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Match not found', code: 'match_not_found' },
+    });
     expect(s.answered()).toBe(0);
   });
 });

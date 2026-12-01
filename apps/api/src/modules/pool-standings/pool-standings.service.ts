@@ -12,6 +12,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 // resolve the provider (see modules/matches/di-wiring.regression.test.ts).
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
+import { databaseFailed } from '../../common/database-failed';
 
 // Re-exported so existing consumers keep importing StandingsRow from here.
 export type { StandingsRow } from '@myclash/rules/results';
@@ -74,7 +75,7 @@ export class PoolStandingsService {
       )
       .eq('id', tournamentId)
       .maybeSingle();
-    if (tournamentError) throw new BadRequestException(tournamentError.message);
+    if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
     if (!tournament) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
     const rulesetCode = (tournament as { ruleset_code: string }).ruleset_code;
@@ -119,12 +120,13 @@ export class PoolStandingsService {
     };
 
     // 2. Pool phase for this tournament.
-    const { data: phase } = await this.supabase.service
+    const { data: phase, error: phaseError } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'pool')
       .maybeSingle();
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     const phaseId = (phase as { id?: string } | null)?.id;
     if (!phaseId) {
       return mode === 'overall'
@@ -133,7 +135,7 @@ export class PoolStandingsService {
     }
 
     // 3. Pools + members.
-    const { data: pools } = await this.supabase.service
+    const { data: pools, error: poolsError } = await this.supabase.service
       .from('pools')
       .select(
         // `persons` has no `display_name` column — that lives on
@@ -144,6 +146,7 @@ export class PoolStandingsService {
       )
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });
+    if (poolsError) throw databaseFailed('the read of pools', poolsError);
     const poolRows = (pools ?? []) as unknown as PoolWithMembers[];
     const withSide = withSideOf(poolRows);
 
@@ -159,7 +162,7 @@ export class PoolStandingsService {
         'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason',
       )
       .eq('phase_id', phaseId);
-    if (matchesError) throw new BadRequestException(matchesError.message);
+    if (matchesError) throw databaseFailed('the read of matches', matchesError);
     const matchRows = (matches ?? []) as Array<CompletedBout & { pool_id: string; status: string }>;
 
     // 4b. Exchanges + forfeits for completed matches — the source for the
@@ -176,7 +179,7 @@ export class PoolStandingsService {
         .select('match_id, type, first_striker_color, first_strike_value, afterblow_value, voided')
         .in('match_id', completedMatchIds)
         .eq('voided', false);
-      if (exErr) throw new BadRequestException(exErr.message);
+      if (exErr) throw databaseFailed('the read of exchanges', exErr);
       for (const r of (exRows ?? []) as Array<{
         match_id: string;
         type: string;
@@ -207,8 +210,10 @@ export class PoolStandingsService {
         // counting one would deduct an F from a fighter whose result was
         // merely corrected.
         .in('reason', FORFEIT_REASONS)
-        .is('voided_at', null);
-      if (ffErr) throw new BadRequestException(ffErr.message);
+        .is('voided_at', null)
+        // Nor one whose Fighter left the bout (`replaced_at`, ruling 1215).
+        .is('replaced_at', null);
+      if (ffErr) throw databaseFailed('the read of match_forfeits', ffErr);
       for (const r of (ffRows ?? []) as Array<{
         forfeiting_registration_id: string | null;
         forfeiting_team_id: string | null;

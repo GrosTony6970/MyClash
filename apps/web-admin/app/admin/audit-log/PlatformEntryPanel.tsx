@@ -5,7 +5,7 @@ import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { EntryPanelFrame, PanelField } from './EntryPanelFrame';
 import type { PlatformLogEntry } from './platform-entry';
-import { ActorLines, SeverityPill } from './PlatformLogTable';
+import { ActorLines, SeverityPill, UsageStatus } from './PlatformLogTable';
 import { QueryErrorDetail } from './QueryErrorDetail';
 import type { EntrySelectionState } from './use-entry-selection';
 
@@ -112,6 +112,7 @@ function DetailText({
       ) : (
         <span className="text-muted">{t('admin.platformLog.panel.noDetail')}</span>
       )}
+      <UsageStatus entry={entry} />
       <QueryErrorDetail
         occurrenceCount={entry.occurrenceCount}
         firstSeenAt={entry.firstSeenAt}

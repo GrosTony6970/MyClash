@@ -17,6 +17,7 @@ import {
   type OverrideWarning,
   type Position,
 } from './swiss-override-context';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Manual pairing override (decision 14): swap by default, set-sides as the
@@ -214,7 +215,7 @@ export class SwissOverrideService {
       .eq('id', matchId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     if (!data) throw new NotFoundException(`Match ${matchId} not found`);
   }
 
@@ -229,7 +230,7 @@ export class SwissOverrideService {
       .eq('id', matchId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     if (!data) throw new NotFoundException(`Match ${matchId} not found`);
   }
 
@@ -240,7 +241,7 @@ export class SwissOverrideService {
       .eq('id', roundId)
       .select('id')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of swiss_rounds', error);
     if (!data) throw new NotFoundException(`Swiss round ${roundId} not found`);
   }
 
@@ -335,7 +336,7 @@ export class SwissOverrideService {
       .from('swiss_rounds')
       .update({ pairing_meta_json: meta })
       .eq('id', round.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of swiss_rounds', error);
 
     await insertAuditLog(this.supabase.service, {
       actorUserId,

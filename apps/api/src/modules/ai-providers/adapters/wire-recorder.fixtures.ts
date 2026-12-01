@@ -101,6 +101,16 @@ export function anthropicMessagesRoute(answer: unknown): Route {
   };
 }
 
+/** An error answer with `status`, in no provider's own shape: the SDKs read the status. */
+export const statusRoute =
+  (status: number): Route =>
+  () => ({ status, body: { error: { message: `wire answer ${status}` } } });
+
+/** A connection that drops before any answer: `fetch` itself throws, as Node's does. */
+export const droppedConnectionRoute: Route = () => {
+  throw new TypeError('fetch failed');
+};
+
 /** A provider's refusal of the key: 401, and no `x-should-retry` header, so nothing retries. */
 export const unauthorizedRoute: Route = () => ({
   status: 401,

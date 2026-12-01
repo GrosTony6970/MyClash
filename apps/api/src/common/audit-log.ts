@@ -32,7 +32,9 @@
  */
 export interface AuditCapableClient {
   from(table: string): {
-    insert(row: Record<string, unknown>): PromiseLike<{ error: { message: string } | null }>;
+    insert(
+      row: Record<string, unknown>,
+    ): PromiseLike<{ error: { message: string; code?: string } | null }>;
   };
 }
 
@@ -152,7 +154,7 @@ export function maskAuditPayload(payload: unknown, depth = 0): unknown {
 export async function insertAuditLog(
   supabase: AuditCapableClient,
   entry: AuditEntry,
-): Promise<{ error: { message: string } | null }> {
+): Promise<{ error: { message: string; code?: string } | null }> {
   const { error } = await supabase.from('audit_log').insert({
     actor_user_id: entry.actorUserId,
     action: entry.action,
@@ -161,7 +163,8 @@ export async function insertAuditLog(
     payload_json: entry.payload === undefined ? null : maskAuditPayload(entry.payload),
     ...(entry.createdAt ? { created_at: entry.createdAt } : {}),
   });
-  return { error: error ? { message: error.message } : null };
+  // The code too: a caller logs it in words (`databaseReason`), never the message.
+  return { error: error ? { message: error.message, code: error.code } : null };
 }
 
 export const __testing = { maskerFor, maskTail, maskDate, maskIp, maskUserAgent };

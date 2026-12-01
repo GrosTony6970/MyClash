@@ -11,6 +11,7 @@ import {
 import type { UploadLimit } from '../../common/read-upload';
 import { ROUND_CODE_INPUTS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { logReason, unreadable } from '../../common/log-reason';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { asEventKind, countsTowardStats, type ImportRowProblem } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
@@ -79,6 +80,8 @@ import {
   type ProfileRecentMatch,
   type RecentMatchRow,
 } from './recent-matches';
+import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
+import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
 
 export interface MatchSummary {
   id: string;
@@ -560,7 +563,7 @@ export class FightersService {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     if (!data) {
       // A slug retired by a super-admin anonymisation is GONE, not merely
       // absent. 410 is the correct semantic and search engines drop it faster
@@ -610,7 +613,7 @@ export class FightersService {
       .select('id, hema_ratings_id')
       .eq('slug', slug)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     const hemaRatingsId = (data as Row | null)?.['hema_ratings_id'] as string | null | undefined;
     if (!hemaRatingsId || !this.hemaRatings) return { series: [] };
     if (await this.isHiddenProfile((data as Row)['id'] as string)) return { series: [] };
@@ -668,7 +671,7 @@ export class FightersService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of global_persons', error);
     return data;
   }
 
@@ -706,7 +709,7 @@ export class FightersService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of global_persons', error);
     if (!data) throw new NotFoundException(`Fighter ${id} not found`);
     return data;
   }
@@ -734,7 +737,7 @@ export class FightersService {
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     if (!data) throw new NotFoundException('No claimed Fighter profile linked to this account');
 
     const row = data as Row;
@@ -840,7 +843,7 @@ export class FightersService {
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     if (!data) throw new NotFoundException('No claimed Fighter profile linked to this account');
     return String((data as Row)['id']);
   }
@@ -876,7 +879,7 @@ export class FightersService {
     const { error } = await this.supabase.service.storage
       .from(FIGHTER_PHOTO_BUCKET)
       .upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of a fighter photo', error);
 
     // Same-origin relative path — the IMG resolves to whichever admin/app
     // origin loaded the bundle, sidestepping the cross-origin app.${DOMAIN}
@@ -889,7 +892,7 @@ export class FightersService {
       .from('global_persons')
       .update({ photo_url: url, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of global_persons', updateError);
 
     return { url };
   }
@@ -901,7 +904,7 @@ export class FightersService {
       .from('global_persons')
       .update({ photo_url: null, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of global_persons', error);
     return { url: null };
   }
 
@@ -957,7 +960,7 @@ export class FightersService {
         `id, tournament_id, persons!inner(global_person_id), tournaments(id, name, weapon, status, events(id, name, slug, start_date, end_date, status, event_kind))`,
       )
       .eq('persons.global_person_id', fighterId);
-    if (regError) throw new BadRequestException(regError.message);
+    if (regError) throw databaseFailed('the read of registrations', regError);
 
     const registrations = ((regData ?? []) as Row[]).filter(isPublicEntry);
     if (registrations.length === 0) return { items: [], total: 0 };
@@ -1018,7 +1021,8 @@ export class FightersService {
       .range(opts.offset, opts.offset + opts.limit - 1);
 
     const { data: matchData, error: matchError, count } = await matchQ;
-    if (matchError) throw new BadRequestException(matchError.message);
+    if (isPastTheEnd(matchError)) return { items: [], total: 0 };
+    if (matchError) throw databaseFailed('the read of matches', matchError);
 
     // Fetch opponent names for all registrations involved
     const opponentRegIds = new Set<string>();
@@ -1245,7 +1249,7 @@ export class FightersService {
       .single();
 
     if (fighterError || !fighter) {
-      throw new BadRequestException(`Failed to create Fighter: ${fighterError?.message}`);
+      throw databaseFailed('the write of global_persons', fighterError ?? {});
     }
 
     const f = fighter as { id: string };
@@ -1457,7 +1461,7 @@ export class FightersService {
       .eq('id', fighterId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     if (!data) throw new NotFoundException(`Fighter ${fighterId} not found`);
     if ((data as Row)['claimed_by_user_id'] !== userId) {
       throw new ForbiddenException('You can only edit your own Fighter profile');
@@ -1520,7 +1524,7 @@ export class FightersService {
       .insert({ name, slug, unverified: 'true' })
       .select('id')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of clubs', error);
     return String((data as Row)['id']);
   }
 
@@ -1549,7 +1553,7 @@ export class FightersService {
     if (rows.length === 0) return;
 
     const { error } = await this.supabase.service.from('fighter_clubs').insert(rows);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of fighter_clubs', error);
   }
 
   /**
@@ -1593,7 +1597,7 @@ export class FightersService {
     }));
     if (rows.length === 0) return;
     const { error } = await this.supabase.service.from('fighter_weapons').insert(rows);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of fighter_weapons', error);
   }
 
   private async replaceFighterMedals(
@@ -1614,7 +1618,7 @@ export class FightersService {
     }));
     if (rows.length === 0) return;
     const { error } = await this.supabase.service.from('fighter_manual_medals').insert(rows);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of fighter_manual_medals', error);
   }
 
   private async fetchCareerRegistrations(
@@ -1639,7 +1643,7 @@ export class FightersService {
     if (query.weapon) request = request.eq('tournaments.weapon', query.weapon) as typeof request;
 
     const { data, error } = await request;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
 
     return (
       ((data ?? []) as Row[])
@@ -1685,7 +1689,7 @@ export class FightersService {
       .or(
         `red_registration_id.in.(${registrationIds.join(',')}),blue_registration_id.in.(${registrationIds.join(',')})`,
       );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
 
     return ((data ?? []) as Row[]).map((row) => {
       const phase = row['phases'] as Row | null;
@@ -1713,7 +1717,7 @@ export class FightersService {
       .from('exchanges')
       .select('id, match_id, type, voided')
       .in('match_id', matchIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of exchanges', error);
 
     return ((data ?? []) as Row[]).map((row) => ({
       id: String(row['id']),
@@ -1902,7 +1906,7 @@ export class FightersService {
       .eq('person_id', personId)
       .eq('scope_type', 'match')
       .not('match_id', 'is', null);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     return this.mapRefereeAssignments(data ?? []);
   }
 
@@ -1914,7 +1918,7 @@ export class FightersService {
       )
       .in('match_id', matchIds)
       .eq('scope_type', 'match');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
     return this.mapRefereeAssignments(data ?? []);
   }
 
@@ -1980,7 +1984,7 @@ export class FightersService {
       .from('matches')
       .select('id, duration_active_ms, match_events(type, occurred_at, adjustment_ms, sequence)')
       .in('id', matchIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return ((data ?? []) as Row[]).map((row) => ({
       matchId: String(row['id']),
       durationActiveMs:
@@ -2131,7 +2135,7 @@ export class FightersService {
     }
 
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     return data ?? [];
   }
 
@@ -2170,11 +2174,12 @@ export class FightersService {
 
     if (error) {
       // Partial unique index on LOWER(email) from migration 0075 —
-      // surface as a 409 so the UI can render a friendly message.
-      if (/duplicate key|unique/i.test(error.message)) {
+      // surface as a 409 so the UI can render a friendly message. The table's
+      // other unique keys (its slug) say nothing about the address.
+      if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of global_persons', error);
     }
 
     if (dto.isReferee) {
@@ -2191,7 +2196,7 @@ export class FightersService {
       .eq('id', id)
       .maybeSingle();
 
-    if (existingError) throw new BadRequestException(existingError.message);
+    if (existingError) throw databaseFailed('the read of global_persons', existingError);
     if (!existing) throw new NotFoundException(`Global person ${id} not found`);
 
     const row = existing as Row;
@@ -2239,10 +2244,10 @@ export class FightersService {
       .single();
 
     if (error) {
-      if (/duplicate key|unique/i.test(error.message)) {
+      if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
-      throw new BadRequestException(error.message);
+      throw databaseFailed('the write of global_persons', error);
     }
     if (!data) throw new NotFoundException(`Global person ${id} not found`);
 
@@ -2669,7 +2674,7 @@ export class FightersService {
       .eq('id', enrollmentId)
       .is('global_person_id', null);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of workshop_enrollments', error);
   }
 
   /** True when `globalPersonId` is a listed instructor of the enrollment's workshop. */

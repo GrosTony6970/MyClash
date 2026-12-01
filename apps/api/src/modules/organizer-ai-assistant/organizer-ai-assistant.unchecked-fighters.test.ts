@@ -34,7 +34,7 @@ const POOL_READ = `id, pool_members(team_id), ${KIND_READ}`;
 const BOUT_READ = `id, red_team_id, blue_team_id, ${KIND_READ}`;
 const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
-  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 const EVENT_FILTER = 'phases.tournaments.event_id';
 /** The first read of the Pools names them (call U, `readable-draft.test.ts`); the rule-8 read is next. */
 const NAMES_POOL_READ = 'id, sort_order, phases(tournaments(name, event_id))';

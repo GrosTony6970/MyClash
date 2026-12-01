@@ -1,6 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SwissPairingService } from './swiss-pairing.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Loading the picture an override needs before it can decide anything.
@@ -54,7 +55,7 @@ export async function loadEditableRoundData(
     )
     .eq('id', roundId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of swiss_rounds', error);
   if (!data) throw new NotFoundException(`Swiss round ${roundId} not found`);
 
   // Double cast: the concatenated select string defeats Supabase's literal type

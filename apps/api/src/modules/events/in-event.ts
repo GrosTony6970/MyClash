@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { inListChunks } from '../../common/postgrest-in-list';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The Event-owned tables a caller may name by id. Each carries a required `event_id`. */
 type EventOwnedTable = 'lices' | 'tournaments' | 'workshops';
@@ -28,7 +29,7 @@ export async function assertRowsBelongToEvent(
   const named = [...new Set(ids.filter((id): id is string => id != null))];
   if (named.length === 0) return;
   const { data, error } = await db.from(table).select('id').eq('event_id', eventId).in('id', named);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed(`the read of ${table}`, error);
   if ((data ?? []).length !== named.length) {
     throw new BadRequestException(`Every ${noun} must belong to this event`);
   }
@@ -98,7 +99,7 @@ export async function assertMatchesBelongToEvent(
         .from('matches')
         .select('id, phases!inner(tournaments!inner(event_id))')
         .in('id', chunk);
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the read of matches', error);
       return (data ?? []) as unknown as MatchEventRow[];
     }),
   );

@@ -16,6 +16,8 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { ReplaceTeamMembersDto } from './dto/teams.dto';
 import { TeamsService } from './teams.service';
 
@@ -32,7 +34,7 @@ const ZOE = '99999999-9999-4999-8999-999999999999';
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
 const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
-  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const lyon = {
   id: LYON,
@@ -347,10 +349,20 @@ describe('replaceMembers refusals, by name with their params', () => {
     await refusalOf(teams.replaceMembers(T_A, LYON, BODY), NotFoundException);
   });
 
-  it('any other refusal is a 400 with the database text', async () => {
+  it('any other refusal is the 400 database_refused, never the database text', async () => {
+    quietFailedCalls();
+    const { teams } = setup({}, raised('23514', 'some_other_check: something else'));
+    expect(await refusalOf(teams.replaceMembers(T_A, LYON, BODY), BadRequestException)).toEqual({
+      code: 'database_refused',
+      message: 'The database refused this request.',
+    });
+  });
+
+  it('a fault of the call is a 500 in our words', async () => {
+    quietFailedCalls();
     const { teams } = setup({}, raised('XX000', 'something else'));
-    expect(
-      await refusalOf(teams.replaceMembers(T_A, LYON, BODY), BadRequestException),
-    ).toMatchObject({ message: 'something else' });
+    const error = await teams.replaceMembers(T_A, LYON, BODY).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toMatch(/^the call of replace_team_members: .*XX000/);
   });
 });

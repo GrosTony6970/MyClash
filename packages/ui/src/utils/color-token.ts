@@ -1,19 +1,7 @@
-export type ColorToken =
-  | 'red'
-  | 'blue'
-  | 'green'
-  | 'yellow'
-  | 'purple'
-  | 'orange'
-  | 'black'
-  | 'white'
-  | 'amber'
-  | 'violet'
-  | 'teal'
-  | 'gold'
-  | 'silver'
-  | 'bronze'
-  | 'slate';
+import type { ColorToken } from '@myclash/types/word-keys';
+
+// The union lives beside the colour words (ruling 1141); re-exported so callers stay as they were.
+export type { ColorToken };
 
 // raw-color-exempt — a token→class map IS the palette definition; see side-color.ts.
 const ACCENT_MAP: Record<ColorToken, string> = {

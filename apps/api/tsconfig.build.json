@@ -47,6 +47,7 @@
     "src/modules/exports/hema-ratings.fixtures.ts",
     "src/modules/staff/live-board.fixtures.ts",
     "src/modules/swiss/swiss.fixtures.ts",
+    "src/modules/phases/phases.pool-faults.fixtures.ts",
     "src/modules/protests/protests.fixtures.ts",
     "src/modules/notifications/event-handlers/notification-events.fixtures.ts",
     // The one "no raw id in a tool's output" check every MCP tool test runs. It imports vitest.
@@ -60,6 +61,7 @@
     // The MCP door over real HTTP, shared by its two test files. It imports vitest.
     "src/modules/mcp/mcp.http.test-helper.ts",
     "src/modules/tournament-query/tournament-query.tools.fixtures.ts",
+    "src/modules/tournament-query/tournament-query.service.fixtures.ts",
     // Found by scripts/check-test-code-leak.mjs, not by inspection — a fifth
     // convention (*.harness.ts) that no glob written for the other four would
     // have caught. It imports no vitest, so only the "imported by tests and
@@ -127,6 +129,9 @@
     "src/modules/schedule/schedule-run.fixtures.ts",
     // The person schedule's seeded rows, split out for the same reason.
     "src/modules/persons/public-schedule.fixtures.ts",
+    // Rule 8's board units and inputs (ruling 1139), split out when its test reached the
+    // 400-line cap. Imported by tests and nothing else.
+    "src/modules/referees/block-commitments.fixtures.ts",
     // Staff sign-in's rows and builders, split out when its test reached the
     // 400-line cap (ruling 48 added the exact-username cases). It imports vitest.
     "src/modules/staff/staff.service.login.fixtures.ts",
@@ -161,12 +166,20 @@
     // The team forfeit world (team Tournaments 1b-2), shared by the team forfeit tests and the
     // team card tests. It imports vitest.
     "src/modules/matches/match-forfeits.team.fixtures.ts",
+    // A forfeit's doubles: a Fighter's repair, a reserve's seat, the bout of a reserve. All import
+    // vitest.
+    "src/modules/matches/match-forfeits.fighter-repair.fixtures.ts",
+    "src/modules/matches/match-forfeits.reserve.fixtures.ts",
+    "src/modules/matches/match-forfeits.replaced.fixtures.ts",
     // The team card world (team Tournaments 1b-2), shared by the team card tests. It imports
     // vitest.
     "src/modules/penalties/penalties.team-card.fixtures.ts",
     // The HEMA Ratings export's Supabase double and seeded rows, shared by its two test files
     // when the team Tournament tests were split out. It imports the service, not vitest.
     "src/modules/exports/exports.service.fixtures.ts",
+    // The platform admin's organisation service over seeded tables, shared by its fault and
+    // owner-assignment test files (ruling 1161). It imports vitest.
+    "src/modules/admin/admin-organizations.fixtures.ts",
     // A sixth convention: an ordinary-looking module name. Its own header says
     // "Test-only: nothing in the running API parses the workflow (the container
     // has no .github/)" — it exists so gates.drift.test.ts can hold gates.ts to

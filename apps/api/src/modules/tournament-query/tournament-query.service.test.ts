@@ -2,59 +2,13 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TournamentQueryService } from './tournament-query.service';
 import type { TournamentQueryToolsService } from './tournament-query.tools.service';
-
-const tournamentId = '00000000-0000-4000-8000-000000000001';
-const eventId = '00000000-0000-4000-8000-000000000002';
-const orgId = '00000000-0000-4000-8000-000000000003';
-const userId = '00000000-0000-4000-8000-000000000004';
-
-function makeSupabase() {
-  const queries: Array<{ table: string; op: string; payload?: unknown }> = [];
-  const from = vi.fn((table: string) => {
-    const chain = {
-      select: vi.fn(() => chain),
-      insert: vi.fn((payload?: unknown) => {
-        queries.push({ table, op: 'insert', payload });
-        return chain;
-      }),
-      eq: vi.fn(() => chain),
-      gte: vi.fn(() => chain),
-      order: vi.fn(() => chain),
-      limit: vi.fn(() => chain),
-      // The hourly rate limit counts rows in JS: PostgREST rejects
-      // `id.count()` with aggregates disabled, and unlike the AI budget call
-      // sites this one surfaced the error — so every NL query 400'd here before
-      // reaching the model. Empty page = no queries this hour.
-      range: vi.fn(async () => ({ data: [], error: null })),
-      maybeSingle: vi.fn(async () => {
-        if (table === 'tournaments') {
-          return {
-            data: {
-              id: tournamentId,
-              event_id: eventId,
-              name: 'Longsword Open',
-              weapon: 'Longsword',
-              events: { organization_id: orgId },
-            },
-            error: null,
-          };
-        }
-        if (table === 'tournament_query_settings') return { data: null, error: null };
-        if (table === 'organization_ai_settings')
-          return { data: { provider: 'openai' }, error: null };
-        if (table === 'organization_ai_keys') return { data: { id: 'k1' }, error: null };
-        return { data: null, error: null };
-      }),
-      single: vi.fn(async () => {
-        if (table === 'tournament_query_history') return { data: { count: 0 }, error: null };
-        return { data: null, error: null };
-      }),
-    };
-    return chain;
-  });
-
-  return { service: { from }, queries };
-}
+import {
+  eventId,
+  makeSupabase,
+  orgId,
+  tournamentId,
+  userId,
+} from './tournament-query.service.fixtures';
 
 describe('TournamentQueryService', () => {
   let supabase: ReturnType<typeof makeSupabase>;
@@ -62,6 +16,7 @@ describe('TournamentQueryService', () => {
   let aiUsage: {
     generateWithCap: ReturnType<typeof vi.fn>;
     getUsageSummary: ReturnType<typeof vi.fn>;
+    estimateCall: ReturnType<typeof vi.fn>;
   };
   let tools: TournamentQueryToolsService;
 
@@ -82,6 +37,7 @@ describe('TournamentQueryService', () => {
         remainingEur: 4.58,
         callCount: 2,
       })),
+      estimateCall: vi.fn(async () => 0.0123),
     };
     tools = {
       getToolContext: vi.fn(async () => ({
@@ -114,10 +70,11 @@ describe('TournamentQueryService', () => {
 
     const result = await service.estimate(tournamentId, userId, {
       question: 'Top 5 fighters by win rate',
+      locale: 'en',
     });
 
     expect(result.allowed).toBe(true);
-    expect(result.estimatedCostEur).toBeGreaterThan(0);
+    expect(result.estimatedCostEur).toBe(0.0123);
     expect(aiUsage.generateWithCap).not.toHaveBeenCalled();
     expect(organizations.assertOrgRole).toHaveBeenCalledWith(orgId, userId, 'admin');
   });
@@ -184,7 +141,10 @@ describe('TournamentQueryService', () => {
         aiUsage as never,
         tools,
       );
-      const result = await service.estimate(tournamentId, userId, { question: 'Top fighters' });
+      const result = await service.estimate(tournamentId, userId, {
+        question: 'Top fighters',
+        locale: 'en',
+      });
       expect(result.allowed).toBe(true);
       expectSettingsReadOf(db.settingsChains);
     });
@@ -203,7 +163,7 @@ describe('TournamentQueryService', () => {
     });
   });
 
-  it('uses org BYOK/event cap, validates one tool call, persists user history, and returns same-language results', async () => {
+  it('uses org BYOK/event cap, validates one tool call, persists user history, and answers in the screen language', async () => {
     const service = new TournamentQueryService(
       supabase as never,
       organizations as never,
@@ -213,6 +173,7 @@ describe('TournamentQueryService', () => {
 
     const result = await service.query(tournamentId, userId, {
       question: 'Quels sont les 5 meilleurs tireurs au taux de victoire ?',
+      locale: 'fr',
     });
 
     expect(result.kind).toBe('result');
@@ -225,6 +186,28 @@ describe('TournamentQueryService', () => {
       expect.objectContaining({ toolChoice: 'required' }),
     );
     expect(supabase.queries.some((query) => query.table === 'tournament_query_history')).toBe(true);
+  });
+
+  // Ruling 1110: the model is told who enters, so it names a team as `fighter`.
+  it.each(['individual', 'team'])('tells the model the Tournament is %s', async (kind) => {
+    const db = makeSupabase({ entrantKind: kind });
+    const service = new TournamentQueryService(
+      db as never,
+      organizations as never,
+      aiUsage as never,
+      tools,
+    );
+
+    await service.query(tournamentId, userId, { question: 'Top teams', locale: 'en' });
+
+    const pick = aiUsage.generateWithCap.mock.calls[0]![3] as { user: string };
+    expect(JSON.parse(pick.user).tournament).toEqual({
+      id: tournamentId,
+      name: 'Longsword Open',
+      weapon: 'Longsword',
+      entrant_kind: kind,
+    });
+    expect(vi.mocked(tools.execute).mock.calls[0]![0]).toMatchObject({ entrantKind: kind });
   });
 
   it('returns a clarification when the LLM tool call is invalid', async () => {
@@ -242,9 +225,88 @@ describe('TournamentQueryService', () => {
       tools,
     );
 
-    const result = await service.query(tournamentId, userId, { question: 'Top Rapier fighters' });
+    const result = await service.query(tournamentId, userId, {
+      question: 'Top Rapier fighters',
+      locale: 'en',
+    });
 
     expect(result.kind).toBe('clarification');
+    expect(result.message).toBe('Unknown weapon: "Rapier". Known weapons: Longsword.');
+  });
+
+  describe('a French screen (rulings 1138, 1140)', () => {
+    const englishQuestion = { question: 'Top 5 fighters by win rate', locale: 'fr' as const };
+    const build = () =>
+      new TournamentQueryService(
+        supabase as never,
+        organizations as never,
+        aiUsage as never,
+        tools,
+      );
+
+    it('words the result in French, whatever the language of the question', async () => {
+      const result = await build().query(tournamentId, userId, englishQuestion);
+
+      expect(result.language).toBe('fr');
+      const words = vi.mocked(tools.execute).mock.calls[0]![3];
+      expect(words('queryAnswers.title.poolStandings')).toBe('Classement des poules');
+      const history = supabase.queries.find((q) => q.table === 'tournament_query_history');
+      expect(history?.payload).toMatchObject({
+        language: 'fr',
+        question: 'Top 5 fighters by win rate',
+      });
+    });
+
+    it('refuses a bad tool call in French', async () => {
+      aiUsage.generateWithCap.mockResolvedValueOnce({
+        text: '',
+        toolCall: { name: 'rank_fighters', arguments: { metric: 'win_rate', weapon: 'Rapier' } },
+        costEur: 0.001,
+      });
+
+      const result = await build().query(tournamentId, userId, englishQuestion);
+
+      expect(result).toMatchObject({ kind: 'clarification', language: 'fr' });
+      expect(result.message).toBe('Arme inconnue : « Rapier ». Armes connues : Longsword.');
+    });
+
+    it('asks its clarification in French when the model calls no tool', async () => {
+      aiUsage.generateWithCap.mockResolvedValueOnce({ text: 'Which pool?', costEur: 0.001 });
+
+      const result = await build().query(tournamentId, userId, englishQuestion);
+
+      expect(result).toMatchObject({ kind: 'clarification', language: 'fr' });
+      expect(result.message).toBe(
+        "Pouvez-vous préciser la poule, la lice, le combattant ou l'arme ?",
+      );
+    });
+
+    it('tells the model to summarise in French, and to pick the tool in French', async () => {
+      vi.mocked(tools.execute).mockResolvedValueOnce({
+        render_hint: 'table',
+        title: 'Classement',
+        columns: ['Rang'],
+        rows: [{ Rang: 1 }, { Rang: 2 }, { Rang: 3 }, { Rang: 4 }],
+        metadata: { tool_name: 'rank_fighters', arguments: {}, row_count: 4 },
+      });
+      aiUsage.generateWithCap
+        .mockResolvedValueOnce({
+          text: '',
+          toolCall: { name: 'rank_fighters', arguments: { metric: 'win_rate' } },
+          costEur: 0.003,
+        })
+        .mockResolvedValueOnce({ text: 'Quatre combattants.', costEur: 0.001 });
+
+      const result = await build().query(tournamentId, userId, englishQuestion);
+
+      const [pick, summary] = aiUsage.generateWithCap.mock.calls.map((call) => call[3]);
+      expect(JSON.parse(pick.user)).toMatchObject({ language: 'fr' });
+      expect(pick.system).toContain('Answer clarifications/refusals in French.');
+      expect(summary.system).toBe(
+        'Resume ce resultat en UNE phrase francaise, maximum 30 mots. Utilise seulement les faits fournis.',
+      );
+      expect(result.summary).toBe('Quatre combattants.');
+    });
   });
 
   it('rejects unauthorized users, missing BYOK, and empty questions before LLM calls', async () => {
@@ -255,9 +317,9 @@ describe('TournamentQueryService', () => {
       tools,
     );
     organizations.assertOrgRole.mockRejectedValueOnce(new ForbiddenException('no'));
-    await expect(service.query(tournamentId, userId, { question: 'Top fighters' })).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(
+      service.query(tournamentId, userId, { question: 'Top fighters', locale: 'en' }),
+    ).rejects.toThrow(ForbiddenException);
 
     supabase = makeSupabase();
     supabase.service.from.mockImplementation((table: string) => {
@@ -274,12 +336,12 @@ describe('TournamentQueryService', () => {
       tools,
     );
     await expect(
-      missingKeyService.query(tournamentId, userId, { question: 'Top fighters' }),
+      missingKeyService.query(tournamentId, userId, { question: 'Top fighters', locale: 'en' }),
     ).rejects.toThrow(NotFoundException);
 
-    await expect(service.query(tournamentId, userId, { question: ' ' })).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.query(tournamentId, userId, { question: ' ', locale: 'en' }),
+    ).rejects.toThrow(BadRequestException);
     expect(aiUsage.generateWithCap).not.toHaveBeenCalledWith(
       orgId,
       eventId,

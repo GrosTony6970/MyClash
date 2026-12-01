@@ -33,7 +33,9 @@ import {
   openScoreboardPopup,
   retargetScoreboardPopupIfOpen,
 } from '../lib/nav';
-import { useMatchGear, type MatchGear, type MatchGearSide } from '../lib/useMatchGear';
+import type { MatchGear } from '@myclash/types/match-gear';
+import { useMatchGear } from '../lib/useMatchGear';
+import { GearSideChips } from './GearSideChips';
 
 interface MatchHeaderProps {
   matchId: string;
@@ -281,7 +283,8 @@ export function MatchHeader({
 }
 
 /**
- * The gear-check standing of the two fighters in front of the referee.
+ * The gear-check standing of the two sides in front of the referee: each
+ * Fighter, or each named member of a team (`GearSideChips`).
  *
  * 0175's own header says a gear result "is displayed where the referee already
  * looks, prominently enough that it cannot be missed and passively enough that
@@ -314,37 +317,8 @@ function GearLine({
         {t('scoring.gear.padLabel')}
         {gear.weaponName ? ` · ${gear.weaponName}` : ''}
       </span>
-      <GearChip name={redName} side={gear.red} />
-      <GearChip name={blueName} side={gear.blue} />
+      <GearSideChips name={redName} side={gear.red} />
+      <GearSideChips name={blueName} side={gear.blue} />
     </p>
-  );
-}
-
-function GearChip({ name, side }: { name: string; side: MatchGearSide }) {
-  const { t } = useI18n();
-  const tone =
-    side.result === 'fail'
-      ? 'border-danger/40 bg-danger/10 text-danger'
-      : side.result === 'conditional'
-        ? 'border-warning/40 bg-warning/10 text-warning'
-        : side.result === 'pass'
-          ? 'border-success/40 bg-success/10 text-success'
-          : 'border-border bg-background text-muted';
-  const label =
-    side.result === 'fail'
-      ? t('scoring.gear.resultFail')
-      : side.result === 'conditional'
-        ? t('scoring.gear.resultConditional')
-        : side.result === 'pass'
-          ? t('scoring.gear.resultPass')
-          : t('scoring.gear.notChecked');
-
-  return (
-    <span className={`rounded-full border px-2 py-0.5 font-semibold ${tone}`}>
-      {name} · {label}
-      {/* A conditional with no text is indistinguishable from a pass by the
-          time it reaches the piste, which is why 0175 refuses to store one. */}
-      {side.result === 'conditional' && side.reason ? ` — ${side.reason}` : ''}
-    </span>
   );
 }

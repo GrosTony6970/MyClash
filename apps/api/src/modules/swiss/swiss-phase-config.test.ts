@@ -1,6 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseService } from '../supabase/supabase.service';
 import {
   DEFAULT_SWISS_POINTS,
@@ -34,10 +36,13 @@ describe('writeSwissConfig', () => {
     expect(queriedTables(supabase.from)).toEqual(['phases']);
   });
 
-  it('throws BadRequest on a database error', async () => {
+  it('a database fault is our words, never the database text', async () => {
+    quietFailedCalls();
     const supabase = mockSupabase({ phases: { data: null, error: { message: 'boom' } } });
-    await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(BadRequestException);
-    await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow('boom');
+    await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(OwnWordsError);
+    await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(
+      'the write of phases: no code',
+    );
   });
 
   it('throws NotFound when the WHERE matched nothing', async () => {
@@ -51,8 +56,40 @@ describe('writeSwissConfig', () => {
   });
 
   it('prefers the error branch when a row came back alongside an error', async () => {
+    quietFailedCalls();
     const supabase = mockSupabase({ phases: { data: { id: 'p1' }, error: { message: 'nope' } } });
-    await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(BadRequestException);
+    await expect(writeSwissConfig(as(supabase), 'p1', CONFIG)).rejects.toThrow(OwnWordsError);
+  });
+});
+
+describe('a failed read is a fault, never "no" (ruling 1162)', () => {
+  const NO_ANSWER = { data: null, error: { code: '', message: 'TypeError: fetch failed' } };
+  const FED = {
+    rows: [
+      {
+        id: 'bracket-1',
+        tournament_id: 't1',
+        type: 'single_elim',
+        config_json: { seedingStrategy: 'by-swiss-rank' },
+      },
+    ],
+  };
+
+  it.each([
+    ['the brackets', { phases: NO_ANSWER }, 'the read of phases: no code'],
+    ['their bouts', { phases: FED, matches: NO_ANSWER }, 'the read of matches: no code'],
+  ])('%s: Resume is not let through over a bracket under way', async (_, seed, words) => {
+    quietFailedCalls();
+    await expect(
+      hasStartedDownstreamBracket(as(mockSupabase(seed)), 't1', 'swiss-1'),
+    ).rejects.toEqual(new OwnWordsError(words));
+  });
+
+  it('the config', async () => {
+    quietFailedCalls();
+    await expect(readSwissConfig(as(mockSupabase({ phases: NO_ANSWER })), 'p1')).rejects.toEqual(
+      new OwnWordsError('the read of phases: no code'),
+    );
   });
 });
 

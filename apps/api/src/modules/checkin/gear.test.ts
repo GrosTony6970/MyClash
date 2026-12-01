@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildGearEntry, buildMatchGear, latestCheckPerWeapon, type GearCheckRow } from './gear';
+import {
+  buildGearEntry,
+  buildMatchGear,
+  gearPersonIds,
+  latestCheckPerWeapon,
+  type GearCheckRow,
+  type GearSideWho,
+} from './gear';
 import { mapRosterRow, type RosterPersonRow } from './roster';
 
 const PERSON: RosterPersonRow = {
@@ -112,14 +119,16 @@ describe('buildGearEntry', () => {
   });
 });
 
+const fighter = (personId: string | null): GearSideWho => ({ kind: 'individual', personId });
+
 describe('buildMatchGear', () => {
   const weapon = { id: 'w-longsword', name: 'Longsword' };
 
   it('reports each side for the weapon of THIS bout', () => {
     const gear = buildMatchGear({
       weapon,
-      redPersonId: 'p1',
-      bluePersonId: 'p2',
+      red: fighter('p1'),
+      blue: fighter('p2'),
       latest: latestCheckPerWeapon([
         check({ person_id: 'p1', result: 'fail', reason: 'no gorget' }),
         check({ person_id: 'p2', result: 'pass' }),
@@ -136,38 +145,112 @@ describe('buildMatchGear', () => {
     // lunch. Widening this to any-weapon would report a clearance never given.
     const gear = buildMatchGear({
       weapon: { id: 'w-rapier', name: 'Rapier' },
-      redPersonId: 'p1',
-      bluePersonId: null,
+      red: fighter('p1'),
+      blue: fighter(null),
       latest: latestCheckPerWeapon([check({ person_id: 'p1', weapon_id: 'w-longsword' })]),
     });
 
-    expect(gear.red.result).toBeNull();
+    expect(gear.red).toMatchObject({ result: null });
   });
 
   it('reads an unresolvable weapon as unchecked, never as a pass', () => {
     const gear = buildMatchGear({
       weapon: null,
-      redPersonId: 'p1',
-      bluePersonId: 'p2',
+      red: fighter('p1'),
+      blue: fighter('p2'),
       latest: latestCheckPerWeapon([check({ person_id: 'p1' })]),
     });
 
     expect(gear.weaponName).toBeNull();
-    expect(gear.red.result).toBeNull();
-    expect(gear.blue.result).toBeNull();
+    expect(gear.red).toMatchObject({ result: null });
+    expect(gear.blue).toMatchObject({ result: null });
   });
 
   it('reads a side with no registration as unchecked', () => {
     const gear = buildMatchGear({
       weapon,
-      redPersonId: null,
-      bluePersonId: 'p2',
+      red: fighter(null),
+      blue: fighter('p2'),
       latest: latestCheckPerWeapon([
         check({ person_id: 'p2', result: 'conditional', reason: 'x' }),
       ]),
     });
 
-    expect(gear.red).toEqual({ result: null, reason: null, checkedAt: null });
-    expect(gear.blue.result).toBe('conditional');
+    expect(gear.red).toEqual({ kind: 'individual', result: null, reason: null, checkedAt: null });
+    expect(gear.blue).toMatchObject({ kind: 'individual', result: 'conditional' });
+  });
+});
+
+describe('buildMatchGear: a team side (rulings 1113, 1136)', () => {
+  const weapon = { id: 'w-longsword', name: 'Longsword' };
+  const lyon: GearSideWho = {
+    kind: 'team',
+    members: [
+      { personId: 'anna', name: 'Anna Petit', position: 1 },
+      { personId: 'bea', name: 'Bea Roux', position: 2 },
+      { personId: 'chloe', name: 'Chloe Martin', position: null },
+    ],
+  };
+
+  it("names every member with her own check, in the roster's order, the Reserve marked", () => {
+    const gear = buildMatchGear({
+      weapon,
+      red: lyon,
+      blue: { kind: 'team', members: [] },
+      latest: latestCheckPerWeapon([
+        check({ person_id: 'anna', result: 'pass' }),
+        check({ person_id: 'chloe', result: 'conditional', reason: 'mask strap' }),
+        check({ person_id: 'bea', weapon_id: 'w-rapier', result: 'pass' }),
+      ]),
+    });
+
+    expect(gear.red).toEqual({
+      kind: 'team',
+      members: [
+        {
+          name: 'Anna Petit',
+          position: 1,
+          reserve: false,
+          result: 'pass',
+          reason: null,
+          checkedAt: '2026-08-08T09:00:00.000Z',
+        },
+        {
+          name: 'Bea Roux',
+          position: 2,
+          reserve: false,
+          result: null,
+          reason: null,
+          checkedAt: null,
+        },
+        {
+          name: 'Chloe Martin',
+          position: null,
+          reserve: true,
+          result: 'conditional',
+          reason: 'mask strap',
+          checkedAt: '2026-08-08T09:00:00.000Z',
+        },
+      ],
+    });
+    expect(gear.blue).toEqual({ kind: 'team', members: [] });
+  });
+
+  it('keeps a side whose roster is unknown as null, not as a team with no names', () => {
+    const gear = buildMatchGear({
+      weapon,
+      red: { kind: 'team', members: null },
+      blue: lyon,
+      latest: new Map(),
+    });
+
+    expect(gear.red).toEqual({ kind: 'team', members: null });
+    expect(gear.blue.kind === 'team' && gear.blue.members?.length).toBe(3);
+  });
+
+  it('asks for the check of every Fighter and every named member, and of no one else', () => {
+    expect(
+      gearPersonIds([lyon, fighter('p1'), fighter(null), { kind: 'team', members: null }]),
+    ).toEqual(['anna', 'bea', 'chloe', 'p1']);
   });
 });

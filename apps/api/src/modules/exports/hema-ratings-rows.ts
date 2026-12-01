@@ -7,9 +7,24 @@
  */
 
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
+import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from '../matches/forfeit-replaced';
 import type { SubmissionClub, SubmissionFighter, SubmissionMatch } from './hema-ratings-submission';
 
 export type Row = Record<string, unknown>;
+
+/** A live forfeit, with what says whether its Fighter is still on its bout. */
+export const FORFEIT_COLUMNS = `id, match_id, forfeiting_registration_id, forfeiting_team_id, ${SIDES_OF_ITS_BOUT}`;
+
+/**
+ * The bouts the file leaves out as walk-overs. Not one whose record's close failed (ruling 1215):
+ * its Fighter is off the bout, and the reserve fought it.
+ *
+ * Of `FORFEIT_REASONS`, not of every row: the table also holds result overrides. A corrected result
+ * is a real bout that was really fought — excluding it would silently delete it from the fighters'
+ * ratings.
+ */
+export const walkOverMatchIds = (forfeits: Row[]): Set<string> =>
+  new Set(forfeits.filter((row) => !hasLeftItsBout(row)).map((row) => row['match_id'] as string));
 
 export function toSubmissionMatch(row: Row, forfeitedMatchIds: Set<string>): SubmissionMatch {
   const phase = row['phases'] as Row | null;

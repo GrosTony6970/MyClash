@@ -10,6 +10,7 @@
  * dropped timezone argument and proves nothing.
  */
 import type { RefereeSwitches } from '@myclash/rulesets/scheduling/referee-checker';
+import type { TimeWindowMs } from '@myclash/schedule-core';
 import type { TeamMemberPerson } from '@myclash/types/team-view';
 import {
   buildRefereeConflictRows,
@@ -36,6 +37,7 @@ export const ALL_ON: RefereeSwitches = {
 export function match(over: Partial<RefereeConflictMatch> & { id: string }): RefereeConflictMatch {
   return {
     matchNumberLabel: over.id,
+    status: 'scheduled',
     liceId: 'lice-1',
     scheduledAt: '2026-06-13T13:00:00Z',
     durationMinutes: 5,
@@ -43,6 +45,7 @@ export function match(over: Partial<RefereeConflictMatch> & { id: string }): Ref
     blueSideId: `reg-blue-${over.id}`,
     poolId: null,
     poolName: null,
+    tournamentId: 't-longsword',
     tournamentName: 'Longsword',
     ...over,
   };
@@ -84,11 +87,14 @@ export function build(args: {
   assignments: RefereeConflictAssignment[];
   registrations: RefereeConflictRegistration[];
   teamMembers?: TeamMemberPerson[];
+  /** The Pool-phase bars as instants, by Tournament; none by default. */
+  poolBars?: Map<string, TimeWindowMs[]>;
   rules?: RefereeSwitches;
 }) {
   return buildRefereeConflictRows({
     rules: ALL_ON,
     teamMembers: [],
+    poolBars: new Map(),
     ...args,
     tz: TZ,
     unknownPersonLabel: UNKNOWN,

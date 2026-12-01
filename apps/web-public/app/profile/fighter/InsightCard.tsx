@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { fetchRenewingLogin } from '@myclash/api-client';
+import { failureMessage, fetchRenewingLogin, responseFailure } from '@myclash/api-client';
 import { Button, Card } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 
@@ -53,7 +53,14 @@ export function InsightCard({ apiUrl }: { apiUrl: string }) {
         setNeedsKey(true);
         return;
       }
-      if (!res.ok) throw new Error(t('publicApp.meInsight.error'));
+      if (!res.ok) {
+        // A refusal the API names by its code is said in the reader's language: a key budget that
+        // this call would go over says so (rulings 1172, 1173). A fault keeps the card's sentence.
+        const refusal = responseFailure(res.status, await res.json().catch(() => undefined));
+        const message = failureMessage(refusal, t, t('publicApp.meInsight.error'));
+        if (message) setError(message);
+        return;
+      }
       setInsight((await res.json()) as Insight);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('publicApp.meInsight.error'));

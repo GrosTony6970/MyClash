@@ -39,6 +39,20 @@ export const common = {
     // A file over its route's limit, by its code `file_too_large` and the limit the API read
     // under: one reader answers it on every upload route (ruling 207).
     fileTooLarge: 'This file is larger than the {mb} MB limit.',
+    // The database refused the request's data, by its code `database_refused`: one helper
+    // answers it wherever a database call fails on a value or a constraint (rulings 1145, 1147).
+    databaseRefused: 'The database refused this request. Reload the page, then try again.',
+    // The file store refused an uploaded file (its size, its type, a name already taken), by its
+    // code `storage_refused`: one helper answers it on every image upload.
+    storageRefused: 'The file store refused this file. Try another file.',
+    // An AI spending limit refused a call, by its code `ai_budget_exceeded`, said by which limit
+    // (`details.limit`, rulings 1172, 1173). The organiser chat's note says the same words.
+    aiBudgetExceeded: {
+      key: "This call would go over your key's AI budget.",
+      organization: "This call would go over the organisation's AI budget.",
+      platform: "This call would go over the platform's AI budget.",
+      event: "This call would go over this Event's AI cap.",
+    },
   },
   cancel: 'Cancel',
   error: 'Something went wrong.',
@@ -236,6 +250,8 @@ export const common = {
       running: 'Running',
       completed: 'Completed',
       failed: 'Failed',
+      // A budget refused the next paid call; the rankings already paid for were saved (1174).
+      budgetReached: 'Stopped: budget reached',
     },
     leagueUserRole: {
       owner: 'Owner',

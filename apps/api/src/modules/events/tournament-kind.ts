@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * A Tournament's kind of entrant (`tournaments.entrant_kind`, migration 0281): individual Fighters
@@ -99,14 +100,15 @@ export async function countTournamentEntrants(
   db: SupabaseClient,
   tournamentId: string,
 ): Promise<number> {
+  const tables = ['registrations', 'teams'] as const;
   const answers = await Promise.all(
-    ['registrations', 'teams'].map((table) =>
+    tables.map((table) =>
       db.from(table).select('id', { count: 'exact', head: true }).eq('tournament_id', tournamentId),
     ),
   );
   let total = 0;
-  for (const { count, error } of answers) {
-    if (error) throw new BadRequestException(error.message);
+  for (const [i, { count, error }] of answers.entries()) {
+    if (error) throw databaseFailed(`the read of ${tables[i]}`, error);
     total += count ?? 0;
   }
   return total;

@@ -181,3 +181,54 @@ describe('"Ask to spar" on an Event person page', () => {
     expect(askableReads()).toHaveLength(0);
   });
 });
+
+/**
+ * Marc follows Anna. Her schedule cannot be read: the server answers 500. Her page says so, and
+ * does not show her day as free (ruling 1138).
+ */
+describe('a person page whose schedule read fails', () => {
+  const LIVE_BOUT = {
+    id: 'm-1',
+    status: 'running',
+    roundCode: 'P1-M1',
+    liceName: 'Piste A',
+    teamName: null,
+    opponentName: 'Jeanne',
+    scheduledAt: null,
+  };
+
+  it('says the schedule failed, keeps the header, and shows it once a retry answers', async () => {
+    let scheduleAnswers: unknown = { ok: false, kind: 'http', status: 500 };
+    vi.mocked(apiRequest).mockImplementation(async (_api, path) => {
+      if (path === PEOPLE) return { ok: true, data: profile(true) } as never;
+      if (path === `${PEOPLE}/schedule`) return scheduleAnswers as never;
+      return { ok: false, kind: 'network' } as never;
+    });
+    signedAs('claimed');
+    await show();
+
+    expect(container.textContent).toContain('Marc Probe');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      en.publicApp.following.scheduleLoadError,
+    );
+
+    scheduleAnswers = { ok: true, data: { matches: [LIVE_BOUT], refereeSlots: [] } };
+    await act(async () => button(en.common.identityRetry)?.click());
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).toContain(en.publicApp.fighterProfile.liveNow);
+  });
+
+  it('a 404 of the schedule is not a failure to say: the profile read answers for it', async () => {
+    vi.mocked(apiRequest).mockImplementation(async (_api, path) => {
+      if (path === PEOPLE) return { ok: true, data: profile(true) } as never;
+      if (path === `${PEOPLE}/schedule`) return { ok: false, kind: 'http', status: 404 } as never;
+      return { ok: false, kind: 'network' } as never;
+    });
+    signedAs('claimed');
+    await show();
+
+    expect(container.textContent).toContain('Marc Probe');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+});

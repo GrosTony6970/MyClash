@@ -99,9 +99,16 @@ describe('generatePools — a team Tournament', () => {
       costReport: null,
       teamSpread: 'seed',
     });
-    // The teams of this Tournament only, every one (a team has no status), in id order.
-    expect(selectsFor(supabase.from, 'teams')).toEqual(['id, seed, created_at']);
-    expect(filtersFor(supabase.from, 'teams', 'eq')).toEqual([['tournament_id', TEAM_T]]);
+    // The teams of this Tournament only, every one (a team has no status), paged in id order:
+    // the page, then the empty one after it. A spread by seed reads no roster.
+    expect(selectsFor(supabase.from, 'teams')).toEqual([
+      'id, seed, created_at',
+      'id, seed, created_at',
+    ]);
+    expect(filtersFor(supabase.from, 'teams', 'eq')).toEqual([
+      ['tournament_id', TEAM_T],
+      ['tournament_id', TEAM_T],
+    ]);
     expect(selectsFor(supabase.from, 'tournaments')).toContain(
       'weapon, event_id, entrant_kind, events(organization_id)',
     );
@@ -204,7 +211,7 @@ function membersService(kind: 'team' | 'individual', seed: Record<string, TableS
     pools: { rows: [pool('pool-0', kind), pool('pool-1', kind)] },
     phases: { rows: [{ id: 'phase-1', tournament_id: TEAM_T, tournaments: TF }] },
     tournaments: { rows: [{ id: TEAM_T, ...TF }] },
-    matches: { rows: [] },
+    matches: { rows: [], returning: { created_at: '2026-06-01T10:00:00+00:00' } },
     ...seed,
   });
 }
@@ -332,6 +339,9 @@ describe('removePoolMember — a team', () => {
 
     expect(result).toEqual({ poolId: 'pool-0', entrantId: 'team-b' });
     expect(selectsFor(supabase.from, 'pools')).toEqual([POOL_CONTEXT, POOL_CONTEXT]);
+    expect(filtersFor(supabase.from, 'matches', 'or')).toEqual([
+      ['red_team_id.eq.team-b,blue_team_id.eq.team-b'],
+    ]);
     const removal = writesTo(supabase, 'pool_members').find((w) => w.op === 'delete');
     expect(removal).toBeDefined();
     expect(filtersFor(supabase.from, 'pool_members', 'eq')).toContainEqual(['team_id', 'team-b']);
@@ -339,13 +349,9 @@ describe('removePoolMember — a team', () => {
       'registration_id',
       'team-b',
     ]);
-    // The double keeps its three seats; what is checked is that the bouts are team bouts.
+    // The bouts of the two teams left: the seat that goes is still there when they are made.
     const bouts = boutsWritten(supabase);
-    expect(bouts.map((b) => [b['red_team_id'], b['blue_team_id']])).toEqual([
-      ['team-b', 'team-c'],
-      ['team-a', 'team-c'],
-      ['team-a', 'team-b'],
-    ]);
+    expect(bouts.map((b) => [b['red_team_id'], b['blue_team_id']])).toEqual([['team-a', 'team-c']]);
     for (const bout of bouts) expect(bout).not.toHaveProperty('red_registration_id');
   });
 });

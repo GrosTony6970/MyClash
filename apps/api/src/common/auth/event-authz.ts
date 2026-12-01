@@ -22,9 +22,10 @@
  * must edit a customer's schedule gets added to the organisation, which is how
  * they already reach its workshops and leagues.
  */
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { OrganizationsService } from '../../modules/organizations/organizations.service';
 import type { SupabaseService } from '../../modules/supabase/supabase.service';
+import { databaseFailed } from '../database-failed';
 
 export type OrgRole = Parameters<OrganizationsService['assertOrgRole']>[2];
 
@@ -42,7 +43,7 @@ async function orgIdForEvent(supabase: SupabaseService, eventId: string): Promis
     .select('organization_id')
     .eq('id', eventId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of events', error);
   if (!data) throw new NotFoundException(`Event ${eventId} not found`);
   return String((data as { organization_id: string }).organization_id);
 }
@@ -59,7 +60,7 @@ async function orgIdForLice(supabase: SupabaseService, liceId: string): Promise<
     .select('event_id')
     .eq('id', liceId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of lices', error);
   if (!data) throw new NotFoundException(`Lice ${liceId} not found`);
   return orgIdForEvent(supabase, String((data as { event_id: string }).event_id));
 }
@@ -75,7 +76,7 @@ async function orgIdForPool(supabase: SupabaseService, poolId: string): Promise<
     .select('phases!inner(tournaments!inner(event_id))')
     .eq('id', poolId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of pools', error);
   const eventId = (data as { phases?: { tournaments?: { event_id?: string } } } | null)?.phases
     ?.tournaments?.event_id;
   if (!eventId) throw new NotFoundException(`Pool ${poolId} not found`);
@@ -92,7 +93,7 @@ export async function eventIdForTournament(
     .select('event_id')
     .eq('id', tournamentId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of tournaments', error);
   if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
   return String((data as { event_id: string }).event_id);
 }
@@ -114,7 +115,7 @@ async function orgIdForPhase(supabase: SupabaseService, phaseId: string): Promis
     .select('tournaments!inner(event_id)')
     .eq('id', phaseId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of phases', error);
   const eventId = (data as { tournaments?: { event_id?: string } } | null)?.tournaments?.event_id;
   if (!eventId) throw new NotFoundException(`Phase ${phaseId} not found`);
   return orgIdForEvent(supabase, eventId);
@@ -130,7 +131,7 @@ async function orgIdForSwissRound(supabase: SupabaseService, roundId: string): P
     .select('phases!inner(tournaments!inner(event_id))')
     .eq('id', roundId)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of swiss_rounds', error);
   const eventId = (data as { phases?: { tournaments?: { event_id?: string } } } | null)?.phases
     ?.tournaments?.event_id;
   if (!eventId) throw new NotFoundException(`Swiss round ${roundId} not found`);
@@ -157,7 +158,7 @@ async function orgIdForEventScopedRow(
     .select('event_id')
     .eq('id', id)
     .maybeSingle();
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed(`the read of ${table}`, error);
   if (!data) throw new NotFoundException(`Row ${id} not found in ${table}`);
   return orgIdForEvent(supabase, String((data as { event_id: string }).event_id));
 }

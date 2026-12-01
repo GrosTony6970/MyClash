@@ -4,7 +4,7 @@
  * a sealed confirmation that `apply_referee_assignment` needs. It writes nothing.
  */
 import { winningAssignmentRows } from '../../matches/resolve-match-referees';
-import { namedBest } from '../../tournament-query/tournament-query.tools.service';
+import { namedBest } from '../../tournament-query/tournament-query.names';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { fold, matchByCode, tournamentBouts } from './match-by-code';
 import { isRefusal, type McpRefusal } from './mcp-answer';

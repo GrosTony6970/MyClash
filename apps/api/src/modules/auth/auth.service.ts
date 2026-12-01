@@ -21,6 +21,7 @@ import {
   type ClaimLinkRefusal,
 } from '@myclash/types';
 import { maskEmail } from '../../common/audit-log';
+import { isUniqueViolation } from '../../common/database-failed';
 import { authServerReason } from '../../common/log-reason';
 import { adminLockdownRefusal } from '../../common/admin-lockdown';
 import { OperationalUnavailableException } from '../../common/operational-exception';
@@ -1084,7 +1085,7 @@ export class AuthService {
       .eq('email', checkedEmail)
       .or(`claimed_by_user_id.is.null,claimed_by_user_id.eq.${userId}`)
       .select('id');
-    if (error?.message.includes(ONE_ROW_PER_ACCOUNT_AT_EVENT)) {
+    if (isUniqueViolation(error, ONE_ROW_PER_ACCOUNT_AT_EVENT)) {
       return { refusal: 'already_at_event' };
     }
     if (error) throw new Error(`Could not claim person ${personId}: ${error.message}`);
@@ -2012,7 +2013,7 @@ export class AuthService {
       if (pendingError) {
         // Most likely a partial-unique-index violation: same user
         // already has a pending request for this profile.
-        if (/duplicate key|unique/i.test(pendingError.message)) {
+        if (isUniqueViolation(pendingError)) {
           throw new BadRequestException({
             code: 'already_pending',
             message: 'You already have a pending request for this profile',

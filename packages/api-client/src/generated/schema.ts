@@ -2557,7 +2557,7 @@ export interface paths {
     };
     /**
      * The live forfeit or result override on this match, or null (organizer+)
-     * @description Organiser-scoped, not public: it carries the reason a bout was stopped or corrected. One live record per match is a DB invariant, so a second attempt conflicts — this is how the organiser sees the record they must void first.
+     * @description Organiser-scoped, not public: it carries the reason a bout was stopped or corrected. One live record per match is a DB invariant, so a second attempt conflicts — this is how the organiser sees the record they must void first. With no live record, the last forfeit a reserve closed by taking its fighter’s place (replaced_at set): it conflicts with nothing, and voiding it leaves the match alone.
      */
     get: operations['MatchesController_getActiveForfeit'];
     put?: never;
@@ -10404,8 +10404,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Both fighters' gear standing for one match, for this bout's weapon
-     * @description Readable by the piste as well as the gear table — the referee is who the result was always for. Scoped to the weapon of THIS bout: a longsword pass says nothing about the rapier after lunch. Informational; it gates nothing.
+     * Both sides' gear standing for one match, for this bout's weapon
+     * @description Readable by the piste as well as the gear table — the referee is who the result was always for. Scoped to the weapon of THIS bout: a longsword pass says nothing about the rapier after lunch. A team side names each of its members, Slot holders then Reserves; a team whose roster was not read has `members: null`. Informational; it gates nothing.
      */
     get: operations['GearController_matchGear'];
     put?: never;
@@ -11954,7 +11954,7 @@ export interface components {
       enforceSkillBalance?: boolean;
       seed?: number;
       /** @enum {string} */
-      teamSpread?: 'seed' | 'random';
+      teamSpread?: 'seed' | 'rating' | 'random';
       /** Format: uuid */
       liceId?: string;
       discardScoredResults?: number;
@@ -12834,6 +12834,28 @@ export interface components {
       /** Format: uuid */
       enrollmentId: string;
     };
+    UpcomingItemDto: {
+      /** @enum {string} */
+      kind: 'fight' | 'referee';
+      eventId: string;
+      eventSlug: string;
+      eventName: string;
+      eventTimezone: string | null;
+      scheduledAt: string;
+      matchId: string;
+      roundCode: string;
+      tournamentName: string | null;
+      poolName: string | null;
+      liceName: string | null;
+      opponentName: string | null;
+      teamName: string | null;
+      isRed: boolean | null;
+      role: string | null;
+    };
+    UpcomingResponseDto: {
+      items: components['schemas']['UpcomingItemDto'][];
+      partial: boolean;
+    };
     CreatePersonDto: {
       givenName: string;
       familyName: string;
@@ -12926,6 +12948,8 @@ export interface components {
     };
     TournamentQueryDto: {
       question: string;
+      /** @enum {string} */
+      locale: 'en' | 'fr';
     };
     TournamentQuerySettingsDto: {
       /** @enum {string} */
@@ -13368,6 +13392,8 @@ export interface components {
     };
     SendMessageDto: {
       content: string;
+      /** @enum {string} */
+      locale: 'en' | 'fr';
     };
     FollowByGlobalPersonDto: {
       /** Format: uuid */
@@ -23534,7 +23560,9 @@ export interface operations {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          'application/json': components['schemas']['UpcomingResponseDto'];
+        };
       };
     };
   };
@@ -26623,7 +26651,9 @@ export interface operations {
   };
   OrganizerChatController_confirmProposal: {
     parameters: {
-      query?: never;
+      query: {
+        locale: 'en' | 'fr';
+      };
       header?: never;
       path: {
         eventId: string;
@@ -26644,7 +26674,9 @@ export interface operations {
   };
   OrganizerChatController_rejectProposal: {
     parameters: {
-      query?: never;
+      query: {
+        locale: 'en' | 'fr';
+      };
       header?: never;
       path: {
         eventId: string;

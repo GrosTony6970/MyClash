@@ -65,6 +65,14 @@ INSERT INTO match_forfeits (id, match_id, tournament_id, forfeiting_registration
   ('ca5c0000-0000-4000-8000-000000000601', 'ca5c0000-0000-4000-8000-000000000301',
    'ca5c0000-0000-4000-8000-0000000000f1', 'ca5c0000-0000-4000-8000-000000000202',
    'ca5c0000-0000-4000-8000-000000000201', 'injury', 'keep_current');
+-- A forfeit of the same bout a reserve closed (0295), beside its live one: the bout holds both, and
+-- every delete above takes both.
+INSERT INTO match_forfeits (id, match_id, tournament_id, forfeiting_registration_id, winner_registration_id,
+                            reason, score_policy, replacement_registration_id, replaced_at) VALUES
+  ('ca5c0000-0000-4000-8000-000000000602', 'ca5c0000-0000-4000-8000-000000000301',
+   'ca5c0000-0000-4000-8000-0000000000f1', 'ca5c0000-0000-4000-8000-000000000201',
+   'ca5c0000-0000-4000-8000-000000000202', 'injury', 'keep_current',
+   'ca5c0000-0000-4000-8000-000000000202', '2026-10-01T09:00:00Z');
 INSERT INTO global_persons (id, slug, display_name, given_name, family_name) VALUES
   ('ca5c0000-0000-4000-8000-000000000701', 'cascade-probe-referee', 'Probe Referee', 'Probe', 'Referee');
 INSERT INTO referee_assignments (id, event_id, person_id, scope_type, match_id) VALUES

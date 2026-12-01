@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The code of a put-back refused while the fighter is out of the Tournament (0244). */
 export const FIGHTER_OUT = 'fighter_out';
@@ -26,5 +27,5 @@ export function deleteRefusal(
       code: ROUND_HAS_RECORDS,
     });
   }
-  return new BadRequestException(error.message);
+  return databaseFailed('the call of swiss_delete_last_round', error);
 }

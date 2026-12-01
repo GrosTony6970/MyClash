@@ -46,7 +46,7 @@ import {
 /** One bout of `GET /tournaments/:id/swiss`. */
 export interface SwissMatch {
   id: string;
-  matchNumberLabel: string;
+  roundCode: string;
   status: string;
   redRegistrationId: string | null;
   redFighterName: string | null;

@@ -81,6 +81,13 @@ describe('PenaltiesService', () => {
     reason: 'direct referee decision',
     occurredAt: '2026-05-05T10:00:00.000Z',
   };
+  /** Two sends of one card at once: the second meets the first's row (PostgREST's shape). */
+  const UUID_TAKEN = {
+    code: '23505',
+    message: 'duplicate key value violates unique constraint "match_penalties_client_uuid_key"',
+    details: '',
+    hint: '',
+  };
   /** A bout of match-1 ready for a card; `cards` is what the card table answers. */
   const cardDoor = (cards: TableState[string]) => {
     const supabase = fakeSupabase({
@@ -117,12 +124,17 @@ describe('PenaltiesService', () => {
   it("refuses it on the race path too, when another bout's card took the id first", async () => {
     const { service, supabase, recomputeMatchScore } = cardDoor({
       maybeSingles: [null, OTHER_BOUTS_CARD],
-      insertError: { message: 'duplicate key value violates unique constraint' },
+      insertError: UUID_TAKEN,
     });
 
     await expect(
       service.createPenalty('match-1', BLACK_AGAIN, { userId: 'scorekeeper-1' }),
-    ).rejects.toEqual(new BadRequestException('This id is the id of another card'));
+    ).rejects.toEqual(
+      new BadRequestException({
+        message: 'This id is the id of another card',
+        code: 'entry_id_taken',
+      }),
+    );
     // Refused by the race read, after the insert: not by the first read.
     expect(supabase.inserted['match_penalties']).toHaveLength(1);
     expect(recomputeMatchScore).not.toHaveBeenCalled();
@@ -133,7 +145,7 @@ describe('PenaltiesService', () => {
   it('a failed read on the race path is an error too', async () => {
     const { service, supabase } = cardDoor({
       maybeSingles: [null, FAILED_READ],
-      insertError: { message: 'duplicate key value violates unique constraint' },
+      insertError: UUID_TAKEN,
     });
 
     await expect(
@@ -198,7 +210,12 @@ describe('PenaltiesService', () => {
         },
         { userId: 'scorekeeper-1' },
       ),
-    ).rejects.toEqual(new BadRequestException('This id is the id of another card'));
+    ).rejects.toEqual(
+      new BadRequestException({
+        message: 'This id is the id of another card',
+        code: 'entry_id_taken',
+      }),
+    );
     expect(replayAnswer).not.toHaveBeenCalled();
     expect(recomputeMatchScore).not.toHaveBeenCalled();
   });
@@ -593,6 +610,8 @@ describe('PenaltiesService', () => {
       matches: {
         maybeSingle: {
           id: 'match-2',
+          // Ended by its forfeit: the resend has none to write (ruling 1207).
+          status: 'completed',
           red_registration_id: 'reg-red',
           blue_registration_id: 'reg-blue',
           phase_id: 'phase-1',
@@ -610,7 +629,7 @@ describe('PenaltiesService', () => {
       { recomputeMatchScore: vi.fn() } as never,
       undefined,
       undefined,
-      undefined,
+      {} as never,
       undefined,
       fighterStatusDouble(),
     );
@@ -837,6 +856,13 @@ describe('PenaltiesService', () => {
   it('settles again when the tablet sends that black card again', async () => {
     const supabase = fakeSupabase({
       ...DISQUALIFYING_TOURNAMENT,
+      // Ended by its forfeit: the resend has none to write (ruling 1207).
+      matches: {
+        maybeSingle: {
+          ...(DISQUALIFYING_TOURNAMENT.matches?.maybeSingle as object),
+          status: 'completed',
+        },
+      },
       match_penalties: {
         maybeSingle: {
           id: 'penalty-1',
@@ -856,7 +882,7 @@ describe('PenaltiesService', () => {
       { recomputeMatchScore: vi.fn() } as never,
       undefined,
       undefined,
-      undefined,
+      {} as never,
       undefined,
       status,
     );
@@ -1099,6 +1125,7 @@ function fakeSupabase(state: TableState) {
     const api = {
       select: vi.fn(() => api),
       eq: vi.fn(() => api),
+      lte: vi.fn(() => api),
       in: vi.fn(() => api),
       is: vi.fn(() => api),
       // `.limit()` is chained by the built-in penalty-ruleset lookup, which

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
 import {
   CLUB_START_FORFEIT_RULES,
   FFAMHE_FORFEIT_RULES,
@@ -166,18 +166,19 @@ describe('a forfeit settles its Fighter, after its own writes', () => {
     expect(status.calls[0]!.input.completedBout).toEqual({ matchId: 'm1', unitId: 'round-2' });
   });
 
+  // Ruling 1212: never a disqualification lost under an answered success.
   it('a settle that fails is a server error, never the 400 of a refused forfeit', async () => {
     const { forfeit, status } = bout(ASKS);
     status.settle.mockRejectedValueOnce(new Error('the database is away'));
     const failure = await forfeit('injury', false).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toEqual(new Error('the database is away'));
     expect(failure).not.toBeInstanceOf(BadRequestException);
   });
 
   it('settles last: a settle that fails leaves the forfeit whole, for its retry to settle', async () => {
     const { db, forfeit, status } = bout(ASKS);
     status.settle.mockRejectedValueOnce(new Error('the database is away'));
-    await forfeit('injury', false).catch(() => undefined);
+    await expect(forfeit('injury', false)).rejects.toThrow('the database is away');
     // Its record, and the result it produced stamped on it.
     expect(inserted(db).map((row) => row['match_id'])).toEqual(['m1']);
     expect(status.settle).toHaveBeenCalledTimes(1);
@@ -192,14 +193,34 @@ describe('a forfeit settles its Fighter, after its own writes', () => {
 });
 
 describe('every retry of the forfeit door settles', () => {
-  const ownRecord = earlierForfeit({ id: 'ff-m1', match_id: 'm1' });
+  const MOVED = {
+    before: 'checked_in',
+    after: 'withdrawn',
+    forfeited: 0,
+    broughtBack: 0,
+    moved: true,
+  };
+  const ownRecord = earlierForfeit({
+    id: 'ff-m1',
+    match_id: 'm1',
+    winner_registration_id: 'reg-blue',
+    resulting_match_state: { status: 'completed' },
+  });
+  /** The bout as its first send completed it. */
+  const ENDED = { status: 'completed', winner_registration_id: 'reg-blue', end_reason: 'forfeit' };
 
   it('a forfeit sent again on its bout, closed by its first send, settles, then is refused', async () => {
-    const { forfeit, status } = bout(ASKS, [ownRecord], 'pool', { status: 'completed' });
+    const { forfeit, status } = bout(ASKS, [ownRecord], 'pool', ENDED);
     await expect(forfeit('injury', false)).rejects.toThrow('Match is already closed');
     expect(settles(status)).toEqual([{ fighter: 'reg-red@tournament-1', after: [] }]);
     // The bout its first send completed is handed on again: its bracket fills (ruling 109).
     expect(status.calls[0]!.input.completedBout).toEqual({ matchId: 'm1', unitId: 'phase-1' });
+  });
+
+  it('closed by its first send, whose settle moves the Fighter now: done (ruling 1214)', async () => {
+    const { forfeit, status } = bout(ASKS, [ownRecord], 'pool', ENDED);
+    status.settle.mockResolvedValueOnce(MOVED);
+    await expect(forfeit('injury', false)).resolves.toMatchObject({ id: 'ff-m1' });
   });
 
   it('the other Fighter’s record on a closed bout settles nobody', async () => {
@@ -215,11 +236,13 @@ describe('every retry of the forfeit door settles', () => {
     expect(status.calls).toEqual([]);
   });
 
-  it('a forfeit sent again on a bout back in play answers its record, and settles', async () => {
+  it('a forfeit sent again on a bout still in play completes it (ruling 1211), answers its record, and settles', async () => {
     const { db, forfeit, status } = bout(ASKS, [ownRecord]);
     await expect(forfeit('injury', false)).resolves.toMatchObject({ id: 'ff-m1' });
     expect(inserted(db)).toEqual([]);
-    expect(settles(status)).toEqual([{ fighter: 'reg-red@tournament-1', after: [] }]);
+    expect(settles(status)).toEqual([
+      { fighter: 'reg-red@tournament-1', after: ['matches:update', 'match_forfeits:update'] },
+    ]);
   });
 });
 
@@ -233,10 +256,17 @@ describe('taking a forfeit back settles its Fighter: no status it found is writt
     downstream_match_ids: [],
     previous_match_state: { status: 'running', red_score: 2, blue_score: 3 },
     resulting_match_state: {},
+    winner_registration_id: 'reg-blue',
   });
+  /** The bout its record completed. */
+  const HELD = {
+    status: 'completed',
+    winner_registration_id: 'reg-blue',
+    end_reason: 'forfeit',
+  };
 
   it('settles once the record is stamped, and writes no status', async () => {
-    const { db, service, status } = bout(ASKS, [standing], 'pool', { status: 'completed' });
+    const { db, service, status } = bout(ASKS, [standing], 'pool', HELD);
     await service.voidForfeit('ff-m1');
     expect(settles(status)).toEqual([expect.objectContaining({ fighter: 'reg-red@tournament-1' })]);
     const stamp = writesTo(db, 'match_forfeits').find((write) =>

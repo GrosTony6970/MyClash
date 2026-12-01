@@ -48,7 +48,7 @@ function makeChain(result: unknown) {
     order: vi.fn(),
     limit: vi.fn(),
   });
-  for (const key of ['select', 'eq', 'in', 'order', 'limit']) {
+  for (const key of ['select', 'eq', 'in', 'order', 'gt', 'limit']) {
     (chain as unknown as Record<string, unknown>)[key] = vi.fn().mockReturnValue(chain);
   }
   return chain;
@@ -77,6 +77,9 @@ function queueTables(opts: {
   }
   if (opts.matches !== undefined) {
     fromMock.mockReturnValueOnce(makeChain({ data: opts.matches, error: null }));
+    // Paged by id: a non-empty page is followed by an empty one.
+    const paged = Array.isArray(opts.matches) && opts.matches.length > 0;
+    if (paged) fromMock.mockReturnValueOnce(makeChain({ data: [], error: null }));
   }
   if (opts.pools !== undefined) {
     fromMock.mockReturnValueOnce(makeChain({ data: opts.pools, error: null }));
@@ -338,10 +341,9 @@ describe('ScheduleGridService', () => {
     expect(result[0]!.redFighterName).toBe('Alice');
     expect(result[0]!.blueFighterName).toBe('Bob');
 
-    // queueTables pushes chains in order: tournaments, phases, matches, names.
-    // The names view lookup is the 4th from() call; .limit() lifts PostgREST's
-    // default 1000-row cap so large events aren't silently truncated.
-    const namesChain = fromMock.mock.results[3]!.value;
+    // queueTables pushes chains in order: tournaments, phases, matches, the empty last page of
+    // matches, names. The names view lookup is the 5th from() call.
+    const namesChain = fromMock.mock.results[4]!.value;
     expect(namesChain.limit).toHaveBeenCalledWith(1);
   });
 

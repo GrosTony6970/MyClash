@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ROUND_CODE_INPUTS } from '../matches/round-code.helper';
 import { SupabaseService } from '../supabase/supabase.service';
 import { sideColorsFromScoringConfig, type SideColors } from '../events/side-colors';
@@ -17,6 +17,7 @@ export type {
   PublicSwissRound,
   PublicSwissRounds,
 } from './swiss-public-rounds.map';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * The answer for a Tournament with no Swiss phase, and so for an unknown id (with
@@ -107,7 +108,7 @@ export class SwissPublicRoundsService {
           'registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation)))',
       )
       .eq('phase_id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_entrants', error);
     return buildFighterIndex((data ?? []) as unknown as EntrantNameRow[]);
   }
 
@@ -117,7 +118,7 @@ export class SwissPublicRoundsService {
       .select('id, round_number, status, bye_registration_id, pairing_meta_json')
       .eq('phase_id', phaseId)
       .order('round_number', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
     return (data ?? []) as unknown as PublicRoundRow[];
   }
 
@@ -131,7 +132,7 @@ export class SwissPublicRoundsService {
           ROUND_CODE_INPUTS,
       )
       .eq('phase_id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []) as unknown as PublicMatchRow[];
   }
 }

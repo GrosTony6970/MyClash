@@ -34,16 +34,16 @@ import {
 const API_SRC = path.resolve(__dirname, '..');
 
 /**
- * ~6,400 pairs over ~1,800 chains resolve today. The floors sit ~20% under, so
- * ordinary churn never trips them but a parser that lost a whole construct
- * does. Raise them if they ever start looking generous — NEVER lower one to
- * make a change pass; that is the failure mode this guard exists to prevent.
+ * 7,255 pairs over 2,062 chains resolve today. The floors sit just under, so a
+ * small removal never trips them but a parser that lost a construct does. Raise
+ * them as the API grows — NEVER lower one to make a change pass; that is the
+ * failure mode this guard exists to prevent.
  */
-const MIN_RESOLVED_PAIRS = 5_000;
-const MIN_CHAINS = 1_450;
+const MIN_RESOLVED_PAIRS = 7_200;
+const MIN_CHAINS = 2_040;
 
-/** ~1,070 pairs sit inside embeds today. Same rule as above: raise, never lower. */
-const MIN_EMBEDDED_PAIRS = 950;
+/** 1,088 pairs sit inside embeds today. Same rule as above: raise, never lower. */
+const MIN_EMBEDDED_PAIRS = 1_075;
 
 const schema = buildMigrationSchema();
 const { refs, embeds, counts } = scanApiSources(API_SRC);
@@ -150,13 +150,52 @@ describe('the scanner understands PostgREST chains', () => {
          .select('*, leagues:league_id(id, name), persons!inner(global_person_id), sum:cost_eur.sum()')
          .eq('phases.tournament_id', id)
          .order('created_at', { referencedTable: 'phases' });
-       this.supabase.service.from('tournaments').insert({ ...buildRow(x), id });
+       this.supabase.service.from('tournaments').insert({ ...buildRow(x), [side]: id });
+       this.supabase.service.from('tournaments').update(buildRow(x));
        this.supabase.service.from('tournaments').select(COLUMNS);`,
       'fixture.ts',
       skipCounts,
     );
     expect(found, 'nothing above names a column on `tournaments`').toEqual([]);
-    expect(skipCounts.chains, 'all three are still recognised as queries').toBe(3);
+    expect(skipCounts.chains, 'all four are still recognised as queries').toBe(4);
+    expect(skipCounts.skipped).toEqual({
+      'select embed/alias/aggregate': 3,
+      'embed unparsed': 1,
+      'eq() dotted/complex path': 1,
+      'order on embedded table': 1,
+      'spread in a row': 1,
+      'computed key in a row': 1,
+      'update() row not a static literal': 1,
+      'select not a literal': 1,
+    });
+  });
+
+  /**
+   * The seat of a no-show's reserve wrote `{ [seat.slotSide]: toId, updated_at: … }` on
+   * `bracket_slots`, which has no `updated_at`: the computed key hid the literal one beside it.
+   */
+  it('reads the literal keys beside a computed key or a spread, and counts those two', () => {
+    const skipCounts = emptyCounts();
+    const found = scanSource(
+      `this.supabase.service.from('bracket_slots')
+         .update({ [seat.slotSide]: toId, updated_at: new Date().toISOString() });
+       this.supabase.service.from('penalties')
+         .insert([{ ...base, reason }, rowOf(x), { 'note': null, givenAt: now }]);`,
+      'fixture.ts',
+      skipCounts,
+    );
+    expect(found.map((ref) => `${ref.table}.${ref.column}`)).toEqual([
+      'bracket_slots.updated_at',
+      'penalties.reason',
+      'penalties.note',
+      // No table has it: named, so that the check below can say so.
+      'penalties.givenAt',
+    ]);
+    expect(skipCounts.skipped).toEqual({
+      'computed key in a row': 1,
+      'spread in a row': 1,
+      'row of a list not a literal': 1,
+    });
   });
 
   it('reads an embed as written: its target, its plain columns and the embeds inside it', () => {

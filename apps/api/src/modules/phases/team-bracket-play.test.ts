@@ -209,6 +209,44 @@ describe('a team bracket of four plays to a champion', () => {
   });
 });
 
+describe('a result handed on twice (ruling 1214)', () => {
+  /** What handing this result on once more answers. */
+  const again = (play: ReturnType<typeof setup>, boutId: string) =>
+    play.completion.onMatchCompleted(boutId);
+
+  it('moves the bracket once: the repeat finds it all done', async () => {
+    const play = setup();
+    Object.assign(play.row('matches', 'm-R1P1'), { status: 'completed', winner_team_id: 'team-1' });
+
+    expect(await again(play, 'm-R1P1')).toBe(true);
+    play.row('matches', 'm-R1P1');
+    expect(await again(play, 'm-R1P1')).toBe(false);
+  });
+
+  it.each([
+    ['its slot', 'bracket_slots', 'slot-R2P1', teamSides(null, null)],
+    ['its bout alone', 'matches', 'm-R2P1', teamBout(null, null)],
+  ])('a first hand-on that left %s behind: the repeat moves it', async (_, table, id, empty) => {
+    const play = setup();
+    await play.win('m-R1P1', 'team-1');
+    Object.assign(play.row(table, id), empty);
+
+    expect(await again(play, 'm-R1P1')).toBe(true);
+  });
+
+  it('the Tournament it completes counts, once', async () => {
+    const play = setup();
+    await play.win('m-R1P1', 'team-1');
+    await play.win('m-R1P2', 'team-2');
+    await play.win('m-R2P1', 'team-2');
+    Object.assign(play.row('matches', 'm-R2P2'), { status: 'completed', winner_team_id: 'team-3' });
+
+    expect(await again(play, 'm-R2P2')).toBe(true);
+    play.row('matches', 'm-R2P2');
+    expect(await again(play, 'm-R2P2')).toBe(false);
+  });
+});
+
 describe('a semi-final of a team bracket changes its result', () => {
   it('a result with no winner empties the final, and the final refuses Start (ruling 960)', async () => {
     const play = setup();

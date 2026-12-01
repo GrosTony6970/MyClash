@@ -76,6 +76,8 @@ export interface PlatformLogEntry {
   firstSeenAt?: string;
   /** True when the operator can silence this entry. `query_error` only. */
   resolvable?: boolean;
+  /** `ai_usage` only: a call that is not done (0292). Its cost is an estimate, or 0. */
+  usageStatus?: 'pending' | 'failed';
 }
 
 export interface PlatformLogListResponse {
@@ -399,7 +401,7 @@ export class AdminPlatformLogService {
   ): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('ai_usage_log')
-      .select('id, feature, model, provider, cost_eur, called_at');
+      .select('id, feature, model, provider, cost_eur, called_at, status');
     if (fromDate) q = q.gte('called_at', fromDate) as typeof q;
     if (toDate) q = q.lte('called_at', toDate) as typeof q;
 
@@ -415,12 +417,13 @@ export class AdminPlatformLogService {
       return {
         id: `ai_usage:${r['id'] as string}`,
         category: 'ai_usage',
-        severity: 'info',
+        severity: r['status'] === 'failed' ? 'warning' : 'info',
         occurredAt: r['called_at'] as string,
         title: (r['feature'] as string | null) ?? null,
         detail: parts.length ? parts.join(' · ') : null,
         actorUserId: null,
         href: null,
+        ...notDone(r['status']),
       };
     });
   }
@@ -560,6 +563,11 @@ export class AdminPlatformLogService {
     this.logger.warn(`platform-log: ${table} query failed — ${message}; contributing 0 rows.`);
     return [];
   }
+}
+
+/** A paid AI call still running, or failed (0292): said, so that it is not read as completed. */
+function notDone(status: unknown): Pick<PlatformLogEntry, 'usageStatus'> {
+  return status === 'pending' || status === 'failed' ? { usageStatus: status } : {};
 }
 
 function asMessage(err: unknown): string {

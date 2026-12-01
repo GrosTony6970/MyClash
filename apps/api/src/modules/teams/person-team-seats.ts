@@ -1,9 +1,10 @@
-import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AssignmentSummary, TeamSeat } from '@myclash/types/person-assignments';
 import { sideKey } from '@myclash/types/side-key';
 import { runningTeamBouts } from './team-bout-running';
 import { isTeamPersonKeyViolation } from './team-refusals';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * A Person on a team, when the Person is deleted (slice 1c-2a call 13, ruling 1107). The story:
@@ -49,7 +50,7 @@ async function slotsOf(db: SupabaseClient, personId: string): Promise<PersonSlot
     .from('team_slots')
     .select(PERSON_SLOTS_SELECT)
     .eq('person_id', personId);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the read of team_slots', error);
   return ((data ?? []) as unknown as SlotRow[]).map((row) => {
     const team = first(row.teams);
     const tournament = first(team?.tournaments ?? null);
@@ -151,14 +152,14 @@ export async function personInTeamRefusal(
  */
 export async function deletePersonSlots(db: SupabaseClient, personId: string): Promise<void> {
   const { error } = await db.from('team_slots').delete().eq('person_id', personId);
-  if (error) throw new BadRequestException(error.message);
+  if (error) throw databaseFailed('the write of team_slots', error);
 }
 
 /**
  * What a refused Person delete answers. THE RACE, named: a members write that names the Person
  * between the check (or the seat delete) and the Person delete fails the Person delete at commit
  * (23503 on the deferred key). That is the same `person_in_team`, naming the team read again; a
- * failed read names no team. Anything else: a 400 with the database's text.
+ * failed read names no team. Anything else: what `databaseFailed` answers.
  */
 export async function personDeleteRefusal(
   db: SupabaseClient,
@@ -166,7 +167,7 @@ export async function personDeleteRefusal(
   eventId: string,
   error: { code?: string | null; message?: string | null },
 ): Promise<Error> {
-  if (!isTeamPersonKeyViolation(error)) return new BadRequestException(error.message);
+  if (!isTeamPersonKeyViolation(error)) return databaseFailed('the write of persons', error);
   try {
     return personInTeam(await slotsOf(db, personId), eventId);
   } catch (err) {

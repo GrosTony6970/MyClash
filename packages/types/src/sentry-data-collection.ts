@@ -120,7 +120,9 @@ const SELECTOR_REMOVED = '[selector-removed]';
 // Stops at a space, a quote or a backslash too: in a log line the code is followed by
 // ` HTTP/2.0"` or `","`, and a URL holds none of them, so a URL is masked as before.
 const PASS_TOKEN = /(\/event-passes\/)[^/?#\s"'\\]+/g;
-const ABSOLUTE = /^([a-z][a-z0-9+.-]*:)\/\/(?:[^@/?#]*@)?([^/?#]*)(.*)$/i;
+// The rest is anything, line breaks too: a rest of `.` failed on one, after a try at every length
+// of the host (quadratic), and the URL was sent whole, user info included.
+const ABSOLUTE = /^([a-z][a-z0-9+.-]*:)\/\/(?:[^@/?#]*@)?([^/?#]*)([^]*)$/i;
 const SELECTOR_ATTRIBUTE = /\[([\w-]+)="[^"]*"\]/g;
 const SELECTOR_OPENER = /\[[\w-]+="/;
 
@@ -143,12 +145,10 @@ function scrubUrl(value: string, rule: Rule): string {
 }
 
 /** A name or a transaction can hold a URL after a verb (`GET https://…?t=`):
- *  each space-separated word is scrubbed as a URL. */
+ *  each space-separated word is scrubbed as a URL, then each URL found inside it
+ *  (after a tab, a line break, a quote or a bracket). */
 function scrubText(value: string, rule: Rule): string {
-  return value
-    .split(' ')
-    .map((word) => scrubUrl(word, rule))
-    .join(' ');
+  return value.replace(/[^ ]+/g, (word) => scrubUrlsInText(scrubUrl(word, rule), rule));
 }
 
 /** An address that is ours by definition — the request being served, a stack
@@ -206,7 +206,9 @@ function setField(bag: Bag | undefined, key: string, fn: (s: string) => string):
   }
 }
 
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>()]+/gi;
+// From the LAST letter of the scheme: the letters before it are text the scrub keeps as they are.
+// From the first, a long run of letters with no `://` was read again from each one (quadratic).
+const URL_IN_TEXT = /[a-z][0-9+.-]*:\/\/[^\s"'<>()]+/gi;
 
 /** Free text (a console argument, a stack, an error message) can quote a URL:
  *  each one in it is scrubbed. Found by the probe: a console stack held the

@@ -3,10 +3,13 @@
  *
  * The story: Lyon Blades (3 seats) has Anna on seat 2, Ben on seat 1, Chloé as a Reserve and the
  * Captain, and Dan, who left: his row is retired. Paris Sabres has nobody yet.
+ * `liveSeatsOf` reads the same story from the members' side: one seat row per member.
  */
 import { describe, expect, it } from 'vitest';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import {
+  liveSeatsOf,
   teamRostersOf,
   teamWireOf,
   uncheckedTeam,
@@ -20,12 +23,18 @@ const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, ' +
-  'is_captain, retired_at, persons(given_name, family_name, global_person_id))';
+  'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
-const person = (given: string, family: string, globalPersonId: string | null) => ({
+const person = (
+  given: string,
+  family: string,
+  globalPersonId: string | null,
+  rating: { hema_ratings_id?: string | null; global_persons?: { hema_ratings_id: string } } = {},
+) => ({
   given_name: given,
   family_name: family,
   global_person_id: globalPersonId,
+  ...rating,
 });
 const slot = (
   personId: string,
@@ -46,10 +55,26 @@ const team = (id: string, name: string, slots: unknown[] = []) => ({
   team_slots: slots,
 });
 
+// Anna's HEMA Ratings id is her row's; Chloé's row has none, so it is her profile's.
 const lyon = team(LYON, 'Lyon Blades', [
-  slot('p-anna', 2, person('Anna', 'Martin', 'g-anna')),
+  slot(
+    'p-anna',
+    2,
+    person('Anna', 'Martin', 'g-anna', {
+      hema_ratings_id: ' 101 ',
+      global_persons: { hema_ratings_id: '999' },
+    }),
+  ),
   slot('p-dan', 3, person('Dan', 'Roux', 'g-dan'), { retired_at: '2026-11-01T10:00:00Z' }),
-  slot('p-chloe', null, person('Chloé', 'Durand', 'g-chloe'), { is_captain: true }),
+  slot(
+    'p-chloe',
+    null,
+    person('Chloé', 'Durand', 'g-chloe', {
+      hema_ratings_id: null,
+      global_persons: { hema_ratings_id: '303' },
+    }),
+    { is_captain: true },
+  ),
   slot('p-ben', 1, person('Ben', 'Petit', null)),
 ]);
 
@@ -63,13 +88,21 @@ describe('teamRostersOf', () => {
       ['Paris Sabres', []],
     ]);
     expect(rosters[0]!.members).toEqual([
-      { personId: 'p-ben', position: 1, captain: false, name: 'Ben Petit', globalPersonId: null },
+      {
+        personId: 'p-ben',
+        position: 1,
+        captain: false,
+        name: 'Ben Petit',
+        globalPersonId: null,
+        hemaRatingsId: null,
+      },
       {
         personId: 'p-anna',
         position: 2,
         captain: false,
         name: 'Anna Martin',
         globalPersonId: 'g-anna',
+        hemaRatingsId: '101',
       },
       {
         personId: 'p-chloe',
@@ -77,6 +110,7 @@ describe('teamRostersOf', () => {
         captain: true,
         name: 'Chloé Durand',
         globalPersonId: 'g-chloe',
+        hemaRatingsId: '303',
       },
     ]);
     // Paged by id: the first page, then the empty one after the last id.
@@ -131,6 +165,7 @@ describe('uncheckedTeam', () => {
     captain: false,
     name: 'X',
     globalPersonId,
+    hemaRatingsId: null,
   });
   const full = [member(1, 'g1'), member(2, 'g2'), member(3, 'g3')];
 
@@ -174,6 +209,7 @@ describe('uncheckedTeamIdsOf', () => {
     captain: false,
     name: 'Anna',
     globalPersonId: 'g-anna',
+    hemaRatingsId: null,
   };
 
   // Paris was deleted after the board read its bouts: the roster read does not return it.
@@ -182,6 +218,67 @@ describe('uncheckedTeamIdsOf', () => {
     expect(uncheckedTeamIdsOf([LYON, PARIS, 'team-oslo'], rosters)).toEqual(
       new Set([PARIS, 'team-oslo']),
     );
+  });
+});
+
+describe('liveSeatsOf', () => {
+  const SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name)';
+  const seatRow = (id: string, personId: string, position: number | null, retiredAt = null) => ({
+    id,
+    person_id: personId,
+    team_id: LYON,
+    tournament_id: T_A,
+    position,
+    retired_at: retiredAt as string | null,
+    teams: { name: 'Lyon Blades' },
+  });
+  const seats = [
+    seatRow('s-1', 'p-anna', 2),
+    seatRow('s-2', 'p-chloe', null),
+    { ...seatRow('s-3', 'p-dan', 3), retired_at: '2026-11-01T10:00:00Z' },
+    seatRow('s-4', 'p-ben', 1),
+  ];
+
+  // Ruling 1106: a Reserve fights the whole team Match, so her seat counts like Anna's Slot.
+  it("reads the live seats of these Persons, Slot holders and Reserves, with the team's name", async () => {
+    const db = mockSupabase({ team_slots: { rows: seats } });
+    const read = await liveSeatsOf(db.service as never, ['p-anna', 'p-chloe', 'p-dan']);
+
+    expect(read).toEqual([
+      { personId: 'p-anna', teamId: LYON, tournamentId: T_A, position: 2, teamName: 'Lyon Blades' },
+      {
+        personId: 'p-chloe',
+        teamId: LYON,
+        tournamentId: T_A,
+        position: null,
+        teamName: 'Lyon Blades',
+      },
+    ]);
+    // Live rows only (ruling 1135: the roster now), paged by id: the first page, then the empty
+    // one after the last id.
+    expect(selectsFor(db.from, 'team_slots')).toEqual([SEAT_SELECT, SEAT_SELECT]);
+    expect(filtersFor(db.from, 'team_slots', 'in')).toEqual([
+      ['person_id', ['p-anna', 'p-chloe', 'p-dan']],
+      ['person_id', ['p-anna', 'p-chloe', 'p-dan']],
+    ]);
+    expect(filtersFor(db.from, 'team_slots', 'is')).toEqual([
+      ['retired_at', null],
+      ['retired_at', null],
+    ]);
+    expect(filtersFor(db.from, 'team_slots', 'order')).toEqual([['id'], ['id']]);
+    expect(filtersFor(db.from, 'team_slots', 'gt')).toEqual([['id', 's-2']]);
+    expect(filtersFor(db.from, 'team_slots', 'limit')).toEqual([[1000], [1000]]);
+  });
+
+  it('reads nothing for no Person', async () => {
+    const db = mockSupabase({ team_slots: { rows: seats } });
+    expect(await liveSeatsOf(db.service as never, [])).toEqual([]);
+    expect(db.from).not.toHaveBeenCalled();
+  });
+
+  it('throws on a refused page, for the caller to answer', async () => {
+    const db = mockSupabase({ team_slots: { data: null, error: { message: 'boom' } as never } });
+    await expect(liveSeatsOf(db.service as never, ['p-anna'])).rejects.toThrow(PageReadFailed);
   });
 });
 

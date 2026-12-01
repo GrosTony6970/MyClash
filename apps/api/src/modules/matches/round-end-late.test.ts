@@ -199,7 +199,7 @@ describe('a late "End round" the server already holds', () => {
 
     expect(await refusalOf(scoring.endRoundOnTime(BOUT, STAFF, endRound('10:01:30')))).toEqual({
       status: 400,
-      code: undefined,
+      code: 'entry_id_taken',
     });
     wroteNothing(db);
   });

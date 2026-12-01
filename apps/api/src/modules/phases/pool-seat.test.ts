@@ -19,7 +19,7 @@ const ANNA = {
 
 describe('poolSeatOf', () => {
   it('keys a team seat by its team id, with no Registration and no person', () => {
-    expect(poolSeatOf(null, LYON, new Map())).toMatchObject({
+    expect(poolSeatOf(null, LYON, new Map(), new Map())).toMatchObject({
       sideId: 'team-lyon',
       kind: 'team',
       registrationId: null,
@@ -29,7 +29,7 @@ describe('poolSeatOf', () => {
   });
 
   it('keys a Fighter seat by its Registration id', () => {
-    expect(poolSeatOf(ANNA, null, new Map())).toMatchObject({
+    expect(poolSeatOf(ANNA, null, new Map(), new Map())).toMatchObject({
       sideId: 'reg-anna',
       kind: 'individual',
       registrationId: 'reg-anna',
@@ -38,6 +38,8 @@ describe('poolSeatOf', () => {
   });
 
   it('throws for a seat that names neither a Registration nor a team', () => {
-    expect(() => poolSeatOf(null, null, new Map())).toThrow('A Pool seat names no entrant');
+    expect(() => poolSeatOf(null, null, new Map(), new Map())).toThrow(
+      'A Pool seat names no entrant',
+    );
   });
 });

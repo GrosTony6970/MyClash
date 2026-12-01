@@ -45,13 +45,37 @@ const REOPENS_ONE = 'organizer.bracketPage.voidRecordBodyReopensOne';
 const REOPENS_MANY = 'organizer.bracketPage.voidRecordBodyReopensMany';
 const CHILD_STAYS_WITHDRAWN = 'organizer.bracketPage.voidRecordBodyChildStaysWithdrawn';
 const CHILD_PARENT_GONE = 'organizer.bracketPage.voidRecordBodyChildParentGone';
+const REPLACED = 'organizer.bracketPage.voidRecordBodyReplaced';
 
 /** Restore + un-advance: true of every record, and the whole story for most. */
 function standalone(): VoidConfirmCopy {
   return { body: [{ key: RESTORES }, { key: UNADVANCES }], hint: null };
 }
 
-export function voidConfirmCopy(cascade: ForfeitCascade | null | undefined): VoidConfirmCopy {
+/**
+ * The other bouts a root record closed. A `root` with no live children is not a shape the API
+ * produces — role is derived from the count. Falling through rather than trusting it keeps the copy
+ * from reading "the 0 other bouts" if that ever changes.
+ */
+function reopens(cascade: ForfeitCascade | null | undefined): CopyLine | null {
+  if (cascade?.role !== 'root' || cascade.childCount === 0) return null;
+  return cascade.childCount === 1
+    ? { key: REOPENS_ONE }
+    : { key: REOPENS_MANY, values: { count: cascade.childCount } };
+}
+
+/** `replaced`: a reserve closed the record by taking its Fighter's place (`replaced_at`). */
+export function voidConfirmCopy(
+  cascade: ForfeitCascade | null | undefined,
+  replaced = false,
+): VoidConfirmCopy {
+  const others = reopens(cascade);
+  // The bout is the reserve's: no result goes back, and nobody is un-advanced.
+  if (replaced) {
+    const line = { key: REPLACED };
+    return { body: others ? [line, others] : [line], hint: line };
+  }
+
   // No cascade block — a record read before this shipped, or a response that
   // lost it. Say only what is true of every record; guessing `root` here would
   // reinstate the lie this function exists to remove.
@@ -67,15 +91,8 @@ export function voidConfirmCopy(cascade: ForfeitCascade | null | undefined): Voi
     return { body: [{ key: RESTORES }, line], hint: line };
   }
 
-  // `root` with no live children is not a shape the API produces — role is
-  // derived from the count. Falling through rather than trusting it keeps the
-  // copy from reading "the 0 other bouts" if that ever changes.
-  if (cascade.role === 'root' && cascade.childCount > 0) {
-    const line =
-      cascade.childCount === 1
-        ? { key: REOPENS_ONE }
-        : { key: REOPENS_MANY, values: { count: cascade.childCount } };
-    return { body: [{ key: RESTORES }, line, { key: UNADVANCES }], hint: line };
+  if (others) {
+    return { body: [{ key: RESTORES }, others, { key: UNADVANCES }], hint: others };
   }
 
   return standalone();

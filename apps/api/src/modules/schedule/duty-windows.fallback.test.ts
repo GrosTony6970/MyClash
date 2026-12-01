@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
-import { resolveDutyWindows, resolvePoolSpans } from './duty-windows';
+import { blockSpans } from '@myclash/schedule-core';
+import { resolveDutyWindows, resolvePoolBouts, type BlockBoutWindow } from './duty-windows';
 
 /**
  * Duty and Pool ends when the Event's sheet cannot be read: each Match ends at
@@ -53,6 +54,13 @@ function db(over: { sheet?: unknown; matches?: unknown[] } = {}) {
 
 const logger = () => ({ warn: vi.fn() });
 
+/** Pool X's span, as the person page builds it from the read bouts. */
+const poolSpanOf = (bouts: BlockBoutWindow[]) =>
+  blockSpans(
+    bouts.map((bout) => ({ ...bout, blockKey: 'pool-x' })),
+    new Map(),
+  ).get('pool-x');
+
 describe('duty and Pool ends when the sheet cannot be read', () => {
   it('ends a Match duty at the next bout on its piste, and says the lengths were lost', async () => {
     const { client, supabase } = db();
@@ -83,16 +91,22 @@ describe('duty and Pool ends when the sheet cannot be read', () => {
   it("spans a Pool to the latest next-bout end of its bouts, not its last bout's", async () => {
     const { client } = db();
 
-    const [spans, duties] = await Promise.all([
-      resolvePoolSpans(client, logger(), EVENT, [{ poolId: 'pool-x' }]),
+    const [bouts, duties] = await Promise.all([
+      resolvePoolBouts(client, logger(), EVENT, ['pool-x']),
       resolveDutyWindows(client, logger(), [
         { id: 'd-pool', eventId: EVENT, matchId: null, poolId: 'pool-x' },
       ]),
     ]);
 
-    const window = { startsAt: '2026-06-01T10:00:00.000Z', endsAt: '2026-06-01T10:50:00.000Z' };
-    expect(spans).toEqual([{ poolId: 'pool-x', ...window }]);
-    expect(duties.get('d-pool')).toEqual(window);
+    // The person page's span and the Pool duty's window agree.
+    expect(poolSpanOf(bouts)).toEqual({
+      startMs: Date.parse('2026-06-01T10:00:00Z'),
+      endMs: Date.parse('2026-06-01T10:50:00Z'),
+    });
+    expect(duties.get('d-pool')).toEqual({
+      startsAt: '2026-06-01T10:00:00.000Z',
+      endsAt: '2026-06-01T10:50:00.000Z',
+    });
   });
 
   it('gives a Pool no end while any of its placed bouts has none', async () => {
@@ -100,11 +114,10 @@ describe('duty and Pool ends when the sheet cannot be read', () => {
     // its end is unknown, and it may be the bout that runs last.
     const { client } = db({ matches: MATCHES.filter((m) => m.id !== 'z1') });
 
-    const spans = await resolvePoolSpans(client, logger(), EVENT, [{ poolId: 'pool-x' }]);
+    const bouts = await resolvePoolBouts(client, logger(), EVENT, ['pool-x']);
 
-    expect(spans).toEqual([
-      { poolId: 'pool-x', startsAt: '2026-06-01T10:00:00.000Z', endsAt: null },
-    ]);
+    expect(bouts.find((bout) => bout.id === 'x2')?.endMs).toBeNull();
+    expect(poolSpanOf(bouts)).toEqual({ startMs: Date.parse('2026-06-01T10:00:00Z'), endMs: null });
   });
 
   it("uses a readable sheet's lengths, and reads nothing for the fallback", async () => {

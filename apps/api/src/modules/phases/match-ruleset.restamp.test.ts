@@ -78,7 +78,7 @@ describe('restampUnstartedMatches', () => {
     const supabase = stampAnswering({ data: null, error: { message: 'the write was refused' } });
 
     await expect(restampUnstartedMatches(supabase.service as never, 't1')).rejects.toThrow(
-      /^The bouts of t1 did not take its ruleset: the write was refused$/,
+      /^The bouts of t1 did not take its ruleset: no code$/,
     );
   });
 
@@ -93,7 +93,7 @@ describe('restampUnstartedMatches', () => {
     });
 
     await expect(restampUnstartedMatches(supabase.service as never, 't1')).rejects.toThrow(
-      'The bouts of t1 did not take its ruleset: The Tournament has no ruleset pair',
+      'The bouts of t1 did not take its ruleset: check_violation (23514)',
     );
   });
 });

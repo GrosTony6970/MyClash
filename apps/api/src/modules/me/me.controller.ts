@@ -12,13 +12,14 @@
  */
 
 import { Controller, Get, Query, Req, UnauthorizedException } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import type { PublicReader } from '../../common/auth/competition-visibility';
 import { getStaffSession } from '../../common/auth/identity';
 import { SupabaseService } from '../supabase/supabase.service';
+import { UpcomingResponseDto } from './dto/upcoming-response.dto';
 import { withOwnPhotos } from './me-event-photos';
-import { MeEventsService } from './me-events.service';
+import { MeEventsService, type UpcomingAnswer } from './me-events.service';
 
 async function resolveUserId(req: FastifyRequest, supabase: SupabaseService): Promise<string> {
   const authHeader = req.headers['authorization'];
@@ -69,7 +70,11 @@ export class MeController {
 
   @Get('upcoming')
   @ApiOperation({ summary: "Next N fights + referee slots across all the user's events" })
-  async upcoming(@Req() req: FastifyRequest, @Query('limit') limit?: string) {
+  @ApiOkResponse({ type: UpcomingResponseDto })
+  async upcoming(
+    @Req() req: FastifyRequest,
+    @Query('limit') limit?: string,
+  ): Promise<UpcomingAnswer> {
     const reader = await resolveReader(req, this.supabase);
     const parsed = Number.parseInt(limit ?? '5', 10);
     const n = Math.min(20, Math.max(1, Number.isFinite(parsed) ? parsed : 5));

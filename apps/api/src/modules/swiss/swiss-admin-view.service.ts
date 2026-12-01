@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ROUND_CODE_INPUTS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { recommendedRoundCount } from '@myclash/rules/scheduling';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -13,6 +13,7 @@ import {
   type PublicMatchRow,
 } from './swiss-public-rounds.map';
 import type { SwissConfig } from './dto/swiss-config.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Everything the organiser's Swiss route reads, in one request.
@@ -164,7 +165,7 @@ export class SwissAdminViewService {
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in']);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of registrations', error);
     return count ?? 0;
   }
 
@@ -176,7 +177,7 @@ export class SwissAdminViewService {
           'registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation)))',
       )
       .eq('phase_id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_entrants', error);
     return buildFighterIndex((data ?? []) as unknown as EntrantNameRow[]);
   }
 
@@ -190,7 +191,7 @@ export class SwissAdminViewService {
           ROUND_CODE_INPUTS,
       )
       .eq('phase_id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []) as unknown as PublicMatchRow[];
   }
 }

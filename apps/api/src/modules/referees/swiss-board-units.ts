@@ -30,6 +30,8 @@ export interface SwissUnitMatch {
   scheduledAt: string | null;
   redRegistrationId: string | null;
   blueRegistrationId: string | null;
+  /** A voided bout leaves the phase's span (`block-commitments.ts`). */
+  status: string;
 }
 
 export interface SwissBoardUnit {

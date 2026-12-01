@@ -10,7 +10,7 @@
  * completion %, referee workload).
  */
 
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { computeFinalRanking, rankingBracketShape } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
 import { CLOCK_SKEW_REPORT_MS } from '../events/clock-reconciliation';
@@ -43,6 +43,7 @@ import type {
   TournamentStatsDetailResponse,
   WeaponTargetStats,
 } from './dto/event-stats.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 interface EventRow {
   id: string;
@@ -305,7 +306,7 @@ export class EventStatsService {
       .eq('event_id', eventId)
       .eq('scope_type', 'match')
       .not('match_id', 'is', null);
-    if (assignErr) throw new BadRequestException(assignErr.message);
+    if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
 
     type AssignRow = {
       match_id: string;
@@ -373,7 +374,7 @@ export class EventStatsService {
       .select('match_id, card, voided')
       .in('tournament_id', tournamentIds)
       .eq('voided', false);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_penalties', error);
     return ((data ?? []) as Array<{ match_id: string; card: string; voided: boolean }>).map(
       (r) => ({
         matchId: r.match_id,
@@ -390,7 +391,7 @@ export class EventStatsService {
       .select('match_id, voided')
       .in('tournament_id', tournamentIds)
       .eq('voided', false);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_protests', error);
     return ((data ?? []) as Array<{ match_id: string; voided: boolean }>).map((r) => ({
       matchId: r.match_id,
       voided: r.voided,
@@ -406,7 +407,7 @@ export class EventStatsService {
       .from('global_persons')
       .select('id, given_name, family_name')
       .in('id', personIds);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_persons', error);
     for (const r of (data ?? []) as Array<{
       id: string;
       given_name: string | null;
@@ -461,7 +462,7 @@ export class EventStatsService {
         'device_id, device_label, quarantined_count, peak_quarantined_count, reason_codes, last_reported_at',
       )
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of scoring_device_sync_reports', error);
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
       deviceId: String(row['device_id']),
       deviceLabel: (row['device_label'] as string | null) ?? null,
@@ -484,7 +485,7 @@ export class EventStatsService {
       .from('match_forfeits')
       .select('reason, voided_at, matches!inner(phases!inner(tournaments!inner(event_id)))')
       .eq('matches.phases.tournaments.event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_forfeits', error);
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
       reason: String(row['reason']),
       voided: row['voided_at'] != null,
@@ -496,7 +497,7 @@ export class EventStatsService {
       .from('event_arrivals')
       .select('via, reversed_at')
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_arrivals', error);
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
       via: String(row['via']),
       reversed: row['reversed_at'] != null,
@@ -514,7 +515,7 @@ export class EventStatsService {
       .select('clock_skew_ms')
       .eq('event_id', eventId)
       .not('clock_skew_ms', 'is', null);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_staff_accounts', error);
     return ((data ?? []) as Array<{ clock_skew_ms: number | null }>).filter(
       (row) => Math.abs(Number(row.clock_skew_ms ?? 0)) >= CLOCK_SKEW_REPORT_MS,
     ).length;
@@ -526,7 +527,7 @@ export class EventStatsService {
       .select('id, organization_id, slug, name')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     const event = data as EventRow;
     await this.orgs.assertOrgRole(event.organization_id, userId, 'scorekeeper');
@@ -539,7 +540,7 @@ export class EventStatsService {
       .select('id, slug, name, weapon, color, status')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     return (data ?? []) as TournamentRow[];
   }
 
@@ -550,7 +551,7 @@ export class EventStatsService {
       .eq('id', tournamentId)
       .eq('event_id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data)
       throw new NotFoundException(`Tournament ${tournamentId} not found in event ${eventId}`);
   }
@@ -561,7 +562,7 @@ export class EventStatsService {
       .select('club_id')
       .eq('event_id', eventId)
       .not('club_id', 'is', null);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     const clubs = new Set(
       ((data ?? []) as Array<{ club_id: string | null }>)
         .map((r) => r.club_id)

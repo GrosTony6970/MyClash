@@ -139,7 +139,7 @@ function setup(status: string, caller: Caller, { piste = LICE, round = 1 } = {})
   const db = database(status, piste, round);
   const staff = new StaffService(
     db as never,
-    { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
+    { assertOrgRole: vi.fn().mockResolvedValue('editor') } as never,
     { verify: () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff' }) } as never,
     {} as never,
   );

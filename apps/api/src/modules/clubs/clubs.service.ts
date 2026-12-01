@@ -1,11 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { UploadLimit } from '../../common/read-upload';
+import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
@@ -17,6 +19,8 @@ import type {
   CreateClubDto,
   UpdateClubDto,
 } from './dto/clubs.dto';
+import { databaseFailed } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
 
 export interface BulkClubActionResult {
   succeeded: number;
@@ -97,7 +101,7 @@ export class ClubsService {
       .is('archived_at', null)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of clubs', error);
     if (!data) throw new NotFoundException(`Club "${slug}" not found`);
     return data;
   }
@@ -130,8 +134,8 @@ export class ClubsService {
       .single();
 
     if (error) {
-      if (error.message.includes('unique')) throw new ConflictException('Club slug already exists');
-      throw new BadRequestException(error.message);
+      if (error.code === UNIQUE_VIOLATION) throw new ConflictException('Club slug already exists');
+      throw databaseFailed('the write of clubs', error);
     }
     return data;
   }
@@ -153,7 +157,7 @@ export class ClubsService {
     if (status !== 'all') query = query.eq('status', status) as typeof query;
 
     const { data, error } = await query;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of club_review_requests', error);
     return data ?? [];
   }
 
@@ -165,7 +169,7 @@ export class ClubsService {
       .from('clubs')
       .update({ unverified: 'false', archived_at: null })
       .eq('id', proposedClubId);
-    if (verify.error) throw new BadRequestException(verify.error.message);
+    if (verify.error) throw databaseFailed('the write of clubs', verify.error);
 
     return this.updateReviewRequest(id, {
       status: 'approved',
@@ -179,27 +183,26 @@ export class ClubsService {
     await this.getClubById(existingClubId);
     const proposedClubId = request.proposed_club_id;
 
-    const operations = [
-      this.supabase.service
-        .from('global_persons')
-        .update({ club_id: existingClubId })
-        .eq('club_id', proposedClubId),
-      this.supabase.service
-        .from('persons')
-        .update({ club_id: existingClubId })
-        .eq('club_id', proposedClubId),
-      this.supabase.service
-        .from('fighter_clubs')
-        .update({ club_id: existingClubId })
-        .eq('club_id', proposedClubId),
-      this.supabase.service
-        .from('clubs')
-        .update({ archived_at: new Date().toISOString() })
-        .eq('id', proposedClubId),
-    ];
-    const results = await Promise.all(operations);
-    const failed = results.find((result) => result.error);
-    if (failed?.error) throw new BadRequestException(failed.error.message);
+    // Each write beside its table, so a failure names its own.
+    const moved = (['global_persons', 'persons', 'fighter_clubs'] as const).map(
+      (table) =>
+        [
+          table,
+          this.supabase.service
+            .from(table)
+            .update({ club_id: existingClubId })
+            .eq('club_id', proposedClubId),
+        ] as const,
+    );
+    const archived = this.supabase.service
+      .from('clubs')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('id', proposedClubId);
+    const writes = [...moved, ['clubs', archived] as const];
+    const results = await Promise.all(writes.map(([, write]) => write));
+    for (const [i, { error }] of results.entries()) {
+      if (error) throw databaseFailed(`the write of ${writes[i]![0]}`, error);
+    }
 
     return this.updateReviewRequest(id, {
       status: 'linked',
@@ -215,7 +218,7 @@ export class ClubsService {
       .from('clubs')
       .update({ archived_at: new Date().toISOString() })
       .eq('id', request.proposed_club_id);
-    if (archive.error) throw new BadRequestException(archive.error.message);
+    if (archive.error) throw databaseFailed('the write of clubs', archive.error);
 
     return this.updateReviewRequest(id, {
       status: 'rejected',
@@ -241,7 +244,7 @@ export class ClubsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of clubs', error);
     if (!data) throw new NotFoundException(`Club ${id} not found`);
     return data;
   }
@@ -275,7 +278,7 @@ export class ClubsService {
         contentType: file.mimetype,
         upsert: true,
       });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw storageFailed('the upload of a club logo', error);
 
     const { data } = this.supabase.service.storage.from(CLUB_LOGO_BUCKET).getPublicUrl(path);
     await this.update(id, { logoUrl: data.publicUrl });
@@ -289,7 +292,7 @@ export class ClubsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (lookupError) throw new BadRequestException(lookupError.message);
+    if (lookupError) throw databaseFailed('the read of clubs', lookupError);
     if (!club) throw new NotFoundException(`Club ${id} not found`);
 
     const current = (club as { id: string; logo_url: string | null }).logo_url;
@@ -301,7 +304,7 @@ export class ClubsService {
     const bucket = this.supabase.service.storage.from(CLUB_LOGO_BUCKET);
     const { data: objects, error: listError } = await bucket.list(prefix);
     if (listError && !/not found/iu.test(listError.message)) {
-      throw new BadRequestException(listError.message);
+      throw storageFailed('the list of a club logo folder', listError);
     }
     const keys = (objects ?? [])
       .map((obj) => (obj && typeof obj === 'object' ? (obj as { name?: string }).name : undefined))
@@ -309,9 +312,7 @@ export class ClubsService {
       .map((name) => `${prefix}/${name}`);
     if (keys.length > 0) {
       const { error: removeError } = await bucket.remove(keys);
-      if (removeError && !/not found/iu.test(removeError.message)) {
-        throw new BadRequestException(removeError.message);
-      }
+      if (removeError) throw storageFailed('the removal of club logo files', removeError);
     }
 
     const { data: updated, error: updateError } = await this.supabase.service
@@ -324,7 +325,7 @@ export class ClubsService {
       .eq('id', id)
       .select('id, logo_url')
       .single();
-    if (updateError) throw new BadRequestException(updateError.message);
+    if (updateError) throw databaseFailed('the write of clubs', updateError);
     return updated as { id: string; logo_url: null };
   }
 
@@ -341,7 +342,7 @@ export class ClubsService {
         .select('*')
         .single();
 
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of clubs', error);
       return { deleted: false, mode, cleanupApplied: false, archived: true };
     }
 
@@ -374,7 +375,7 @@ export class ClubsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of clubs', error);
     if (!data) throw new NotFoundException(`Club ${id} not found`);
     return data;
   }
@@ -386,7 +387,7 @@ export class ClubsService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of club_review_requests', error);
     if (!data) throw new NotFoundException(`Club review request ${id} not found`);
     return data as {
       id: string;
@@ -403,7 +404,7 @@ export class ClubsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of club_review_requests', error);
     return data;
   }
 
@@ -423,13 +424,17 @@ export class ClubsService {
     return { globalPersons, eventPersons, fighterClubLinks };
   }
 
-  private async countReferences(table: string, column: string, value: string): Promise<number> {
+  private async countReferences(
+    table: 'global_persons' | 'persons' | 'fighter_clubs',
+    column: string,
+    value: string,
+  ): Promise<number> {
     const { count, error } = await this.supabase.service
       .from(table)
       .select('id', { count: 'exact', head: true })
       .eq(column, value);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return count ?? 0;
   }
 
@@ -439,15 +444,18 @@ export class ClubsService {
       this.supabase.service.from('persons').update({ club_id: null }).eq('club_id', id),
       this.supabase.service.from('fighter_clubs').delete().eq('club_id', id),
     ];
+    // The table of each write, in the order of `operations`: a failure names its own.
+    const tables = ['global_persons', 'persons', 'fighter_clubs'] as const;
 
     const results = await Promise.all(operations);
-    const failed = results.find((result) => result.error);
-    if (failed?.error) throw new BadRequestException(failed.error.message);
+    for (const [i, { error }] of results.entries()) {
+      if (error) throw databaseFailed(`the write of ${tables[i]}`, error);
+    }
   }
 
   private async deleteClubRow(id: string) {
     const { error } = await this.supabase.service.from('clubs').delete().eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of clubs', error);
   }
 
   // ── Verify / Unverify ────────────────────────────────────────────────────
@@ -469,7 +477,7 @@ export class ClubsService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of clubs', error);
     if (!data) throw new NotFoundException(`Club ${id} not found`);
 
     await this.writeAuditLog(
@@ -501,7 +509,7 @@ export class ClubsService {
         await this.setVerified(id, verified, actorUserId);
         succeeded += 1;
       } catch (err) {
-        errors.push({ id, message: err instanceof Error ? err.message : 'Update failed' });
+        errors.push({ id, message: bulkRowReason(err) });
       }
     }
     await this.writeAuditLog(
@@ -525,7 +533,7 @@ export class ClubsService {
         await this.deleteClub(id, 'archive');
         succeeded += 1;
       } catch (err) {
-        errors.push({ id, message: err instanceof Error ? err.message : 'Archive failed' });
+        errors.push({ id, message: bulkRowReason(err) });
       }
     }
     await this.writeAuditLog(actorUserId, 'club.bulk_archive', 'club', 'batch', {
@@ -553,8 +561,7 @@ export class ClubsService {
         await this.deleteClub(id, 'safe');
         succeeded += 1;
       } catch (err) {
-        const message = extractBlockerMessage(err);
-        errors.push({ id, message });
+        errors.push({ id, message: bulkRowReason(err) });
       }
     }
     await this.writeAuditLog(actorUserId, 'club.bulk_safe_delete', 'club', 'batch', {
@@ -581,7 +588,7 @@ export class ClubsService {
         await this.deleteClub(id, 'cleanup');
         succeeded += 1;
       } catch (err) {
-        errors.push({ id, message: err instanceof Error ? err.message : 'Cleanup delete failed' });
+        errors.push({ id, message: bulkRowReason(err) });
       }
     }
     await this.writeAuditLog(actorUserId, 'club.bulk_cleanup_delete', 'club', 'batch', {
@@ -634,7 +641,7 @@ export class ClubsService {
     for (const id of ids) {
       const { error } = await this.supabase.service.from('clubs').update(patch).eq('id', id);
       if (error) {
-        errors.push({ id, message: error.message });
+        errors.push({ id, message: bulkRowReason(databaseFailed('the write of clubs', error)) });
       } else {
         succeeded += 1;
       }
@@ -668,12 +675,22 @@ export class ClubsService {
   }
 }
 
+/** The club's slug is taken. */
+const UNIQUE_VIOLATION = '23505';
+
+const bulkLogger = new Logger('ClubsBulk');
+
+/** The reason of a bulk row that failed for no reason of the request: the fault is in the log. */
+const BULK_ROW_FAILED = 'This club could not be changed.';
+
 /**
- * Pulls a human-readable message out of the BadRequestException the safe-
- * delete path throws. The exception carries `response.blockers` plus a
- * `message` string; for partial-failure UI we just want a short reason.
+ * What a failed row of a bulk door says, in its 200 answer: the one owner of the five doors' rows.
+ * An answer meant for the caller keeps its sentence (the database's refusal, the safe delete's
+ * blockers, not found). Anything else (a fault in our words, a plain `Error` that may carry a
+ * database's text) says one fixed sentence, and the log says its kind or our words.
  */
-function extractBlockerMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return 'Delete failed';
+function bulkRowReason(err: unknown): string {
+  if (err instanceof HttpException) return err.message;
+  bulkLogger.error(`A club of a bulk change failed: ${logReason(err)}`);
+  return BULK_ROW_FAILED;
 }

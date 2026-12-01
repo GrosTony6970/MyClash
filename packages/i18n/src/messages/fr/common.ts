@@ -18,6 +18,15 @@ export const common = {
     readOnlyMode:
       'MyClash est en maintenance. Rien ne peut être enregistré pour le moment. Réessayez plus tard.',
     fileTooLarge: 'Ce fichier dépasse la limite de {mb} Mo.',
+    databaseRefused:
+      'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
+    storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',
+    aiBudgetExceeded: {
+      key: 'Cet appel dépasserait le budget IA de votre clé.',
+      organization: "Cet appel dépasserait le budget IA de l'organisation.",
+      platform: 'Cet appel dépasserait le budget IA de la plateforme.',
+      event: 'Cet appel dépasserait le plafond IA de cet événement.',
+    },
   },
   cancel: 'Annuler',
   error: 'Une erreur est survenue.',
@@ -184,6 +193,7 @@ export const common = {
       running: 'En cours',
       completed: 'Terminé',
       failed: 'Échec',
+      budgetReached: 'Arrêté : budget atteint',
     },
     leagueUserRole: {
       owner: 'Propriétaire',

@@ -4,8 +4,8 @@
  * In-app tournament view for the personal space. Renders the SAME tab content
  * as the public `/e/[eventSlug]/t/[tournamentSlug]` page (Pools · Pool matches ·
  * Standings · Bracket · Final ranking) but inside the `/me` shell, and
- * highlights the logged-in user's own row/slot via `highlightRegistrationId`
- * (their registration id for this tournament; null when they're referee-only).
+ * highlights the logged-in user's own row/slot via `highlightSideId` (their side key for this
+ * tournament: their Registration id, or their team id; null when they're referee-only).
  */
 
 import { useEffect, useState } from 'react';
@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
+import { sideKey } from '@myclash/types/side-key';
 import { useMyEvents } from '@/components/me/hooks';
 import { HubLoading, HubNotFound } from '@/components/me/EventHubChrome';
 import {
@@ -50,9 +51,12 @@ export default function PersonalTournamentPage() {
   const [notFound, setNotFound] = useState(false);
 
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
-  // The viewer's registration in THIS tournament (null when referee-only).
-  const highlightRegistrationId =
-    myEvent?.tournaments.find((tr) => tr.slug === tournamentSlug)?.registrationId ?? null;
+  const myEntry = myEvent?.tournaments.find((tr) => tr.slug === tournamentSlug) ?? null;
+  // Her side here: her Registration, or her team in a team Tournament (ruling 1137). Never both:
+  // the database refuses a Registration in a team Tournament and a team in an individual one
+  // (`entrant_kind_holds`, `team_slots_team_fkey`, `entrant_kind_is_settled`, 0281), and "my
+  // events" fails before it would send both (`sideKey` throws).
+  const highlightSideId = sideKey(myEntry?.registrationId, myEntry?.team?.id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,12 +83,12 @@ export default function PersonalTournamentPage() {
   // Resolve which pools are "yours" (fight in and/or referee) for the Pool List
   // ring + name highlight + auto-scroll. Empty/null when the viewer has no role
   // in this tournament. The bracket self-focus is driven separately inside
-  // BracketLive off highlightRegistrationId.
+  // BracketLive off highlightSideId.
   const self = buildSelfPoolHighlight({
     refereeOf: myEvent?.refereeOf ?? [],
     tournamentName: tournament.name,
     pools,
-    highlightRegistrationId,
+    highlightSideId,
   });
   // Bracket referee self-highlight: the viewer's own match-scoped assignments in
   // this tournament, keyed `${bracketSlotId}::${role}` to match each MatchCard's
@@ -180,7 +184,7 @@ export default function PersonalTournamentPage() {
                     }))}
                     accentColor={accentColor}
                     colorToken={tournamentColor}
-                    highlightRegistrationId={highlightRegistrationId}
+                    highlightSideId={highlightSideId}
                     ringPoolIds={self.ringPoolIds}
                     refereeRowKeys={self.refereeRowKeys}
                     wide
@@ -200,7 +204,7 @@ export default function PersonalTournamentPage() {
                   tournamentSlug={tournamentSlug}
                   colorToken={tournamentColor}
                   teams={teams}
-                  highlightRegistrationId={highlightRegistrationId}
+                  highlightSideId={highlightSideId}
                 />
               ),
             },
@@ -215,7 +219,7 @@ export default function PersonalTournamentPage() {
                   bracketSize={bracketSize}
                   colorToken={tournamentColor}
                   teams={teams}
-                  highlightRegistrationId={highlightRegistrationId}
+                  highlightSideId={highlightSideId}
                 />
               ),
             },
@@ -224,10 +228,7 @@ export default function PersonalTournamentPage() {
               label: t('publicApp.tournament.tabs.swiss'),
               visible: swissTabVisible,
               panel: (
-                <SwissRoundsView
-                  tournamentId={tournament.id}
-                  highlightRegistrationId={highlightRegistrationId}
-                />
+                <SwissRoundsView tournamentId={tournament.id} highlightSideId={highlightSideId} />
               ),
             },
             {
@@ -253,7 +254,7 @@ export default function PersonalTournamentPage() {
                     weapon={tournament.weapon}
                     podium={podium}
                     podiumDecided={podiumDecided}
-                    highlightRegistrationId={highlightRegistrationId}
+                    highlightSideId={highlightSideId}
                     personalView
                     refereeSelfKeys={refereeSelfKeys}
                     sideColors={tournament.sideColors}
@@ -282,7 +283,7 @@ export default function PersonalTournamentPage() {
                   secondChanceTarget={data.secondChanceTarget}
                   bronzeMatch={data.bronzeMatch}
                   repechageEntryRound={data.repechageEntryRound}
-                  highlightRegistrationId={highlightRegistrationId}
+                  highlightSideId={highlightSideId}
                 />
               ),
             },

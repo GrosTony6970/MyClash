@@ -53,7 +53,7 @@ export const MATCH_SELECT = '*, phases(id, type, tournament_id, config_json)';
 export const SNAPSHOT_SELECT =
   'status, red_score, blue_score, winner_registration_id, winner_team_id, ended_at, end_reason';
 export const BOUT_SIDE_SELECT =
-  'id, status, red_registration_id, red_team_id, blue_registration_id, blue_team_id';
+  'id, status, red_registration_id, red_team_id, blue_registration_id, blue_team_id, winner_registration_id, winner_team_id, end_reason';
 
 /** The built-in penalty ruleset, with `rules` as its forfeit rules. */
 export const builtIn = (rules: ForfeitRules) => ({
@@ -117,7 +117,7 @@ const tablesOf = (setup: Setup) => ({
 export function teamBout(setup: Setup = {}) {
   const db = mockSupabase(tablesOf(setup));
   const completion = {
-    onMatchCompleted: vi.fn(async (_matchId: string) => undefined),
+    onMatchCompleted: vi.fn(async (_matchId: string) => false),
     onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
   };
   const service = new MatchForfeitsService(

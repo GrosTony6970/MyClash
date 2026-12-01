@@ -33,7 +33,7 @@ describe('the MCP door, over HTTP', () => {
       result: { serverInfo: { name: string; version: string } };
     };
     expect(body.result.serverInfo.name).toBe('myclash');
-    expect(body.result.serverInfo.version).toBe('1.3.0');
+    expect(body.result.serverInfo.version).toBe('1.4.0');
   });
 
   it('lists every tool, sorted', async () => {
@@ -70,6 +70,18 @@ describe('the MCP door, over HTTP', () => {
       'tournament_standings',
       'whoami',
     ]);
+  });
+
+  // Ruling 1110: a Match of her team is said as hers, "your team", by the three tools that list one.
+  it('tells the model to say "your team" in my_events, my_schedule and my_upcoming alike', async () => {
+    const res = await rpc('tools/list');
+    const body = (await res.json()) as {
+      result: { tools: { name: string; description: string }[] };
+    };
+    const described = (name: string) => body.result.tools.find((t) => t.name === name)?.description;
+    expect(described('my_events')).toContain('say "your team"');
+    expect(described('my_schedule')).toContain('say "your team"');
+    expect(described('my_upcoming')).toContain('say "your team"');
   });
 
   it('refuses a limit past the cap before the tool runs', async () => {

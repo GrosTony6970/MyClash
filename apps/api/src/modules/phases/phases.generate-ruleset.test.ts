@@ -16,7 +16,7 @@ import { rulesOf, withStampedRules } from './match-rules.fixtures';
  * generation half made: a phase with no Pools, a bracket with no bouts. Thrown after the
  * FORCE delete, it left no phase at all. The read now comes before both.
  */
-const RULESET_DOWN = 'The ruleset of Tournament tournament-1 was not read: connection reset';
+const RULESET_DOWN = 'The ruleset of Tournament tournament-1 was not read: no code';
 
 function makeService(seed: Record<string, TableSeed>, rulesetRead: 'fails' | 'works') {
   // The ruleset is read through the stamp of the bouts' rules: a stamp that fails is the read.

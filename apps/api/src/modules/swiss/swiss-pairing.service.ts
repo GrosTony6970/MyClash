@@ -23,6 +23,9 @@ import {
   type SwissEntrantRecord,
   type SwissRoundRecord,
 } from './swiss-snapshot';
+import { databaseFailed } from '../../common/database-failed';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
+import { captureApiException } from '../../common/observability/sentry';
 
 /**
  * The Swiss commit path: plan a round, write it (`swiss-commit.ts`), schedule it.
@@ -137,8 +140,10 @@ export class SwissPairingService {
     // AFTER scheduling, so the message can name the piste. Swallowed on
     // failure for the same reason `scheduleRound` is: this runs inside
     // MatchCompletionService, which is documented as never throwing, and an
-    // un-notified round is recoverable where an unpaired one is not.
-    await this.notifyRoundPublished(roundId, roundNumber);
+    // un-notified round is recoverable where an unpaired one is not. Not waited
+    // for (hard rule 3): the pad's save runs this, and the queue's client
+    // retries for minutes when Redis is down. It never throws.
+    void this.notifyRoundPublished(roundId, roundNumber);
 
     this.logger.log(
       `swiss round ${roundNumber} committed phase=${phaseId} matches=${matchIds.length} bye=${plan.byeRegistrationId ?? 'none'}`,
@@ -214,7 +219,7 @@ export class SwissPairingService {
    * `mode: 'pool'` is the greedy fan-out, which is what a Swiss round wants: a
    * round is a flat set of simultaneous bouts spread ACROSS pistes, with no
    * tree to respect. Failure is logged, not thrown — an unscheduled round is
-   * recoverable from the schedule grid, an unpaired one is not.
+   * recoverable from the schedule grid, an unpaired one is not. It is reported too.
    */
   private async scheduleRound(phaseId: string, matchIds: string[]): Promise<void> {
     if (!this.programme || matchIds.length === 0) return;
@@ -231,6 +236,11 @@ export class SwissPairingService {
       });
     } catch (err) {
       this.logger.warn(`swiss round scheduling failed for phase ${phaseId}: ${describe(err)}`);
+      // The round is written and its caller is a bout's completion: nobody asks again. A refusal of
+      // the programme is the organiser's to fix.
+      if (isReportedFault(problemOf(err))) {
+        captureApiException(err, { door: 'swiss/schedule-round' });
+      }
     }
   }
 
@@ -253,22 +263,27 @@ export class SwissPairingService {
   private async eventAndLices(
     phaseId: string,
   ): Promise<{ eventId: string; liceIds: string[] } | null> {
-    const { data } = await this.supabase.service
+    // Read after the round is written, inside `scheduleRound`'s catch (ruling 1162): a read that
+    // fails is logged and reported there, never "no piste". Read as none, the round stayed off the
+    // pistes in silence.
+    const { data, error } = await this.supabase.service
       .from('phases')
       .select('tournaments(event_id)')
       .eq('id', phaseId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of phases', error);
     const embed = (data as { tournaments?: unknown } | null)?.tournaments;
     // Many-to-one embeds are objects; normalise defensively (embed-flip trap).
     const tournament = Array.isArray(embed) ? embed[0] : embed;
     const eventId = (tournament as { event_id?: string } | null)?.event_id;
     if (!eventId) return null;
 
-    const { data: lices } = await this.supabase.service
+    const { data: lices, error: licesError } = await this.supabase.service
       .from('lices')
       .select('id')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
+    if (licesError) throw databaseFailed('the read of lices', licesError);
     return { eventId, liceIds: ((lices ?? []) as Array<{ id: string }>).map((l) => l.id) };
   }
 
@@ -287,11 +302,13 @@ export class SwissPairingService {
   }
 
   async loadContext(phaseId: string): Promise<SwissContext | null> {
-    const { data: phase } = await this.supabase.service
+    const { data: phase, error } = await this.supabase.service
       .from('phases')
       .select('id, type, config_json, tournament_id')
       .eq('id', phaseId)
       .maybeSingle();
+    // Read as "not a Swiss phase", a blip left the next round unpaired with no word.
+    if (error) throw databaseFailed('the read of phases', error);
     const row = phase as {
       id: string;
       type: string;
@@ -317,7 +334,7 @@ export class SwissPairingService {
       .from('swiss_entrants')
       .select('registration_id, withdrawn_at_round, missed_rounds')
       .eq('phase_id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_entrants', error);
     return (
       (data ?? []) as Array<{
         registration_id: string;
@@ -340,7 +357,7 @@ export class SwissPairingService {
       )
       .eq('phase_id', phaseId)
       .order('round_number', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
 
     // Double cast: the concatenated select string defeats Supabase's literal
     // type inference, which then resolves the row type to GenericStringError.

@@ -18,6 +18,9 @@ export interface ScheduleMatch {
    *  API sent it. */
   fallbackEndsAt?: string | null;
   opponentName: string | null;
+  /** Her team, when she fights the bout as a member of one: then the side, scores and result
+   *  are the team's. Null for her own bout; absent in a copy cached before the API sent it. */
+  teamName?: string | null;
   redScore: number;
   blueScore: number;
   /** Result from this person's side, decided server-side from the recorded winner. Null
@@ -200,6 +203,11 @@ export interface MyEventTournament {
   swissRoundCount: number | null;
   seed: number | null;
   bibNumber: number | null;
+  /**
+   * Her team, in a team Tournament she holds a live seat in (`registered`, with no
+   * `registrationId`). `position` is her Seat; null for a Reserve. Null for a Fighter's entry.
+   */
+  team: { id: string; name: string; position: number | null } | null;
 }
 
 export interface MyEventRefereeOf {
@@ -270,6 +278,14 @@ export interface UpcomingItem {
   poolName: string | null;
   liceName: string | null;
   opponentName: string | null;
+  /** Her team, for a bout she fights as a member of one; null otherwise. */
+  teamName: string | null;
   isRed: boolean | null;
   role: string | null;
+}
+
+/** `GET /me/upcoming`: her soonest items, and whether an Event could not be read (ruling 1143). */
+export interface UpcomingAnswer {
+  items: UpcomingItem[];
+  partial: boolean;
 }

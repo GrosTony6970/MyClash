@@ -12,13 +12,8 @@
  * Active time = sum of (resume_at - start_at) intervals.
  * Current active time = sum of closed intervals + (now - last_start) if running.
  */
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { CLOCK_STATUS_REFUSED_CODE } from '@myclash/types/clock-status-refused';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type`: Nest needs the runtime class for DI metadata.
 import { MatchCompletionService } from '../phases/match-completion.service';
@@ -35,6 +30,7 @@ import { startCopyOf } from './start-copy';
 import { takeLevelStep, type LateLevelPress } from './level-step';
 import { endRefusal } from './level-at-time-refusal';
 import { isOver } from '../../common/live-status';
+import { databaseFailed } from '../../common/database-failed';
 import { eventResultsFrozen } from './event-results-frozen';
 import {
   againOnCollision,
@@ -54,6 +50,7 @@ import {
 import { matchLocked } from './match-locked';
 import { assertBothSides, sidesOf } from './bout-sides';
 import { scoredBeforeReset } from './hit-before-reset';
+import { matchNotFound } from './pad-refusals';
 import { pressedBeforeReopen } from './press-before-reopen';
 import { nextSequence, takeBackRow } from './timeline-sequence';
 import { resetAfterLevelStep } from './reset-after-level-step';
@@ -62,13 +59,19 @@ import type { LevelStep } from '@myclash/rulesets';
 import { CLOCK_ACTIONS_FROM, foldClock } from '@myclash/rules';
 
 /**
- * Asked by an End once every refusal of its door has passed: did the sheet end the bout? True
- * when it did, and the End then writes nothing (`ScoringService.sheetEndedLevelBout`). Given by
- * the clock's HTTP doors only; the server's own Ends (a cap, a forfeit) decide on their own.
- * Asked HERE and not before the door: a queued End made before a Reopen, on an Event that is
- * over, or on a locked bout must meet its refusal first.
+ * Asked by an End once every refusal of its door has passed: what did the sheet do to the bout
+ * (`ScoringService.sheetEnds`)? `ended`: the sheet's score ended it, and the End writes nothing.
+ * `{ rescored }`: the sheet's score was saved over a stale row; it is the score saved, which the
+ * End lays over the row its door read (`judgedBout`). `unchanged`: the row holds the sheet's
+ * score. Given by the clock's HTTP doors only; the server's own Ends (a cap, a forfeit) decide on
+ * their own. Asked HERE and not before the door: a queued End made before a Reopen, on an Event
+ * that is over, or on a locked bout must meet its refusal first. It throws before the door writes
+ * anything.
  */
-export type SheetEnds = (matchId: string, at?: string) => Promise<boolean>;
+export type SheetEnds = (
+  matchId: string,
+  at?: string,
+) => Promise<'ended' | 'unchanged' | { rescored: { red_score: number; blue_score: number } }>;
 
 export type ClockAction =
   | 'start'
@@ -215,7 +218,7 @@ export class ClockService {
       .order('occurred_at', { ascending: true })
       .order('sequence', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_events', error);
 
     return this.computeClockState(matchId, events ?? []);
   }
@@ -247,20 +250,12 @@ export class ClockService {
     causedAt?: string,
     sheetEnds?: SheetEnds,
   ): Promise<ClockState> {
-    // Verify match exists
-    const { data: match } = await this.supabase.service
-      .from('matches')
-      .select(BOUT_COLUMNS)
-      .eq('id', matchId)
-      .maybeSingle();
-
-    if (!match) throw new NotFoundException(`Match ${matchId} not found`);
-    // The bout's row as the rules below read it: one cast, here.
-    const row = match as unknown as Record<string, unknown>;
+    // The bout's row as the rules below read it.
+    const row = await this.boutRow(matchId);
     // Before every other rule: the caller learns the bout was won, never a transition error.
-    const completed = (match as { status?: string }).status === 'completed';
+    const completed = (row as { status?: string }).status === 'completed';
     if (completed && action !== 'end' && actor?.keepsCompleted) throw boutCompleted();
-    if ((match as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
+    if ((row as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
       throw matchLocked();
     }
     // A bout waiting for a Fighter takes no Start (operator, 2026-11-24). This door answers no
@@ -273,10 +268,12 @@ export class ClockService {
     // Validate transition
     const allowed = VALID_TRANSITIONS[current.status] ?? [];
     if (!allowed.includes(action)) {
-      throw new BadRequestException(
-        `Cannot ${action} clock when status is '${current.status}'. ` +
+      throw new BadRequestException({
+        message:
+          `Cannot ${action} clock when status is '${current.status}'. ` +
           `Allowed: ${allowed.length ? allowed.join(', ') : 'none'}`,
-      );
+        code: CLOCK_STATUS_REFUSED_CODE,
+      });
     }
 
     // Between two rounds of a best-of bout nobody fights: the clock does not
@@ -284,7 +281,7 @@ export class ClockService {
     // first, and uses a Halt, a Reopen and a Reset only, which pass.
     if (
       (action === 'start' || action === 'resume') &&
-      (match as { awaiting_round_advance?: boolean | null }).awaiting_round_advance
+      (row as { awaiting_round_advance?: boolean | null }).awaiting_round_advance
     ) {
       throw roundAwaitsAdvance();
     }
@@ -294,10 +291,10 @@ export class ClockService {
     if (action === 'reset_clock' && current.levelResolutionSteps > 0) {
       throw resetAfterLevelStep();
     }
-    // Every refusal of this door has passed: an End may ask the sheet first (`SheetEnds`).
-    if (action === 'end' && sheetEnds && (await sheetEnds(matchId))) {
-      return this.getClockState(matchId);
-    }
+    // Every refusal of this door has passed: an End asks the sheet first (`SheetEnds`).
+    const sheet = action === 'end' && sheetEnds ? await sheetEnds(matchId) : 'unchanged';
+    if (sheet === 'ended') return this.getClockState(matchId);
+    const judged = judgedBout(row, sheet);
 
     // What ending the clock would do — resolved BEFORE the event row is
     // written, because it can refuse and a refusal must leave the timeline as
@@ -306,7 +303,7 @@ export class ClockService {
     // looking at. See `endRefusal` for what a refusal says.
     const ending =
       action === 'end'
-        ? timeLimitResult(row, current.levelResolutionSteps, current.totalActiveMs)
+        ? timeLimitResult(judged, current.levelResolutionSteps, current.totalActiveMs)
         : null;
     if (ending && 'refuse' in ending) throw endRefusal(ending.refuse);
 
@@ -388,9 +385,7 @@ export class ClockService {
       return this.finishSavedPress(matchId, action, press);
     // Before the reads that judge the press (S11): a row written meanwhile collides with it.
     const sequence = await nextSequence(db, matchId);
-    const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
-    const match = data as unknown as Record<string, unknown>;
+    const match = await this.boutRow(matchId);
     if (isOver(eventStatusOf(match))) throw eventResultsFrozen();
 
     const current = await this.getClockState(matchId);
@@ -404,13 +399,13 @@ export class ClockService {
       fits: (VALID_TRANSITIONS[current.status] ?? []).includes(action),
       clockStatus: current.status,
     });
-    // Every refusal of a late press has passed (`placeLatePress`): an End may ask the sheet first.
-    if (action === 'end' && sheetEnds && (await sheetEnds(matchId, at))) {
-      return this.getClockState(matchId);
-    }
+    // Every refusal of a late press has passed (`placeLatePress`): an End asks the sheet first.
+    const sheet = action === 'end' && sheetEnds ? await sheetEnds(matchId, at) : 'unchanged';
+    if (sheet === 'ended') return this.getClockState(matchId);
+    const judged = judgedBout(match, sheet);
     const ending =
       action === 'end'
-        ? timeLimitResult(match, current.levelResolutionSteps, elapsedAt(current, at))
+        ? timeLimitResult(judged, current.levelResolutionSteps, elapsedAt(current, at))
         : null;
     if (ending && 'refuse' in ending) throw endRefusal(ending.refuse);
     const copy = action === 'start' ? startCopyOf(match, press, this.logger) : null;
@@ -425,6 +420,21 @@ export class ClockService {
       at,
       sequence,
     });
+  }
+
+  /**
+   * The bout's row as a clock door reads it first (`BOUT_COLUMNS`). A blip is a fault (a 500 the
+   * pad sends again), never "no such bout"; a bout that is not there is a 404.
+   */
+  private async boutRow(matchId: string): Promise<Record<string, unknown>> {
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .select(BOUT_COLUMNS)
+      .eq('id', matchId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of matches', error);
+    if (!data) throw matchNotFound();
+    return data as unknown as Record<string, unknown>;
   }
 
   /**
@@ -450,7 +460,13 @@ export class ClockService {
     const current = await this.getClockState(matchId);
     const last = await lastTimelineRow(db, matchId);
     if (!last || last.client_uuid !== press.clientUuid) return current;
-    const { data } = await db.from('matches').select(BOUT_COLUMNS).eq('id', matchId).maybeSingle();
+    const { data, error } = await db
+      .from('matches')
+      .select(BOUT_COLUMNS)
+      .eq('id', matchId)
+      .maybeSingle();
+    // A blip is a fault, never "nothing to finish": the resend would be answered "saved".
+    if (error) throw databaseFailed('the read of matches', error);
     const match = data as unknown as Record<string, unknown> | null;
     if (!match || !savedPressSpeaksForBout(match, last.occurred_at)) return current;
     const at = last.occurred_at;
@@ -529,7 +545,7 @@ export class ClockService {
     });
     if (!error) return sequence;
     if (step.press && error.code === UNIQUE_VIOLATION) throw new ClockRowCollided();
-    throw new BadRequestException(error.message);
+    throw databaseFailed('the write of match_events', error);
   }
 
   /**
@@ -749,12 +765,13 @@ export class ClockService {
     reason?: string,
     actor?: { userId?: string; staffAccountId?: string; canOverrideLocked?: boolean },
   ): Promise<ClockState> {
-    const { data: match } = await this.supabase.service
+    const { data: match, error } = await this.supabase.service
       .from('matches')
       .select('id, locked_at')
       .eq('id', matchId)
       .maybeSingle();
-    if (!match) throw new NotFoundException(`Match ${matchId} not found`);
+    if (error) throw databaseFailed('the read of matches', error);
+    if (!match) throw matchNotFound();
     if ((match as { locked_at?: string | null }).locked_at && !actor?.canOverrideLocked) {
       throw matchLocked();
     }
@@ -771,7 +788,7 @@ export class ClockService {
       staff_account_id: actor?.staffAccountId ?? null,
       occurred_at: new Date().toISOString(),
     });
-    if (insertErr) throw new BadRequestException(insertErr.message);
+    if (insertErr) throw databaseFailed('the write of match_events', insertErr);
     return this.getClockState(matchId);
   }
 
@@ -863,6 +880,25 @@ function clockTimeline(rawEvents: readonly TimelineRow[]) {
     clockRows.push(e);
   }
   return { clockRows, roundZeros, levelResolutionSteps };
+}
+
+/**
+ * The row an End judges: the one its door read, with the score the sheet's save just wrote laid
+ * over it (`rescored`, ruling 1156). One snapshot, never a read again: the save changed only the
+ * two scores (a bout it ended answers `ended`). Only the result is judged from it; the End's write
+ * still asks for the status and the mark its door read (`completeOnEnd`). The race, named: a
+ * desk's Reset that lands after the save meets that write, and the End is refused for what it is,
+ * a press before the Reset (`scored_before_reset`). A read again took the reset row as the one to
+ * judge, and could refuse for another reason (T14 review, Minor 1). The other race: a hit that
+ * completes the bout after the save. The overlay is judged, not the completed row: the End's write
+ * then loses to the completed bout, or, on a level or unfinished-time result, the End is refused
+ * before it. Either way the hit ended the bout, and the End had nothing left to do.
+ */
+function judgedBout(
+  read: Record<string, unknown>,
+  sheet: 'unchanged' | { rescored: { red_score: number; blue_score: number } },
+): Record<string, unknown> {
+  return sheet === 'unchanged' ? read : { ...read, ...sheet.rescored };
 }
 
 /**

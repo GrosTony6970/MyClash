@@ -7,11 +7,15 @@
  * reordered, and then asserts against the wrong response while still passing.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { RefereeMatchAssignmentsService } from './referee-match-assignments.service';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { SettingsService } from './settings.service';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+
+// This file drives failed reads on purpose: their Database log lines are not news.
+beforeEach(quietFailedCalls);
 
 const fromMock = vi.fn();
 const assertOrgRole = vi.fn();
@@ -25,6 +29,12 @@ function chain(result: unknown) {
   for (const key of ['select', 'eq', 'in', 'limit', 'order']) {
     node[key] = vi.fn().mockReturnValue(node);
   }
+  // The paged reads ask for the page after the last id: that one is empty.
+  node['gt'] = vi.fn(() => ({
+    limit: () => ({
+      then: (resolve: (v: unknown) => unknown) => resolve({ data: [], error: null }),
+    }),
+  }));
   return node;
 }
 
@@ -93,6 +103,7 @@ describe('RefereeMatchAssignmentsService', () => {
       referee_assignments: chain({
         data: [
           {
+            id: 'd-1',
             scope_type: 'match',
             match_id: 'm-1',
             pool_id: null,
@@ -101,6 +112,7 @@ describe('RefereeMatchAssignmentsService', () => {
             global_persons: { id: 'gp-1', given_name: 'Ada', family_name: 'Lovelace' },
           },
           {
+            id: 'd-2',
             scope_type: 'pool',
             match_id: null,
             pool_id: 'pool-a',
@@ -189,7 +201,7 @@ describe('RefereeMatchAssignmentsService', () => {
     expect(assignments['eq']).not.toHaveBeenCalledWith('scope_type', 'match');
     // The mock ignores the projection: each column the mapper reads is pinned by name.
     expect(assignments['select']).toHaveBeenCalledWith(
-      'scope_type, match_id, pool_id, role, conflicts_jsonb, global_persons ( id, given_name, family_name, display_name )',
+      'id, scope_type, match_id, pool_id, role, conflicts_jsonb, global_persons ( id, given_name, family_name, display_name )',
     );
   });
 
@@ -246,6 +258,7 @@ describe('RefereeMatchAssignmentsService', () => {
 
     expect(payload.registrations).toEqual([]);
     expect(payload.teamMembers).toEqual([]);
+    expect(payload.sides).toEqual([]);
     expect(registrations['select']).not.toHaveBeenCalled();
   });
 
@@ -320,12 +333,56 @@ describe('RefereeMatchAssignmentsService', () => {
     ]);
     // The mock ignores the projection: the whole string and the scope are pinned.
     expect(teams['select']).toHaveBeenCalledWith(
-      'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id))',
+      'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))',
     );
     expect(teams['in']).toHaveBeenCalledWith('tournament_id', ['t-1', 't-2']);
   });
 
-  it('answers 400, not a clean board, when the teams cannot be read', async () => {
+  /**
+   * The person check's list (ruling 1105): every side, by Person of the Event. A member with no
+   * Global Person is somebody here; a team with nobody named is listed with no people, or the
+   * board would ask again and again for a side it never hears of.
+   */
+  it('hands the board every side and its people by Person of the Event, an empty team too', async () => {
+    const empty = { ...TEAMS[0], id: 'team-empty', name: 'Empty', team_slots: [] };
+    const teams = chain({ data: [TEAMS[0], empty], error: null });
+    teams['gt'] = vi.fn().mockReturnValue(chain({ data: [], error: null }));
+    const service = makeService({
+      events: eventChain(),
+      referee_assignments: chain({ data: [], error: null }),
+      tournaments: chain({ data: [{ id: 't-1' }], error: null }),
+      registrations: chain({
+        data: [
+          { id: 'reg-1', persons: { id: 'p-1', global_person_id: 'gp-1', given_name: 'Ada' } },
+          { id: 'reg-2', persons: { id: 'p-2', global_person_id: null, given_name: 'Bea' } },
+        ],
+        error: null,
+      }),
+      teams,
+    });
+
+    const payload = await service.getForEvent('event-1', 'user-1');
+
+    expect(payload.sides).toEqual([
+      { sideId: 'reg-1', people: [{ personId: 'p-1', personName: 'Ada' }] },
+      { sideId: 'reg-2', people: [{ personId: 'p-2', personName: 'Bea' }] },
+      {
+        sideId: 'team-lyon',
+        people: [
+          { personId: 'p-ann', personName: 'Ann X' },
+          { personId: 'p-eve', personName: 'Eve X' },
+          { personId: 'p-res', personName: 'Res X' },
+        ],
+      },
+      { sideId: 'team-empty', people: [] },
+    ]);
+    // The referee half keeps its Global Person lists.
+    expect(payload.registrations).toEqual([
+      { registrationId: 'reg-1', personId: 'gp-1', personName: 'Ada' },
+    ]);
+  });
+
+  it('fails in our words, not a clean board, when the teams cannot be read', async () => {
     const service = makeService({
       events: eventChain(),
       referee_assignments: chain({ data: [], error: null }),
@@ -333,8 +390,8 @@ describe('RefereeMatchAssignmentsService', () => {
       teams: chain({ data: null, error: { message: 'boom' } }),
     });
 
-    await expect(service.getForEvent('event-1', 'user-1')).rejects.toBeInstanceOf(
-      BadRequestException,
+    await expect(service.getForEvent('event-1', 'user-1')).rejects.toThrow(
+      'a paged read of the team rosters: no code',
     );
   });
 });

@@ -14,6 +14,7 @@ import {
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import type { UpsertFeatureFlagDto } from './dto/admin-feature-flags.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 interface StoredFlag {
   key: string;
@@ -115,7 +116,7 @@ export class AdminFeatureFlagsService {
     const { data, error } = await this.supabase.service
       .from('feature_flags')
       .select('key, description, enabled, payload_json, updated_at, updated_by_user_id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of feature_flags', error);
 
     const stored = new Map<string, StoredFlag>();
     for (const row of (data ?? []) as StoredFlag[]) stored.set(row.key, row);
@@ -171,7 +172,7 @@ export class AdminFeatureFlagsService {
       updated_by_user_id: actorUserId,
       updated_at: now,
     });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of feature_flags', error);
 
     this.cache.delete(key);
     if (key === 'time_simulation') this.simCache = null;

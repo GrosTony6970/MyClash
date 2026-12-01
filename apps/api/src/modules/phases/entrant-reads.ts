@@ -1,0 +1,117 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
+import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
+import type { DrawTeam } from './team-pool-draw';
+import { databaseFailed } from '../../common/database-failed';
+
+/**
+ * The reads Pools and brackets draw a Tournament's entrants from (call 7 of slice 1c-2b, ruling
+ * 1138). PostgREST cuts a read at 1000 rows and says nothing, so each read is paged by id
+ * (`readEveryRowById`): the 1001st team or Registration is drawn too. A refused page answers
+ * through `databaseFailed` (a scrubbed 500, or a 400 `database_refused`).
+ */
+
+type Row = Record<string, unknown>;
+
+async function orRefused<T>(read: Promise<T>): Promise<T> {
+  try {
+    return await read;
+  } catch (err) {
+    if (err instanceof PageReadFailed) throw databaseFailed('a paged read of the entrants', err);
+    throw err;
+  }
+}
+
+/** A team Tournament's teams as the draw reads them, every one (a team has no status), by id. */
+export async function readTeamsForDraw(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<DrawTeam[]> {
+  const { rows } = await orRefused(
+    readEveryRowById<DrawTeam & Row>((after) => {
+      const query = db
+        .from('teams')
+        .select('id, seed, created_at')
+        .eq('tournament_id', tournamentId)
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return rows;
+}
+
+/** The rosters of a team Tournament's teams (`teamRostersOf`), for the teams' rating. */
+export function readTournamentRosters(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<TeamRoster[]> {
+  return orRefused(teamRostersOf(db, { tournamentIds: [tournamentId] }));
+}
+
+/**
+ * The active Registrations a Pool generation seats, by id, with what the spread reads: the seed,
+ * the bib, the club and the HEMA Ratings ids. `persons` is reached through `person_id`
+ * (`registrations.fighter_id` was retired in 0083); the rating is the roster row's, else the
+ * profile's (`eventHemaRatingsId`).
+ */
+export async function readPoolRegistrations(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<Row[]> {
+  const { rows } = await orRefused(
+    readEveryRowById<Row>((after) => {
+      const query = db
+        .from('registrations')
+        .select(
+          'id, seed, bib_number, persons(club_id, hema_ratings_id, global_persons(hema_ratings_id))',
+        )
+        .eq('tournament_id', tournamentId)
+        .in('status', ['registered', 'checked_in'])
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return rows;
+}
+
+/**
+ * How many Registrations a bracket takes when the organiser names no count: the active ones, the
+ * same two statuses a Pool seats. There is no `done` status (migration 0078's CHECK). Every id is
+ * read, page after page, so the 1001st counts too.
+ */
+export async function countActiveRegistrations(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<number> {
+  const { rows } = await orRefused(
+    readEveryRowById<Row>((after) => {
+      const query = db
+        .from('registrations')
+        .select('id')
+        .eq('tournament_id', tournamentId)
+        .in('status', ['registered', 'checked_in'])
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return rows.length;
+}
+
+/** Every Registration of the Tournament, whatever its status, with its HEMA Ratings ids. */
+export async function readRatedRegistrations(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<Row[]> {
+  const { rows } = await orRefused(
+    readEveryRowById<Row>((after) => {
+      const query = db
+        .from('registrations')
+        .select('id, persons(hema_ratings_id, global_persons(hema_ratings_id))')
+        .eq('tournament_id', tournamentId)
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return rows;
+}

@@ -51,7 +51,7 @@ const STATES: { [Domain in StatusLabelDomain]: ReadonlyArray<StatusOf<Domain>> }
   swissRound: ['pending', 'running', 'completed'],
   poolState: ['in_progress', 'completed'],
   aiDraft: ['draft', 'ready', 'failed', 'applied', 'rejected'],
-  scan: ['running', 'completed', 'failed'],
+  scan: ['running', 'completed', 'failed', 'budget_reached'],
   leagueUserRole: ['owner', 'admin'],
   leagueOrgRole: ['owner', 'admin', 'member'],
   leagueAttachment: ['requested', 'approved', 'rejected', 'removed'],

@@ -1,8 +1,10 @@
 /**
- * Pure conflict detection for the schedule grid. Extracted from grid.tsx
- * so the logic is testable without mounting React. The grid imports
- * `detectConflicts` and renders the resulting `Conflict[]` in its
- * banner.
+ * Pure conflict detection for the schedule grid: the side-key check. Two bouts
+ * of one side — a Fighter's Registration, or a team — that run at once. The
+ * entry check (`sideClashes`, `person-clashes.ts`) runs it and adds the same
+ * side's blocks at once (ruling 1144); the person check adds one person on two
+ * sides. Neither this nor the entry check reads the person list, so they still
+ * run while that list is out or refused. The grid renders all in one banner.
  *
  * Times are resolved in the EVENT's timezone, matching the axis geometry in
  * `@myclash/schedule-core`. The banner used to build its `time` with
@@ -29,17 +31,17 @@ export interface ScheduleMatchForConflict {
 }
 
 export interface Conflict {
-  /** The card label, not the raw number — see `conflictLabel`. */
+  /** The card label, or a block's name — see `conflictLabel` and `person-clashes.ts`. */
   matchA: string;
   matchB: string;
   /**
-   * Match ids for the two bouts. The banner names bouts by label, but labels
-   * are not unique across tournaments, so the grid's amber tint needs ids to
-   * point at the right cards. See `conflictLabel`.
+   * The bouts the line is about: the two bouts, or the person's own bouts in both
+   * blocks. The banner names bouts by label, but labels are not unique across
+   * tournaments, so the grid's tint needs ids to point at the right cards.
    */
-  matchAId: string;
-  matchBId: string;
+  matchIds: string[];
   personName: string;
+  /** `HH:MM` on the Event's clock: when the two begin to overlap. */
   time: string;
 }
 
@@ -53,18 +55,12 @@ export interface Conflict {
  * Worse, that number is not unique across tournaments: two tournaments can each
  * hold a match "2", and a cross-tournament line read "2 and 2".
  */
-function conflictLabel(m: ScheduleMatchForConflict): string {
+export function conflictLabel(
+  m: Pick<ScheduleMatchForConflict, 'roundCode' | 'matchNumberLabel'>,
+): string {
   return m.roundCode || m.matchNumberLabel;
 }
 
-/**
- * Find every pair of scheduled matches that share a fighter AND overlap
- * in time. The conflict's `personName` is always a human-readable
- * label — never a registration UUID. When the offending match doesn't
- * carry the fighter's name (bracket matches sometimes don't), we cross-
- * reference every other match in the schedule first. Only when no match
- * anywhere has the name do we fall through to "Unknown fighter".
- */
 /**
  * `HH:MM` on the event's wall clock, locale-free (identical in every locale).
  *
@@ -81,17 +77,40 @@ export function hhmmInZone(iso: string, tz: string): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-export function detectConflicts(
-  matches: ScheduleMatchForConflict[],
-  tz: string,
-  unknownFighterLabel: string,
-): Conflict[] {
-  // By side key: a Fighter, or a team that cannot fight two bouts at once either.
+/**
+ * Each side's name, by side key: a Fighter's name, or a team's, from any card that carries it.
+ * The person check's per-entry lines name an entry the same way (`person-clashes.ts`).
+ */
+export function namesBySide(
+  matches: ReadonlyArray<
+    Pick<
+      ScheduleMatchForConflict,
+      'redSideId' | 'blueSideId' | 'redFighterName' | 'blueFighterName'
+    >
+  >,
+): Map<string, string> {
   const nameBySide = new Map<string, string>();
   for (const m of matches) {
     if (m.redSideId && m.redFighterName) nameBySide.set(m.redSideId, m.redFighterName);
     if (m.blueSideId && m.blueFighterName) nameBySide.set(m.blueSideId, m.blueFighterName);
   }
+  return nameBySide;
+}
+
+/**
+ * Find every pair of scheduled matches that share a side AND overlap
+ * in time. The conflict's `personName` is always a human-readable
+ * label — never a registration UUID. When the offending match doesn't
+ * carry the fighter's name (bracket matches sometimes don't), we cross-
+ * reference every other match in the schedule first. Only when no match
+ * anywhere has the name do we fall through to "Unknown fighter".
+ */
+export function detectConflicts(
+  matches: ScheduleMatchForConflict[],
+  tz: string,
+  unknownFighterLabel: string,
+): Conflict[] {
+  const nameBySide = namesBySide(matches);
 
   const conflicts: Conflict[] = [];
   // A voided bout is not happening, so it cannot double-book anybody. Voiding
@@ -118,10 +137,10 @@ export function detectConflicts(
         conflicts.push({
           matchA: conflictLabel(a),
           matchB: conflictLabel(b),
-          matchAId: a.id,
-          matchBId: b.id,
+          matchIds: [a.id, b.id],
           personName: nameBySide.get(shared[0]!) ?? unknownFighterLabel,
-          time: hhmmInZone(a.scheduledAt!, tz),
+          // The later start: a bout that began earlier is not yet double-booked.
+          time: hhmmInZone(new Date(Math.max(aStart, bStart)).toISOString(), tz),
         });
       }
     }

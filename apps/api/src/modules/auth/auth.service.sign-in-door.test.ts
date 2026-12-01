@@ -74,16 +74,20 @@ afterEach(() => {
 });
 
 describe('the admin sign-in door when a read fails (ruling 301)', () => {
-  it.each(['platform_roles', 'organization_members', 'league_user_roles'])(
-    'fails the Google sign-in with a plain error when %s cannot be read',
-    async (table) => {
+  it.each([
+    ['platform_roles', 'the read of platform_roles: no code'],
+    ['organization_members', 'statement timeout'],
+    ['league_user_roles', 'statement timeout'],
+  ])(
+    'fails the Google sign-in with an error, not a refusal, when %s cannot be read',
+    async (table, words) => {
       const { google, reply } = build({ [table]: FAULT });
 
       const failure = await google().catch((err: unknown) => err);
 
       expect(failure).toBeInstanceOf(Error);
       expect(failure).not.toBeInstanceOf(HttpException);
-      expect((failure as Error).message).toContain('statement timeout');
+      expect((failure as Error).message).toContain(words);
       expect(reply.setCookie).not.toHaveBeenCalled();
       expect(reply.send).not.toHaveBeenCalled();
     },

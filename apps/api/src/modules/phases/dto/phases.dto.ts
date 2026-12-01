@@ -25,11 +25,12 @@ export const generatePoolsSchema = z
      */
     seed: z.number().int().optional(),
     /**
-     * How a team Tournament's teams are spread over the Pools (ruling 971): by seed (snake) or by
-     * random draw. Required for a team Tournament, refused for an individual one (the service
-     * judges it against the Tournament's kind).
+     * How a team Tournament's teams are spread over the Pools (rulings 971, 1109): by seed (snake),
+     * by the team's rating (snake, the unrated last), or by random draw. Required for a team
+     * Tournament, refused for an individual one (the service judges it against the Tournament's
+     * kind).
      */
-    teamSpread: z.enum(['seed', 'random']).optional(),
+    teamSpread: z.enum(['seed', 'rating', 'random']).optional(),
     /** Lice ID to assign matches to (optional — assigns all to one Lice if provided) */
     liceId: z.uuid().optional(),
     // No referee setting here: the referee rules are set in one place, the Event's referee

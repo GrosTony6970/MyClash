@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTournamentToolDefinitions,
-  detectQueryLanguage,
   normalizeQuestionAliases,
   QUERY_TOOL_SPECS,
   validateToolCall,
 } from './tournament-query.tools';
+import { queryWords } from './tournament-query.words';
 
-describe('tournament query language and tool schemas', () => {
-  it('detects French questions and normalizes HEMA aliases without changing canonical IDs', () => {
-    expect(detectQueryLanguage('Quelles pistes sont en retard ?')).toBe('fr');
+/** The words Claude gets: the English the tests pin. */
+const en = queryWords('en');
+
+describe('tournament query aliases and tool schemas', () => {
+  it('normalizes HEMA aliases without changing canonical IDs', () => {
     expect(
       normalizeQuestionAliases('Combien de combats restent dans chaque poule sur la piste 2 ?'),
     ).toContain('pool');
@@ -23,7 +25,6 @@ describe('tournament query language and tool schemas', () => {
     // fencing register and users type it. Dropping either one silently breaks French queries
     // for half the people asking them.
     for (const word of ['tireurs', 'combattants']) {
-      expect(detectQueryLanguage(`Quels sont les meilleurs ${word} ?`)).toBe('fr');
       expect(normalizeQuestionAliases(`Quels sont les meilleurs ${word} ?`)).toContain('fighter');
     }
   });
@@ -83,19 +84,19 @@ describe('tournament query language and tool schemas', () => {
   it('asks for a fighter or a judge by name, and checks the pool by name', () => {
     const context = { weapons: [], poolNames: ['Pool A'], liceNumbers: [], divisions: [] };
 
-    expect(validateToolCall({ name: 'get_fighter_stats', arguments: {} }, context)).toEqual({
+    expect(validateToolCall({ name: 'get_fighter_stats', arguments: {} }, context, en)).toEqual({
       ok: false,
       message: 'fighter is required',
     });
-    expect(validateToolCall({ name: 'get_judge_stats', arguments: {} }, context)).toEqual({
+    expect(validateToolCall({ name: 'get_judge_stats', arguments: {} }, context, en)).toEqual({
       ok: false,
       message: 'judge is required',
     });
     expect(
-      validateToolCall({ name: 'find_matches', arguments: { pool: 'Pool Z' } }, context),
+      validateToolCall({ name: 'find_matches', arguments: { pool: 'Pool Z' } }, context, en),
     ).toEqual({ ok: false, message: 'Unknown pool: "Pool Z". Known pools: Pool A.' });
     expect(
-      validateToolCall({ name: 'find_matches', arguments: { pool: 'Pool A' } }, context).ok,
+      validateToolCall({ name: 'find_matches', arguments: { pool: 'Pool A' } }, context, en).ok,
     ).toBe(true);
   });
 
@@ -106,18 +107,24 @@ describe('tournament query language and tool schemas', () => {
       liceNumbers: [1, 2],
       divisions: ['open'],
     };
+    /** The refusal's sentence; null when the call passes. */
+    const said = (result: ReturnType<typeof validateToolCall>) =>
+      result.ok ? null : result.message;
     const refused = (args: Record<string, unknown>) =>
-      validateToolCall({ name: 'find_matches', arguments: args }, context).message;
+      said(validateToolCall({ name: 'find_matches', arguments: args }, context, en));
 
     expect(refused({ weapon: 'Rapier' })).toBe(
       'Unknown weapon: "Rapier". Known weapons: Longsword, Sabre.',
     );
     expect(refused({ ring_number: 9 })).toBe('Unknown lice: "9". Known lice: 1, 2.');
     expect(
-      validateToolCall(
-        { name: 'get_bracket_status', arguments: { weapon: 'Longsword', division: 'x' } },
-        context,
-      ).message,
+      said(
+        validateToolCall(
+          { name: 'get_bracket_status', arguments: { weapon: 'Longsword', division: 'x' } },
+          context,
+          en,
+        ),
+      ),
     ).toBe('Unknown division: "x". Known divisions: open.');
     const pools = refused({ pool: 'pool 1' })!;
     expect(pools).toContain('Pool 20, ...');
@@ -150,17 +157,19 @@ describe('tournament query language and tool schemas', () => {
       divisions: [],
     };
 
-    expect(validateToolCall({ name: 'drop_tables', arguments: {} }, context).ok).toBe(false);
+    expect(validateToolCall({ name: 'drop_tables', arguments: {} }, context, en).ok).toBe(false);
     expect(
       validateToolCall(
         { name: 'rank_fighters', arguments: { metric: 'win_rate', weapon: 'Rapier' } },
         context,
+        en,
       ).ok,
     ).toBe(false);
     expect(
       validateToolCall(
         { name: 'rank_fighters', arguments: { metric: 'win_rate', weapon: 'Longsword' } },
         context,
+        en,
       ).ok,
     ).toBe(true);
   });

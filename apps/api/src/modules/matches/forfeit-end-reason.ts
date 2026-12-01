@@ -1,4 +1,6 @@
+import { BadRequestException } from '@nestjs/common';
 import { isBlackCardReason, isOverrideReason } from '@myclash/rulesets';
+import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
 
 /**
  * Map a forfeit reason to the persisted `matches.end_reason` value so the
@@ -21,8 +23,11 @@ export function forfeitEndReason(reason: string): 'black_card' | 'forfeit' | 'ov
   return isBlackCardReason(reason) ? 'black_card' : 'forfeit';
 }
 
-/** Named one by one: a value added above fails the typecheck until it is placed here. */
-const RECORD_END_REASONS: Record<ReturnType<typeof forfeitEndReason>, true> = {
+/**
+ * Named one by one: a value added above fails the typecheck until it is placed here. 0295's
+ * `swap_exchange_sides` holds the same list; `matches.swap-colours.test.ts` keeps them equal.
+ */
+export const RECORD_END_REASONS: Record<ReturnType<typeof forfeitEndReason>, true> = {
   black_card: true,
   forfeit: true,
   override: true,
@@ -40,4 +45,16 @@ export function endedByForfeitRecord(bout: { status?: unknown; end_reason?: unkn
   return (
     bout.status === 'completed' && Object.keys(RECORD_END_REASONS).includes(String(bout.end_reason))
   );
+}
+
+/**
+ * The refusal of a door that moves what a held bout's result is read from (ruling 322): the
+ * colour swap, asked before it writes (`ScoringService.assertNoRecordHolds`) and by its database
+ * function (0295, `match_held_by_forfeit:`), which closes the gap between the two.
+ */
+export function forfeitHoldsMatch(): BadRequestException {
+  return new BadRequestException({
+    message: 'A forfeit holds this match: take the forfeit back first',
+    code: MATCH_HELD_BY_FORFEIT_CODE,
+  });
 }

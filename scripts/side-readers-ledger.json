@@ -1,14 +1,14 @@
 {
   "readers": {
-    "apps/api/src/modules/checkin/checkin.service.ts": {
-      "verdict": "not-yet",
+    "apps/api/src/modules/checkin/next-bout-read.ts": {
+      "verdict": "side-key",
       "hits": 6,
-      "why": "1c: (1c-2b) the check-in desk lists a person's next bouts by Registration (`:304`-`:344`); named members are people of 1c"
+      "why": "the check-in desk's next bout reads both kinds of each side (a Registration, or a live seat's team, Slot holder and Reserve alike), in two apart reads so no empty id list is built; each side is keyed with `sideKey` and the earliest bout per Person is picked by instant"
     },
-    "apps/api/src/modules/checkin/gear.service.ts": {
-      "verdict": "not-yet",
-      "hits": 16,
-      "why": "1c: (1c-2b) the gear check names the Fighters of a bout by Registration (`:144`-`:152`); named members are people of 1c"
+    "apps/api/src/modules/checkin/match-gear-read.ts": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the pad's gear panel reads both kinds of each side of one bout: a Registration's Person, or a team's named members through `teamRostersOf` (Slot holders, then Reserves; rulings 1113, 1136); each team is read on its own, so a failed roster read empties that side only, with a warning"
     },
     "apps/api/src/modules/events/events.service.ts": {
       "verdict": "side-key",
@@ -52,7 +52,7 @@
     },
     "apps/api/src/modules/exports/hema-ratings-rows.ts": {
       "verdict": "individual-only",
-      "hits": 7,
+      "hits": 8,
       "why": "the HEMA Ratings file takes one person against one person only (non-goal); the export skips team Tournaments in 1c"
     },
     "apps/api/src/modules/fighters/fighters.service.ts": {
@@ -102,18 +102,18 @@
     },
     "apps/api/src/modules/matches/fighter-bouts.ts": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "the bout half of a forfeit: `winnerOf` and `resolveScores` judge sides by `sidesOf` (`:53`-`:90`), `completeMatch` writes the winner through `winnerColumns` (`:148`); the snapshot, its fresh read, the decision keys and the restore carry `winner_team_id` beside `winner_registration_id`"
+      "hits": 5,
+      "why": "the bout half of a forfeit: `winnerOf` and `resolveScores` judge sides by `sidesOf` (`:53`-`:90`), `completeMatch` writes the winner through `winnerColumns` (`:148`); the snapshot, its fresh read and the restore carry `winner_team_id` beside `winner_registration_id`"
     },
     "apps/api/src/modules/matches/fighter-cause.ts": {
       "verdict": "individual-only",
-      "hits": 11,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); reads the causes of one Fighter's status"
+      "hits": 12,
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); reads the causes of one Fighter's status, each with both its winner columns (`recorded-result.ts`)"
     },
     "apps/api/src/modules/matches/fighter-reconcile.ts": {
       "verdict": "individual-only",
-      "hits": 17,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); forfeits and brings back one Fighter's own bouts, read by Registration (`:101`); the Registration id is the winner side key `completeMatch` writes through `winnerColumns` (`:192`, `:221`), with the bout's Registration sides (`registrationSides`, `:145`-`:152`)"
+      "hits": 15,
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); forfeits and brings back one Fighter's own bouts, read by Registration (`:101`); the Registration id is the winner side key `completeMatch` writes through `winnerColumns` (`:194`), with the bout's Registration sides (`registrationSides`); a bout already held is completed by `completeFromRecord`"
     },
     "apps/api/src/modules/matches/fighter-status.service.ts": {
       "verdict": "individual-only",
@@ -125,10 +125,20 @@
       "hits": 2,
       "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); holds back Fighters who share a bout (`:198`)"
     },
+    "apps/api/src/modules/matches/forfeit-replaced.ts": {
+      "verdict": "individual-only",
+      "hits": 5,
+      "why": "a forfeit a reserve closed (0295): a team forfeits as a whole and takes no reserve (call 13), so a team's record is left out by name (`isTeamRecord`) and the side left is a Fighter's, judged with `named-side.ts`; `SIDES_OF_ITS_BOUT` reads both kinds of each side"
+    },
+    "apps/api/src/modules/matches/recorded-result.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "whether a bout moved off its forfeit's result: the decision keys carry `winner_team_id` beside `winner_registration_id`, and a record that kept no result is compared by the winners' side keys (`holdsResultOf`)"
+    },
     "apps/api/src/modules/matches/forfeit-side.ts": {
       "verdict": "side-key",
-      "hits": 9,
-      "why": "the forfeiting side of a forfeit, a Registration or a team: read from its two fields by `named-side.ts` (`:20`-`:27`), written in the column of its kind with the winner through `winnerColumns` (`:30`-`:36`); the team repair builds both side keys with `sideKey`, and `TEAM_REPAIR_RECORD_COLUMNS` (`:89`) names both kinds of each side column it reads"
+      "hits": 11,
+      "why": "the forfeiting side of a forfeit, a Registration or a team: read from its two fields by `named-side.ts` (`:20`-`:27`), written in the column of its kind with the winner through `winnerColumns` (`:30`-`:36`); the team repair builds both side keys with `sideKey`, `BOUT_SIDE_COLUMNS` and `REPAIR_RECORD_COLUMNS` name both kinds of each side column it reads; a completed bout is compared with its record by their winners' side keys (`holdsResultOf`)"
     },
     "apps/api/src/modules/matches/forfeit-void.ts": {
       "verdict": "side-key",
@@ -142,8 +152,8 @@
     },
     "apps/api/src/modules/matches/match-forfeits.service.ts": {
       "verdict": "side-key",
-      "hits": 40,
-      "why": "the forfeit door judges its side with `named-side.ts` (`sidesOf`, `:780`) and writes both sides through `forfeitSideColumns` (`:225`); a re-advance reads the restored winner by `sideKey` (`:732`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap (guarded `:253`) and the status settle"
+      "hits": 50,
+      "why": "the forfeit door judges its side with `named-side.ts` (`assertWritable`) and writes both sides through `forfeitSideColumns`; a re-advance reads the restored winner by `sideKey` (`readvanceIfDecided`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back, by the Fighter's own side of the bout and of its slot (guarded in `createForfeit`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
       "verdict": "no-side-read",
@@ -153,8 +163,8 @@
     },
     "apps/api/src/modules/matches/matches.service.ts": {
       "verdict": "side-key",
-      "hits": 14,
-      "why": "the manual completion writes its winner by side through `status-winner.ts` (`:284`-`:290`); `swapFighterColor` moves each side whole, Registration and team (`:978`-`:984`). The manual create names its sides by Registration (`:195`) and refuses a team Tournament first (`manual-bout-kind.ts`, `:155`, call 8). The hit door and the lock read take both kinds of each side and judge them by `sidesOf` (`:711`-`:729`, `:1285`)"
+      "hits": 10,
+      "why": "the manual completion writes its winner by side through `status-winner.ts` (`:311`); `swapFighterColor` reads no side of its own: one call of 0294's `swap_exchange_sides` moves each side whole (`:1019`-`:1040`). The manual create names its sides by Registration and refuses a team Tournament first (`assertIndividualPhase` of `manual-bout-kind.ts`, call 8). The hit door and the lock read take both kinds of each side and judge them by `sidesOf` (`:737`-`:755`, `:1331`)"
     },
     "apps/api/src/modules/matches/named-side.ts": {
       "verdict": "side-key",
@@ -173,8 +183,8 @@
     },
     "apps/api/src/modules/matches/scoring.service.ts": {
       "verdict": "side-key",
-      "hits": 10,
-      "why": "a card is placed by `sideKey` of its Registration or team column (`:639`); both card reads select `team_id` (`:485`, `:1316`); the mapper and the winner writes read sides by `sideKey` (`:156`)"
+      "hits": 13,
+      "why": "a card is placed by `sideKey` of its Registration or team column; both card reads select `team_id`; the mapper and the winner writes read sides by `sideKey`; a live record is asked whether its Fighter left the bout (`hasLeftItsBout`) and whether the bout holds its result, by the side key of both winners (`holdsResultOf`)"
     },
     "apps/api/src/modules/matches/time-limit-result.ts": {
       "verdict": "side-key",
@@ -194,12 +204,12 @@
     "apps/api/src/modules/mcp/tools/tournament-query.test-helper.ts": {
       "verdict": "no-side-read",
       "hits": 4,
-      "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`) and reads no side; the tools service it drives is its own `not-yet` line (1c-2b)"
+      "why": "the organiser tools' test harness: it declares the columns of the mock `vw_tournament_query_matches` rows of an individual fixture Tournament (`bouts`; the team Tournament's come from the tools' fixtures) and reads no side; the tools service it drives is its own `side-key` line"
     },
     "apps/api/src/modules/me/me-events.service.ts": {
-      "verdict": "not-yet",
-      "hits": 15,
-      "why": "1c: (1c-2b) a person's own Events and Pools by Registration (`:1034`-`:1040`); personal schedule of named members is 1c"
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "\"my events\": an entry is a Registration or a live seat on a team (`readMySeats` in `my-team-seats.ts`, the team's Pool by `team_id`), each flagging its Tournament (`addTournaments`; `registrationId` only for a Registration, `team` for a seat); her bout counts select both kinds of side, find her bouts by her Registrations and her teams in one paged read (`ownBoutsFilter`) and count each by side key (`sidesOf`); a Registration's Pool is read by `registration_id`"
     },
     "apps/api/src/modules/notifications/event-handlers/swiss-round-context.ts": {
       "verdict": "individual-only",
@@ -208,8 +218,18 @@
     },
     "apps/api/src/modules/penalties/black-card-undo.ts": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "a black card's side by `savedCardSide`: its other black cards on the bout by the column of its kind (`:58`-`:63`), its forfeit by `forfeiting_team_id` or `forfeiting_registration_id` (`:81`-`:86`); a team card opened no review, so none is dropped (`:146`)"
+      "hits": 5,
+      "why": "a black card's side by `savedCardSide`: its other black cards on the bout by the column of its kind, its forfeit through `blackCardRecord`; a team card opened no review, so none is dropped"
+    },
+    "apps/api/src/modules/penalties/black-card-record.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "the forfeit of a black card, for its resend and its undo, by the column of its side's kind: `forfeiting_team_id` or `forfeiting_registration_id`"
+    },
+    "apps/api/src/modules/penalties/taken-back-since-card.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "a taken-back record a reserve closed counts for a card of its own side alone: the forfeiting side's key is built with `sideKey` from both columns"
     },
     "apps/api/src/modules/penalties/card-side.ts": {
       "verdict": "side-key",
@@ -223,8 +243,8 @@
     },
     "apps/api/src/modules/penalties/penalties.service.ts": {
       "verdict": "side-key",
-      "hits": 23,
-      "why": "the card door judges its side with `named-side.ts` (`:959`-`:960`) against the bout's side keys and teams from `sideKindsOf` (`:1482`), writes it in the column of its kind (`:1001`), and keys the pad's priors by side (`:1379`, `:1397`); a team black card forfeits through `team-black-card.ts`. The Registration reads left are a Fighter's alone, never reached by a team (ruling 972): the Tournament count of black cards, the second black card review and the status settle"
+      "hits": 26,
+      "why": "the card door judges its side with `named-side.ts` (`:961`-`:962`) against the bout's side keys and teams from `sideKindsOf` (`:1515`), writes it in the column of its kind (`:1003`), and keys the pad's priors by side (`:1411`, `:1428`); a team black card forfeits through `team-black-card.ts`. The Registration reads left are a Fighter's alone, never reached by a team (ruling 972): the Tournament count of black cards, the forfeit a Fighter's black card makes and its resend (guarded `:1642`), the second black card review and the status settle"
     },
     "apps/api/src/modules/penalties/second-black-card-review.ts": {
       "verdict": "individual-only",
@@ -232,14 +252,19 @@
       "why": "decision 12: a team card stops at its Match, so the Tournament-level penalty review gets no team form"
     },
     "apps/api/src/modules/people-context/people-context.service.ts": {
-      "verdict": "not-yet",
+      "verdict": "individual-only",
       "hits": 15,
-      "why": "1c: (1c-2b) people paths read bout sides by Registration (`:326`-`:354`); the final placement ranks the bracket read by side key (T7)"
+      "why": "Follow cards and alerts stay individual (ruling 1114): the card reads the person's own Registrations and duties, never her team's Matches."
+    },
+    "apps/api/src/modules/persons/own-bout-side.ts": {
+      "verdict": "side-key",
+      "hits": 7,
+      "why": "a person's own bouts: the `.or` filter names her Registrations and her teams, a clause only for a non-empty list (`ownBoutsFilter`); her side, the winner and the outcome by `sideKey` over both kinds (`ownBoutSide`); the opponent's Registration is the id the schedule names by a second read, a team side is named by `sideLabel`"
     },
     "apps/api/src/modules/persons/public-schedule.service.ts": {
-      "verdict": "not-yet",
-      "hits": 9,
-      "why": "1c: (1c-2b) a person's schedule reads bout sides by Registration (`:335`-`:389`); personal schedule of named members is 1c"
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "a person's schedule selects both kinds of side and the team winner (`fetchMatches`), finds her bouts by her Registrations and her live seats (`liveSeatsOf`, `ownBoutsFilter`) in one read, and judges her side, opponent and outcome by side key in `own-bout-side.ts`"
     },
     "apps/api/src/modules/phases/bracket-advance.service.ts": {
       "verdict": "side-key",
@@ -250,6 +275,11 @@
       "verdict": "side-key",
       "hits": 11,
       "why": "the loaders read both columns of each side and of the winner (`loadMatch`, `loadSlot`) and the Tournament's kind (`loadPhase`, `kindOfPhase`); `clearFedSides` clears both columns of a fed side (`clearedSeat`)"
+    },
+    "apps/api/src/modules/phases/bracket-match-sync.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "the bout of a slot is read with both kinds of each side and compared, column by column, with the slot's sides it writes (`boutSidesOfSlot`, `holdsSeats`); a bout is made once both sides are known by `sidesOf`"
     },
     "apps/api/src/modules/phases/bracket-placeholder-match.ts": {
       "verdict": "side-key",
@@ -284,8 +314,8 @@
     },
     "apps/api/src/modules/phases/phases.service.ts": {
       "verdict": "side-key",
-      "hits": 51,
-      "why": "the bracket writers name a side by kind (`seatColumns`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
+      "hits": 55,
+      "why": "the bracket writers name a side by kind (`seatColumns`), and a populate compares both kinds of each slot and bout side with what it writes (`holdsSeats`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
     },
     "apps/api/src/modules/phases/pool-entrant.ts": {
       "verdict": "no-side-read",
@@ -294,8 +324,8 @@
     },
     "apps/api/src/modules/phases/seat-columns.ts": {
       "verdict": "side-key",
-      "hits": 14,
-      "why": "the columns of a bracket side: `seatColumns` puts the entrant in the column of the Tournament's kind and clears the other; `clearedSeat` clears both; `sidesOfSlot` keys a slot's two sides with `sideKey`; `boutSidesOfSlot` copies a slot's two columns per side onto its bout; `EMPTY_SLOT_SIDES` is a generated slot's"
+      "hits": 18,
+      "why": "the columns of a bracket side: `seatColumns` puts the entrant in the column of the Tournament's kind and clears the other; `clearedSeat` clears both; `holdsEntrants` compares a bout's two sides, each with both its kinds, as they are and with the colours swapped; `sidesOfSlot` keys a slot's two sides with `sideKey`; `boutSidesOfSlot` copies a slot's two columns per side onto its bout; `EMPTY_SLOT_SIDES` is a generated slot's"
     },
     "apps/api/src/modules/pool-standings/compute-rows.ts": {
       "verdict": "side-key",
@@ -345,17 +375,17 @@
     "apps/api/src/modules/referees/assignment-board.service.ts": {
       "verdict": "side-key",
       "hits": 48,
-      "why": "the referee board reads both kinds of each side: a Pool's seats (a Registration or a team), the team columns of its bouts and of the bracket bouts beside the Registration ones, and both winner columns of a bracket bout; it hands them to `event-commitments.ts`, which keys each side with `sideKey`, and reads each team's named members once (`teamRostersOf`, ruling 1106). The Swiss reads stay by Registration: Swiss takes no team (ruling 1108)"
+      "why": "the referee board reads both kinds of each side: a Pool's seats (a Registration or a team), the team columns of its bouts and of the bracket bouts beside the Registration ones, and both winner columns of a bracket bout; it hands them to `block-commitments.ts` and `event-commitments.ts`, which key each side with `sideKey`, and reads each team's named members once (`teamRostersOf`, ruling 1106). The Swiss reads stay by Registration: Swiss takes no team (ruling 1108)"
+    },
+    "apps/api/src/modules/referees/block-commitments.ts": {
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "referee rule 8's blocks take each bout's sides from `team-fighters.ts` (`sidesOf`, keyed with `sideKey`), and a completed bracket bout's result from both sides and both winner columns keyed with `sideKey` (`outcomeOf`, through `deriveMatchOutcome`), so a team's members are out with their team; the three hits are its red, blue and winner Registration columns beside their team columns"
     },
     "apps/api/src/modules/referees/board-unit-ends.ts": {
       "verdict": "side-key",
       "hits": 7,
-      "why": "carries each bout's two kinds of side and a bracket bout's two winner columns from the loaders to the units, and reads none of them; `event-commitments.ts` keys them with `sideKey`"
-    },
-    "apps/api/src/modules/referees/event-commitments.ts": {
-      "verdict": "side-key",
-      "hits": 1,
-      "why": "referee rule 8 takes each bout's sides from `team-fighters.ts` (`sidesOf`, keyed with `sideKey`) and keys a bracket bout's winner with `sideKey` from both winner columns (`outOfBracketMs`), so a team's members are out with their team"
+      "why": "carries each bout's two kinds of side and a bracket bout's two winner columns from the loaders to the units, and reads none of them; `block-commitments.ts` keys them with `sideKey`"
     },
     "apps/api/src/modules/referees/team-fighters.ts": {
       "verdict": "side-key",
@@ -387,10 +417,15 @@
       "hits": 1,
       "why": "a grid card's type: `redSideId` / `blueSideId` are filled by schedule-grid.service (`sideKey`); a comment names the old field"
     },
+    "apps/api/src/modules/schedule/schedule-grid-reads.ts": {
+      "verdict": "side-key",
+      "hits": 9,
+      "why": "the board's bout read (`BOARD_MATCH_SELECT` and its row type) reads both kinds of each side, the Registration columns and the team twins, and both kinds of the winner; `boardOutcome` keys the winner and each side with `sideKey` for `boutOutcomes`; the service keys each side with `sideKey`"
+    },
     "apps/api/src/modules/schedule/schedule-grid.service.ts": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "the grid reads the team twins and keys each side with `sideKey`; names come from the view (0284)"
+      "hits": 2,
+      "why": "the grid keys each side of a bout with `sideKey` from the Registration and team columns the read gives (`schedule-grid-reads.ts`); names come from the view (0284)"
     },
     "apps/api/src/modules/staff/lice-matches.ts": {
       "verdict": "side-key",
@@ -472,10 +507,15 @@
       "hits": 7,
       "why": "a completed bracket bout is decided with either winner column (`bracketHasChampion`); `resetOwed` reads the grand final by Registration: double elimination refuses a team Tournament (call 2)"
     },
+    "apps/api/src/modules/tournament-query/tournament-query.stats.ts": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the query tools' counts (ruling 1110): a bout's two sides and its winner are keyed by `sideKey` (`sidesOf`, `onSide`, `computeStats`), one rule for a Fighter and a team; a result is `boutOutcomes` over the stored winner and end reason, never the scores"
+    },
     "apps/api/src/modules/tournament-query/tournament-query.tools.service.ts": {
-      "verdict": "not-yet",
-      "hits": 15,
-      "why": "1c: (1c-2b) the assistant's Tournament queries find a Fighter's bouts by Registration (`:268`-`:273`, `:296`-`:310`) and count a Fighter's wins by Registration (`computeStats`, `:696`-`:722`). The bracket table names a bout's winner by side key (`winnerName`, `:855`-`:863`). Their names come from view 0284, which replaced 0193 and names a team side by its team. Not in the design's slice list, put with the rest of a Tournament"
+      "verdict": "side-key",
+      "hits": 6,
+      "why": "the assistant's Tournament queries (1c-2b, ruling 1110): the bout row type declares both kinds of side; a Fighter's or a team's bouts are found and counted by side key through `tournament-query.stats.ts` (`onSide`, `computeStats`); the bracket table names a bout's winner by side key (`winnerName`). Names come from view 0284, which names a team side by its team"
     },
     "apps/api/src/workers/alert-still-wanted.ts": {
       "verdict": "individual-only",
@@ -550,7 +590,13 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/conflict-detection.ts": {
       "verdict": "side-key",
       "hits": 0,
-      "why": "the double-booking check compares side keys (`redSideId` / `blueSideId`): a Fighter or a team; a side not known yet is nobody; no side token left, listed by hand",
+      "why": "the side-key check: two bouts of one side key (`redSideId` / `blueSideId`), a Fighter or a team, at once; a side not known yet is nobody; a person on two sides is `person-clashes.ts`'s; no side token left, listed by hand",
+      "byHand": true
+    },
+    "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/person-clashes.ts": {
+      "verdict": "side-key",
+      "hits": 0,
+      "why": "the person check maps each side key (`redSideId` / `blueSideId`) to its Persons of the Event (`sides`): a Fighter, or a team's Slot holders and Reserves; a pair held through one side is that entry's, one line under its name (its two bouts through the side-key check, its two blocks here, ruling 1144); each side's result is its colour of `outcome`; no side token, listed by hand",
       "byHand": true
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/referee-conflict-rows.ts": {
@@ -595,15 +641,10 @@
       "hits": 3,
       "why": "`mapMatchRow` builds each side's key and the winner's with `sideKey` from the Registration and team columns of the raw bout row (`:103`-`:105`); null for a side not known, never `''`"
     },
-    "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/BracketLive.tsx": {
-      "verdict": "side-key",
-      "hits": 6,
-      "why": "the card takes the side ids and typed sides from the wire as they are (`:227`-`:231`); the Registration ids beside them only mark the reader's own slot in the personal space (`:145`-`:146`), and a team has no Registration to mark"
-    },
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/PoolMatchesView.tsx": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "the public Pool table bolds its winner by the read's side keys (`winnerSideId`, `redSideId`, `blueSideId`, from `publicPoolBoutSides`); the Registration ids beside them only mark the reader's own bouts; the column heads read the Tournament's kind (`teams`), not a bout's side"
+      "hits": 2,
+      "why": "the public Pool table bolds its winner by the read's side keys (`winnerSideId`, `redSideId`, `blueSideId`, from `publicPoolBoutSides`) and marks the reader's own bouts by the same keys (`isOwnSide`); the column heads read the Tournament's kind (`teams`), not a bout's side"
     },
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/SwissRoundsView.tsx": {
       "verdict": "individual-only",
@@ -830,6 +871,16 @@
       "hits": 10,
       "why": "`fighter_blow_value_stats` counts blows by Registration and now reads only bouts with no team on either side (`:58`-`:59`)"
     },
+    "packages/db/migrations/0294_swap_exchange_sides.sql": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "the colour swap moves each side whole, its Registration and its team together (`:63`-`:66`), so a team bout and an individual bout swap alike; it compares no side, and the winner columns name a side, so they stay"
+    },
+    "packages/db/migrations/0295_forfeit_closed_by_reserve.sql": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "0294's colour swap again: each side moves whole, its Registration and its team together; the closed forfeit is a Fighter's (a team takes no reserve) and names no side of the bout"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -876,16 +927,6 @@
       "hits": 0,
       "why": "counts a side's protests by its side key (`sideId`) through `liveProtestsOf` (`:32`); no side token left, listed by hand",
       "byHand": true
-    },
-    "packages/ui/src/components/bracket/MatchCard.tsx": {
-      "verdict": "side-key",
-      "hits": 2,
-      "why": "the \"you\" mark reads the Registration through `isRowOfSide` (`:100`-`:108`), so a team row is nobody's; the winner reads the side ids (`:420`-`:431`); a team side draws its chip and no club"
-    },
-    "packages/ui/src/components/bracket/types.ts": {
-      "verdict": "side-key",
-      "hits": 3,
-      "why": "the slot keeps its Registration ids (null on a team) beside its side ids and typed sides (`:38`-`:52`), for the forfeit and the \"you\" mark"
     },
     "packages/ui/src/types/match-events.ts": {
       "verdict": "side-key",
@@ -939,6 +980,16 @@
       "hits": 2,
       "why": "writes one forfeit row to probe the draw CHECK; reads no side"
     },
+    "scripts/lib/replaced-forfeit-probe.mjs": {
+      "verdict": "no-side-read",
+      "hits": 2,
+      "why": "writes forfeit rows to probe the closed forfeit's index and CHECK; reads no side"
+    },
+    "scripts/lib/swap-sides-probe.mjs": {
+      "verdict": "no-side-read",
+      "hits": 7,
+      "why": "probes 0294's colour swap: reads back each side's Registration and team columns of an individual and a team bout and compares them with the seed's ids; keys no side"
+    },
     "scripts/lib/swiss-probe-kit.mjs": {
       "verdict": "individual-only",
       "hits": 2,
@@ -980,8 +1031,8 @@
       "why": "one person's history: the engine judges that person's own bout, sides by Registration (`:94`-`:96`)"
     },
     "apps/api/src/modules/matches/fighter-reconcile.ts": {
-      "count": 2,
-      "why": "individual-only: the reconcile selects by Registration (`:101`); the Fighter's Registration id is the winner side key it hands `completeMatch` (`:192`, `:221`)"
+      "count": 1,
+      "why": "individual-only: the reconcile selects by Registration (`:101`); the Fighter's Registration id is the winner side key it hands `completeMatch` (`:194`)"
     },
     "apps/api/src/modules/matches/dto/matches.dto.ts": {
       "count": 1,
@@ -994,10 +1045,6 @@
     "apps/api/src/modules/matches/named-side.ts": {
       "count": 2,
       "why": "`sides.red` / `sides.blue` come from `sidesOf` (bout-sides.ts), which builds each with `sideKey` (`:49`-`:50`)"
-    },
-    "apps/api/src/modules/persons/public-schedule.service.ts": {
-      "count": 3,
-      "why": "1c: a person's schedule judges their own bout by Registration (`:387`-`:389`); personal schedule of named members is 1c"
     },
     "apps/api/src/modules/staff/staff.service.ts": {
       "count": 2,

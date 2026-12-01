@@ -50,6 +50,8 @@ export function server({ hits = [[]], cards = [], protests = [], mayScore, voids
       if (path.endsWith('/penalty-ruleset')) return (mayScore ?? (() => json(200, {})))();
       if (path.endsWith('/penalties')) return json(200, cards);
       if (path.endsWith('/protests')) return json(200, protests);
+      // The bout itself: still in play, so an undo the tablet remembered is sent (ruling 366).
+      if (path === '/matches/m1') return json(200, { status: 'running' });
       read += 1;
       return json(200, hits[Math.min(read, hits.length) - 1]);
     }),

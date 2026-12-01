@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -18,11 +19,20 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { ORGANIZER_CHAT_TOOLS, isWriteTool } from './organizer-chat.tools';
 import { OrganizerChatToolsService } from './organizer-chat.tools.service';
 import { trimTranscript } from './organizer-chat.transcript';
+import { chatWords, failedTurnNote } from './organizer-chat.words';
+import type { Locale } from '@myclash/i18n';
+import { AiSwitchedOffException } from '../../common/ai-switched-off.exception';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { logReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 
 const FEATURE = 'organizer_chat';
 const MAX_TURNS = 6;
 const MAX_TOKENS = 1500;
 const TEMPERATURE = 0.3;
+/** Where the chat's faults are reported from. */
+const CHAT_DOOR = 'events/chat/messages';
 
 /**
  * Turn-level progress events for the streaming chat endpoint. The loop is not
@@ -68,6 +78,8 @@ interface MessageRow {
 
 @Injectable()
 export class OrganizerChatService {
+  private readonly logger = new Logger(OrganizerChatService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     private readonly aiUsage: AIUsageService,
@@ -95,7 +107,8 @@ export class OrganizerChatService {
       })
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to create chat');
+    if (error || !data)
+      throw databaseFailed('the write of organizer_chat_conversations', error ?? {});
     return this.view(data as ConversationRow, []);
   }
 
@@ -107,7 +120,7 @@ export class OrganizerChatService {
       .eq('event_id', eventId)
       .order('updated_at', { ascending: false })
       .limit(50);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_chat_conversations', error);
     return ((data ?? []) as ConversationRow[]).map((row) => ({
       id: row.id,
       eventId: row.event_id,
@@ -135,7 +148,8 @@ export class OrganizerChatService {
       .eq('event_id', eventId)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to rename chat');
+    if (error || !data)
+      throw databaseFailed('the write of organizer_chat_conversations', error ?? {});
     const messages = await this.loadMessages(conversationId);
     return this.view(data as ConversationRow, messages);
   }
@@ -150,7 +164,7 @@ export class OrganizerChatService {
       .delete()
       .eq('id', conversationId)
       .eq('event_id', eventId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of organizer_chat_conversations', error);
     return { deleted: true, id: conversationId };
   }
 
@@ -159,8 +173,10 @@ export class OrganizerChatService {
     conversationId: string,
     userId: string,
     content: string,
+    locale: Locale,
     onEvent?: (e: ChatStreamEvent) => void,
   ) {
+    const t = chatWords(locale);
     const event = await this.assertOrgAccess(eventId, userId);
     await this.assertChatEnabled(event.organization_id);
     await this.assertAIConfigured(event.organization_id);
@@ -188,13 +204,15 @@ export class OrganizerChatService {
           toolChoice: 'auto',
         });
       } catch (e) {
-        // Spend cap / kill-switch / provider error — end the turn gracefully.
-        const note =
-          e instanceof ServiceUnavailableException
-            ? 'AI features are currently disabled.'
-            : e instanceof Error && e.name === 'SpendCapExceededException'
-              ? 'The AI spend cap for this event has been reached.'
-              : 'The assistant could not complete this request right now.';
+        // A spending limit, a kill-switch or a failed call ends the turn with a note, in the
+        // screen's language; a spending limit is found by its code and names the limit.
+        const note = failedTurnNote(e, t);
+        // A fault, a database one included, is reported as the exception filter would report it:
+        // the note hides it from the screen, and nothing else would tell the operator (S5).
+        if (isReportedFault(problemOf(e))) {
+          this.logger.error(`An organiser chat turn failed: ${logReason(e)}`);
+          captureApiException(e, { door: CHAT_DOOR });
+        }
         await this.insertMessage(conversationId, { role: 'assistant', content: note });
         onEvent?.({ type: 'notice', content: note });
         break;
@@ -257,27 +275,39 @@ export class OrganizerChatService {
     return this.getConversation(eventId, conversationId, userId);
   }
 
-  async confirmProposal(eventId: string, conversationId: string, draftId: string, userId: string) {
+  async confirmProposal(
+    eventId: string,
+    conversationId: string,
+    draftId: string,
+    userId: string,
+    locale: Locale,
+  ) {
     await this.assertOrgAccess(eventId, userId);
     await this.loadConversation(eventId, conversationId);
     await this.assertDraftInConversation(conversationId, draftId);
     const applied = await this.assistant.applyDraft(eventId, draftId, userId);
     await this.insertMessage(conversationId, {
       role: 'assistant',
-      content: 'Done — the proposed action was applied.',
+      content: chatWords(locale)('chatNotes.applied'),
     });
     await this.touchConversation(conversationId);
     return { applied, conversation: await this.getConversation(eventId, conversationId, userId) };
   }
 
-  async rejectProposal(eventId: string, conversationId: string, draftId: string, userId: string) {
+  async rejectProposal(
+    eventId: string,
+    conversationId: string,
+    draftId: string,
+    userId: string,
+    locale: Locale,
+  ) {
     await this.assertOrgAccess(eventId, userId);
     await this.loadConversation(eventId, conversationId);
     await this.assertDraftInConversation(conversationId, draftId);
     await this.assistant.updateDraft(eventId, draftId, userId, { status: 'rejected' });
     await this.insertMessage(conversationId, {
       role: 'assistant',
-      content: 'The proposed action was dismissed.',
+      content: chatWords(locale)('chatNotes.dismissed'),
     });
     await this.touchConversation(conversationId);
     return this.getConversation(eventId, conversationId, userId);
@@ -336,7 +366,7 @@ export class OrganizerChatService {
       .select('id, organization_id, name')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     const event = data as EventRow;
     await this.organizations.assertOrgRole(event.organization_id, userId, 'admin');
@@ -349,16 +379,16 @@ export class OrganizerChatService {
     }
     // Per-org override: an org can turn the chatbot off for itself even when the
     // platform flag is on (org can only further restrict, never bypass a global
-    // kill-switch). generateWithCap already enforces the org-level AI disable.
-    const { data } = await this.supabase.service
+    // kill-switch). generateWithCap already enforces the org-level AI disable. A failed read
+    // refuses the message: a chat the organisation switched off is never read as "on".
+    const { data, error } = await this.supabase.service
       .from('organization_ai_settings')
       .select('organizer_chat_disabled')
       .eq('organization_id', orgId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of organization_ai_settings', error);
     if ((data as { organizer_chat_disabled?: boolean } | null)?.organizer_chat_disabled) {
-      throw new ServiceUnavailableException(
-        'The organizer chatbot is disabled for this organization',
-      );
+      throw new AiSwitchedOffException('The organizer chatbot is disabled for this organization');
     }
   }
 
@@ -369,7 +399,7 @@ export class OrganizerChatService {
       .eq('organization_id', orgId)
       .eq('is_active', true)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organization_ai_keys', error);
     if (!data) throw new NotFoundException('No AI provider configured for this organization');
   }
 
@@ -383,7 +413,7 @@ export class OrganizerChatService {
       .eq('id', conversationId)
       .eq('event_id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_chat_conversations', error);
     if (!data) throw new NotFoundException(`Conversation ${conversationId} not found`);
     return data as ConversationRow;
   }
@@ -395,7 +425,7 @@ export class OrganizerChatService {
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .limit(200);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_chat_messages', error);
     return (data ?? []) as MessageRow[];
   }
 
@@ -423,15 +453,22 @@ export class OrganizerChatService {
       })
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Failed to store message');
+    if (error || !data) throw databaseFailed('the write of organizer_chat_messages', error ?? {});
     return data as MessageRow;
   }
 
+  /**
+   * The conversation's last activity, for its place in the list. The turn it records is already
+   * saved (and paid for), so a failed write is logged and reported, not thrown (ruling 1155).
+   */
   private async touchConversation(conversationId: string): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('organizer_chat_conversations')
       .update({ updated_at: new Date().toISOString() })
       .eq('id', conversationId);
+    if (error) {
+      reportDatabaseFault('the write of organizer_chat_conversations', error, CHAT_DOOR);
+    }
   }
 
   private async assertDraftInConversation(conversationId: string, draftId: string): Promise<void> {
@@ -440,7 +477,7 @@ export class OrganizerChatService {
       .select('id, conversation_id')
       .eq('id', draftId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of organizer_ai_assistant_drafts', error);
     const row = data as { conversation_id?: string | null } | null;
     if (!row || row.conversation_id !== conversationId) {
       throw new BadRequestException('Proposal does not belong to this conversation');

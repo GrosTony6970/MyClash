@@ -108,7 +108,7 @@ describe('retractGrandFinalReset', () => {
   it('clears both reset sides and deletes the match created on demand', async () => {
     const supabase = fakeClient(grandFinalState([{ id: 'reset-match' }]));
 
-    await retractGrandFinalReset(supabase as never, 'gf-match');
+    await expect(retractGrandFinalReset(supabase as never, 'gf-match')).resolves.toBe(true);
 
     // Both sides in one patch: the reset is the only slot taking A and B from
     // the same upstream match.
@@ -136,7 +136,7 @@ describe('retractGrandFinalReset', () => {
     // started-dependents guard owns refusing that case, not this function.
     const supabase = fakeClient(grandFinalState([]));
 
-    await retractGrandFinalReset(supabase as never, 'gf-match');
+    await expect(retractGrandFinalReset(supabase as never, 'gf-match')).resolves.toBe(false);
 
     expect(supabase.deletes).toEqual([]);
     expect(supabase.updates).toHaveLength(1);

@@ -60,7 +60,8 @@ test('a card the tablet could not write keeps the search', async ({ page }) => {
     };
   });
   await redRow(page, 'entry-yellow').click();
-  await expect(red(page).getByText('the store is full')).toBeVisible();
+  await expect(red(page).getByText('Not saved on this tablet. Tap it again.')).toBeVisible();
+  await expect(red(page).getByText('the store is full')).toHaveCount(0);
   await expect(search(page)).toHaveValue('late');
 
   // The store takes the next one: only that card is sent.

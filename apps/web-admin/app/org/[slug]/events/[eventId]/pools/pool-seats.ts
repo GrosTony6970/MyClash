@@ -3,6 +3,7 @@
  * Registrations, a team Tournament seats teams (ADR-022). Pure, so the page stays a shell.
  */
 
+import type { ApiResult } from '@myclash/api-client';
 import type { PoolSeat } from '@myclash/types/pool-standings';
 
 /** A Tournament's kind of entrant (`tournaments.entrant_kind`). */
@@ -13,8 +14,15 @@ export interface PoolMemberSeat extends PoolSeat {
   seed: number;
 }
 
-/** How a team Tournament spreads its teams over the Pools (ruling 971). */
-export type TeamSpread = 'seed' | 'random';
+/** How a team Tournament spreads its teams over the Pools (rulings 971, 1109). */
+export type TeamSpread = 'seed' | 'rating' | 'random';
+
+/** The title of a seat's rating badge: a team's is an average (ruling 1134), a Fighter's is not. */
+export function ratingTitleKey(kind: PoolSeat['kind']): string {
+  return kind === 'team'
+    ? 'organizer.pools.page.hemaRatingTitleTeam'
+    : 'organizer.pools.page.hemaRatingTitle';
+}
 
 /** The Tournament's kind as the Tournaments list sends it. An unread list reads individual. */
 export function seatKindOf(tournament: { entrant_kind?: string | null } | null): SeatKind {
@@ -29,6 +37,14 @@ export function seatBody(seat: PoolSeat): { teamId: string } | { registrationId:
   return seat.kind === 'team' ? { teamId: seat.sideId } : { registrationId: seat.sideId };
 }
 
+/**
+ * A seat edit whose answer is the server's fault, or never came: it may have landed in part, or
+ * whole. The API has no transaction there, and a second call ends what the first one left.
+ */
+export function mayBeHalfDone(r: ApiResult<unknown>): boolean {
+  return !r.ok && (r.kind === 'network' || (r.kind === 'http' && r.status >= 500));
+}
+
 export interface GenerateSettings {
   mode: 'poolCount' | 'targetSize';
   poolCount: number;
@@ -41,8 +57,9 @@ export interface GenerateSettings {
 }
 
 /**
- * The generate-pools body for the kind. A team has no club and no rating, so a team body carries
- * the spread and not the club and skill switches, which the API refuses on a team Tournament
+ * The generate-pools body for the kind. A team has no club, so a team body carries the spread
+ * (its rating is the spread's own) and not the club and skill switches, which the API refuses on
+ * a team Tournament
  * (`teamDrawOf`). A hidden field is not sent.
  */
 export function generateBody(kind: SeatKind, s: GenerateSettings): Record<string, unknown> {
@@ -67,6 +84,7 @@ export interface SeatWords {
   previewEmptyOne: string;
   previewEmptyMany: string;
   unassignedEmpty: string;
+  seatEditFailed: string;
 }
 
 const WORDS: Record<SeatKind, SeatWords> = {
@@ -80,6 +98,7 @@ const WORDS: Record<SeatKind, SeatWords> = {
     previewEmptyOne: 'organizer.pools.page.previewEmptySingular',
     previewEmptyMany: 'organizer.pools.page.previewEmptyPlural',
     unassignedEmpty: 'organizer.pools.page.unassignedEmpty',
+    seatEditFailed: 'organizer.pools.page.seatEditFailed',
   },
   team: {
     countOne: 'organizer.pools.page.teamsCountSingular',
@@ -91,6 +110,7 @@ const WORDS: Record<SeatKind, SeatWords> = {
     previewEmptyOne: 'organizer.pools.page.previewEmptyTeamsSingular',
     previewEmptyMany: 'organizer.pools.page.previewEmptyTeamsPlural',
     unassignedEmpty: 'organizer.pools.page.unassignedTeamsEmpty',
+    seatEditFailed: 'organizer.pools.page.seatEditFailedTeam',
   },
 };
 

@@ -1,7 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { MatchGear } from '@myclash/types/match-gear';
 import type { FastifyRequest } from 'fastify';
 import { SupabaseService } from '../supabase/supabase.service';
 import { StaffService } from '../staff/staff.service';
+import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
+import { liveSeatsOf } from '../teams/team-roster-read';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { slugify } from '../fighters/weapon-import.util';
 import type { RecordGearCheckDto } from './dto';
 import { queryEventRoster, ROSTER_LIMIT } from './roster-query';
@@ -9,11 +14,13 @@ import { mapRosterRow, type DeskList } from './roster';
 import {
   buildGearEntry,
   buildMatchGear,
+  gearPersonIds,
   latestCheckPerWeapon,
   type GearEntry,
   type GearCheckRow,
-  type MatchGear,
 } from './gear';
+import { boutGearSides } from './match-gear-read';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The gear table's answer: the roster, and whether the ceiling cut it short. */
 export type GearList = DeskList<GearEntry>;
@@ -48,6 +55,8 @@ interface CatalogWeapon {
  */
 @Injectable()
 export class GearService {
+  private readonly logger = new Logger(GearService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     // Value import, not `import type` — a type-only import erases the DI
@@ -118,12 +127,13 @@ export class GearService {
       })
       .select('person_id,weapon_id,result,reason,checked_at')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_gear_checks', error);
     return data;
   }
 
   /**
-   * The two fighters' gear standing for one match, for the pad.
+   * The two sides' gear standing for one match, for the pad: each Fighter, or
+   * each named member of a team (rulings 1113, 1136; `boutGearSides`).
    *
    * 0175 said the result "is displayed where the referee already looks" and
    * nothing displayed it: `event_gear_checks` was read only by the gear screen
@@ -138,100 +148,21 @@ export class GearService {
    */
   async matchGear(req: FastifyRequest, matchId: string): Promise<MatchGear> {
     const staff = await this.staff.requireStaffWithRole(req, GEAR_READ_ROLES);
-    const bout = await this.loadBout(matchId, staff.event_id);
-
-    const persons = await this.personsByRegistration(
-      [bout.redRegistrationId, bout.blueRegistrationId].filter(
-        (id): id is string => typeof id === 'string',
-      ),
-    );
-    const redPersonId = bout.redRegistrationId
-      ? (persons.get(bout.redRegistrationId) ?? null)
-      : null;
-    const bluePersonId = bout.blueRegistrationId
-      ? (persons.get(bout.blueRegistrationId) ?? null)
-      : null;
+    const bout = await boutGearSides(this.supabase.service, staff.event_id, matchId, this.logger);
 
     // Same slugify → weapon_catalog hop the gear screen uses. A second,
     // subtly different slugifier here is how the two-weapons bug returns.
     const slug = slugify(bout.weapon?.trim() ?? '');
     const weapon = slug ? ((await this.catalogBySlug([slug])).get(slug) ?? null) : null;
 
-    const personIds = [redPersonId, bluePersonId].filter((id): id is string => Boolean(id));
     const latest = weapon
-      ? await this.latestChecks(staff.event_id, personIds)
+      ? await this.latestChecks(staff.event_id, gearPersonIds([bout.red, bout.blue]))
       : new Map<string, GearCheckRow>();
 
-    return buildMatchGear({ weapon, redPersonId, bluePersonId, latest });
+    return buildMatchGear({ weapon, red: bout.red, blue: bout.blue, latest });
   }
 
   // ── queries ───────────────────────────────────────────────────────────────
-
-  /**
-   * The two registrations and the weapon of one bout, scoped to this event.
-   *
-   * A staff session is event-scoped, so a match in another event is not this
-   * account's to read however valid its id — and it answers 404, not 403, so
-   * the response cannot be used to confirm the match exists elsewhere.
-   */
-  private async loadBout(
-    matchId: string,
-    eventId: string,
-  ): Promise<{
-    redRegistrationId: string | null;
-    blueRegistrationId: string | null;
-    weapon: string | null;
-  }> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, red_registration_id, blue_registration_id, phases!inner(tournament_id, tournaments!inner(weapon, event_id))',
-      )
-      .eq('id', matchId)
-      .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
-
-    const row = data as unknown as {
-      red_registration_id: string | null;
-      blue_registration_id: string | null;
-      phases: unknown;
-    };
-    // Many-to-one embeds come back as objects, but a mis-shaped one is an
-    // array; normalise both hops rather than trust the shape.
-    const phase = Array.isArray(row.phases) ? row.phases[0] : row.phases;
-    const embed = (phase as { tournaments?: unknown } | null)?.tournaments;
-    const tournament = (Array.isArray(embed) ? embed[0] : embed) as {
-      weapon: string | null;
-      event_id: string;
-    } | null;
-    if (!tournament || tournament.event_id !== eventId) {
-      throw new NotFoundException(`Match ${matchId} not found`);
-    }
-
-    return {
-      redRegistrationId: row.red_registration_id,
-      blueRegistrationId: row.blue_registration_id,
-      weapon: tournament.weapon,
-    };
-  }
-
-  private async personsByRegistration(
-    registrationIds: string[],
-  ): Promise<Map<string, string | null>> {
-    if (registrationIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('id,person_id')
-      .in('id', registrationIds);
-    if (error) throw new BadRequestException(error.message);
-    return new Map(
-      ((data ?? []) as Array<{ id: string; person_id: string | null }>).map((row) => [
-        row.id,
-        row.person_id,
-      ]),
-    );
-  }
 
   /**
    * Which catalog weapons each person is entered in, for this event.
@@ -253,24 +184,35 @@ export class GearService {
     personIds: string[],
   ): Promise<Map<string, CatalogWeapon[]>> {
     if (personIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('person_id,tournaments!inner(weapon,event_id)')
-      .in('person_id', personIds);
-    if (error) throw new BadRequestException(error.message);
-
-    const rows = (data ?? []) as unknown as Array<{
+    // Paged by id, piece by piece (1138): PostgREST cuts a read at 1000 rows and says nothing.
+    const rows = (await this.readEveryRefused(() =>
+      readEveryRowInChunks<string, Record<string, unknown>>(personIds, (piece, after) => {
+        const query = this.supabase.service
+          .from('registrations')
+          .select('id,person_id,tournaments!inner(weapon,event_id)')
+          .in('person_id', piece)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      }),
+    )) as unknown as Array<{
       person_id: string;
       tournaments: { weapon: string | null; event_id: string } | null;
     }>;
     const slugsByPerson = new Map<string, Set<string>>();
-    for (const row of rows) {
-      if (row.tournaments?.event_id !== eventId) continue;
-      const slug = slugify(row.tournaments.weapon?.trim() ?? '');
-      if (!slug) continue;
-      const held = slugsByPerson.get(row.person_id) ?? new Set<string>();
+    const addWeapon = (personId: string, weapon: string | null | undefined) => {
+      const slug = slugify(weapon?.trim() ?? '');
+      if (!slug) return;
+      const held = slugsByPerson.get(personId) ?? new Set<string>();
       held.add(slug);
-      slugsByPerson.set(row.person_id, held);
+      slugsByPerson.set(personId, held);
+    };
+    for (const row of rows) {
+      if (row.tournaments?.event_id === eventId) addWeapon(row.person_id, row.tournaments.weapon);
+    }
+    // A member is asked for her team Tournament's weapon too: Slot holder and Reserve alike
+    // (ruling 1106). A team Tournament has no Registration, so the hop above never finds it.
+    for (const seat of await this.teamSeatWeapons(eventId, personIds)) {
+      addWeapon(seat.personId, seat.weapon);
     }
 
     const catalog = await this.catalogBySlug([
@@ -287,13 +229,41 @@ export class GearService {
     return out;
   }
 
+  /**
+   * The free-text weapon of the team Tournament of each live seat (Slot holder or Reserve). A
+   * Tournament of another Event reads as no weapon. A piece of 200 Tournament ids holds at most
+   * 200 rows, so that read is chunked, not paged.
+   */
+  private async teamSeatWeapons(
+    eventId: string,
+    personIds: string[],
+  ): Promise<Array<{ personId: string; weapon: string | null }>> {
+    const seats = await this.readEveryRefused(() => liveSeatsOf(this.supabase.service, personIds));
+    const weapons = new Map<string, string | null>();
+    for (const piece of inListChunks([...new Set(seats.map((seat) => seat.tournamentId))])) {
+      const { data, error } = await this.supabase.service
+        .from('tournaments')
+        .select('id,weapon')
+        .eq('event_id', eventId)
+        .in('id', piece);
+      if (error) throw databaseFailed('the read of tournaments', error);
+      for (const row of (data ?? []) as Array<{ id: string; weapon: string | null }>) {
+        weapons.set(row.id, row.weapon);
+      }
+    }
+    return seats.map((seat) => ({
+      personId: seat.personId,
+      weapon: weapons.get(seat.tournamentId) ?? null,
+    }));
+  }
+
   private async catalogBySlug(slugs: string[]): Promise<Map<string, CatalogWeapon>> {
     if (slugs.length === 0) return new Map();
     const { data, error } = await this.supabase.service
       .from('weapon_catalog')
       .select('id,slug,name')
       .in('slug', slugs);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of weapon_catalog', error);
     return new Map(
       ((data ?? []) as Array<{ id: string; slug: string; name: string }>).map((row) => [
         row.slug,
@@ -307,14 +277,30 @@ export class GearService {
     personIds: string[],
   ): Promise<Map<string, GearCheckRow>> {
     if (personIds.length === 0) return new Map();
-    const { data, error } = await this.supabase.service
-      .from('event_gear_checks')
-      .select('person_id,weapon_id,result,reason,checked_at')
-      .eq('event_id', eventId)
-      .in('person_id', personIds)
-      .order('checked_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
-    return latestCheckPerWeapon((data ?? []) as unknown as GearCheckRow[]);
+    // Paged by id (1138), so the newest check is picked by `latestCheckPerWeapon`, which compares
+    // `checked_at` and does not lean on the order of the rows.
+    const rows = await this.readEveryRefused(() =>
+      readEveryRowInChunks<string, Record<string, unknown>>(personIds, (piece, after) => {
+        const query = this.supabase.service
+          .from('event_gear_checks')
+          .select('id,person_id,weapon_id,result,reason,checked_at')
+          .eq('event_id', eventId)
+          .in('person_id', piece)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      }),
+    );
+    return latestCheckPerWeapon(rows as unknown as GearCheckRow[]);
+  }
+
+  /** A refused page answers through `databaseFailed`, as every other gear read does. */
+  private async readEveryRefused<T>(read: () => Promise<T>): Promise<T> {
+    try {
+      return await read();
+    } catch (err) {
+      if (err instanceof PageReadFailed) throw databaseFailed('a paged read of the gear desk', err);
+      throw err;
+    }
   }
 
   private async assertPersonInEvent(eventId: string, personId: string): Promise<void> {
@@ -324,7 +310,7 @@ export class GearService {
       .eq('event_id', eventId)
       .eq('id', personId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     if (!data) throw new BadRequestException('Person is not on this event roster');
   }
 }

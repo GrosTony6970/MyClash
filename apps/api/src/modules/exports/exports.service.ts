@@ -11,6 +11,7 @@
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { allowsRatingsExport, asEventKind } from '@myclash/types';
 import { FORFEIT_REASONS } from '@myclash/rulesets';
+import { databaseFailed } from '../../common/database-failed';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { createStoredZip } from '../../common/stored-zip';
 import { FULL_CSV_HEADER, fullCsvRow } from './full-event-csv';
@@ -24,9 +25,11 @@ import {
   type SubmissionTournament,
 } from './hema-ratings-submission';
 import {
+  FORFEIT_COLUMNS,
   toSubmissionClub,
   toSubmissionFighter,
   toSubmissionMatch,
+  walkOverMatchIds,
   type Row,
 } from './hema-ratings-rows';
 import { storedKind } from '../events/tournament-kind';
@@ -166,22 +169,19 @@ export class ExportsService {
       ),
       // Fetched separately rather than embedded: match_forfeits carries its own
       // tournament_id, and an embed would be one more array-vs-object shape to
-      // get wrong. Un-voided rows only.
-      //
-      // FORFEIT_REASONS, not every row: the table also holds result overrides,
-      // and this set is what drops a match from the HEMA Ratings submission as
-      // a walk-over. A corrected result is a real bout that was really fought
-      // — excluding it would silently delete it from the fighters' ratings.
+      // get wrong. Un-voided rows only, and none a reserve closed (ruling 1215):
+      // the reserve fought that bout. Which rows drop a bout: `walkOverMatchIds`.
       this.fetchAllByKey('match_forfeits', (q) =>
         q
-          .select('id, match_id')
+          .select(FORFEIT_COLUMNS)
           .in('tournament_id', tournamentIds)
           .in('reason', [...FORFEIT_REASONS])
-          .is('voided_at', null),
+          .is('voided_at', null)
+          .is('replaced_at', null),
       ),
     ]);
 
-    return [matchRows, new Set(forfeitRows.map((row) => row['match_id'] as string))];
+    return [matchRows, walkOverMatchIds(forfeitRows)];
   }
 
   private async fetchFightersAndClubs(
@@ -279,6 +279,9 @@ export class ExportsService {
         )
         .eq('event_id', eventId),
     ]);
+    // A fault is not an empty Event: the file would download as `{ event: null, tournaments: [] }`.
+    if (eventRes.error) throw databaseFailed('the read of events', eventRes.error);
+    if (tournamentsRes.error) throw databaseFailed('the read of tournaments', tournamentsRes.error);
 
     return {
       event: eventRes.data,
@@ -301,9 +304,7 @@ export class ExportsService {
     build: (query: QueryChain) => PromiseLike<QueryListResult>,
   ): Promise<Row[]> {
     const { data, error } = await build(this.chain(table));
-    if (error) {
-      throw new InternalServerErrorException(`Export query on "${table}" failed: ${error.message}`);
-    }
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return data ?? [];
   }
 
@@ -347,9 +348,7 @@ export class ExportsService {
     build: (query: QueryChain) => PromiseLike<QuerySingleResult>,
   ): Promise<Row | null> {
     const { data, error } = await build(this.chain(table));
-    if (error) {
-      throw new InternalServerErrorException(`Export query on "${table}" failed: ${error.message}`);
-    }
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     return data ?? null;
   }
 
@@ -360,7 +359,7 @@ export class ExportsService {
 
 // ── Module helpers ────────────────────────────────────────────────────────────
 
-type QueryError = { message: string } | null;
+type QueryError = { message: string; code?: string } | null;
 type QueryListResult = { data: Row[] | null; error: QueryError };
 type QuerySingleResult = { data: Row | null; error: QueryError };
 

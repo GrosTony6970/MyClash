@@ -10,6 +10,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { hasPlatformTier } from '../../common/auth/platform-role';
 import { OrganizationsService } from '../organizations/organizations.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Bundle 3 — org-side "request to join a league" workflow.
@@ -76,7 +77,7 @@ export class LeagueMembershipRequestsService {
       .select('id, slug, is_platform')
       .eq('id', organizationId)
       .maybeSingle();
-    if (orgError) throw new BadRequestException(orgError.message);
+    if (orgError) throw databaseFailed('the read of organizations', orgError);
     if (!org) throw new NotFoundException('Organization not found.');
     const platformOrg =
       (org as { is_platform?: boolean; slug?: string }).is_platform === true ||
@@ -93,28 +94,30 @@ export class LeagueMembershipRequestsService {
       .select('id, name')
       .eq('id', dto.leagueId)
       .maybeSingle();
-    if (leagueError) throw new BadRequestException(leagueError.message);
+    if (leagueError) throw databaseFailed('the read of leagues', leagueError);
     if (!league) throw new NotFoundException(`League ${dto.leagueId} not found`);
 
     // Already a member?
-    const { data: existingRole } = await this.supabase.service
+    const { data: existingRole, error: roleError } = await this.supabase.service
       .from('league_organization_roles')
       .select('organization_id')
       .eq('league_id', dto.leagueId)
       .eq('organization_id', organizationId)
       .maybeSingle();
+    if (roleError) throw databaseFailed('the read of league_organization_roles', roleError);
     if (existingRole) {
       throw new ConflictException('Organization is already a member of this league.');
     }
 
     // Existing pending request?
-    const { data: pendingRow } = await this.supabase.service
+    const { data: pendingRow, error: pendingError } = await this.supabase.service
       .from('league_membership_requests')
       .select('id')
       .eq('league_id', dto.leagueId)
       .eq('organization_id', organizationId)
       .eq('status', 'requested')
       .maybeSingle();
+    if (pendingError) throw databaseFailed('the read of league_membership_requests', pendingError);
     if (pendingRow) {
       throw new ConflictException('A pending request already exists for this league.');
     }
@@ -136,7 +139,7 @@ export class LeagueMembershipRequestsService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
     return data as LeagueMembershipRequestRow;
   }
 
@@ -175,7 +178,7 @@ export class LeagueMembershipRequestsService {
           },
           { onConflict: 'league_id,organization_id' },
         );
-      if (roleErr) throw new BadRequestException(roleErr.message);
+      if (roleErr) throw databaseFailed('the write of league_organization_roles', roleErr);
     }
 
     const { data, error } = await this.supabase.service
@@ -190,7 +193,7 @@ export class LeagueMembershipRequestsService {
       .eq('id', requestId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
     return data as LeagueMembershipRequestRow;
   }
 
@@ -211,7 +214,7 @@ export class LeagueMembershipRequestsService {
       .eq('id', requestId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
 
     await this.writeAuditLog(userId, 'league.membership_request.withdrawn', requestId, {
       leagueId: existing.league_id,
@@ -231,7 +234,7 @@ export class LeagueMembershipRequestsService {
       .order('requested_at', { ascending: false });
     if (status) q = q.eq('status', status) as typeof q;
     const { data, error } = await q;
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     return data ?? [];
   }
 
@@ -242,7 +245,7 @@ export class LeagueMembershipRequestsService {
       .select('*, leagues:league_id(id, name, slug)')
       .eq('organization_id', organizationId)
       .order('requested_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     return data ?? [];
   }
 
@@ -252,7 +255,7 @@ export class LeagueMembershipRequestsService {
       .select('*, leagues:league_id(id, name, slug), organizations:organization_id(id, name, slug)')
       .eq('status', 'requested')
       .order('requested_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     return data ?? [];
   }
 
@@ -264,7 +267,7 @@ export class LeagueMembershipRequestsService {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of league_membership_requests', error);
     if (!data) throw new NotFoundException(`Membership request ${id} not found`);
     return data as LeagueMembershipRequestRow;
   }
@@ -272,7 +275,7 @@ export class LeagueMembershipRequestsService {
   /**
    * Reviewers are super-admins or league admins (anyone with manage rights
    * on the target league). Mirrors LeaguesService.assertCanManageLeague
-   * — duplicated here to avoid a circular import.
+   * — duplicated here to avoid a circular import. A failed read is not a verdict: it throws.
    */
   private async assertCanReview(leagueId: string, userId: string): Promise<void> {
     if (!userId) throw new ForbiddenException('Authentication required.');
@@ -280,23 +283,26 @@ export class LeagueMembershipRequestsService {
     // A review queue, so platform admins may work it.
     if (await hasPlatformTier(this.supabase, userId, 'platform_admin')) return;
 
-    const { data: userRole } = await this.supabase.service
+    const { data: userRole, error: userRoleError } = await this.supabase.service
       .from('league_user_roles')
       .select('role')
       .eq('league_id', leagueId)
       .eq('user_id', userId)
       .in('role', ['owner', 'admin'])
       .maybeSingle();
+    if (userRoleError) throw databaseFailed('the read of league_user_roles', userRoleError);
     if (userRole) return;
 
     // Org-based path: the user is admin/owner of an organization that holds an
     // admin/owner role on this league. Mirrors LeaguesService.assertCanManageLeague
     // — without this, an org owner who manages the league via league_organization_roles
     // (rather than a direct league_user_roles row) cannot review requests.
-    const { data: memberships } = await this.supabase.service
+    const { data: memberships, error: membershipsError } = await this.supabase.service
       .from('organization_members')
       .select('organization_id, role')
       .eq('user_id', userId);
+    if (membershipsError)
+      throw databaseFailed('the read of organization_members', membershipsError);
     const adminOrgIds = (memberships ?? [])
       .filter((row) => ['admin', 'owner'].includes(String((row as { role?: unknown }).role)))
       .map((row) => String((row as { organization_id?: unknown }).organization_id));
@@ -304,13 +310,15 @@ export class LeagueMembershipRequestsService {
       // .limit(1), not .maybeSingle(): a user who admins two orgs that both hold
       // a role on this league matches two rows, which nulls `data` and sets
       // PGRST116 — silently denying a reviewer their own league.
-      const { data: orgRoles } = await this.supabase.service
+      const { data: orgRoles, error: orgRolesError } = await this.supabase.service
         .from('league_organization_roles')
         .select('id')
         .eq('league_id', leagueId)
         .in('organization_id', adminOrgIds)
         .in('role', ['admin', 'owner'])
         .limit(1);
+      if (orgRolesError)
+        throw databaseFailed('the read of league_organization_roles', orgRolesError);
       if (Array.isArray(orgRoles) && orgRoles.length > 0) return;
     }
 

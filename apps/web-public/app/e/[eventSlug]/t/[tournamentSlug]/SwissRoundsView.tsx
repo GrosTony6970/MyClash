@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { sideStyle } from '@myclash/ui';
+import { isOwnSide, sideStyle } from '@myclash/ui';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { DEFAULT_SCORING_CONFIG, type TournamentSideColor } from '@myclash/types';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
@@ -69,11 +69,11 @@ export function SwissRoundsView({
   tournamentId,
   timezone,
   /** Personal space: mark the viewer's own bouts. */
-  highlightRegistrationId,
+  highlightSideId,
 }: {
   tournamentId: string;
   timezone?: string;
-  highlightRegistrationId?: string | null;
+  highlightSideId?: string | null;
 }) {
   const { t, locale } = useI18n();
   const [data, setData] = useState<SwissPayload | null>(null);
@@ -180,10 +180,7 @@ export function SwissRoundsView({
                     match.winnerRegistrationId !== null &&
                     match.winnerRegistrationId === match.redRegistrationId
                   }
-                  isSelf={
-                    Boolean(highlightRegistrationId) &&
-                    match.redRegistrationId === highlightRegistrationId
-                  }
+                  isSelf={isOwnSide(match.redRegistrationId, highlightSideId)}
                   youLabel={t('publicApp.me.hub.youChip')}
                 />
                 <span className="text-sm font-semibold text-foreground-secondary">
@@ -198,10 +195,7 @@ export function SwissRoundsView({
                     match.winnerRegistrationId !== null &&
                     match.winnerRegistrationId === match.blueRegistrationId
                   }
-                  isSelf={
-                    Boolean(highlightRegistrationId) &&
-                    match.blueRegistrationId === highlightRegistrationId
-                  }
+                  isSelf={isOwnSide(match.blueRegistrationId, highlightSideId)}
                   youLabel={t('publicApp.me.hub.youChip')}
                 />
                 {match.liceName && (

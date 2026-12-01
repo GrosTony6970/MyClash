@@ -1,14 +1,17 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed, sequenceTaken } from '../../common/database-failed';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
 import { cardSideColumns } from '../penalties/card-side';
 import { matchLocked } from '../matches/match-locked';
+import {
+  alreadyVoided,
+  entryIdTaken,
+  entryNotFound,
+  matchNotFound,
+  notASide,
+} from '../matches/pad-refusals';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
 import { OrganizationsService } from '../organizations/organizations.service';
 import type { ScoringActor } from '../staff/staff.service';
@@ -64,7 +67,7 @@ export class ProtestsService {
       .select('*')
       .eq('match_id', matchId)
       .order('sequence', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_protests', error);
     return data ?? [];
   }
 
@@ -105,14 +108,16 @@ export class ProtestsService {
       })
       .select('*')
       .single();
-    if (error) {
+    // By the database's code, never its text (the plan's call 7).
+    if (error?.code === '23505') {
       // Two sends of one tap at once: the second meets the first's row.
-      if (error.message.includes('unique') || error.message.includes('duplicate')) {
-        const raced = await this.savedProtestOf(matchId, dto.clientUuid);
-        if (raced) return raced;
-      }
-      throw new BadRequestException(error.message);
+      const raced = await this.savedProtestOf(matchId, dto.clientUuid);
+      if (raced) return raced;
+      // A fresh `client_uuid`: the table's other unique key, UNIQUE(match_id, sequence). A 400
+      // the pad cures by reading the sheet and sending once more (call 6).
+      throw sequenceTaken('the write of match_protests');
     }
+    if (error) throw databaseFailed('the write of match_protests', error);
     return data;
   }
 
@@ -123,13 +128,13 @@ export class ProtestsService {
       .select('*')
       .eq('id', protestId)
       .maybeSingle();
-    if (readError) throw new BadRequestException(readError.message);
-    if (!found) throw new NotFoundException(`Protest ${protestId} not found`);
+    if (readError) throw databaseFailed('the read of match_protests', readError);
+    if (!found) throw entryNotFound('Protest');
     const protest = found as Row;
     const bout = await this.boutOf(protest['match_id'] as string);
     this.assertNotLocked(bout, actor);
     await this.assertScorer(bout, actor);
-    if (protest['voided']) throw new BadRequestException('Protest is already voided');
+    if (protest['voided']) throw alreadyVoided('Protest');
     await this.frozenResults.assertResultMutationAllowed(bout.id, actor?.userId);
 
     const { data, error } = await this.supabase.service
@@ -150,7 +155,7 @@ export class ProtestsService {
   private sideOf(bout: Bout, dto: CreateProtestDto) {
     const side = namedSideOf(dto, 'protest');
     if (isSideOfBout(bout, side)) return side;
-    throw new BadRequestException(
+    throw notASide(
       side.kind === 'team'
         ? 'A protest is made by one of the two teams of the Match'
         : 'A protest is made by one of the two Fighters of the Match',
@@ -163,8 +168,8 @@ export class ProtestsService {
       .select(BOUT_SELECT)
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (error) throw databaseFailed('the read of matches', error);
+    if (!data) throw matchNotFound();
     const row = data as unknown as BoutEmbed;
     return {
       id: row['id'] as string,
@@ -205,7 +210,7 @@ export class ProtestsService {
     if (error) throw new Error(`Could not read a saved protest: ${error.message}`);
     const stored = data as Row | null;
     if (stored && stored['match_id'] !== matchId) {
-      throw new BadRequestException('This id is the id of another protest');
+      throw entryIdTaken('protest');
     }
     return stored;
   }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
 import { readableDraftActions } from './readable-draft';
@@ -138,6 +140,26 @@ describe('readableDraftActions', () => {
     expect(filters('referee_skills', 'or')).toEqual([[`event_id.is.null,event_id.eq.${EVENT}`]]);
     expect(select('events')).toEqual(['timezone']);
     expect(filters('events', 'eq')).toEqual([['id', EVENT]]);
+  });
+
+  it('carries a team spread through, and drops one the Pools page does not offer', async () => {
+    const draft = (teamSpread: unknown) => [
+      { kind: 'generate_pools', tournamentId: LONGSWORD, poolCount: 2, teamSpread },
+    ];
+
+    const readable = await readableDraftActions(seeded().service as never, EVENT, [
+      draft('seed'),
+      draft('random'),
+      draft('rating'),
+      draft('best'),
+    ]);
+
+    expect(readable.map(([action]) => (action as { teamSpread?: string }).teamSpread)).toEqual([
+      'seed',
+      'random',
+      'rating',
+      undefined,
+    ]);
   });
 
   it("reads another Event's Tournament, Match, Pool, phase and role as missing", async () => {
@@ -308,11 +330,16 @@ describe('readableDraftActions', () => {
     expect(filtersFor(db.from, 'tournaments', 'in')).toEqual([['id', [rapier]]]);
   });
 
+  // In our words, never the database's (ruling 1175): this read answers the chat's stream too.
   it('throws on a failed read rather than read the name as missing', async () => {
+    quietFailedCalls();
     const db = seeded({ tournaments: { data: null, error: { message: 'connection reset' } } });
 
-    await expect(readableDraftActions(db.service as never, EVENT, [POOLS_DRAFT])).rejects.toThrow(
-      'draft Tournaments read failed: connection reset',
+    const failure = await readableDraftActions(db.service as never, EVENT, [POOLS_DRAFT]).then(
+      () => null,
+      (e: unknown) => e,
     );
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the read of tournaments: no code');
   });
 });

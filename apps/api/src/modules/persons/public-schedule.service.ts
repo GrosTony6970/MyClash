@@ -37,14 +37,15 @@ import {
 } from './person-workshops';
 import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from './match-kind.util';
 import { sideColorsFromScoringConfig, type SideColors } from '../events/side-colors';
-import { deriveMatchOutcome } from '../fighters/recent-matches';
+import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
-import { resolveDutyWindows, resolvePhaseSpans, resolvePoolSpans } from '../schedule/duty-windows';
-import { eliminationEnd } from './elimination-end';
+import { liveSeatsOf } from '../teams/team-roster-read';
+import { ownBoutSide, ownBoutsFilter } from './own-bout-side';
+import { resolveDutyWindows } from '../schedule/duty-windows';
+import { fightSpans } from './fight-spans';
 import { resolveMatchLengths, type MatchLengthInput } from '../schedule/match-lengths';
 import { resolveNextBoutEnds, type BoutRef } from '../schedule/next-bout-end';
 import { plannedLengthOf } from '../schedule/planned-length';
-import { endWithBlock, resolvePoolBlocks } from '../schedule/pool-block-ends';
 
 export interface ScheduleMatch {
   id: string;
@@ -60,14 +61,18 @@ export interface ScheduleMatch {
    *  only (`next-bout-end.ts`). Null when there is a length, and when nothing
    *  follows the bout that day. */
   fallbackEndsAt: string | null;
+  /** The other side: a Person's name, or a team's. */
   opponentName: string | null;
   opponentClub: string | null;
+  /** Her team, when she fights this bout as a member of one (a Slot holder or a Reserve, ruling
+   *  1106): then her side, scores and result are the team's. Null for her own bout. */
+  teamName: string | null;
   redScore: number;
   blueScore: number;
-  /** Result from THIS person's perspective, or null while unfinished. Derived
-   *  server-side from `winner_registration_id` because the client knows only
-   *  which side it is on, and the recorded winner is authoritative over the
-   *  scores — see `deriveMatchOutcome`. */
+  /** Result from THIS person's side, or null while unfinished. Derived
+   *  server-side from the stored winner, by side key, because the client knows
+   *  only which side it is on, and the recorded winner is authoritative over
+   *  the scores — see `deriveMatchOutcome`. */
   outcome: 'win' | 'loss' | 'draw' | null;
   isRed: boolean;
   /**
@@ -151,8 +156,8 @@ export interface PoolSpan {
 /**
  * One of the fighter's bracket or Swiss phases (operator, 2026-11-23): busy from the phase's
  * earliest placed Match, whoever fights it, to the planned end of its last — or, in a bracket, to
- * the end of the bout that put them out (`elimination-end.ts`). Null times where nothing is placed
- * or the span could not be worked out.
+ * the end of their last bout once they are out (`eliminationEnd`, `@myclash/schedule-core`). Null times
+ * where nothing is placed or the span could not be worked out.
  */
 export interface PhaseSpan {
   phaseId: string;
@@ -172,9 +177,10 @@ export interface PersonSchedule {
    */
   timezone: string;
   matches: ScheduleMatch[];
-  /** The Pools of `matches`, one entry each. */
+  /** The Pools of `matches`, one entry each; none for a Pool whose every bout of hers is voided.
+   *  A voided bout takes no part in any span (`fight-spans.ts`). */
   poolSpans: PoolSpan[];
-  /** The bracket and Swiss phases of `matches`, one entry each. */
+  /** The bracket and Swiss phases of `matches`, one entry each, on the same rule. */
   phaseSpans: PhaseSpan[];
   refereeSlots: RefereeSlot[];
   workshops: WorkshopEnrollment[] | null; // null = hidden by privacy
@@ -239,7 +245,7 @@ export class PublicScheduleService {
     const globalPersonId = this.fetchGlobalPersonId(personId);
     const [fights, refereeSlots, showWorkshops, timezone] = await Promise.all([
       this.fetchFights(eventId, personId),
-      globalPersonId.then((id) => (id ? this.fetchRefereeSlots(eventId, id) : [])),
+      globalPersonId.then((id) => (id ? this.fetchRefereeSlots(eventId, personId, id) : [])),
       this.privacy.canSeeWorkshops(personId, requesterPersonId),
       this.fetchTimezone(eventId),
     ]);
@@ -286,68 +292,8 @@ export class PublicScheduleService {
     personId: string,
   ): Promise<Pick<PersonSchedule, 'matches' | 'poolSpans' | 'phaseSpans'>> {
     const matches = await this.fetchMatches(eventId, personId);
-    const [poolSpans, phaseSpans] = await Promise.all([
-      this.poolSpansOf(eventId, matches),
-      this.phaseSpansOf(eventId, matches),
-    ]);
-    return { matches, poolSpans, phaseSpans };
-  }
-
-  /**
-   * Each bracket or Swiss phase the fighter has a bout in, busy for the whole of it; a bracket
-   * ends for them at the bout that put them out (operator, 2026-11-23).
-   */
-  private async phaseSpansOf(eventId: string, matches: ScheduleMatch[]): Promise<PhaseSpan[]> {
-    const phases = new Map<string, Omit<PhaseSpan, 'startsAt' | 'endsAt'>>();
-    for (const m of matches) {
-      if (m.phase === 'bracket' || m.phase === 'swiss') {
-        phases.set(m.phaseId, {
-          phaseId: m.phaseId,
-          kind: m.phase,
-          tournamentName: m.tournamentName,
-        });
-      }
-    }
-    const spans = await resolvePhaseSpans(this.supabase.service, this.logger, eventId, [
-      ...phases.values(),
-    ]);
-    return spans.map((span) => {
-      if (span.kind !== 'bracket') return span;
-      const out = eliminationEnd(matches.filter((m) => m.phaseId === span.phaseId));
-      return out === null ? span : { ...span, endsAt: out };
-    });
-  }
-
-  /**
-   * Each Pool the fighter has a bout in, busy from its first bout to the later of its last
-   * bout's end and its programme bar's end — the same end the schedule header shows
-   * (operator, 2026-11-27; `pool-block-ends.ts`).
-   */
-  private async poolSpansOf(eventId: string, matches: ScheduleMatch[]): Promise<PoolSpan[]> {
-    // One entry per Pool, in the order its first bout comes: a Map keeps the first
-    // insertion's place, and every bout of a Pool carries the same names.
-    const pools = new Map<string, Omit<PoolSpan, 'startsAt' | 'endsAt'>>();
-    const tournamentOf = new Map<string, string>();
-    for (const m of matches) {
-      if (m.poolId) {
-        pools.set(m.poolId, {
-          poolId: m.poolId,
-          poolName: m.poolName,
-          tournamentName: m.tournamentName,
-        });
-        if (m.tournamentId) tournamentOf.set(m.poolId, m.tournamentId);
-      }
-    }
-    const db = this.supabase.service;
-    const [spans, blocks] = await Promise.all([
-      resolvePoolSpans(db, this.logger, eventId, [...pools.values()]),
-      resolvePoolBlocks(db, this.logger, eventId, [...new Set(tournamentOf.values())]),
-    ]);
-    return spans.map((span) => {
-      const tournamentId = tournamentOf.get(span.poolId);
-      const own = tournamentId ? (blocks.get(tournamentId) ?? []) : [];
-      return { ...span, endsAt: endWithBlock(span, own) };
-    });
+    const spans = await fightSpans(this.supabase.service, this.logger, eventId, matches);
+    return { matches, ...spans };
   }
 
   /**
@@ -366,24 +312,40 @@ export class PublicScheduleService {
 
   // ── Private fetchers ─────────────────────────────────────────────────────────
 
+  /**
+   * The person's bouts. A failed read throws (rulings 461, 1138): read as "no bouts", her day
+   * would show free.
+   */
   private async fetchMatches(eventId: string, personId: string): Promise<ScheduleMatch[]> {
-    // Find registrations for this person in this event's tournaments
-    const { data: regs } = await this.supabase.service
-      .from('registrations')
-      .select('id, tournament_id')
-      .eq('person_id', personId);
+    // Her entries: her Registrations, and her live seats in teams (call 10). `persons` is
+    // event-scoped, so both are this Event's.
+    const db = this.supabase.service;
+    const [{ data: regs, error: regsError }, seats] = await Promise.all([
+      db.from('registrations').select('id, tournament_id').eq('person_id', personId),
+      liveSeatsOf(db, [personId]).catch((err: unknown) => {
+        const why = err instanceof Error ? err.message : String(err);
+        throw new Error(`The team seats of person ${personId} could not be read: ${why}`);
+      }),
+    ]);
+    if (regsError) {
+      throw new Error(`The entries of person ${personId} could not be read: ${regsError.message}`);
+    }
 
-    if (!regs || regs.length === 0) return [];
+    const regIds = ((regs ?? []) as Array<{ id: string }>).map((r) => r.id);
+    const teamIds = seats.map((s) => s.teamId);
+    const filter = ownBoutsFilter(regIds, teamIds);
+    if (filter === null) return [];
+    const own = new Set([...regIds, ...teamIds]);
 
-    const regIds = (regs as Array<{ id: string }>).map((r) => r.id);
-
-    const { data: matches } = await this.supabase.service
+    // One read for both kinds of side, so the database keeps the order.
+    const { data: matches, error: matchesError } = await db
       .from('matches')
       .select(
         `
         id, match_number_label, status, scheduled_at, phase_id, pool_id, lice_id, planned_duration_override_minutes,
-        red_score, blue_score, winner_registration_id, end_reason,
-        red_registration_id, blue_registration_id,
+        red_score, blue_score, winner_registration_id, winner_team_id, end_reason,
+        red_registration_id, blue_registration_id, red_team_id, blue_team_id,
+        ${TEAM_SIDE_EMBEDS},
         pools ( name, sort_order ),
         lices ( name ),
         bracket_slots ( round ),
@@ -391,17 +353,14 @@ export class PublicScheduleService {
         phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )
       `,
       )
-      .or(
-        `red_registration_id.in.(${regIds.join(',')}),blue_registration_id.in.(${regIds.join(',')})`,
-      )
+      .or(filter)
       .order('scheduled_at', { ascending: true });
+    if (matchesError) {
+      throw new Error(`The bouts of person ${personId} could not be read: ${matchesError.message}`);
+    }
 
-    if (!matches) return [];
-
-    const mapped = (matches as Array<Record<string, unknown>>).flatMap((m) => {
-      const redReg = (m['red_registration_id'] as string | null) ?? null;
-      const blueReg = (m['blue_registration_id'] as string | null) ?? null;
-      const isRed = redReg !== null && regIds.includes(redReg);
+    const mapped = ((matches ?? []) as Array<Record<string, unknown>>).flatMap((m) => {
+      const side = ownBoutSide(m, own);
       const pool = m['pools'] as { name: string } | null;
       const lice = m['lices'] as { name: string } | null;
       const phase = m['phases'] as FighterBoutPhase;
@@ -422,28 +381,19 @@ export class PublicScheduleService {
             plannedDurationOverrideMinutes:
               (m['planned_duration_override_minutes'] as number | null) ?? null,
           },
-          opponentRegId: isRed ? blueReg : redReg,
+          opponentRegId: side.opponentRegistrationId,
+          opponentTeamName: side.opponentTeamName,
+          teamName: side.teamName,
           redScore: (m['red_score'] as number) ?? 0,
           blueScore: (m['blue_score'] as number) ?? 0,
           // Decided HERE, not by the page. The client only knows which side it
-          // is on; the server knows the registration ids, and the recorded
-          // winner is authoritative over the scores — a forfeit or a
-          // referee_decision override can award the bout to the fighter behind
-          // on points. The page compared the two numbers, so it showed a loss
-          // for every such win and, having no third branch, for every draw too.
-          outcome:
-            (m['status'] as string) === 'completed'
-              ? deriveMatchOutcome(
-                  {
-                    winnerSideId: (m['winner_registration_id'] as string | null) ?? null,
-                    redSideId: redReg,
-                    blueSideId: blueReg,
-                    endReason: (m['end_reason'] as string | null) ?? null,
-                  },
-                  isRed ? 'red' : 'blue',
-                )
-              : null,
-          isRed,
+          // is on; the server knows the side keys, and the recorded winner is
+          // authoritative over the scores — a forfeit or a referee_decision
+          // override can award the bout to the side behind on points. The page
+          // compared the two numbers, so it showed a loss for every such win
+          // and, having no third branch, for every draw too.
+          outcome: side.outcome,
+          isRed: side.isRed,
           poolId: (m['pool_id'] as string | null) ?? null,
           poolName: pool?.name ?? null,
           tournamentName: phase?.tournaments?.name ?? null,
@@ -467,6 +417,7 @@ export class PublicScheduleService {
     // Resolve opponent display names in one batched lookup (the side the
     // viewer is NOT registered on). Finishes the T-608 follow-up.
     const opponentNames = await this.resolveRegistrationNames(
+      personId,
       mapped.map((x) => x.opponentRegId).filter((id): id is string => Boolean(id)),
     );
 
@@ -476,10 +427,12 @@ export class PublicScheduleService {
       mapped.map((x) => x.endInput),
     );
 
-    return mapped.map(({ opponentRegId, endInput, ...rest }) => ({
+    return mapped.map(({ opponentRegId, opponentTeamName, endInput, ...rest }) => ({
       ...rest,
       ...endOf(endInput.id),
-      opponentName: opponentRegId ? (opponentNames.get(opponentRegId) ?? null) : null,
+      // A team side is named by its team; a Registration by its Person, read above.
+      opponentName:
+        opponentTeamName ?? (opponentRegId ? (opponentNames.get(opponentRegId) ?? null) : null),
       opponentClub: null,
     }));
   }
@@ -520,14 +473,23 @@ export class PublicScheduleService {
     }
   }
 
-  /** Batched registration_id → "Given Family" (falls back to global display name). */
-  private async resolveRegistrationNames(regIds: string[]): Promise<Map<string, string>> {
+  /**
+   * Batched registration_id → "Given Family" (falls back to global display name). A failed read
+   * throws (ruling 1138): read as "no names", every opponent of her bouts showed as unknown.
+   */
+  private async resolveRegistrationNames(
+    personId: string,
+    regIds: string[],
+  ): Promise<Map<string, string>> {
     const unique = [...new Set(regIds)];
     if (unique.length === 0) return new Map();
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select('id, persons ( given_name, family_name, global_persons ( display_name ) )')
       .in('id', unique);
+    if (error) {
+      throw new Error(`The opponents of person ${personId} could not be read: ${error.message}`);
+    }
     const rows = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
     const map = new Map<string, string>();
     for (const r of rows) {
@@ -547,8 +509,16 @@ export class PublicScheduleService {
     return map;
   }
 
-  /** Post-0063: referee_assignments keys on global_persons.id (`fetchGlobalPersonId`). */
-  private async fetchRefereeSlots(eventId: string, globalPersonId: string): Promise<RefereeSlot[]> {
+  /**
+   * Post-0063: referee_assignments keys on global_persons.id (`fetchGlobalPersonId`). A failed read
+   * throws (ruling 1138): read as "no duty", her day showed free and "Next up" never said it was
+   * partial.
+   */
+  private async fetchRefereeSlots(
+    eventId: string,
+    personId: string,
+    globalPersonId: string,
+  ): Promise<RefereeSlot[]> {
     // Embed the match (match-scoped rows) AND the assignment's own pool/lice
     // (pool-/lice-scoped rows that carry no match — e.g. a pool "Déclarant").
     const { data, error } = await this.supabase.service
@@ -572,7 +542,9 @@ export class PublicScheduleService {
       .eq('event_id', eventId);
 
     if (error) {
-      this.logger.warn(`Referee duties unreadable for event ${eventId}: ${error.message}`);
+      throw new Error(
+        `The referee duties of person ${personId} could not be read for event ${eventId}: ${error.message}`,
+      );
     }
     if (!data) return [];
 

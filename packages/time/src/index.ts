@@ -35,7 +35,9 @@ export function zonedToUtcIso(
   hhmm: string | null | undefined,
   tz: string,
 ): string | null {
-  if (!day || !hhmm || !YMD.test(day) || !HHMM.test(hhmm)) return null;
+  // A page's search param may be an array, whatever its type says: an array of one passes a pattern.
+  if (typeof day !== 'string' || typeof hhmm !== 'string') return null;
+  if (!YMD.test(day) || !HHMM.test(hhmm)) return null;
   const [h, m] = hhmm.split(':').map(Number);
   const dt = DateTime.fromObject(
     {

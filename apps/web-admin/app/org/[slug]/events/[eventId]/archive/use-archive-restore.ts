@@ -24,7 +24,17 @@ async function postArchive<T>(
   // The restore reader names the table or the version it choked on: the whole value
   // of a preview step, which "Could not read this archive." used to replace.
   if (r.ok) return { ok: true, data: r.data };
-  return { ok: false, message: dataTooLargeMessage(r, t) ?? failureMessage(r, t, t(fallback)) };
+  const ours = dataTooLargeMessage(r, t) ?? twoBracketsMessage(r, t);
+  return { ok: false, message: ours ?? failureMessage(r, t, t(fallback)) };
+}
+
+/**
+ * An archive with two brackets for one Tournament, which a restore refuses (ruling 1145): only this
+ * screen sends one, so it is worded here, as an archive over its limit is.
+ */
+export function twoBracketsMessage(failure: ApiFailure, t: Translator): string | null {
+  if (failureCode(failure) !== 'archive_two_brackets') return null;
+  return t('organizer.archive.twoBrackets');
 }
 
 /**

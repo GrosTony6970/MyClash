@@ -37,9 +37,14 @@ import { forfeitQuestion } from '@myclash/types/forfeit-rules';
 import { FORFEIT_REASON_LABEL_KEY as REASON_LABEL_KEY } from '@/lib/forfeit-reason-label';
 import { forfeitingSide, type BoutSideColumns } from './forfeiting-side';
 
-/** The one live forfeit-or-override on a match. `match_forfeits` allows no second. */
+/**
+ * The one live forfeit-or-override on a match (`match_forfeits` allows no second), or, with none,
+ * the last forfeit a reserve closed (`replaced_at`, ruling 1215).
+ */
 interface ActiveForfeit {
   id: string;
+  /** A reserve took the Fighter's place: no live record of the bout, and its void leaves it alone. */
+  replaced_at?: string | null;
   reason: string;
   forfeiting_score: number | null;
   opponent_score: number | null;
@@ -269,7 +274,14 @@ export default function MatchDetailPage() {
     side?.kind !== 'team' && forfeitQuestion(reason, forfeitAsks, summary?.phaseType).ask;
   // Derived in render, not in an effect: what a void does is a pure function of
   // the record the API just returned.
-  const voidCopy = voidConfirmCopy(activeForfeit?.cascade);
+  const replacedRecord = activeForfeit?.replaced_at != null;
+  const voidCopy = voidConfirmCopy(activeForfeit?.cascade, replacedRecord);
+  // The bout of a closed record never took its score.
+  const showsScore =
+    !replacedRecord &&
+    activeForfeit !== null &&
+    activeForfeit.forfeiting_score !== null &&
+    activeForfeit.opponent_score !== null;
 
   // ── Fetch ─────────────────────────────────────────────────────────────────────
 
@@ -616,19 +628,22 @@ export default function MatchDetailPage() {
       )}
 
       {/* One live record per match, so it is that record OR the form to write
-          one — never both. Rendering the form beside an existing record is how
-          a second submission became a silent no-op reported as success. */}
+          one — never both. Rendering the form beside a live record is how
+          a second submission became a silent no-op reported as success. A record
+          a reserve closed is not live: the reserve forfeits beside it. */}
       {match && activeForfeit && (
         <section className="mb-6 rounded-xl border border-danger/30 bg-danger/10 p-4">
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-danger">
-            {t('organizer.bracketPage.activeRecordTitle')}
+            {replacedRecord
+              ? t('organizer.bracketPage.replacedRecordTitle')
+              : t('organizer.bracketPage.activeRecordTitle')}
           </h2>
           <p className="mb-1 text-sm text-foreground">
             {t(
               (REASON_LABEL_KEY[activeForfeit.reason] ??
                 'organizer.bracketPage.forfeitTitle') as never,
             )}
-            {activeForfeit.forfeiting_score !== null && activeForfeit.opponent_score !== null && (
+            {showsScore && (
               <span className="text-muted">
                 {' '}
                 · {activeForfeit.forfeiting_score}–{activeForfeit.opponent_score}
@@ -646,7 +661,9 @@ export default function MatchDetailPage() {
               {t(voidCopy.hint.key, voidCopy.hint.values)}
             </p>
           )}
-          <p className="mb-3 text-xs text-muted">{t('organizer.bracketPage.activeRecordHint')}</p>
+          {!replacedRecord && (
+            <p className="mb-3 text-xs text-muted">{t('organizer.bracketPage.activeRecordHint')}</p>
+          )}
           <button
             type="button"
             onClick={() => void handleVoidForfeit()}
@@ -660,7 +677,7 @@ export default function MatchDetailPage() {
         </section>
       )}
 
-      {match && !activeForfeit && (
+      {match && (!activeForfeit || replacedRecord) && (
         <section className="mb-6 rounded-xl border border-danger/30 bg-danger/10 p-4">
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-danger">
             {isOverride

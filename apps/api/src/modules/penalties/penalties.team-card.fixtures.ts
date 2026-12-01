@@ -122,7 +122,10 @@ const tablesOf = (setup: Setup) => ({
   tournament_penalty_reviews: { rows: [] },
 });
 
-/** The team bout, both services, the status settle and the completion owner's doors as spies. */
+/**
+ * The team bout, both services (the forfeit door's too, for a take-back), the status settle and
+ * the completion owner's doors as spies.
+ */
 export function teamCardBout(setup: Setup = {}) {
   const db = mockSupabase(tablesOf(setup));
   const completion = {
@@ -165,7 +168,7 @@ export function teamCardBout(setup: Setup = {}) {
       } as never,
       { staffAccountId: 'staff-1' },
     );
-  return { db, completion, status, service, send };
+  return { db, completion, scoring, status, forfeits, service, send };
 }
 
 type Db = ReturnType<typeof teamCardBout>['db'];
@@ -194,3 +197,47 @@ export const keptForfeit = (db: Db) => ({
   voided_at: null,
   resulting_match_state: {},
 });
+
+/** The live forfeit the team black card made on the bout. */
+export const RECORD = {
+  id: 'ff-m1',
+  match_id: 'm1',
+  tournament_id: 'tournament-1',
+  forfeiting_registration_id: null,
+  forfeiting_team_id: 'team-red',
+  winner_registration_id: null,
+  winner_team_id: 'team-blue',
+  replacement_registration_id: null,
+  reason: 'black_card_1',
+  parent_forfeit_id: null,
+  voided_at: null,
+  downstream_match_ids: [],
+  previous_match_state: {
+    status: TEAM_BOUT.status,
+    red_score: TEAM_BOUT.red_score,
+    blue_score: TEAM_BOUT.blue_score,
+    winner_registration_id: null,
+    winner_team_id: null,
+    ended_at: null,
+    end_reason: null,
+  },
+  resulting_match_state: { ...ENDED_BY_THE_CARD, winner_registration_id: null },
+  created_at: '2026-11-25T10:00:00.000Z',
+};
+
+/** The team black card as the server holds it. */
+export function cardOf() {
+  return {
+    id: 'card-new',
+    client_uuid: 'card-uuid',
+    match_id: 'm1',
+    tournament_id: 'tournament-1',
+    registration_id: null,
+    team_id: 'team-red',
+    source: 'direct',
+    card: 'black',
+    reason: 'brutality',
+    voided: false,
+    recorded_at: CARD_SAVED_AT,
+  };
+}

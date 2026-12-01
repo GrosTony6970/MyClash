@@ -75,6 +75,7 @@ import {
   assertTournamentsBelongToEvent,
   assertWorkshopsBelongToEvent,
 } from '../events/in-event';
+import { databaseFailed } from '../../common/database-failed';
 
 function timeToMin(t: string): number {
   const [h, m] = t.split(':').map(Number);
@@ -307,7 +308,7 @@ export class ProgrammeService {
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
       .order('sort_order', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of event_programme_blocks', error);
     return (data ?? []).map((r) => this.mapBlock(r as Record<string, unknown>));
   }
 
@@ -390,7 +391,7 @@ export class ProgrammeService {
       )
       .select('config_json')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_programme_configs', error);
     return storedProgrammeConfigSchema.parse((data as { config_json: unknown }).config_json);
   }
 
@@ -460,7 +461,7 @@ export class ProgrammeService {
         .from('event_programme_blocks')
         .delete()
         .eq('event_id', eventId);
-      if (delError) throw new BadRequestException(delError.message);
+      if (delError) throw databaseFailed('the write of event_programme_blocks', delError);
       return [];
     }
 
@@ -470,7 +471,7 @@ export class ProgrammeService {
       .from('event_programme_blocks')
       .upsert(inserts, { onConflict: 'id' })
       .select('*');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of event_programme_blocks', error);
 
     // Only now drop what the new programme replaced. Reached solely on a
     // successful upsert, so there is no window in which the event has no
@@ -481,7 +482,7 @@ export class ProgrammeService {
       .delete()
       .eq('event_id', eventId)
       .not('id', 'in', `(${keptIds.join(',')})`);
-    if (pruneError) throw new BadRequestException(pruneError.message);
+    if (pruneError) throw databaseFailed('the write of event_programme_blocks', pruneError);
 
     return (data ?? []).map((r) => this.mapBlock(r as Record<string, unknown>));
   }
@@ -510,7 +511,7 @@ export class ProgrammeService {
       .delete()
       .eq('event_id', eventId)
       .select('id');
-    if (progErr) throw new BadRequestException(progErr.message);
+    if (progErr) throw databaseFailed('the write of event_programme_blocks', progErr);
 
     // 2. Resolve every match in the event's tournaments and null
     //    out the schedule fields. PostgREST can't span the
@@ -520,7 +521,7 @@ export class ProgrammeService {
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
-    if (tErr) throw new BadRequestException(tErr.message);
+    if (tErr) throw databaseFailed('the read of tournaments', tErr);
     const tournamentIds = (tournaments ?? []).map((t) => (t as { id: string }).id);
 
     let matchesCleared = 0;
@@ -529,7 +530,7 @@ export class ProgrammeService {
         .from('phases')
         .select('id')
         .in('tournament_id', tournamentIds);
-      if (phErr) throw new BadRequestException(phErr.message);
+      if (phErr) throw databaseFailed('the read of phases', phErr);
       const phaseIds = (phases ?? []).map((p) => (p as { id: string }).id);
 
       if (phaseIds.length > 0) {
@@ -538,7 +539,7 @@ export class ProgrammeService {
           .update({ scheduled_at: null, lice_id: null })
           .in('phase_id', phaseIds)
           .select('id');
-        if (mErr) throw new BadRequestException(mErr.message);
+        if (mErr) throw databaseFailed('the write of matches', mErr);
         matchesCleared = (cleared ?? []).length;
         await this.matchAlerts?.refresh(
           ((cleared ?? []) as Array<{ id: string }>).map((row) => row.id),
@@ -953,7 +954,7 @@ export class ProgrammeService {
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
       .order('sort_order', { ascending: true });
-    if (blocksErr) throw new BadRequestException(blocksErr.message);
+    if (blocksErr) throw databaseFailed('the read of event_programme_blocks', blocksErr);
 
     // The bars' "HH:MM" are on the Event's clock, never the server's (ruling 411).
     const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
@@ -1194,11 +1195,7 @@ export class ProgrammeService {
           'programme_place_bouts',
           { p_rows: matchesPayload },
         );
-        if (matchesErr) {
-          throw new BadRequestException(
-            `Failed to schedule matches for block "${block.label}": ${matchesErr.message}`,
-          );
-        }
+        if (matchesErr) throw databaseFailed('the call of programme_place_bouts', matchesErr);
         const persistedCount = movedCount(moved, 'programme_place_bouts');
         matchesScheduled += persistedCount;
         // Regenerating a block retimes every bout in it — several hundred on a
@@ -1231,7 +1228,7 @@ export class ProgrammeService {
               lice_count: licesUsed,
             })
             .eq('id', block.id);
-          if (syncErr) throw new BadRequestException(syncErr.message);
+          if (syncErr) throw databaseFailed('the write of event_programme_blocks', syncErr);
 
           // The bar just written is CLAMPED at 23:59 if the run went past
           // midnight, while the bouts inside it were placed by millisecond
@@ -1283,7 +1280,7 @@ export class ProgrammeService {
               end_time: clampedMinToTime(effEndMin),
             })
             .eq('id', block.id);
-          if (shiftErr) throw new BadRequestException(shiftErr.message);
+          if (shiftErr) throw databaseFailed('the write of event_programme_blocks', shiftErr);
         }
         // A fixed bar can be pushed past midnight too — by everything that
         // packed above it, not by anything it did. It schedules no fights, so
@@ -1307,11 +1304,7 @@ export class ProgrammeService {
       .from('event_programme_blocks')
       .update({ generated_at: new Date().toISOString() })
       .eq('event_id', eventId);
-    if (stampErr) {
-      throw new BadRequestException(
-        `Failed to stamp generated_at on event_programme_blocks: ${stampErr.message}`,
-      );
-    }
+    if (stampErr) throw databaseFailed('the write of event_programme_blocks', stampErr);
 
     return { matchesScheduled, workshopSessionsCreated, warnings, blockDiagnostics };
   }
@@ -1534,11 +1527,7 @@ export class ProgrammeService {
         'programme_retime_bouts',
         { p_rows: shifts.map((s) => ({ id: s.id, scheduled_at: s.scheduledAt })) },
       );
-      if (shiftErr) {
-        throw new BadRequestException(
-          `Failed to shift ${shifts.length} match(es): ${shiftErr.message}`,
-        );
-      }
+      if (shiftErr) throw databaseFailed('the call of programme_retime_bouts', shiftErr);
       shiftedMatches = movedCount(moved, 'programme_retime_bouts');
     }
     // Every retimed bout owes its queued "starts in N minutes" a new time, in
@@ -1645,9 +1634,7 @@ export class ProgrammeService {
       .eq('event_id', eventId)
       .select('*')
       .single();
-    if (updErr) {
-      throw new BadRequestException(`Failed to resize block: ${updErr.message}`);
-    }
+    if (updErr) throw databaseFailed('the write of event_programme_blocks', updErr);
     const updatedBlock = updatedRow
       ? this.mapBlock(updatedRow as Record<string, unknown>)
       : { ...block, startTime: nextStart, endTime: nextEnd };
@@ -1704,7 +1691,7 @@ export class ProgrammeService {
         'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id, planned_duration_override_minutes, phases!inner(tournament_id)',
       )
       .in('id', dto.matchIds);
-    if (mErr) throw new BadRequestException(mErr.message);
+    if (mErr) throw databaseFailed('the read of matches', mErr);
     const rows = (matchRows ?? []) as unknown as Array<
       LengthRow & {
         red_registration_id: string | null;
@@ -1890,8 +1877,7 @@ export class ProgrammeService {
       })
       .select('*')
       .single();
-    if (error || !data)
-      throw new BadRequestException(error?.message ?? 'Failed to create programme block');
+    if (error || !data) throw databaseFailed('the write of event_programme_blocks', error ?? {});
     return { block: this.mapBlock(data as Record<string, unknown>) };
   }
 
@@ -1943,7 +1929,7 @@ export class ProgrammeService {
       .eq('id', blockId)
       .eq('event_id', eventId)
       .maybeSingle();
-    if (blockErr) throw new BadRequestException(`Failed to load block: ${blockErr.message}`);
+    if (blockErr) throw databaseFailed('the read of event_programme_blocks', blockErr);
     if (!blockRow) throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
 
     // 2. Compute [startIso, endIso) for the block's day, on the Event's clock:
@@ -1964,7 +1950,7 @@ export class ProgrammeService {
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
-    if (tErr) throw new BadRequestException(tErr.message);
+    if (tErr) throw databaseFailed('the read of tournaments', tErr);
     const tournamentIds = ((tournamentsData ?? []) as Array<{ id: string }>).map((t) => t.id);
 
     let unscheduledMatchIds: string[] = [];
@@ -1973,7 +1959,7 @@ export class ProgrammeService {
         .from('phases')
         .select('id')
         .in('tournament_id', tournamentIds);
-      if (phErr) throw new BadRequestException(phErr.message);
+      if (phErr) throw databaseFailed('the read of phases', phErr);
       const phaseIds = ((phasesData ?? []) as Array<{ id: string }>).map((p) => p.id);
 
       if (phaseIds.length > 0) {
@@ -1984,10 +1970,7 @@ export class ProgrammeService {
           .gte('scheduled_at', startIso)
           .lt('scheduled_at', endIso)
           .select('id');
-        if (matchErr)
-          throw new BadRequestException(
-            `Failed to unschedule matches in block window: ${matchErr.message}`,
-          );
+        if (matchErr) throw databaseFailed('the write of matches', matchErr);
         unscheduledMatchIds = ((updated ?? []) as Array<{ id: string }>).map((r) => r.id);
       }
     }
@@ -2000,7 +1983,7 @@ export class ProgrammeService {
       .delete()
       .eq('id', blockId)
       .eq('event_id', eventId);
-    if (delErr) throw new BadRequestException(`Failed to delete block: ${delErr.message}`);
+    if (delErr) throw databaseFailed('the write of event_programme_blocks', delErr);
 
     // Deleting a bar takes the fights under it off the clock, so their alerts
     // have to come off with them. Clearing a time IS a reschedule.
@@ -2222,7 +2205,7 @@ export class ProgrammeService {
       .in('id', ids);
     // A Match's kind, and so its length, depends on its round: a failed read
     // would silently give every final the elimination length.
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of bracket_slots', error);
     for (const s of (data ?? []) as Array<{ id: string; round: number; position: number }>) {
       map.set(s.id, { round: s.round, position: s.position });
     }

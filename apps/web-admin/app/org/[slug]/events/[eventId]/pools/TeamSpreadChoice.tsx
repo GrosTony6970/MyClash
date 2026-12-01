@@ -6,13 +6,14 @@ import type { TeamSpread } from './pool-seats';
 
 const CHOICES: Array<{ value: TeamSpread; labelKey: string }> = [
   { value: 'seed', labelKey: 'organizer.pools.configure.teamSpreadSeed' },
+  { value: 'rating', labelKey: 'organizer.pools.configure.teamSpreadRating' },
   { value: 'random', labelKey: 'organizer.pools.configure.teamSpreadRandom' },
 ];
 
 /**
- * How a team Tournament's teams are spread over its Pools (ruling 971): by seed or by random draw.
- * It stands where an individual Tournament has its club and skill switches, which a team has no
- * club and no rating to use.
+ * How a team Tournament's teams are spread over its Pools (rulings 971, 1109): by seed, by the
+ * team's average rating, or by random draw. It stands where an individual Tournament has its club
+ * and skill switches, which a team has no club to use.
  */
 export function TeamSpreadChoice({
   value,

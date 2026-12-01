@@ -9,8 +9,15 @@
  * filter in memory, at zero further I/O, for as many matches as they like.
  */
 
+import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseReason } from '../../common/log-reason';
 import type { RefereeAssignmentRow } from './resolve-match-referees';
+
+// Both reads only paint a crew (a name, a role chip) on a card, a piste screen or a board: a
+// fault shows them without it, logged in our words (ruling 1162). A door that decides with a
+// crew reads it strict itself (`mcp/tools/referee-write-gate.ts`, `readCrewRows`).
+const logger = new Logger('RefereeIndex');
 
 /**
  * What counts as "this person is officiating". `pending` is included because an
@@ -109,7 +116,12 @@ export async function fetchRefereeSkillIndex(
     .from('referee_skills')
     .select('id, name, color')
     .in('id', ids);
-  if (error) return byId;
+  if (error) {
+    logger.warn(
+      `the read of referee_skills failed, the roles are shown by their id: ${databaseReason(error)}`,
+    );
+    return byId;
+  }
   for (const row of (data ?? []) as Array<{
     id: string;
     name: string | null;
@@ -141,7 +153,12 @@ export async function fetchRefereeAssignmentIndex(
     )
     .eq('event_id', eventId)
     .in('status', [...ACTIVE_STATUSES]);
-  if (error) return [];
+  if (error) {
+    logger.warn(
+      `the read of referee_assignments failed, the crews are shown empty: ${databaseReason(error)}`,
+    );
+    return [];
+  }
   const raw = (data ?? []) as unknown as RawAssignmentRow[];
   // One skills query for the event, however many assignments it holds.
   const skillById = await fetchRefereeSkillIndex(

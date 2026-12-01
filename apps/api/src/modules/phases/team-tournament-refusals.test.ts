@@ -18,9 +18,9 @@ import { withStampedRules } from './match-rules.fixtures';
  * Team Longsword runs its Pools and a single elimination bracket. Double elimination and Swiss have
  * no team path (ADR-022, call 2 of slice 1c-1). Asking for either is a 409 the screen can name,
  * before any phase is read or written, whoever asks: the organiser, the assistant, or the 'system'
- * default. A bracket seeded by rating or by Swiss rank is refused at generation too, because the
- * fill after the last Pool bout runs as 'system' and only logs its refusal. Open Longsword, an
- * individual Tournament, goes on as before.
+ * default. A bracket seeded by Swiss rank is refused at generation too, because the fill after the
+ * last Pool bout runs as 'system' and only logs its refusal; one seeded by rating is made (ruling
+ * 1109). Open Longsword, an individual Tournament, goes on as before.
  */
 
 const tournament = (kind: 'team' | 'individual') => ({
@@ -77,33 +77,35 @@ describe('generateBracket — a team Tournament', () => {
     expect(supabase.writes).toEqual([]);
   });
 
-  it.each([
-    ['by-rating', 'rating_needs_named_members'],
-    ['by-swiss-rank', 'team_tournament_not_supported'],
-  ] as const)(
-    'refuses a single elimination seeded %s with the named 409 %s, before any phase is read',
-    async (seedingStrategy, reason) => {
+  it('refuses a single elimination seeded by Swiss rank with the named 409, before any phase is read', async () => {
+    for (const actor of ['user-1', 'system']) {
+      const { service, supabase } = makeService('team');
+
+      expect(
+        await refusal(
+          service.generateBracket('t-1', { seedingStrategy: 'by-swiss-rank' }, false, actor),
+        ),
+      ).toMatchObject({ reason: 'team_tournament_not_supported' });
+      expect(queriedTables(supabase.from)).toEqual(['tournaments']);
+      expect(supabase.writes).toEqual([]);
+    }
+  });
+
+  // A team is rated by its named seat-holders (ruling 1109): a bracket of teams by rating is made.
+  it.each([[{}], [{ seedingStrategy: 'by-rating' as const }]])(
+    'lets a single elimination of teams on to its phases (%o), the Tournament read once',
+    async (dto) => {
       for (const actor of ['user-1', 'system']) {
         const { service, supabase } = makeService('team');
 
-        expect(
-          await refusal(service.generateBracket('t-1', { seedingStrategy }, false, actor)),
-        ).toMatchObject({ reason });
-        expect(queriedTables(supabase.from)).toEqual(['tournaments']);
-        expect(supabase.writes).toEqual([]);
+        // `phases` is not seeded: reaching it is the proof the kind did not refuse.
+        await expect(service.generateBracket('t-1', dto, false, actor)).rejects.toThrow(
+          'unconfigured table "phases"',
+        );
+        expect(queriedTables(supabase.from)).toEqual(['tournaments', 'phases']);
       }
     },
   );
-
-  it('lets a single elimination of teams on to its phases, the Tournament read once', async () => {
-    const { service, supabase } = makeService('team');
-
-    // `phases` is not seeded: reaching it is the proof the kind did not refuse.
-    await expect(service.generateBracket('t-1', {}, false, 'user-1')).rejects.toThrow(
-      'unconfigured table "phases"',
-    );
-    expect(queriedTables(supabase.from)).toEqual(['tournaments', 'phases']);
-  });
 
   it('lets an individual Tournament on to its phases, double elimination and rating included', async () => {
     const { service, supabase } = makeService('individual');

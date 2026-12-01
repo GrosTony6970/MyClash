@@ -136,7 +136,7 @@ describe('AdminUsersService — admin-initiated password recovery', () => {
     });
 
     it('refuses when GoTrue rejects the password change', async () => {
-      updateAuthAdminUser.mockResolvedValue({ ok: false, status: 500, detail: {}, data: null });
+      updateAuthAdminUser.mockResolvedValue({ ok: false, status: 422, detail: {}, data: null });
 
       await expect(service.regenerateTempPassword('u1', 'actor-1')).rejects.toThrow(
         BadRequestException,
@@ -199,7 +199,7 @@ describe('AdminUsersService — admin-initiated password recovery', () => {
         detail: {},
         data: { id: 'u1', email: 'target@example.com' },
       });
-      generateLink.mockResolvedValue({ data: null, error: { message: 'nope' } });
+      generateLink.mockResolvedValue({ data: null, error: { message: 'nope', status: 422 } });
 
       await expect(service.sendPasswordReset('u1', 'actor-1')).rejects.toThrow(BadRequestException);
       expect(sendMagicLink).not.toHaveBeenCalled();

@@ -273,14 +273,24 @@ test.describe('schedule grid drag layer', () => {
   test('a drag that overlaps a referee with their own fight warns without re-reading', async ({
     page,
   }) => {
+    // The board re-reads this endpoint on its 30 s poll (ruling 1138). The page clock stops
+    // after the board loads, so no poll lands mid-spec. A week after the fixture day, so the
+    // board opens on its first day, as it does without a clock.
+    const T0 = Date.parse('2026-06-13T08:00:00.000Z');
+    await page.clock.install({ time: T0 });
     const api = await openDetailedGrid(page);
+    // From the page's own clock, which ran from T0 while the board loaded: a target behind it
+    // throws ("Cannot fast-forward to the past").
+    const pageNow = await page.evaluate(() => Date.now());
+    await page.clock.pauseAt(pageNow + 1_000);
     const banner = page.getByText('Referee conflicts');
     await expect(banner).toBeHidden();
     // A DELTA, never an absolute. This spec runs against `next dev`, where
     // StrictMode mounts every effect twice, so the board legitimately asks for
-    // this endpoint two times on load. Asserting "one read" reds on a healthy
-    // board; asserting "no further read" is the claim that actually matters.
-    const readsBefore = api.readCount('/referee-match-assignments');
+    // this endpoint two times on load; the socket's catch-up asks again, at once.
+    // Asserting "one read" reds on a healthy board; asserting "no further read"
+    // is the claim that actually matters, counted once those reads have landed.
+    const readsBefore = await settledReadCount(api, '/referee-match-assignments');
 
     // Same slot as M2, other piste: the two now run at the same minute, and
     // nothing is displaced so no second finding muddies the assertion.

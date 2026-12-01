@@ -10,10 +10,12 @@ import { canonicalZone, DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { createStoredZip } from '../../common/stored-zip';
 import { archivedEventRefusal } from '../../common/event-readonly/event-readonly.guard';
 import { withFighterStatusCauses } from './archive-fighter-status';
+import { withReplacedForfeits } from './archive-replaced-forfeits';
 import { withSwissWithdrawalKind } from './archive-swiss-entrants';
 import { boutsWithTheirCopies, carriesBoutsWithoutCopies } from './archive-match-rules';
 import { dropRestoredPins } from './archive-pins';
 import { assertRestoredRulesetsUsable } from './archive-rulesets';
+import { assertOneBracketPerTournament } from './archive-brackets';
 import { readArchivedRows } from './archive-read';
 import { danglingReferences, describeDangling } from './archive-references';
 import { ARCHIVE_DATA_MAX_BYTES, ARCHIVE_UPLOAD, readArchiveFile } from './archive-file';
@@ -42,6 +44,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
+import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import type {
   ArchiveInclude,
@@ -55,8 +58,9 @@ import type {
   RestoreResult,
 } from './archive.types';
 
-type QueryResult<T> = { data: T | null; error: { message: string } | null };
-type QueryListResult = { data: ArchiveRow[] | null; error: { message: string } | null };
+type QueryError = { message: string; code?: string };
+type QueryResult<T> = { data: T | null; error: QueryError | null };
+type QueryListResult = { data: ArchiveRow[] | null; error: QueryError | null };
 type QueryChain = PromiseLike<QueryListResult> & {
   select: (columns?: string, options?: Record<string, unknown>) => QueryChain;
   eq: (column: string, value: unknown) => QueryChain;
@@ -247,7 +251,9 @@ export class ArchiveService {
     if (dangling.length > 0) throw new BadRequestException(describeDangling(dangling));
 
     // Checked on the archive's own rows and ids, before a restore rewrites any of them.
-    const images = imagesOfArchive(archive, normalizeArchiveTables(archive.data), entries).usable;
+    const tables = normalizeArchiveTables(archive.data);
+    assertOneBracketPerTournament(archive.scope, tables.phases);
+    const images = imagesOfArchive(archive, tables, entries).usable;
     if (archive.scope === 'event') {
       return this.restoreEventCopy(archive, userId, options, images);
     }
@@ -495,11 +501,11 @@ export class ArchiveService {
     }
     const imagesKept = await this.storeImages(data, maps, targets.images ?? []);
 
-    // An archive made before 0240 gets the columns its Fighters' status is worked out from, on
-    // its own ids, before they are remapped.
-    Object.assign(data, withFighterStatusCauses(data, new Date().toISOString()));
-    // And before 0243, the kind of each Swiss withdrawal.
-    Object.assign(data, withSwissWithdrawalKind(data));
+    // What an older archive lacks, on its own ids, before they are remapped: what a Fighter's status
+    // is worked out from (0240), a Swiss withdrawal's kind (0243), when a reserve closed a forfeit (0295).
+    const restoredAt = new Date().toISOString();
+    Object.assign(data, withFighterStatusCauses(data, restoredAt), withSwissWithdrawalKind(data));
+    Object.assign(data, withReplacedForfeits(data, restoredAt));
 
     for (const table of INSERT_ORDER) {
       const key = TABLE_TO_ARCHIVE_KEY[table];
@@ -768,9 +774,13 @@ export class ArchiveService {
     );
   }
 
-  private async getRequiredRow(table: string, id: string, label: string): Promise<ArchiveRow> {
+  private async getRequiredRow(
+    table: 'events' | 'tournaments',
+    id: string,
+    label: string,
+  ): Promise<ArchiveRow> {
     const { data, error } = await this.db().from(table).select('*').eq('id', id).maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     if (!data) throw new NotFoundException(`${label} ${id} not found`);
     return data;
   }
@@ -795,9 +805,9 @@ export class ArchiveService {
    * A kind trigger's refusal (an entrant or a phase the Tournament's kind does not take) is the
    * named 409 the doors answer, not the trigger's raw text.
    */
-  private async insertRows(table: string, rows: ArchiveRow[]): Promise<void> {
+  private async insertRows(table: ArchiveTableName, rows: ArchiveRow[]): Promise<void> {
     const { error } = await this.db().from(table).insert(rows).select('*');
-    if (error) throw entrantKindRefusal(error) ?? new BadRequestException(error.message);
+    if (error) throw entrantKindRefusal(error) ?? databaseFailed(`the write of ${table}`, error);
   }
 
   private async uniqueEventSlug(orgId: string, desired: string): Promise<string> {

@@ -16,8 +16,8 @@ import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { RequestPersonEmailChangeDto } from './dto/person-email-change.dto';
 import { emailChangePage, type EmailChangeOutcome } from './email-change-page';
+import { databaseFailed } from '../../common/database-failed';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_BYTES = 32;
 const EXPIRES_MS = 60 * 60 * 1000;
 
@@ -56,11 +56,9 @@ export class PersonEmailChangeService {
     dto: RequestPersonEmailChangeDto,
   ): Promise<{ newEmail: string; expiresAt: string }> {
     const { userId, currentEmail } = await this.resolveClaimedUser(req);
+    // An address by here: the DTO's `z.email()` refuses the rest with a 400.
     const newEmail = this.normalizeEmail(dto.newEmail);
 
-    if (!EMAIL_RE.test(newEmail)) {
-      throw new BadRequestException('Invalid email address');
-    }
     if (newEmail === currentEmail.toLowerCase()) {
       throw new BadRequestException('New email must be different from the current email');
     }
@@ -86,7 +84,7 @@ export class PersonEmailChangeService {
       .is('confirmed_at', null)
       .is('cancelled_at', null);
 
-    if (cancelError) throw new BadRequestException(cancelError.message);
+    if (cancelError) throw databaseFailed('the write of person_email_change_requests', cancelError);
 
     const { error: insertError } = await this.supabase.service
       .from('person_email_change_requests')
@@ -100,7 +98,7 @@ export class PersonEmailChangeService {
       .select('id')
       .single();
 
-    if (insertError) throw new BadRequestException(insertError.message);
+    if (insertError) throw databaseFailed('the write of person_email_change_requests', insertError);
 
     await this.mail.sendEmailChangeConfirmation({
       to: newEmail,
@@ -125,7 +123,7 @@ export class PersonEmailChangeService {
       .is('cancelled_at', null)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of person_email_change_requests', error);
     if (!data) return null;
 
     const row = data as { new_email: string; expires_at: string };
@@ -142,7 +140,7 @@ export class PersonEmailChangeService {
       .is('confirmed_at', null)
       .is('cancelled_at', null);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of person_email_change_requests', error);
   }
 
   /**
@@ -286,7 +284,7 @@ export class PersonEmailChangeService {
       .select('id, event_id, email')
       .eq('claimed_by_user_id', userId);
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of persons', error);
     return (data ?? []) as ClaimedPersonRow[];
   }
 

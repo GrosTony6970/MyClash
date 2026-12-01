@@ -1,5 +1,6 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { storedKind } from '../events/tournament-kind';
@@ -78,7 +79,7 @@ async function teamRows(
       .select(SELECT_OF[table])
       .eq('phases.tournaments.event_id', eventId)
       .in('id', chunk);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed(`the read of ${table}`, error);
     for (const row of (data ?? []) as unknown as KindRow[]) {
       if (storedKind(row.phases?.tournaments?.entrant_kind) === 'team') {
         team.set(row.id, teamIdsOfRow(row));

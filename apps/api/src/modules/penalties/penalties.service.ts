@@ -8,6 +8,7 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { NO_PENALTY_RULESET_CODE } from '@myclash/types/no-penalty-ruleset';
 import {
   computeDirectPenaltySanction,
   computePenaltySanction,
@@ -42,6 +43,7 @@ import { FighterStatusService } from '../matches/fighter-status.service';
 import { MatchForfeitsService } from '../matches/match-forfeits.service';
 import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
+import { rescoreAfterSave } from '../matches/rescore-after-save';
 import { cardChangeLocked, tournamentClockOf } from '../events/tournament-clock';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { dropSpentBlackCardReview, takeBackBlackCardForfeit } from './black-card-undo';
@@ -61,7 +63,15 @@ import {
   type CardSide,
 } from './card-side';
 import { cardAndForfeitRules, teamForfeitRules } from './forfeit-rules-in-force';
-import { forfeitForTeamBlackCard, replayTeamBlackCard, type TeamCardDeps } from './team-black-card';
+import {
+  alreadyVoided,
+  entryIdTaken,
+  entryNotFound,
+  matchNotFound,
+  notASide,
+} from '../matches/pad-refusals';
+import { forfeitOnResend, type BlackCardDeps } from './black-card-resend';
+import { forfeitForTeamBlackCard, replayTeamBlackCard } from './team-black-card';
 import {
   answerPayload,
   reviewChanged,
@@ -83,6 +93,7 @@ import {
   penaltyRowOfVersion,
   type PenaltyVersionEntry,
 } from './penalty-version.util';
+import { databaseFailed, reportDatabaseFault, sequenceTaken } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -194,7 +205,7 @@ export class PenaltiesService {
       .from('penalty_rulesets')
       .select('*')
       .order('built_in', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     return data ?? [];
   }
 
@@ -204,7 +215,7 @@ export class PenaltiesService {
       .select('*, penalty_ruleset_entries(*)')
       .eq('id', rulesetId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     if (!data) throw new NotFoundException(`Penalty ruleset ${rulesetId} not found`);
     return data;
   }
@@ -248,18 +259,21 @@ export class PenaltiesService {
    * against. Resolved by the `built_in` flag rather than the stale
    * BUILTIN_VERSION constant, and read LIVE (the built-in is never frozen), so
    * a super-admin edit to it moves the baseline — an accepted advisory limit.
+   * Advisory too when it cannot be read: reported, and the rulesets are shown
+   * with no lamp.
    *
    * One loader so the single-ruleset endpoint and the list reads share it: a
    * list must fetch this ONCE, not once per row.
    */
   private async loadBuiltInPenaltyBaseline(): Promise<Row | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('penalty_rulesets')
       .select(PENALTY_LINEAGE_COLUMNS)
       .eq('built_in', true)
       .is('owner_organization_id', null)
       .limit(1)
       .maybeSingle();
+    if (error) reportDatabaseFault('the read of penalty_rulesets', error, 'penalties/lineage');
     return (data as Row | null) ?? null;
   }
 
@@ -320,7 +334,7 @@ export class PenaltiesService {
       this.supabase.service,
       '*, penalty_ruleset_entries(*)',
     );
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     return (data as Row | null) ?? null;
   }
 
@@ -366,7 +380,7 @@ export class PenaltiesService {
       .insert(insertRow)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of penalty_rulesets', error);
     const ruleset = data as Row;
     await this.replaceEntries(ruleset['id'] as string, dto.entries);
     return this.getRuleset(ruleset['id'] as string);
@@ -469,7 +483,7 @@ export class PenaltiesService {
       def.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
+        .replace(/^-|-$/g, '')
         .slice(0, 40) || 'ruleset';
     return this.createRuleset(
       {
@@ -513,7 +527,7 @@ export class PenaltiesService {
       .select('id, owner_organization_id, built_in')
       .eq('id', id)
       .maybeSingle();
-    if (readErr) throw new BadRequestException(readErr.message);
+    if (readErr) throw databaseFailed('the read of penalty_rulesets', readErr);
     if (!existing) throw new NotFoundException(`Penalty ruleset ${id} not found`);
 
     const row = existing as Row;
@@ -556,14 +570,14 @@ export class PenaltiesService {
       .from('penalty_rulesets')
       .update(updates)
       .eq('id', id);
-    if (updateErr) throw new BadRequestException(updateErr.message);
+    if (updateErr) throw databaseFailed('the write of penalty_rulesets', updateErr);
 
     if (dto.entries !== undefined) {
       const { error: delErr } = await this.supabase.service
         .from('penalty_ruleset_entries')
         .delete()
         .eq('ruleset_id', id);
-      if (delErr) throw new BadRequestException(delErr.message);
+      if (delErr) throw databaseFailed('the write of penalty_ruleset_entries', delErr);
       if (dto.entries.length > 0) {
         await this.replaceEntries(id, dto.entries);
       }
@@ -585,7 +599,7 @@ export class PenaltiesService {
       .select('id, owner_organization_id, built_in')
       .eq('id', id)
       .maybeSingle();
-    if (readErr) throw new BadRequestException(readErr.message);
+    if (readErr) throw databaseFailed('the read of penalty_rulesets', readErr);
     if (!existing) throw new NotFoundException(`Penalty ruleset ${id} not found`);
 
     const row = existing as Row;
@@ -607,7 +621,7 @@ export class PenaltiesService {
         .from('penalty_rulesets')
         .update({ archived_at: now, updated_at: now })
         .eq('id', id);
-      if (archErr) throw new BadRequestException(archErr.message);
+      if (archErr) throw databaseFailed('the write of penalty_rulesets', archErr);
       return { archived: true };
     }
 
@@ -615,7 +629,7 @@ export class PenaltiesService {
       .from('penalty_rulesets')
       .delete()
       .eq('id', id);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of penalty_rulesets', delErr);
     return { archived: false };
   }
 
@@ -650,7 +664,7 @@ export class PenaltiesService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Submit failed');
+    if (error || !data) throw databaseFailed('the write of penalty_rulesets', error ?? {});
     return data;
   }
 
@@ -685,7 +699,7 @@ export class PenaltiesService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Approve failed');
+    if (error || !data) throw databaseFailed('the write of penalty_rulesets', error ?? {});
     return data;
   }
 
@@ -716,7 +730,7 @@ export class PenaltiesService {
       .eq('id', id)
       .select('*')
       .single();
-    if (error || !data) throw new BadRequestException(error?.message ?? 'Reject failed');
+    if (error || !data) throw databaseFailed('the write of penalty_rulesets', error ?? {});
     return data;
   }
 
@@ -738,7 +752,7 @@ export class PenaltiesService {
       )
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     if (!data) throw new NotFoundException(`Penalty ruleset ${id} not found`);
     return data as {
       id: string;
@@ -768,7 +782,7 @@ export class PenaltiesService {
       // (delist ≠ delete).
       .is('archived_at', null)
       .order('built_in', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     const rows = (data ?? []) as Row[];
     const lineage = await this.describeRulesetLineages(rows);
     return rows.map((row) => ({ ...row, lineage: lineage.get(row['id'] as string) ?? null }));
@@ -803,7 +817,7 @@ export class PenaltiesService {
       .is('archived_at', null)
       .order('built_in', { ascending: false })
       .order('name', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     // `unknown` hop: the select is assembled from PENALTY_LINEAGE_COLUMNS, and
     // the typed client can only infer columns from a string literal.
     const rows = (data ?? []) as unknown as CatalogPenaltyRow[];
@@ -857,7 +871,7 @@ export class PenaltiesService {
       .eq('id', eventId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of events', error);
     // Pin-time freeze: capture the pinned definition immutably (best-effort).
     if (nextId) await freezePenaltyRulesetVersion(this.supabase, nextId, userId);
     // The event default changed, so every tournament that inherits it needs its
@@ -902,7 +916,7 @@ export class PenaltiesService {
       .eq('id', tournamentId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournaments', error);
     if (nextId) await freezePenaltyRulesetVersion(this.supabase, nextId, userId);
     // The penalty pin changed — restamp the tournament's content hash (best
     // effort), then the bouts not yet started, so their stamp tracks the new
@@ -918,7 +932,7 @@ export class PenaltiesService {
       .select('*')
       .eq('match_id', matchId)
       .order('sequence', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_penalties', error);
     return data ?? [];
   }
 
@@ -958,7 +972,7 @@ export class PenaltiesService {
     // Judged by side key and kind (ADR-022): a team bout's Registration columns are both null.
     const side = namedSideOf(dto, 'card');
     if (!isSideOfBout(match, side)) {
-      throw new BadRequestException(
+      throw notASide(
         side.kind === 'team'
           ? 'The penalised team must be a side of the current match'
           : 'Penalty registration must belong to the current match',
@@ -1036,13 +1050,15 @@ export class PenaltiesService {
       .insert(insertPayload)
       .select('*')
       .single();
-    if (error) {
-      if (error.message.includes('unique') || error.message.includes('duplicate')) {
-        const raceExisting = await this.savedCardOf(matchId, dto.clientUuid);
-        if (raceExisting) return this.replayAnswer(raceExisting, context, scoredAtServer(dto));
-      }
-      throw new BadRequestException(error.message);
+    // By the database's code, never its text (the plan's call 7).
+    if (error?.code === '23505') {
+      const raceExisting = await this.savedCardOf(matchId, dto.clientUuid);
+      if (raceExisting) return this.replayAnswer(raceExisting, context, scoredAtServer(dto));
+      // A fresh `client_uuid`: the table's other unique key, UNIQUE(match_id, sequence). No
+      // append here: a 400 the pad cures by reading the sheet and sending once more (call 6).
+      throw sequenceTaken('the write of match_penalties');
     }
+    if (error) throw databaseFailed('the write of match_penalties', error);
 
     // A card of a tablet's queue says its age. If it decides the bout, by its
     // points or by its forfeit, the clock is stopped at the time of the card.
@@ -1054,9 +1070,12 @@ export class PenaltiesService {
     const note = dto.reason ?? 'Black card';
     if (reach && side.kind === 'team') {
       const card = { teamId: side.id, note, rules: reach.forfeitRules };
-      await forfeitForTeamBlackCard(this.teamCardDeps(), match, card, context ?? {}, causedAt);
+      await forfeitForTeamBlackCard(this.blackCardDeps(), match, card, context ?? {}, causedAt);
     } else if (reach) {
-      const card = { registrationId: side.id, id: String((data as Row)['id']), note };
+      // The card it was when it was saved: another piste's can be saved before this one is counted.
+      const saved = data as Row;
+      const savedAt = saved['recorded_at'] as string;
+      const card = { registrationId: side.id, id: String(saved['id']), note, savedAt };
       await this.fighterBlackCard(match, card, reach, context, causedAt);
     }
 
@@ -1069,29 +1088,12 @@ export class PenaltiesService {
    */
   private async fighterBlackCard(
     match: MatchContext,
-    card: { registrationId: string; id: string; note: string },
+    card: { registrationId: string; id: string; note: string; savedAt: string },
     reach: BlackCardReach,
     context?: PenaltyActor,
     causedAt?: string,
   ): Promise<void> {
-    const { blackCount, scope } = await this.blackCardScope(match, card.registrationId, reach);
-
-    // A card given on a bout already over ends nothing: that bout is decided. What the card
-    // does to the Fighter is the settle's below, and their other Pool bouts follow (ruling 57).
-    if (scope !== 'none' && match.status !== 'completed') {
-      await this.forfeitsOrThrow().createForfeit(
-        match.id,
-        {
-          forfeitingRegistrationId: card.registrationId,
-          reason: blackCount >= 2 ? 'black_card_2' : 'black_card_1',
-          canContinue: true,
-          note: card.note,
-        },
-        context,
-        causedAt,
-        { rules: reach.forfeitRules, cardEffect: scope },
-      );
-    }
+    await this.forfeitOfFighterCard(match, card, reach, context, causedAt);
 
     // A 2nd card that disqualifies opens no "second black card" review: there is nothing left
     // to ask (ruling 86).
@@ -1105,14 +1107,59 @@ export class PenaltiesService {
     await this.settleCardOf(match.tournamentId, card.registrationId, reach, context);
   }
 
+  /** The forfeit of its bout a Fighter's black card makes, as far as the Tournament's rules say. */
+  private async forfeitOfFighterCard(
+    match: MatchContext,
+    card: { registrationId: string; note: string; savedAt: string },
+    reach: BlackCardReach,
+    context?: PenaltyActor,
+    causedAt?: string,
+  ): Promise<void> {
+    const { registrationId, savedAt } = card;
+    const { blackCount, scope } = await this.blackCardScope(match, registrationId, reach, savedAt);
+
+    // A card given on a bout already over ends nothing: that bout is decided. What the card
+    // does to the Fighter is the settle's, and their other Pool bouts follow (ruling 57).
+    if (scope === 'none' || match.status === 'completed') return;
+    await this.forfeitsOrThrow().createForfeit(
+      match.id,
+      {
+        forfeitingRegistrationId: card.registrationId,
+        reason: blackCount >= 2 ? 'black_card_2' : 'black_card_1',
+        canContinue: true,
+        note: card.note,
+      },
+      context,
+      causedAt,
+      { rules: reach.forfeitRules, cardEffect: scope },
+    );
+  }
+
   /** A black card's forfeit is the forfeits service's: Nest always provides it. */
   private forfeitsOrThrow(): MatchForfeitsService {
     if (!this.forfeits) throw new Error('A black card forfeit needs the MatchForfeitsService');
     return this.forfeits;
   }
 
-  private teamCardDeps(): TeamCardDeps {
-    return { db: this.supabase.service, forfeits: this.forfeitsOrThrow() };
+  private blackCardDeps(): BlackCardDeps {
+    return {
+      db: this.supabase.service,
+      forfeits: this.forfeitsOrThrow(),
+      rescore: (bout, causedAt) => this.rescoreOnResend(bout, causedAt),
+    };
+  }
+
+  /**
+   * The score of a resent black card's bout, from its sheet, by the recompute a first send asks
+   * (ruling 1213). As a resent hit's (`scoreReplayedHit`): not a voided bout's, whose sheet stays,
+   * nor one of an Event that is over, whose results are frozen.
+   */
+  private async rescoreOnResend(
+    bout: { id: string; status: string | null },
+    causedAt?: string,
+  ): Promise<void> {
+    if (bout.status === 'voided' || (await this.frozenResults?.isEventOver(bout.id))) return;
+    await this.scoring?.recomputeMatchScore(bout.id, causedAt, 'throw');
   }
 
   private settleCardOf(
@@ -1151,9 +1198,11 @@ export class PenaltiesService {
     return typeof value === 'number' ? value : 0;
   }
 
+  /** Up to `until`, when given: the cards saved after it are not counted. */
   private async countBlackCardsForRegistration(
     tournamentId: string,
     registrationId: string,
+    until: string,
   ): Promise<number> {
     const { count, error } = await this.supabase.service
       .from('match_penalties')
@@ -1161,7 +1210,8 @@ export class PenaltiesService {
       .eq('tournament_id', tournamentId)
       .eq('registration_id', registrationId)
       .eq('card', 'black')
-      .eq('voided', false);
+      .eq('voided', false)
+      .lte('recorded_at', until);
     // Read as none, a second black card counted as a first.
     if (error) {
       throw new Error(`The black cards of ${registrationId} were not counted: ${error.message}`);
@@ -1175,8 +1225,8 @@ export class PenaltiesService {
       .select('*')
       .eq('id', penaltyId)
       .maybeSingle();
-    if (fetchError) throw new BadRequestException(fetchError.message);
-    if (!penalty) throw new NotFoundException(`Penalty ${penaltyId} not found`);
+    if (fetchError) throw databaseFailed('the read of match_penalties', fetchError);
+    if (!penalty) throw entryNotFound('Penalty');
     const row = penalty as Row;
     const match = await this.getMatchContext(row['match_id'] as string);
     this.assertMatchNotLocked(match, context);
@@ -1186,7 +1236,7 @@ export class PenaltiesService {
     if (row['voided']) {
       // A retry of a black card's take-back whose first send stopped after the void settles.
       await this.settleIfBlack(row, context);
-      throw new BadRequestException('Penalty is already voided');
+      throw alreadyVoided('Penalty');
     }
     // Ruling 231: a card's void asks no review, so on an over Event it is a
     // super admin's, as a new card already is there.
@@ -1209,7 +1259,10 @@ export class PenaltiesService {
     // A server error, never a 400: a black card's forfeit may be taken back by now, and the pad
     // sends again only on a 5xx; its retry voids the card and settles.
     if (error) throw new Error(`Penalty ${penaltyId} was not voided: ${error.message}`);
-    await this.scoring?.recomputeMatchScore(row['match_id'] as string);
+    // Never throws: the settle below must run (a black card's Fighter would stay out).
+    await rescoreAfterSave(match.id, 'penalties/card-void', async () =>
+      this.scoring?.recomputeMatchScore(match.id),
+    );
     await dropSpentBlackCardReview(this.supabase.service, row);
     await this.settleIfBlack(row, context);
     return data;
@@ -1236,7 +1289,7 @@ export class PenaltiesService {
       .select('*')
       .eq('tournament_id', tournamentId)
       .order('created_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournament_penalty_reviews', error);
     return data ?? [];
   }
 
@@ -1246,7 +1299,7 @@ export class PenaltiesService {
       .select('*')
       .eq('id', reviewId)
       .maybeSingle();
-    if (fetchError) throw new BadRequestException(fetchError.message);
+    if (fetchError) throw databaseFailed('the read of tournament_penalty_reviews', fetchError);
     if (!existing) throw new NotFoundException(`Penalty review ${reviewId} not found`);
     const review = existing as Row;
     const tournamentId = review['tournament_id'] as string;
@@ -1273,7 +1326,7 @@ export class PenaltiesService {
       .eq('updated_at', review['updated_at'] as string)
       .select('*')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of tournament_penalty_reviews', error);
     if (!data) throw reviewChanged();
 
     // After the answer is written, whatever it is (a dismissal of a confirmed review undoes it,
@@ -1289,6 +1342,8 @@ export class PenaltiesService {
   /**
    * How far a black card reaches: the bout, the whole Tournament, or nothing. The ordinal counts
    * this Registration's non-voided black cards in the Tournament, the card just written included.
+   * It counts those saved up to it (`until`, when it was saved): a first card counted, or sent again,
+   * after a second one is saved is still the first.
    *
    * The Tournament's card rules of now decide, its 1st or its 2nd black card setting (rulings A and
    * G, 2026-10-17, and 54): the bout's copy prices the card, and how far a forfeit reaches is the
@@ -1298,10 +1353,12 @@ export class PenaltiesService {
     match: MatchContext,
     registrationId: string,
     reach: BlackCardReach,
+    until: string,
   ): Promise<{ blackCount: number; scope: BlackCardEffect }> {
     const blackCount = await this.countBlackCardsForRegistration(
       match.tournamentId,
       registrationId,
+      until,
     );
     const reason = blackCount >= 2 ? 'black_card_2' : 'black_card_1';
     return { blackCount, scope: blackCardEffectOf(reach.forfeitRules, reason) };
@@ -1310,8 +1367,8 @@ export class PenaltiesService {
   /**
    * What decides how far a black card reaches, but its count: the Tournament's card rules of now,
    * and the forfeit rules they hold. Read before the card is written: a read that fails, or rules
-   * that do not parse, then leave no card saved with no forfeit, which the tablet's resend would
-   * not repair (it sends the card again on a server error).
+   * that do not parse, then leave no card saved with no forfeit. The tablet's resend writes a
+   * missing forfeit (ruling 1207), but rules that do not parse would stop that resend too.
    */
   private async blackCardReach(match: MatchContext, side: CardSide): Promise<BlackCardReach> {
     // A team's are its penalty ruleset's own, never the Tournament's stored changes (call 1).
@@ -1339,7 +1396,10 @@ export class PenaltiesService {
 
   private async computeRulesetPenalty(match: MatchContext, dto: CreatePenaltyDto, side: CardSide) {
     if (!match.penaltyRulesetId) {
-      throw new BadRequestException('No penalty ruleset is attached to this tournament or event');
+      throw new BadRequestException({
+        message: 'No penalty ruleset is attached to this tournament or event',
+        code: NO_PENALTY_RULESET_CODE,
+      });
     }
     const entry = await this.getRulesetEntry(dto.rulesetEntryId!);
     const previous = await this.getExistingPenaltiesForScope(match, side);
@@ -1405,7 +1465,7 @@ export class PenaltiesService {
     }
 
     const { data, error } = await q.order('sequence', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of match_penalties', error);
     return (data ?? []).map((row) => {
       const penalty = row as Row;
       return {
@@ -1425,7 +1485,7 @@ export class PenaltiesService {
       .select('*')
       .eq('id', entryId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_ruleset_entries', error);
     if (!data) throw new NotFoundException(`Penalty ruleset entry ${entryId} not found`);
     const row = data as Row;
     return {
@@ -1441,13 +1501,13 @@ export class PenaltiesService {
     const { data: matchData, error: matchError } = await this.supabase.service
       .from('matches')
       .select(
-        'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, ' +
+        'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, ' +
           BOUT_CARD_PIN,
       )
       .eq('id', matchId)
       .maybeSingle();
-    if (matchError) throw new BadRequestException(matchError.message);
-    if (!matchData) throw new NotFoundException(`Match ${matchId} not found`);
+    if (matchError) throw databaseFailed('the read of matches', matchError);
+    if (!matchData) throw matchNotFound();
     const match = matchData as unknown as Row;
 
     const { data: phaseData, error: phaseError } = await this.supabase.service
@@ -1455,7 +1515,7 @@ export class PenaltiesService {
       .select('id, tournament_id')
       .eq('id', match['phase_id'] as string)
       .maybeSingle();
-    if (phaseError) throw new BadRequestException(phaseError.message);
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     if (!phaseData) throw new NotFoundException(`Phase ${String(match['phase_id'])} not found`);
     const phase = phaseData as Row;
 
@@ -1464,16 +1524,18 @@ export class PenaltiesService {
       .select('id, event_id')
       .eq('id', phase['tournament_id'] as string)
       .maybeSingle();
-    if (tournamentError) throw new BadRequestException(tournamentError.message);
+    if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
     if (!tournamentData)
       throw new NotFoundException(`Tournament ${String(phase['tournament_id'])} not found`);
     const tournament = tournamentData as Row;
 
-    const { data: eventData } = await this.supabase.service
+    const { data: eventData, error: eventError } = await this.supabase.service
       .from('events')
       .select('id, organization_id')
       .eq('id', tournament['event_id'] as string)
       .maybeSingle();
+    // Read as no club, a blip refused a signed-in scorekeeper the club's role (ruling 1162).
+    if (eventError) throw databaseFailed('the read of events', eventError);
     const event = (eventData ?? {}) as Row;
 
     return {
@@ -1498,6 +1560,7 @@ export class PenaltiesService {
       penaltyRulesetId:
         cardPinOf(match) ?? (await loadBuiltInPenaltyRulesetId(this.supabase.service)),
       status: (match['status'] as string | null) ?? null,
+      backInPlayAt: (match['back_in_play_at'] as string | null) ?? null,
       currentRound: (match['current_round'] as number | null) ?? 1,
       awaitingRoundAdvance: (match['awaiting_round_advance'] as boolean | null) ?? false,
     };
@@ -1518,7 +1581,7 @@ export class PenaltiesService {
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return (data as Row)['organization_id'] as string;
   }
@@ -1529,7 +1592,7 @@ export class PenaltiesService {
       .select('event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     return this.getEventOrganizationId((data as Row)['event_id'] as string);
   }
@@ -1582,7 +1645,7 @@ export class PenaltiesService {
     if (error) throw new Error(`Could not read a saved card: ${error.message}`);
     const stored = data as Row | null;
     if (stored && stored['match_id'] !== matchId) {
-      throw new BadRequestException('This id is the id of another card');
+      throw entryIdTaken('card');
     }
     return stored;
   }
@@ -1593,7 +1656,9 @@ export class PenaltiesService {
    * failed on the review, and the tablet's retry is the only send left to repair it. So is its
    * Fighter's status, which the settle works out again: the first send wrote the card, then
    * failed with a 500, or was refused on a bout already over, and the tablet sends it again by
-   * itself. Both are safe to repeat.
+   * itself. Both are safe to repeat. Before them, its forfeit: one the first send did not write
+   * is written now (ruling 1207, `forfeitOnResend`), at `causedAt`, and one whose bout it did not
+   * complete completes it (ruling 1208).
    *
    * A team's black card has neither: its resend finishes the team's forfeit of the Match
    * (`replayTeamBlackCard`), whose first send may have stopped after the card. `causedAt` is the
@@ -1609,11 +1674,17 @@ export class PenaltiesService {
         note: (stored['reason'] as string | null) ?? 'Black card',
         savedAt: stored['recorded_at'] as string,
       };
-      await replayTeamBlackCard(this.teamCardDeps(), match, card, context ?? {}, causedAt);
+      await replayTeamBlackCard(this.blackCardDeps(), match, card, context ?? {}, causedAt);
       return stored;
     }
     const tournamentId = String(stored['tournament_id']);
     const reach = await this.blackCardReach(match, side);
+    const note = (stored['reason'] as string | null) ?? 'Black card';
+    const savedAt = stored['recorded_at'] as string;
+    const card = { registrationId: side.id, note, savedAt };
+    const resent = { side, savedAt };
+    const forfeit = () => this.forfeitOfFighterCard(match, card, reach, context, causedAt);
+    await forfeitOnResend(this.blackCardDeps(), match, resent, context ?? {}, forfeit, causedAt);
     await this.syncReviewUnlessDisqualifying(tournamentId, side.id, String(stored['id']), reach);
     await this.settleCardOf(tournamentId, side.id, reach, context);
     return stored;
@@ -1646,7 +1717,7 @@ export class PenaltiesService {
       sort_order: index + 1,
     }));
     const { error } = await this.supabase.service.from('penalty_ruleset_entries').insert(rows);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of penalty_ruleset_entries', error);
   }
 
   // ── Versioning: publish / snapshot / validate ────────────────────────────
@@ -1696,18 +1767,21 @@ export class PenaltiesService {
     const { error } = await this.supabase.service
       .from('penalty_ruleset_versions')
       .insert(buildPenaltyVersionRow(ruleset, userId));
-    if (error && !/unique|duplicate/i.test(error.message)) {
-      throw new BadRequestException(error.message);
+    // By the database's code, never its text (the plan's call 7): 23505 is the snapshot there.
+    if (error && error.code !== '23505') {
+      throw databaseFailed('the write of penalty_ruleset_versions', error);
     }
   }
 
   /** True if a snapshot already exists for this (ruleset, version). */
   private async penaltyVersionSnapshotExists(id: string, version: string): Promise<boolean> {
-    const { count } = await this.supabase.service
+    const { count, error } = await this.supabase.service
       .from('penalty_ruleset_versions')
       .select('id', { count: 'exact', head: true })
       .eq('penalty_ruleset_id', id)
       .eq('version', version);
+    // Read as "slot free", a blip published a version whose snapshot is an older definition.
+    if (error) throw databaseFailed('the read of penalty_ruleset_versions', error);
     return (count ?? 0) > 0;
   }
 
@@ -1728,7 +1802,7 @@ export class PenaltiesService {
       .from('penalty_rulesets')
       .update({ version, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of penalty_rulesets', error);
   }
 
   /** Throw a 400 listing every reason the ruleset can't be published. */
@@ -1785,7 +1859,7 @@ export class PenaltiesService {
       .select('id, built_in, owner_organization_id, version')
       .eq('id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_rulesets', error);
     if (!data) throw new NotFoundException(`Penalty ruleset ${id} not found`);
     return data as {
       id: string;
@@ -1825,11 +1899,13 @@ export class PenaltiesService {
 
   /** The tournament's currently-pinned penalty ruleset id (null if none). */
   private async getTournamentPenaltyRulesetId(tournamentId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('tournaments')
       .select('penalty_ruleset_id')
       .eq('id', tournamentId)
       .maybeSingle();
+    // Read as "no pin", a blip skipped the re-pin guard: a pin was cleared under fought bouts.
+    if (error) throw databaseFailed('the read of tournaments', error);
     return (data as { penalty_ruleset_id?: string | null } | null)?.penalty_ruleset_id ?? null;
   }
 
@@ -1840,11 +1916,13 @@ export class PenaltiesService {
 
   /** The event's currently-pinned default penalty ruleset id (null if none). */
   private async getEventPenaltyRulesetId(eventId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('events')
       .select('penalty_ruleset_id')
       .eq('id', eventId)
       .maybeSingle();
+    // Read as "no pin", a blip skipped the re-pin guard, as above.
+    if (error) throw databaseFailed('the read of events', error);
     return (data as { penalty_ruleset_id?: string | null } | null)?.penalty_ruleset_id ?? null;
   }
 
@@ -1878,7 +1956,7 @@ export class PenaltiesService {
       .select('*')
       .eq('penalty_ruleset_id', id)
       .order('published_at', { ascending: false });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_ruleset_versions', error);
     return (data ?? []) as PenaltyRulesetVersionRow[];
   }
 
@@ -1906,14 +1984,14 @@ export class PenaltiesService {
       .from('penalty_rulesets')
       .update({ ...penaltyRowOfVersion(snapshot), updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (updErr) throw new BadRequestException(updErr.message);
+    if (updErr) throw databaseFailed('the write of penalty_rulesets', updErr);
 
     // Replace entries from the snapshot (delete + reinsert, as updateRuleset does).
     const { error: delErr } = await this.supabase.service
       .from('penalty_ruleset_entries')
       .delete()
       .eq('ruleset_id', id);
-    if (delErr) throw new BadRequestException(delErr.message);
+    if (delErr) throw databaseFailed('the write of penalty_ruleset_entries', delErr);
     if (snapshot.entries.length > 0) {
       await this.replaceEntries(
         id,
@@ -1941,7 +2019,7 @@ export class PenaltiesService {
       .eq('id', versionId)
       .eq('penalty_ruleset_id', id)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of penalty_ruleset_versions', error);
     if (!data) {
       throw new NotFoundException(
         `Penalty ruleset version ${versionId} not found for ruleset ${id}`,
@@ -2010,6 +2088,8 @@ interface MatchContext extends BoutSideKinds {
   id: string;
   /** Null on a row read with no status: `assertBoutTakes` judges `scheduled` only. */
   status: string | null;
+  /** When it was last put back in play: a black card's resend asks (ruling 1209). */
+  backInPlayAt: string | null;
   lockedAt: string | null;
   tournamentId: string;
   eventId: string;

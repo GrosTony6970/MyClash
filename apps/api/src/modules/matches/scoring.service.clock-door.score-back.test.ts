@@ -15,7 +15,13 @@ import { ScoringService } from './scoring.service';
  */
 const BOUT = 'm1';
 const HALTED = { status: 'halted' };
-const OVERRIDDEN = { id: BOUT, status: 'completed', red_score: 0, blue_score: 5 };
+/** What the override wrote on the bout: Martin won. */
+const RESULT = {
+  end_reason: 'override',
+  winner_registration_id: 'reg-martin',
+  winner_team_id: null,
+};
+const OVERRIDDEN = { id: BOUT, status: 'completed', red_score: 0, blue_score: 5, ...RESULT };
 const FOUND = { status: 'completed', red_score: 5, blue_score: 3 };
 
 type Seed = Record<string, unknown>;
@@ -23,10 +29,13 @@ const record = (found: Seed, more: Seed = {}) => ({
   match_id: BOUT,
   voided_at: null,
   previous_match_state: found,
+  reason: 'referee_decision',
+  winner_registration_id: 'reg-martin',
+  winner_team_id: null,
   ...more,
 });
 /** Another overridden bout, seeded FIRST: a read or a write that names no bout finds it. */
-const OTHER_BOUT = { id: 'other', status: 'completed', red_score: 1, blue_score: 2 };
+const OTHER_BOUT = { id: 'other', status: 'completed', red_score: 1, blue_score: 2, ...RESULT };
 const OTHER_RECORD = record(
   { status: 'completed', red_score: 9, blue_score: 9 },
   { match_id: 'other' },
@@ -85,7 +94,9 @@ describe('ScoringService.clockAction — the score an override found (ruling 332
 
     await scoring.clockAction(BOUT, 'reopen');
 
-    expect(selectsFor(db.from, 'matches')).toEqual(['status, red_score, blue_score']);
+    expect(selectsFor(db.from, 'matches')).toEqual([
+      'status, end_reason, winner_registration_id, winner_team_id, red_score, blue_score',
+    ]);
   });
 
   it('a bout a record cut short keeps reading its sheet, and gets no score back', async () => {

@@ -1,3 +1,5 @@
+import { HttpException } from '@nestjs/common';
+
 /**
  * What a log line may say about a failure it swallows. A message from elsewhere can name a person:
  * a queue error names the job id, which can hold the account id
@@ -137,6 +139,14 @@ export function authServerReason(
 /** A read the database refused: `what` is a fixed phrase, the rest is `databaseReason`. */
 export const unreadable = (what: string, error: { code?: string }) =>
   new OwnWordsError(`${what}: ${databaseReason(error)}`);
+
+/**
+ * What a row may STORE of a failure, which a screen then shows: a refusal's words (a 4xx of ours),
+ * else `logReason`. Never a message from below: a database's can hold a value, an AI provider's a
+ * part of a key.
+ */
+export const storedReason = (cause: unknown): string =>
+  cause instanceof HttpException && cause.getStatus() < 500 ? cause.message : logReason(cause);
 
 /** Our own words when the error is ours, else its kind. */
 export const logReason = (cause: unknown): string =>

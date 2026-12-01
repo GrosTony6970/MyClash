@@ -11,6 +11,7 @@ import { syncClaimedPersonRows } from '../auth/claimed-person-sync';
 import { applyReachable, isReachableEmbed } from '../fighters/directory-predicate';
 import { MailService } from '../mail/mail.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 /** A request row whose embedded profile is live: not erased, deleted or merged (ruling 106). */
 const hasReachableProfile = (row: unknown): boolean =>
@@ -48,7 +49,7 @@ export class ClaimRequestsService {
       )
       .eq('status', 'pending')
       .order('requested_at', { ascending: true });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_person_claim_requests', error);
 
     // A request for an erased, deleted or merged profile is not listed (ruling 106).
     const rows = ((data ?? []) as Array<Record<string, unknown>>).filter(hasReachableProfile);
@@ -103,7 +104,9 @@ export class ClaimRequestsService {
     // a failed read (see the helper).
     const requesterEmail = await this.requesterEmailOrThrow(request.user_id);
 
-    const updated = await this.claimProfile(request);
+    // A press that claimed the profile and then failed leaves the request pending: the next one finds
+    // it hers already and finishes the approval. Read as "somebody else's", it rejected an approved claim.
+    const updated = (await this.claimProfile(request)) ?? (await this.profileOf(request));
     if (!updated) {
       // Someone (autolink, another approval, manual fix) already claimed, or
       // the profile was erased or merged since the request was read; the
@@ -118,10 +121,14 @@ export class ClaimRequestsService {
     // lower-cased: 0075's unique index is on LOWER(email), which does not
     // trim, so a padded address here would sit beside its own twin.
     if (requesterEmail && !updated.email) {
-      await this.supabase.service
+      const { error } = await this.supabase.service
         .from('global_persons')
         .update({ email: requesterEmail.trim().toLowerCase() })
         .eq('id', request.global_person_id);
+      // Beside the claim, which stands: an address another profile holds (23505) stays that one's.
+      if (error && error.code !== '23505') {
+        reportDatabaseFault('the write of global_persons', error, 'admin/claim-requests');
+      }
     }
 
     // Back-fill the requester's own event participant rows so the admin
@@ -184,9 +191,23 @@ export class ClaimRequestsService {
     )
       .select('id, email')
       .maybeSingle();
-    if (error) {
-      throw new ServiceUnavailableException(error.message);
-    }
+    if (error) throw databaseFailed('the write of global_persons', error);
+    return data as { email?: string | null } | null;
+  }
+
+  /** The profile of the request when the requester holds it already, else null. */
+  private async profileOf(request: {
+    user_id: string;
+    global_person_id: string;
+  }): Promise<{ email?: string | null } | null> {
+    const { data, error } = await applyReachable(
+      this.supabase.service
+        .from('global_persons')
+        .select('id, email')
+        .eq('id', request.global_person_id)
+        .eq('claimed_by_user_id', request.user_id),
+    ).maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
     return data as { email?: string | null } | null;
   }
 
@@ -202,7 +223,7 @@ export class ClaimRequestsService {
       )
       .eq('id', requestId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of global_person_claim_requests', error);
     // A request for an erased, deleted or merged profile answers as an unknown
     // one (ruling 106).
     if (!data || !hasReachableProfile(data)) {
@@ -230,7 +251,7 @@ export class ClaimRequestsService {
         decision_reason: reason,
       })
       .eq('id', requestId);
-    if (error) throw new ServiceUnavailableException(error.message);
+    if (error) throw databaseFailed('the write of global_person_claim_requests', error);
   }
 
   /**

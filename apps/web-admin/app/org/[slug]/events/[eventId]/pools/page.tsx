@@ -44,6 +44,8 @@ import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { teamListUnchecked, useTeamList } from '../teams/useTeams';
 import {
   generateBody,
+  mayBeHalfDone,
+  ratingTitleKey,
   seatBody,
   seatKindOf,
   seatWords,
@@ -449,9 +451,12 @@ export default function PoolsPage() {
   /**
    * The one reader for a pool edit's outcome. A 409 is its own banner — the
    * pool is locked because scoring has started, which is a state rather than a
-   * mistake — and everything else is an error.
+   * mistake — and everything else is an error, in the words of `say`.
    */
-  function handlePoolEditResult(r: ApiResult<unknown>): boolean {
+  function handlePoolEditResult(
+    r: ApiResult<unknown>,
+    say: (failure: ApiFailure) => string | null,
+  ): boolean {
     if (r.ok) {
       setLockBanner(null);
       return true;
@@ -466,46 +471,54 @@ export default function PoolsPage() {
       setLockBanner(failureMessage(r, t, t('admin.common.poolLockedScoringStarted')));
       return false;
     }
-    setError(failureMessage(r, t, t('organizer.phaseVisibility.updateError')));
+    setError(say(r));
     return false;
   }
 
-  async function moveMemberToPool(seat: PoolSeat, toPoolId: string) {
+  /** The second answer says why it failed; the first call may have done half all the same. */
+  function addHalfDoneWords() {
+    const halfDone = t(words.seatEditFailed);
+    setError((said) => (said && said !== halfDone ? `${said} ${halfDone}` : halfDone));
+  }
+
+  /**
+   * A seat added, moved or removed, sent once more when the first call may be half done. The Pools
+   * are read again either way: an edit that failed may have landed in part, and the layout shown
+   * would be the old one.
+   *
+   * THE RACE: the first call may still run behind its lost answer. A seat is unique in its Pool, and
+   * of two sets of bouts the API keeps the later one. Another edit of this page waits for the end
+   * (`editBusy`): two Removes in one Pool at once would each make bouts for the other's Fighter.
+   */
+  async function editSeat(path: string, init: { method: string; body?: unknown }) {
     setEditBusy(true);
+    setError(null);
     try {
-      const r = await apiRequest(apiUrl, `/api/v1/pools/${toPoolId}/members`, {
-        method: 'POST',
-        body: seatBody(seat),
-      });
-      const ok = handlePoolEditResult(r);
-      if (ok) {
-        await loadPools(selectedTournament);
-        await checkConflicts();
-      }
+      const first = await apiRequest(apiUrl, path, init);
+      const again = mayBeHalfDone(first);
+      const r = again ? await apiRequest(apiUrl, path, init) : first;
+      const ok = handlePoolEditResult(r, (failure) =>
+        failureMessage(failure, t, t(words.seatEditFailed)),
+      );
+      if (again && !ok) addHalfDoneWords();
+      await loadPools(selectedTournament);
+      await checkConflicts();
     } finally {
       setEditBusy(false);
     }
+  }
+
+  async function moveMemberToPool(seat: PoolSeat, toPoolId: string) {
+    await editSeat(`/api/v1/pools/${toPoolId}/members`, { method: 'POST', body: seatBody(seat) });
   }
 
   /** A seat leaves its Pool by its side key: the team id or the Registration id. */
   async function removeMemberFromPool(fromPoolId: string, seat: PoolSeat) {
-    setEditBusy(true);
-    try {
-      const r = await apiRequest(apiUrl, `/api/v1/pools/${fromPoolId}/members/${seat.sideId}`, {
-        method: 'DELETE',
-      });
-      const ok = handlePoolEditResult(r);
-      if (ok) {
-        await loadPools(selectedTournament);
-        await checkConflicts();
-      }
-    } finally {
-      setEditBusy(false);
-    }
+    await editSeat(`/api/v1/pools/${fromPoolId}/members/${seat.sideId}`, { method: 'DELETE' });
   }
 
   async function handleDrop(toPoolId: string) {
-    if (!dragging || isReadOnly) return;
+    if (!dragging || isReadOnly || editBusy) return;
     const { seat, fromPoolId } = dragging;
     setDragging(null);
     if (fromPoolId === toPoolId) return;
@@ -513,7 +526,7 @@ export default function PoolsPage() {
   }
 
   async function handleDropOnUnassigned() {
-    if (!dragging || isReadOnly) return;
+    if (!dragging || isReadOnly || editBusy) return;
     const { seat, fromPoolId } = dragging;
     setDragging(null);
     if (fromPoolId === UNASSIGNED_DROP_ID) return;
@@ -538,7 +551,9 @@ export default function PoolsPage() {
         method: 'PATCH',
         body: { name: next },
       });
-      const ok = handlePoolEditResult(r);
+      const ok = handlePoolEditResult(r, (failure) =>
+        failureMessage(failure, t, t('organizer.pools.page.renameFailed')),
+      );
       if (ok) {
         setPools((prev) =>
           prev ? prev.map((p) => (p.id === poolId ? { ...p, name: next } : p)) : prev,
@@ -812,7 +827,7 @@ export default function PoolsPage() {
                       {pool.members.map((m) => (
                         <div
                           key={m.sideId}
-                          draggable={!isReadOnly}
+                          draggable={!isReadOnly && !editBusy}
                           onDragStart={() => setDragging({ seat: m, fromPoolId: pool.id })}
                           onDragEnd={() => setDragging(null)}
                           className="group inline-flex items-center gap-1.5 max-w-full bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border transition-colors"
@@ -829,7 +844,7 @@ export default function PoolsPage() {
                           {m.hemaWeightedRating !== null && (
                             <span
                               className="rounded-full bg-gold/10 px-2 py-0.5 text-[11px] font-bold text-gold-text"
-                              title={t('organizer.pools.page.hemaRatingTitle')}
+                              title={t(ratingTitleKey(m.kind))}
                             >
                               {m.hemaWeightedRating.toFixed(1)}
                             </span>
@@ -970,7 +985,7 @@ export default function PoolsPage() {
                 {t('organizer.pools.configure.constraints')}
               </h3>
 
-              {/* A team has no club and no rating: its Pools are spread by seed or drawn. */}
+              {/* A team has no club: its Pools are spread by seed, by rating or drawn. */}
               {seatKind === 'team' ? (
                 <TeamSpreadChoice value={teamSpread} onChange={setTeamSpread} />
               ) : (
@@ -1073,7 +1088,7 @@ export default function PoolsPage() {
                     {unassigned.map((u) => (
                       <div
                         key={u.sideId}
-                        draggable={!isReadOnly}
+                        draggable={!isReadOnly && !editBusy}
                         onDragStart={() => setDragging({ seat: u, fromPoolId: UNASSIGNED_DROP_ID })}
                         onDragEnd={() => setDragging(null)}
                         className="flex items-center justify-between gap-2 bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border"
@@ -1090,7 +1105,7 @@ export default function PoolsPage() {
                         {u.hemaWeightedRating !== null && (
                           <span
                             className="ml-1 rounded-full bg-gold/10 px-1.5 py-0.5 text-[11px] font-bold text-gold-text shrink-0"
-                            title={t('organizer.pools.page.hemaRatingTitle')}
+                            title={t(ratingTitleKey(u.kind))}
                           >
                             {u.hemaWeightedRating.toFixed(1)}
                           </span>

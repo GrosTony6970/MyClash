@@ -788,8 +788,6 @@ export const organizer = {
       maxTeams: 'Max teams',
       badge: 'Team',
       teamNotSupported: 'Double elimination and Swiss do not take teams yet.',
-      ratingNeedsNamedMembers:
-        'A team is rated by its named members, so a team bracket cannot be seeded by rating yet.',
       mismatch:
         'This tournament takes the other kind of entrant: a team tournament takes teams, an individual one takes fighters.',
       fieldRefused:
@@ -1503,6 +1501,9 @@ export const organizer = {
       clubsApart: 'clubs kept apart',
       skillBalanced: 'levels balanced',
       seed: 'draw number {seed}',
+      teamSpreadSeed: 'teams spread by seed',
+      teamSpreadRandom: 'teams spread by random draw',
+      teamSpreadRating: 'teams spread by rating',
       replacesPools: 'replaces the Pools it has',
       bracket: 'Make the bracket of {tournament}',
       qualify: 'top {count} qualify',
@@ -1541,6 +1542,12 @@ export const organizer = {
     ask: 'Ask',
     asking: 'Asking...',
     queryError: 'Query failed. Please try again.',
+    refusals: {
+      questionTooLong: 'The question is too long. Keep it under 500 characters.',
+      rateLimitReached: 'The hourly limit of questions is reached. Try again later.',
+      noAiProvider: 'This organisation has no AI provider yet.',
+      rateLimitRange: 'The hourly limit must be between 1 and 500.',
+    },
     estimate: 'About EUR {cost} per query - EUR {spent} / {cap} used',
     estimatePending: 'Type a question to estimate cost.',
     metadata: 'Metadata',
@@ -1774,7 +1781,6 @@ export const organizer = {
     breadcrumbPools: 'Pools',
     poolsTitle: 'Pool management',
     notifyParticipants: 'Notify participants',
-    updateError: 'Could not update visibility.',
     poolsReadyTitle: 'Pools are ready',
     poolsReadyBody: 'Pools are published. Check your pool and schedule now.',
     bracketReadyTitle: 'Bracket is ready',
@@ -2081,6 +2087,11 @@ export const organizer = {
     refereesUnassign: 'Unassign',
     refereesUnassigned: 'Unassigned',
   },
+  // A block's name in a clash line, on the schedule board and the Workshops board alike.
+  blockNames: {
+    elimination: 'Elimination',
+    swiss: 'Swiss',
+  },
   schedulePage: {
     // Where a piste physically stands. Grouping the public display picker
     // by hall only works if someone can set the hall.
@@ -2275,6 +2286,9 @@ export const organizer = {
       // actually holds, so this banner is the only trace the operator gets.
       saveFailedPrefix: 'Change not saved:',
       saveFailedOffline: 'The server could not be reached.',
+      // A batch of fights that landed in part: some rows saved, the database refused the others.
+      partlyPlaced:
+        '{applied} of {total} fights were saved in their place. The database refused the rest: check the schedule, then place them again.',
       // A shift refused whole: it would carry a bar or a fight past midnight.
       pastMidnightMove:
         'Moving "{bar}" by {delta} min would carry {what} past midnight ({from} becomes {to}). Nothing was moved.',
@@ -2295,6 +2309,8 @@ export const organizer = {
       refereeLiveGroup: 'Checked just now, per fight',
       refereeCrewGroup: 'Pool crews, last read at {time}',
       refereeLiveUnavailable: 'The referee check could not load: conflicts may be missing.',
+      personCheckUnavailable:
+        'The person check could not load: someone booked in two places may be missing.',
       refereeCrewNone: 'No pool-crew conflicts at that point.',
       refereeCrewUnavailable: 'Pool crews could not be read, so nothing here has been checked.',
       // An empty list means "all clear" ONLY when the checks were running. Each
@@ -2597,8 +2613,6 @@ export const organizer = {
       teachesClash: '{name} also teaches {against} at this time',
       refereesClash: '{name} referees {against} at this time',
       fightsClash: '{name} fights in {against} at this time',
-      eliminationBlock: 'Elimination',
-      swissBlock: 'Swiss',
       busyUnchecked: 'Fights and refereeing could not be checked for the instructors.',
       busyChecking: 'Checking when the instructors fight or referee…',
       unscheduleAria: 'Unschedule',
@@ -2645,8 +2659,6 @@ export const organizer = {
       'The forfeit recorded on this bout is cancelled, so it stops counting in the standings.',
     uncompleteBodyForfeitBlocked:
       'This bout was closed by a forfeit that took the fighter out of the tournament, or the fighter is out of it now. Void that record first, from the forfeit panel on this bout.',
-    uncompleteBodyForfeitReplacement:
-      'A reserve took the missing fighter’s place in the draw. That stays as it is.',
     uncompleteBodySwissRoundDrawn:
       'Round {round} has already been drawn from these standings and announced to the fighters. It stays exactly as drawn — delete it from the Swiss rounds tab if you want it redrawn.',
     uncompleteBodySwissRoundFought:
@@ -2891,6 +2903,7 @@ export const organizer = {
     save: 'Save',
     saving: 'Saving…',
     forfeitTitle: 'Record forfeit',
+    forfeitPressAgain: 'The forfeit may be only half recorded. Press again to finish it.',
     forfeitRed: 'Fighter 1 forfeits',
     forfeitBlue: 'Fighter 2 forfeits',
     forfeitRedTeam: 'Team 1 forfeits',
@@ -2921,7 +2934,8 @@ export const organizer = {
     // Assembled per record by void-confirm-copy.ts. The single string these
     // replace claimed "the other bouts this record closed are reopened too"
     // for EVERY record — false for a cascaded child, which closed none.
-    voidRecordBodyRestores: 'The match goes back to the result it had before.',
+    voidRecordBodyRestores:
+      'The match goes back to the result it had before. If it was fought after this record, it keeps the result of that fight.',
     voidRecordBodyUnadvances: 'On a bracket, whoever this record sent through is un-advanced.',
     voidRecordBodyReopensOne:
       'If nothing else holds the fighter out, they are back in the tournament, and the one other pool bout this record closed is reopened too. Otherwise that bout stays forfeited.',
@@ -2931,6 +2945,10 @@ export const organizer = {
       'Only this bout reopens, and it stays on while the fighter is out. The record that closed it still holds the fighter out: voiding that record brings them back in, unless something else holds them out.',
     voidRecordBodyChildParentGone:
       'Only this bout reopens. The withdrawal that closed it has already been voided, so nothing else changes.',
+    voidRecordBodyReplaced:
+      'A reserve has this fighter’s place, so the match stays as it is. Only the fighter’s forfeit is taken back.',
+    // A forfeit a reserve closed by taking the fighter's place (ruling 1215).
+    replacedRecordTitle: 'A reserve replaced the fighter who forfeited this match',
     voidRecordFailed: 'Could not void this record.',
     // Seeding drift. The remedies are ordered cheapest-first on purpose:
     // Regenerate sits on the same card and destroys every bout already
@@ -3002,12 +3020,14 @@ export const organizer = {
       save: 'Save',
       delete: 'Delete',
       renameTitle: 'Rename pool',
+      renameFailed: 'Could not rename the pool.',
       fightersCountSingular: '{count} fighter',
       fightersCountPlural: '{count} fighters',
       teamsCountSingular: '{count} team',
       teamsCountPlural: '{count} teams',
       deletePoolTitle: 'Delete this pool',
       hemaRatingTitle: 'HEMA weighted rating',
+      hemaRatingTitleTeam: 'Average HEMA rating of the named seat-holders',
       moveToUnassignedTitle: 'Move to unassigned',
       dropFightersHere: 'Drop fighters here.',
       dropTeamsHere: 'Drop teams here.',
@@ -3040,6 +3060,10 @@ export const organizer = {
       unassignedEmpty:
         'All registered fighters are in a pool. Drag a fighter here to remove them from their pool.',
       unassignedTeamsEmpty: 'All teams are in a pool. Drag a team here to remove it from its pool.',
+      seatEditFailed:
+        'This change may be half done. Move the fighter out of their pool, then put them where you want them.',
+      seatEditFailedTeam:
+        'This change may be half done. Move the team out of its pool, then put it where you want it.',
       deletePoolConfirmTitle: 'Delete pool',
       deletePoolFallbackDesc: 'Delete this pool? Its matches will be removed.',
       deletePoolDesc:
@@ -3055,13 +3079,14 @@ export const organizer = {
       teamSpread: 'Spread teams',
       teamSpreadSeed: 'By seed',
       teamSpreadRandom: 'Random draw',
+      teamSpreadRating: 'By rating',
       help: {
         schoolSeparation:
           'Fighters from the same school or club are placed in different pools where possible.',
         skillBalance:
           'Pools are seeded so that rating levels are distributed evenly across all pools.',
         teamSpread:
-          'By seed: the teams are dealt over the pools in seed order, back and forth. Random draw: the teams are drawn at random.',
+          'By seed: the teams are dealt over the pools in seed order, back and forth. By rating: the same, in order of each team’s average HEMA rating; a team with no rated member goes last. Random draw: the teams are drawn at random.',
       },
     },
     matches: {
@@ -3351,6 +3376,9 @@ export const organizer = {
     // A restore refuses an archive whose data is over its limit, by the code
     // `archive_data_too_large` (ruling 409).
     dataTooLarge: "This archive's data is larger than the {mb} MB limit. It cannot be restored.",
+    // And one with two brackets for one Tournament, by the code `archive_two_brackets` (ruling 1145).
+    twoBrackets:
+      'This archive holds two brackets for one Tournament. A Tournament has one bracket, so the archive cannot be restored.',
     scopes: {
       event: 'Event',
       tournament: 'Tournament',

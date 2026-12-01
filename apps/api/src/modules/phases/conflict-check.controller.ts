@@ -16,15 +16,7 @@
  * the check failed instead.
  */
 
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  NotFoundException,
-  Param,
-  ParseUUIDPipe,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Req } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { assertTournamentMember } from '../../common/auth/event-authz';
@@ -36,6 +28,7 @@ import {
 } from '../referees/assignment-board.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { conflictsTouchingTournament } from './conflict-check-scope';
+import { databaseFailed } from '../../common/database-failed';
 
 @ApiTags('phases')
 @Controller()
@@ -67,7 +60,7 @@ export class ConflictCheckController {
       .select('event_id')
       .eq('id', tournamentId)
       .maybeSingle();
-    if (tournamentErr) throw new BadRequestException(tournamentErr.message);
+    if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
     const eventId = (tournamentRow as { event_id?: string } | null)?.event_id ?? null;
     // `tournaments.event_id` is NOT NULL, so no Event means no Tournament: it went
     // after the membership check. Say so, rather than judge an Event nobody named.

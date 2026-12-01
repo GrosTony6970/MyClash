@@ -5,6 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 // Value imports, not `import type`: Nest needs the runtime classes for DI metadata.
@@ -12,6 +13,11 @@ import { BracketAdvanceService } from './bracket-advance.service';
 import { PhasesService } from './phases.service';
 import { SwissAdvanceService } from '../swiss/swiss-advance.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
+import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
+import { isReportedFault, problemOf } from '../../common/api-exception.filter';
+import { captureApiException } from '../../common/observability/sentry';
+import { logReason, unreadable } from '../../common/log-reason';
+import { tellBracketNotFilled } from './bracket-not-filled-notice';
 import { FrozenResultsGuard, type ExchangeEditRequestRow } from '../matches/frozen-results.guard';
 import { clearDependentPairing, dependentClosure, type DependentBout } from './bracket-dependents';
 import { restampAfterInsert } from './match-ruleset';
@@ -80,6 +86,10 @@ export class MatchCompletionService {
     @Optional() private readonly phases?: PhasesService,
     @Optional() private readonly swissAdvance?: SwissAdvanceService,
     @Optional() private readonly tournamentCompletion?: TournamentCompletionService,
+    // Ruling 1176: who tells the organisers of a bracket that could not fill itself, and the
+    // domain its link names.
+    @Optional() private readonly notifications?: NotificationSchedulerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -89,27 +99,37 @@ export class MatchCompletionService {
    *
    * Never throws — a completion side effect must not fail the write that
    * triggered it (an exchange, a clock action, a status change).
+   *
+   * True when a step moved something: a repeat that finds it all done answers false, and so does
+   * a step that failed. The forfeit door's second press reads it (ruling 1214).
    */
-  async onMatchCompleted(matchId: string): Promise<void> {
-    await this.advance(matchId);
-    await this.maybePopulateBracket(matchId);
-    await this.maybeAdvanceSwiss(matchId);
-    // After the advance: a bout whose result asks for a grand-final reset has made it by now, so
-    // the Tournament is not "finished" while that reset is still to fight.
-    await this.maybeCompleteTournament(matchId);
+  async onMatchCompleted(matchId: string): Promise<boolean> {
+    const moved = [
+      await this.advance(matchId),
+      // Before the populate: it is what closes the round, and the bracket seeds from a Swiss phase
+      // whose rounds are all closed. Run after, the last Swiss bout never filled the bracket.
+      await this.maybeAdvanceSwiss(matchId),
+      await this.maybePopulateBracket(matchId),
+      // After the advance: a bout whose result asks for a grand-final reset has made it by now, so
+      // the Tournament is not "finished" while that reset is still to fight.
+      await this.maybeCompleteTournament(matchId),
+    ];
+    return moved.includes(true);
   }
 
   /**
    * Ruling 892: a Tournament whose bracket has a champion completes by itself, and a completed one
    * that a correction gave a bout to fight (a grand-final reset) runs again.
    */
-  private async maybeCompleteTournament(matchId: string): Promise<void> {
-    if (!this.tournamentCompletion) return;
+  private async maybeCompleteTournament(matchId: string): Promise<boolean> {
+    if (!this.tournamentCompletion) return false;
     try {
       const tournamentId = await this.tournamentOfMatch(matchId);
-      if (tournamentId) await this.tournamentCompletion.settleAfterBout(tournamentId);
+      if (!tournamentId) return false;
+      return await this.tournamentCompletion.settleAfterBout(tournamentId);
     } catch (err) {
       this.logger.warn(`Tournament completion after match ${matchId} failed: ${describe(err)}`);
+      return false;
     }
   }
 
@@ -405,8 +425,6 @@ export class MatchCompletionService {
       forfeitsToVoid: forfeits.length,
       forfeitBlocked: blockedReason !== null,
       forfeitBlockedReason: blockedReason,
-      /** A reserve took a no-show's place; that substitution is NOT undone. */
-      forfeitReplacedFighter: forfeits.some((record) => record.replacementRegistrationId !== null),
     };
   }
 
@@ -481,13 +499,14 @@ export class MatchCompletionService {
     }
   }
 
-  private async advance(matchId: string): Promise<void> {
+  private async advance(matchId: string): Promise<boolean> {
     try {
-      await this.bracketAdvance?.onMatchCompleted(matchId);
+      return (await this.bracketAdvance?.onMatchCompleted(matchId)) ?? false;
     } catch (err) {
       // onMatchCompleted already swallows its own errors; this is belt-and-braces
       // so a future change there can never take the caller down with it.
       this.logger.warn(`Bracket advance after match ${matchId} failed: ${describe(err)}`);
+      return false;
     }
   }
 
@@ -508,11 +527,12 @@ export class MatchCompletionService {
    * di-wiring.regression.test.ts asserts. SwissAdvanceService swallows its own
    * errors and no-ops for every non-Swiss match.
    */
-  private async maybeAdvanceSwiss(matchId: string): Promise<void> {
+  private async maybeAdvanceSwiss(matchId: string): Promise<boolean> {
     try {
-      await this.swissAdvance?.onMatchCompleted(matchId);
+      return (await this.swissAdvance?.onMatchCompleted(matchId)) ?? false;
     } catch (err) {
       this.logger.warn(`Swiss advance after match ${matchId} failed: ${describe(err)}`);
+      return false;
     }
   }
 
@@ -520,30 +540,81 @@ export class MatchCompletionService {
    * After a POOL match completes, try to auto-populate the bracket. Gated by
    * populateBracket itself: a silent no-op if the pools aren't all complete or
    * any round-1 match has already started.
+   *
+   * A failure is caught here, always: a scoring pad waits on this completion (hard rule 3).
+   * It is reported, and the Event's organisers are told (ruling 1176): nothing retries a
+   * populate by itself, and only their click on "Auto-populate bracket" finishes it.
    */
-  private async maybePopulateBracket(matchId: string): Promise<void> {
-    if (!this.phases) return;
+  private async maybePopulateBracket(matchId: string): Promise<boolean> {
+    if (!this.phases) return false;
+    let tournamentId: string | undefined;
     try {
-      const { data } = await this.supabase.service
+      const { data, error } = await this.supabase.service
         .from('matches')
         .select('phases!inner(type, tournament_id)')
         .eq('id', matchId)
         .maybeSingle();
+      // Ruling 1162: a fault is not "not a Pool bout". It names no Tournament, so nobody is told.
+      if (error) throw unreadable('the read of matches', error);
       const phaseEmbed = (data as { phases?: unknown } | null)?.phases;
       // Many-to-one embeds are objects; normalize defensively (embed-flip gotcha).
       const phase = Array.isArray(phaseEmbed) ? phaseEmbed[0] : phaseEmbed;
       const type = (phase as { type?: string } | null)?.type;
-      const tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
       // A SWISS match can also be the one that fills a bracket: in a
       // Swiss → elimination tournament the cut is taken from the Swiss
       // standings, so the last Swiss bout is what makes the bracket seedable.
       // populateBracket's own gate makes this a no-op until the phase is
-      // actually finished, so calling it on every Swiss completion is safe.
-      if ((type !== 'pool' && type !== 'swiss') || !tournamentId) return;
-      await this.phases.populateBracket(tournamentId, {}, 'system', { silentIfGateNotMet: true });
-    } catch (err) {
-      this.logger.warn(`Auto-populate after pool match ${matchId} failed: ${describe(err)}`);
+      // actually finished (`swiss_not_finished`, as the Pool gates), so calling
+      // it on every Swiss completion is safe.
+      if (type !== 'pool' && type !== 'swiss') return false;
+      tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
+      if (!tournamentId) return false;
+      const silent = { silentIfGateNotMet: true };
+      return (await this.phases.populateBracket(tournamentId, {}, 'system', silent)).moved;
+    } catch (fault) {
+      await this.bracketNotFilled(matchId, tournamentId, fault);
+      return false;
     }
+  }
+
+  /**
+   * Ruling 1176: log, report, tell. Never throws, not even when the report does. Only a fault is
+   * reported, as the exception filter does: a 4xx refusal (a bracket type a team cannot use, a
+   * value the database refused) is the organiser's to fix, so it is logged and told, not reported.
+   */
+  private async bracketNotFilled(
+    matchId: string,
+    tournamentId: string | undefined,
+    fault: unknown,
+  ): Promise<void> {
+    this.logger.error(`Auto-populate after bout ${matchId} failed: ${logReason(fault)}`);
+    try {
+      if (isReportedFault(problemOf(fault))) {
+        captureApiException(fault, { door: 'phases/auto-populate' });
+      }
+    } catch (cause) {
+      this.logger.error(
+        `Auto-populate after bout ${matchId} was not reported: ${logReason(cause)}`,
+      );
+    }
+    if (!tournamentId) return;
+    if (!this.notifications) {
+      this.logger.warn(
+        `Auto-populate after bout ${matchId}: no notice service, so nobody was told`,
+      );
+      return;
+    }
+    // Not waited for (hard rule 3): this runs inside the pad's save, and the queue's client
+    // retries for minutes when Redis is down. The notice never throws (`tellBracketNotFilled`).
+    void tellBracketNotFilled(
+      {
+        supabase: this.supabase,
+        notifications: this.notifications,
+        logger: this.logger,
+        domain: this.config?.get<string>('DOMAIN') ?? 'myclash.localhost',
+      },
+      tournamentId,
+    );
   }
 }
 

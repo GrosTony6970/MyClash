@@ -38,6 +38,18 @@ describe('the notices of the Tournament day', () => {
     });
   });
 
+  // Ruling 1176: to the organisers. The button is named as each language's screen names it.
+  it('the bracket that could not fill itself', () => {
+    const title = 'Tableau non rempli / Bracket not filled';
+    expect(texts.bracketNotFilled('Longsword')).toEqual({
+      title,
+      body:
+        "Le tableau de Longsword n'a pas pu être rempli. Appuyez sur « Remplir le tableau » pour le terminer." +
+        ' / The bracket of Longsword could not be filled. Press “Auto-populate bracket” to finish it.',
+      emailSubject: title,
+    });
+  });
+
   it('the Swiss round message, and its three lines', () => {
     expect(texts.swissRound('Longsword', 3)).toEqual({
       title: 'Longsword — ronde 3 / Longsword — round 3',

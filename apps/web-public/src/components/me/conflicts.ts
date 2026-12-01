@@ -16,28 +16,27 @@
 //
 // A clash names the block, never the person: "Pool 1 · Longsword Open",
 // "Elimination · Longsword Open", "Swiss · Longsword Open" (operator, 2026-11-23).
+//
+// The rule — which block a bout is in, that a span never meets its own bouts, which
+// pairs clash — is `@myclash/schedule-core` (`busy-blocks.ts`), the schedule board's
+// too. The labels are this app's.
 
-import { matchWindowMs, overlapsHalfOpen, type TimeWindowMs } from '@myclash/schedule-core';
+import {
+  blockKeyOf,
+  clashPairs,
+  matchWindowMs,
+  type ClashItem,
+  type TimeWindowMs,
+} from '@myclash/schedule-core';
 import type { PhaseSpan, PoolSpan, RefereeSlot, ScheduleMatch, WorkshopEnrollment } from './types';
 
 /** The words a block name needs: plain keys, no values. Every page's translator is one. */
 type Words = (key: string) => string;
 
-export interface TimedItem extends TimeWindowMs {
+export interface TimedItem extends ClashItem {
   key: string;
   label: string;
-  /** On a bout: the block it belongs to (`blockKeyOf`). */
-  blockOf?: string;
-  /** On a block's span: the block it spans. */
-  spanOf?: string;
 }
-
-/**
- * A block's span never clashes with its own bouts, which it covers by definition.
- * Two bouts of one block still can: a Pool may run on two pistes at once.
- */
-const covers = (span: TimedItem, bout: TimedItem): boolean =>
-  span.spanOf !== undefined && span.spanOf === bout.blockOf;
 
 /**
  * Map of item key → labels of the items it conflicts with (bidirectional). Each label once:
@@ -49,17 +48,9 @@ export function detectConflicts(items: TimedItem[]): Map<string, string[]> {
     const list = conflicts.get(key) ?? [];
     if (!list.includes(label)) conflicts.set(key, [...list, label]);
   };
-  for (let i = 0; i < items.length; i++) {
-    for (let j = i + 1; j < items.length; j++) {
-      const a = items[i];
-      const b = items[j];
-      if (!a || !b) continue;
-      if (covers(a, b) || covers(b, a)) continue;
-      if (overlapsHalfOpen(a, b)) {
-        add(a.key, b.label);
-        add(b.key, a.label);
-      }
-    }
+  for (const [a, b] of clashPairs(items)) {
+    add(a.key, b.label);
+    add(b.key, a.label);
   }
   return conflicts;
 }
@@ -144,21 +135,6 @@ type Bout = Pick<
   | 'roundCode'
 >;
 
-const poolSpanKey = (poolId: string): string => `pool-${poolId}`;
-const phaseSpanKey = (phaseId: string): string => `phase-${phaseId}`;
-
-/**
- * The block a bout belongs to, as its span's key: its Pool, or its bracket or Swiss phase.
- * Undefined when the bout names neither (a copy cached before the API sent them).
- */
-function blockKeyOf(match: Bout): string | undefined {
-  if (match.poolId) return poolSpanKey(match.poolId);
-  if ((match.phase === 'bracket' || match.phase === 'swiss') && match.phaseId) {
-    return phaseSpanKey(match.phaseId);
-  }
-  return undefined;
-}
-
 /**
  * "Pools", "Elimination" or "Swiss": the name of a phase, in the reader's language. A clash
  * names a Pool by its own name; the schedule's group titles use all three.
@@ -205,18 +181,24 @@ export function fightItems<M extends Bout>(
   boutKey: (match: M) => string,
   t: Words,
 ): TimedItem[] {
-  const pools = (schedule.poolSpans ?? []).flatMap((span): TimedItem[] => {
-    const label = [span.poolName, span.tournamentName].filter(Boolean).join(' · ');
-    const key = poolSpanKey(span.poolId);
-    const timed = toTimed(key, label, span.startsAt, span.endsAt);
+  const spanItem = (key: string | undefined, label: string, span: PoolSpan | PhaseSpan) => {
+    const timed = key ? toTimed(key, label, span.startsAt, span.endsAt) : null;
     return timed ? [{ ...timed, spanOf: key }] : [];
-  });
-  const phases = (schedule.phaseSpans ?? []).flatMap((span): TimedItem[] => {
-    const label = [phaseWord(t, span.kind), span.tournamentName].filter(Boolean).join(' · ');
-    const key = phaseSpanKey(span.phaseId);
-    const timed = toTimed(key, label, span.startsAt, span.endsAt);
-    return timed ? [{ ...timed, spanOf: key }] : [];
-  });
+  };
+  const pools = (schedule.poolSpans ?? []).flatMap((span): TimedItem[] =>
+    spanItem(
+      blockKeyOf({ poolId: span.poolId }),
+      [span.poolName, span.tournamentName].filter(Boolean).join(' · '),
+      span,
+    ),
+  );
+  const phases = (schedule.phaseSpans ?? []).flatMap((span): TimedItem[] =>
+    spanItem(
+      blockKeyOf({ phaseId: span.phaseId, phase: span.kind }),
+      [phaseWord(t, span.kind), span.tournamentName].filter(Boolean).join(' · '),
+      span,
+    ),
+  );
   const bouts = schedule.matches.flatMap((match): TimedItem[] => {
     const window = fightWindow(match);
     if (!window) return [];

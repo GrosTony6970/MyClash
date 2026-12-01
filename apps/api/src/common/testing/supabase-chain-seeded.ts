@@ -104,6 +104,8 @@ interface RowSet {
    * `count: 'exact'` reports the size of the match, not the size of the page it returned.
    */
   total(): number;
+  /** The page starts past the last row of the match (`PAST_THE_END`). */
+  startsPastEnd(): boolean;
   narrow(predicate: (row: SupabaseRow) => boolean): void;
   /** Appends a sort key. Each `.order()` call is a further tiebreaker. */
   orderBy(ordering: Ordering): void;
@@ -132,6 +134,7 @@ function rowSet(seed: readonly SupabaseRow[], maxRows = Infinity): RowSet {
       offset = from;
     },
     total: () => working.length,
+    startsPastEnd: () => offset > working.length,
     narrow: (predicate) => {
       working = working.filter(predicate);
     },
@@ -272,6 +275,15 @@ function installUnsupported(chain: SupabaseChain): void {
   }
 }
 
+/**
+ * What PostgREST answers a COUNTED read whose offset is past its last row (verified on v14.16: an
+ * offset equal to the count is an empty page; with no count asked, any offset is one).
+ */
+const PAST_THE_END = {
+  data: null,
+  error: { code: 'PGRST103', message: 'Requested range not satisfiable' },
+};
+
 export function seededTableChain(seed: SeededTable, sink: WriteSink): SupabaseChain {
   const set = rowSet(seed.rows, seed.maxRows);
   const mode: ReadMode = { counting: null, headOnly: false, written: null, representation: false };
@@ -285,11 +297,13 @@ export function seededTableChain(seed: SeededTable, sink: WriteSink): SupabaseCh
     () =>
       mode.refused
         ? { data: null, error: mode.refused }
-        : {
-            data: mode.headOnly ? null : rows(),
-            error: null,
-            ...(mode.counting ? { count: set.total() } : {}),
-          },
+        : mode.counting && set.startsPastEnd()
+          ? PAST_THE_END
+          : {
+              data: mode.headOnly ? null : rows(),
+              error: null,
+              ...(mode.counting ? { count: set.total() } : {}),
+            },
     rows,
     log,
     sink,

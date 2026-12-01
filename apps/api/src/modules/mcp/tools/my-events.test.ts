@@ -37,6 +37,22 @@ const entry = {
       swissRoundCount: null,
       seed: 4,
       bibNumber: 12,
+      team: null,
+    },
+    // A team Tournament she plays as a member of (slice 1c-2b): her entry has no Registration.
+    {
+      id: U(8),
+      slug: 'team-melee',
+      name: 'Team Melee',
+      weapon: 'longsword',
+      registered: true,
+      registrationId: null,
+      poolName: null,
+      swissRoundsCompleted: null,
+      swissRoundCount: null,
+      seed: null,
+      bibNumber: null,
+      team: { id: U(9), name: 'Lyon Blades', position: 2 },
     },
   ],
   refereeOf: [
@@ -97,6 +113,16 @@ describe('my_events', () => {
               weapon: 'longsword',
               registered: true,
               poolName: 'Pool 2',
+              team: null,
+            },
+            {
+              name: 'Team Melee',
+              slug: 'team-melee',
+              weapon: 'longsword',
+              registered: true,
+              poolName: null,
+              // Her team by name and seat, never its id.
+              team: { name: 'Lyon Blades', position: 2 },
             },
           ],
           refereeOf: [

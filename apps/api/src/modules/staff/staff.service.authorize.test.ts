@@ -1,6 +1,16 @@
-import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { roleAtLeast, type OrgRole } from '@myclash/types';
 import { describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { StaffService, STAFF_COOKIE_NAME } from './staff.service';
 import {
   mockSupabase,
@@ -168,8 +178,22 @@ const ASSIGNMENT_DECOYS = [
  */
 type PointerSeed = 'found' | 'missing' | { error: string };
 
+/** What supabase-js answers when the fetch itself failed (`message` is the blip's text): no code. */
+const fetchFailed = (message = 'TypeError: fetch failed') => ({
+  data: null,
+  error: { code: '', message, details: '', hint: '' },
+});
+
+/** PostgREST's PGRST116: two rows where one is read (`maybeSingle`), a refusal. */
+const TWO_ROWS = {
+  code: 'PGRST116',
+  message: 'JSON object requested, multiple (or no) rows returned',
+  details: 'The result contains 2 rows',
+  hint: null,
+};
+
 function pointerSeed(id: string, seed: PointerSeed): TableSeed {
-  if (typeof seed === 'object') return { data: null, error: { message: seed.error } };
+  if (typeof seed === 'object') return fetchFailed(seed.error);
   const decoy = { id: `${id}-elsewhere`, match_id: OTHER_MATCH };
   return { rows: seed === 'found' ? [decoy, { id, match_id: MATCH }] : [decoy] };
 }
@@ -183,8 +207,8 @@ interface BuildOpts {
   userId?: string | null;
   /** Set = the REAL read of the account runs, and `getAuthUser` answers this. */
   authUser?: { id: string } | null;
-  /** Throws for the roles listed, resolves otherwise. */
-  denyRoles?: readonly string[];
+  /** The caller's role in the organisation (an editor, unless said). */
+  role?: OrgRole;
   /** `null` seeds the decoy alone, so the wanted match does not exist. */
   match?: Record<string, unknown> | null;
   account?: Record<string, unknown>;
@@ -193,6 +217,10 @@ interface BuildOpts {
   penalty?: PointerSeed;
   protest?: PointerSeed;
   forfeit?: PointerSeed;
+  /** Tables whose read fails as a blip does (no code). */
+  faults?: readonly string[];
+  /** Tables whose read the database refuses: two rows where one is read (PGRST116). */
+  refused?: readonly string[];
 }
 
 function build(opts: BuildOpts = {}) {
@@ -209,12 +237,15 @@ function build(opts: BuildOpts = {}) {
   if (opts.penalty) tables['match_penalties'] = pointerSeed('penalty-1', opts.penalty);
   if (opts.protest) tables['match_protests'] = pointerSeed('protest-1', opts.protest);
   if (opts.forfeit) tables['match_forfeits'] = pointerSeed('forfeit-1', opts.forfeit);
+  for (const table of opts.faults ?? []) tables[table] = fetchFailed();
+  for (const table of opts.refused ?? []) tables[table] = { data: null, error: TWO_ROWS };
 
   const getAuthUser = vi.fn().mockResolvedValue(opts.authUser ?? null);
   const supabase = { ...mockSupabase(tables), getAuthUser };
-  const assertOrgRole = vi.fn((_org: string, _user: string, role: string) => {
-    if (opts.denyRoles?.includes(role)) return Promise.reject(new ForbiddenException('no role'));
-    return Promise.resolve(undefined);
+  const held: OrgRole = opts.role ?? 'editor';
+  const assertOrgRole = vi.fn(async (_org: string, _user: string, min: OrgRole) => {
+    if (!roleAtLeast(held, min)) throw new ForbiddenException('no role');
+    return held;
   });
   const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff' }) };
 
@@ -234,6 +265,43 @@ function build(opts: BuildOpts = {}) {
   return { svc, assertOrgRole, getAuthUser, from: supabase.from };
 }
 
+/** What a failed membership read throws: a plain error, our words, a 503, a 400 of the database's. */
+const FAULTS: Array<[string, Error]> = [
+  ['a read that failed', new OwnWordsError('the read of organization_members: no code')],
+  ['a service down', new ServiceUnavailableException()],
+  ['a value refused', new BadRequestException({ code: 'database_refused', message: 'refused' })],
+];
+
+describe('authorizeMatchScoringWithDiscard', () => {
+  it.each(FAULTS)(
+    'a fault of the probe (%s) is a fault, never "only an organiser"',
+    async (_, fault) => {
+      const { svc } = build({ userId: 'user-1' });
+      vi.spyOn(svc, 'authorizeMatchOrganizer').mockRejectedValue(fault);
+      await expect(svc.authorizeMatchScoringWithDiscard(bareRequest(), MATCH)).rejects.toBe(fault);
+    },
+  );
+
+  it.each([
+    ['a role too low', new ForbiddenException()],
+    ['a PIN session', new UnauthorizedException()],
+    ['a bout gone', new NotFoundException()],
+  ])('%s cannot discard, and may act all the same', async (_, refusal) => {
+    const { svc } = build({ userId: 'user-1' });
+    vi.spyOn(svc, 'authorizeMatchOrganizer').mockRejectedValue(refusal);
+    await expect(svc.authorizeMatchScoringWithDiscard(bareRequest(), MATCH)).resolves.toMatchObject(
+      { userId: 'user-1', canDiscardDependentResults: false },
+    );
+  });
+
+  it('an organiser can', async () => {
+    const { svc } = build({ userId: 'user-1' });
+    await expect(svc.authorizeMatchScoringWithDiscard(bareRequest(), MATCH)).resolves.toMatchObject(
+      { canDiscardDependentResults: true },
+    );
+  });
+});
+
 describe('authorizeMatchScoring', () => {
   it('gives an editor the power to override a lock', async () => {
     const { svc, assertOrgRole } = build({ userId: 'user-1' });
@@ -241,22 +309,30 @@ describe('authorizeMatchScoring', () => {
       userId: 'user-1',
       canOverrideLocked: true,
     });
-    expect(assertOrgRole).toHaveBeenCalledWith(ORG, 'user-1', 'scorekeeper');
+    // One read: the role it answers says the override too.
+    expect(assertOrgRole.mock.calls).toEqual([[ORG, 'user-1', 'scorekeeper']]);
   });
 
-  it('lets a scorekeeper who is not an editor score, without the override', async () => {
-    // `canOverrideLockedMatch` swallows the editor refusal on purpose. This is
-    // the only test of that try/catch: if the throw ever escaped, an ordinary
-    // scorekeeper's every scoring call would 403 instead of losing one power.
-    const { svc } = build({ userId: 'user-1', denyRoles: ['editor'] });
-    await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).resolves.toEqual({
-      userId: 'user-1',
-      canOverrideLocked: false,
-    });
+  it.each(['scorekeeper', 'referee', 'workshop_lead'] as const)(
+    'lets a %s, who is not an editor, score, without the override',
+    async (role) => {
+      const { svc } = build({ userId: 'user-1', role });
+      await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).resolves.toEqual({
+        userId: 'user-1',
+        canOverrideLocked: false,
+      });
+    },
+  );
+
+  // A blip is never "no role here", which a pad says for good: a 500 it sends again (ruling 1148).
+  it.each(FAULTS)('a fault of the role check (%s) is a fault', async (_, fault) => {
+    const { svc, assertOrgRole } = build({ userId: 'user-1' });
+    assertOrgRole.mockRejectedValue(fault);
+    await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBe(fault);
   });
 
   it('refuses an organizer without the scorekeeper role', async () => {
-    const { svc } = build({ userId: 'user-1', denyRoles: ['scorekeeper', 'editor'] });
+    const { svc } = build({ userId: 'user-1', role: 'read_only' });
     await expect(svc.authorizeMatchScoring(bareRequest(), MATCH)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
@@ -385,7 +461,7 @@ describe('authorizeMatchOrganizer', () => {
   });
 
   it('refuses a non-editor organizer', async () => {
-    const { svc } = build({ userId: 'user-1', denyRoles: ['editor'] });
+    const { svc } = build({ userId: 'user-1', role: 'scorekeeper' });
     await expect(svc.authorizeMatchOrganizer(bareRequest(), MATCH)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
@@ -567,17 +643,74 @@ describe('authorizeExchangeScoring', () => {
 
   it('404s an unknown exchange without touching the match', async () => {
     const { svc, from } = build({ exchange: 'missing' });
-    await expect(svc.authorizeExchangeScoring(staffRequest(), 'nope')).rejects.toThrow(
-      /Exchange not found/i,
+    await expect(svc.authorizeExchangeScoring(staffRequest(), 'nope')).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Exchange not found', code: 'exchange_not_found' },
+    });
+    expect(queriedTables(from)).not.toContain('matches');
+  });
+
+  it('surfaces a driver error rather than reporting not-found: a fault, in our words', async () => {
+    quietFailedCalls();
+    const { svc } = build({ exchange: { error: 'connection reset' } });
+    await expect(svc.authorizeExchangeScoring(staffRequest(), 'x')).rejects.toEqual(
+      new OwnWordsError('the read of exchanges: no code'),
+    );
+  });
+});
+
+/**
+ * Ruling 1148: a blip on a read of the authz is a fault (a 500), which the pad's queue sends
+ * again by itself and the pad's undo asks again. As a 400 (the database's text), the queue held a
+ * press in Review at once, and the undo took it as a verdict and dropped it.
+ */
+describe('a failed read of the authz is a fault', () => {
+  it.each(['event_staff_accounts', 'matches', 'event_staff_lice_assignments'])(
+    'a queued write of a tablet: the read of %s',
+    async (table) => {
+      quietFailedCalls();
+      const { svc } = build({ faults: [table] });
+      await expect(
+        svc.authorizeMatchScoring(staffRequest(), MATCH, 'leave-to-handler'),
+      ).rejects.toEqual(new OwnWordsError(`the read of ${table}: no code`));
+    },
+  );
+
+  it('a queued write of a signed-in scorekeeper: the read of matches', async () => {
+    quietFailedCalls();
+    const { svc, assertOrgRole } = build({ userId: 'user-1', faults: ['matches'] });
+    await expect(
+      svc.authorizeMatchScoring(bareRequest(), MATCH, 'leave-to-handler'),
+    ).rejects.toEqual(new OwnWordsError('the read of matches: no code'));
+    expect(assertOrgRole).not.toHaveBeenCalled();
+  });
+
+  it("a tablet's undo of a hit: the read of the Event", async () => {
+    quietFailedCalls();
+    const { svc } = build({ exchange: 'found', faults: ['events'] });
+    await expect(svc.authorizeExchangeScoring(staffRequest(), 'exchange-1')).rejects.toEqual(
+      new OwnWordsError('the read of events: no code'),
+    );
+  });
+
+  it.each([
+    ['match_penalties', { penalty: { error: 'connection reset' } }],
+    ['match_protests', { protest: { error: 'connection reset' } }],
+  ] as const)("a tablet's undo of an entry: the read of %s", async (table, seed) => {
+    quietFailedCalls();
+    const { svc, from } = build(seed);
+    await expect(svc.authorizeEntryScoring(staffRequest(), table, 'entry-1')).rejects.toEqual(
+      new OwnWordsError(`the read of ${table}: no code`),
     );
     expect(queriedTables(from)).not.toContain('matches');
   });
 
-  it('surfaces a driver error rather than reporting not-found', async () => {
-    const { svc } = build({ exchange: { error: 'connection reset' } });
-    await expect(svc.authorizeExchangeScoring(staffRequest(), 'x')).rejects.toThrow(
-      /connection reset/,
-    );
+  it('a refusal the read meets stays a 400, in our words', async () => {
+    quietFailedCalls();
+    const { svc } = build({ refused: ['event_staff_lice_assignments'] });
+    const refused = svc.authorizeMatchScoring(staffRequest(), MATCH, 'leave-to-handler');
+    await expect(refused).rejects.toBeInstanceOf(BadRequestException);
+    await expect(refused).rejects.toThrow(DATABASE_REFUSED_MESSAGE);
   });
 });
 
@@ -593,7 +726,10 @@ describe('authorizeEntryScoring', () => {
     const { svc, from } = build({ penalty: 'missing' });
     await expect(
       svc.authorizeEntryScoring(staffRequest(), 'match_penalties', 'nope'),
-    ).rejects.toThrow(/Penalty not found/i);
+    ).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Penalty not found', code: 'penalty_not_found' },
+    });
     expect(queriedTables(from)).not.toContain('matches');
   });
 
@@ -609,7 +745,10 @@ describe('authorizeEntryScoring', () => {
     const { svc, from } = build({ protest: 'missing' });
     await expect(
       svc.authorizeEntryScoring(staffRequest(), 'match_protests', 'nope'),
-    ).rejects.toThrow(/Protest not found/i);
+    ).rejects.toMatchObject({
+      status: 404,
+      response: { message: 'Protest not found', code: 'protest_not_found' },
+    });
     expect(queriedTables(from)).not.toContain('matches');
   });
 });

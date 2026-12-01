@@ -48,6 +48,14 @@ describe('readEveryRowById', () => {
     await expect(read).rejects.toThrow('column does not exist');
   });
 
+  it('a refused page keeps PostgREST’s code, so a refusal can be told from a fault', async () => {
+    const page = async () => ({
+      data: null,
+      error: { message: 'column does not exist', code: '42703' },
+    });
+    await expect(readEveryRowById(page)).rejects.toMatchObject({ code: '42703' });
+  });
+
   it('stops before the next page once asked to, and says it stopped', async () => {
     const { page, asked } = pager(ids(25), 10);
     let stop = false;

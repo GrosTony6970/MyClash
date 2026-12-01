@@ -1,8 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
 import { storedKind } from '../events/tournament-kind';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { buildSelfRef, type PhaseConfig } from './bracket-refs';
 import { clearedSeat } from './seat-columns';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * "What depends on this match?", answered once.
@@ -67,13 +67,14 @@ export async function downstreamSlots(
   const winnerRef = `winner of ${selfRef}`;
   const loserRef = `loser of ${selfRef}`;
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('bracket_slots')
     .select('id, source_a_ref, source_b_ref')
     .eq('phase_id', slot.phase_id)
     .or(
       `source_a_ref.eq.${winnerRef},source_b_ref.eq.${winnerRef},source_a_ref.eq.${loserRef},source_b_ref.eq.${loserRef}`,
     );
+  if (error) throw databaseFailed('the read of bracket_slots', error);
 
   return { winnerRef, loserRef, slots: (data ?? []) as DownstreamSlot[] };
 }
@@ -83,13 +84,14 @@ export async function findDownstreamMatchIds(supabase: Client, matchId: string):
   const downstream = await downstreamSlots(supabase, matchId);
   if (!downstream || downstream.slots.length === 0) return [];
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('matches')
     .select('id')
     .in(
       'bracket_slot_id',
       downstream.slots.map((slot) => slot.id),
     );
+  if (error) throw databaseFailed('the read of matches', error);
 
   return ((data ?? []) as Array<{ id: string }>).map((row) => row.id);
 }
@@ -132,7 +134,7 @@ async function clearFedSides(supabase: Client, downstream: Downstream): Promise<
     if (Object.keys(patch).length === 0) continue;
 
     const { error } = await supabase.from('bracket_slots').update(patch).eq('id', slot.id);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of bracket_slots', error);
   }
 }
 
@@ -162,15 +164,19 @@ async function clearFedSides(supabase: Client, downstream: Downstream): Promise<
  * Only the reset is reachable from here: the grand final's self-ref is `GF`,
  * and the generator points nothing but the reset slot at `winner of GF` /
  * `loser of GF`. The caller has already established `grandFinalEndsBracket`.
+ *
+ * True when it removed a reset bout.
  */
-export async function retractGrandFinalReset(supabase: Client, matchId: string): Promise<void> {
+export async function retractGrandFinalReset(supabase: Client, matchId: string): Promise<boolean> {
   const downstream = await downstreamSlots(supabase, matchId);
-  if (!downstream || downstream.slots.length === 0) return;
+  if (!downstream || downstream.slots.length === 0) return false;
 
   await clearFedSides(supabase, downstream);
+  let removed = false;
   for (const slot of downstream.slots) {
-    await deleteUnplayedSlotMatch(supabase, slot.id);
+    if (await deleteUnplayedSlotMatch(supabase, slot.id)) removed = true;
   }
+  return removed;
 }
 
 /**
@@ -196,31 +202,34 @@ export async function retractGrandFinalReset(supabase: Client, matchId: string):
  * result is left for the caller's started-dependents guard to refuse rather
  * than destroyed here.
  */
-async function deleteUnplayedSlotMatch(supabase: Client, slotId: string): Promise<void> {
-  const { data } = await supabase
+async function deleteUnplayedSlotMatch(supabase: Client, slotId: string): Promise<boolean> {
+  const { data, error } = await supabase
     .from('matches')
     .select('id')
     .eq('bracket_slot_id', slotId)
     .eq('status', 'scheduled')
     .is('started_at', null);
+  if (error) throw databaseFailed('the read of matches', error);
   const ids = ((data ?? []) as Array<{ id: string }>).map((row) => row.id);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return false;
 
   const removed = await supabase.from('matches').delete().in('id', ids);
-  if (removed.error) throw new BadRequestException(removed.error.message);
+  if (removed.error) throw databaseFailed('the write of matches', removed.error);
+  return true;
 }
 
 // ── Loaders ─────────────────────────────────────────────────────────────────
 
 /** A bracket bout with its winner and its sides: each a Registration or a team (0282). */
 export async function loadMatch(supabase: Client, matchId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('matches')
     .select(
       'id, bracket_slot_id, winner_registration_id, winner_team_id, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
     )
     .eq('id', matchId)
     .maybeSingle();
+  if (error) throw databaseFailed('the read of matches', error);
   return data as {
     id: string;
     bracket_slot_id: string | null;
@@ -234,13 +243,14 @@ export async function loadMatch(supabase: Client, matchId: string) {
 }
 
 export async function loadSlot(supabase: Client, slotId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('bracket_slots')
     .select(
       'id, round, position, phase_id, source_b_type, registration_a_id, registration_b_id, team_a_id, team_b_id',
     )
     .eq('id', slotId)
     .maybeSingle();
+  if (error) throw databaseFailed('the read of bracket_slots', error);
   return data as {
     id: string;
     round: number;
@@ -256,11 +266,12 @@ export async function loadSlot(supabase: Client, slotId: string) {
 
 /** A bracket phase, with its Tournament's kind for the writers (`kindOfPhase`). */
 export async function loadPhase(supabase: Client, phaseId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('phases')
     .select('id, type, config_json, tournaments!inner(entrant_kind)')
     .eq('id', phaseId)
     .maybeSingle();
+  if (error) throw databaseFailed('the read of phases', error);
   return data as {
     id: string;
     type: unknown;

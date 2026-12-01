@@ -196,7 +196,7 @@ export function matchSnapshot(match: Row) {
  * The seven snapshot columns, read fresh. Null when the match is gone; a read that failed is a
  * server error, never "nothing to compare" (a void would write over a bout fought since).
  */
-async function readMatchSnapshot(db: Client, matchId: string): Promise<Row | null> {
+export async function readMatchSnapshot(db: Client, matchId: string): Promise<Row | null> {
   const { data, error } = await db
     .from('matches')
     .select(
@@ -211,49 +211,22 @@ async function readMatchSnapshot(db: Client, matchId: string): Promise<Row | nul
 /**
  * Record the result this forfeit produced, so a later void can tell whether the bout still holds
  * it. Read fresh at the END of the write: a bracket round-1 forfeit with a reserve finishes
- * `scheduled`, not `completed`.
+ * `scheduled`, not `completed`. False when the bout is gone: nothing was written.
  */
 export async function stampResultingState(
   db: Client,
   forfeitId: string,
   matchId: string,
-): Promise<void> {
+): Promise<boolean> {
   const resulting = await readMatchSnapshot(db, matchId);
-  if (!resulting) return;
+  if (!resulting) return false;
   const { error } = await db
     .from('match_forfeits')
     .update({ resulting_match_state: resulting, updated_at: new Date().toISOString() })
     .eq('id', forfeitId);
   // Unsaved, a later void compares nothing and puts the bout back over a result fought since.
   if (error) throw new Error(`Forfeit ${forfeitId} did not keep its result: ${error.message}`);
-}
-
-/** What makes one result different from another. See `recordedResultDiverged`. */
-const RESULT_DECISION_KEYS = [
-  'status',
-  'winner_registration_id',
-  'winner_team_id',
-  'red_score',
-  'blue_score',
-  'end_reason',
-] as const;
-
-/**
- * Has the bout moved off the result this record produced? Null when there is nothing to compare
- * (a record written before migration 0186 carries an empty object). `ended_at` is NOT compared:
- * it comes back from Postgres in another string form than the ISO value written. A real fight
- * writes its own `end_reason`, never 'forfeit' or 'black_card'.
- */
-export async function recordedResultDiverged(
-  db: Client,
-  matchId: string,
-  forfeit: Row,
-): Promise<boolean | null> {
-  const recorded = (forfeit['resulting_match_state'] as Row | null) ?? {};
-  if (Object.keys(recorded).length === 0) return null;
-  const current = await readMatchSnapshot(db, matchId);
-  if (!current) return null;
-  return RESULT_DECISION_KEYS.some((key) => (current[key] ?? null) !== (recorded[key] ?? null));
+  return true;
 }
 
 /**
@@ -310,10 +283,11 @@ export async function rulesetsOfBoutsPutBack(
 }
 
 /**
- * Which of these bouts are mid-bout ('running' or 'paused'), so must not be rewritten: a reset and
- * the clock's reopen put a forfeited bout back in play with its record still live. Restoring the
- * snapshot over one would wipe its score. A bout put back and fought to a finish is 'completed'
- * again; the caller pairs this with `recordedResultDiverged` for that case.
+ * Which of these bouts are mid-bout ('running' or 'paused'), so must not be rewritten: a bout whose
+ * forfeit was cut short before it was completed is fought under a live record. (A COMPLETED bout is
+ * put back in play only once its live record is voided; a reserve's bout is under none.) Restoring
+ * the snapshot over one would wipe its score. One fought to a finish is 'completed' again; the
+ * caller pairs this with `recordedResultDiverged` for that case.
  */
 export async function liveMatchIds(db: Client, matchIds: string[]): Promise<Set<string>> {
   if (matchIds.length === 0) return new Set();

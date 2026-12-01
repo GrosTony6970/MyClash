@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { ExchangeEditRequestRow, FrozenResultsGuard } from '../matches/frozen-results.guard';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * A door that deletes a whole phase, and its fought bouts with it.
@@ -94,7 +95,7 @@ export async function deletePhaseWithItsRequests(
   }
   try {
     const { error } = await deps.supabase.from('phases').delete().eq('id', phaseId);
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of phases', error);
   } finally {
     await deps.frozenResults?.tellClosedByReset(closed);
   }

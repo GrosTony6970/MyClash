@@ -5,7 +5,7 @@ import { localeToBcp47 } from '@myclash/time';
 import { DataTable, DataTableCell, DataTableHead } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { EntryRow } from './EntryRow';
-import { type PlatformLogEntry, SEVERITY_PILL } from './platform-entry';
+import { type PlatformLogEntry, SEVERITY_PILL, USAGE_STATUS_KEYS } from './platform-entry';
 import { QueryErrorDetail } from './QueryErrorDetail';
 
 /**
@@ -89,6 +89,7 @@ function PlatformCells({
         <pre className="max-w-xl whitespace-pre-wrap break-words text-xs text-foreground-secondary">
           {entry.detail ?? '—'}
         </pre>
+        <UsageStatus entry={entry} />
         <QueryErrorDetail
           occurrenceCount={entry.occurrenceCount}
           firstSeenAt={entry.firstSeenAt}
@@ -104,6 +105,14 @@ function PlatformCells({
       </DataTableCell>
     </>
   );
+}
+
+/** A paid AI call that is still running, or that failed: not a completed call. */
+export function UsageStatus({ entry }: { entry: PlatformLogEntry }) {
+  const { t } = useI18n();
+  return entry.usageStatus ? (
+    <p className="text-xs text-foreground-secondary">{t(USAGE_STATUS_KEYS[entry.usageStatus])}</p>
+  ) : null;
 }
 
 export function SeverityPill({ entry }: { entry: PlatformLogEntry }) {

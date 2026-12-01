@@ -23,6 +23,7 @@ import { PenaltiesController } from '../penalties/penalties.controller';
 import { StaffController } from '../staff/staff.controller';
 import { ClockService } from './clock.service';
 import { MatchesController } from './matches.controller';
+import { matchNotFound } from './pad-refusals';
 
 const EVENT_OPEN = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const EVENT_DRAFT = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -98,14 +99,13 @@ beforeEach(() => {
     },
   });
   const supabase = { service: db.service };
-  const notFound = (id: string) => new NotFoundException(`Match ${id} not found`);
   matches = {
     getMatch: vi.fn(async (id: string) => {
-      if (!KNOWN.has(id)) throw notFound(id);
+      if (!KNOWN.has(id)) throw matchNotFound();
       return { id };
     }),
     getMatchSummary: vi.fn(async (id: string) => {
-      if (!KNOWN.has(id)) throw notFound(id);
+      if (!KNOWN.has(id)) throw matchNotFound();
       return { matchId: id };
     }),
     listExchanges: vi.fn(async (id: string) => (KNOWN.has(id) ? [{ id: `x-${id}` }] : [])),

@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { ExportsController } from './exports.controller';
 import { ExportsService } from './exports.service';
 
 import { BASE, MATCH_ROWS, makeService, type Row } from './exports.service.fixtures';
@@ -120,9 +124,17 @@ describe('ExportsService — the full event CSV', () => {
     expect(rows.slice(1).map((row) => row[3])).toEqual([1, 3, 2]);
   });
 
-  it('fails the download when the read fails, instead of sending an empty file', async () => {
-    const { service } = pagedExchanges([], { message: 'column does not exist' });
-    await expect(service.generateFullCsvRows('event-1')).rejects.toThrow(/Export query .* failed/);
+  // Ruling 1160 (c): the 500 carried the database's sentence, and the log with it. Our words now.
+  it('fails the download when the read fails, in our words, instead of sending an empty file', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { service } = pagedExchanges([], { message: 'column lea@example.com does not exist' });
+    const failure = await service.generateFullCsvRows('event-1').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the read of exchanges: no code');
+    expect(logged.mock.calls.map(([line]) => line)).toEqual([
+      'the read of exchanges failed: no code',
+    ]);
+    logged.mockRestore();
   });
 });
 
@@ -166,7 +178,9 @@ describe('ExportsService — HEMA Ratings submission', () => {
       ],
     ]);
     expect(paging('match_forfeits')).toHaveLength(1);
-    expect(recorded.find((entry) => entry.table === 'match_forfeits')!.select).toBe('id, match_id');
+    expect(recorded.find((entry) => entry.table === 'match_forfeits')!.select).toBe(
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+    );
   });
 
   it('reads the fighters by pieces of 200 ids, so the request line holds', async () => {
@@ -192,19 +206,49 @@ describe('ExportsService — HEMA Ratings submission', () => {
     );
   });
 
-  it('only counts un-voided forfeits', async () => {
+  it('only counts live forfeits: not voided, not closed by a reserve (ruling 1215)', async () => {
     const { service, recorded } = makeService(BASE);
     await service.previewHemaRatingsSubmission('event-1');
 
     const forfeitQuery = recorded.find((entry) => entry.table === 'match_forfeits');
     expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'voided_at', value: null });
+    expect(forfeitQuery!.filters).toContainEqual({ op: 'is', column: 'replaced_at', value: null });
   });
 
-  it('throws instead of exporting an empty file when a query fails', async () => {
-    const { service } = makeService(BASE, { message: 'column does not exist' });
-    await expect(service.previewHemaRatingsSubmission('event-1')).rejects.toThrow(
-      /Export query .* failed/,
+  // Paul's record, its close failed; Chloé, the reserve (r1), fought the bout and won it.
+  it.each([
+    ['of a Fighter off the bout, its close failed, is no walk-over', 'r-paul', 1],
+    ['of a Fighter on the bout is a walk-over', 'r1', 0],
+  ])('a live forfeit %s', async (_, forfeiting, matches) => {
+    const { service } = makeService({
+      ...BASE,
+      match_forfeits: [
+        {
+          id: 'f1',
+          match_id: 'm1',
+          forfeiting_registration_id: forfeiting,
+          forfeiting_team_id: null,
+          matches: { red_registration_id: 'r1', blue_registration_id: 'r2' },
+        },
+      ],
+    });
+
+    const preview = await service.previewHemaRatingsSubmission('event-1');
+
+    expect(preview.counts).toMatchObject({ matches });
+  });
+
+  it('throws in our words instead of exporting an empty file when a query fails', async () => {
+    quietFailedCalls();
+    // Only the Event's read fails: this is the one test that guards it (`fetchOne`).
+    const { service } = makeService(
+      BASE,
+      { message: 'column lea@example.com does not exist' },
+      'events',
     );
+    const failure = await service.previewHemaRatingsSubmission('event-1').catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect((failure as Error).message).toBe('the read of events: no code');
   });
 
   it('names the zip after the event slug', async () => {
@@ -285,5 +329,38 @@ describe('ExportsService — HEMA Ratings submission', () => {
       const preview = await service.previewHemaRatingsSubmission('event-1');
       expect(preview.counts.fighters).toBe(2);
     });
+  });
+});
+
+// Ruling 1161: both reads dropped their error, so a fault downloaded `{ event: null, tournaments: [] }`.
+describe('ExportsService — the full event JSON', () => {
+  const FAULT = { message: 'column lea@example.com does not exist' };
+
+  it('a failed read of the Event or its Tournaments is a fault in our words', async () => {
+    quietFailedCalls();
+    for (const [table, message] of [
+      ['events', 'the read of events: no code'],
+      ['tournaments', 'the read of tournaments: no code'],
+    ]) {
+      const { service } = makeService(BASE, FAULT, table);
+      const failure = await service.generateEventJson('event-1').catch((e: unknown) => e);
+      expect(failure).toBeInstanceOf(OwnWordsError);
+      expect((failure as Error).message).toBe(message);
+    }
+  });
+
+  it('the download sends no file when a read fails', async () => {
+    quietFailedCalls();
+    const { service } = makeService(BASE, FAULT, 'tournaments');
+    const archives = { assertEventAdmin: vi.fn(async () => ({})) };
+    const controller = new ExportsController(service, {} as never, archives as never, {} as never);
+    const reply = { header: vi.fn(() => reply), send: vi.fn(() => reply) };
+
+    const failure = await controller
+      .fullJson('event-1', { headers: {} } as never, reply as never)
+      .catch((e: unknown) => e);
+
+    expect(failure).toBeInstanceOf(OwnWordsError);
+    expect(reply.send).not.toHaveBeenCalled();
   });
 });

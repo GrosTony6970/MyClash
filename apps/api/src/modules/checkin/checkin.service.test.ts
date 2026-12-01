@@ -124,6 +124,7 @@ describe('CheckinService.listRoster', () => {
   const NO_SCHEDULE = {
     event_arrivals: { data: [], error: null },
     registrations: { data: [], error: null },
+    team_slots: { rows: [] },
   };
 
   it('still lists the roster when the Event clock cannot be read, and says so in the log (547)', async () => {
@@ -206,11 +207,13 @@ describe('CheckinService.listRoster', () => {
     const supabase = mockSupabase({
       persons: { rows: [person('p1', 'A')] },
       event_arrivals: { data: [], error: null },
-      registrations: { data: [{ id: 'r1', person_id: 'p1' }], error: null },
+      registrations: { rows: [{ id: 'r1', person_id: 'p1' }] },
+      team_slots: { rows: [] },
       matches: {
-        data: [
+        rows: [
           {
             id: 'm1',
+            status: 'scheduled',
             scheduled_at: '2026-08-21T09:30:00Z',
             red_registration_id: 'r1',
             blue_registration_id: null,
@@ -219,7 +222,6 @@ describe('CheckinService.listRoster', () => {
             phases: { tournaments: { name: 'Longsword Open' } },
           },
         ],
-        error: null,
       },
     });
     const service = new CheckinService(
@@ -238,6 +240,7 @@ describe('CheckinService.listRoster', () => {
       liceName: 'Lice 3',
       poolName: 'Pool A',
       tournamentName: 'Longsword Open',
+      teamName: null,
     });
   });
 

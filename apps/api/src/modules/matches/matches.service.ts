@@ -5,6 +5,9 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
+import { MATCH_NOT_FOUND_CODE } from '@myclash/types/match-not-found';
+import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { randomUUID } from 'node:crypto';
 import type { AfterblowMode } from '@myclash/types';
 import { exchangeDeltas, type ScoringUnit } from '@myclash/rules';
@@ -13,6 +16,7 @@ import { DEFAULT_EVENT_TIMEZONE, dayStartUtcIso } from '@myclash/time';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
+import { databaseFailed, isUniqueViolation, sequenceTaken } from '../../common/database-failed';
 import { matchSummaries } from './match-summaries';
 import { ScoringService } from './scoring.service';
 import { FrozenResultsGuard } from './frozen-results.guard';
@@ -21,6 +25,7 @@ import { RulesetResolver } from './ruleset-resolver.service';
 import { withBoutRules } from './bout-answer';
 import { assertBoutTakes } from './bout-not-started';
 import { assertBothSides, sidesOf } from './bout-sides';
+import { putVoidBack, replacementSaved, voidForEdit } from './exchange-edit-saves';
 import { assertSavedAfterLastReset, type SavedHit } from './hit-before-reset';
 import { scoredAtServer } from './late-press';
 import { scoringAwaitsRoundAdvance } from './round-awaits-advance';
@@ -30,6 +35,7 @@ import { assertIndividualPhase } from './manual-bout-kind';
 import { statusWinnerColumns } from './status-winner';
 import { unplayedMatchColumns } from './unplayed-match-columns';
 import { BOUT_RULES, afterblowModeOf, boutEngineOf, boutRulesOf } from './bout-rules';
+import { rescoreAfterSave } from './rescore-after-save';
 import { scoredMatchFormat, scoredRuleset } from './scored-match-format';
 import { nextSequence } from './timeline-sequence';
 // Value import (not `import type`): this is a NestJS DI dependency. A type-only
@@ -57,6 +63,18 @@ import type {
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { MatchPlacementService } from './match-placement.service';
 import { voidResetEntries } from './void-reset-entries';
+import { forfeitHoldsMatch } from './forfeit-end-reason';
+import {
+  alreadyVoided,
+  entryIdTaken,
+  entryNotFound,
+  matchGone,
+  matchNotFound,
+} from './pad-refusals';
+
+/** 0294's refusal of a bout a live forfeit record holds, by its prefix. */
+const HELD_BY_FORFEIT = `${MATCH_HELD_BY_FORFEIT_CODE}:`;
+const BOUT_GONE = `${MATCH_NOT_FOUND_CODE}:`;
 
 /**
  * Structurally `ScoringActor`. Kept local so this service does not import
@@ -123,7 +141,7 @@ export class MatchesService {
       .eq('phase_id', phaseId)
       .order('match_number_label', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return data ?? [];
   }
 
@@ -136,8 +154,8 @@ export class MatchesService {
       .eq('id', matchId)
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (error) throw databaseFailed('the read of matches', error);
+    if (!data) throw matchNotFound();
     // The pad decides as the server will: the bout's own rules and the edition it is decided with.
     return withBoutRules(data as Record<string, unknown>, this.rulesets, this.logger);
   }
@@ -152,7 +170,7 @@ export class MatchesService {
     const summary = (
       await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null)
     ).get(matchId);
-    if (!summary) throw new NotFoundException(`Match ${matchId} not found`);
+    if (!summary) throw matchNotFound();
     return summary;
   }
 
@@ -209,7 +227,7 @@ export class MatchesService {
       })
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     await restampAfterInsert(this.supabase.service, { phaseId: dto.phaseId }, this.logger);
     return data;
   }
@@ -221,7 +239,7 @@ export class MatchesService {
       .select('id, phases!inner(tournaments!inner(event_id))')
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     const row = data as { phases?: { tournaments?: { event_id?: string } } } | null;
     const eventId = row?.phases?.tournaments?.event_id;
     if (!eventId) throw new NotFoundException(`Match ${matchId} not found`);
@@ -235,7 +253,7 @@ export class MatchesService {
       .select('id, tournaments!inner(event_id)')
       .eq('id', phaseId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of phases', error);
     const eventId = (data as { tournaments?: { event_id?: string } } | null)?.tournaments?.event_id;
     if (!eventId) throw new NotFoundException(`Phase ${phaseId} not found`);
     return eventId;
@@ -312,7 +330,7 @@ export class MatchesService {
       .select('*')
       .maybeSingle();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     if (!data) throw new NotFoundException(`Match ${matchId} not found`);
 
     if (status === 'completed') {
@@ -364,7 +382,7 @@ export class MatchesService {
       // window over the times this statement is about to erase, so reading them
       // back afterwards would match nothing.
       .select('id');
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     await this.matchAlerts.refresh(((data ?? []) as Array<{ id: string }>).map((row) => row.id));
   }
 
@@ -386,7 +404,7 @@ export class MatchesService {
       .select('phases!inner(tournaments!inner(events!inner(timezone)))')
       .eq('id', poolId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of pools', error);
     if (!data) throw new NotFoundException(`Pool ${poolId} not found`);
     const row = data as {
       phases?: { tournaments?: { events?: { timezone?: string | null } | null } | null } | null;
@@ -418,7 +436,7 @@ export class MatchesService {
       .select('*')
       .eq('id', matchId)
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of matches', error);
     return data;
   }
 
@@ -445,7 +463,7 @@ export class MatchesService {
       .select('phases ( tournaments ( event_id ) )')
       .eq('id', matchId)
       .maybeSingle();
-    if (matchErr) throw new BadRequestException(matchErr.message);
+    if (matchErr) throw databaseFailed('the read of matches', matchErr);
     if (!match) throw new NotFoundException(`Match ${matchId} not found`);
     // PostgREST nests a to-one embed as an object (or a 1-element array). Normalize.
     const one = (v: unknown): Record<string, unknown> | null =>
@@ -474,7 +492,7 @@ export class MatchesService {
       p_match_ids: [matchId],
       p_conflicts: judged.stored,
     });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the call of replace_match_referee_role', error);
 
     return { matchId, role, refereeId };
   }
@@ -498,7 +516,7 @@ export class MatchesService {
       .eq('id', matchId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     if (!data) throw new NotFoundException(`Match ${matchId} not found`);
     // A piste change is an alert change. The queued body names the piste as
     // well as the time — frozen at enqueue — so moving a fight between pistes
@@ -517,7 +535,7 @@ export class MatchesService {
       .eq('match_id', matchId)
       .order('sequence', { ascending: true });
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the read of exchanges', error);
 
     // The scoring pad's ExchangeRow is camelCase and the timeline reads
     // clockTimeMs / scoringSide / scoreDelta. Supabase returns raw
@@ -617,12 +635,10 @@ export class MatchesService {
         })
         .select('*')
         .single();
-    const isUniqueViolation = (message: string) =>
-      message.includes('unique') || message.includes('duplicate');
 
     let { data, error } = await insertRow(dto.sequence);
 
-    if (error && isUniqueViolation(error.message)) {
+    if (isUniqueViolation(error)) {
       // Handle race condition: another request inserted the same client_uuid
       const raceExisting = await this.savedHitOf(matchId, dto.clientUuid);
       if (raceExisting) {
@@ -630,17 +646,18 @@ export class MatchesService {
         return raceExisting;
       }
 
-      // Fresh client_uuid → the collision is on UNIQUE(match_id, sequence): the
-      // pad's local counter restarted below the server max (mid-match reload,
-      // device swap). The pad's intent is "append", so append at the server's
-      // next free sequence — a 400 here is dropped TERMINALLY by the offline
-      // outbox and the scored hit would silently vanish.
-      for (let attempt = 0; attempt < 3 && error && isUniqueViolation(error.message); attempt++) {
+      // Fresh client_uuid → the collision is on UNIQUE(match_id, sequence), the table's only
+      // other unique key: the pad's local counter restarted below the server max (mid-match
+      // reload, device swap). The pad's intent is "append", so append at the server's next free
+      // sequence. A 400 left after these tries gets the pad's one cure (a send at a sequence it
+      // reads from the sheet), then holds the hit in Review (`sync.ts`, `answerBadRequest`).
+      for (let attempt = 0; attempt < 3 && isUniqueViolation(error); attempt++) {
         ({ data, error } = await insertRow(await this.nextExchangeSequence(matchId)));
       }
     }
 
-    if (error) throw new BadRequestException(error.message);
+    if (isUniqueViolation(error)) throw sequenceTaken('the write of exchanges');
+    if (error) throw databaseFailed('the write of exchanges', error);
 
     // Recompute authoritative match score from all non-voided exchanges. A hit
     // of a tablet's queue says its age: if it decides the bout, the clock is
@@ -667,7 +684,7 @@ export class MatchesService {
       .maybeSingle();
     if (error) throw new Error(`Could not read a saved hit: ${error.message}`);
     if (data && (data as { match_id?: string }).match_id !== matchId) {
-      throw new BadRequestException('This id is the id of another hit');
+      throw entryIdTaken('hit');
     }
     return data;
   }
@@ -760,17 +777,10 @@ export class MatchesService {
     dto: VoidExchangeDto,
     context?: { userId?: string; staffAccountId?: string; bypassFrozenReview?: boolean },
   ) {
-    const { data: exchange, error: fetchError } = await this.supabase.service
-      .from('exchanges')
-      .select('id, match_id, voided, sequence')
-      .eq('id', exchangeId)
-      .maybeSingle();
-
-    if (fetchError || !exchange) throw new NotFoundException(`Exchange ${exchangeId} not found`);
-
+    const exchange = await this.hitToCorrect(exchangeId, 'id, match_id, voided, sequence');
     const ex = exchange as { id: string; match_id: string; voided: boolean; sequence?: number };
     if (ex.voided) {
-      throw new BadRequestException('Exchange is already voided');
+      throw alreadyVoided('Exchange');
     }
     if (context && !context.bypassFrozenReview)
       await this.assertMatchUnlocked(ex.match_id, context);
@@ -794,12 +804,14 @@ export class MatchesService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of exchanges', error);
 
     await this.writeExchangeAudit('exchange.voided', ex, context, { reason: dto.reason ?? null });
 
     // Recompute authoritative match score
-    await this.scoring.recomputeMatchScore(ex.match_id);
+    await rescoreAfterSave(ex.match_id, 'matches/exchange-void', () =>
+      this.scoring.recomputeMatchScore(ex.match_id),
+    );
     await this.frozenResults?.closeAnswered(exchangeId, 'void_exchange', context);
 
     return data;
@@ -814,14 +826,10 @@ export class MatchesService {
     exchangeId: string,
     context?: { userId?: string; staffAccountId?: string; bypassFrozenReview?: boolean },
   ) {
-    const { data: exchange, error: fetchError } = await this.supabase.service
-      .from('exchanges')
-      .select('id, match_id, voided, sequence, recorded_at')
-      .eq('id', exchangeId)
-      .maybeSingle();
-
-    if (fetchError || !exchange) throw new NotFoundException(`Exchange ${exchangeId} not found`);
-
+    const exchange = await this.hitToCorrect(
+      exchangeId,
+      'id, match_id, voided, sequence, recorded_at',
+    );
     const ex = exchange as { id: string; match_id: string; voided: boolean; sequence?: number };
     if (!ex.voided) {
       throw new BadRequestException('Exchange is not voided');
@@ -850,14 +858,31 @@ export class MatchesService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of exchanges', error);
 
     await this.writeExchangeAudit('exchange.void_reverted', ex, context, {});
 
     // Recompute authoritative match score
-    await this.scoring.recomputeMatchScore(ex.match_id);
+    await rescoreAfterSave(ex.match_id, 'matches/exchange-restore', () =>
+      this.scoring.recomputeMatchScore(ex.match_id),
+    );
     await this.frozenResults?.closeAnswered(exchangeId, 'revert_void_exchange', context);
 
+    return data;
+  }
+
+  /**
+   * The hit a void or a restore names, with `columns`. A failed read is a fault, never "not found"
+   * (the plan's call 8): the pad's remembered undo takes a 404 as a verdict and drops the undo.
+   */
+  private async hitToCorrect(exchangeId: string, columns: string): Promise<unknown> {
+    const { data, error } = await this.supabase.service
+      .from('exchanges')
+      .select(columns)
+      .eq('id', exchangeId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of exchanges', error);
+    if (!data) throw entryNotFound('Exchange');
     return data;
   }
 
@@ -927,10 +952,10 @@ export class MatchesService {
       .select('*')
       .eq('id', exchangeId)
       .maybeSingle();
-    if (fetchError) throw new BadRequestException(fetchError.message);
-    if (!original) throw new NotFoundException(`Exchange ${exchangeId} not found`);
+    if (fetchError) throw databaseFailed('the read of exchanges', fetchError);
+    if (!original) throw entryNotFound('Exchange');
     const row = original as Record<string, unknown>;
-    if (row['voided']) throw new BadRequestException('Exchange is already voided');
+    if (row['voided']) throw alreadyVoided('Exchange');
     const matchId = row['match_id'] as string;
     await this.assertMatchUnlocked(matchId, context);
     // Ruling 231: an edit asks no review, so on an over Event it is a super
@@ -965,21 +990,29 @@ export class MatchesService {
       addExchanges: [replacement],
     });
 
-    await this.supabase.service
-      .from('exchanges')
-      .update({ voided: true, voided_reason: dto.reason ?? 'edited' })
-      .eq('id', exchangeId);
-
+    // The two writes, and what a failed one leaves: `exchange-edit-saves.ts` (ruling 1153).
+    const saves = { db: this.supabase.service, scoring: this.scoring };
+    const hit = row as unknown as SavedHit & { id: string };
+    const reason = dto.reason ?? 'edited';
+    await voidForEdit(saves, hit, reason);
     const { data, error } = await this.supabase.service
       .from('exchanges')
       .insert(replacement)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
-    await this.scoring.recomputeMatchScore(matchId);
+    const saved = error
+      ? await replacementSaved(saves.db, replacement.client_uuid)
+      : (data as Record<string, unknown>);
+    if (error && !saved) {
+      await putVoidBack(saves, hit, reason);
+      throw databaseFailed('the write of exchanges', error);
+    }
+    await rescoreAfterSave(matchId, 'matches/exchange-edit', () =>
+      this.scoring.recomputeMatchScore(matchId),
+    );
     // The hit a waiting request asked to void is gone, and another counts (ruling 254).
     await this.frozenResults?.closeAnswered(exchangeId, 'edit', context);
-    return data;
+    return saved;
   }
 
   async swapFighterColor(matchId: string, context?: MatchActor) {
@@ -988,39 +1021,24 @@ export class MatchesService {
     // A bout waiting for a Fighter swaps nobody (operator, 2026-11-24).
     assertBothSides(sidesOf(match));
     await this.scoring.assertNoRecordHolds(matchId);
-    // Each side moves whole, a Registration or a team (0282). Cards and protests name their side,
-    // not its colour, so they follow it.
-    const updates = {
-      red_registration_id: match.blue_registration_id,
-      blue_registration_id: match.red_registration_id,
-      red_team_id: match.blue_team_id,
-      blue_team_id: match.red_team_id,
-      updated_at: new Date().toISOString(),
-    };
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .update(updates)
-      .eq('id', matchId)
-      .select('*')
-      .single();
-    if (error) throw new BadRequestException(error.message);
-    const { data: exchanges, error: exchangeError } = await this.supabase.service
-      .from('exchanges')
-      .select('id, first_striker_color')
-      .eq('match_id', matchId);
-    if (exchangeError) throw new BadRequestException(exchangeError.message);
-    const flipPayload = flippedColours((exchanges ?? []) as ColorRow[]);
-    if (flipPayload.length > 0) {
-      const { error: flipErr } = await this.supabase.service
-        .from('exchanges')
-        .upsert(flipPayload, { onConflict: 'id' });
-      if (flipErr) {
-        throw new BadRequestException(
-          `Failed to swap exchange colours for match ${matchId}: ${flipErr.message}`,
-        );
-      }
+    // One call, one transaction (0294, ruling 1193): each side moves whole, a Registration or a
+    // team, with its stored score, and every hit moves with its Fighter, its colour and its points.
+    // It succeeds whole or changes nothing. Cards and protests name their side, so they follow it.
+    // It asks again whether a forfeit holds the bout, once it holds the row: a forfeit saved since
+    // the question above is refused as that question refuses.
+    const { data, error } = await this.supabase.service.rpc('swap_exchange_sides', {
+      p_match_id: matchId,
+    });
+    if (error?.code === 'P0001' && error.message?.startsWith(HELD_BY_FORFEIT)) {
+      throw forfeitHoldsMatch();
     }
-    await this.scoring.recomputeMatchScore(matchId);
+    // The bout deleted since the read above. Still a 400, as the database's refusals are.
+    if (error?.code === 'P0001' && error.message?.startsWith(BOUT_GONE)) throw matchGone();
+    if (error) throw databaseFailed('the call of swap_exchange_sides', error);
+    // A finished bout stays finished, with its winner (ruling 1206).
+    await rescoreAfterSave(matchId, 'matches/swap-colours', () =>
+      this.scoring.recomputeKeepingResult(matchId),
+    );
     return data;
   }
 
@@ -1034,7 +1052,7 @@ export class MatchesService {
       .eq('id', matchId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     return data;
   }
 
@@ -1091,7 +1109,9 @@ export class MatchesService {
       .update({ voided: true, voided_reason: reason })
       .eq('match_id', matchId)
       .eq('voided', false);
-    if (voidedExchanges.error) throw new BadRequestException(voidedExchanges.error.message);
+    if (voidedExchanges.error) {
+      throw databaseFailed('the write of exchanges', voidedExchanges.error);
+    }
     // The hits are gone, so the requests that waited on them end here: for a
     // bout that was finished and for one still running alike (ruling 260).
     // `uncomplete` above runs for a finished bout only, and closes the requests
@@ -1106,7 +1126,7 @@ export class MatchesService {
         .eq('id', matchId)
         .select('*')
         .single();
-      if (error) throw new BadRequestException(error.message);
+      if (error) throw databaseFailed('the write of matches', error);
       // A change of the rules since the read above left it on the older copy (R3).
       await restampAfterInsert(this.supabase.service, { matchId }, this.logger);
       return data;
@@ -1168,12 +1188,17 @@ export class MatchesService {
       .eq('updated_at', seenUpdatedAt)
       .select('*')
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     return data;
   }
 
   async unlockMatch(matchId: string, context?: MatchActor) {
-    if (!context?.canOverrideLocked) throw new BadRequestException('Organizer permission required');
+    if (!context?.canOverrideLocked) {
+      throw new BadRequestException({
+        message: 'Organizer permission required',
+        code: ORGANISER_ONLY_CODE,
+      });
+    }
     const { data, error } = await this.supabase.service
       .from('matches')
       .update({
@@ -1187,7 +1212,7 @@ export class MatchesService {
       .eq('id', matchId)
       .select('*')
       .single();
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of matches', error);
     return data;
   }
 
@@ -1280,11 +1305,14 @@ export class MatchesService {
     context: MatchActor | undefined,
     discardDependents: boolean,
   ): Promise<void> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('matches')
       .select('status')
       .eq('id', matchId)
       .maybeSingle();
+    // A failed read is not "not completed": the reset would go on and leave the bracket holding
+    // this bout's old result.
+    if (error) throw databaseFailed('the read of matches', error);
     if ((data as { status?: string } | null)?.status !== 'completed') return;
     await this.matchCompletion?.onMatchUncompleted(matchId, {
       actor: context,
@@ -1312,19 +1340,21 @@ export class MatchesService {
       )
       .eq('id', matchId)
       .maybeSingle();
-    if (error) throw new BadRequestException(error.message);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
+    if (error) throw databaseFailed('the read of matches', error);
+    if (!data) throw matchNotFound();
     return data as Record<string, unknown>;
   }
 
+  /** The bout's next free sequence. A failed read is a fault, never 1 (ruling 1153). */
   private async nextExchangeSequence(matchId: string): Promise<number> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('exchanges')
       .select('sequence')
       .eq('match_id', matchId)
       .order('sequence', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of exchanges', error);
     return ((data as { sequence?: number } | null)?.sequence ?? 0) + 1;
   }
 
@@ -1348,30 +1378,9 @@ export class MatchesService {
       staff_account_id: context?.staffAccountId ?? null,
       occurred_at: new Date().toISOString(),
     });
-    if (error) throw new BadRequestException(error.message);
+    if (error) throw databaseFailed('the write of match_events', error);
   }
 }
 
-type ColorRow = { id: string; first_striker_color: string | null };
-
 /** What an exchange is priced under: no default, so a caller that loses the unit cannot compile. */
 type BoutPricing = { afterblowMode: AfterblowMode; scoringUnit: ScoringUnit };
-
-/**
- * The colour swap's rows, for ONE upsert on `id`: each hit maps to its own next
- * colour (some red to blue, some blue to red), so a single `.update().eq()`
- * cannot do it. A hit with no striker colour is left out.
- */
-function flippedColours(exchanges: ColorRow[]): Array<{ id: string; first_striker_color: string }> {
-  return exchanges
-    .map((row) => {
-      const next =
-        row.first_striker_color === 'red'
-          ? 'blue'
-          : row.first_striker_color === 'blue'
-            ? 'red'
-            : null;
-      return next ? { id: row.id, first_striker_color: next } : null;
-    })
-    .filter((row): row is { id: string; first_striker_color: string } => row !== null);
-}
