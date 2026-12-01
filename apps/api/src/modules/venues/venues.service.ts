@@ -521,9 +521,11 @@ export class VenuesService {
       }
     }
 
+    // The pistes first: a venue linked with no piste would read as already there, and no later save
+    // would copy its catalogue. One with its pistes and no link is of the Event all the same.
     for (const venueId of toAdd) {
-      await this.linkVenue(eventId, venueId);
       if (orgVenueById.get(venueId)?.hosts_tournament) await this.seedLices(eventId, venueId);
+      await this.linkVenue(eventId, venueId);
     }
 
     return { blocked };

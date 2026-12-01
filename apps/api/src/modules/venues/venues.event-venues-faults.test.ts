@@ -104,11 +104,13 @@ describe("the Event's venues", () => {
     ['its catalogue', ['venue_lices', 1], 'the read of venue_lices'],
     ['the copy of its catalogue', ['lices', 3], 'the write of lices'],
   ])('a venue added: a failed call on %s is a fault', async (_, failing, what) => {
-    const { service } = makeService(failing);
+    const { service, supabase } = makeService(failing);
 
     await expect(
       service.setEventVenues('event-1', ['hall', 'gym', 'arena'], 'user-1'),
     ).rejects.toEqual(new OwnWordsError(`${what}: no code`));
+    // Not linked, so the next save copies its catalogue.
+    expect(writesTo(supabase, 'event_venues')).toEqual([]);
   });
 
   it('a venue another save linked meanwhile is linked, with its pistes', async () => {
