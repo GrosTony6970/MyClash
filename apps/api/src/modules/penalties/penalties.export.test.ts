@@ -77,7 +77,7 @@ describe('PenaltiesService — portable export/import', () => {
     );
     const spy = vi.spyOn(svc, 'createRuleset').mockResolvedValue({ id: 'new' } as never);
     const env = buildRulesetExport('penalty', {
-      name: 'Imported Penalties',
+      name: '-- Imported (Penalties) --',
       version: '3.0.0',
       accumulationScope: 'match',
       entries: [
@@ -88,10 +88,10 @@ describe('PenaltiesService — portable export/import', () => {
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({
         ownerOrganizationId: 'org-1',
-        name: 'Imported Penalties',
+        name: '-- Imported (Penalties) --',
         version: '3.0.0',
         publicVisibility: false,
-        code: expect.stringContaining('imported-'),
+        code: expect.stringMatching(/^imported-imported-penalties-[a-z0-9]+$/),
       }),
       'actor-1',
     );

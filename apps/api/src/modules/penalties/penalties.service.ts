@@ -483,7 +483,7 @@ export class PenaltiesService {
       def.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
+        .replace(/^-|-$/g, '')
         .slice(0, 40) || 'ruleset';
     return this.createRuleset(
       {

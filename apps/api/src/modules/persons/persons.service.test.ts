@@ -192,13 +192,17 @@ describe('PersonsService.createPerson — newClubName branch', () => {
 
     await service.createPerson(
       'event-1',
-      { ...baseDto, newClubName: 'Lyon AMHE' } as never,
+      { ...baseDto, newClubName: '-- Lyon / AMHE --' } as never,
       'actor-1',
     );
 
     // Club insert payload
     expect(insertCaptures['clubs']).toHaveLength(1);
-    expect(insertCaptures['clubs']![0]).toMatchObject({ name: 'Lyon AMHE', unverified: 'true' });
+    expect(insertCaptures['clubs']![0]).toMatchObject({
+      name: '-- Lyon / AMHE --',
+      slug: expect.stringMatching(/^lyon-amhe-[a-z0-9]+$/),
+      unverified: 'true',
+    });
     // Resolver receives the freshly created club id.
     expect(resolver.resolveOrCreateGlobalPerson).toHaveBeenCalledWith(
       expect.objectContaining({ clubId: 'club-new' }),
