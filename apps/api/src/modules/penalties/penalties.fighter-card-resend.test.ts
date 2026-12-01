@@ -96,6 +96,19 @@ describe('a Fighter’s black card sent again (ruling 1207)', () => {
     ]);
   });
 
+  // The card is the first or the second it was when it was given, whatever was given since.
+  it.each([
+    ['another given after it', '2026-10-20T10:05:00.000Z', 'black_card_1'],
+    ['another given before it', '2026-10-20T09:00:00.000Z', 'black_card_2'],
+  ])('its forfeit is written by its resend, %s: %s is %s', async (_, recorded_at, reason) => {
+    const other = blackCard({ id: 'card-other', match_id: 'm2', recorded_at });
+    const again = resendDoor({ cards: [SAVED, other] });
+
+    await expect(send(again)).resolves.toMatchObject(ANSWERED);
+
+    expect(rows(again, 'match_forfeits', 'insert')).toEqual([expect.objectContaining({ reason })]);
+  });
+
   it('its forfeit stands and ended the bout: nothing is written, its bout is handed on again', async () => {
     const ended = { created_at: SAVED_AT, winner_registration_id: 'reg-red', winner_team_id: null };
     const again = resendDoor({ bout: AFTER_THE_CARD, forfeit: ended });

@@ -92,7 +92,7 @@ import {
   penaltyRowOfVersion,
   type PenaltyVersionEntry,
 } from './penalty-version.util';
-import { databaseFailed, sequenceTaken } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault, sequenceTaken } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -258,18 +258,21 @@ export class PenaltiesService {
    * against. Resolved by the `built_in` flag rather than the stale
    * BUILTIN_VERSION constant, and read LIVE (the built-in is never frozen), so
    * a super-admin edit to it moves the baseline — an accepted advisory limit.
+   * Advisory too when it cannot be read: reported, and the rulesets are shown
+   * with no lamp.
    *
    * One loader so the single-ruleset endpoint and the list reads share it: a
    * list must fetch this ONCE, not once per row.
    */
   private async loadBuiltInPenaltyBaseline(): Promise<Row | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('penalty_rulesets')
       .select(PENALTY_LINEAGE_COLUMNS)
       .eq('built_in', true)
       .is('owner_organization_id', null)
       .limit(1)
       .maybeSingle();
+    if (error) reportDatabaseFault('the read of penalty_rulesets', error, 'penalties/lineage');
     return (data as Row | null) ?? null;
   }
 
@@ -1103,12 +1106,13 @@ export class PenaltiesService {
   /** The forfeit of its bout a Fighter's black card makes, as far as the Tournament's rules say. */
   private async forfeitOfFighterCard(
     match: MatchContext,
-    card: { registrationId: string; note: string },
+    card: { registrationId: string; note: string; savedAt?: string },
     reach: BlackCardReach,
     context?: PenaltyActor,
     causedAt?: string,
   ): Promise<void> {
-    const { blackCount, scope } = await this.blackCardScope(match, card.registrationId, reach);
+    const { registrationId, savedAt } = card;
+    const { blackCount, scope } = await this.blackCardScope(match, registrationId, reach, savedAt);
 
     // A card given on a bout already over ends nothing: that bout is decided. What the card
     // does to the Fighter is the settle's, and their other Pool bouts follow (ruling 57).
@@ -1190,17 +1194,20 @@ export class PenaltiesService {
     return typeof value === 'number' ? value : 0;
   }
 
+  /** Up to `until`, when given: the cards saved after it are not counted. */
   private async countBlackCardsForRegistration(
     tournamentId: string,
     registrationId: string,
+    until?: string,
   ): Promise<number> {
-    const { count, error } = await this.supabase.service
+    const cards = this.supabase.service
       .from('match_penalties')
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', tournamentId)
       .eq('registration_id', registrationId)
       .eq('card', 'black')
       .eq('voided', false);
+    const { count, error } = await (until === undefined ? cards : cards.lte('recorded_at', until));
     // Read as none, a second black card counted as a first.
     if (error) {
       throw new Error(`The black cards of ${registrationId} were not counted: ${error.message}`);
@@ -1328,6 +1335,8 @@ export class PenaltiesService {
   /**
    * How far a black card reaches: the bout, the whole Tournament, or nothing. The ordinal counts
    * this Registration's non-voided black cards in the Tournament, the card just written included.
+   * A card sent again (`until`, when it was saved) counts those saved up to it: a first card whose
+   * resend comes after a second one is still the first.
    *
    * The Tournament's card rules of now decide, its 1st or its 2nd black card setting (rulings A and
    * G, 2026-10-17, and 54): the bout's copy prices the card, and how far a forfeit reaches is the
@@ -1337,10 +1346,12 @@ export class PenaltiesService {
     match: MatchContext,
     registrationId: string,
     reach: BlackCardReach,
+    until?: string,
   ): Promise<{ blackCount: number; scope: BlackCardEffect }> {
     const blackCount = await this.countBlackCardsForRegistration(
       match.tournamentId,
       registrationId,
+      until,
     );
     const reason = blackCount >= 2 ? 'black_card_2' : 'black_card_1';
     return { blackCount, scope: blackCardEffectOf(reach.forfeitRules, reason) };
@@ -1662,8 +1673,9 @@ export class PenaltiesService {
     const tournamentId = String(stored['tournament_id']);
     const reach = await this.blackCardReach(match, side);
     const note = (stored['reason'] as string | null) ?? 'Black card';
-    const card = { registrationId: side.id, note };
-    const resent = { side, savedAt: stored['recorded_at'] as string };
+    const savedAt = stored['recorded_at'] as string;
+    const card = { registrationId: side.id, note, savedAt };
+    const resent = { side, savedAt };
     const forfeit = () => this.forfeitOfFighterCard(match, card, reach, context, causedAt);
     await forfeitOnResend(this.blackCardDeps(), match, resent, context ?? {}, forfeit, causedAt);
     await this.syncReviewUnlessDisqualifying(tournamentId, side.id, String(stored['id']), reach);

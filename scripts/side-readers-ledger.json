@@ -243,7 +243,7 @@
     },
     "apps/api/src/modules/penalties/penalties.service.ts": {
       "verdict": "side-key",
-      "hits": 25,
+      "hits": 26,
       "why": "the card door judges its side with `named-side.ts` (`:961`-`:962`) against the bout's side keys and teams from `sideKindsOf` (`:1515`), writes it in the column of its kind (`:1003`), and keys the pad's priors by side (`:1411`, `:1428`); a team black card forfeits through `team-black-card.ts`. The Registration reads left are a Fighter's alone, never reached by a team (ruling 972): the Tournament count of black cards, the forfeit a Fighter's black card makes and its resend (guarded `:1642`), the second black card review and the status settle"
     },
     "apps/api/src/modules/penalties/second-black-card-review.ts": {
