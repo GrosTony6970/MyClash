@@ -1,20 +1,24 @@
 /**
  * An erasure scrubs the audit payloads about the person, whichever erasure it is: an account
- * deletion and a super admin's anonymisation go through one owner (`erasure-audit.ts`). A fighter
+ * deletion and a super admin's anonymisation go through one owner (`erasure-audit.ts`). A deletion
+ * takes the rows the account wrote or is named in too; an anonymised person's account stays in use, so
+ * those keep what they say of other people (ruling 1268). A fighter
  * merge copies both whole profiles into its audit row, so what an erasure nulls on the profile
  * would stay readable there.
  */
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
-import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { VISIBILITY_FIELDS } from '../fighters/public-visibility';
+import { redactAuditPayloads } from './erasure-audit';
 import { ErasureService } from './erasure.service';
 import {
   AUDIT_PII_KEYS,
   GLOBAL_PERSON_NULLED,
   PERSON_NULLED,
   REDACTED,
+  WORKSHOP_INSTRUCTOR_NULLED,
   scrubPii,
 } from './erasure-redaction';
 
@@ -73,9 +77,9 @@ function world(account: string | null = LEA, audit: unknown[] = [MERGE]) {
       global_persons: { rows: [{ id: PROFILE, slug: 'lea', claimed_by_user_id: account }] },
       persons: { rows: [{ id: ROW, global_person_id: PROFILE, claimed_by_user_id: account }] },
       ...Object.fromEntries(EMPTY.map((table) => [table, { rows: [] }])),
-      // Canned: the reads filter with `contains`, which the seeded double does not model. Every
-      // read finds the same rows, so a row is written once only if they are merged by id.
-      audit_log: { data: audit, error: null },
+      // A queue: the audit read filters with `contains`, which the seeded double does not model. Each
+      // read finds the same rows, then an empty page: written once only if they are merged by id.
+      audit_log: Array.from({ length: 40 }, (_, i) => ({ data: i % 2 ? [] : audit, error: null })),
     },
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );
@@ -97,7 +101,8 @@ function auditReads(db: ReturnType<typeof mockSupabase>) {
       string,
       { mock: { calls: unknown[][] } }
     >;
-    if (chain['select']!.mock.calls.length === 0) return [];
+    // A read's first page: the next ones ask the same.
+    if (chain['select']!.mock.calls.length === 0 || chain['gt']!.mock.calls.length > 0) return [];
     return ['eq', 'in', 'contains'].flatMap((verb) =>
       chain[verb]!.mock.calls.map((args) => [verb, ...args]),
     );
@@ -111,6 +116,8 @@ const OF_PROFILE = [
   ['contains', 'payload_json', { target: { id: PROFILE } }],
   ['contains', 'payload_json', { person_id: ROW }],
 ];
+/** Nothing by the account: what she did as an organiser is about other people. */
+const OF_PROFILE_ALONE = [['in', 'entity_id', [PROFILE, ROW]], ...OF_PROFILE];
 const OF_ACCOUNT = [
   ['eq', 'actor_user_id', LEA],
   ['in', 'entity_id', [LEA, PROFILE, ROW]],
@@ -121,30 +128,34 @@ const OF_ACCOUNT = [
 
 describe('the audit payloads of an erased person', () => {
   it.each([
-    ['an account deletion', async (s: ErasureService) => s.redactSubject(LEA)],
+    ['an account deletion', async (s: ErasureService) => s.redactSubject(LEA), OF_ACCOUNT],
     [
       'an anonymisation',
       async (s: ErasureService) => (await s.anonymiseGlobalPerson(PROFILE)).counts,
+      OF_PROFILE_ALONE,
     ],
-  ])('%s scrubs the personal values and keeps the row, its ids and the names', async (_, run) => {
-    const { db, service } = world();
-    const counts = await run(service);
+  ])(
+    '%s scrubs the personal values and keeps the row, its ids and the names',
+    async (_, run, asked) => {
+      const { db, service } = world();
+      const counts = await run(service);
 
-    expect(auditWrites(db)).toEqual([
-      { op: 'update', row: { payload_json: SCRUBBED }, where: [['id', 'audit-merge']] },
-    ]);
-    expect(counts['audit_log']).toBe(1);
-    expect(auditReads(db)).toEqual(OF_ACCOUNT);
-    expect(new Set(selectsFor(db.from, 'audit_log'))).toEqual(
-      new Set(['id, action, payload_json']),
-    );
-  });
+      expect(auditWrites(db)).toEqual([
+        { op: 'update', row: { payload_json: SCRUBBED }, where: [['id', 'audit-merge']] },
+      ]);
+      expect(counts['audit_log']).toBe(1);
+      expect(auditReads(db)).toEqual(asked);
+      expect(new Set(selectsFor(db.from, 'audit_log'))).toEqual(
+        new Set(['id, action, payload_json']),
+      );
+    },
+  );
 
   it('an anonymisation of a profile no account claimed looks for the profile and its rows only', async () => {
     const { db, service } = world(null);
     const { counts } = await service.anonymiseGlobalPerson(PROFILE);
 
-    expect(auditReads(db)).toEqual([['in', 'entity_id', [PROFILE, ROW]], ...OF_PROFILE]);
+    expect(auditReads(db)).toEqual(OF_PROFILE_ALONE);
     expect(counts['audit_log']).toBe(1);
   });
 
@@ -154,6 +165,33 @@ describe('the audit payloads of an erased person', () => {
 
     expect(auditWrites(db)).toEqual([]);
     expect(counts['audit_log']).toBe(0);
+  });
+
+  // PostgREST cuts a read at 1000 rows and says nothing.
+  it('reads page after page, by id, and scrubs every row', async () => {
+    const rows = Array.from({ length: 2300 }, (_, i) => ({
+      id: `audit-${String(i).padStart(5, '0')}`,
+      entity_id: PROFILE,
+      payload_json: { email: `p${i}@example.test` },
+    }));
+    const db = mockSupabase({ audit_log: { rows, maxRows: 1000 } });
+    const ask = db.from.getMockImplementation()!;
+    // The seeded double models no `contains`: the probes find nothing.
+    db.from.mockImplementation((table) => {
+      const chain = ask(table);
+      chain.contains.mockImplementation(() => chain.eq('id', 'none'));
+      return chain;
+    });
+    const subject = { uid: null, globalPersonIds: [PROFILE], personIds: [] };
+
+    expect(await redactAuditPayloads(db.service as never, subject)).toBe(2300);
+    expect(new Set(auditWrites(db).map((w) => w.where[0]![1])).size).toBe(2300);
+    expect(filtersFor(db.from, 'audit_log', 'order').every(([by]) => by === 'id')).toBe(true);
+    expect(filtersFor(db.from, 'audit_log', 'gt')).toEqual([
+      ['id', 'audit-00999'],
+      ['id', 'audit-01999'],
+      ['id', 'audit-02299'],
+    ]);
   });
 
   it('a read that fails is said in the log, and the others still scrub', async () => {
@@ -173,8 +211,8 @@ describe('the keys an audit payload loses', () => {
   // Every column an erasure nulls is one a whole-row snapshot carries into the audit.
   it('hold every column a Fighter may hide, and every column an erasure nulls', () => {
     const hideable = Object.values(VISIBILITY_FIELDS).flatMap((field) => [...field.columns]);
-    for (const key of [...hideable, ...GLOBAL_PERSON_NULLED, ...PERSON_NULLED])
-      expect(AUDIT_PII_KEYS.has(key), key).toBe(true);
+    const nulled = [...GLOBAL_PERSON_NULLED, ...PERSON_NULLED, ...WORKSHOP_INSTRUCTOR_NULLED];
+    for (const key of [...hideable, ...nulled]) expect(AUDIT_PII_KEYS.has(key), key).toBe(true);
   });
 
   it('cover a snapshot of a merge, with no name lost', () => {

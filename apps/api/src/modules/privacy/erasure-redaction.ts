@@ -63,7 +63,7 @@ export const PERSON_NULLED = [
  *
  * Names are NOT here: retaining them on published results while stripping them
  * from an internal governance record would be incoherent. This list mirrors the
- * field set erasure nulls everywhere else (`erasure.audit.test.ts` holds it to both lists above):
+ * field set erasure nulls everywhere else (`erasure.audit.test.ts` holds it to the three lists above):
  * a fighter merge writes both whole profiles into its payload.
  *
  * MAINTENANCE: when a new audit writer puts a personal field in a payload, add
@@ -91,6 +91,7 @@ export const AUDIT_PII_KEYS = new Set([
   'website_url',
   'instagram_url',
   'youtube_url',
+  'affiliation',
   'ip',
   'ip_first_seen',
   'user_agent',

@@ -284,7 +284,8 @@ export class ErasureService {
     const account = profile?.claimed_by_user_id;
     if (account)
       counts['event_photos'] = await this.deleteWhere('event_photos', 'uploader_user_id', account);
-    const subject = { uid: account ?? null, globalPersonIds, personIds };
+    // The account stays in use: the rows about the profile alone (ruling 1268).
+    const subject = { uid: null, globalPersonIds, personIds };
     counts['audit_log'] = await redactAuditPayloads(this.supabase.service, subject);
 
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };

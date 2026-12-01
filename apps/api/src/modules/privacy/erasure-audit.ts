@@ -6,13 +6,19 @@
 import { Logger } from '@nestjs/common';
 import { reportDatabaseFault } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
+import { READ_PAGE } from '../../common/postgrest-in-list';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { containmentProbes, scrubPii } from './erasure-redaction';
 
 const logger = new Logger('ErasureAudit');
 
-/** Who is erased: their account (null when no account claimed the profile), profiles, roster rows. */
+/** Who is erased: their account, profiles, roster rows. */
 export interface ErasedSubject {
+  /**
+   * The account that goes with them: the rows it wrote, and those about it, are scrubbed too. Null
+   * when no account goes: an anonymised person's stays in use, and what it wrote is about other
+   * people (ruling 1268).
+   */
   uid: string | null;
   globalPersonIds: string[];
   personIds: string[];
@@ -22,7 +28,7 @@ export interface ErasedSubject {
  * Scrub the subject's personal values out of audit payloads, keeping the row,
  * its action, entity and timestamp so the governance trail stays intact.
  *
- * Candidate rows are found three ways: the subject as actor, the subject as
+ * Candidate rows are found three ways: the subject's account as actor, the subject as
  * the row's entity, and containment matches for their ids nested inside a
  * payload. That last set is bounded by a documented key list rather than an
  * unindexable scan for a value at any key — the GIN index added in 0161 makes
@@ -63,18 +69,34 @@ async function findAuditRowsAbout(
   { uid, globalPersonIds, personIds }: ErasedSubject,
 ): Promise<Map<string, Record<string, unknown>>> {
   const rows = new Map<string, Record<string, unknown>>();
-  const query = () => db.from('audit_log').select('id, action, payload_json');
+  const entities = [...(uid ? [uid] : []), ...globalPersonIds, ...personIds];
   const reads = [
-    ...(uid ? [query().eq('actor_user_id', uid)] : []),
-    query().in('entity_id', [...(uid ? [uid] : []), ...globalPersonIds, ...personIds]),
-    ...containmentProbes(uid, globalPersonIds, personIds).map((probe) =>
-      query().contains('payload_json', probe),
+    ...(uid ? [() => auditRows(db).eq('actor_user_id', uid)] : []),
+    () => auditRows(db).in('entity_id', entities),
+    ...containmentProbes(uid, globalPersonIds, personIds).map(
+      (probe) => () => auditRows(db).contains('payload_json', probe),
     ),
   ];
   for (const read of reads) {
-    const { data, error } = await read;
-    if (error) reportDatabaseFault('the read of audit_log', error, 'erasure');
-    for (const row of (data ?? []) as Record<string, unknown>[]) rows.set(String(row['id']), row);
+    for (const row of await everyPage(read)) rows.set(String(row['id']), row);
   }
   return rows;
+}
+
+const auditRows = (db: SupabaseService['service']) =>
+  db.from('audit_log').select('id, action, payload_json');
+
+/** Every row of one read: page after page by id, until one is empty. A page that fails ends it, said. */
+async function everyPage(
+  read: () => ReturnType<typeof auditRows>,
+): Promise<Record<string, unknown>[]> {
+  const rows: Record<string, unknown>[] = [];
+  for (;;) {
+    const page = read().order('id', { ascending: true }).limit(READ_PAGE);
+    const last = rows.at(-1);
+    const { data, error } = await (last ? page.gt('id', last['id']) : page);
+    if (error) reportDatabaseFault('the read of audit_log', error, 'erasure');
+    if (error || !data || data.length === 0) return rows;
+    rows.push(...(data as Record<string, unknown>[]));
+  }
 }

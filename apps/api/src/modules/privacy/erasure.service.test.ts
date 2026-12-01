@@ -34,9 +34,9 @@ function makeSupabase(
         error: failing.includes(table) ? { message: `${table} is down` } : null,
       };
       const chain: Record<string, unknown> = {
-        select: () => chain,
-        eq: () => chain,
-        is: () => chain,
+        ...Object.fromEntries(
+          ['select', 'eq', 'is', 'order', 'limit', 'gt'].map((verb) => [verb, () => chain]),
+        ),
         in: (column: string, values: unknown) => {
           entry.ins.push([column, values]);
           return chain;

@@ -31,7 +31,17 @@ describe('ErasureService log lines', () => {
 
   it('an audit row that cannot be redacted logs its row id and the code in words', async () => {
     const row = { id: 'audit-1', action: 'person.update', payload_json: { email: LEA_EMAIL } };
-    const found = async () => ({ data: [row], error: null });
+    // Every read finds the row on its first page.
+    const page = (data: unknown[]) => {
+      const read = {
+        order: () => read,
+        limit: () => read,
+        gt: () => page([]),
+        then: (ok: (answer: unknown) => unknown) => ok({ data, error: null }),
+      };
+      return read;
+    };
+    const found = () => page([row]);
     const audit = {
       select: () => ({ eq: found, in: found, contains: found }),
       update: () => ({
