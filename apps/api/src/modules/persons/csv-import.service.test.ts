@@ -109,6 +109,29 @@ Jean,Dupont,not-an-email`;
       ]);
     });
 
+    it('marks an address longer than 254 characters as invalid, and takes one of 254', () => {
+      const address = (length: number) => `${'a'.repeat(length - '@c.example'.length)}@c.example`;
+      const parsed = (email: string) =>
+        service.parse(
+          Buffer.from(`given_name,family_name,email\nJean,Dupont,${email}`, 'utf-8'),
+          EVENT_IMPORT_COLUMNS,
+        );
+
+      expect(parsed(address(254)).rows).toEqual([expect.objectContaining({ email: address(254) })]);
+      const long = parsed(address(255));
+      expect(long.rows).toHaveLength(0);
+      expect(long.invalid).toEqual([
+        expect.objectContaining({ line: 2, reason: 'invalid_email', value: address(255) }),
+      ]);
+
+      // Two `@` and many dots: the pattern alone took seconds on it.
+      const start = performance.now();
+      expect(parsed(`!@${'!.'.repeat(50_000)}@`).invalid).toEqual([
+        expect.objectContaining({ reason: 'invalid_email' }),
+      ]);
+      expect(performance.now() - start).toBeLessThan(1000);
+    });
+
     it('marks rows with missing given_name as invalid', () => {
       const csv = `given_name,family_name,email
 ,Dupont,jean@example.com`;
