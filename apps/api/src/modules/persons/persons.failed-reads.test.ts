@@ -139,6 +139,19 @@ describe('a read of a Club that failed is no "no Club"', () => {
     expect(limit.mock.calls).toEqual([[1]]);
     expect(db.writes).toEqual([]);
   });
+
+  it('the insert of the new Club: nobody is saved Club-less', async () => {
+    // Read as "no Club", Marc was saved with none (review R7/T18, M2).
+    quietFailedCalls();
+    const { db, press } = adding({ newClubName: 'Lyon AMHE' });
+    db.rpc.mockImplementation((() => ({
+      limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+    })) as never);
+    const asked = failCall(db.from, { table: 'clubs', verb: 'insert' });
+    await expect(press()).rejects.toThrow(lostOf('the insert of clubs'));
+    expect(asked()).toBe(true);
+    expect(writesTo(db, 'persons')).toEqual([]);
+  });
 });
 
 describe('what each read asks', () => {

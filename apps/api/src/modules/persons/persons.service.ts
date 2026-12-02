@@ -181,7 +181,9 @@ export class PersonsService {
     // a real id (creating an unverified club if needed) after every check
     // above, so that an add they refuse leaves no Club nobody is in. clubId
     // wins if both are set — DTO validation rejects that combination, but
-    // the service is defensive.
+    // the service is defensive. The resolver below needs the Club's id, so
+    // a failed step after this one (a resolver read, the insert) leaves the
+    // new Club; a retry finds it by name and uses it, so no second is made.
     let resolvedClubId = dto.clubId ?? null;
     if (!resolvedClubId && dto.newClubName) {
       resolvedClubId = await this.resolveOrCreateClubByName(dto.newClubName);
@@ -722,9 +724,9 @@ export class PersonsService {
    * `resolveOrCreateClub` below.
    *
    * The lookup uses the `find_club_by_name` Postgres RPC (trigram +
-   * unaccent) with threshold 0.4 — same as the CSV path. A failed lookup is
-   * thrown. Returns null only on a DB-level insert failure; the add then goes
-   * on as if no Club was named.
+   * unaccent) with threshold 0.4 — same as the CSV path. A failed lookup or a
+   * failed insert is thrown: read as "no Club", the add saved the person with
+   * none. Null only for a name of blanks.
    */
   private async resolveOrCreateClubByName(name: string): Promise<string | null> {
     const trimmed = name.trim();
@@ -761,10 +763,7 @@ export class PersonsService {
       .select('id')
       .single();
 
-    if (error) {
-      this.logger.warn(`Could not create club "${trimmed}": ${error.message}`);
-      return null;
-    }
+    if (error) throw databaseFailed('the insert of clubs', error);
 
     return (newClub as { id: string }).id;
   }
@@ -795,7 +794,8 @@ export class PersonsService {
 
   /**
    * CSV-flavoured wrapper: resolves a club name and also records it for the import report. A failed
-   * look throws: read as "no such Club", it made a second one.
+   * look throws: read as "no such Club", it made a second one. A failed insert of the Club throws
+   * too: the row fails, where it was saved with no Club and counted as created.
    */
   private async resolveOrCreateClub(
     clubName: string | undefined,
@@ -845,10 +845,8 @@ export class PersonsService {
       .select('id')
       .single();
 
-    if (error) {
-      this.logger.warn(`Could not create club "${name}": ${error.message}`);
-      return null;
-    }
+    // Read as "no Club", the row was saved with none and counted as created: it fails instead.
+    if (error) throw databaseFailed('the insert of clubs', error);
 
     if (!report.newClubsForReview.includes(name)) {
       report.newClubsForReview.push(name);

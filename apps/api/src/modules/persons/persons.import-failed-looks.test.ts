@@ -101,6 +101,18 @@ describe('a failed look for a Club fails its row, and the import goes on', () =>
     expect(writesTo(db, 'clubs')).toEqual([]);
   });
 
+  it('a failed insert of the new Club: Paul is not saved, not counted, Tom is', async () => {
+    // Read as "no Club", Paul was saved with none and counted in "created" (review R7/T18, M2).
+    const { db, service } = importer([[]]);
+    const asked = failCall(db.from, { table: 'clubs', verb: 'insert' });
+    const report = await service.importCsv(EVENT, FILE, 'u-claire');
+
+    expect(asked()).toBe(true);
+    expect(report).toMatchObject({ created: 1, newClubsForReview: [] });
+    expect(report.invalid).toEqual([{ ...NOT_SAVED, raw: 'Paul,Petit,' }]);
+    expect(saved(db)).toEqual(['Tom']);
+  });
+
   it('the next import of the file saves Paul: he is no duplicate', async () => {
     const tom = {
       id: 'p-Tom',
