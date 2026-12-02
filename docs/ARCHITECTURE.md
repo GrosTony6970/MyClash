@@ -588,8 +588,12 @@ What is **not** derivable from the DDL, and so belongs here:
     2b's pad keeps the members it holds) and logs a warning. The TV payload says who is on for
     each team side (`redOnPiste`, `blueOnPiste`, `@myclash/types/lineups`): `null` when there is
     no line-up yet, `'unknown'` when the line-ups could not be read (the fault is reported; slice
-    2b's TV keeps the last name it knew). No screen reads these yet: the TV, the public Match page
-    and the pad read them in slice 2b. The gear wire names each member's row (`teamSlotId`).
+    2b's TV keeps the last name it knew). The gear wire names each member's row (`teamSlotId`).
+  - **Screens** (slice 2b): the pad asks "Who starts?" and offers "Change fighter", queues each
+    pick as its own row and stamps every hit, card and protest at the tap (§10.2, "Who is on the
+    piste, on the tablet"). The pad, the TV and the public live page name the Fighter on the
+    piste under each team (the live screens: §9.2), and the pad's gear panel marks
+    the two on the piste.
   - **The archive** carries `match_lineups` and the stamps, with the ids mapped on a restore. A
     restore empties the PIN tablet (`staff_account_id`) on clock presses, hits, cards, protests and
     line-ups (ruling 1274): the tablet is the source Event's and is deleted with it, so a kept id
@@ -1702,6 +1706,22 @@ still see a draft season's standings.
 ### 9.2 Mechanism
 
 - **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_protests`, `match_lineups`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
+- **Who listens to `match_lineups`** (slice 2b). A line-up row reaches no screen as it is: it
+  carries no name. So each binding reads again. The TV and the admin live board share
+  `useLiveMatch` (`@myclash/ui`): a change re-reads `/display`, coalesced, and the payload says who
+  is on per team (`redOnPiste`, `blueOnPiste`); the TV draws it under the team's name
+  (`TVScoreboard`). A side answered `'unknown'` (the server could not
+  read the line-ups) keeps the last Fighter known for that bout and that team, on whichever side
+  the team now stands (`keepOnPiste`, `hooks/on-piste-memory.ts`); a first `'unknown'`, another
+  bout or another team shows nothing. The public live page (`use-match-live-channel.ts` in
+  web-public) re-reads `GET matches/:id/lineups`, coalesced, and never merges the raw row. Its
+  server render reads the list beside the protests; its fallback poll reads it on a team bout only,
+  so a Fighter's bout stays at four requests from a venue's one shared address. A `matches` row
+  that brings another side (a colour swap moves each team whole) makes the page read the whole
+  bout again, the summary with it, coalesced: the names and who is on follow the team. On both
+  screens, the TV and the public page, the line under a team shows only while the bout is not
+  completed and not voided. `pnpm db:realtime-bindings` checks that every bound table is in the
+  publication.
 - **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`) and deletes a phase or a Registration (migrations `0238`, `0276` and `0296`: no write policy and no write grant for anon or authenticated on the seven, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid
@@ -1746,14 +1766,20 @@ Dexie store, six tables: `outbox` the queue, `synced`, `rejected` the refused ro
 shows, `reads` the copies of setup data and of bouts, `undone` and `undoNotices` for the undo),
 `outbox.ts`, `sync.ts` (`SyncEngine`), `press-queue.ts` and `press-send.ts` (the presses, and the
 order of a bout's rows), `pad-clock.ts` and `pad-series.ts` (the clock and the rounds on the
-tablet), `kept-bout.ts`, `drill.ts`.
+tablet), `kept-bout.ts`, `kept-lineups.ts`, `lineup-queue.ts`, `lineup-send.ts` and
+`lineup-turn.ts` (who is on the piste), `drill.ts`.
 
-A row of the queue is one of six kinds (`OutboxKind` in `db.ts`): a hit (`exchange`), a card
-(`penalty`), a protest (`protest`), a clock press (`press`), a round press (`round`) and a step of
-a level bout (`level`). Each kind has its door on the server and its paragraph below. The diagram
-shows a hit. A protest is an entry of the bout's sheet, as a card is: it takes a number of the
-bout's sequence, `isTap` answers false, the undo takes it back, and a refused one is held in the
-inbox (`POST /matches/:id/protests`, `queueProtest` in `protest-queue.ts`).
+A row of the queue is one of seven kinds (`OutboxKind` in `db.ts`): a hit (`exchange`), a card
+(`penalty`), a protest (`protest`), a clock press (`press`), a round press (`round`), a step of
+a level bout (`level`) and a change of fighter (`lineup`). Each kind has its door on the server
+and its paragraph below. The diagram shows a hit. Three questions sort the kinds, each an
+exhaustive switch with no `default`, so a new kind is a compile error at each: `isTap` (a press,
+a round, a level), `isSheetEntry` (a hit, a card, a protest: it takes a number of the bout's
+sequence, a fresh sequence can cure its 400, it is a line of the bout's list, and the undo can
+take it back) and `holdsItsBout` (every kind but `lineup`: a held row holds its bout, below). A
+protest is an entry of the bout's sheet, as a card is, and a refused one is held in the inbox
+(`POST /matches/:id/protests`, `queueProtest` in `protest-queue.ts`). A change of fighter is
+neither a tap nor an entry of the sheet ("Who is on the piste, on the tablet", below).
 
 The write is **durable-first**: the exchange lands in the IndexedDB outbox before any network call, so
 closing the tab or losing wifi mid-bout cannot lose it. A card rides the same queue, a card of the
@@ -2130,6 +2156,116 @@ bouts is where an official sees that entries still wait.
 > was refused" before anything else it holds, or that the rest of the match waits behind a hit. A press answered 401
 > leaves the bout for the sign-in screen, as it did before it was queued (ruling 342). A press
 > the server answers `clock_row_collided` wrote nothing and goes with the next send.
+>
+> **Who is on the piste, on the tablet (slice 2b; rulings 1185-1188, 1190-1192, 1202-1204, 1226, 1279,
+> 1282).** A team bout records which member fights for each team (§5.2, "Who is on the piste").
+> The pad asks it and writes it with no network. Nothing of it reaches the score.
+>
+> - **The members.** The bout read carries both teams' named members (`redTeam` and `blueTeam` on
+>   `MatchInfo`, `lib/bout-read.ts`). A side the server could not read (`'unknown'`) keeps the
+>   members the tablet holds for the same bout and team (`withHeldMembers`, run before the early
+>   return of `withHeldRules`, so the screen and the kept copy both keep them). A side still
+>   `'unknown'` counts as a side with no named member known: no question and no picker for it.
+> - **"Who starts?"** (`components/WhoStartsDialog.tsx`, `hooks/useFighterPicker.ts`; the pure
+>   rules in `lib/fighter-picker.ts`). At the Start, each side with a named member and no line-up
+>   (kept or queued) is asked, seat 1 pre-chosen. At each "Start round N" every named side is
+>   asked again, pre-filled with who is on (ruling 1186); a side with no line-up there opens empty
+>   (ruling 1202). Confirm queues the picks, then the press, so the queue holds the line-up before
+>   the Start. Cancel writes nothing. A team bout already running with no line-up asks nothing in
+>   the middle of a round (ruling 1188): its line says "—", and its hits record no Fighter until
+>   the first change.
+> - **"Change fighter"** (`components/ChangeFighterButton.tsx`) sits on the side's on-piste line.
+>   It is live while the bout is in play, its clock is halted and the bout is not locked
+>   (`changeFighterLive`). It proposes the next number after who is on, back to 1 after the team's
+>   size. The proposed entry is the Fighter who last held that number in this Match, while still a
+>   live member; else that number's Slot holder or its empty seat (`proposedNext`,
+>   `@myclash/types/lineups`). The list offers live members only. Picking who is on writes nothing.
+> - **The queue row.** Each pick is a row of kind `lineup` (`queueLineup`,
+>   `offline/lineup-queue.ts`): sequence 0, the bout in words (`bout`), and the team, turn, number
+>   and row. `postLineup` (`offline/lineup-send.ts`) sends it to `POST /matches/:id/lineups`; the
+>   names stay on the tablet. It stands apart in the send (`BoutOrder`): no hit, press or held row
+>   of its bout holds it back, and it holds back none. Only a later change of its own bout, team
+>   and turn waits behind it (`'behind-own-turn'`: nothing tried, nothing counted) until the
+>   earlier row is answered 2xx or leaves the queue, because the server takes no correction before
+>   the tap it corrects is answered (0296). A change that met a server fault neither adds to nor
+>   resets the count of failures in a row (`movesFailureCount`); one that met no network counts, as
+>   every row does. The answers: a 400 is held at once (it is no sheet entry, so no fresh sequence
+>   is tried); a 404 coded `match_not_found` is held (any other 404 is no verdict, as for every
+>   row); a 2xx files the answer in the kept list and deletes the row in one transaction
+>   (`keepSentLineup`), never in `synced`, and clears a refusal of the caller; a store that cannot
+>   file the answer marks the row failed, in our own words; a row with no change in it is held at
+>   once and never sent (`lineup_row_damaged`, Discard alone, its own words, and no count of
+>   failures moved: no request was made). A held change holds only itself
+>   (ruling 1192): the bout's clock notice, its round view, the inbox's count of rows that wait,
+>   and "Discard all of this match" with its count all leave it out. When only such rows are held,
+>   the bar says "A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW" (`pad.lice.lineupRefused`),
+>   never "the rest of the match waits" (`SyncState.heldBoutCount`). The inbox names the change
+>   ("Lyon: Chloé as number 2") and words every code in the pad's words (`lib/lineup-refusals.ts`), never
+>   the server's English. `lineup_not_a_side` keeps Retry beside Discard: the team can be put back.
+>   The undo never takes a change back, and the bout's list does not draw it.
+> - **The kept list** (`offline/kept-lineups.ts`, key `lineups/<matchId>`). Every list read and
+>   every 2xx merges into it by row id, and no row is ever dropped. Per id the later `recordedAt`
+>   wins, compared as times; on a tie the kept copy stays; `voided` is sticky. Story: a read asked
+>   before Chloé's change was sent lands after its answer. "The last answer wins" would put Ben
+>   back and stamp the next hit with him, and a hit's Fighter has no edit (ruling 1178). The kept
+>   row of this tablet's own tap carries three local fields, never posted: `tappedAt` (the queued
+>   row's `createdAt`), `clientUuid` and `outboxId`. They stay while the winning copy names the
+>   same pick (number and row). An answer that names another pick (another tablet's later tap, or a
+>   member deleted since) drops them, and the next change is a new turn. The pad's own Reset,
+>   answered 2xx, voids every kept row before the screen reads again (`voidKeptLineups`, ruling
+>   1203), so a read that fails after it still asks "Who starts?".
+> - **Who is on** is `onPisteOf` over one union: the kept rows not voided and the bout's queued
+>   changes, one row per team and turn. In a turn a queued row beats a kept row, and a later queued
+>   row (by outbox id) beats an earlier one; but a kept row tapped here later in the queue (its
+>   `outboxId` above the queued row's id) wins, so a held row put back by a Retry (at its old id)
+>   does not name its old pick over the one tapped after it. Queue order, not the tablet's clock,
+>   which a network correction can move backwards. The screen reads the union in one read transaction over `reads` and
+>   `outbox` (`readLineupUnion`): a 2xx lands wholly before or wholly after it. `useLineups` (one
+>   reader, `useMatchScoringData`) asks the server on a team bout only (six requests per hit there,
+>   five on a Fighter's bout), awaits the merge, and shows the merged union after every read, a 503
+>   included. It reads the tablet again when the count of the queue moves.
+> - **The stamp at the tap.** `enqueue` reads the union in its own transaction (`stampsFor`,
+>   `offline/queued-context.ts`) and writes `redStamp` and `blueStamp` on a hit, `stamp` on a card
+>   or a protest of a team side: `{ teamSlotId, position }`, no name. A hit right behind a queued
+>   change the screen has not drawn yet takes the new Fighter. No line-up gives no stamp and no
+>   key: the API's bodies are strict, so the stamp keys are the one exception to "every optional
+>   field is sent as an explicit null".
+> - **Rewrite or new turn** (rulings 1187, 1190, 1226; `offline/lineup-turn.ts`). Ben is picked by
+>   mistake, then Chloé, before the clock runs and before any entry: that is one change. Chloé's
+>   row takes Ben's turn and names his tap (`rewrites`), so the server lets it win whatever the
+>   request delays. A pick rewrites only when all three hold (`rewritesChange`): the side's current
+>   change was tapped on this tablet (queued, or kept with its local fields); no Start or Resume was
+>   tapped here after it; and no sheet entry of the bout has a time at or after its tap. "The clock
+>   ran" is the run mark `runs/<matchId>` in `reads`: `queuePress` writes the outbox id of each
+>   Start or Resume in the press row's own transaction, and the change's outbox id is compared with
+>   it. Order, not time: the tablet's time of day jumps when the network corrects it, and an outbox
+>   id never goes back. A Start or a Resume the server refused still counts as a run. Another
+>   tablet's Resume is not seen (ruling 1279: one tablet per piste). The sheet entries are the kept
+>   hits, cards and protests not voided, the queued and held ones (by their tap), and the sent ones
+>   no read has brought yet (`synced`, by their tap, which `markSynced` keeps: a hit tapped before
+>   a mistaken pick and sent after it is no entry since it; a row of an older pad has only the
+>   time of its send, which can only make a new turn).
+>   `queueLineup` decides it in ONE `rw` transaction over `outbox`, `reads`, `rejected` and
+>   `synced` (`turnFor`), never from the screen's copy: a change sent a second ago still counts as
+>   tapped here, through its kept fields.
+> - **A Reserve's number** is decided in that same transaction (`reserveNumberOf`,
+>   `lib/reserve-number.ts`), from the rows the pick stands on: the union without the change it
+>   rewrites. A seat holder or an empty seat takes its own number. A Reserve keeps the first number
+>   she took in this Match, in rows not voided (ruling 1282: Chloé replaced Anna as 1; later she
+>   replaces Ben, and goes on as 1 again). Else she takes the number of who leaves: on a rewrite,
+>   the Fighter on before the corrected change (Anna, not Ben; ruling 1187); on a new change, who
+>   is on now (at "Who starts?", the pre-chosen number, ruling 1191); 1 with nobody on (ruling
+>   1204). The pick carries who was chosen, never a Reserve's number. The dialog shows a preview of
+>   the same rule (`readStandingRows`): a hit sent while the dialog is open makes Confirm write a
+>   new turn, and the number written can then differ from the one shown.
+> - **On screen.** One label owner, `onPisteLabel` (`@myclash/ui/on-piste`, keys
+>   `scoring.onPiste.*`): the name, "Fighter 3" for an empty seat, "Seat 3 (removed)" for a member
+>   deleted since (ruling 1181), "—" before the first line-up; never an id. The pad draws "On
+>   piste: Anna" under each team (`components/OnPisteLine.tsx`), with "Change fighter" on that line.
+>   The gear panel keeps every named member and rings the chip of the member on the piste, with
+>   words for a screen reader (`GearSideChips.tsx`, ruling 1185); an empty seat marks nobody. Every
+>   other word of the pad is under `pad.*`, so the public site, which loads `scoring` whole, carries
+>   only the three `scoring.onPiste` keys. The TV and the public page: §9.2.
 >
 > **The server's own End or Halt.** The server stops the clock by itself, with no press of the
 > pad, in three places: a hit or a card that takes a bout to its cap (`endClockBestEffort`), a
