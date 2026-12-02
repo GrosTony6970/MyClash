@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * useFocusTrap — keeps Tab focus inside the given container element while
- * `active` is true. On activation focus jumps to the first focusable element;
+ * `active` is true. On activation focus jumps to the first element Tab can reach;
  * on deactivation focus is restored to wherever it was before — or to `returnFocus()` when the
  * caller gives one and it answers an element: a side panel that moved to another row gives focus
  * back to that row, not to the row it opened on (ruling 912).
@@ -17,6 +17,17 @@ const FOCUSABLE_SELECTORS = [
   'select:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
+
+/**
+ * The elements Tab can reach in `container`, in order: never one taken out of the Tab order
+ * (`tabIndex` -1, as the other entries of a radio group), so the first focus lands on the group's
+ * one stop (the pick) and Shift+Tab from it wraps inside the dialog (closing review C, Minor 1).
+ */
+function tabbablesIn(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS)).filter(
+    (el) => el.tabIndex >= 0 && !el.hasAttribute('inert') && el.offsetParent !== null,
+  );
+}
 
 export function useFocusTrap(
   active: boolean,
@@ -34,18 +45,13 @@ export function useFocusTrap(
     if (!container) return;
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusables = Array.from(
-      container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
-    ).filter((el) => !el.hasAttribute('inert') && el.offsetParent !== null);
-    focusables[0]?.focus();
+    tabbablesIn(container)[0]?.focus();
 
     function handleKey(event: KeyboardEvent) {
       if (event.key !== 'Tab') return;
       const container2 = containerRef.current;
       if (!container2) return;
-      const current = Array.from(
-        container2.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
-      ).filter((el) => !el.hasAttribute('inert') && el.offsetParent !== null);
+      const current = tabbablesIn(container2);
       if (current.length === 0) {
         event.preventDefault();
         return;

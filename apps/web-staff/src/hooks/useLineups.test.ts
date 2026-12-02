@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, type OutboxEntry } from '../offline/db';
 import { keepList } from '../offline/kept-bout';
 import { voidKeptLineups } from '../offline/kept-lineups';
+import { postCorrection } from '../lib/correction-post';
+import { questionFor, type WhoStartsQuestion } from './useFighterPicker';
 import { lineupsAfter, useLineups } from './useLineups';
+import { START, TEAM_BOUT, lineupRow } from './who-starts.fixtures';
 
 /** What the hook drew: React's two hooks are stood in for (its effects run at once). */
 const drawn: unknown[] = [];
@@ -245,6 +248,33 @@ describe('the hook on a bout with no team (T2 fix round)', () => {
     useLineups(API, 'bout-1', { redTeamId: LYON, blueTeamId: 'team-paris' }, 3, 2);
 
     await vi.waitFor(() => expect(drawn).toHaveLength(2));
+  });
+});
+
+describe('ruling 1203, end to end', () => {
+  // The official resets the bout online, and taps Start while the list read that follows is out;
+  // that read meets a 503. The kept turn 1 must already be voided: "Who starts?" opens.
+  it('the Reset answered 2xx, the next list read 503, then Start: "Who starts?" opens', async () => {
+    await keepList('m1', 'lineups', [
+      lineupRow(),
+      lineupRow({ id: 'lu-2', teamId: 'team-paris', teamSlotId: 'slot-marc', name: 'Marc' }),
+    ]);
+    const answer503 = (() => Promise.resolve(new Response('{}', { status: 503 }))) as typeof fetch;
+    let shown: Promise<unknown> | undefined;
+    let asked: Promise<WhoStartsQuestion | null> | undefined;
+
+    await postCorrection(
+      () => Promise.resolve({ ok: true as const, data: {} }),
+      () => voidKeptLineups('m1'),
+      () => {
+        const read = { apiUrl: 'https://api.test', matchId: 'm1', teamBout: true };
+        shown = lineupsAfter({ ...read, askServer: true, fetchFn: answer503 });
+        asked = questionFor(TEAM_BOUT, START);
+      },
+    );
+
+    expect(await shown, 'the screen names nobody after the failed read').toEqual([]);
+    expect((await asked)?.sides.map((side) => side.corner)).toEqual(['red', 'blue']);
   });
 });
 

@@ -39,6 +39,7 @@ const parisCard = { ...cardAgainstRed(1), registration_id: null, team_id: 'team-
 function drawn(match: MatchInfo, queuedPenalties: MatchScoringData['pendingPenalties']) {
   function Probe() {
     const { series } = usePadRounds({
+      askWhoStarts: () => Promise.resolve(),
       match,
       matchFormat: FORMAT,
       scoring: {

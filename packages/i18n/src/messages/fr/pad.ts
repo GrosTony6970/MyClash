@@ -39,6 +39,14 @@ export const pad = {
   lice: {
     lineupRefused: "UN CHANGEMENT DE COMBATTANT N'A PAS ÉTÉ ENREGISTRÉ. OUVREZ EXAMINER",
   },
+  whoStarts: {
+    title: 'Qui commence ?',
+    titleRound: 'Qui commence la manche {round} ?',
+    emptySeat: 'Combattant {position}',
+    reserveAs: 'Remplaçant · entre au poste {position}',
+    pickEach: 'Choisissez qui commence pour chaque équipe.',
+    confirm: 'Valider',
+  },
   match: {
     waitingForFighter:
       "En attente d'un combattant. Cet assaut n'accepte ni démarrage, ni touche, ni carton, ni inversion des couleurs tant que les deux côtés ne sont pas connus.",

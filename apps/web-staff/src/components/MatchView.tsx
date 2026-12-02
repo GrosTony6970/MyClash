@@ -8,9 +8,11 @@ import { MatchCorrectionsDrawer } from './MatchCorrectionsDrawer';
 import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
+import { WhoStartsDialog } from './WhoStartsDialog';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
+import { useFighterPicker } from '../hooks/useFighterPicker';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
 import { useUndoLast } from '../hooks/useUndoLast';
@@ -307,9 +309,13 @@ export function MatchView({
     syncPendingCount: syncState?.pendingCount ?? 0,
     syncRejectedCount: syncState?.rejectedCount ?? 0,
   });
+  // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186).
+  const whoStarts = useFighterPicker({ match, syncEngine, setError: setClockError, t });
+  const askWhoStarts = whoStarts.ask;
   // The rounds: which is open, its score, who closed the ones before it. A
   // bout of one round is one round here, so the numerals have ONE source.
   const rounds = usePadRounds({
+    askWhoStarts,
     match,
     matchFormat,
     scoring,
@@ -483,6 +489,7 @@ export function MatchView({
         setPendingResume(action);
         return;
       }
+      if (action === 'start') return askWhoStarts({ kind: 'start' }, () => pressClock(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
     },
@@ -493,6 +500,7 @@ export function MatchView({
       matchFormat,
       clockState?.activeMs,
       inSuddenDeath,
+      askWhoStarts,
       askServerClock,
       pressClock,
       setClockError,
@@ -1058,7 +1066,8 @@ export function MatchView({
           (a clinched round ends the clock instead of awaiting). The ROUND's
           winner, from the closed round — not the match's. The score is the
           round view's: at a break it stands on the closed round. "Start round"
-          is a row of the queue: the screen closes at the tap. */}
+          is a row of the queue: the screen closes at the tap, or for a team
+          bout once "Who starts?" over it is answered (Cancel leaves it up). */}
       <RoundBreakDialog
         open={isBestOf && series.awaitingStart && boutClock?.status !== 'ended'}
         round={series.round}
@@ -1076,6 +1085,9 @@ export function MatchView({
         protests={protestPair}
         onStart={rounds.startNextRound}
       />
+
+      {/* "Who starts?": after the round break, so it opens over it. */}
+      <WhoStartsDialog picker={whoStarts} />
 
       {/* End-of-match review: winner, score, and how the bout got there. */}
       {boutClock?.status === 'ended' && !resultDismissed && (

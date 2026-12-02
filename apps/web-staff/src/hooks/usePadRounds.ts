@@ -28,6 +28,7 @@ import { padSeries, type PadSeries, type ServerRounds } from '../offline/pad-ser
 import { forgotten, showSeries, type SeriesMemory } from '../offline/pad-series-memory';
 import { queueRoundPress } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
+import type { FighterPicker } from './useFighterPicker';
 import type { MatchScoringData } from './useMatchScoringData';
 import { writeHit } from './useScoringSubmit';
 
@@ -47,6 +48,8 @@ export interface PadRounds {
 }
 
 interface PadRoundsArgs {
+  /** "Who starts?" (`useFighterPicker`): asked at "Start round N", then the round press. */
+  askWhoStarts: FighterPicker['ask'];
   match: MatchInfo;
   matchFormat: MatchFormatConfig;
   scoring: Pick<
@@ -190,12 +193,15 @@ function useRoundPress({ match, syncEngine, pressed, setError, t }: PadRoundsArg
 }
 
 export function usePadRounds(args: PadRoundsArgs): PadRounds {
-  const { match, matchFormat, clockState, setError, t } = args;
+  const { askWhoStarts, match, matchFormat, clockState, setError, t } = args;
   const bestOf = match.bestOf ?? 1;
   const { series, forget } = useSeriesShown(useSeriesNow(args), args);
   const press = useRoundPress(args);
 
-  const startNextRound = () => void press('advance', series.round + 1);
+  // Each round asks who starts it (ruling 1186); the round press is written after the answer.
+  const next = series.round + 1;
+  const startNextRound = () =>
+    void askWhoStarts({ kind: 'round', round: next }, () => press('advance', next));
 
   // A level round is not ended on the tablet: the two refusals the server
   // gives it are given here first, in the same words, and nothing is queued

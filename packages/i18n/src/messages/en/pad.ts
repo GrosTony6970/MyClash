@@ -50,6 +50,18 @@ export const pad = {
     // The sync bar while the inbox holds changes of fighter only: no hit and no match waits.
     lineupRefused: 'A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW',
   },
+  // "Who starts?" at the Start of a team bout and at each "Start round N" (slice 2b, ruling 1186).
+  whoStarts: {
+    title: 'Who starts?',
+    titleRound: 'Who starts round {round}?',
+    // A seat with no named member (ruling 1179).
+    emptySeat: 'Fighter {position}',
+    // A Reserve takes the number pre-chosen on the list (ruling 1191).
+    reserveAs: 'Reserve · goes on as number {position}',
+    // Shown while a team has no pick (a relay that reached round 2 with no line-up, ruling 1202).
+    pickEach: 'Pick who starts for each team.',
+    confirm: 'Confirm',
+  },
   match: {
     // A bracket bout with a side still to come (operator, 2026-11-24).
     waitingForFighter:
