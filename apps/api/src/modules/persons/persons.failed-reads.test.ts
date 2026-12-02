@@ -4,7 +4,7 @@
  * Nothing is saved before they all answer, a new Club either.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { failCall, lostOf } from '../../common/testing/failing-call';
+import { failCall, LOST, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { CsvImportService } from './csv-import.service';
@@ -37,6 +37,7 @@ function adding(dto: object, roster: object[] = []) {
   const db = mockSupabase({
     persons: { rows: roster as never, returning: { id: 'p-new', clubs: null } },
     global_persons: { rows: [profile('gp-marc'), profile('gp-anna')] },
+    clubs: { rows: [], returning: { id: 'club-new' } },
   });
   const resolver = {
     resolveOrCreateGlobalPerson: vi.fn().mockResolvedValue({ id: 'gp-new', mintReason: null }),
@@ -105,6 +106,22 @@ describe('a read of a Club that failed is no "no Club"', () => {
     });
     await expect(press()).rejects.toThrow(lostOf('the read of global_persons'));
     expect(asked()).toBe(true);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('the look for a Club by its name: no second Club, nobody saved', async () => {
+    // Read as "no such Club", the add made a second "Lyon AMHE".
+    quietFailedCalls();
+    const { db, press } = adding({ newClubName: 'Lyon AMHE' });
+    const limit = vi.fn().mockResolvedValue(LOST);
+    db.rpc.mockImplementation((() => ({ limit })) as never);
+    await expect(press()).rejects.toThrow(lostOf('the call of find_club_by_name'));
+    expect(db.rpc).toHaveBeenCalledWith('find_club_by_name', {
+      search_name: 'Lyon AMHE',
+      threshold: 0.4,
+    });
+    // The first Club found: one.
+    expect(limit.mock.calls).toEqual([[1]]);
     expect(db.writes).toEqual([]);
   });
 });

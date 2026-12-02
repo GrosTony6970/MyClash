@@ -705,25 +705,25 @@ export class PersonsService {
 
   /**
    * Resolve a free-text club name to an existing club id, or create a
-   * new unverified club row. Used by both:
-   *   - CSV import (via the `resolveOrCreateClub` wrapper below, which
-   *     also pushes the new club name into the import report).
-   *   - The single-participant add flow (when an organizer types a
-   *     club name that doesn't match any existing club and accepts the
-   *     "+ Create new club" dropdown row).
+   * new unverified club row. Used by the single-participant add flow (when
+   * an organizer types a club name that doesn't match any existing club and
+   * accepts the "+ Create new club" dropdown row). The CSV import has its own,
+   * `resolveOrCreateClub` below.
    *
    * The lookup uses the `find_club_by_name` Postgres RPC (trigram +
-   * unaccent) with threshold 0.4 — same as the CSV path. Returns null
-   * only on a DB-level insert failure; callers may decide to surface
-   * that as a 400 or just skip the club link.
+   * unaccent) with threshold 0.4 — same as the CSV path. A failed lookup is
+   * thrown. Returns null only on a DB-level insert failure; the add then goes
+   * on as if no Club was named.
    */
   private async resolveOrCreateClubByName(name: string): Promise<string | null> {
     const trimmed = name.trim();
     if (!trimmed) return null;
 
-    const { data: matches } = await this.supabase.service
+    const { data: matches, error: lookError } = await this.supabase.service
       .rpc('find_club_by_name', { search_name: trimmed, threshold: 0.4 })
       .limit(1);
+    // Read as "no such Club", a failed look made a second one.
+    if (lookError) throw databaseFailed('the call of find_club_by_name', lookError);
 
     const first = (matches as Array<{ id: string; name: string; confidence: string }> | null)?.[0];
     if (first) return first.id;
