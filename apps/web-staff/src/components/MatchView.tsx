@@ -697,6 +697,7 @@ export function MatchView({
     matchId: match.id,
     nextSequence,
     clockTimeMs,
+    sides: { red: match.redTeamId ?? null, blue: match.blueTeamId ?? null },
     bout: boutNames(match),
     round: series.round,
     syncEngine,

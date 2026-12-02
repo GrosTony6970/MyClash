@@ -14,7 +14,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db } from './db';
 import { offlineResponse } from './failure-kind';
-import { enqueue, getAllPending, getRejected, quarantine, queueCard } from './outbox';
+import { queueCard } from './card-queue';
+import { enqueue, getAllPending, getRejected, quarantine } from './outbox';
 import { SyncEngine, type SyncState } from './sync';
 
 const API_URL = 'http://localhost:4000';

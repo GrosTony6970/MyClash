@@ -332,8 +332,8 @@ describe('the screens', () => {
 
   it('a card has one way into the queue', () => {
     const column = read('components', 'ScoringColumn.tsx');
-    expect(column).toMatch(/import \{[^}]*\bqueueCard\b[^}]*\} from '\.\.\/offline\/outbox';/);
+    expect(column).toMatch(/import \{[^}]*\bqueueCard\b[^}]*\} from '\.\.\/offline\/card-queue';/);
     expect(column).not.toContain('function queueCard(');
-    expect(read('lib', 'direct-card.ts')).toContain("from '../offline/outbox'");
+    expect(read('lib', 'direct-card.ts')).toContain("from '../offline/card-queue'");
   });
 });

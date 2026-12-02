@@ -287,6 +287,11 @@ export class SyncEngine {
    * can re-send the SAME hit under a corrected one. Every optional field is
    * sent as an explicit null — see the note on `CreateExchangeDto`; do not
    * "tidy" these into omissions.
+   *
+   * The one exception: the stamp keys (`redStamp`, `blueStamp`, `stamp`; slice
+   * 2b, call 6) are sent only when the row holds a stamp. The doors are strict:
+   * an API of before 2a answers an unknown key with a 400, and a held hit holds
+   * its bout. With no stamp the body is the body of before, key for key.
    */
   private postExchange(entry: OutboxEntry, sequence: number): Promise<Response> {
     // The offline drill meets the queue here, and ONLY here: every kind of row.
@@ -335,6 +340,7 @@ export class SyncEngine {
         occurredAt: entry.occurredAt,
         sentAt: sentAtOf(entry),
         clockTimeMs: entry.clockTimeMs ?? null,
+        ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
     });
   }
@@ -360,6 +366,7 @@ export class SyncEngine {
         ...(entry.rulesetEntryId ? { rulesetEntryId: entry.rulesetEntryId } : {}),
         ...(entry.directCard ? { directCard: entry.directCard } : {}),
         ...(entry.reason ? { reason: entry.reason } : {}),
+        ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
     });
   }
@@ -380,6 +387,8 @@ export class SyncEngine {
         afterblowValue: entry.afterblowValue ?? null,
         noExchangeReason: entry.noExchangeReason ?? null,
         clockTimeMs: entry.clockTimeMs ?? null,
+        ...(entry.redStamp ? { redStamp: entry.redStamp } : {}),
+        ...(entry.blueStamp ? { blueStamp: entry.blueStamp } : {}),
       }),
     });
   }

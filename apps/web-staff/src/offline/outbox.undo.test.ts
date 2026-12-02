@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
+import { queueCard } from './card-queue';
 import { db } from './db';
 import {
   claimForSend,
@@ -17,7 +18,6 @@ import {
   nextSequence,
   pendingCount,
   quarantine,
-  queueCard,
   requeueRejected,
   takeOffTablet,
 } from './outbox';

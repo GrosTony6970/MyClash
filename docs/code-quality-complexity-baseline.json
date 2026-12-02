@@ -808,7 +808,7 @@
     "apps/web-staff/src/components/ScoringColumn.tsx:125",
     "apps/web-staff/src/hooks/useMatchScoringData.ts:125",
     "apps/web-staff/src/hooks/usePenalties.ts:89",
-    "apps/web-staff/src/hooks/useScoringSubmit.ts:56",
+    "apps/web-staff/src/hooks/useScoringSubmit.ts:59",
     "apps/web-staff/src/offline/pending-events.ts:150",
     "eslint-rules/no-literal-string.mjs:120",
     "eslint-rules/no-server-api-url-leak.mjs:105",

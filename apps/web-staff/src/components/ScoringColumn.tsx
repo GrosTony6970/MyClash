@@ -34,7 +34,7 @@ import type { ExchangeSide, UseScoringSubmitResult } from '../hooks/useScoringSu
 import { cardAsksFirst } from '../lib/card-asks-first';
 import { cardWord } from '../lib/card-word';
 import { quickEntriesOf, searchedEntries, sortedEntries } from '../lib/penalty-entries';
-import { queueCard } from '../offline/outbox';
+import { queueCard } from '../offline/card-queue';
 import type { QueuedSide } from '../offline/queued-side';
 import type { SyncEngine } from '../offline/sync';
 import { AskFirstDialog } from './AskFirstDialog';

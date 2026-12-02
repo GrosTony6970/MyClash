@@ -12,7 +12,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db, type OutboxEntry } from './db';
-import { enqueue, quarantine, queueCard, requeueRejected, requeueRejectedEntry } from './outbox';
+import { queueCard } from './card-queue';
+import { enqueue, quarantine, requeueRejected, requeueRejectedEntry } from './outbox';
 import { SyncEngine } from './sync';
 import { API_URL, AT_TEN, BOUT, addHit, clearStore, mockServer } from './sync.press.fixtures';
 

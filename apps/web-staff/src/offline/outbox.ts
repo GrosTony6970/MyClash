@@ -17,7 +17,7 @@ import {
   type RejectedEntry,
 } from './db';
 import { tabletTime } from './press-age';
-import { openRoundFor } from './queued-context';
+import { openRoundFor, stampsFor, type BoutSides, type RowStamps } from './queued-context';
 import { sideFields, type QueuedSide } from './queued-side';
 
 // ── Write ─────────────────────────────────────────────────────────────────────
@@ -42,9 +42,13 @@ import { sideFields, type QueuedSide } from './queued-side';
  * queued "Start round" opens, read in the same transaction.
  *
  * A card's or a protest's side comes as one `QueuedSide`: one field is written (`sideFields`).
+ *
+ * Who is on at the tap (slice 2b, call 6) is read here too, never handed in: a hit names the
+ * teams of its bout (`sides`), and `stampsFor` reads who is on for each in this transaction.
  */
 export async function enqueue({
   side,
+  sides,
   ...entry
 }: Omit<
   OutboxEntry,
@@ -56,13 +60,15 @@ export async function enqueue({
   | 'pressOrigin'
   | 'registrationId'
   | 'teamId'
-> & { side?: QueuedSide }): Promise<number> {
+  | keyof RowStamps
+> & { side?: QueuedSide; sides?: BoutSides }): Promise<number> {
   const at = tabletTime();
-  return db.transaction('rw', db.outbox, db.synced, async () =>
+  return db.transaction('rw', db.outbox, db.synced, db.reads, async () =>
     db.outbox.add({
       ...entry,
       ...(side ? sideFields(side) : {}),
       ...(entry.round === undefined ? {} : { round: await openRoundFor(entry) }),
+      ...(await stampsFor(entry, side, sides)),
       pressedPerf: at.page,
       pressOrigin: at.origin,
       sequence: Math.max(entry.sequence, await nextSequence(entry.matchId)),
@@ -70,20 +76,6 @@ export async function enqueue({
       attempts: 0,
     }),
   );
-}
-
-/** A card's row in the queue: what every card carries, around its side (`QueuedSide`). */
-export function queueCard(
-  card: Omit<Parameters<typeof enqueue>[0], 'kind' | 'clientUuid' | 'occurredAt'> & {
-    side: QueuedSide;
-  },
-): Promise<number> {
-  return enqueue({
-    kind: 'penalty',
-    clientUuid: crypto.randomUUID(),
-    occurredAt: new Date().toISOString(),
-    ...card,
-  });
 }
 
 // ── Read ──────────────────────────────────────────────────────────────────────

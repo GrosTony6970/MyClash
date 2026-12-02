@@ -12,6 +12,7 @@
 import type { ApiFailure } from '@myclash/api-client';
 import Dexie, { type Table } from 'dexie';
 import type { ClockPress, PenaltyCard, roundOutcome } from '@myclash/types';
+import type { SlotStamp } from '@myclash/types/lineups';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -295,6 +296,13 @@ export interface OutboxEntry {
   level?: LevelPress;
   /** Change of fighter only (`kind: 'lineup'`). Not indexed: no new version of the store. */
   lineup?: LineupChange;
+  /**
+   * Who was on at the tap, in a team bout (`stampsFor`, slice 2b call 6): a hit names both
+   * corners, a card and a protest their own side. Absent with no stamp, and then never posted.
+   */
+  redStamp?: SlotStamp;
+  blueStamp?: SlotStamp;
+  stamp?: SlotStamp;
   /** Match-clock position (active ms) at record time — display metadata carried
    *  through sync so an offline exchange keeps its timeline clock label. */
   clockTimeMs?: number | null;

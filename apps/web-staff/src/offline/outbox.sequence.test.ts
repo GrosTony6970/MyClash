@@ -12,7 +12,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db } from './db';
-import { enqueue, getAllPending, queueCard } from './outbox';
+import { queueCard } from './card-queue';
+import { enqueue, getAllPending } from './outbox';
 
 beforeEach(async () => {
   await db.outbox.clear();

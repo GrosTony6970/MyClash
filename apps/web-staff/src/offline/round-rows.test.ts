@@ -11,12 +11,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
 import { undoLastEntry } from '../lib/clear-last';
+import { queueCard } from './card-queue';
 import { db, kindOf } from './db';
 import {
   enqueue,
   getAllPending,
   quarantine,
-  queueCard,
   requeueRejected,
   requeueRejectedEntry,
 } from './outbox';

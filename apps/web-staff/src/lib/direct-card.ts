@@ -9,7 +9,7 @@
  * Pure, out of the component: web-staff has no React test setup.
  */
 
-import { queueCard } from '../offline/outbox';
+import { queueCard } from '../offline/card-queue';
 
 export interface DirectCardSteps {
   /** The tablet's store could not keep the card: say so, in the open drawer. */

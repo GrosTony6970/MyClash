@@ -5,6 +5,7 @@ import type { AfterblowButton, CleanButton } from '@myclash/types';
 import { tapCue } from '../lib/pad-cue';
 import type { BoutNames } from '../offline/db';
 import { enqueue } from '../offline/outbox';
+import type { BoutSides } from '../offline/queued-context';
 import type { SyncEngine } from '../offline/sync';
 
 export type ExchangeSide = 'red' | 'blue';
@@ -27,6 +28,8 @@ export interface UseScoringSubmitArgs {
   bout: BoutNames;
   /** The round open on the pad: each hit and card is queued with it (`OutboxEntry.round`). */
   round: number;
+  /** The bout's team on each corner: the store reads who is on for each at the tap (`enqueue`). */
+  sides: BoutSides;
   /** Durable-sync engine. Exchanges are written to the IndexedDB outbox and POSTed
    *  by the engine (online → immediate; offline → queued until reconnect). */
   syncEngine?: SyncEngine | null;
@@ -59,6 +62,7 @@ export function useScoringSubmit({
   clockTimeMs,
   bout,
   round,
+  sides,
   syncEngine,
   onExchangeRecorded,
 }: UseScoringSubmitArgs): UseScoringSubmitResult {
@@ -86,6 +90,7 @@ export function useScoringSubmit({
             sequence: sequenceRef.current,
             occurredAt: new Date().toISOString(),
             clockTimeMs,
+            sides,
             bout,
             round,
             ...exchange,
@@ -100,7 +105,7 @@ export function useScoringSubmit({
       setNotSaved(written === 'not_saved');
       setSubmitting(false);
     },
-    [matchId, clockTimeMs, bout, round, syncEngine, onExchangeRecorded],
+    [matchId, clockTimeMs, sides, bout, round, syncEngine, onExchangeRecorded],
   );
 
   const submitClean = useCallback(
