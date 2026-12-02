@@ -44,9 +44,14 @@ export const JSON_COLUMNS_WITHOUT_IDS = new Set<string>([
  * `*_id` columns on archived tables that `remapRow` deliberately leaves alone.
  *
  * Three reasons, and each entry has exactly one:
- *   - AUTH / STAFF actors. `auth.users` and `event_staff_accounts` are not part
- *     of an archive (staff accounts are explicitly excluded), so who did a thing
- *     survives as a plain reference. Restoring a copy does not re-issue staff.
+ *   - AUTH / STAFF actors. `auth.users` is not part of an archive, and an
+ *     account outlives the Event: who did a thing survives as a plain reference.
+ *     A PIN tablet (`event_staff_accounts`, excluded) dies with its Event, so a
+ *     column with a key to one is emptied on restore (`set`, ruling 1274) and is
+ *     not here. The three left name a tablet with no key (`match_forfeits` and
+ *     the lock of `matches`): the copy keeps the id, no key refuses it, and it
+ *     names a tablet of the source Event or none. Restoring a copy does not
+ *     re-issue staff.
  *   - ORG-LEVEL catalogues. Rulesets, venues, compensation plans and clubs live
  *     beside the event, not inside it — they resolve on a same-org restore, and
  *     `remapRow` nulls the cross-org ones per table.
@@ -59,19 +64,14 @@ export const JSON_COLUMNS_WITHOUT_IDS = new Set<string>([
 export const FK_COLUMNS_NOT_REMAPPED = new Set<string>([
   // auth users / staff accounts
   'events.created_by_user_id',
-  'exchanges.staff_account_id',
   'match_events.by_user_id',
-  'match_events.staff_account_id',
   'match_forfeits.by_user_id',
   'match_forfeits.staff_account_id',
   'match_forfeits.voided_by_user_id',
   'match_forfeits.voided_by_staff_account_id',
   'match_penalties.by_user_id',
-  'match_penalties.staff_account_id',
   'match_protests.by_user_id',
-  'match_protests.staff_account_id',
   'match_lineups.by_user_id',
-  'match_lineups.staff_account_id',
   'matches.locked_by_user_id',
   'matches.locked_by_staff_account_id',
   'matches.scorekeeper_user_id',

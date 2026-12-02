@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MyClashArchive } from './archive.types';
 import { makeService } from './archive.fixtures';
+import { TABLE_TO_ARCHIVE_KEY } from './archive.tables';
 
 /**
  * A team bout whose hit, card and protest say who was on the piste (0297), and its line-ups (0296),
@@ -43,11 +44,24 @@ const ROWS = {
       match_rules_id: 'mr-1',
     },
   ],
+  // The PIN tablet of the piste (`staff-1`) recorded the clock press, a hit, the card, the protest
+  // and the line-ups.
+  match_events: [
+    {
+      id: 'me-1',
+      match_id: 'm-1',
+      client_uuid: 'cu-me-1',
+      staff_account_id: 'staff-1',
+      sequence: 1,
+      type: 'start',
+    },
+  ],
   exchanges: [
     {
       id: 'ex-1',
       match_id: 'm-1',
       client_uuid: 'cu-ex-1',
+      staff_account_id: 'staff-1',
       sequence: 1,
       red_team_slot_id: 'ts-anna',
       red_position: 1,
@@ -70,6 +84,7 @@ const ROWS = {
       id: 'mp-1',
       match_id: 'm-1',
       client_uuid: 'cu-mp-1',
+      staff_account_id: 'staff-1',
       team_id: 'tm-lyon',
       sequence: 1,
       team_slot_id: 'ts-anna',
@@ -81,6 +96,7 @@ const ROWS = {
       id: 'mpr-1',
       match_id: 'm-1',
       client_uuid: 'cu-mpr-1',
+      staff_account_id: 'staff-1',
       tournament_id: 't-1',
       team_id: 'tm-paris',
       sequence: 2,
@@ -210,9 +226,10 @@ describe.each(SCOPES)('the line-ups of an archive ($scope scope)', ({ generate, 
       match_id: bout,
       turn: 1,
       occurred_at: '2026-12-01T10:00:00+00:00',
-      // Who recorded it is no row of the archive: as on a card and a protest.
+      // Who recorded it is no row of the archive: an account outlives the Event, a PIN tablet does
+      // not (ruling 1274).
       by_user_id: 'user-claire',
-      staff_account_id: 'staff-1',
+      staff_account_id: null,
       voided: false,
       voided_reason: null,
     };
@@ -242,4 +259,26 @@ describe.each(SCOPES)('the line-ups of an archive ($scope scope)', ({ generate, 
     expect(inserted.team_slots).toHaveLength(2);
     expect(inserted).not.toHaveProperty('match_lineups');
   });
+});
+
+/**
+ * Ruling 1274. The PIN tablets of an Event go with it. A copy that named one would be refused on
+ * another server, or once its source Event is deleted (23503). The file keeps the tablet, so a file
+ * downloaded before the ruling restores too: the restore empties it.
+ */
+describe.each(SCOPES)('the PIN tablet of an archive ($scope scope)', ({ generate, target }) => {
+  it.each(['match_events', 'exchanges', 'match_penalties', 'match_protests', 'match_lineups'])(
+    'is in the file and not in the copy: %s',
+    async (table) => {
+      const { service, inserted } = makeService(structuredClone(ROWS));
+      const archive = await generate(service);
+      const key = TABLE_TO_ARCHIVE_KEY[table as keyof typeof TABLE_TO_ARCHIVE_KEY];
+      expect(archive.data[key]?.[0]?.['staff_account_id']).toBe('staff-1');
+
+      await restore(service, archive, target);
+      const copy = inserted[table] ?? [];
+      expect(copy.length).toBeGreaterThan(0);
+      expect(copy.map((row) => row['staff_account_id'])).toEqual(copy.map(() => null));
+    },
+  );
 });

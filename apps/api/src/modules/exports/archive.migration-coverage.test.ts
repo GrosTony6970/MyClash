@@ -250,6 +250,31 @@ describe('archive column coverage', () => {
     ).toEqual([]);
   });
 
+  it('empties on restore every key to a row that is deleted with its Event (ruling 1274)', () => {
+    // A table left out of the archive that names an Event or a Tournament loses its rows with
+    // them. A carried row that kept a key to one restores into a row that no longer exists
+    // (23503), or names the source Event's row: the restore empties it (`set`).
+    const { references } = buildMigrationSchema();
+    const deletedWithItsEvent = (table: string) =>
+      ARCHIVE_EXCLUDED_TABLES.has(table) &&
+      [...(references.get(table)?.values() ?? [])].some((to) =>
+        ['events', 'tournaments'].includes(to.table),
+      );
+    const checked: string[] = [];
+    const kept: string[] = [];
+    for (const table of [...ARCHIVE_COLLECTED_TABLES].sort()) {
+      for (const [column, to] of references.get(table) ?? []) {
+        if (!deletedWithItsEvent(to.table)) continue;
+        checked.push(`${table}.${column}`);
+        if (ARCHIVE_TABLES[table]?.set?.[column] !== null) kept.push(`${table}.${column}`);
+      }
+    }
+    expect(checked, 'sanity: the scan reaches the PIN tablet of a hit').toContain(
+      'exchanges.staff_account_id',
+    );
+    expect(kept, 'add `set: { <column>: null }` to the table in archive.tables.ts').toEqual([]);
+  });
+
   it('every JSON column on an archived table declares its ids or is declared id-free', () => {
     const unbucketed: string[] = [];
     for (const table of [...ARCHIVE_COLLECTED_TABLES].sort()) {
