@@ -4,6 +4,17 @@ import { apiFor, type Api } from './_api';
 import { ensurePersons } from './_bracket';
 import { createPoolTournament, readPoolMatches, type PoolMatch } from './_pool';
 import { aScheduledTeamBout } from './_team';
+import {
+  answerPicker,
+  changeFighter,
+  nameTeam,
+  onPisteLine,
+  pickerSides,
+  scoringColumn,
+  serverHits,
+  serverLineups,
+  slotOf,
+} from './_line-up';
 
 /**
  * A whole bout with no network, on the real pad under its real service worker
@@ -61,6 +72,11 @@ test('a whole bout runs with no network, and reaches the server when it is back'
  * The same bout with two teams on it (slice 1b-2): a team Pool bout started, scored, carded and
  * ended with no network. The pad derives each corner's side from the bout (`sideOf`), so the
  * card names the blue team and the result names the red team, never a Registration.
+ *
+ * Who is on (slice 2b): the red team is named, with a Reserve; the blue team is not. "Who
+ * starts?" asks the red side only, and the blue side runs as before. Dora, the Reserve, comes on
+ * for Anna at a halt and takes Anna's number 1. Once the line-ups are sent, a reload with no
+ * network still names Dora from the tablet's kept list, with the controls there.
  */
 test('a team bout runs with no network, and its card and its winner name the teams', async ({
   page,
@@ -71,7 +87,9 @@ test('a team bout runs with no network, and its card and its winner name the tea
   const api = apiFor(request);
   const { eventId, baseURL } = runContext();
   const staffBase = (process.env.E2E_STAFF_URL ?? `${baseURL}/staff`).replace(/\/$/, '');
-  const { bout } = await aScheduledTeamBout(api, eventId, 'offline-bout');
+  const { tournament, bout } = await aScheduledTeamBout(api, eventId, 'offline-bout');
+  const where = { eventId, tournamentId: tournament.id, teamId: bout.red_team_id! };
+  await nameTeam(api, where, { seats: ['Anna', 'Ben'], reserves: ['Dora'] });
   const serverBout = async () => api.json<ServerBout>(await api.get(`matches/${bout.id}`));
   const pad = padOf(page);
 
@@ -79,24 +97,52 @@ test('a team bout runs with no network, and its card and its winner name the tea
   await context.setOffline(true);
   await expect(pad.bar).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
   await pad.primary.click();
+  await expect(pickerSides(page), 'asked for the named side only').toHaveCount(1);
+  await expect(pickerSides(page)).toHaveAttribute('data-corner', 'red');
+  await answerPicker(page, { red: 'Anna' });
   await expect(pad.clock).toHaveAttribute('data-status', 'running');
   await pad.primary.click();
   await expect(pad.clock).toHaveAttribute('data-status', 'halted');
   await pad.redHit.click();
-  await expect.poll(() => queuedKinds(page)).toEqual(['press', 'press', 'exchange']);
+  await expect.poll(() => queuedKinds(page)).toEqual(['lineup', 'press', 'press', 'exchange']);
   await aYellowCardTo(page, 'blue', 'Left the piste');
-  await expect.poll(() => queuedKinds(page)).toEqual(['press', 'press', 'exchange', 'penalty']);
+  await changeFighter(page, 'red', 'Dora');
   await pad.redHit.click();
   await expect
     .poll(() => queuedKinds(page))
-    .toEqual(['press', 'press', 'exchange', 'penalty', 'exchange']);
-  await reloadOntoTheCopy(page, pad, 5);
-  await endOnTheTablet(page, pad, 6);
-  expect((await serverBout()).status).toBe('scheduled');
+    .toEqual(['lineup', 'press', 'press', 'exchange', 'penalty', 'lineup', 'exchange']);
+  await reloadOntoTheCopy(page, pad, 7);
+  await expect(onPisteLine(page, 'red')).toContainText('Dora');
+  expect((await serverBout()).status, 'nothing reached the server while offline').toBe('scheduled');
+
+  // Sent, then a reload with no network: who is on comes from the kept list alone.
+  await context.setOffline(false);
+  await expect.poll(() => queuedKinds(page), { timeout: 30_000 }).toEqual([]);
+  await context.setOffline(true);
+  await expect(pad.bar).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
+  await reloadOntoTheCopy(page, pad, 0);
+  await expect(onPisteLine(page, 'red'), 'still names who is on').toContainText('Dora');
+  await expect(scoringColumn(page, 'red').getByTestId('change-fighter')).toBeEnabled();
+  await expect(scoringColumn(page, 'blue').getByTestId('change-fighter')).toHaveCount(0);
+  await endOnTheTablet(page, pad, 1);
 
   await context.setOffline(false);
   await expect.poll(() => queuedKinds(page), { timeout: 30_000 }).toEqual([]);
   await expect.poll(async () => (await serverBout()).status, { timeout: 30_000 }).toBe('completed');
+  // One line-up row per turn, both red: Anna as 1, then Dora as Anna's 1.
+  const lineups = await serverLineups(api, bout.id);
+  expect(lineups.map((row) => [row.teamId, row.turn, row.position, row.name])).toEqual([
+    [bout.red_team_id, 1, 1, expect.stringContaining('Anna')],
+    [bout.red_team_id, 2, 1, expect.stringContaining('Dora')],
+  ]);
+  // Each hit names who was on; the unnamed blue side is stamped with nobody.
+  const [anna, dora] = [slotOf(lineups, 'Anna'), slotOf(lineups, 'Dora')];
+  expect(anna && dora && anna !== dora, 'two member rows').toBe(true);
+  const hits = await serverHits(api, bout.id);
+  expect(hits.map((hit) => [hit.red_team_slot_id, hit.red_position, hit.blue_position])).toEqual([
+    [anna, 1, null],
+    [dora, 1, null],
+  ]);
   const ended = await serverBout();
   expect({ red: ended.red_score, blue: ended.blue_score }).toEqual({ red: 4, blue: 0 });
   expect({ team: ended.winner_team_id, registration: ended.winner_registration_id }).toEqual({

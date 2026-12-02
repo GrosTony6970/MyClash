@@ -2,6 +2,7 @@ import { test, expect, type APIResponse, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor } from './_api';
 import { aScheduledTeamBout } from './_team';
+import * as lineUp from './_line-up';
 
 /**
  * Offline scoring durability (web-staff PWA) — drives the real scoring pad and
@@ -320,7 +321,9 @@ test('a team card queued offline reaches the server once, named by its team', as
   const api = apiFor(request);
   const { eventId, baseURL } = runContext();
   const staffBase = (process.env.E2E_STAFF_URL ?? `${baseURL}/staff`).replace(/\/$/, '');
-  const { bout } = await aScheduledTeamBout(api, eventId, 'offline-sync');
+  const { tournament, bout } = await aScheduledTeamBout(api, eventId, 'offline-sync');
+  const red = { eventId, tournamentId: tournament.id, teamId: bout.red_team_id! };
+  await lineUp.nameTeam(api, red, { seats: ['Anna', 'Ben'], reserves: [] });
   for (const action of ['start', 'halt']) {
     await api.ok(await api.post(`matches/${bout.id}/clock`, { data: { action } }));
   }
@@ -366,10 +369,15 @@ test('a team card queued offline reaches the server once, named by its team', as
     )
     .toEqual([{ kind: 'penalty', teamId: bout.red_team_id, registrationId: undefined }]);
   expect(await serverCards(), 'still offline: the server has no card').toEqual([]);
+  // Slice 2b: a change of fighter queued offline reaches the server once, counted on the wire.
+  await lineUp.changeFighter(page, 'red', 'Ben');
+  const [change] = await lineUp.queuedLineups(page);
+  const posts = lineUp.watchLineupPosts(page, bout.id);
 
   await context.setOffline(false);
   await expect(bar).toHaveAttribute('data-network', 'online', { timeout: 15_000 });
   await expect.poll(async () => (await queued(page)).length, { timeout: 20_000 }).toBe(0);
+  await expect.poll(() => posts.taken(change!.clientUuid).length, 'taken once').toBe(1);
   const named = (cards: Card[]) =>
     cards.map((card) => ({ team: card.team_id, registration: card.registration_id }));
   const once = [{ team: bout.red_team_id, registration: null }];
@@ -379,4 +387,6 @@ test('a team card queued offline reaches the server once, named by its team', as
   await expect(bar).toHaveAttribute('data-network', 'online', { timeout: 30_000 });
   await expect(bar).toHaveAttribute('data-pending', '0', { timeout: 15_000 });
   expect(named(await serverCards()), 'the drained card is not sent again').toEqual(once);
+  expect(posts.taken(change!.clientUuid), 'nor the change of fighter').toHaveLength(1);
+  expect((await lineUp.expectStoredTap(api, bout.id, change!)).position).toBe(2);
 });
