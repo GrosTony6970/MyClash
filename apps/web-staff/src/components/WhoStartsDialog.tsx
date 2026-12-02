@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type KeyboardEvent } from 'react';
 import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { FighterPicker } from '../hooks/useFighterPicker';
@@ -105,20 +105,33 @@ export function SideList({
   onPick: (key: string) => void;
 }) {
   const nameId = useId();
-  // One pick per team: a radio group named by the team (Tab to an entry, Space or Enter picks it).
+  // One pick per team: a radio group named by the team, the ARIA radio pattern. The group is one
+  // Tab stop (the pick, else the first entry); an arrow key moves to the next entry and picks it;
+  // Space or Enter picks the entry in focus.
+  const stop = side.entries.some((entry) => entry.key === chosen) ? chosen : side.entries[0]?.key;
+  const onArrow = (event: KeyboardEvent<HTMLButtonElement>, at: number) => {
+    const to = arrowTarget(event.key, at, side.entries.length);
+    const next = to === null ? undefined : side.entries[to];
+    if (to === null || !next) return;
+    event.preventDefault();
+    event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+    onPick(next.key);
+  };
   return (
     <div data-testid="fighter-picker-side" data-corner={side.corner}>
       <p id={nameId} className="mb-2 text-sm font-bold uppercase tracking-wide text-foreground">
         {side.teamName}
       </p>
       <div role="radiogroup" aria-labelledby={nameId} className="flex flex-col gap-2">
-        {side.entries.map((entry) => (
+        {side.entries.map((entry, at) => (
           <EntryButton
             key={entry.key}
             entry={entry}
             number={numberFor(side, entry)}
             selected={entry.key === chosen}
+            tabStop={entry.key === stop}
             onPick={() => onPick(entry.key)}
+            onKeyDown={(event) => onArrow(event, at)}
           />
         ))}
       </div>
@@ -126,16 +139,30 @@ export function SideList({
   );
 }
 
+/**
+ * The entry an arrow key moves to in a list of `count` (the ARIA radio pattern): down or right to
+ * the next, up or left to the one before, round from the last to the first. Null for another key.
+ */
+export function arrowTarget(key: string, at: number, count: number): number | null {
+  if (key === 'ArrowDown' || key === 'ArrowRight') return (at + 1) % count;
+  if (key === 'ArrowUp' || key === 'ArrowLeft') return (at - 1 + count) % count;
+  return null;
+}
+
 function EntryButton({
   entry,
   number,
   selected,
+  tabStop,
   onPick,
+  onKeyDown,
 }: {
   entry: PickerEntry;
   number: number;
   selected: boolean;
+  tabStop: boolean;
   onPick: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -143,8 +170,10 @@ function EntryButton({
       type="button"
       role="radio"
       aria-checked={selected}
+      tabIndex={tabStop ? 0 : -1}
       data-testid="who-starts-entry"
       onClick={onPick}
+      onKeyDown={onKeyDown}
       className={[
         'flex min-h-[48px] w-full items-center gap-3 rounded-lg border-2 px-4 py-2 text-left touch-manipulation',
         selected

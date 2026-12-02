@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { pickerEntries, type SideQuestion } from '../lib/fighter-picker';
 import { LYON_TEAM } from '../hooks/who-starts.fixtures';
-import { SideList } from './WhoStartsDialog';
+import { arrowTarget, SideList } from './WhoStartsDialog';
 
 vi.mock('@myclash/next-i18n/client', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
@@ -48,5 +48,30 @@ describe('a team’s list in the picker', () => {
 
     expect(checked).toEqual(['false', 'true', 'false', 'false']);
     expect(drawn(null)).not.toContain('aria-checked="true"');
+  });
+
+  // T11 review Minor 5: the ARIA radio pattern. Tab reaches a team's list once; arrows move in it.
+  it('is one Tab stop: the pick, else the first entry', () => {
+    const stops = (html: string) => [...html.matchAll(/tabindex="(-?\d)"/g)].map((m) => m[1]);
+
+    expect(stops(drawn('seat-2'))).toEqual(['-1', '0', '-1', '-1']);
+    expect(stops(drawn(null))).toEqual(['0', '-1', '-1', '-1']);
+  });
+});
+
+describe('an arrow key in a team’s list', () => {
+  it('moves down or right to the next entry, from the last to the first', () => {
+    expect(arrowTarget('ArrowDown', 0, 4)).toBe(1);
+    expect(arrowTarget('ArrowRight', 2, 4)).toBe(3);
+    expect(arrowTarget('ArrowDown', 3, 4)).toBe(0);
+  });
+
+  it('moves up or left to the entry before, from the first to the last', () => {
+    expect(arrowTarget('ArrowUp', 2, 4)).toBe(1);
+    expect(arrowTarget('ArrowLeft', 0, 4)).toBe(3);
+  });
+
+  it('leaves Tab, Space and Enter to the browser', () => {
+    for (const key of ['Tab', ' ', 'Enter']) expect(arrowTarget(key, 1, 4)).toBeNull();
   });
 });

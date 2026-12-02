@@ -17,8 +17,8 @@
  * number of who is on at Confirm; the dialog's preview may then differ from what is written.
  *
  * Confirm writes the changes, then runs what was asked for (the Start, or the round press; nothing
- * for "Change fighter"), so the queue holds the line-up before the press. Cancel writes nothing. All of it is the tablet's own store: it works
- * with no network.
+ * for "Change fighter"), so the queue holds the line-up before the press. Cancel writes nothing.
+ * All of it is the tablet's own store: it works with no network.
  */
 import { useCallback, useState } from 'react';
 import type { MatchInfo } from '../components/MatchView';
