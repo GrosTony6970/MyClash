@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { supabase } from '@/lib/supabase';
-import { deriveFreshness, shouldStartFallbackPoll, type Freshness } from '@myclash/ui';
+import {
+  createCoalescer,
+  deriveFreshness,
+  shouldStartFallbackPoll,
+  type Freshness,
+} from '@myclash/ui';
 import { boutPoll } from './bout-poll';
 import {
   mapMatchRow,
@@ -78,6 +83,10 @@ function toExchangeRow(raw: ExchangeChangeRaw): ExchangeRow {
   };
 }
 
+/** Who stands on each side, as one key: a Registration's or a team's id. */
+const sidesOf = (match: Pick<MatchRow, 'redSideId' | 'blueSideId'>) =>
+  `${match.redSideId ?? ''}|${match.blueSideId ?? ''}`;
+
 /** Visibility as an external store, so the interval is DERIVED in render rather
  *  than pushed through an effect (`react-hooks/set-state-in-effect` is an error
  *  here, and a subscription is what useSyncExternalStore is for). */
@@ -107,7 +116,7 @@ export interface MatchLiveChannelOptions {
    * live channel. Deliberately NOT a dependency of the channel effect: a status
    * change must not tear down and rejoin the websocket.
    */
-  match: Pick<MatchRow, 'status' | 'hiddenFromPublic'>;
+  match: Pick<MatchRow, 'status' | 'hiddenFromPublic' | 'redSideId' | 'blueSideId'>;
   /** `disable_realtime` kill-switch: skip the websocket, poll only. */
   realtimeDisabled: boolean;
   /**
@@ -121,10 +130,15 @@ export interface MatchLiveChannelOptions {
   setExchanges: Dispatch<SetStateAction<ExchangeRow[]>>;
   setPenalties: Dispatch<SetStateAction<MatchPenaltyRow[]>>;
   setProtests: Dispatch<SetStateAction<MatchProtest[]>>;
+  /**
+   * Re-reads who is on the piste (`/matches/:id/lineups`). A line-up's realtime row carries no
+   * name, so the channel never merges it: it asks for the list, coalesced (slice 2b, call 10).
+   */
+  refreshLineups: () => Promise<void>;
 }
 
 /**
- * Keeps the public match page live: a Supabase realtime channel with seven
+ * Keeps the public match page live: a Supabase realtime channel with eight
  * `postgres_changes` bindings, plus a polling fallback for when that channel
  * cannot connect.
  *
@@ -167,6 +181,7 @@ export function useMatchLiveChannel({
   setExchanges,
   setPenalties,
   setProtests,
+  refreshLineups,
 }: MatchLiveChannelOptions): Freshness {
   // Optimistic: the chip must not flash in the moment before the channel
   // reports SUBSCRIBED.
@@ -180,6 +195,12 @@ export function useMatchLiveChannel({
   const [now, setNow] = useState(0);
   const wasDisconnected = useRef(false);
   const visible = useDocumentVisible();
+  // Who stands on each side, as last drawn: a colour swap moves each team whole (closing D Minor
+  // 2). Read by the channel, which must not rejoin when the bout changes.
+  const sides = useRef(sidesOf(match));
+  useEffect(() => {
+    sides.current = sidesOf(match);
+  });
 
   // The kill-switch degrades us before any channel exists, so it is folded in
   // here rather than tracked as state.
@@ -224,6 +245,9 @@ export function useMatchLiveChannel({
     // effect above is running; there is nothing to do here.
     if (realtimeDisabled) return;
 
+    // One read for a burst of line-up rows (a reset voids them all at once).
+    const lineups = createCoalescer(refreshLineups, 200);
+    const whole = createCoalescer(refresh, 200);
     const channel = supabase
       .channel(`match:${matchId}:live`)
       .on(
@@ -304,11 +328,23 @@ export function useMatchLiveChannel({
           setProtests((prev) => prev.map((protest) => (protest.id === raw.id ? raw : protest)));
         },
       )
+      // Who is on: the raw row carries no name, so the list is read again, never merged.
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'match_lineups', filter: `match_id=eq.${matchId}` },
+        () => lineups.schedule(),
+      )
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'matches', filter: `id=eq.${matchId}` },
         (payload) => {
-          setMatch(mapMatchRow(payload.new as Record<string, unknown>));
+          const next = mapMatchRow(payload.new as Record<string, unknown>);
+          setMatch(next);
+          // Another side (a colour swap, a side filled): the names are the summary's, and who
+          // is on follows the team. The whole bout is read again, the summary with it.
+          if (sidesOf(next) === sides.current) return;
+          sides.current = sidesOf(next);
+          whole.schedule();
         },
       )
       .subscribe((status) => {
@@ -329,6 +365,8 @@ export function useMatchLiveChannel({
       });
 
     return () => {
+      lineups.cancel();
+      whole.cancel();
       void supabase.removeChannel(channel);
     };
   }, [
@@ -340,6 +378,7 @@ export function useMatchLiveChannel({
     setExchanges,
     setPenalties,
     setProtests,
+    refreshLineups,
   ]);
 
   // Re-derived on every render rather than stored: `stale` is a function of how

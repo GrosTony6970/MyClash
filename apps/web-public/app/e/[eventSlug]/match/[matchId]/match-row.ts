@@ -44,6 +44,9 @@ export interface MatchRow {
    */
   redSideId: string | null;
   blueSideId: string | null;
+  /** A team side's team, for who is on the piste (slice 2b); null on a Fighter's side. */
+  redTeamId: string | null;
+  blueTeamId: string | null;
   /** The winner's side key. It outranks the scores: a forfeit can win on the lower one. */
   winnerSideId: string | null;
   // Best-of-N round state (defaults reproduce a single round). bestOf itself is
@@ -102,6 +105,8 @@ export function mapMatchRow(raw: Record<string, unknown>): MatchRow {
     // A side is a Registration or a team (0282): a team bout leaves the Registration columns null.
     redSideId: sideKey(id('red_registration_id'), id('red_team_id')),
     blueSideId: sideKey(id('blue_registration_id'), id('blue_team_id')),
+    redTeamId: id('red_team_id'),
+    blueTeamId: id('blue_team_id'),
     winnerSideId: sideKey(id('winner_registration_id'), id('winner_team_id')),
     currentRound: (raw['current_round'] as number | null) ?? 1,
     redRoundWins: (raw['red_round_wins'] as number | null) ?? 0,
