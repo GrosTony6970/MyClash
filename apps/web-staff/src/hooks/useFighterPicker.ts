@@ -5,16 +5,19 @@
  * at each "Start round N", and "Change fighter" at a halt. The list, the pre-choice and the pick
  * are pure (`lib/fighter-picker.ts`); this reads the tablet and writes.
  *
- * WHAT IS ASKED is read from the tablet at the tap (`readLineupUnion`: the kept line-ups and the
- * queued changes; `readStandingRows` for "Change fighter"), never from the screen's copy: the
- * answer decides what is written. Race: a list read between the question and Confirm can bring
- * another tablet's entry; the pick is then written as a new change, with the number the question
- * showed (the one on before the mistaken pick). Accepted: one tablet per piste (ruling 1279).
+ * WHAT IS ASKED is read from the tablet at the tap (`readStandingRows`: the kept line-ups and the
+ * queued changes, and each side without a change a pick now rewrites), never from the screen's
+ * copy. What it shows of a Reserve's number is a preview.
+ *
+ * Race: the tablet's state can move between the question and Confirm. A queued hit is sent while
+ * the dialog is open (filed in `synced`), or a list read brings another tablet's entry: a pick the
+ * question read as a rewrite is then a new change. So the pick carries WHO was picked, never a
+ * Reserve's number: the turn, the rewrite and the number are decided together in the one
+ * transaction that writes the change (`queueLineup` → `turnFor`, call 5). A new change takes the
+ * number of who is on at Confirm; the dialog's preview may then differ from what is written.
  *
  * Confirm writes the changes, then runs what was asked for (the Start, or the round press; nothing
- * for "Change fighter"), so the queue holds the line-up before the press. The turn of each change,
- * and whether it rewrites the side's last one, are decided in the transaction that writes it
- * (`queueLineup`, call 5). Cancel writes nothing. All of it is the tablet's own store: it works
+ * for "Change fighter"), so the queue holds the line-up before the press. Cancel writes nothing. All of it is the tablet's own store: it works
  * with no network.
  */
 import { useCallback, useState } from 'react';
@@ -30,7 +33,6 @@ import {
   type WhoStartsQuestion,
 } from '../lib/fighter-picker';
 import { boutNames } from '../lib/held-hit';
-import { readLineupUnion, type UnionRow } from '../offline/kept-lineups';
 import { queueLineup } from '../offline/lineup-queue';
 import { readStandingRows } from '../offline/lineup-turn';
 import type { SyncEngine } from '../offline/sync';
@@ -40,23 +42,24 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 type Proceed = () => Promise<unknown> | void;
 
 /**
- * The rows the question stands on. "Change fighter" on a team: without the side's change a pick
- * now rewrites (`readStandingRows`), so a correction's leaving Fighter is the one on before the
- * mistaken pick (ruling 1187).
+ * The question, read from the tablet at the tap. A bout with no named side reads nothing. Each
+ * named side's rows are read without the change a pick now rewrites (`readStandingRows`), so a
+ * correction's leaving Fighter is the one on before the mistaken pick (ruling 1187), at "Change
+ * fighter" and at "Who starts?" alike.
  */
-function rowsFor(match: MatchInfo, occasion: WhoStartsOccasion): Promise<UnionRow[]> {
-  if (occasion.kind !== 'change') return readLineupUnion(match.id);
-  const teamId = occasion.corner === 'red' ? match.redTeamId : match.blueTeamId;
-  return teamId ? readStandingRows(match.id, teamId) : readLineupUnion(match.id);
-}
-
-/** The question, read from the tablet at the tap. A bout with no named side reads nothing. */
 export function questionFor(
   match: MatchInfo,
   occasion: WhoStartsOccasion,
 ): Promise<WhoStartsQuestion | null> {
-  if (namedCorners(match).length === 0) return Promise.resolve(null);
-  return rowsFor(match, occasion).then((union) => questionOf(match, union, occasion));
+  const corners = namedCorners(match);
+  if (corners.length === 0) return Promise.resolve(null);
+  const teamIds = corners.flatMap((corner) => {
+    const teamId = corner === 'red' ? match.redTeamId : match.blueTeamId;
+    return teamId ? [teamId] : [];
+  });
+  return readStandingRows(match.id, teamIds).then(({ union, standing }) =>
+    questionOf(match, union, occasion, standing),
+  );
 }
 
 /**

@@ -14,6 +14,7 @@ import { db } from '../offline/db';
 import { keepList } from '../offline/kept-bout';
 import { FORMAT } from '../offline/pad-series.fixtures';
 import { queueLineup } from '../offline/lineup-queue';
+import { enqueue } from '../offline/outbox';
 import { queuePress, queueRoundPress } from '../offline/press-queue';
 import type { WhoStartsOccasion, WhoStartsQuestion } from '../lib/fighter-picker';
 import { answerThen, askThen } from './useFighterPicker';
@@ -210,6 +211,95 @@ describe('"Start round 2" (ruling 1186)', () => {
       'lineup team-paris 1 1 slot-marc',
       'round advance',
     ]);
+  });
+});
+
+// T10 fix round. Round 1 ends; at that halt "Change fighter" puts Ben (2) on for Anna (1). A pick
+// at "Start round 2" with no run and no entry since rewrites Ben's change (rulings 1187, 1226), so
+// the Fighter who leaves is Anna: a Reserve takes Anna's number, the same rule as "Change fighter".
+describe('"Start round 2" after a change of fighter at the halt', () => {
+  const benAtTheHalt = () =>
+    queueLineup({
+      matchId: 'm1',
+      bout: BOUT,
+      pick: {
+        teamId: 'team-lyon',
+        teamName: 'Lyon',
+        position: 2,
+        teamSlotId: 'slot-ben',
+        name: 'Ben',
+      },
+    });
+  const lyonChanges = async () =>
+    (await db.outbox.orderBy('id').toArray()).flatMap((row) =>
+      row.lineup?.teamId === 'team-lyon' ? [row] : [],
+    );
+  const chloeAtRound2 = async () => {
+    const question = await ask(ROUND_2, pressRound2);
+    expect(question?.sides[0]?.chosen, 'pre-filled with who is on now').toBe('seat-2');
+    await answerThen(
+      TEAM_BOUT,
+      question!,
+      { red: 'reserve-slot-chloe', blue: 'seat-1' },
+      pressRound2,
+      null,
+    );
+    return lyonChanges();
+  };
+  const marc = lineupRow({
+    id: 'lu-m',
+    teamId: 'team-paris',
+    teamSlotId: 'slot-marc',
+    name: 'Marc',
+  });
+
+  it('Chloé rewrites Ben’s change and takes Anna’s number 1', async () => {
+    await keepList('m1', 'lineups', [lineupRow(), marc]);
+    await pressStart();
+    await benAtTheHalt();
+
+    const [ben, chloe] = await chloeAtRound2();
+    expect(chloe?.lineup).toMatchObject({
+      turn: 2,
+      position: 1,
+      teamSlotId: 'slot-chloe',
+      rewrites: ben?.clientUuid,
+    });
+  });
+
+  it('a hit since Ben came on: a new turn, Chloé takes Ben’s 2 (ruling 1191)', async () => {
+    await keepList('m1', 'lineups', [lineupRow(), marc]);
+    await pressStart();
+    await benAtTheHalt();
+    await enqueue({
+      clientUuid: crypto.randomUUID(),
+      matchId: 'm1',
+      sequence: 1,
+      type: 'clean',
+      occurredAt: new Date(Date.now() + 1000).toISOString(),
+      firstStrikerColor: 'red',
+      firstStrikeValue: 2,
+      bout: BOUT,
+    });
+
+    const [, chloe] = await chloeAtRound2();
+    expect(chloe?.lineup).toMatchObject({ turn: 3, position: 2, rewrites: null });
+  });
+
+  it('ruling 1282: Chloé, who took 3 earlier in the Match, keeps 3', async () => {
+    const chloeAsThree = { id: 'lu-2', turn: 2, position: 3, teamSlotId: 'slot-chloe' };
+    const annaBack = { id: 'lu-3', turn: 3, occurredAt: '2026-12-02T10:02:00.000Z' };
+    await keepList('m1', 'lineups', [
+      lineupRow(),
+      lineupRow({ ...chloeAsThree, name: 'Chloé', occurredAt: '2026-12-02T10:01:00.000Z' }),
+      lineupRow(annaBack),
+      marc,
+    ]);
+    await pressStart();
+    await benAtTheHalt();
+
+    const [ben, chloe] = await chloeAtRound2();
+    expect(chloe?.lineup).toMatchObject({ turn: 4, position: 3, rewrites: ben?.clientUuid });
   });
 });
 

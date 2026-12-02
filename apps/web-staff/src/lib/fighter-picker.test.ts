@@ -6,15 +6,18 @@
 import { createTranslator } from '@myclash/i18n/runtime';
 import { messages } from '@myclash/i18n/staff';
 import { describe, expect, it } from 'vitest';
+import type { UnionRow } from '../offline/kept-lineups';
 import {
   changesOf,
   isAnswered,
+  numberFor,
   pickerEntries,
   pickerEntryLabel,
   questionOf,
   reserveMark,
   type WhoStartsQuestion,
 } from './fighter-picker';
+import { reserveNumberOf } from './reserve-number';
 import {
   LYON_TEAM,
   ROUND_2,
@@ -28,6 +31,19 @@ const fr = createTranslator(messages.fr);
 
 const redOf = (question: WhoStartsQuestion | null) =>
   question?.sides.find((side) => side.corner === 'red');
+
+/**
+ * Chloé's number on Lyon's side: as the dialog shows it, and as the queue writes it from the same
+ * rows (`reserveNumberOf`; no change rewritten here, so the rows stood on are the union).
+ */
+function chloeNumber(question: WhoStartsQuestion, union: readonly UnionRow[]) {
+  const side = redOf(question)!;
+  const chloe = side.entries.find((entry) => entry.key === 'reserve-slot-chloe')!;
+  return {
+    shown: numberFor(side, chloe),
+    written: reserveNumberOf(union, 'team-lyon', 'slot-chloe'),
+  };
+}
 
 describe('the list of a side', () => {
   it('lists seats 1..size, then the Reserves, marked', () => {
@@ -123,10 +139,12 @@ describe('the change a pick writes', () => {
     ]);
   });
 
+  // T10 fix round: the pick names WHO; the queue decides a Reserve's number as it writes.
   it('a Reserve takes the pre-chosen number (ruling 1191)', () => {
     const [lyon] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
 
-    expect(lyon).toMatchObject({ position: 1, teamSlotId: 'slot-chloe', name: 'Chloé' });
+    expect(lyon).toMatchObject({ position: null, teamSlotId: 'slot-chloe', name: 'Chloé' });
+    expect(chloeNumber(question, [])).toEqual({ shown: 1, written: 1 });
   });
 });
 
@@ -155,7 +173,8 @@ describe('"Start round N" (ruling 1186)', () => {
     const [ben] = changesOf(question, { red: 'seat-2', blue: 'seat-1' });
     expect(ben).toMatchObject({ teamId: 'team-lyon', position: 2, teamSlotId: 'slot-ben' });
     const [chloe] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
-    expect(chloe).toMatchObject({ position: 1, teamSlotId: 'slot-chloe' });
+    expect(chloe).toMatchObject({ position: null, teamSlotId: 'slot-chloe' });
+    expect(chloeNumber(question, union)).toEqual({ shown: 1, written: 1 });
   });
 
   // Ruling 1282: Chloé took number 1 for Anna in round 1; Ben (2) is on at "Start round 2".
@@ -167,8 +186,8 @@ describe('"Start round N" (ruling 1186)', () => {
     ];
     const question = questionOf(TEAM_BOUT, union, ROUND_2)!;
 
-    const [chloe] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
-    expect(chloe).toMatchObject({ position: 1, teamSlotId: 'slot-chloe' });
+    expect(redOf(question)?.number, 'the number of who is on').toBe(2);
+    expect(chloeNumber(question, union)).toEqual({ shown: 1, written: 1 });
   });
 
   // Ruling 1202: a relay started on a pad of before 2b reaches round 2 with no line-up.
@@ -180,7 +199,6 @@ describe('"Start round N" (ruling 1186)', () => {
       ['blue', null, 1],
     ]);
     expect(isAnswered(question, { red: undefined, blue: undefined })).toBe(false);
-    const [lyon] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
-    expect(lyon).toMatchObject({ position: 1, teamSlotId: 'slot-chloe' });
+    expect(chloeNumber(question, [])).toEqual({ shown: 1, written: 1 });
   });
 });

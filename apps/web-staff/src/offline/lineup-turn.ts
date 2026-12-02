@@ -8,15 +8,26 @@
  * Read inside `queueLineup`'s ONE transaction over `outbox`, `reads`, `rejected` and `synced`, never
  * from the screen's copy: a row sent a second ago (Ben, online, gone from the queue) still counts
  * as tapped here through its kept local fields.
+ *
+ * A Reserve's number is decided here too, from the same read (T10 fix round): the screen's number
+ * is a preview. Story: a hit waits in the queue; Ben is picked by mistake; the correction dialog
+ * reads "rewrite" and shows Chloé as Anna's 1; while it is open the hit is sent, so Confirm writes
+ * a new turn, and Chloé must take Ben's 2. The number and the turn come from one read.
  */
 import { nextTurnOf, onPisteOf } from '@myclash/types/lineups';
+import { reserveNumberOf } from '../lib/reserve-number';
 import { db, isSheetEntry, type LineupChange } from './db';
 import { keptList } from './kept-bout';
 import { lineupEntriesIn, type OwnTap, type UnionEntry, type UnionRow } from './kept-lineups';
 import { lastRunOf } from './press-queue';
 
-/** The pick of a change of fighter: what the official chose, before its turn is decided. */
-export type LineupPick = Omit<LineupChange, 'turn' | 'rewrites'>;
+/**
+ * The pick of a change of fighter: who the official chose, before its turn is decided. `position`
+ * is a seat's own number; null for a Reserve, whose number the queue decides (`reserveNumberOf`).
+ */
+export type LineupPick = Omit<LineupChange, 'turn' | 'rewrites' | 'position'> & {
+  position: number | null;
+};
 
 /**
  * Does a new change rewrite the side's current one? Only when that change was tapped on this
@@ -76,47 +87,68 @@ function currentOf(entries: readonly UnionEntry[], teamId: string): UnionEntry |
 }
 
 /**
- * The union with the side's change a pick written now rewrites (null: the pick is a new change),
- * read inside the caller's transaction over `outbox`, `reads`, `rejected` and `synced`.
+ * The union; for a side, the change a pick written now rewrites (null: the pick is a new change);
+ * and the rows that pick stands on (the union without that change). Read inside the caller's
+ * transaction over `outbox`, `reads`, `rejected` and `synced`.
  */
-async function unionAndRewrite(matchId: string, teamId: string) {
+async function unionAndRewrites(matchId: string) {
   const [entries, sheetTimes, lastRunId] = await Promise.all([
     lineupEntriesIn(matchId),
     sheetTimesOf(matchId),
     lastRunOf(matchId),
   ]);
-  const current = currentOf(entries, teamId);
-  const rewritten = current && rewritesChange(current.tap, sheetTimes, lastRunId) ? current : null;
-  return { entries, rewritten };
+  const rewrittenOf = (teamId: string): UnionEntry | null => {
+    const current = currentOf(entries, teamId);
+    return current && rewritesChange(current.tap, sheetTimes, lastRunId) ? current : null;
+  };
+  const standingOf = (rewritten: UnionEntry | null) =>
+    entries.filter((entry) => entry !== rewritten).map(({ row }) => row);
+  return { rows: entries.map(({ row }) => row), rewrittenOf, standingOf };
 }
 
 /**
- * The turn and the rewrite of `pick`, read inside the caller's transaction over `outbox`, `reads`,
- * `rejected` and `synced`. Null when the pick is who is on already: nothing is written.
+ * The turn, the rewrite and the number of `pick`, read inside the caller's transaction over
+ * `outbox`, `reads`, `rejected` and `synced`. A Reserve's number comes from the same read as the
+ * turn (`reserveNumberOf`). Null when the pick is who is on already: nothing is written.
  */
 export async function turnFor(
   matchId: string,
   pick: LineupPick,
-): Promise<Pick<LineupChange, 'turn' | 'rewrites'> | null> {
-  const { entries, rewritten } = await unionAndRewrite(matchId, pick.teamId);
-  const rows = entries.map(({ row }) => row);
+): Promise<Pick<LineupChange, 'turn' | 'rewrites' | 'position'> | null> {
+  const { rows, rewrittenOf, standingOf } = await unionAndRewrites(matchId);
+  const rewritten = rewrittenOf(pick.teamId);
+  const position =
+    pick.position ?? reserveNumberOf(standingOf(rewritten), pick.teamId, pick.teamSlotId);
   const on = onPisteOf(rows, pick.teamId);
-  if (on?.position === pick.position && on.teamSlotId === pick.teamSlotId) return null;
-  if (rewritten) return { turn: rewritten.row.turn, rewrites: rewritten.tap!.clientUuid };
-  return { turn: nextTurnOf(rows, pick.teamId), rewrites: null };
+  if (on?.position === position && on.teamSlotId === pick.teamSlotId) return null;
+  if (rewritten) return { turn: rewritten.row.turn, rewrites: rewritten.tap!.clientUuid, position };
+  return { turn: nextTurnOf(rows, pick.teamId), rewrites: null, position };
+}
+
+/** What a picker's question stands on: the union, and the standing rows of each side asked. */
+export interface PickerRows {
+  union: UnionRow[];
+  /** By team id: the rows a change of that side picked now stands on. */
+  standing: Record<string, UnionRow[]>;
 }
 
 /**
- * The rows a change of `teamId` picked now stands on (ruling 1187; T6 fix 2): the union without
- * the side's current change when a pick now rewrites it. That change never really happened (Ben
- * picked by mistake, then Chloé): the Fighter who leaves is the one on before it (Anna), and
- * Chloé takes Anna's number. "Change fighter" builds its question on these rows. The same rule as
- * `turnFor`, in ONE read transaction over the same four tables; `turnFor` decides again when the
- * pick is written.
+ * The rows a change of each of `teamIds` picked now stands on (ruling 1187; T6 fix 2, T10 fix):
+ * the union without the side's current change when a pick now rewrites it. That change never
+ * really happened (Ben picked by mistake, then Chloé): the Fighter who leaves is the one on before
+ * it (Anna), and Chloé takes Anna's number. "Change fighter" and "Who starts?" (its numbers) build
+ * on these rows; "Who starts?" pre-fills from the whole union (who is on now). The same rule as
+ * `turnFor`, in ONE read transaction over the same four tables. What the question shows is a
+ * preview: `turnFor` decides the turn and a Reserve's number again when the pick is written.
  */
-export function readStandingRows(matchId: string, teamId: string): Promise<UnionRow[]> {
+export function readStandingRows(matchId: string, teamIds: readonly string[]): Promise<PickerRows> {
   return db.transaction('r', [db.outbox, db.reads, db.rejected, db.synced], async () => {
-    const { entries, rewritten } = await unionAndRewrite(matchId, teamId);
-    return entries.filter((entry) => entry !== rewritten).map(({ row }) => row);
+    const { rows, rewrittenOf, standingOf } = await unionAndRewrites(matchId);
+    return {
+      union: rows,
+      standing: Object.fromEntries(
+        teamIds.map((teamId) => [teamId, standingOf(rewrittenOf(teamId))]),
+      ),
+    };
   });
 }

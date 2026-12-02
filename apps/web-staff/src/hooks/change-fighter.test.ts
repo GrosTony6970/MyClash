@@ -18,7 +18,8 @@ import {
 } from '../lib/fighter-picker';
 import { db } from '../offline/db';
 import { keepList } from '../offline/kept-bout';
-import { enqueue } from '../offline/outbox';
+import { enqueue, markSynced } from '../offline/outbox';
+import { queueRoundPress } from '../offline/press-queue';
 import { BOUT } from '../offline/sync.press.fixtures';
 import { answerThen, askThen } from './useFighterPicker';
 import { LYON_TEAM, TEAM_BOUT, lineupRow } from './who-starts.fixtures';
@@ -65,7 +66,7 @@ async function changeTo(pick: string | null): Promise<WhoStartsQuestion> {
 }
 
 beforeEach(async () => {
-  await Promise.all([db.outbox.clear(), db.reads.clear()]);
+  await Promise.all([db.outbox.clear(), db.reads.clear(), db.synced.clear()]);
   vi.stubGlobal(
     'fetch',
     vi.fn(() => Promise.reject(new Error('no network'))),
@@ -218,23 +219,62 @@ describe('a correction of a mistaken pick', () => {
     expect(chloe?.lineup?.rewrites).toBe(ben?.clientUuid);
   });
 
-  it('at "Who starts?": Ben picked over Anna, then Chloé before the Start: number 1', async () => {
+  // T10 review Minor 1: driven at "Start round 2" and its 0-halt before any Resume, the path the
+  // screen allows ("Change fighter" is live only at a halt of a bout in play).
+  it('"Who starts round 2?" Ben over Anna, then Chloé at the 0-halt: number 1', async () => {
+    await keepList('m1', 'lineups', turns([1, 'slot-anna']));
+    const pressRound2 = () =>
+      queueRoundPress({ matchId: 'm1', action: 'advance', round: 2, bout: BOUT });
+    let opened: WhoStartsQuestion | null = null;
+    await askThen(TEAM_BOUT, { kind: 'round', round: 2 }, pressRound2, (question) => {
+      opened = question;
+    });
+    await answerThen(TEAM_BOUT, opened!, { red: 'seat-2', blue: 'seat-1' }, pressRound2, null);
+    const question = await changeTo('reserve-slot-chloe');
+
+    expect(question.sides[0]).toMatchObject({ chosen: 'seat-2', number: 1 });
+    const rows = await db.outbox.orderBy('id').toArray();
+    expect(rows.map((row) => row.kind)).toEqual(['lineup', 'lineup', 'round', 'lineup']);
+    expect(await queue()).toContain('2 1 slot-chloe');
+    const [ben, , chloe] = await lineups();
+    expect(chloe?.lineup?.rewrites).toBe(ben?.clientUuid);
+  });
+
+  // T10 review Important 1: the question and the write read the tablet at two moments. A hit waits
+  // in the queue (before Ben's tap); the correction opens as a rewrite and shows Chloé as 1; while
+  // it is open the hit is sent and filed in `synced`. Confirm writes a new turn: Chloé leaves Ben's
+  // 2 for herself, never Anna's 1 (ruling 1282 would keep a wrong number all Match).
+  it('a hit sent while the correction is open: a new turn, Chloé takes Ben’s 2', async () => {
+    await keepList('m1', 'lineups', turns([1, 'slot-anna']));
+    const hitUuid = crypto.randomUUID();
+    const hitId = await enqueue({
+      clientUuid: hitUuid,
+      matchId: 'm1',
+      sequence: 1,
+      type: 'clean',
+      occurredAt: new Date(Date.now() - 60_000).toISOString(),
+      firstStrikerColor: 'red',
+      firstStrikeValue: 2,
+      bout: BOUT,
+    });
+    await changeTo('seat-2');
     let opened: WhoStartsQuestion | null = null;
     await askThen(
       TEAM_BOUT,
-      { kind: 'start' },
+      CHANGE_RED,
       () => undefined,
       (question) => {
         opened = question;
       },
     );
-    await answerThen(TEAM_BOUT, opened!, { red: 'seat-2', blue: 'seat-1' }, () => undefined, null);
-    const question = await changeTo('reserve-slot-chloe');
+    expect(opened!.sides[0], 'the dialog read a rewrite').toMatchObject({ number: 1 });
 
-    expect(question.sides[0]).toMatchObject({ chosen: null, number: 1 });
-    expect(await queue()).toEqual(['1 2 slot-ben', '1 1 slot-marc', '1 1 slot-chloe']);
-    const [ben, , chloe] = await lineups();
-    expect(chloe?.lineup?.rewrites).toBe(ben?.clientUuid);
+    await markSynced(hitId, hitUuid, 'm1', 1, 'ex-1');
+    await answerThen(TEAM_BOUT, opened!, { red: 'reserve-slot-chloe' }, () => undefined, null);
+
+    const [ben, chloe] = (await lineups()).map((row) => row.lineup);
+    expect(ben).toMatchObject({ turn: 2, position: 2, teamSlotId: 'slot-ben' });
+    expect(chloe).toMatchObject({ turn: 3, position: 2, teamSlotId: 'slot-chloe', rewrites: null });
   });
 
   it('a hit since Ben came on: a new turn, Chloé takes Ben’s 2', async () => {
