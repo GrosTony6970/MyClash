@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { FighterPicker } from '../hooks/useFighterPicker';
@@ -27,6 +27,28 @@ function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
 }
 
 /**
+ * Gives the focus back to the button that opened the dialog once Confirm's writes end (F1 review,
+ * Minor 1). Confirm closes the dialog and makes the clock buttons busy in one render, so the trap
+ * gives the focus back to a disabled Start, which cannot take it, and a keyboard user lands on the
+ * page. When the writes end, the Start (now Pause) is live again: it takes the focus, unless the
+ * focus went somewhere else meanwhile. After Cancel, or when the opener stays live (the round
+ * break's button, "Change fighter"), the trap has already given it back and this does nothing.
+ */
+function useFocusBackAfterPress(open: boolean, pressing: boolean) {
+  const opener = useRef<HTMLElement | null>(null);
+  // A layout effect: it runs before the trap (a passive effect) moves the focus into the dialog.
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement as HTMLElement | null;
+  }, [open]);
+  useEffect(() => {
+    if (open || pressing) return;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (lost && opener.current?.isConnected) opener.current.focus();
+    opener.current = null;
+  }, [open, pressing]);
+}
+
+/**
  * The fighter picker (slice 2b, calls 7 and 8): "Who starts?" asks both named sides at once, at the
  * Start of a team bout and at each "Start round N"; "Change fighter" asks its one side at a halt.
  * The logic is `useFighterPicker`; this draws it.
@@ -38,6 +60,7 @@ function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
 export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
   const { t } = useI18n();
   const { question } = picker;
+  useFocusBackAfterPress(question !== null, picker.pressing);
   const title = titleOf(question, t);
   const waiting =
     question?.occasion.kind === 'change'

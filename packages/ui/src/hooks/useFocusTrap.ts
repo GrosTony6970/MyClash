@@ -7,7 +7,8 @@ import { useEffect, useRef, type RefObject } from 'react';
  * caller gives one and it answers an element: a side panel that moved to another row gives focus
  * back to that row, not to the row it opened on (ruling 912).
  *
- * Used by Modal, ConfirmDialog, PromptDialog, and the mobile sidebar drawer.
+ * Used by Modal, ConfirmDialog, PromptDialog, AiKeyFormDialog, and the mobile sidebar drawers of
+ * web-admin's two shells (OrganizerAdminShell, SuperAdminShell).
  */
 const FOCUSABLE_SELECTORS = [
   'a[href]',

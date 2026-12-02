@@ -317,14 +317,21 @@ describe('the screens', () => {
 
   // T5 review Minor 2: the Start confirmed online after a tap offline is pressed as online. The
   // press read the network and the rules of the render of the tap, not of the Confirm.
+  // Closing C Minor 2: a layout effect, as the Space listener's, so a key pressed before this
+  // render's passive effects run cannot press with the render before's network and rules.
   it('Confirm presses with the screen as it is at Confirm, not as it was at the tap', () => {
     expect(view).toMatch(
-      /const pressLatest = useRef\(pressClock\);\s+useEffect\(\(\) => \{\s+pressLatest\.current = pressClock;\s+\}, \[pressClock\]\);/,
+      /const pressLatest = useRef\(pressClock\);\s+useLayoutEffect\(\(\) => \{\s+pressLatest\.current = pressClock;\s+\}, \[pressClock\]\);/,
     );
     expect(view).not.toContain('() => pressClock(action)');
     expect(view).toContain('const whoStarts = useFighterPicker({');
     expect(view).toContain('const askWhoStarts = whoStarts.ask;');
     expect(view).toContain('<WhoStartsDialog picker={whoStarts} />');
+  });
+
+  // Closing C Minor 3: the clock buttons' own busy path, from Confirm until the press is written.
+  it('the clock buttons stay busy while a Confirm writes', () => {
+    expect(view).toContain('clockLoading={clockLoading || whoStarts.pressing}');
   });
 
   it('the round hook is handed the same ask, and the round break still calls the hook', () => {

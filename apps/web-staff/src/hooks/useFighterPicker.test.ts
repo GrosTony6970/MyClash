@@ -1,7 +1,8 @@
 /**
  * The picker's hook on the bout's screen (slice 2b, call 7): what the official sees when the tablet
  * cannot read who is on, and what Cancel does. The pad has no React test setup: React's two hooks
- * are stood in for, and the hook's one state is kept between two draws, as React keeps it.
+ * are stood in for, and the hook's states are kept between two draws, by their order, as React
+ * keeps them.
  */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,23 +11,31 @@ import { queuePress } from '../offline/press-queue';
 import { useFighterPicker } from './useFighterPicker';
 import { START, TEAM_BOUT } from './who-starts.fixtures';
 
-const state: { held: boolean; value?: unknown } = { held: false };
+const state: { values: unknown[]; at: number } = { values: [], at: 0 };
 vi.mock('react', () => ({
   useState: (first: unknown) => {
-    if (!state.held) Object.assign(state, { held: true, value: first });
+    const at = state.at++;
+    if (!(at in state.values)) state.values[at] = first;
     const set = (next: unknown) => {
-      state.value =
-        typeof next === 'function' ? (next as (now: unknown) => unknown)(state.value) : next;
+      const now = state.values[at];
+      state.values[at] =
+        typeof next === 'function' ? (next as (was: unknown) => unknown)(now) : next;
     };
-    return [state.value, set];
+    return [state.values[at], set];
   },
   useCallback: (fn: unknown) => fn,
 }));
 
 const setError = vi.fn();
+/** A new draw: the states are read again from the first, by their order. */
+function newDraw(): void {
+  state.at = 0;
+}
 /** One draw of the bout's screen: the hook as it is now. */
-const usePickerNow = () =>
-  useFighterPicker({ match: TEAM_BOUT, syncEngine: null, setError, t: (key) => key });
+const usePickerNow = () => {
+  newDraw();
+  return useFighterPicker({ match: TEAM_BOUT, syncEngine: null, setError, t: (key) => key });
+};
 const pressStart = vi.fn(() =>
   queuePress({
     matchId: 'm1',
@@ -37,7 +46,7 @@ const pressStart = vi.fn(() =>
 );
 
 beforeEach(async () => {
-  state.held = false;
+  state.values = [];
   setError.mockClear();
   pressStart.mockClear();
   await Promise.all([db.outbox.clear(), db.reads.clear()]);
@@ -71,6 +80,26 @@ describe('the Start of a team bout, on the screen', () => {
     expect(usePickerNow().question).toBeNull();
     expect(pressStart).not.toHaveBeenCalled();
     expect(await db.outbox.count()).toBe(0);
+  });
+
+  // Closing C Minor 3: Confirm closes the dialog at the tap; the line-ups and the Start are
+  // written after. A second Start in that window asked nothing and wrote a second Start, which the
+  // server refused, and the held press held the bout.
+  it('the Start stays busy from Confirm until the press is written; a second Start does nothing', async () => {
+    await usePickerNow().ask(START, pressStart);
+    expect(usePickerNow().ready).toBe(true);
+    expect(usePickerNow().pressing).toBe(false);
+
+    const confirmed = usePickerNow().confirm();
+    expect(usePickerNow().pressing, 'busy from the tap').toBe(true);
+    await usePickerNow().ask(START, pressStart);
+    await confirmed;
+
+    expect(usePickerNow().pressing, 'free once the Start is written').toBe(false);
+    expect(usePickerNow().question).toBeNull();
+    expect(pressStart).toHaveBeenCalledTimes(1);
+    const rows = await db.outbox.orderBy('id').toArray();
+    expect(rows.map((row) => row.kind ?? 'exchange')).toEqual(['lineup', 'lineup', 'press']);
   });
 });
 

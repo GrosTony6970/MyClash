@@ -426,8 +426,10 @@ export function MatchView({
     ],
   );
   // A Start waits for "Who starts?": Confirm presses with the network and the rules of its render.
+  // A layout effect, as the Space listener's below: a key in the gap before the passive effects
+  // run must not press with the render before's (closing C Minor 2).
   const pressLatest = useRef(pressClock);
-  useEffect(() => {
+  useLayoutEffect(() => {
     pressLatest.current = pressClock;
   }, [pressClock]);
 
@@ -970,7 +972,7 @@ export function MatchView({
           canScore={canScore}
           startBlocked={waitingForFighter}
           clockState={boutClock}
-          clockLoading={clockLoading}
+          clockLoading={clockLoading || whoStarts.pressing}
           clockError={clockError}
           pressesWaiting={padClock.pressesWaiting > 0 || padClock.heldPresses.length > 0}
           heldPressNotice={heldPressNotice}

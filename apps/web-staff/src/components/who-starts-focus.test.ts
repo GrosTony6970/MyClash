@@ -7,7 +7,7 @@
  *
  * The real dialog, drawn in jsdom, with the words stood in (a key).
  */
-import { act, createElement } from 'react';
+import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FighterPicker } from '../hooks/useFighterPicker';
@@ -66,6 +66,7 @@ function picker(chosen: string | null): FighterPicker {
     },
     picks: { red: chosen },
     ready: chosen !== null,
+    pressing: false,
     ask: vi.fn(),
     askChange: vi.fn(),
     pick: vi.fn(),
@@ -105,5 +106,37 @@ describe('the keyboard in the fighter picker', () => {
       document.querySelector('[data-testid="who-starts-confirm"]'),
     );
     expect(document.activeElement).not.toBe(behind);
+  });
+});
+
+/** The bout's Start, busy while Confirm writes (`clockLoading`), beside the dialog. */
+function StartAndDialog({ picker: state }: { picker: FighterPicker }) {
+  return createElement(
+    Fragment,
+    null,
+    createElement('button', { type: 'button', disabled: state.pressing, id: 'start' }, 'Start'),
+    createElement(WhoStartsDialog, { picker: state }),
+  );
+}
+
+describe('the focus after Confirm at the Start (F1 review, Minor 1)', () => {
+  // Story: a keyboard user presses Start, picks, and presses Enter on Confirm. The dialog closes
+  // and the Start goes busy in one render, so the trap's return lands on nothing.
+  it('goes back to the Start once the writes end, not to the page', () => {
+    const closed = { ...picker('seat-2'), question: null, ready: false };
+    act(() => root.render(createElement(StartAndDialog, { picker: closed })));
+    const start = document.getElementById('start') as HTMLButtonElement;
+    start.focus();
+    act(() => root.render(createElement(StartAndDialog, { picker: picker('seat-2') })));
+    expect(document.activeElement).toBe(radios()[1]);
+
+    act(() =>
+      root.render(createElement(StartAndDialog, { picker: { ...closed, pressing: true } })),
+    );
+    expect(start.disabled).toBe(true);
+    expect(document.activeElement, 'a busy Start cannot take the focus').not.toBe(start);
+
+    act(() => root.render(createElement(StartAndDialog, { picker: closed })));
+    expect(document.activeElement).toBe(start);
   });
 });

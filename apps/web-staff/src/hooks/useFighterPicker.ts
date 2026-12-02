@@ -115,6 +115,11 @@ export interface FighterPicker {
   question: WhoStartsQuestion | null;
   picks: WhoStartsPicks;
   ready: boolean;
+  /**
+   * From Confirm until what it writes is written (the line-ups, then the Start or the round
+   * press): the clock buttons stay busy, and a second Start asks nothing and presses nothing.
+   */
+  pressing: boolean;
   /** At the Start, or "Start round N": asks, or runs `proceed` at once. */
   ask: (occasion: WhoStartsOccasion, proceed: Proceed) => Promise<void>;
   /** "Change fighter" for one side, at a halt (call 8): asks; Confirm writes the change only. */
@@ -137,21 +142,48 @@ interface PickerArgs {
   t: Translate;
 }
 
+/**
+ * Confirm. The dialog closes at the tap, as a press acts at once; the writes follow. `pressing`
+ * holds from the tap until they are written (closing C Minor 3): the Start stays busy.
+ */
+function useConfirm(asked: Asked | null, setAsked: (next: null) => void, args: PickerArgs) {
+  const { match, syncEngine, setError, t } = args;
+  const [pressing, setPressing] = useState(false);
+  const confirm = useCallback(async () => {
+    if (!asked || !isAnswered(asked.question, asked.picks)) return;
+    setAsked(null);
+    setError(null);
+    setPressing(true);
+    try {
+      const { question, picks, proceed } = asked;
+      const written = await answerThen(match, question, picks, proceed, syncEngine);
+      if (written === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
+    } finally {
+      setPressing(false);
+    }
+  }, [asked, setAsked, match, syncEngine, setError, t]);
+  return { confirm, pressing };
+}
+
 /** The dialog's state, owned by the bout's screen (`MatchView`), shown by `WhoStartsDialog`. */
 export function useFighterPicker(args: PickerArgs): FighterPicker {
-  const { match, syncEngine, setError, t } = args;
+  const { match, setError, t } = args;
   const [asked, setAsked] = useState<Asked | null>(null);
+  const { confirm, pressing } = useConfirm(asked, setAsked, args);
 
   // The tap's own alert when the tablet cannot read who is on: the same as a hit it cannot write.
+  // While a Confirm writes, a second Start (the Space key) would read the line-ups just written,
+  // ask nothing and write a second Start the server refuses (closing C Minor 3): it does nothing.
   const ask = useCallback(
     async (occasion: WhoStartsOccasion, proceed: Proceed) => {
+      if (pressing) return;
       const read = await askThen(match, occasion, proceed, (question) => {
         const picks = Object.fromEntries(question.sides.map((side) => [side.corner, side.chosen]));
         setAsked({ question, picks, proceed });
       });
       if (read === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
     },
-    [match, setError, t],
+    [match, pressing, setError, t],
   );
 
   // Nothing follows a change of fighter: the clock stays halted until the official resumes.
@@ -164,21 +196,13 @@ export function useFighterPicker(args: PickerArgs): FighterPicker {
     setAsked((now) => now && { ...now, picks: { ...now.picks, [corner]: key } });
   }, []);
 
-  // The dialog closes at the tap, as a press acts at once; the writes follow.
-  const confirm = useCallback(async () => {
-    if (!asked || !isAnswered(asked.question, asked.picks)) return;
-    setAsked(null);
-    setError(null);
-    const written = await answerThen(match, asked.question, asked.picks, asked.proceed, syncEngine);
-    if (written === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
-  }, [asked, match, syncEngine, setError, t]);
-
   const cancel = useCallback(() => setAsked(null), []);
 
   return {
     question: asked?.question ?? null,
     picks: asked?.picks ?? {},
     ready: asked !== null && isAnswered(asked.question, asked.picks),
+    pressing,
     ask,
     askChange,
     pick,

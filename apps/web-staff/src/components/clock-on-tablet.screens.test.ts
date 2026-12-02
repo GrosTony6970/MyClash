@@ -110,7 +110,9 @@ describe('the scoring buttons', () => {
       /const boutClock: ClockState \| null =\s+seriesDecided && clockState\s+\? \{ \.\.\.clockState, status: 'ended', runningFrom: null \}\s+: clockState;/,
     );
     expect(view).toContain("const status = boutClock?.status ?? 'idle';");
-    expect(view).toContain('clockState={boutClock}\n          clockLoading={clockLoading}');
+    expect(view).toContain(
+      'clockState={boutClock}\n          clockLoading={clockLoading || whoStarts.pressing}',
+    );
     expect(view).toContain("{boutClock?.status === 'ended' && !resultDismissed && (");
     expect(view).toMatch(
       /const scoringEnabled =\s+\(boutStatus === 'running' \|\| boutStatus === 'paused'\) &&/,
