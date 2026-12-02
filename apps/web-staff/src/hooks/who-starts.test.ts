@@ -59,6 +59,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('the Start of a team bout', () => {
@@ -83,7 +84,8 @@ describe('the Start of a team bout', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('Cancel writes nothing: the dialog is dropped, the Start is never pressed', async () => {
+  // Cancel itself is the hook's (`useFighterPicker.test.ts`): this file drives no React state.
+  it('opening the question presses nothing and writes nothing', async () => {
     const proceed = vi.fn(pressStart);
 
     expect(await ask(START, proceed)).not.toBeNull();
@@ -219,8 +221,17 @@ describe('the screens', () => {
     // Below the resume guard (a forced Start comes back with `force`) and above the line that
     // presses: the two lines `clock-on-tablet.screens.test.ts` pins stay together.
     expect(view).toMatch(
-      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\) return askWhoStarts\(\{ kind: 'start' \}, \(\) => pressClock\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
+      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(\{ kind: 'start' \}, \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
     );
+  });
+
+  // T5 review Minor 2: the Start confirmed online after a tap offline is pressed as online. The
+  // press read the network and the rules of the render of the tap, not of the Confirm.
+  it('Confirm presses with the screen as it is at Confirm, not as it was at the tap', () => {
+    expect(view).toMatch(
+      /const pressLatest = useRef\(pressClock\);\s+useEffect\(\(\) => \{\s+pressLatest\.current = pressClock;\s+\}, \[pressClock\]\);/,
+    );
+    expect(view).not.toContain('() => pressClock(action)');
     expect(view).toContain('const whoStarts = useFighterPicker({');
     expect(view).toContain('const askWhoStarts = whoStarts.ask;');
     expect(view).toContain('<WhoStartsDialog picker={whoStarts} />');

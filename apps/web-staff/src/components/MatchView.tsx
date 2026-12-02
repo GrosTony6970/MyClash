@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MatchHeader } from './MatchHeader';
 import { ScoringColumn } from './ScoringColumn';
 import { ScoringCenterControls } from './ScoringCenterControls';
@@ -424,6 +424,11 @@ export function MatchView({
       t,
     ],
   );
+  // A Start waits for "Who starts?": Confirm presses with the network and the rules of its render.
+  const pressLatest = useRef(pressClock);
+  useEffect(() => {
+    pressLatest.current = pressClock;
+  }, [pressClock]);
 
   // Reopen and Reset are a person's, with a network (ruling 13): the server
   // answers them under the finger, as every clock press did before.
@@ -491,7 +496,8 @@ export function MatchView({
         setPendingResume(action);
         return;
       }
-      if (action === 'start') return askWhoStarts({ kind: 'start' }, () => pressClock(action));
+      if (action === 'start')
+        return askWhoStarts({ kind: 'start' }, () => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
     },

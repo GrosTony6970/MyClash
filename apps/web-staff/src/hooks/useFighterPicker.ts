@@ -59,16 +59,26 @@ export function questionFor(
   return rowsFor(match, occasion).then((union) => questionOf(match, union, occasion));
 }
 
-/** The tap: opens the question, or runs `proceed` at once when nothing is asked. */
+/**
+ * The tap: opens the question, or runs `proceed` at once when nothing is asked. A tablet that
+ * cannot read who is on opens nothing and runs nothing: 'not_saved', as a hit it cannot write.
+ */
 export async function askThen(
   match: MatchInfo,
   occasion: WhoStartsOccasion,
   proceed: Proceed,
   open: (question: WhoStartsQuestion) => void,
-): Promise<void> {
-  const question = await questionFor(match, occasion);
+): Promise<'not_saved' | undefined> {
+  let question: WhoStartsQuestion | null;
+  try {
+    question = await questionFor(match, occasion);
+  } catch (err) {
+    console.error('[pad] who is on could not be read on the tablet', err);
+    return 'not_saved';
+  }
   if (question) open(question);
   else await proceed();
+  return undefined;
 }
 
 /**
@@ -117,23 +127,28 @@ interface Asked {
   proceed: Proceed;
 }
 
-/** The dialog's state, owned by the bout's screen (`MatchView`), shown by `WhoStartsDialog`. */
-export function useFighterPicker(args: {
+interface PickerArgs {
   match: MatchInfo;
   syncEngine: Pick<SyncEngine, 'sendBehind'> | null | undefined;
   setError: (message: string | null) => void;
   t: Translate;
-}): FighterPicker {
+}
+
+/** The dialog's state, owned by the bout's screen (`MatchView`), shown by `WhoStartsDialog`. */
+export function useFighterPicker(args: PickerArgs): FighterPicker {
   const { match, syncEngine, setError, t } = args;
   const [asked, setAsked] = useState<Asked | null>(null);
 
+  // The tap's own alert when the tablet cannot read who is on: the same as a hit it cannot write.
   const ask = useCallback(
-    (occasion: WhoStartsOccasion, proceed: Proceed) =>
-      askThen(match, occasion, proceed, (question) => {
+    async (occasion: WhoStartsOccasion, proceed: Proceed) => {
+      const read = await askThen(match, occasion, proceed, (question) => {
         const picks = Object.fromEntries(question.sides.map((side) => [side.corner, side.chosen]));
         setAsked({ question, picks, proceed });
-      }),
-    [match],
+      });
+      if (read === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
+    },
+    [match, setError, t],
   );
 
   // Nothing follows a change of fighter: the clock stays halted until the official resumes.
