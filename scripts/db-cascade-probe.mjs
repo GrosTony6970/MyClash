@@ -64,6 +64,10 @@
  *     each hit's slot stamps swap with it (0297, `lib/swap-stamps-probe.mjs`);
  *   - the write of who is on the piste (0296, `lib/lineup-write-probe.mjs`): the later tap wins,
  *     or the one that corrects it, on one connection and on two, and a team that is no side of the bout is refused;
+ *   - a bracket re-fill (0300, `lib/lineup-refill-probe.mjs`): a bout whose pair of teams changes
+ *     voids its line-ups and the slot ids of its voided hits, a swap, the same pair or a filled empty
+ *     side does not, the team moved out is then deleted, and a re-fill and a line-up write at once,
+ *     in either order;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -89,6 +93,7 @@ import {
   SKILL,
   TOURNAMENT,
 } from './lib/cascade-probe-tables.mjs';
+import { lineupRefillCases } from './lib/lineup-refill-probe.mjs';
 import { lineupWriteCases } from './lib/lineup-write-probe.mjs';
 import {
   noTombstoneBeforeDeletes,
@@ -120,7 +125,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 245;
+const EXPECTED_CHECKS = 267;
 
 let checks = 0;
 const failures = [];
@@ -195,6 +200,7 @@ try {
     await swapSidesCases(probe);
     await swapStampsCases(probe);
     await lineupWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await lineupRefillCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);
@@ -209,7 +215,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored, a bracket re-fill voids every line-up of the bout.`,
     );
   }
 } catch (error) {
