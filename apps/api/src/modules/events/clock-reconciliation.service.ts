@@ -9,6 +9,9 @@ import {
   type StaffClockRow,
 } from './clock-reconciliation';
 import { databaseFailed } from '../../common/database-failed';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed, type PageAnswer } from '../../common/read-every-row-by-id';
+import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 
 /**
  * Gathering only — every rule lives in `clock-reconciliation.ts`.
@@ -71,14 +74,19 @@ export class ClockReconciliationService {
    * event_id — the accounts are already event-scoped, so filtering on them is
    * both correct and one hop shorter than going through matches and phases.
    */
-  private async exchangeClocks(staffAccountIds: string[]): Promise<ExchangeClockRow[]> {
-    if (staffAccountIds.length === 0) return [];
-    const { data, error } = await this.supabase.service
-      .from('exchanges')
-      .select('match_id,staff_account_id,occurred_at,recorded_at')
-      .in('staff_account_id', staffAccountIds);
-    if (error) throw databaseFailed('the read of exchanges', error);
-    return (data ?? []) as ExchangeClockRow[];
+  private exchangeClocks(staffAccountIds: string[]): Promise<ExchangeClockRow[]> {
+    return everyRow<{ id: string } & Pick<ExchangeClockRow, keyof ExchangeClockRow>>(
+      'the read of exchanges',
+      staffAccountIds,
+      (piece, after) => {
+        const query = this.supabase.service
+          .from('exchanges')
+          .select('id,match_id,staff_account_id,occurred_at,recorded_at')
+          .in('staff_account_id', piece)
+          .order('id', { ascending: true });
+        return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+      },
+    );
   }
 
   /**
@@ -94,33 +102,58 @@ export class ClockReconciliationService {
    * writers are the truth and the header is stale.
    */
   private async matchEnvelopes(matchIds: string[]): Promise<MatchEnvelope[]> {
-    if (matchIds.length === 0) return [];
-    const { data, error } = await this.supabase.service
-      .from('match_events')
-      .select('match_id,type,occurred_at')
-      .in('match_id', matchIds)
-      .in('type', ['start', 'end'])
-      .order('occurred_at', { ascending: true });
-    if (error) throw databaseFailed('the read of match_events', error);
-
-    const byMatch = new Map<string, MatchEnvelope>();
-    for (const row of (data ?? []) as Array<{
+    const rows = await everyRow<{
+      id: string;
       match_id: string;
       type: string;
       occurred_at: string;
-    }>) {
+    }>('the read of match_events', matchIds, (piece, after) => {
+      const query = this.supabase.service
+        .from('match_events')
+        .select('id,match_id,type,occurred_at')
+        .in('match_id', piece)
+        .in('type', ['start', 'end'])
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
+
+    const byMatch = new Map<string, MatchEnvelope>();
+    for (const row of rows) {
       const envelope = byMatch.get(row.match_id) ?? {
         matchId: row.match_id,
         startedAt: null,
         endedAt: null,
       };
-      // Ordered ascending, so the FIRST start and the LAST end win — a bout
-      // restarted by an organiser has several of each, and the widest window is
-      // the one that cannot produce a false anomaly.
-      if (row.type === 'start') envelope.startedAt ??= row.occurred_at;
-      else envelope.endedAt = row.occurred_at;
+      // The FIRST start and the LAST end win — a bout restarted by an organiser
+      // has several of each, and the widest window is the one that cannot
+      // produce a false anomaly. Compared as instants: the rows come by id.
+      const at = Date.parse(row.occurred_at);
+      if (row.type === 'start') {
+        if (envelope.startedAt === null || at < Date.parse(envelope.startedAt))
+          envelope.startedAt = row.occurred_at;
+      } else if (envelope.endedAt === null || at > Date.parse(envelope.endedAt)) {
+        envelope.endedAt = row.occurred_at;
+      }
       byMatch.set(row.match_id, envelope);
     }
     return [...byMatch.values()];
+  }
+}
+
+/**
+ * Every row of a read over a list of ids, page after page by id (PostgREST cuts a read at 1000
+ * rows and says nothing; a long list outgrows the request line). A refused page is the read's
+ * failure: never a shorter report.
+ */
+async function everyRow<T extends Record<string, unknown>>(
+  what: string,
+  ids: readonly string[],
+  build: (piece: string[], after: string | undefined) => PromiseLike<PageAnswer<T>>,
+): Promise<T[]> {
+  try {
+    return await readEveryRowInChunks<string, T>(ids, build);
+  } catch (cause) {
+    if (cause instanceof PageReadFailed) throw databaseFailed(what, cause);
+    throw cause;
   }
 }
