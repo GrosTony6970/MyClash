@@ -235,7 +235,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Download everything MyClash holds about the current user */
+    /** Download what MyClash holds that is surely about the current user */
     get: operations['SubjectExportController_download'];
     put?: never;
     post?: never;

@@ -43,7 +43,7 @@ export class SubjectExportController {
   ) {}
 
   @Get('me/data-export.zip')
-  @ApiOperation({ summary: 'Download everything MyClash holds about the current user' })
+  @ApiOperation({ summary: 'Download what MyClash holds that is surely about the current user' })
   async download(@Req() req: FastifyRequest, @Res() reply: FastifyReply) {
     const userId = await resolveUserId(req, this.supabase);
     const { filename, buffer } = await this.subjectExport.buildBundle(userId);

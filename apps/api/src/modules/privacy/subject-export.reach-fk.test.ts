@@ -21,6 +21,10 @@ const PERSON_TABLES = new Set(['persons', 'global_persons']);
 
 /** The person table a column's foreign key ends at, following keys into other tables. */
 function personTableOf(table: string, column: string): string | null {
+  // A person table's own key is its own id space (`persons.id`, the Event row itself).
+  if (column.toLowerCase() === 'id' && PERSON_TABLES.has(normaliseTable(table))) {
+    return normaliseTable(table);
+  }
   let target = schema.references.get(normaliseTable(table))?.get(column.toLowerCase());
   for (let hop = 0; target && hop < 5; hop++) {
     if (PERSON_TABLES.has(target.table)) return target.table;
@@ -42,6 +46,7 @@ describe('subject export reaches', () => {
     expect(personTableOf('persons', 'global_person_id')).toBe('global_persons');
     // 0163 added the key with `ALTER TABLE … ADD CONSTRAINT … FOREIGN KEY`.
     expect(personTableOf('referee_compensation_payments', 'person_id')).toBe('global_persons');
+    expect(personTableOf('persons', 'id')).toBe('persons');
   });
 
   it('declares each person reach in the id space its foreign key names', () => {

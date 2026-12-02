@@ -61,7 +61,9 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     reaches: [{ column: 'global_person_id', reach: 'global_person' }],
     file: 'profile.json',
   },
-  persons: { reaches: [{ column: 'claimed_by_user_id', reach: 'uid' }], file: 'events.csv' },
+  // The Event rows themselves, by the reach (ruling 1276): those the account claims, and an unclaimed
+  // one linked to her profile that carries her confirmed address (`findReach`).
+  persons: { reaches: [{ column: 'id', reach: 'person' }], file: 'events.csv' },
   guest_sessions: {
     reaches: [{ column: 'person_id', reach: 'person' }],
     file: 'account.json',

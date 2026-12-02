@@ -4045,6 +4045,12 @@ Five details that matter:
   every linked row. Each clears the personal columns (`GLOBAL_PERSON_NULLED`,
   `PERSON_NULLED`); names and Clubs stay on the results (ruling 106). It reads again until a read
   finds nothing new, so a row an import lands meanwhile is cleared too.
+- **What "Download my data" reaches** (`privacy/subject-export.service.ts`, ruling 1276): only what
+  is surely the account's, the reach of its deletion (`findReach`, one owner): the profiles it
+  claims and those merged into them, and the Event rows it claims or that no account claims, are
+  linked to a reached profile and carry its confirmed address: the rows themselves and what hangs on
+  them (Registrations, team seats and their bouts, guest-pass device data, results). A row linked to the profile by a name and a Club alone may be a namesake's, and is
+  left out. An account server that does not answer fails the download; it is never a smaller file.
 
 `AUTH_GUARD_MODE` defaults to `shadow`: the guard logs what it _would_ have rejected instead of
 rejecting, so the enforcement flip can be made once the would-401 log is clean.
