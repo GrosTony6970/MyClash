@@ -10,8 +10,11 @@ is split in two (ruling 979). Slice 1c-1 (the Tournament finishes) is built on t
 PR, from `79b523ac2` to the commit that closed it. Slice 1c-2, the team gets names, is split in two
 (ruling 1104). Slice 1c-2a (names safely) is built, from `102ed91df` to `576d52814`. Slice 1c-2b
 (names in use) is built, from `85be90a21` to the commit that wrote this line, which closes it and
-moves this design to `archive/specs/` (ruling 1104). Slices 2 to 8 are not built; this design
-keeps their reasoning, and what 1a to 1c-2b left them is listed under "Slices".
+moves this design to `archive/specs/` (ruling 1104). Slice 2 is split in two (ruling 1196). Slice 2a
+(who is on: the database and the API) is built on the same branch, from "refactor(db): the cascade
+probe's lists and delete cases in files of their own" to the commit that closes it. Slices 2b to 8
+are not built; this design keeps their reasoning, and what 1a to 2a left them is listed under
+"Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -717,7 +720,11 @@ Each slice is usable alone and lands as several single-concern commits.
    (ruling 1196), each with its own plan. 2a deploys first: every new request field is optional, so
    a pad of before 2b keeps working.
 
-   **2a, the database and the API.** Its tasks, in order:
+   **2a, the database and the API, is BUILT** (rulings 1178-1199, 1202-1204, and 1271-1275 from
+   its review rounds), on `feat/team-tournaments` from "refactor(db): the cascade probe's lists and
+   delete cases in files of their own" to the commit that closes it. Its migrations are 0296, 0297,
+   0298 and 0300 (0299 is a fix of the identity work beside it). Its tasks, in order, all done, each
+   with its review fixups:
    - T00: the cascade probe's lists and delete cases move to files of their own.
    - T0: the rulings and this list.
    - T1: `match_lineups`, its read rule, live feed and later-tap-wins write (migration 0296).

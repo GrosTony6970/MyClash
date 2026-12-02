@@ -499,9 +499,9 @@ What is **not** derivable from the DDL, and so belongs here:
   function `replace_team_members` (migration 0291, again in 0298). In one transaction it keeps the
   row of a member who does not change (the same Person on the same Slot, or the same Reserve), takes
   the other live rows off, sets `size` and inserts the new rows. A row taken off is **retired**
-  (`retired_at`) when a hit, a card, a protest or a line-up names it, or when the team has a completed
-  Match (ruling 1194); if not, it is deleted. It refuses in named 409s: `team_member_gone`,
-  `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
+  (`retired_at`) when a hit, a card, a protest or a line-up names it, or when the team has a Match
+  that is completed, in play, started or past its planned time (ruling 1194; ruling 1277 widens
+  ruling 1197's "finished a bout" to these); if not, it is deleted. It refuses in named 409s: `team_member_gone`, `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
   `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
   on another team of the Tournament). The API adds `team_bout_running`
   (`apps/api/src/modules/teams/team-bout-running.ts`). `release_person_team_rows` (0298) is the
@@ -536,6 +536,64 @@ What is **not** derivable from the DDL, and so belongs here:
   dialog names the members, the Reserves and the Captain
   (`TeamMembers.tsx` in the Teams page folder of web-admin). The
   web-admin page budget is 475 KiB (ruling 1122).
+- **Who is on the piste** (slice 2a, rulings 1178-1199; the pad that records it is slice 2b). A team
+  Match records which member fights for each team, and nothing of it reaches the score: no ruleset
+  reads a line-up or a stamp, so the score is the same with them and without (hard rule 1).
+  - **`match_lineups`** (migration 0296): one row per "Who starts?" pick or change of a team in a
+    Match, by `turn`, with the Slot `position` and the `team_slots` row (`team_slot_id`, null when
+    only a number is known, ruling 1179), `occurred_at`, `recorded_at` and who sent it. One live
+    row per turn (a partial unique key on the rows not voided). The later tap of a turn wins,
+    written by one function, `record_match_lineup`: it reads the bout's teams `FOR SHARE`, refuses
+    a team that is no side (`lineup_not_a_side`) and moves `recorded_at` forward on an overwrite
+    (`greatest(clock_timestamp(), stored + 1 ms)`). A pad that corrects its own tap names it
+    (`rewrites`), and then the times are not compared. The anon read rule is the bout's
+    (published, running or completed Event and Tournament); only the API writes it. It is in the
+    `supabase_realtime` publication with `REPLICA IDENTITY FULL`. A Match reset voids its rows with
+    the reset's reason, as it voids hits, cards and protests.
+  - **Slot stamps** (0297): a hit, a card and a protest carry, per side, the row and the number of
+    the member on the piste (`red_team_slot_id` and `red_position`, the same for blue; one stamp,
+    `team_slot_id` and `position`, on a card or a protest). A stamp is a row and a number (ruling
+    1180, ADR-022): the number stays when the row goes. The API checks a stamp against the bout's
+    teams and clears one that does not fit (ruling 1183); a body with no stamp is a pad of before
+    2b and is saved as before. An edit of a hit keeps its stamps (ruling 1178). The colour swap
+    swaps the stamps with the colour and the deltas (ruling 1193).
+  - **Retired rows** (0298): the roster write keeps a member's row when nothing changes, and
+    retires a row it takes off (`retired_at`) for one of two reasons: a hit, a card, a protest or a
+    line-up names it, or the team has a Match that is completed, in play, started or past its
+    planned time ("the roster at the time", ruling 1194: a result typed later for a bout with no
+    start is told by the roster of its planned time). Any other row is deleted. Rule 8 and the
+    roster reads read live rows only. The hidden-entrant read takes any row in a hidden Tournament
+    as a draft entry, a retired one too (the safe side: she stays hidden), and only a live row as
+    a public one.
+  - **A bracket re-fill voids the bout's line-ups** (0300, ruling 1199): the trigger
+    `matches_refill_voids_lineups` on an update of a bout's team columns voids every live row of the
+    bout (`voided_reason = 'refill'`), the row of a team that stays included, and empties the slot
+    ids of the bout's voided hits (their numbers stay), so a team that left can be deleted. It
+    fires only when the pair of teams changes: not on the colour swap, not on a write of the same
+    two teams, and not when an empty side is filled (Lyon wins its quarter-final, the semi-final
+    is (Lyon, none), the other quarter-final writes (Lyon, Paris): Lyon's row stays). A side
+    cleared still voids, and a fill after it finds the rows voided.
+  - **The doors**: `POST matches/:id/lineups` records a tap and `GET matches/:id/lineups` lists a
+    Match's rows, voided ones included (`apps/api/src/modules/lineups/`). Who may write is who may
+    score the Match. A tap must say when it was made (`sentAt`, placed by `pressedAtServer`). What a
+    pad can meet: `event_results_frozen`, `match_not_found`, `match_locked`, `lineup_not_a_side`,
+    `clock_press_too_old` (a tap older than a day, the clock press's code), `scored_before_reset`,
+    `entry_id_taken` and `database_refused`; a 5xx is sent again with the same `clientUuid`. A
+    replayed `clientUuid` answers the stored row. No hit is ever blocked by a line-up.
+  - **Readers**: the bout read and the pad's piste read carry both teams' live named members on
+    request (`matchSummaries(…, { withTeams: true })`, `matches/summary-teams.ts`). They are
+    public on the terms of the public team page (the design's "Public team page" row: hidden
+    while the Tournament is a draft, by the same rule as the roster), gated by `canReadBout`; a
+    failed roster read makes a team side `'unknown'` (a side that is no team stays `null`, so slice
+    2b's pad keeps the members it holds) and logs a warning. The TV payload says who is on for
+    each team side (`redOnPiste`, `blueOnPiste`, `@myclash/types/lineups`): `null` when there is
+    no line-up yet, `'unknown'` when the line-ups could not be read (the fault is reported; slice
+    2b's TV keeps the last name it knew). No screen reads these yet: the TV, the public Match page
+    and the pad read them in slice 2b. The gear wire names each member's row (`teamSlotId`).
+  - **The archive** carries `match_lineups` and the stamps, with the ids mapped on a restore. A
+    restore empties the PIN tablet (`staff_account_id`) on clock presses, hits, cards, protests and
+    line-ups (ruling 1274): the tablet is the source Event's and is deleted with it, so a kept id
+    would make the restore fail once the source Event is gone.
 - **A member's own pages show her team** (slice 1c-2b). A team Tournament has no Registration: a
   member's seat is her entry there: her live seats, Slot holders and Reserves alike. A Reserve
   fights every team Match like a Slot holder (ruling 1106). A Match not finished is today's
@@ -1643,8 +1701,8 @@ still see a draft season's standings.
 
 ### 9.2 Mechanism
 
-- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes (`exchanges`, `matches`, `match_events`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
-- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`) and deletes a phase or a Registration (migrations `0238` and `0276`: no write policy and no write grant for anon or authenticated on the six, no DELETE grant on `phases` and `registrations`).
+- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_protests`, `match_lineups`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
+- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`) and deletes a phase or a Registration (migrations `0238`, `0276` and `0296`: no write policy and no write grant for anon or authenticated on the seven, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid
 sequenceDiagram
