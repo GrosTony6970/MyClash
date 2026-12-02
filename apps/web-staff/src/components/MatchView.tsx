@@ -9,6 +9,8 @@ import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
+import { ChangeFighterButton } from './ChangeFighterButton';
+import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
@@ -769,6 +771,16 @@ export function MatchView({
 
   const redName = match.redFighterName ?? t('scoring.lice.red');
   const blueName = match.blueFighterName ?? t('scoring.lice.blue');
+  // "Change fighter" (call 8): a team with a named member, live at a halt of a bout in play.
+  const changeLive = changeFighterLive(boutStatus, boutClock?.status, !!match.lockedAt);
+  const changeFighterOf = (corner: PickerCorner) =>
+    namedCorners(match).includes(corner) && (
+      <ChangeFighterButton
+        teamName={corner === 'red' ? redName : blueName}
+        live={changeLive}
+        onTap={() => void whoStarts.askChange(corner)}
+      />
+    );
   // The closed round the bout stands on, at a round break: the server's own
   // record of it (`rounds_json`), or the tablet's while the server has none.
   const closedRound = series.closed.find((round) => round.round === series.round) ?? null;
@@ -930,6 +942,7 @@ export function MatchView({
           submit={submit}
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
+          changeFighter={changeFighterOf('red')}
         />
 
         <ScoringCenterControls
@@ -994,6 +1007,7 @@ export function MatchView({
           submit={submit}
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
+          changeFighter={changeFighterOf('blue')}
         />
       </div>
 

@@ -47,6 +47,12 @@ export const pad = {
     pickEach: 'Choisissez qui commence pour chaque équipe.',
     confirm: 'Valider',
   },
+  changeFighter: {
+    button: 'Changer de combattant',
+    buttonFor: 'Changer de combattant pour {team}',
+    title: 'Changer de combattant · {team}',
+    pick: 'Choisissez qui entre.',
+  },
   match: {
     waitingForFighter:
       "En attente d'un combattant. Cet assaut n'accepte ni démarrage, ni touche, ni carton, ni inversion des couleurs tant que les deux côtés ne sont pas connus.",

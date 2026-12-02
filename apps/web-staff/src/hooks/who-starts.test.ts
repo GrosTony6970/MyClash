@@ -15,12 +15,8 @@ import { keepList } from '../offline/kept-bout';
 import { FORMAT } from '../offline/pad-series.fixtures';
 import { queueLineup } from '../offline/lineup-queue';
 import { queuePress, queueRoundPress } from '../offline/press-queue';
-import {
-  answerThen,
-  askThen,
-  type WhoStartsOccasion,
-  type WhoStartsQuestion,
-} from './useFighterPicker';
+import type { WhoStartsOccasion, WhoStartsQuestion } from '../lib/fighter-picker';
+import { answerThen, askThen } from './useFighterPicker';
 import { usePadRounds } from './usePadRounds';
 import { ROUND_2, START, TEAM_BOUT, lineupRow } from './who-starts.fixtures';
 
@@ -101,10 +97,9 @@ describe('the Start of a team bout', () => {
     await queueLineup({
       matchId: 'm1',
       bout: BOUT,
-      lineup: {
+      pick: {
         teamId: 'team-paris',
         teamName: 'Paris',
-        turn: 1,
         position: 1,
         teamSlotId: 'slot-marc',
         name: 'Marc',

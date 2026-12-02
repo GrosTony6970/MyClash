@@ -203,20 +203,41 @@ describe('lineupUnion (who is on, from the kept list and the queue)', () => {
     expect(onPisteOf(lineupUnion([], [chloe, queued()]), LYON)).toMatchObject({ name: 'Chloé' });
   });
 
-  // Anna's held row is put back by a Retry, with its old `createdAt`, after Ben was picked and sent.
+  // Anna's held row is put back by a Retry, at its old outbox id, after Ben was picked and sent.
   it('lets a kept row tapped later on this tablet beat a queued row of its turn', () => {
-    const ben = row({ name: 'Ben', teamSlotId: 'slot-ben', position: 2, tappedAt: 5_000 });
+    const ben = row({
+      name: 'Ben',
+      teamSlotId: 'slot-ben',
+      position: 2,
+      ...{ tappedAt: 5_000, clientUuid: 'tap-ben', outboxId: 12 },
+    });
     const anna = queued(
-      { createdAt: 2_000 },
+      { id: 10, createdAt: 2_000 },
       { name: 'Anna', teamSlotId: 'slot-anna', position: 1 },
     );
     expect(onPisteOf(lineupUnion([ben], [anna]), LYON)).toMatchObject({ name: 'Ben' });
   });
 
   it('lets a queued row beat a kept row tapped before it, or tapped on another tablet', () => {
-    const earlier = row({ tappedAt: 1_000 });
+    const earlier = row(LOCALS);
     expect(onPisteOf(lineupUnion([earlier], [queued()]), LYON)).toMatchObject({ name: 'Ben' });
     expect(onPisteOf(lineupUnion([row()], [queued()]), LYON)).toMatchObject({ name: 'Ben' });
+  });
+
+  // Closing B Minor 2: the tablet's clock is corrected backwards between Ben (kept, tapped 10:09
+  // on a clock 10 minutes fast) and Chloé (queued, 10:01). The queue order decides, not the clock.
+  it('lets a queued row later in the queue beat a kept row whose tap reads later on the clock', () => {
+    const ben = row({
+      name: 'Ben',
+      teamSlotId: 'slot-ben',
+      position: 2,
+      ...{ tappedAt: 9 * 60_000, clientUuid: 'tap-ben', outboxId: 5 },
+    });
+    const chloe = queued(
+      { id: 6, createdAt: 60_000 },
+      { name: 'Chloé', teamSlotId: 'slot-chloe', position: 2 },
+    );
+    expect(onPisteOf(lineupUnion([ben], [chloe]), LYON)).toMatchObject({ name: 'Chloé' });
   });
 
   it('leaves out the voided kept rows, so a reset starts again at turn 1', () => {
@@ -239,11 +260,11 @@ describe('lineupUnion (who is on, from the kept list and the queue)', () => {
 async function queue(matchId: string, entry: QueuedLineup): Promise<number> {
   const stored = {
     kind: 'lineup',
-    clientUuid: `uuid-${entry.id}`,
     matchId,
     sequence: 0,
     attempts: 0,
     ...entry,
+    clientUuid: `uuid-${entry.id}`,
   };
   return db.outbox.add(stored as unknown as OutboxEntry);
 }

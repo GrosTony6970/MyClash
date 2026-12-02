@@ -87,6 +87,33 @@ function comesAfter(a: OnPisteRow, b: OnPisteRow): boolean {
   return Date.parse(a.occurredAt) > Date.parse(b.occurredAt);
 }
 
+/**
+ * Who "Change fighter" proposes next for this team (slice 2b, call 8): the number after the one on
+ * the piste, back to 1 after the last Slot. The Fighter who last held that number in this Match
+ * holds it again: a Reserve who took number 2 keeps it for the rest of the Match. A last holder who
+ * is no longer a live member of `team` (her row was removed since), or a number nobody held yet,
+ * gives that number's Slot holder, or no member (`teamSlotId` null) for an empty Slot. Null when
+ * nobody is on: there is no number to go on from (ruling 1204).
+ */
+export function proposedNext(
+  team: BoutTeam,
+  rows: readonly OnPisteRow[],
+  teamId: string,
+): SlotStamp | null {
+  const on = onPisteOf(rows, teamId);
+  if (on === null) return null;
+  const position = on.position >= team.size ? 1 : on.position + 1;
+  let last: OnPisteRow | null = null;
+  for (const row of rows) {
+    if (row.teamId !== teamId || row.voided || row.position !== position) continue;
+    if (last === null || comesAfter(row, last)) last = row;
+  }
+  const live = (id: string | null) => team.members.some((member) => member.teamSlotId === id);
+  if (last !== null && live(last.teamSlotId)) return { position, teamSlotId: last.teamSlotId };
+  const holder = team.members.find((member) => member.position === position);
+  return { position, teamSlotId: holder?.teamSlotId ?? null };
+}
+
 /** The turn of the team's next change: one after its highest turn that is not voided, or 1. */
 export function nextTurnOf(
   rows: readonly Pick<LineupRow, 'teamId' | 'turn' | 'voided'>[],

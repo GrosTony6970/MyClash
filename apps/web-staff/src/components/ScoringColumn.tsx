@@ -22,7 +22,7 @@
  * hardcoded.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { TournamentScoringConfig } from '@myclash/types';
 import { afterblowButtonPoints } from './afterblow-button';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -95,6 +95,8 @@ interface ScoringColumnProps {
    * on every scored hit.
    */
   scoring: MatchScoringData;
+  /** "Change fighter" of this side's team (`ChangeFighterButton`); none for a Fighters' bout. */
+  changeFighter?: ReactNode;
 }
 
 // raw-color-exempt -- penalty-card colours are DOMAIN values, not decoration:
@@ -147,6 +149,7 @@ export function ScoringColumn({
   submit,
   onPenaltyRecorded,
   scoring,
+  changeFighter,
 }: ScoringColumnProps) {
   const { t } = useI18n();
   const { padScope } = useScoringTheme();
@@ -334,6 +337,7 @@ export function ScoringColumn({
         </p>
         {club && <p className="text-lg text-muted mt-0.5 truncate">{club}</p>}
       </div>
+      {!readOnly && changeFighter}
 
       {/* Card-counter chips (ruleset-driven), then the protest button: the chips
           show, the button records. */}

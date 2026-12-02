@@ -322,6 +322,11 @@ export interface SyncedEntry {
   /** Server-assigned row ID. */
   serverId: string;
   syncedAt: number; // ms
+  /**
+   * The entry's tap (ISO 8601), read by a change of fighter to tell an entry since it (closing B
+   * Minor 1). Not indexed: no new store version. A row of an older pad has none.
+   */
+  occurredAt?: string;
 }
 
 /**

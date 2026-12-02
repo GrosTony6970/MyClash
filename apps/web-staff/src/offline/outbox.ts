@@ -117,7 +117,8 @@ export async function markFailed(id: number, error: string): Promise<void> {
 
 /**
  * Remove an entry from the outbox after successful sync.
- * Also writes to the `synced` table for reconciliation.
+ * Also writes to the `synced` table for reconciliation, with the entry's tap
+ * time (`occurredAt`): a change of fighter reads it, never the send's time.
  */
 export async function markSynced(
   id: number,
@@ -125,6 +126,7 @@ export async function markSynced(
   matchId: string,
   sequence: number,
   serverId: string,
+  occurredAt?: string,
 ): Promise<void> {
   await db.transaction('rw', db.outbox, db.synced, async () => {
     await db.outbox.delete(id);
@@ -134,6 +136,7 @@ export async function markSynced(
       sequence,
       serverId,
       syncedAt: Date.now(),
+      ...(occurredAt === undefined ? {} : { occurredAt }),
     });
   });
 }

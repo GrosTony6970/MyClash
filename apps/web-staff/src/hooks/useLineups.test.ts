@@ -7,7 +7,8 @@ import { db, type OutboxEntry } from '../offline/db';
 import { keepList } from '../offline/kept-bout';
 import { voidKeptLineups } from '../offline/kept-lineups';
 import { postCorrection } from '../lib/correction-post';
-import { questionFor, type WhoStartsQuestion } from './useFighterPicker';
+import type { WhoStartsQuestion } from '../lib/fighter-picker';
+import { questionFor } from './useFighterPicker';
 import { lineupsAfter, useLineups } from './useLineups';
 import { START, TEAM_BOUT, lineupRow } from './who-starts.fixtures';
 

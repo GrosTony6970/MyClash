@@ -21,6 +21,7 @@ const LYON: SideQuestion = {
   entries: pickerEntries(LYON_TEAM),
   number: 1,
   chosen: 'seat-2',
+  taken: {},
 };
 
 const drawn = (chosen: string | null) =>

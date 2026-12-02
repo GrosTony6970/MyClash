@@ -30,9 +30,26 @@ export interface KeptLineupRow extends LineupRow {
  * A queued change of fighter, as the union reads it: a queue row of kind `lineup`
  * (`lineup-queue.ts`), with its `lineup` fields.
  */
-export type QueuedLineup = Pick<OutboxEntry, 'id' | 'createdAt' | 'occurredAt'> & {
+export type QueuedLineup = Pick<OutboxEntry, 'id' | 'clientUuid' | 'createdAt' | 'occurredAt'> & {
   lineup: LineupChange;
 };
+
+/**
+ * A change tapped on THIS tablet (call 5): queued, or kept with its local fields. `tappedAt` is the
+ * tap (the tablet's clock), `clientUuid` the tap's id (a rewrite names it), `outboxId` its place in
+ * the queue (compared with the bout's run mark, `lastRunOf`).
+ */
+export interface OwnTap {
+  tappedAt: number;
+  clientUuid: string;
+  outboxId: number;
+}
+
+/** A row of the union, with its tap when it was tapped on this tablet; null otherwise. */
+export interface UnionEntry {
+  row: UnionRow;
+  tap: OwnTap | null;
+}
 
 /** What who is on reads of a row: `onPisteOf` and `nextTurnOf` take it. */
 export type UnionRow = Pick<
@@ -118,28 +135,46 @@ const fromQueue = ({ lineup, occurredAt }: QueuedLineup): UnionRow => ({
 /**
  * Who is on, from the kept rows that are not voided and the bout's queued rows: at most ONE row per
  * team and turn. Within a turn a queued row beats a kept row, and a later queued row (by outbox id)
- * beats an earlier one; but a queued row loses to a kept row whose `tappedAt` is later than its
- * `createdAt` (both this tablet's clock): a held row put back by a Retry must not name its old pick
- * over the one tapped after it. A kept row of another tablet has no `tappedAt`, and loses.
+ * beats an earlier one; but a queued row loses to a kept row tapped here later in the queue (its
+ * `outboxId` above the queued row's id): a held row put back by a Retry keeps its old id, and must
+ * not name its old pick over the one tapped after it. Queue order, not the tablet's clock, which a
+ * network correction can move backwards (closing B Minor 2, as the run mark). A kept row of another
+ * tablet has no tap, and loses.
  */
 export function lineupUnion(
   kept: readonly KeptLineupRow[],
   queued: readonly QueuedLineup[],
 ): UnionRow[] {
-  const byTurn = new Map<string, { row: UnionRow; tappedAt?: number }>();
+  return lineupUnionEntries(kept, queued).map(({ row }) => row);
+}
+
+/** A kept row's tap, when its local fields say it was tapped here. */
+const keptTap = ({ tappedAt, clientUuid, outboxId }: KeptLineupRow): OwnTap | null =>
+  tappedAt !== undefined && clientUuid !== undefined && outboxId !== undefined
+    ? { tappedAt, clientUuid, outboxId }
+    : null;
+
+/** The union of `lineupUnion`, each row with its tap on this tablet (call 5). */
+export function lineupUnionEntries(
+  kept: readonly KeptLineupRow[],
+  queued: readonly QueuedLineup[],
+): UnionEntry[] {
+  const byTurn = new Map<string, UnionEntry>();
   for (const row of kept) {
     if (row.voided) continue;
     const now = byTurn.get(sameTurn(row));
     if (!now || Date.parse(row.occurredAt) > Date.parse(now.row.occurredAt)) {
-      byTurn.set(sameTurn(row), { row, tappedAt: row.tappedAt });
+      byTurn.set(sameTurn(row), { row, tap: keptTap(row) });
     }
   }
   for (const entry of [...queued].sort((a, b) => (a.id ?? 0) - (b.id ?? 0))) {
     const now = byTurn.get(sameTurn(entry.lineup));
-    if (now?.tappedAt !== undefined && now.tappedAt > entry.createdAt) continue;
-    byTurn.set(sameTurn(entry.lineup), { row: fromQueue(entry) });
+    if (now?.tap && now.tap.outboxId > (entry.id ?? 0)) continue;
+    const { id, clientUuid, createdAt } = entry;
+    const tap = id === undefined ? null : { tappedAt: createdAt, clientUuid, outboxId: id };
+    byTurn.set(sameTurn(entry.lineup), { row: fromQueue(entry), tap });
   }
-  return [...byTurn.values()].map(({ row }) => row);
+  return [...byTurn.values()];
 }
 
 // Read by kind: no other row of the queue names a change of fighter. A row of the kind with no
@@ -149,11 +184,16 @@ export const isQueuedLineup = (row: OutboxEntry): row is OutboxEntry & QueuedLin
 
 /** The union of the bout, read inside the caller's transaction over `reads` and `outbox`. */
 export async function lineupUnionIn(matchId: string): Promise<UnionRow[]> {
+  return (await lineupEntriesIn(matchId)).map(({ row }) => row);
+}
+
+/** The union with its taps, read inside the caller's transaction over `reads` and `outbox`. */
+export async function lineupEntriesIn(matchId: string): Promise<UnionEntry[]> {
   const [kept, rows] = await Promise.all([
     keptRows(matchId),
     db.outbox.where('matchId').equals(matchId).toArray(),
   ]);
-  return lineupUnion(kept, rows.filter(isQueuedLineup));
+  return lineupUnionEntries(kept, rows.filter(isQueuedLineup));
 }
 
 /**

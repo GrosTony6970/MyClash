@@ -10,34 +10,45 @@
 import type { LineupRow } from '@myclash/types/lineups';
 import { db, type BoutNames, type LineupChange, type OutboxEntry } from './db';
 import { keepLineups, type KeptLineupRow } from './kept-lineups';
+import { turnFor, type LineupPick } from './lineup-turn';
 import { tabletTime, type TabletTime } from './press-age';
 
 /**
- * Writes one change of fighter on the tablet. Returns its row. The turn, and the change it
- * rewrites (none by default), are the caller's (the decision of call 5 is not made here).
+ * Writes one change of fighter on the tablet: the official's pick, with its turn and the change it
+ * rewrites decided in the SAME `rw` transaction that adds the row (call 5, `turnFor`): over
+ * `outbox`, `reads`, `rejected` and `synced`, so no send, read or tap lands between the decision
+ * and the row. Returns its row; null when the pick is who is on already (nothing is written).
  */
-export async function queueLineup(
-  change: {
-    matchId: string;
-    bout: BoutNames;
-    lineup: Omit<LineupChange, 'rewrites'> & { rewrites?: string | null };
-  },
+export function queueLineup(
+  change: { matchId: string; bout: BoutNames; pick: LineupPick },
   at: TabletTime = tabletTime(),
-): Promise<OutboxEntry> {
-  const row: OutboxEntry = {
+): Promise<OutboxEntry | null> {
+  return db.transaction('rw', [db.outbox, db.reads, db.rejected, db.synced], async () => {
+    const decided = await turnFor(change.matchId, change.pick);
+    if (decided === null) return null;
+    const row = lineupRow({ ...change, lineup: { ...change.pick, ...decided } }, at);
+    return { ...row, id: await db.outbox.add(row) };
+  });
+}
+
+/** The queue row of a change whose turn is decided: kind `lineup`, sequence 0, as a press. */
+export function lineupRow(
+  change: { matchId: string; bout: BoutNames; lineup: LineupChange },
+  at: TabletTime,
+): OutboxEntry {
+  return {
     kind: 'lineup',
     clientUuid: crypto.randomUUID(),
     matchId: change.matchId,
     sequence: 0,
     occurredAt: new Date(at.wall).toISOString(),
-    lineup: { ...change.lineup, rewrites: change.lineup.rewrites ?? null },
+    lineup: change.lineup,
     pressedPerf: at.page,
     pressOrigin: at.origin,
     bout: change.bout,
     createdAt: at.wall,
     attempts: 0,
   };
-  return { ...row, id: await db.outbox.add(row) };
 }
 
 /**

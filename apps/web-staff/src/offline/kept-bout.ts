@@ -20,6 +20,7 @@ import type { ClockState } from '../components/scoreboard-clock';
 import { withHeldRules } from '../lib/bout-read';
 import { db } from './db';
 import { keepLineups, keptLineupsKey, type KeptLineupRow } from './kept-lineups';
+import { lastRunKey } from './press-queue';
 
 const keyOf = (matchId: string) => `bout/${matchId}`;
 const clockKeyOf = (matchId: string) => `clock/${matchId}`;
@@ -101,6 +102,7 @@ export async function forgetBout(matchId: string): Promise<void> {
     listKeyOf(matchId, 'penalties'),
     listKeyOf(matchId, 'protests'),
     listKeyOf(matchId, 'lineups'),
+    lastRunKey(matchId),
   ]);
 }
 

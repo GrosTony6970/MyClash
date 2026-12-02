@@ -5,7 +5,7 @@
  */
 import { db, type LineupChange, type OutboxEntry } from './db';
 import { keptLineupsKey, type KeptLineupRow } from './kept-lineups';
-import { queueLineup } from './lineup-queue';
+import { lineupRow } from './lineup-queue';
 import { AT_TEN, BOUT, clearStore } from './sync.press.fixtures';
 
 export const LYON = 'team-lyon';
@@ -24,22 +24,24 @@ export async function clearAll(): Promise<void> {
 
 /**
  * A change of fighter of bout `matchId`, `secondsAfterTen` after 10:00: Lyon's turn 1, Anna as
- * number 1, unless `over` says otherwise.
+ * number 1, no rewrite, unless `over` says otherwise. Its turn is the test's, as written: the
+ * queue's own decision (`queueLineup`, call 5) is tested in `lineup-turn.test.ts`.
  */
-export function addLineup(
+export async function addLineup(
   over: Partial<LineupChange> = {},
   matchId = 'm1',
   secondsAfterTen = 0,
 ): Promise<OutboxEntry> {
   const ms = secondsAfterTen * 1000;
-  return queueLineup(
+  const row = lineupRow(
     {
       matchId,
       bout: BOUT,
-      lineup: { teamId: LYON, teamName: 'Lyon', turn: 1, ...ANNA, ...over },
+      lineup: { teamId: LYON, teamName: 'Lyon', turn: 1, ...ANNA, rewrites: null, ...over },
     },
     { wall: AT_TEN.wall + ms, page: AT_TEN.page + ms, origin: AT_TEN.origin },
   );
+  return { ...row, id: await db.outbox.add(row) };
 }
 
 /** The bout's kept line-up rows. */

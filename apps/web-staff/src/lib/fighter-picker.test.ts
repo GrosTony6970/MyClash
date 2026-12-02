@@ -1,7 +1,7 @@
 /**
  * "Who starts?" (slice 2b, call 7; rulings 1186, 1191, 1202): the list the dialog shows, what is
- * pre-chosen, and the change a pick writes. Pure: the pad has no React test setup. The Dexie side
- * and the wiring are `who-starts.test.ts`.
+ * pre-chosen, and the pick an answer gives. Pure: the pad has no React test setup. The Dexie side
+ * and the wiring are `who-starts.test.ts`; "Change fighter" is `change-fighter.test.ts`.
  */
 import { createTranslator } from '@myclash/i18n/runtime';
 import { messages } from '@myclash/i18n/staff';
@@ -14,8 +14,14 @@ import {
   questionOf,
   reserveMark,
   type WhoStartsQuestion,
-} from './useFighterPicker';
-import { LYON_TEAM, ROUND_2, START, TEAM_BOUT, lineupRow as kept } from './who-starts.fixtures';
+} from './fighter-picker';
+import {
+  LYON_TEAM,
+  ROUND_2,
+  START,
+  TEAM_BOUT,
+  lineupRow as kept,
+} from '../hooks/who-starts.fixtures';
 
 const en = createTranslator(messages.en);
 const fr = createTranslator(messages.fr);
@@ -95,33 +101,30 @@ describe('the change a pick writes', () => {
     expect(isAnswered(question, { red: 'seat-1', blue: 'seat-1' })).toBe(true);
   });
 
-  it('a seat takes its own number: turn 1 of an empty list, no rewrite', () => {
-    const changes = changesOf(question, { red: 'seat-3', blue: 'seat-1' }, []);
+  // T6: the turn (and the rewrite) are decided by the queue as it writes (`lineup-turn.test.ts`).
+  it('a seat takes its own number', () => {
+    const changes = changesOf(question, { red: 'seat-3', blue: 'seat-1' });
 
     expect(changes).toEqual([
       {
         teamId: 'team-lyon',
         teamName: 'Lyon',
-        turn: 1,
         position: 3,
         teamSlotId: null,
         name: null,
-        rewrites: null,
       },
       {
         teamId: 'team-paris',
         teamName: 'Paris',
-        turn: 1,
         position: 1,
         teamSlotId: 'slot-marc',
         name: 'Marc',
-        rewrites: null,
       },
     ]);
   });
 
   it('a Reserve takes the pre-chosen number (ruling 1191)', () => {
-    const [lyon] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' }, []);
+    const [lyon] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
 
     expect(lyon).toMatchObject({ position: 1, teamSlotId: 'slot-chloe', name: 'Chloé' });
   });
@@ -144,23 +147,28 @@ describe('"Start round N" (ruling 1186)', () => {
     });
   });
 
-  it('the same Fighter writes nothing; another writes a new turn', () => {
+  // T6: "the same Fighter writes nothing" is the queue's (`who-starts.test.ts`, round 2).
+  it('another Fighter takes his seat; a Reserve takes the number of who is on', () => {
     const union = [kept()];
     const question = questionOf(TEAM_BOUT, union, ROUND_2)!;
 
-    expect(changesOf(question, { red: 'seat-1', blue: 'seat-1' }, union)).toHaveLength(1);
-    expect(changesOf(question, { red: 'seat-1', blue: 'seat-1' }, union)[0]?.teamId).toBe(
-      'team-paris',
-    );
-    const [ben] = changesOf(question, { red: 'seat-2', blue: 'seat-1' }, union);
-    expect(ben).toMatchObject({
-      teamId: 'team-lyon',
-      turn: 2,
-      position: 2,
-      teamSlotId: 'slot-ben',
-    });
-    const [chloe] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' }, union);
-    expect(chloe).toMatchObject({ turn: 2, position: 1, teamSlotId: 'slot-chloe' });
+    const [ben] = changesOf(question, { red: 'seat-2', blue: 'seat-1' });
+    expect(ben).toMatchObject({ teamId: 'team-lyon', position: 2, teamSlotId: 'slot-ben' });
+    const [chloe] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
+    expect(chloe).toMatchObject({ position: 1, teamSlotId: 'slot-chloe' });
+  });
+
+  // Ruling 1282: Chloé took number 1 for Anna in round 1; Ben (2) is on at "Start round 2".
+  it('a Reserve who took a number in this Match goes on with it, not the number of who is on', () => {
+    const union = [
+      kept(),
+      kept({ id: 'lu-2', turn: 2, teamSlotId: 'slot-chloe', name: 'Chloé' }),
+      kept({ id: 'lu-3', turn: 3, position: 2, teamSlotId: 'slot-ben', name: 'Ben' }),
+    ];
+    const question = questionOf(TEAM_BOUT, union, ROUND_2)!;
+
+    const [chloe] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
+    expect(chloe).toMatchObject({ position: 1, teamSlotId: 'slot-chloe' });
   });
 
   // Ruling 1202: a relay started on a pad of before 2b reaches round 2 with no line-up.
@@ -172,7 +180,7 @@ describe('"Start round N" (ruling 1186)', () => {
       ['blue', null, 1],
     ]);
     expect(isAnswered(question, { red: undefined, blue: undefined })).toBe(false);
-    const [lyon] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' }, []);
-    expect(lyon).toMatchObject({ turn: 1, position: 1, teamSlotId: 'slot-chloe' });
+    const [lyon] = changesOf(question, { red: 'reserve-slot-chloe', blue: 'seat-1' });
+    expect(lyon).toMatchObject({ position: 1, teamSlotId: 'slot-chloe' });
   });
 });

@@ -66,7 +66,32 @@ export async function queuePress(
     createdAt: at.wall,
     attempts: 0,
   };
-  return { ...row, id: await db.outbox.add(row) };
+  return db.transaction('rw', db.outbox, db.reads, async () => {
+    const id = await db.outbox.add(row);
+    if (press.action === 'start' || press.action === 'resume') {
+      await db.reads.put({
+        path: lastRunKey(press.matchId),
+        body: { lastRunId: id },
+        fetchedAt: at.wall,
+      });
+    }
+    return { ...row, id };
+  });
+}
+
+/**
+ * Where the bout's run mark lives in `reads` (slice 2b, call 5; ruling 1226): the outbox id of the
+ * last Start or Resume tapped on this tablet, written by `queuePress` in the press row's own
+ * transaction. A change of fighter made after it is a new one, never a rewrite. By queue order, not
+ * by time: the tablet's time of day jumps when the network corrects it (`press-age.ts`); an outbox
+ * id never goes back. Another tablet's Resume is not seen (ruling 1279: one tablet per piste).
+ */
+export const lastRunKey = (matchId: string) => `runs/${matchId}`;
+
+/** The bout's run mark, read inside the caller's transaction over `reads`; none before a run. */
+export async function lastRunOf(matchId: string): Promise<number | undefined> {
+  const read = await db.reads.get(lastRunKey(matchId));
+  return (read?.body as { lastRunId?: number } | undefined)?.lastRunId;
 }
 
 /** A Start whose network is not yet known: the only rows `judgeStarts` writes. */

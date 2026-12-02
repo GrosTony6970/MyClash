@@ -62,6 +62,15 @@ export const pad = {
     pickEach: 'Pick who starts for each team.',
     confirm: 'Confirm',
   },
+  // "Change fighter" at a halt of a team bout (slice 2b, call 8): the same list as "Who starts?".
+  changeFighter: {
+    button: 'Change fighter',
+    // The button's name for a screen reader: two of them sit on the screen, one per team.
+    buttonFor: 'Change fighter for {team}',
+    title: 'Change fighter · {team}',
+    // Shown while nothing is picked (a bout with nobody on yet, ruling 1204).
+    pick: 'Pick who goes on.',
+  },
   match: {
     // A bracket bout with a side still to come (operator, 2026-11-24).
     waitingForFighter:

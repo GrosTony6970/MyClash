@@ -536,6 +536,7 @@ export class SyncEngine {
         entry.matchId,
         retried.sequence,
         retried.serverId,
+        entry.occurredAt,
       );
       this.pressRefused = null;
       return 'sent';
@@ -774,7 +775,14 @@ export class SyncEngine {
       if (res.ok || res.status === 201) {
         // Success or idempotent duplicate — remove from outbox
         const data = (await res.json()) as ExchangeResponse;
-        await markSynced(entry.id!, entry.clientUuid, entry.matchId, entry.sequence, data.id);
+        await markSynced(
+          entry.id!,
+          entry.clientUuid,
+          entry.matchId,
+          entry.sequence,
+          data.id,
+          entry.occurredAt,
+        );
         this.pressRefused = null;
         await this.emit('syncing');
         return 'sent';

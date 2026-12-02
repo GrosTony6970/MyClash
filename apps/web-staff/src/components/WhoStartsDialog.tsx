@@ -3,17 +3,33 @@
 import { useId } from 'react';
 import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import type { FighterPicker } from '../hooks/useFighterPicker';
 import {
+  numberFor,
   pickerEntryLabel,
   reserveMark,
-  type FighterPicker,
   type PickerEntry,
   type SideQuestion,
-} from '../hooks/useFighterPicker';
+  type WhoStartsQuestion,
+} from '../lib/fighter-picker';
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** The dialog's title: "Who starts?", "Who starts round 2?", or "Change fighter · Lyon". */
+function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
+  if (question?.occasion.kind === 'round') {
+    return t('pad.whoStarts.titleRound', { round: question.occasion.round });
+  }
+  if (question?.occasion.kind === 'change') {
+    return t('pad.changeFighter.title', { team: question.sides[0]?.teamName ?? '' });
+  }
+  return t('pad.whoStarts.title');
+}
 
 /**
- * "Who starts?" (slice 2b, call 7): both named sides at once, at the Start of a team bout and at
- * each "Start round N". The logic is `useFighterPicker`; this draws it.
+ * The fighter picker (slice 2b, calls 7 and 8): "Who starts?" asks both named sides at once, at the
+ * Start of a team bout and at each "Start round N"; "Change fighter" asks its one side at a halt.
+ * The logic is `useFighterPicker`; this draws it.
  *
  * It is the shared `Modal`, so the Space bar leaves the clock alone while it is up (`MatchView`).
  * At a round break it opens over the break's screen; Cancel goes back to it. Cancel comes FIRST
@@ -22,10 +38,11 @@ import {
 export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
   const { t } = useI18n();
   const { question } = picker;
-  const title =
-    question?.occasion.kind === 'round'
-      ? t('pad.whoStarts.titleRound', { round: question.occasion.round })
-      : t('pad.whoStarts.title');
+  const title = titleOf(question, t);
+  const waiting =
+    question?.occasion.kind === 'change'
+      ? t('pad.changeFighter.pick')
+      : t('pad.whoStarts.pickEach');
   return (
     <Modal
       open={question !== null}
@@ -44,7 +61,7 @@ export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
         ))}
         {!picker.ready && (
           <p role="status" className="text-sm text-foreground-secondary">
-            {t('pad.whoStarts.pickEach')}
+            {waiting}
           </p>
         )}
       </div>
@@ -99,7 +116,7 @@ export function SideList({
           <EntryButton
             key={entry.key}
             entry={entry}
-            number={side.number}
+            number={numberFor(side, entry)}
             selected={entry.key === chosen}
             onPick={() => onPick(entry.key)}
           />
