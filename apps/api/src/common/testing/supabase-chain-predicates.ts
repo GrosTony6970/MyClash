@@ -52,7 +52,7 @@ function likeMatcher(pattern: string): (cell: unknown) => boolean {
   const source = pattern
     .replace(/\*/g, '%')
     .replace(/\\(.)|[%_]|[.+?^${}()|[\]\\]/gs, (found: string, plain: string | undefined) => {
-      if (plain !== undefined) return plain.replace(/[.*+?^${}()|[\]\\]/, '\\$&');
+      if (plain !== undefined) return plain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       return { '%': '.*', _: '.' }[found] ?? `\\${found}`;
     });
   const expression = new RegExp(`^${source}$`, 'is');
