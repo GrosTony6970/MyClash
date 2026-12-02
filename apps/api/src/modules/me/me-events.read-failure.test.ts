@@ -69,7 +69,7 @@ describe('MeEventsService.listMyEvents — a failed read fails the list (ruling 
     ['pool_members', 'Pools'],
     ['matches', 'bout counts'],
     // Slice 1c-2b: read as empty, her team Tournament vanished in silence.
-    ['team_slots', 'team seats'],
+    ['team_slots', 'team seats and bouts'],
   ])('a failed %s read fails the list, never shortens it', async (table, what) => {
     await expect(serviceWith(table).listMyEvents(READER)).rejects.toThrow(
       `My events: ${what} not read: boom`,

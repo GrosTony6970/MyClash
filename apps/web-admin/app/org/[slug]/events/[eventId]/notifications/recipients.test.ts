@@ -20,6 +20,12 @@ describe('the people picker', () => {
     expect(shownPeople([LEA, TOM, ANA], '')).toEqual([LEA, TOM, ANA]);
   });
 
+  it('does not read a person with no address as "null"', () => {
+    const noAddress = { ...person('p-4', 'Eve'), email: null };
+    expect(shownPeople([LEA, noAddress], 'null')).toEqual([]);
+    expect(shownPeople([LEA, noAddress], 'eve')).toEqual([noAddress]);
+  });
+
   it('adds the people shown to the ones already picked', () => {
     expect([...withShown(new Set(['p-3']), [LEA, TOM])].sort()).toEqual(['p-1', 'p-2', 'p-3']);
   });

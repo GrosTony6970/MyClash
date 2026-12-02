@@ -28,6 +28,7 @@ export function noFileReport(): CsvImportReport {
     created: 0,
     duplicates: [],
     invalid: [{ line: null, reason: 'no_file', raw: '' }],
+    withoutProfile: [],
     newClubsForReview: [],
     unmatchableIdentities: [],
   };

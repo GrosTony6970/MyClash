@@ -90,6 +90,7 @@ function toGearResult(value: string): GearResult | null {
 
 /** One named member of a team side, as the roster holds her. */
 export interface GearMemberWho {
+  teamSlotId: string;
   personId: string;
   name: string;
   /** The Slot number; null for a Reserve. */
@@ -142,6 +143,7 @@ export function buildMatchGear(input: {
           kind: 'team',
           members:
             who.members?.map((member) => ({
+              teamSlotId: member.teamSlotId,
               name: member.name,
               position: member.position,
               reserve: member.position === null,

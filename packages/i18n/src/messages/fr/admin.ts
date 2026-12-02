@@ -317,6 +317,8 @@ export const admin = {
     teamCaptain: 'capitaine',
     personInTeam: 'Dans une équipe : {teams}.',
     personInTeamUnnamed: 'Dans une équipe.',
+    personFoughtForTeam:
+      'Cette personne faisait partie d’une équipe quand l’un de ses assauts s’est joué ou était prévu. Une suppression forcée conserve ces assauts et retire son nom.',
     noTournamentsYet: 'Aucun tournoi dans cet événement pour le moment.',
     waitingListHeader: "{name} — Liste d'attente ({count} / {max})",
     noOneWaiting: "Personne sur la liste d'attente.",
@@ -620,6 +622,7 @@ export const admin = {
     couldNotReopenMatch: "Impossible de rouvrir l'assaut.",
     couldNotSaveConfig: "Impossible d'enregistrer la configuration",
     createParticipantFailed: 'Échec de la création du participant',
+    profileNotLive: 'Ce profil n’est plus disponible. Choisissez à nouveau.',
     displayNameRequired: 'Nom affiché requis (2 caractères min.)',
     dockerComposeTimedOut: 'Délai dépassé en attendant docker compose.',
     enterRejectionReason: 'Saisissez un motif de rejet.',
@@ -1028,12 +1031,12 @@ export const admin = {
       disableHelp: 'Bloquer la connexion sans supprimer les données du compte.',
       safeDeleteHelp: 'Supprimer le compte Auth seulement quand aucune référence MyClash ne reste.',
       cleanupDeleteHelp:
-        'Retirer les liens privés pris en charge, puis supprimer le compte Auth en conservant les faits historiques.',
+        'Effacer les données personnelles, retirer les liens privés, puis supprimer le compte Auth. Les noms et les résultats restent.',
       confirmToggle: 'Confirmer {action} pour {account} ?',
       confirmSafeDelete:
         "La suppression sûre retire le compte Auth seulement si aucune référence MyClash n'existe. Continuer pour {account} ?",
       confirmCleanupDelete:
-        'La suppression avec nettoyage retire les accès et liens privés avant de supprimer Auth. Les faits historiques restent conservés. Continuer pour {account} ?',
+        'La suppression avec nettoyage efface les données personnelles de ce compte et retire ses accès avant de supprimer Auth. C’est définitif. Les noms et les résultats des événements restent. Continuer pour {account} ?',
       blockers: 'Bloqué par',
       failed: 'Action impossible. Veuillez réessayer.',
     },
@@ -2018,6 +2021,10 @@ export const admin = {
     updateError: 'Mise à jour impossible',
     errors: {
       emailInUse: 'Cet email est déjà lié à un autre profil global.',
+      notLive:
+        'Ce profil n’est plus disponible : il a été effacé, fusionné ou supprimé depuis l’ouverture de cette page. Rien n’a été enregistré.',
+      hemaRatingsIdTaken:
+        'Ce numéro HEMA Ratings est déjà sur un autre profil. S’il s’agit de la même personne, fusionnez les deux profils ; sinon, effacez d’abord le numéro de l’autre profil.',
       dobFormat:
         'La date de naissance doit respecter le format affiché (JJ/MM/AAAA ou MM/DD/YYYY selon la langue).',
     },
@@ -2094,6 +2101,10 @@ export const admin = {
       confirmMismatch: 'La saisie doit correspondre au nom affiché de la source.',
       auditLoadError: 'Chargement du journal de fusion impossible',
       searchFailed: 'Recherche de combattants impossible.',
+      clash:
+        'Un autre profil a le même e-mail ou le même numéro HEMA Ratings, ou quelque chose a été enregistré au même moment. Rien n’a été modifié. Réessayez ; si c’est encore refusé, modifiez d’abord l’autre profil.',
+      targetGone:
+        'Le profil à conserver a été effacé, fusionné ou supprimé depuis votre choix. Rien n’a été modifié. Cherchez à nouveau et choisissez-en un autre.',
       mergeFailed: 'Fusion impossible.',
       revertFailed: 'Annulation de la fusion impossible.',
     },

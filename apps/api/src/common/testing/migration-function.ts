@@ -32,11 +32,19 @@ export function lastFunctionParams(name: string): string[] {
 }
 
 /**
+ * The body of the function's last definition, between its dollar quotes, as written: for a test
+ * that reads the exact words the function raises.
+ */
+export function lastFunctionSource(name: string): string {
+  return lastDefinition(name, String.raw`\([\s\S]*?\$\$([\s\S]*?)\$\$`);
+}
+
+/**
  * The body of the function's last definition, between its dollar quotes, comments out, its
  * whitespace one space and lower case: for a test that holds a TS twin to what the SQL decides.
  */
 export function lastFunctionBody(name: string): string {
-  return lastDefinition(name, String.raw`\([\s\S]*?\$\$([\s\S]*?)\$\$`)
+  return lastFunctionSource(name)
     .replace(/--[^\n]*/gu, '')
     .replace(/\s+/gu, ' ')
     .trim()

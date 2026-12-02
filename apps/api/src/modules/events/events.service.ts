@@ -33,6 +33,7 @@ import { hasPlatformTier } from '../../common/auth/platform-role';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
 import { normalizePersonName, type WeaponRating } from '../hema-ratings/weapon-rating';
+import { applyReachable } from '../fighters/directory-predicate';
 import { resolveCatalogWeapon } from '../fighters/weapon-catalog.util';
 import { OrganizationsService, roleAtLeast } from '../organizations/organizations.service';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
@@ -116,6 +117,7 @@ import type { ForfeitSide } from './forfeit-rules-lock';
 import { tournamentCardRules } from '../penalties/card-rules-pin';
 // Value imports ON PURPOSE: `import type` erases the DI metadata of a constructor parameter.
 import { FighterStatusService } from '../matches/fighter-status.service';
+import { mayReadContactFields } from '../../common/auth/contact-fields';
 import { EntityLabelService } from '../entity-label/entity-label.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { applyForfeitPatch, type ForfeitChanges } from '@myclash/types/forfeit-rules';
@@ -1317,10 +1319,11 @@ export class EventsService {
 
   async listEventClubs(eventId: string, query: EventClubQueryDto, userId: string) {
     const event = (await this.getEventById(eventId)) as { organization_id: string };
-    await this.orgs.assertOrgRole(event.organization_id, userId, 'scorekeeper');
+    const role = await this.orgs.assertOrgRole(event.organization_id, userId, 'scorekeeper');
+    const contact = await mayReadContactFields(this.supabase, role, userId);
 
     const scope = query.scope ?? 'all';
-    const eventPersons = await this.getEventPersons(eventId);
+    const eventPersons = await this.getEventPersons(eventId, contact);
     const personsByClub = new Map<string, typeof eventPersons>();
     for (const person of eventPersons) {
       if (!person.club_id) continue;
@@ -1354,10 +1357,13 @@ export class EventsService {
       //    renamed from `fighters` in migration 0023, never gained one) —
       //    we pick up `claimed_by_user_id` instead so we can resolve email
       //    from `persons` below.
-      const { data: globals, error: globalsErr } = await this.supabase.service
-        .from('global_persons')
-        .select('id, club_id, given_name, family_name, claimed_by_user_id')
-        .in('club_id', clubIds);
+      //    Live profiles only: an erased, merged or deleted one is nobody's member.
+      const { data: globals, error: globalsErr } = await applyReachable(
+        this.supabase.service
+          .from('global_persons')
+          .select('id, club_id, given_name, family_name, claimed_by_user_id')
+          .in('club_id', clubIds),
+      );
       if (globalsErr) throw databaseFailed('the read of global_persons', globalsErr);
       const rows = (globals ?? []) as Array<{
         id: string;
@@ -1376,7 +1382,7 @@ export class EventsService {
         new Set(rows.map((g) => g.claimed_by_user_id).filter((id): id is string => !!id)),
       );
       const emailByUser = new Map<string, string>();
-      if (claimedUserIds.length > 0) {
+      if (contact && claimedUserIds.length > 0) {
         const { data: emailRows, error: emailErr } = await this.supabase.service
           .from('persons')
           .select('claimed_by_user_id, email')
@@ -1437,7 +1443,7 @@ export class EventsService {
           id: p.id,
           givenName: p.given_name,
           familyName: p.family_name,
-          email: p.email,
+          email: contact ? (p.email ?? '') : '',
           claimStatus: p.claim_status,
           inEvent: true,
         });
@@ -2596,18 +2602,23 @@ export class EventsService {
     return (data ?? []) as Array<{ tournament_id: string; person_id: string; status: string }>;
   }
 
-  private async getEventPersons(eventId: string) {
+  /** The email only for a reader `mayReadContactFields` lets have it: the Clubs page. */
+  private async getEventPersons(eventId: string, contact = false) {
     const { data, error } = await this.supabase.service
       .from('persons')
-      .select('id, given_name, family_name, email, club_id, claim_status, global_person_id')
+      .select(
+        contact
+          ? 'id, given_name, family_name, email, club_id, claim_status, global_person_id'
+          : 'id, given_name, family_name, club_id, claim_status, global_person_id',
+      )
       .eq('event_id', eventId)
       .order('family_name', { ascending: true });
     if (error) throw databaseFailed('the read of persons', error);
-    return (data ?? []) as Array<{
+    return (data ?? []) as unknown as Array<{
       id: string;
       given_name: string;
       family_name: string;
-      email: string;
+      email?: string | null;
       club_id: string | null;
       claim_status: string;
       global_person_id: string | null;

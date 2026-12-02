@@ -10,8 +10,10 @@
 -- exchange, a card and a forfeit, a second bout, a referee on the bout, a referee skill two slots
 -- list, a compensation plan the Event uses. And a second, team Tournament with its own phase and
 -- copy of the rules, two teams, a slot naming the Blue Fighter (0281), a team bout with a winner,
--- its forfeit and a protest (0282). Every key checked at commit (the nine of 0237, the slot's
--- Person of 0281, the Team sides of a bout and a forfeit of 0282) has a row on it.
+-- its forfeit and a protest (0282), who is on the piste for its red team (0296), and a hit, a card
+-- and a protest stamped with that team's slot (0297). Every key checked at commit (the nine of 0237,
+-- the slot's Person of 0281, the Team sides of a bout and a forfeit of 0282, the line-up's slot of
+-- 0296, the slot of a hit's two stamps, a card's and a protest's of 0297) has a row on it.
 -- Ids start with `ca5c`, apart from the RLS seed's.
 
 INSERT INTO organizations (id, slug, name) VALUES
@@ -126,6 +128,30 @@ INSERT INTO match_protests (id, client_uuid, match_id, tournament_id, team_id, s
   ('ca5c0000-0000-4000-8000-000000000c51', 'ca5c0000-0000-4000-8000-000000000c52',
    'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-0000000000f2',
    'ca5c0000-0000-4000-8000-000000000c12', 1, '2026-10-01T11:00:00Z');
+-- Who is on the piste for the red team: the seat its slot names (0296).
+INSERT INTO match_lineups (id, client_uuid, match_id, team_id, turn, position, team_slot_id, occurred_at) VALUES
+  ('ca5c0000-0000-4000-8000-000000000c61', 'ca5c0000-0000-4000-8000-000000000c62',
+   'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-000000000c11', 1, 1,
+   'ca5c0000-0000-4000-8000-000000000c21', '2026-10-01T10:59:00Z');
+-- A hit of that bout stamped with the slot on both colours, so each of its two keys has a row, and
+-- a card and a protest of its red team stamped with it (0297).
+INSERT INTO exchanges (id, client_uuid, match_id, sequence, type, occurred_at, red_team_slot_id,
+                       red_position, blue_team_slot_id, blue_position) VALUES
+  ('ca5c0000-0000-4000-8000-000000000c71', 'ca5c0000-0000-4000-8000-000000000c72',
+   'ca5c0000-0000-4000-8000-000000000c31', 1, 'clean', '2026-10-01T11:01:00Z',
+   'ca5c0000-0000-4000-8000-000000000c21', 1, 'ca5c0000-0000-4000-8000-000000000c21', 1);
+INSERT INTO match_penalties (id, client_uuid, match_id, tournament_id, team_id, sequence, card, occurred_at,
+                             team_slot_id, position) VALUES
+  ('ca5c0000-0000-4000-8000-000000000c73', 'ca5c0000-0000-4000-8000-000000000c74',
+   'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-0000000000f2',
+   'ca5c0000-0000-4000-8000-000000000c11', 1, 'yellow', '2026-10-01T11:02:00Z',
+   'ca5c0000-0000-4000-8000-000000000c21', 1);
+INSERT INTO match_protests (id, client_uuid, match_id, tournament_id, team_id, sequence, occurred_at,
+                            team_slot_id, position) VALUES
+  ('ca5c0000-0000-4000-8000-000000000c75', 'ca5c0000-0000-4000-8000-000000000c76',
+   'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-0000000000f2',
+   'ca5c0000-0000-4000-8000-000000000c11', 2, '2026-10-01T11:03:00Z',
+   'ca5c0000-0000-4000-8000-000000000c21', 1);
 -- A photo on the Event, tagged with its Tournament: every delete path must queue its two keys
 -- (0250). Synthetic keys; no image exists anywhere.
 INSERT INTO event_photos (id, event_id, tournament_id, status, device_id, original_key, preview_key,

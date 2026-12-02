@@ -16,22 +16,19 @@ import { toCsvCell } from '@myclash/types';
 import { createStoredZip } from '../../common/stored-zip';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
+  FILE_OF_MATCH_TABLE,
   SUBJECT_EXPORT_TABLES,
   type SubjectReach,
   type SubjectTableSpec,
 } from './subject-export.tables';
 import { scrubPii } from './erasure-redaction';
+import { type ErasureReach, findReach, verifiedAddress } from './erasure-reach';
 
 /** PostgREST refuses absurd `in` lists; chunk anchor ids well under any limit. */
 const ID_CHUNK = 200;
 
-/** What is recorded on the subject's own matches, by table, and the file each lands in. */
-const FILE_OF_MATCH_TABLE: Readonly<Record<string, string>> = {
-  match_events: 'exchanges.csv',
-  match_penalties: 'penalties.csv',
-  match_protests: 'protests.csv',
-  match_forfeits: 'matches.csv',
-};
+/** An export knows nothing before it reads: the whole reach is new. */
+const NOTHING: ErasureReach = { globalPersonIds: [], personIds: [] };
 
 /**
  * The subject's identifiers, resolved once and reused for every table.
@@ -85,23 +82,20 @@ export class SubjectExportService {
 
   // ── Anchor resolution ───────────────────────────────────────────────────────
 
+  /**
+   * What is surely the account's, the reach of its erasure (ruling 1276, the owner is
+   * `findReach`): the profiles it claims and those merged into them, and the Event rows it claims
+   * or that no account claims, linked to such a profile and carrying its verified address (ruling
+   * 1269). A row linked to her profile by a name and a
+   * Club alone (resolver tier 3) may be a namesake's: his Registrations, team seats and guest-pass
+   * device data are not hers to download.
+   */
   private async resolveAnchors(uid: string): Promise<SubjectAnchors> {
-    const globalPersonIds = await this.idsWhere('global_persons', 'claimed_by_user_id', uid);
-    const personIds = await this.idsWhere('persons', 'claimed_by_user_id', uid);
+    const address = await verifiedAddress(this.supabase, uid);
+    const reach = await findReach(this.supabase.service, { uid, address }, NOTHING);
+    const globalPersonIds = reach.globalPersonIds;
 
-    // A person row may be linked to the subject's global identity without
-    // carrying the claim itself (organiser-created roster rows resolved by the
-    // GlobalPersonResolver). Those events are still the subject's.
-    for (const chunk of chunked(globalPersonIds)) {
-      const { data, error } = await this.supabase.service
-        .from('persons')
-        .select('id')
-        .in('global_person_id', chunk);
-      if (error) throw new Error(`persons by global_person_id: ${error.message}`);
-      for (const row of (data ?? []) as { id: string }[]) personIds.push(row.id);
-    }
-
-    const uniquePersonIds = [...new Set(personIds)];
+    const uniquePersonIds = [...new Set(reach.personIds)];
     const registrationIds = await this.idsIn('registrations', 'person_id', uniquePersonIds);
     const matchIds = await this.resolveMatchIds(
       uid,

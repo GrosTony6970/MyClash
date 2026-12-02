@@ -1,4 +1,4 @@
-import type { RedactionCounts } from './erasure.service';
+import type { RedactionCounts } from './erasure-redaction';
 
 /** The service-role client's `from`, as far as these deletes use it. */
 export interface FightBookEraseClient {

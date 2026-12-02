@@ -73,7 +73,16 @@ describe.each(SCANS)('the fingerprints of %s', (_scan, run) => {
   });
 
   it('are never twice in one save, whatever the finders make', async () => {
-    const { service, saved } = scanOver([MARIE, { ...MARIE }]);
+    // The database holds no profile twice, and the paged read refuses one it would meet twice
+    // (C-M1): a finder that answers each finding twice stands for whatever a finder makes.
+    type Finder = (this: unknown, ...args: unknown[]) => unknown[];
+    const proto = AIDataQualityService.prototype as unknown as Record<string, Finder>;
+    const real = proto['findIdentityGaps']!;
+    vi.spyOn(proto, 'findIdentityGaps').mockImplementation(function (this: unknown, ...args) {
+      const found = real.apply(this, args);
+      return [...found, ...found];
+    });
+    const { service, saved } = scanOver([MARIE]);
 
     await run(service);
 

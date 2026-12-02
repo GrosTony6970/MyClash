@@ -219,6 +219,11 @@ overrides:
   # 798, 2026-11-15). A tilde: each fix is a patch of its line.
   'hono@4': ~4.13.18
   '@hono/node-server@2': ~2.1.8
+  # >=8.23.0 clears GHSA-37g9-w4hg-h9qr (CVE-2026-140009: memory exhaustion through unbounded
+  # automatic pong answers). The Mistral SDK (^8.18.0) and @google/genai (^8.21.0) ask for it,
+  # and openai takes it as a peer: all three ship in the api image, which Trivy scans. A tilde:
+  # the fix is the 8.23 line, and a caret could take a minor released the day before.
+  'ws@8': ~8.23.0
   # minimatch is in the tree on four major lines, each consumer on the major it asks for
   # (operator rulings 783 and 792, 2026-11-15). A bare `minimatch` key once forced 9.0.9 on
   # all of them, against every consumer's own ask. A key per major holds only the consumers
@@ -228,10 +233,13 @@ overrides:
   # eslint-plugin-jsx-a11y (^3.1.2) and fork-ts-checker-webpack-plugin (^3.0.4, under
   # @nestjs/cli).
   'minimatch@3': ^3.1.4
-  # minimatch 5 (an exact 5.1.9 from @redocly/openapi-core, past GHSA-23c5's 5.1.8) and 11
-  # (an exact 11.0.5 from @nestjs/cli; ^11.0.5 from eslint 10.15, its config-array and
-  # glob 14; ^11.0.1 from @typescript-eslint/typescript-estree 8.73, past GHSA-g3hv-75wg-m249's
-  # 11.0.1) need no key: no range they are asked for admits a vulnerable version. minimatch 10
+  # >=11.0.7 clears GHSA-cf2h-pxjq-68xw (quadratic compile time for a long wildcard pattern,
+  # a regression of 11.0.0). @nestjs/cli 12.0.13 asks for exactly 11.0.5; eslint 10.15, its
+  # config-array and glob 14 ask ^11.0.5 and @typescript-eslint/typescript-estree 8.73 ^11.0.1:
+  # each admits a vulnerable version. Build and lint tooling. A tilde: the fix is a patch of 11.0.
+  'minimatch@11': ~11.0.7
+  # minimatch 5 (an exact 5.1.9 from @redocly/openapi-core, past GHSA-23c5's 5.1.8) needs no
+  # key: the version it asks for is past the advisory. minimatch 10
   # left the tree with typescript-eslint 8.73, and its key with it: 10.x has no fix for
   # GHSA-g3hv-75wg-m249.
   #

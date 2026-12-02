@@ -2,9 +2,10 @@
 // staff.service.test.ts reached the 400-line cap. It imports the Supabase
 // double (vitest), so it is named in tsconfig.build.json's exclude list.
 //
-// Two test files share it: staff.service.test.ts (the payload and the pad's
-// prev/next tiles) and staff.service.display-next.test.ts (which NEXT bout a
-// projector may be shown, rulings 82 and 89).
+// The test files that share it: staff.service.test.ts (the payload and the pad's
+// prev/next tiles), staff.service.display-next.test.ts (which NEXT bout a
+// projector may be shown, rulings 82 and 89), staff.service.team-sides.test.ts
+// (a team side) and staff.service.display-on-piste.test.ts (who is on).
 
 import { StaffService } from './staff.service';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
@@ -19,8 +20,12 @@ export const at = (hour: number) => `2026-05-05T${String(hour).padStart(2, '0')}
 /** The hall projector: no login, no staff cookie. */
 export const ANON = { userId: 'anonymous', staff: null };
 
-export function serviceOn(rows: readonly SupabaseRow[], rulesets?: RulesetResolver) {
-  const supabase = mockSupabase({ matches: { rows } });
+export function serviceOn(
+  rows: readonly SupabaseRow[],
+  rulesets?: RulesetResolver,
+  lineups: readonly SupabaseRow[] = [],
+) {
+  const supabase = mockSupabase({ matches: { rows }, match_lineups: { rows: lineups } });
   const service = new StaffService(
     supabase as never,
     {} as never,

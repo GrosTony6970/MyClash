@@ -132,9 +132,8 @@ describe("/me/events flags a member's team Tournament, her team's Pool and her t
     await myEvents();
 
     expect(selectsFor(db.from, 'team_slots')[0]).toBe(
-      'id, person_id, team_id, tournament_id, position, teams(name)',
+      'id, person_id, team_id, tournament_id, position, created_at, retired_at, teams(name)',
     );
-    expect(filtersFor(db.from, 'team_slots', 'is')[0]).toEqual(['retired_at', null]);
     expect(selectsFor(db.from, 'pool_members')).toEqual([
       'registration_id, pools ( name )',
       'team_id, pools ( name )',
@@ -145,7 +144,8 @@ describe("/me/events flags a member's team Tournament, her team's Pool and her t
     ]);
     const regs = '(r-sabre,r-long,r-autumn,r-winter-secret)';
     const teams = '(team-lyon,team-secret)';
-    expect(filtersFor(db.from, 'matches', 'or')[0]).toEqual([
+    // Last: the read of the finished bouts of her teams (`boutsFoughtBy`) goes first.
+    expect(filtersFor(db.from, 'matches', 'or').at(-1)).toEqual([
       `red_registration_id.in.${regs},blue_registration_id.in.${regs},red_team_id.in.${teams},blue_team_id.in.${teams}`,
     ]);
   });
@@ -218,6 +218,7 @@ describe('/me/events: her teams’ Pools, and two entries in one Tournament', ()
     const teams = Array.from({ length: 201 }, (_, i) => ({ id: `team-${i}`, name: `Team ${i}` }));
     const supabase = mockSupabase({
       team_slots: { rows: teams.map((team, i) => seat(`s-${i}`, 'p-pub', team, `t-${i}`, 1)) },
+      matches: { rows: [] },
       pool_members: {
         rows: [
           { team_id: 'team-0', pools: { name: 'Pool A' } },
@@ -255,7 +256,7 @@ describe('/me/events fails when a team read fails (ruling 461)', () => {
   it('fails the list when her seats are not read', async () => {
     seed({ ...withTeams(), team_slots: { data: null, error: { message: 'boom' } } });
 
-    await expect(myEvents()).rejects.toThrow('My events: team seats not read: boom');
+    await expect(myEvents()).rejects.toThrow('My events: team seats and bouts not read: boom');
   });
 
   it("fails the list when her team's Pool is not read", async () => {

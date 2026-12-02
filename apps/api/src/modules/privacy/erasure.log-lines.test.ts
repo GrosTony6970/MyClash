@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
+import { redactAuditPayloads } from './erasure-audit';
 import { ErasureService } from './erasure.service';
 
 // An erasure's failures are logged loudly, but a database message can echo the values it was
@@ -30,7 +31,17 @@ describe('ErasureService log lines', () => {
 
   it('an audit row that cannot be redacted logs its row id and the code in words', async () => {
     const row = { id: 'audit-1', action: 'person.update', payload_json: { email: LEA_EMAIL } };
-    const found = async () => ({ data: [row], error: null });
+    // Every read finds the row on its first page.
+    const page = (data: unknown[]) => {
+      const read = {
+        order: () => read,
+        limit: () => read,
+        gt: () => page([]),
+        then: (ok: (answer: unknown) => unknown) => ok({ data, error: null }),
+      };
+      return read;
+    };
+    const found = () => page([row]);
     const audit = {
       select: () => ({ eq: found, in: found, contains: found }),
       update: () => ({
@@ -40,13 +51,11 @@ describe('ErasureService log lines', () => {
         }),
       }),
     };
-    const erasure = new ErasureService({ service: { from: () => audit } } as never);
-    const redact = (
-      erasure as unknown as {
-        redactAuditPayloads: (uid: string, gps: string[], persons: string[]) => Promise<number>;
-      }
-    ).redactAuditPayloads.bind(erasure);
-    expect(await redact('u-lea', [], [])).toBe(0);
+    const subject = { uid: 'u-lea', scrubAsActor: true, globalPersonIds: [], personIds: [] };
+    expect(await redactAuditPayloads({ from: () => audit } as never, subject)).toEqual({
+      audit_log: 0,
+      'audit_log.failed': 1,
+    });
     expect(error.mock.calls).toEqual([
       ['audit redaction failed for audit-1: query_canceled (57014)'],
     ]);

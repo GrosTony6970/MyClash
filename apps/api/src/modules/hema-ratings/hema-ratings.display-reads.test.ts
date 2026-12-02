@@ -94,6 +94,7 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
   });
 
   const slot = (name: string, position: number) => ({
+    id: `slot-${name}`,
     position,
     person_id: `p-${name}`,
     is_captain: false,

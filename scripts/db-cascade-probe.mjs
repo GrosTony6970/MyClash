@@ -24,11 +24,14 @@
  *     (Postgres checks RESTRICT at once), and any immediate NO ACTION key, whose child and parent
  *     both die by cascade from one ancestor; and, so an empty scan cannot pass, the same search
  *     without the "immediate" filter finds exactly the deferred keys (the nine of 0237,
- *     `team_slots.person_id` of 0281, and the four Team sides of a Match and a forfeit, 0282);
+ *     `team_slots.person_id` of 0281, the four Team sides of a Match and a forfeit, 0282, the slot
+ *     of a line-up, 0296, and the slot of a stamp on a hit, two, a card and a protest, 0297);
  *   - each seeded row was written;
- *   - a delete of the Event, the Tournament, the phase and the club succeeds and takes the bouts;
+ *   - a delete of the Event, the Tournament, the phase and the club succeeds and takes the bouts,
+ *     and one of the team Tournament its bout, the bout's line-up and the line-up's slot (0296),
+ *     and the bout's stamped hit, card and protest (0297);
  *   - a delete of a registration a bout names, a team a bout names (0282's keys checked at commit),
- *     a person with a registration, the copy a bout holds, a referee skill slots list and a
+ *     a Slot a line-up and a stamp name (0296, 0297), a person with a registration, the copy a bout holds, a referee skill slots list and a
  *     compensation plan an Event uses is refused (23503) by one of the keys that protect it;
  *   - every path that removes a photo row (its delete and the Event delete, by the API's role too;
  *     the club delete; a TRUNCATE, a cascading one too) queues both its image keys and takes its
@@ -52,8 +55,19 @@
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;
+ *   - what it keeps (0298, `lib/team-roster-history-probe.mjs`): an unchanged row by its id; a row an
+ *     entry names, or of a team with a bout completed, in play, started or past its planned time, is
+ *     retired; the others are deleted; what a
+ *     force delete leaves; and a hit that names a row while a save or a force delete drops it;
  *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score, rounds, hits
  *     swap in one call, a second gives them back, a held (by no closed forfeit) or gone one refused;
+ *     each hit's slot stamps swap with it (0297, `lib/swap-stamps-probe.mjs`);
+ *   - the write of who is on the piste (0296, `lib/lineup-write-probe.mjs`): the later tap wins,
+ *     or the one that corrects it, on one connection and on two, and a team that is no side of the bout is refused;
+ *   - a bracket re-fill (0300, `lib/lineup-refill-probe.mjs`): a bout whose pair of teams changes
+ *     voids its line-ups and the slot ids of its voided hits, a swap, the same pair or a filled empty
+ *     side does not, the team moved out is then deleted, and a re-fill and a line-up write at once,
+ *     in either order;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -63,16 +77,35 @@ import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 
 import {
+  deletesSucceed,
+  noKeyTrippableByOrder,
+  refusalsHold,
+  rowExists,
+  tryAndRollBack,
+} from './lib/cascade-delete-probe.mjs';
+import {
+  CLUB,
+  EVENT,
+  PHASE,
+  PLAN,
+  REFEREE,
+  SEEDED,
+  SKILL,
+  TOURNAMENT,
+} from './lib/cascade-probe-tables.mjs';
+import { lineupRefillCases } from './lib/lineup-refill-probe.mjs';
+import { lineupWriteCases } from './lib/lineup-write-probe.mjs';
+import {
   noTombstoneBeforeDeletes,
-  PHOTO_SEEDED,
   photoTombstoneCases,
-  REPORT_SEEDED,
   tombstonesAfterClubDelete,
 } from './lib/photo-tombstone-probe.mjs';
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
+import { teamRosterHistoryCases } from './lib/team-roster-history-probe.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
 import { swapSidesCases } from './lib/swap-sides-probe.mjs';
+import { swapStampsCases } from './lib/swap-stamps-probe.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -92,87 +125,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 155;
-const ROLLBACK = new Error('rollback');
-
-const CLUB = 'ca5c0000-0000-4000-8000-000000000001';
-const EVENT = 'ca5c0000-0000-4000-8000-0000000000e1';
-const TOURNAMENT = 'ca5c0000-0000-4000-8000-0000000000f1';
-const PHASE = 'ca5c0000-0000-4000-8000-0000000000b1';
-const COPY = 'ca5c0000-0000-4000-8000-0000000000d1';
-const RED_PERSON = 'ca5c0000-0000-4000-8000-000000000101';
-const RED = 'ca5c0000-0000-4000-8000-000000000201';
-const BOUT = 'ca5c0000-0000-4000-8000-000000000301';
-// The red side and the winner of the team bout, and the winner of its forfeit.
-const TEAM = 'ca5c0000-0000-4000-8000-000000000c11';
-const REFEREE = 'ca5c0000-0000-4000-8000-000000000701';
-const SKILL = 'cascade-probe-skill';
-const PLAN = 'ca5c0000-0000-4000-8000-000000000a01';
-
-/**
- * The keys checked at commit, sorted: the nine 0237 made deferred, the team slot's Person (0281),
- * the Team sides of a Match and of a forfeit (0282).
- */
-const DEFERRED_KEYS = [
-  'event_slot_config_default_skills_skill_id_fkey',
-  'match_forfeits_forfeiting_registration_id_fkey',
-  'match_forfeits_forfeiting_team_id_fkey',
-  'match_forfeits_winner_registration_id_fkey',
-  'match_forfeits_winner_team_id_fkey',
-  'matches_blue_registration_id_fkey',
-  'matches_blue_team_id_fkey',
-  'matches_match_rules_id_fkey',
-  'matches_red_registration_id_fkey',
-  'matches_red_team_id_fkey',
-  'referee_compensation_event_settings_plan_id_fkey',
-  'registrations_person_id_fkey',
-  'team_slots_person_id_fkey',
-  'tournament_slot_allowed_skills_skill_id_fkey',
-];
-
-/** Every seeded row, by table and key: what must exist after the seed and be gone at the end. */
-const SEEDED = [
-  ['organizations', 'id', CLUB],
-  ['events', 'id', EVENT],
-  ['lices', 'id', 'ca5c0000-0000-4000-8000-0000000000a1'],
-  ['tournaments', 'id', TOURNAMENT],
-  ['phases', 'id', PHASE],
-  ['pools', 'id', 'ca5c0000-0000-4000-8000-0000000000c1'],
-  ['match_rules', 'id', COPY],
-  ['persons', 'id', RED_PERSON],
-  ['persons', 'id', 'ca5c0000-0000-4000-8000-000000000102'],
-  ['registrations', 'id', RED],
-  ['registrations', 'id', 'ca5c0000-0000-4000-8000-000000000202'],
-  ['matches', 'id', BOUT],
-  ['matches', 'id', 'ca5c0000-0000-4000-8000-000000000302'],
-  ['exchanges', 'id', 'ca5c0000-0000-4000-8000-000000000401'],
-  ['match_penalties', 'id', 'ca5c0000-0000-4000-8000-000000000501'],
-  ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000521'],
-  ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000601'],
-  ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000602'],
-  ['global_persons', 'id', REFEREE],
-  ['referee_assignments', 'id', 'ca5c0000-0000-4000-8000-000000000801'],
-  ['referee_skills', 'id', SKILL],
-  ['tournament_slot_config', 'id', 'ca5c0000-0000-4000-8000-000000000901'],
-  ['tournament_slot_allowed_skills', 'skill_id', SKILL],
-  ['event_slot_config_default', 'id', 'ca5c0000-0000-4000-8000-000000000902'],
-  ['event_slot_config_default_skills', 'skill_id', SKILL],
-  ['referee_compensation_plans', 'id', PLAN],
-  ['referee_compensation_event_settings', 'plan_id', PLAN],
-  // A team Tournament of the Event, its phase and copy of the rules, a team and a named slot (0281).
-  ['tournaments', 'id', 'ca5c0000-0000-4000-8000-0000000000f2'],
-  ['phases', 'id', 'ca5c0000-0000-4000-8000-0000000000b2'],
-  ['match_rules', 'id', 'ca5c0000-0000-4000-8000-0000000000d2'],
-  ['teams', 'id', 'ca5c0000-0000-4000-8000-000000000c11'],
-  ['team_slots', 'id', 'ca5c0000-0000-4000-8000-000000000c21'],
-  // A second team, a team bout with a winner, its forfeit and a protest (0282).
-  ['teams', 'id', 'ca5c0000-0000-4000-8000-000000000c12'],
-  ['matches', 'id', 'ca5c0000-0000-4000-8000-000000000c31'],
-  ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000c41'],
-  ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000c51'],
-  PHOTO_SEEDED,
-  REPORT_SEEDED,
-];
+const EXPECTED_CHECKS = 267;
 
 let checks = 0;
 const failures = [];
@@ -181,142 +134,12 @@ function check(label, ok, detail) {
   if (!ok) failures.push(`${label}: ${detail}`);
 }
 
-/**
- * The keys a cascade can trip by trigger order: child and parent both reached by a cascade from
- * one ancestor. `immediateOnly` false drops the timing filter (the positive control).
- */
-async function trippableKeys(immediateOnly) {
-  const rows = await sql`
-    WITH RECURSIVE fk AS (
-      SELECT c.conname, c.conrelid AS child, c.confrelid AS parent, c.confdeltype, c.condeferred
-        FROM pg_constraint c
-       WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
-    ),
-    reach (anc, tbl) AS (
-      SELECT DISTINCT parent, parent FROM fk
-      UNION
-      SELECT r.anc, f.child FROM reach r JOIN fk f ON f.parent = r.tbl AND f.confdeltype = 'c'
-    )
-    SELECT DISTINCT f.conname
-      FROM fk f
-      JOIN reach rp ON rp.tbl = f.parent AND rp.anc <> f.parent
-      JOIN reach rc ON rc.tbl = f.child AND rc.anc = rp.anc
-     WHERE f.confdeltype = 'r'
-        OR (f.confdeltype = 'a' AND (NOT f.condeferred OR NOT ${immediateOnly}))
-     ORDER BY f.conname`;
-  return rows.map((row) => row.conname);
-}
-
-async function noKeyTrippableByOrder() {
-  const left = await trippableKeys(true);
-  check('keys a cascade can trip by order', left.length === 0, left.join(', '));
-  const all = await trippableKeys(false);
-  check(
-    'the search finds the deferred keys without its timing filter',
-    JSON.stringify(all) === JSON.stringify(DEFERRED_KEYS),
-    `found ${all.join(', ') || 'none'}`,
-  );
-}
-
-async function rowExists(q, [table, column, id]) {
-  const [row] =
-    await q`SELECT count(*)::int AS n FROM ${q(table)} WHERE ${q(column)}::text = ${id}`;
-  return row.n > 0;
-}
-
-/**
- * `statement` in a transaction of its own, the deferred checks forced in it, then rolled back.
- * Its error, or null; `after(tx)` reads the state before the rollback.
- */
-async function tryAndRollBack(statement, after = async () => {}) {
-  let observed;
-  try {
-    await sql.begin(async (tx) => {
-      await statement(tx);
-      await tx`SET CONSTRAINTS ALL IMMEDIATE`;
-      observed = await after(tx);
-      throw ROLLBACK;
-    });
-  } catch (error) {
-    if (error !== ROLLBACK) return { error, observed };
-  }
-  return { error: null, observed };
-}
-
-async function deletesSucceed() {
-  const cases = [
-    ['the Event', (tx) => tx`DELETE FROM events WHERE id = ${EVENT}`],
-    ['the Tournament', (tx) => tx`DELETE FROM tournaments WHERE id = ${TOURNAMENT}`],
-    ['the phase', (tx) => tx`DELETE FROM phases WHERE id = ${PHASE}`],
-    ['the club', (tx) => tx`DELETE FROM organizations WHERE id = ${CLUB}`],
-  ];
-  for (const [what, statement] of cases) {
-    const { error, observed } = await tryAndRollBack(statement, (tx) =>
-      rowExists(tx, ['matches', 'id', BOUT]),
-    );
-    check(`delete of ${what}`, error === null, error?.message ?? '');
-    check(`delete of ${what} took the bout`, error !== null || observed === false, 'bout left');
-  }
-}
-
-/** Each delete that must be refused (23503), and the keys that may refuse it. */
-const REFUSALS = [
-  [
-    'a registration a bout names',
-    (tx) => tx`DELETE FROM registrations WHERE id = ${RED}`,
-    [
-      'matches_red_registration_id_fkey',
-      'matches_blue_registration_id_fkey',
-      'match_forfeits_winner_registration_id_fkey',
-      'match_forfeits_forfeiting_registration_id_fkey',
-    ],
-  ],
-  [
-    'a person with a registration',
-    (tx) => tx`DELETE FROM persons WHERE id = ${RED_PERSON}`,
-    ['registrations_person_id_fkey'],
-  ],
-  [
-    'a team a bout names',
-    (tx) => tx`DELETE FROM teams WHERE id = ${TEAM}`,
-    [
-      'matches_red_team_id_fkey',
-      'matches_blue_team_id_fkey',
-      'match_forfeits_winner_team_id_fkey',
-      'match_forfeits_forfeiting_team_id_fkey',
-    ],
-  ],
-  [
-    'the copy a bout holds',
-    (tx) => tx`DELETE FROM match_rules WHERE id = ${COPY}`,
-    ['matches_match_rules_id_fkey'],
-  ],
-  [
-    'a referee skill slots list',
-    (tx) => tx`DELETE FROM referee_skills WHERE id = ${SKILL}`,
-    [
-      'tournament_slot_allowed_skills_skill_id_fkey',
-      'event_slot_config_default_skills_skill_id_fkey',
-    ],
-  ],
-  [
-    'a plan an Event uses',
-    (tx) => tx`DELETE FROM referee_compensation_plans WHERE id = ${PLAN}`,
-    ['referee_compensation_event_settings_plan_id_fkey'],
-  ],
-];
-
-async function refusalsHold() {
-  for (const [what, statement, keys] of REFUSALS) {
-    const { error } = await tryAndRollBack(statement);
-    check(`delete of ${what} refused`, error?.code === '23503', error?.message ?? 'accepted');
-    check(
-      `delete of ${what} refused by its key`,
-      keys.includes(error?.constraint_name),
-      `refused by ${error?.constraint_name ?? 'nothing'}`,
-    );
-  }
-}
+const probe = { sql, check };
+/** What the photo cases are handed: `tryAndRollBack` on this connection. */
+const photoProbe = {
+  tryAndRollBack: (statement, after) => tryAndRollBack(probe, statement, after),
+  check,
+};
 
 async function seedCommitted() {
   if (await rowExists(sql, ['organizations', 'id', CLUB]))
@@ -363,17 +186,21 @@ async function nothingLeft() {
 }
 
 try {
-  await noKeyTrippableByOrder();
+  await noKeyTrippableByOrder(probe);
   await seedCommitted();
   await noTombstoneBeforeDeletes(sql, check);
   try {
-    await deletesSucceed();
-    await refusalsHold();
-    await photoTombstoneCases({ tryAndRollBack, check });
-    await photoAccountCases({ tryAndRollBack, check });
+    await deletesSucceed(probe);
+    await refusalsHold(probe);
+    await photoTombstoneCases(photoProbe);
+    await photoAccountCases(photoProbe);
     await teamKindRaces({ databaseUrl, watch: sql, check, event: EVENT });
     await teamRosterCases({ databaseUrl, watch: sql, check, event: EVENT });
-    await swapSidesCases({ sql, check });
+    await teamRosterHistoryCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await swapSidesCases(probe);
+    await swapStampsCases(probe);
+    await lineupWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await lineupRefillCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);
@@ -388,7 +215,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, the colour swap moves a bout's Fighters and every hit with them in one call.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored, a bracket re-fill voids every line-up of the bout.`,
     );
   }
 } catch (error) {

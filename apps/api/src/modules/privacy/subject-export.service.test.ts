@@ -4,6 +4,13 @@ import { SubjectExportService, rowsToCsv, scrubRows } from './subject-export.ser
 import { HEADER_ROW } from '../exports/hema-ratings-format';
 import { SUBJECT_EXPORT_TABLES, SUBJECT_EXPORT_EXCLUDED_TABLES } from './subject-export.tables';
 
+/** The double, with an account server that knows the subject and no confirmed address (1276). */
+const withAccount = (db: object) =>
+  ({
+    ...db,
+    getAuthAdminUser: async () => ({ ok: true, status: 200, data: { id: 'u-1' }, detail: null }),
+  }) as never;
+
 describe('rowsToCsv', () => {
   it('unions the header across heterogeneous rows', () => {
     // Several tables share one bundle file, so a header taken from the first
@@ -131,7 +138,7 @@ describe('subject table census', () => {
         ],
       },
     });
-    const service = new SubjectExportService(supabase as never);
+    const service = new SubjectExportService(withAccount(supabase));
     const anchors = await (
       service as unknown as { resolveAnchors: (uid: string) => Promise<{ matchIds: string[] }> }
     ).resolveAnchors('u-1');
@@ -159,7 +166,7 @@ describe('subject table census', () => {
         ],
       },
     });
-    const service = new SubjectExportService(supabase as never);
+    const service = new SubjectExportService(withAccount(supabase));
     const anchors = await (
       service as unknown as { resolveAnchors: (uid: string) => Promise<{ matchIds: string[] }> }
     ).resolveAnchors('u-1');
@@ -313,6 +320,7 @@ describe('subject table census', () => {
       match_events: { rows: [] },
       match_penalties: { rows: [] },
       match_forfeits: { rows: [] },
+      match_lineups: { rows: [] },
       match_protests: {
         rows: [
           { id: 'protest-mine', match_id: 'm-mine', registration_id: 'r-1' },

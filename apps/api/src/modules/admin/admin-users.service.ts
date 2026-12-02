@@ -21,6 +21,7 @@ import {
 import { addressTakenOnHerRosters, moveClaimedRowsToAddress } from '../auth/claimed-person-sync';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../mail/mail.service';
+import { ErasureService } from '../privacy/erasure.service';
 import { mailedLink } from '../mail/mailed-link';
 import { insertAuditLog } from '../../common/audit-log';
 import { generateTemporaryPassword } from '../../common/temp-password';
@@ -138,7 +139,7 @@ const REFERENCE_CHECKS: readonly ReferenceCheck[] = [
     cleanup: true,
   },
 
-  // ── Identity rows: cleanup UNLINKS these (claim nulled), never deletes ──────
+  // ── Identity rows: the erasure clears and unlinks these, cleanup deletes none ──
   // Deleting them would erase the competitor along with the login.
   {
     key: 'persons',
@@ -156,8 +157,8 @@ const REFERENCE_CHECKS: readonly ReferenceCheck[] = [
   },
 
   // ── Historical event facts: counted, reported, NEVER deleted ────────────────
-  // The button promises "keeping historical facts" / "Historical event facts
-  // remain" (admin.users.actions.cleanupDeleteHelp). A workshop attendance and a
+  // The button promises that names and results stay
+  // (admin.users.actions.cleanupDeleteHelp). A workshop attendance and a
   // referee qualification are event records, not private links — ErasureService,
   // the owner of "what deleting a user means", excludes both from its OWNED
   // delete list for the same reason. Removing the claim above already unlinks
@@ -233,6 +234,7 @@ export class AdminUsersService {
     private readonly supabase: SupabaseService,
     private readonly mail: MailService,
     private readonly config: ConfigService,
+    private readonly erasure: ErasureService,
   ) {}
 
   /**
@@ -750,7 +752,13 @@ export class AdminUsersService {
       });
     }
 
-    if (mode === 'cleanup') {
+    // The same erasure as an account's own deletion, first (ruling 1263): a failure of it leaves the
+    // account; it can be tried again. The receipt before the removal (367), and the row that says who
+    // asked: a removal that fails must not lose it.
+    const erased = mode === 'cleanup' ? await this.erasure.redactSubject(userId) : null;
+    if (erased) {
+      await this.erasure.recordErasure(userId, 'account_deletion', erased);
+      await this.writeAuditLog(actorUserId, 'user.erase', 'user', userId, { erased });
       await this.cleanupUserReferences(userId);
     }
 
@@ -1041,12 +1049,12 @@ export class AdminUsersService {
   }
 
   /**
-   * Remove the private links, keep the historical facts — the contract the
-   * button's own copy states ("Historical event facts remain").
+   * Remove the private links, keep the event facts — the contract the
+   * button's own copy states ("Names and event results remain").
    *
    * Every row deleted here is keyed by the auth uid and owned outright by the
-   * login. Event-scoped rows are NOT deleted; the claim-nulling below unlinks
-   * them from the account while leaving the event record standing.
+   * login. Event-scoped rows are NOT deleted: the erasure, which ran first, cleared
+   * their personal data and their claim, and left the event record standing.
    */
   private async cleanupUserReferences(userId: string): Promise<void> {
     for (const deletion of CLEANUP_DELETIONS) {
@@ -1056,18 +1064,6 @@ export class AdminUsersService {
         .eq(deletion.column, userId);
       if (error) throw databaseFailed(`the write of ${deletion.table}`, error);
     }
-
-    const { error: personsError } = await this.supabase.service
-      .from('persons')
-      .update({ claimed_by_user_id: null, claim_status: 'unclaimed' })
-      .eq('claimed_by_user_id', userId);
-    if (personsError) throw databaseFailed('the write of persons', personsError);
-
-    const { error: globalPersonsError } = await this.supabase.service
-      .from('global_persons')
-      .update({ claimed_by_user_id: null })
-      .eq('claimed_by_user_id', userId);
-    if (globalPersonsError) throw databaseFailed('the write of global_persons', globalPersonsError);
   }
 
   /**

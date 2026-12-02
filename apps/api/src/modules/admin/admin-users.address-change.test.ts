@@ -50,7 +50,7 @@ async function saved(dto: UpdatePlatformUserDto, persons: TableSeed = { rows: HE
     platform_roles: { rows: [] },
   });
   const supabase = { ...db, updateAuthAdminUser, getAuthAdminUser };
-  const service = new AdminUsersService(supabase as never, {} as never, {} as never);
+  const service = new AdminUsersService(supabase as never, {} as never, {} as never, {} as never);
   return service.updateUser(LEA, dto, ADMIN);
 }
 

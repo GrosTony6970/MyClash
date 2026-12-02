@@ -1,9 +1,10 @@
 /**
  * The colour swap (migration 0294, `swap_exchange_sides`, operator ruling 1193): one call swaps a
- * bout's two sides, its stored score, and every hit's colour and points. Run by the cascade probe
- * (`db-cascade-probe.mjs`) on its committed seed, as the service role (the API's client). A swap
- * that must land runs in a transaction it rolls back; a call that must be refused runs in one that
- * would COMMIT, so "nothing is written" is read from the committed rows.
+ * bout's two sides, its stored score, and every hit's colour and points (its slot stamps:
+ * `swap-stamps-probe.mjs`). Run by the cascade probe (`db-cascade-probe.mjs`) on its committed seed,
+ * as the service role (the API's client). A swap that must land runs in a transaction it rolls
+ * back; a call that must be refused runs in one that would COMMIT, so "nothing is written" is read
+ * from the committed rows.
  *
  * The story: the seed's second bout has Blue Fighter in red and Red Fighter in blue. Blue Fighter
  * lands two hits (1 and 2 points), Red Fighter one (1 point), and a 3-point hit of Red Fighter is
@@ -28,13 +29,13 @@
  *     closed (0295) holds nothing;
  *   - `anon` and `authenticated` cannot execute the function; `service_role` can.
  */
-const BOUT = 'ca5c0000-0000-4000-8000-000000000302';
+export const BOUT = 'ca5c0000-0000-4000-8000-000000000302';
 // The bout's red side (Blue Fighter's Registration) and blue side (Red Fighter's), as seeded.
 const BLUE_FIGHTER = 'ca5c0000-0000-4000-8000-000000000202';
 const RED_FIGHTER = 'ca5c0000-0000-4000-8000-000000000201';
-const TEAM_BOUT = 'ca5c0000-0000-4000-8000-000000000c31';
-const PROBE_TEAM = 'ca5c0000-0000-4000-8000-000000000c11';
-const RIVAL_TEAM = 'ca5c0000-0000-4000-8000-000000000c12';
+export const TEAM_BOUT = 'ca5c0000-0000-4000-8000-000000000c31';
+export const PROBE_TEAM = 'ca5c0000-0000-4000-8000-000000000c11';
+export const RIVAL_TEAM = 'ca5c0000-0000-4000-8000-000000000c12';
 // No bout has this id.
 const NO_BOUT = 'ca5c0000-0000-4000-8000-0000000003ff';
 // The seed's completed bout, which its live forfeit record names.
@@ -51,7 +52,7 @@ const HITS = [
 ];
 
 /** Runs `body` as the service role in a transaction it always rolls back; its value or error. */
-async function rolledBack(sql, body) {
+export async function rolledBack(sql, body) {
   let value;
   try {
     await sql.begin(async (tx) => {
@@ -108,7 +109,7 @@ async function derivedByFighter(tx) {
   return { [score.red]: score.red_points, [score.blue]: score.blue_points };
 }
 
-const swap = async (tx, id) => (await tx`SELECT * FROM swap_exchange_sides(${id})`)[0];
+export const swap = async (tx, id) => (await tx`SELECT * FROM swap_exchange_sides(${id})`)[0];
 
 /** The bout and its hits before the swap, the call's answer, after one swap, after two. */
 async function swappedTwice(tx) {

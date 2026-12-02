@@ -14,6 +14,8 @@ const generateLink = vi.fn();
 const mockMail = { sendMagicLink };
 const mockConfig = { get: vi.fn(() => 'myclash.test') };
 
+const mockErasure = { redactSubject: async () => ({}), recordErasure: async () => undefined };
+
 const mockSupabase = {
   listAuthAdminUsers,
   createAuthAdminUser,
@@ -59,7 +61,12 @@ describe('AdminUsersService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setupDefaultDb();
-    service = new AdminUsersService(mockSupabase as never, mockMail as never, mockConfig as never);
+    service = new AdminUsersService(
+      mockSupabase as never,
+      mockMail as never,
+      mockConfig as never,
+      mockErasure as never,
+    );
   });
 
   // ── Listing ───────────────────────────────────────────────────────────────
@@ -443,26 +450,6 @@ describe('AdminUsersService', () => {
     expect(deleteAuthAdminUser).not.toHaveBeenCalled();
   });
 
-  it('cleanup-deletes supported private references before deleting Auth user', async () => {
-    const persons = chain({ data: [], error: null });
-    const globalPersons = chain({ data: [], error: null });
-    deleteAuthAdminUser.mockResolvedValue({ ok: true, status: 200, data: null });
-    fromMock.mockImplementation((table: string) => {
-      if (table === 'persons') return persons;
-      if (table === 'global_persons') return globalPersons;
-      return chain({ data: [], error: null });
-    });
-
-    await service.deletePlatformUser('user-linked', 'actor-user', 'cleanup');
-
-    expect(persons.update).toHaveBeenCalledWith({
-      claimed_by_user_id: null,
-      claim_status: 'unclaimed',
-    });
-    expect(globalPersons.update).toHaveBeenCalledWith({ claimed_by_user_id: null });
-    expect(deleteAuthAdminUser).toHaveBeenCalledWith('user-linked');
-  });
-
   /**
    * The production bug, as reported: a freshly created account attached to
    * nothing still failed to delete. Referee tables carry no user_id since
@@ -526,7 +513,7 @@ describe('AdminUsersService', () => {
   });
 
   /**
-   * "Historical event facts remain" is the button's own promise. Cleanup clears
+   * "Names and event results remain" is the button's own promise. Cleanup clears
    * private links and unlinks the identity; it must not delete event records.
    */
   it('cleanup never deletes historical event facts', async () => {

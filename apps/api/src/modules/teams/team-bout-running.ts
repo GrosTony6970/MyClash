@@ -23,8 +23,9 @@ export interface RunningTeamBout {
  * names each bout that blocks the force delete.
  *
  * THE RACE, named: the answer can lose to a Start a moment later. Start does not lock the team.
- * In slice 1c-2a nothing reads the members during a bout except referee rule 8, which reads them
- * again at each assignment.
+ * No pad names a member's row yet (slice 2b makes it). One that then holds the members of before will
+ * name a retired row of the team, which a stamp takes (ruling 1183). Referee rule 8 reads them again
+ * at each assignment.
  */
 export async function runningTeamBouts(
   db: SupabaseClient,

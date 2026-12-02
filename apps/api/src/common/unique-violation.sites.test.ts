@@ -79,6 +79,7 @@ const registrations = (answers: ChainResult[]) =>
 const ONE_ENTRY = 'registrations_tournament_id_person_id_key';
 
 const EMAIL_KEY = 'global_persons_email_lower_idx';
+const HEMA_KEY = 'global_persons_hema_ratings_id_live_idx';
 const PERSON = { givenName: 'Ada', familyName: 'Liddell', isFighter: true } as never;
 const fighters = (answers: ChainResult[]) =>
   new FightersService(overTables({ global_persons: answers }) as never, {} as never);
@@ -228,6 +229,39 @@ const SITES: Site[] = [
         refused(failed),
       ]).updateGlobalPerson('g-1', { email: 'ada@example.org' } as never),
     says: 'email_in_use',
+    kind: ConflictException,
+  },
+  {
+    name: "a new Fighter's number",
+    key: HEMA_KEY,
+    press: (failed) =>
+      fighters([refused(failed)]).create({ ...(PERSON as object), displayName: 'Ada' } as never),
+    says: 'hema_ratings_id_taken',
+    kind: ConflictException,
+  },
+  {
+    name: "an owner's number",
+    key: HEMA_KEY,
+    press: (failed) => fighters([refused(failed)]).update('g-1', { hemaRatingsId: '1234' }),
+    says: 'hema_ratings_id_taken',
+    kind: ConflictException,
+  },
+  {
+    name: "a new profile's number",
+    key: HEMA_KEY,
+    press: (failed) => fighters([refused(failed)]).createGlobalPerson(PERSON),
+    says: 'hema_ratings_id_taken',
+    kind: ConflictException,
+  },
+  {
+    name: "a profile's number, edited by a super admin",
+    key: HEMA_KEY,
+    press: (failed) =>
+      fighters([
+        { data: { id: 'g-1', is_fighter: true }, error: null },
+        refused(failed),
+      ]).updateGlobalPerson('g-1', { hemaRatingsId: '1234' } as never),
+    says: 'hema_ratings_id_taken',
     kind: ConflictException,
   },
   {

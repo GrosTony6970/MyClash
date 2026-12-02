@@ -18,10 +18,12 @@ import { personName } from '../referees/referee-match-assignments';
  * (`inListChunks`): rule 8 must never miss a team.
  */
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 /** One named member, as the roster holds it. */
 export interface RosterMember {
+  /** The member's row of the team (`team_slots`): what a line-up and a stamp name. */
+  teamSlotId: string;
   personId: string;
   /** The Slot number; null for a Reserve. */
   position: number | null;
@@ -61,6 +63,7 @@ interface PersonColumns {
 }
 
 interface SlotRow {
+  id: string;
   position: number | null;
   person_id: string | null;
   is_captain: boolean;
@@ -127,8 +130,10 @@ interface SeatRow extends Record<string, unknown> {
 
 /**
  * The live seats of these Persons (slice 1c-2b, call 8): Slot holders and Reserves alike, since a
- * Reserve fights the whole team Match (ruling 1106). Live rows only, the roster now (ruling 1135):
- * a member who left loses her team's Matches until slice 2 records who fought. Read from the
+ * Reserve fights the whole team Match (ruling 1106). Live rows only, the roster now: whose a Match
+ * not yet played or running is (ruling 1189). A finished one is whose fought it
+ * (`boutsFoughtBy`, fought-bouts.ts), so a reader that looks back asks that one, which answers
+ * the live seats too, from the same read of her rows. Read from the
  * members' side, so a Person's seats need no Tournament; paged by id and split like
  * `teamRostersOf`. A refused page throws `PageReadFailed`.
  */
@@ -170,6 +175,7 @@ function rosterOf(row: TeamRow): TeamRoster {
       : (person?.global_persons ?? null);
     return [
       {
+        teamSlotId: slot.id,
         personId: slot.person_id,
         position: slot.position,
         captain: slot.is_captain,

@@ -70,6 +70,17 @@ describe('a quoted value in an or filter', () => {
     ]);
   });
 
+  it('refuses an ilike pattern that ends on a backslash, as the ilike filter does', async () => {
+    const asking = (filter: string) => supabaseFrom(RULESETS)('matches').select().or(filter);
+    expect(await asking('version.eq.1.0.0,code.ilike.%Lyon\\')).toMatchObject({
+      data: null,
+      error: { code: '22025' },
+    });
+    // An escaped one is a plain backslash, and a value of another operator is no pattern.
+    expect(await asking('code.ilike.%Lyon\\\\')).toMatchObject({ error: null });
+    expect(await asking('code.eq.Lyon\\')).toMatchObject({ error: null });
+  });
+
   it('still refuses the quoted shapes no caller builds', () => {
     const chain = () => supabaseFrom(RULESETS)('matches').select();
     expect(() => chain().or('code.in.("a","b")')).toThrow(/a quoted value/);

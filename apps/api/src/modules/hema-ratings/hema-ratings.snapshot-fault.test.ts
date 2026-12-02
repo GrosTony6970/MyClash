@@ -122,6 +122,7 @@ describe('a "by rating" draw whose ratings snapshot read fails', () => {
 
   it('a team Pool draw spread by rating refuses, and writes nothing', async () => {
     const slot = (name: string, position: number) => ({
+      id: `slot-${name}`,
       position,
       person_id: `p-${name}`,
       is_captain: false,

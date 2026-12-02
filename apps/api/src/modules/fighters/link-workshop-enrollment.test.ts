@@ -11,6 +11,14 @@
 import { describe, it, expect } from 'vitest';
 import { FightersService } from './fighters.service';
 
+/** The profile the link asks for first, live (`fighters.live-profile.test.ts` holds that read). */
+const LIVE_PROFILE: Record<string, unknown> = {
+  select: () => LIVE_PROFILE,
+  eq: () => LIVE_PROFILE,
+  is: () => LIVE_PROFILE,
+  maybeSingle: () => Promise.resolve({ data: { id: 'gp' }, error: null }),
+};
+
 /**
  * Minimal Supabase stub covering the three query shapes the guard + update use:
  *   workshop_enrollments .select(…).eq('id',…).maybeSingle()   → parent workshop
@@ -71,7 +79,8 @@ function buildFake(opts: {
     return builder;
   }
 
-  return { supabase: { service: { from: (n: string) => table(n) } }, updates };
+  const from = (name: string) => (name === 'global_persons' ? LIVE_PROFILE : table(name));
+  return { supabase: { service: { from } }, updates };
 }
 
 function buildService(supabase: object): FightersService {

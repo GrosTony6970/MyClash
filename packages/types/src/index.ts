@@ -59,5 +59,6 @@ export * from './scoring-config';
 export * from './staff-role';
 export * from './venue';
 export * from './wrong-current-password';
+export * from './hema-ratings-id-taken';
 export * from './fightbook';
 export * from './runtime-health';

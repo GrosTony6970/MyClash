@@ -213,7 +213,7 @@ describe('matchSummaries', () => {
       'match_id, match_number_label, status, pool_id, pool_name, bracket_round, swiss_round, red_name, blue_name, red_club, blue_club, tournament_id, event_id, phase_id, phase_type, red_team_color, blue_team_color',
     ]);
     expect(selectsFor(from, 'matches')).toEqual([
-      'id, lice_id, current_round, red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, match_rules(ruleset_code, ruleset_version, ruleset_config), red_team:teams!matches_red_team_id_fkey(logo_url), blue_team:teams!matches_blue_team_id_fkey(logo_url)',
+      'id, lice_id, red_team_id, blue_team_id, current_round, red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, match_rules(ruleset_code, ruleset_version, ruleset_config), red_team:teams!matches_red_team_id_fkey(logo_url), blue_team:teams!matches_blue_team_id_fkey(logo_url)',
     ]);
     // The format is the bout's copy's: the Tournament's of now is not read.
     expect(selectsFor(from, 'tournaments')).toEqual(['id, weapon, name, scoring_config_json']);

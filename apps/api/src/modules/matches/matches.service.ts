@@ -29,6 +29,7 @@ import { putVoidBack, replacementSaved, voidForEdit } from './exchange-edit-save
 import { assertSavedAfterLastReset, type SavedHit } from './hit-before-reset';
 import { scoredAtServer } from './late-press';
 import { scoringAwaitsRoundAdvance } from './round-awaits-advance';
+import { checkedStamps, insertKeepingWho, type HitStamps, type StampBout } from './slot-stamps';
 import type { LateRoundPress } from './round-advance';
 import { matchLocked } from './match-locked';
 import { assertIndividualPhase } from './manual-bout-kind';
@@ -109,6 +110,11 @@ function replacementExchange(original: Record<string, unknown>, dto: EditExchang
     first_strike_value: dto.firstStrikeValue ?? null,
     afterblow_value: dto.afterblowValue ?? null,
     no_exchange_reason: dto.noExchangeReason ?? null,
+    // A correction changes the value, never who was on (ruling 1178).
+    red_team_slot_id: original['red_team_slot_id'] ?? null,
+    red_position: original['red_position'] ?? null,
+    blue_team_slot_id: original['blue_team_slot_id'] ?? null,
+    blue_position: original['blue_position'] ?? null,
     corrected_exchange_id: original['id'] as string,
     correction_reason: dto.reason ?? null,
     voided: false,
@@ -162,13 +168,15 @@ export class MatchesService {
 
   /**
    * Compact header summary for the scoreboard page: fighter names, clubs, Pool,
-   * round code, weapon, referees, the rounds. Built by `matchSummaries`, the one
-   * builder, which the pad's read of a whole piste asks for many bouts.
+   * round code, weapon, referees, the rounds, both teams' members. Built by `matchSummaries`, the
+   * one builder, which the pad's read of a whole piste asks for many bouts.
    * Public endpoint — no auth required (same as getMatch).
    */
   async getMatchSummary(matchId: string) {
     const summary = (
-      await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null)
+      await matchSummaries(this.supabase.service, [matchId], this.rulesets ?? null, {
+        withTeams: true,
+      })
     ).get(matchId);
     if (!summary) throw matchNotFound();
     return summary;
@@ -604,39 +612,47 @@ export class MatchesService {
     await this.frozenResults?.assertExchangeCreationAllowed(matchId, context?.userId);
     if (context) await this.assertMatchUnlocked(matchId, context);
 
-    const roundNumber = await this.openRoundOf(matchId, dto.occurredAt);
+    const { roundNumber, teams } = await this.openRoundOf(matchId, dto.occurredAt);
 
     // Compute netted score deltas for materialized columns (raw afterblow
     // values are still stored below — only the deltas apply the mode).
     const pricing = await this.pricingOf(matchId, dto.type);
     const { redDelta, blueDelta } = this.computeDeltas(dto, pricing);
 
-    const insertRow = (sequence: number) =>
-      this.supabase.service
-        .from('exchanges')
-        .insert({
-          client_uuid: dto.clientUuid,
-          match_id: matchId,
-          round_number: roundNumber,
-          sequence,
-          type: dto.type,
-          occurred_at: dto.occurredAt,
-          recorded_at: new Date().toISOString(),
-          clock_time_ms: dto.clockTimeMs ?? null,
-          duration_since_prev_ms: dto.durationSincePrevMs ?? null,
-          first_striker_color: dto.firstStrikerColor ?? null,
-          first_strike_value: dto.firstStrikeValue ?? null,
-          afterblow_value: dto.afterblowValue ?? null,
-          no_exchange_reason: dto.noExchangeReason ?? null,
-          red_score_delta: redDelta,
-          blue_score_delta: blueDelta,
-          staff_account_id: context?.staffAccountId ?? null,
-          voided: false,
-        })
-        .select('*')
-        .single();
+    const sent = { red: dto.redStamp, blue: dto.blueStamp };
+    const checked = await checkedStamps(this.supabase.service, teams, sent);
+    const insertRow = (sequence: number, who: HitStamps) =>
+      insertKeepingWho(
+        (stamps) =>
+          this.supabase.service
+            .from('exchanges')
+            .insert({
+              client_uuid: dto.clientUuid,
+              match_id: matchId,
+              round_number: roundNumber,
+              sequence,
+              type: dto.type,
+              occurred_at: dto.occurredAt,
+              recorded_at: new Date().toISOString(),
+              clock_time_ms: dto.clockTimeMs ?? null,
+              duration_since_prev_ms: dto.durationSincePrevMs ?? null,
+              first_striker_color: dto.firstStrikerColor ?? null,
+              first_strike_value: dto.firstStrikeValue ?? null,
+              afterblow_value: dto.afterblowValue ?? null,
+              no_exchange_reason: dto.noExchangeReason ?? null,
+              red_score_delta: redDelta,
+              blue_score_delta: blueDelta,
+              staff_account_id: context?.staffAccountId ?? null,
+              voided: false,
+              ...stamps,
+            })
+            .select('*')
+            .single(),
+        who,
+        `Match ${matchId}`,
+      );
 
-    let { data, error } = await insertRow(dto.sequence);
+    let { data, error, stamps } = await insertRow(dto.sequence, checked);
 
     if (isUniqueViolation(error)) {
       // Handle race condition: another request inserted the same client_uuid
@@ -652,7 +668,8 @@ export class MatchesService {
       // sequence. A 400 left after these tries gets the pad's one cure (a send at a sequence it
       // reads from the sheet), then holds the hit in Review (`sync.ts`, `answerBadRequest`).
       for (let attempt = 0; attempt < 3 && isUniqueViolation(error); attempt++) {
-        ({ data, error } = await insertRow(await this.nextExchangeSequence(matchId)));
+        const sequence = await this.nextExchangeSequence(matchId);
+        ({ data, error, stamps } = await insertRow(sequence, stamps));
       }
     }
 
@@ -727,7 +744,7 @@ export class MatchesService {
   }
 
   /**
-   * The round a new exchange belongs to, on a bout that takes one.
+   * The round a new exchange belongs to, on a bout that takes one, and the bout's teams.
    *
    * Refused on a bout nobody started, and for a hit scored before the bout's
    * last reset (`assertBoutTakes`). Best-of: scoring is blocked while a round is
@@ -736,7 +753,10 @@ export class MatchesService {
    * match, so this leaves bestOf = 1 behaviour unchanged. A failed read is an
    * error: "could not read the bout" is not "the bout takes it".
    */
-  private async openRoundOf(matchId: string, occurredAt: string): Promise<number> {
+  private async openRoundOf(
+    matchId: string,
+    occurredAt: string,
+  ): Promise<{ roundNumber: number; teams: StampBout }> {
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(
@@ -763,7 +783,14 @@ export class MatchesService {
       { occurredAt },
     );
     if (bout?.awaiting_round_advance) throw scoringAwaitsRoundAdvance();
-    return bout?.current_round ?? 1;
+    return {
+      roundNumber: bout?.current_round ?? 1,
+      teams: {
+        id: matchId,
+        redTeamId: bout?.red_team_id ?? null,
+        blueTeamId: bout?.blue_team_id ?? null,
+      },
+    };
   }
 
   /**

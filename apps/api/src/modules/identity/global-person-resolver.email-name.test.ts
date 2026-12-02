@@ -106,9 +106,10 @@ describe('the address links only a profile of the same name (ruling 211)', () =>
   });
 
   it("still asks the roster rows for Tom's HEMA Ratings id before minting", async () => {
-    // Tier 1 finds no profile with the id; the address is Léa's; the roster rows name one profile.
+    // Tier 1 finds no profile with the id; the address is Léa's; a profile of his name is on the rows.
+    const tom = { id: 'gp-tom', given_name: 'Tom', family_name: 'Roux' };
     const { answer, inserted } = resolve(
-      [holder(null), holder(LEA), { data: { id: 'gp-tom' }, error: null }],
+      [{ data: null, error: null }, holder(LEA), holder(tom)],
       TOM,
       { hemaRatingsId: '4242' },
       { data: [{ global_person_id: 'gp-tom' }], error: null },
@@ -130,7 +131,8 @@ describe('the address links only a profile of the same name (ruling 211)', () =>
 
     await answer;
 
-    expect(selectsFor(db.from, 'global_persons')).toEqual(['id, email, given_name, family_name']);
+    // The whole string is held by `global-person-resolver.live.test.ts`.
+    expect(selectsFor(db.from, 'global_persons')[0]).toContain('email, given_name, family_name,');
     // Canned, so the filters are held by argument: this address, among the unmerged profiles.
     expect(filtersFor(db.from, 'global_persons', 'ilike')).toEqual([['email', ADDRESS]]);
     expect(filtersFor(db.from, 'global_persons', 'is')).toEqual([['merged_into_id', null]]);

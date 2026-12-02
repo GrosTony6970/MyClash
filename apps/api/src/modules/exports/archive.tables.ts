@@ -123,6 +123,10 @@ export const SHARED_FK_COLUMNS: Readonly<Record<string, SharedFkColumn>> = {
   forfeiting_team_id: { map: 'teams' },
   team_a_id: { map: 'teams' },
   team_b_id: { map: 'teams' },
+  // A slot stamp: who was on the piste for a card's or a protest's side, a hit's two sides (0297).
+  team_slot_id: { map: 'teamSlots' },
+  red_team_slot_id: { map: 'teamSlots' },
+  blue_team_slot_id: { map: 'teamSlots' },
   // `swiss_rounds.bye_registration_id`. Missed when the Swiss tables were
   // registered, and silently: the FK points at `registrations(id)` and the
   // SOURCE row still exists, so the constraint is satisfied and the restore
@@ -293,7 +297,11 @@ const TABLES = {
     collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT },
     idMap: 'teams',
   },
-  team_slots: { key: 'teamSlots', collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT } },
+  team_slots: {
+    key: 'teamSlots',
+    collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT },
+    idMap: 'teamSlots',
+  },
 
   phases: {
     key: 'phases',
@@ -396,12 +404,16 @@ const TABLES = {
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
     // The id a pad gave a clock press (0221) is unique, and the bout it was
     // pressed on still holds it. The copy's rows are nobody's presses.
-    set: { client_uuid: null },
+    // `staff_account_id` names the PIN tablet that recorded the row. A tablet is
+    // an Event's own and dies with it, and an archive carries none: the copy names
+    // none (ruling 1274), here and on the hits, cards, protests and line-ups.
+    set: { client_uuid: null, staff_account_id: null },
   },
   exchanges: {
     key: 'exchanges',
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
     freshClientUuid: true,
+    set: { staff_account_id: null },
     // A correction points at the exchange it replaced (0019). Never remapped,
     // so a restored copy's corrections referenced the SOURCE event's exchanges
     // — and the FK was satisfied, because those rows still exist, so nothing
@@ -417,12 +429,22 @@ const TABLES = {
     // aren't copied — they resolve on same-org restore, not across orgs.
     crossOrg: { null: ['ruleset_id', 'ruleset_entry_id'] },
     idMap: 'matchPenalties',
+    set: { staff_account_id: null },
   },
   // A protest is an entry of its bout's sheet, as a card is (0276); nothing points at one.
   match_protests: {
     key: 'matchProtests',
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
     freshClientUuid: true,
+    set: { staff_account_id: null },
+  },
+  // Who was on the piste (0296), the voided ones too; nothing points at one. The coverage test does
+  // not ask for this table (it names no Event, Tournament or phase): its round trip does.
+  match_lineups: {
+    key: 'matchLineups',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    freshClientUuid: true,
+    set: { staff_account_id: null },
   },
 
   match_forfeits: {

@@ -60,17 +60,17 @@ export class RegistrationsService {
 
   // ── List ────────────────────────────────────────────────────────────────────
 
-  async list(tournamentId: string) {
+  /** `contact`: whether the caller may read the contact fields (`mayReadContactFields`). */
+  async list(tournamentId: string, contact: boolean) {
     const { data, error } = await this.supabase.service
       .from('registrations')
       .select(
         // Identity nests through persons after 0083 retired
         // registrations.fighter_id. Walk persons.global_person_id
         // to reach global_persons.
-        `
-        *,
-        persons(id, given_name, family_name, email, club_id, global_persons(id, slug, display_name))
-      `,
+        contact
+          ? '*, persons(id, given_name, family_name, email, club_id, global_persons(id, slug, display_name))'
+          : '*, persons(id, given_name, family_name, club_id, global_persons(id, slug, display_name))',
       )
       .eq('tournament_id', tournamentId)
       .order('bib_number', { ascending: true, nullsFirst: false });
@@ -584,7 +584,7 @@ export class RegistrationsService {
       return { fighterId: p.global_person_id, mintedIdentity: null };
     }
 
-    // Reuse an existing global identity when one matches (HEMA id, name+club+DOB,
+    // Reuse an existing global identity when one matches (HEMA id and name, name+club+DOB,
     // or a unique name+club) — only mint when there's no confident match. This
     // is what stops a person registered across events from accumulating a
     // duplicate global_persons row per event.
@@ -599,10 +599,12 @@ export class RegistrationsService {
         genderCategory: null,
       });
 
-    await this.supabase.service
+    const { error: linkError } = await this.supabase.service
       .from('persons')
       .update({ global_person_id: fighterId })
       .eq('id', p.id);
+    // Registered with no profile, the person would have no results on one, and nobody would know.
+    if (linkError) throw databaseFailed('the write of persons', linkError);
 
     return { fighterId, mintedIdentity: mintReason };
   }

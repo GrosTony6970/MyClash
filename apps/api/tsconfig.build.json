@@ -49,6 +49,9 @@
     "src/modules/swiss/swiss.fixtures.ts",
     "src/modules/phases/phases.pool-faults.fixtures.ts",
     "src/modules/protests/protests.fixtures.ts",
+    // The line-up doors' seeded tables and `record_match_lineup`, shared by their test files. It
+    // imports vitest.
+    "src/modules/lineups/lineups.fixtures.ts",
     "src/modules/notifications/event-handlers/notification-events.fixtures.ts",
     // The one "no raw id in a tool's output" check every MCP tool test runs. It imports vitest.
     "src/modules/mcp/tools/no-raw-ids.test-helper.ts",
@@ -107,6 +110,9 @@
     // The archive service over seeded tables, split out of its test when the restore of an older
     // archive got a test file of its own (0229). It imports vitest.
     "src/modules/exports/archive.fixtures.ts",
+    // The column allow-lists of the archive's coverage test, split out when it reached the 400-line
+    // cap. Imported by that test and nothing else.
+    "src/modules/exports/archive.migration-coverage.fixtures.ts",
     // The storage double and seeded rows of the archive's image tests (ruling 211), shared by its
     // three test files. It imports vitest.
     "src/modules/exports/archive-images.fixtures.ts",
@@ -180,6 +186,9 @@
     // The platform admin's organisation service over seeded tables, shared by its fault and
     // owner-assignment test files (ruling 1161). It imports vitest.
     "src/modules/admin/admin-organizations.fixtures.ts",
+    // An erasure over tables that keep its writes, shared by the reach's two test files (rulings
+    // 1262, 1269). It imports vitest.
+    "src/modules/privacy/erasure-live.fixtures.ts",
     // A sixth convention: an ordinary-looking module name. Its own header says
     // "Test-only: nothing in the running API parses the workflow (the container
     // has no .github/)" — it exists so gates.drift.test.ts can hold gates.ts to

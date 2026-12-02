@@ -39,7 +39,7 @@ import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from './match-
 import { sideColorsFromScoringConfig, type SideColors } from '../events/side-colors';
 import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
-import { liveSeatsOf } from '../teams/team-roster-read';
+import { boutsFoughtBy, memberBoutKept, type OwnEntries, ownSidesOf } from '../teams/fought-bouts';
 import { ownBoutSide, ownBoutsFilter } from './own-bout-side';
 import { resolveDutyWindows } from '../schedule/duty-windows';
 import { fightSpans } from './fight-spans';
@@ -313,29 +313,43 @@ export class PublicScheduleService {
   // ── Private fetchers ─────────────────────────────────────────────────────────
 
   /**
-   * The person's bouts. A failed read throws (rulings 461, 1138): read as "no bouts", her day
-   * would show free.
+   * What makes a bout hers: her Registrations, her live seats in teams (call 10) and the team bouts
+   * she fought, the last two from one read of her rows (`boutsFoughtBy`). `persons` is
+   * event-scoped, so all are this Event's.
+   *
+   * A team bout that ends between these reads and the read of her bouts is finished there and not
+   * yet fought here: it is off her page until the next read.
    */
-  private async fetchMatches(eventId: string, personId: string): Promise<ScheduleMatch[]> {
-    // Her entries: her Registrations, and her live seats in teams (call 10). `persons` is
-    // event-scoped, so both are this Event's.
+  private async fetchEntries(personId: string): Promise<OwnEntries> {
     const db = this.supabase.service;
-    const [{ data: regs, error: regsError }, seats] = await Promise.all([
+    const unreadable = (what: string) => (err: unknown) => {
+      const why = err instanceof Error ? err.message : String(err);
+      throw new Error(`The ${what} of person ${personId} could not be read: ${why}`);
+    };
+    const [{ data: regs, error: regsError }, { liveSeats, fought }] = await Promise.all([
       db.from('registrations').select('id, tournament_id').eq('person_id', personId),
-      liveSeatsOf(db, [personId]).catch((err: unknown) => {
-        const why = err instanceof Error ? err.message : String(err);
-        throw new Error(`The team seats of person ${personId} could not be read: ${why}`);
-      }),
+      boutsFoughtBy(db, [personId]).catch(unreadable('team seats and bouts')),
     ]);
     if (regsError) {
       throw new Error(`The entries of person ${personId} could not be read: ${regsError.message}`);
     }
+    return {
+      registrationIds: ((regs ?? []) as Array<{ id: string }>).map((r) => r.id),
+      liveTeamIds: liveSeats.map((s) => s.teamId),
+      foughtTeams: new Map((fought.get(personId) ?? []).map((b) => [b.matchId, b.teamId])),
+    };
+  }
 
-    const regIds = ((regs ?? []) as Array<{ id: string }>).map((r) => r.id);
-    const teamIds = seats.map((s) => s.teamId);
-    const filter = ownBoutsFilter(regIds, teamIds);
+  /**
+   * The person's bouts. A failed read throws (rulings 461, 1138): read as "no bouts", her day
+   * would show free.
+   */
+  private async fetchMatches(eventId: string, personId: string): Promise<ScheduleMatch[]> {
+    const db = this.supabase.service;
+    const entries = await this.fetchEntries(personId);
+    const { registrationIds, liveTeamIds, foughtTeams } = entries;
+    const filter = ownBoutsFilter(registrationIds, liveTeamIds, [...foughtTeams.keys()]);
     if (filter === null) return [];
-    const own = new Set([...regIds, ...teamIds]);
 
     // One read for both kinds of side, so the database keeps the order.
     const { data: matches, error: matchesError } = await db
@@ -360,6 +374,9 @@ export class PublicScheduleService {
     }
 
     const mapped = ((matches ?? []) as Array<Record<string, unknown>>).flatMap((m) => {
+      const own = ownSidesOf(m, entries);
+      // A finished bout of her team that she did not fight is read, and is not hers (ruling 1182).
+      if (!memberBoutKept(m, own)) return [];
       const side = ownBoutSide(m, own);
       const pool = m['pools'] as { name: string } | null;
       const lice = m['lices'] as { name: string } | null;

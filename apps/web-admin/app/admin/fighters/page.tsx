@@ -16,7 +16,17 @@ import { localeToBcp47 } from '@myclash/time';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureDetail, failureMessage } from '@myclash/api-client';
+import {
+  apiRequest,
+  failureCode,
+  failureDetail,
+  failureMessage,
+  type ApiFailure,
+} from '@myclash/api-client';
+import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
+import { MERGE_CLASH_CODE } from '@myclash/types/merge-clash';
+import { MERGE_TARGET_GONE_CODE } from '@myclash/types/merge-target-gone';
+import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -367,7 +377,8 @@ export default function AdminFightersPage() {
             clubName: form.clubId ? undefined : form.clubQuery.trim() || undefined,
             clubAbbreviation: form.clubId ? undefined : form.clubAbbreviation.trim() || undefined,
             clubCity: form.clubId ? undefined : form.clubCity.trim() || undefined,
-            hemaRatingsId: form.hemaRatingsId.trim() || undefined,
+            // Emptied on an edit, the number is cleared: how it moves to another profile (ruling 1270).
+            hemaRatingsId: form.hemaRatingsId.trim() || (editingProfile ? null : undefined),
             email: form.email.trim() || undefined,
             dateOfBirth: dateOfBirthIso,
             isFighter: form.isFighter,
@@ -383,17 +394,21 @@ export default function AdminFightersPage() {
         // `ConflictException('email_in_use')`, so `detail` carries a CODE, not
         // a sentence. Matched on `detail` and not on `code` — `code` is the
         // filter's own 'CONFLICT' here, and reading it would compile, pass, and
-        // silently stop firing.
+        // silently stop firing. The number's refusal carries a code of its own (ruling 1270).
         const message =
           failureDetail(r) === 'email_in_use'
             ? t('admin.globalProfiles.errors.emailInUse')
-            : failureMessage(
-                r,
-                t,
-                editingProfile
-                  ? t('admin.globalProfiles.updateError')
-                  : t('admin.globalProfiles.createError'),
-              );
+            : failureCode(r) === HEMA_RATINGS_ID_TAKEN_CODE
+              ? t('admin.globalProfiles.errors.hemaRatingsIdTaken')
+              : failureCode(r) === PROFILE_NOT_LIVE_CODE
+                ? t('admin.globalProfiles.errors.notLive')
+                : failureMessage(
+                    r,
+                    t,
+                    editingProfile
+                      ? t('admin.globalProfiles.updateError')
+                      : t('admin.globalProfiles.createError'),
+                  );
         if (message) setCreateError(message);
         return;
       }
@@ -466,6 +481,18 @@ export default function AdminFightersPage() {
     setFighters(r.data);
   }
 
+  /** A merge or a revert that failed: what another row stops is said in the reader's language. */
+  function showMergeFailure(failure: ApiFailure, fallback: string) {
+    const code = failureCode(failure);
+    const message =
+      code === MERGE_CLASH_CODE
+        ? t('admin.globalProfiles.merge.clash')
+        : code === MERGE_TARGET_GONE_CODE
+          ? t('admin.globalProfiles.merge.targetGone')
+          : failureMessage(failure, t, fallback);
+    if (message) setMergeError(message);
+  }
+
   async function mergeFighters() {
     if (!source || !target) return;
     if (source.id === target.id) {
@@ -494,8 +521,7 @@ export default function AdminFightersPage() {
     // A refused merge names what blocks it — a fighter with results in a
     // running tournament, an identity that is not stable. That sentence used to
     // be replaced by "Merge failed."
-    const message = failureMessage(r, t, t('admin.globalProfiles.merge.mergeFailed'));
-    if (message) setMergeError(message);
+    showMergeFailure(r, t('admin.globalProfiles.merge.mergeFailed'));
   }
 
   async function revertMerge(auditId: string) {
@@ -515,8 +541,7 @@ export default function AdminFightersPage() {
       refreshAudits();
       return;
     }
-    const message = failureMessage(r, t, t('admin.globalProfiles.merge.revertFailed'));
-    if (message) setMergeError(message);
+    showMergeFailure(r, t('admin.globalProfiles.merge.revertFailed'));
   }
 
   // ── Sort over the current persons result set ─────────────────────────────

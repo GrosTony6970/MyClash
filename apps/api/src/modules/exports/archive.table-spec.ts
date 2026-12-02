@@ -1,7 +1,7 @@
 /**
  * archive.table-spec.ts — the vocabulary an archived table is declared in.
  *
- * Types only. The 41 declarations themselves live in `archive.tables.ts`, and
+ * Types only. The declarations themselves live in `archive.tables.ts`, and
  * `archive.service.ts` reads both. Split the way `subject-export.reach.ts` and
  * `subject-export.tables.ts` are split, for the same reason: the grammar and
  * the data rot at different rates, and a reader arriving at one rarely wants
@@ -34,6 +34,7 @@ export const ID_MAP_NAMES = [
   'tournaments',
   'registrations',
   'teams',
+  'teamSlots',
   'phases',
   'pools',
   'bracketSlots',

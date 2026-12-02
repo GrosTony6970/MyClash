@@ -10,8 +10,11 @@ is split in two (ruling 979). Slice 1c-1 (the Tournament finishes) is built on t
 PR, from `79b523ac2` to the commit that closed it. Slice 1c-2, the team gets names, is split in two
 (ruling 1104). Slice 1c-2a (names safely) is built, from `102ed91df` to `576d52814`. Slice 1c-2b
 (names in use) is built, from `85be90a21` to the commit that wrote this line, which closes it and
-moves this design to `archive/specs/` (ruling 1104). Slices 2 to 8 are not built; this design
-keeps their reasoning, and what 1a to 1c-2b left them is listed under "Slices".
+moves this design to `archive/specs/` (ruling 1104). Slice 2 is split in two (ruling 1196). Slice 2a
+(who is on: the database and the API) is built on the same branch, from "refactor(db): the cascade
+probe's lists and delete cases in files of their own" to the commit that closes it. Slices 2b to 8
+are not built; this design keeps their reasoning, and what 1a to 2a left them is listed under
+"Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -123,6 +126,31 @@ as a general option, used rarely.
 | 54  | **The panel's refusals are in French as well as English, and its times use the Event's wall clock** (ruling 1142). Refusals get a top-level `code` and EN/FR words. Times no longer use `en-US` in the server's zone. Slice 1c-2b.                                                                                                                                                                                                    |
 | 55  | **A partial read shows what it has and says what is missing** (ruling 1143). Anna's "Next up" reads Events A and B, and B's read fails. It shows A and says B is missing. The answer is `{ items, partial }` with one EN and FR sentence. Slice 1c-2b.                                                                                                                                                                                |
 | 56  | **The board warns when one entry's own blocks overlap, one line per entry, like the person page** (ruling 1144). Anna's Pool, stretched to its bar, runs over her own quarter-final; Lyon's Pool runs over Lyon's own bracket bout. Each is one line under the entry's name, so a team of four is one line. Slice 1c-2b.                                                                                                              |
+| 57  | **A correction keeps the Fighter** (ruling 1178). Anna's clean hit is corrected into an afterblow: a correction changes the value, never who struck. Fixing "who" is void and tap again. Answers the open question below.                                                                                                                                                                                                             |
+| 58  | **A hit on a seat with no name records the seat number only** (ruling 1179). Lyon's seat 3 is empty and a walk-in fights as seat 3: the hit holds the number, no row.                                                                                                                                                                                                                                                                 |
+| 59  | **Every hit records the person's row and the seat number on the piste** (ruling 1180). Chloé, a Reserve, replaces Ben, seat 2, mid-Match: her hits hold Chloé's row and the number 2.                                                                                                                                                                                                                                                 |
+| 60  | **A force delete keeps the hits and drops the name** (ruling 1181). Anna fought two bouts and is force-deleted: her hits read "seat 1 (removed)", her personal link is erased, and the score never changes.                                                                                                                                                                                                                           |
+| 61  | **Member pages list bouts by who really fought** (ruling 1182, with 1189 and 1194 it replaces 1135). Chloé fought two Lyon bouts, then David replaced her: the two bouts stay Chloé's. The slot stamps and the line-ups say who fought.                                                                                                                                                                                               |
+| 62  | **A stamp never blocks the bout** (ruling 1183). An offline tablet stamps Ben's retired row: a row of the right team, live or retired, is accepted as is. A row of another team: the hit is accepted with "who" cleared, and the fault is logged.                                                                                                                                                                                     |
+| 63  | **A protest records who was on, like a card** (ruling 1184). Lyon protests while Anna is on: the protest holds Anna's row and number.                                                                                                                                                                                                                                                                                                 |
+| 64  | **The gear panel keeps every named member and marks the two on the piste** (ruling 1185). The list of rulings 1113 and 1136 does not change. Slice 2b.                                                                                                                                                                                                                                                                                |
+| 65  | **"Who starts?" is asked each round** (ruling 1186), pre-filled with who was on at the end of the last round. Example: round 2 of a best-of-3 relay. Slice 2b.                                                                                                                                                                                                                                                                        |
+| 66  | **A new pick with no hit since the last change rewrites that change** (ruling 1187). Ben is picked by mistake and fixed to Chloé before any hit: one change, not two. Slice 2b.                                                                                                                                                                                                                                                       |
+| 67  | **A team bout already running with no line-up gets no popup** (ruling 1188). "Change fighter" sets who is on at the next halt, and the hits until then record no Fighter. Slice 2b.                                                                                                                                                                                                                                                   |
+| 68  | **Finished bouts by who really fought; a bout not yet played, or running, by today's roster** (ruling 1189). Chloé holds seat 2 and Lyon's next bout is tomorrow: it is on her page.                                                                                                                                                                                                                                                  |
+| 69  | **Any sheet entry (hit, card or protest) since the last change makes the next change a new one** (ruling 1190). Ben is picked, a card is given, then Chloé is picked before any hit: two changes. Slice 2b.                                                                                                                                                                                                                           |
+| 70  | **A Reserve picked at "Who starts?" takes the pre-chosen number** (ruling 1191). Chloé has no seat number: she starts as number 1. Slice 2b.                                                                                                                                                                                                                                                                                          |
+| 71  | **A line-up change the server refuses goes to the Review inbox with a reason** (ruling 1192): the bout is locked or reset, or the Event is frozen. It never blocks the bout's hits, and hits never block it.                                                                                                                                                                                                                          |
+| 72  | **The colour swap is one statement in the database** (ruling 1193). "Swap colours" on a bout with hits could fail half-way. Migration 0294, `swap_exchange_sides`, swaps the Fighters, every hit's colour and the score deltas at once. Slice 2 reuses it and adds the stamps.                                                                                                                                                        |
+| 73  | **A finished team bout with no line-up and no stamp uses the roster at the time** (ruling 1194) on member pages: it ended before any change, by a forfeit, or with a typed result.                                                                                                                                                                                                                                                    |
+| 74  | **A plain delete of a member who left has its own words** (ruling 1195): "This Person fought for a team in past bouts. A force delete keeps those bouts and removes her name." (EN and FR). The old refusal said she is on a team.                                                                                                                                                                                                    |
+| 75  | **Slice 2 is split in two** (ruling 1196): 2a is the database and the API, every new request field optional, and deploys first; 2b is the pad, the screens and the E2E.                                                                                                                                                                                                                                                               |
+| 76  | **A roster save retires a removed member's row once the team has finished a bout; a force delete deletes the Person's retired rows no hit names** (ruling 1197). The refusal of ruling 1195 has the code `person_fought_for_team`, and its French is final: "Cette personne a combattu pour une équipe lors d’assauts passés. Une suppression forcée conserve ces assauts et retire son nom."                                         |
+| 77  | **The fallback of ruling 1194 is judged per team** (ruling 1198). Lyon's line-up is recorded and Paris's is not: Lyon's members by who fought, Paris's by Paris's roster at the time.                                                                                                                                                                                                                                                 |
+| 78  | **A bracket re-fill voids the bout's line-ups, like a reset** (ruling 1199). It moves Lyon out of a bout that already holds Lyon's "Who starts?" row: that row is voided.                                                                                                                                                                                                                                                             |
+| 79  | **A best-of-3 team bout started on an older pad is asked "Who starts?" at round 2, empty, not pre-filled** (ruling 1202). "No popup" (ruling 1188) covers the middle of a running round. Slice 2b.                                                                                                                                                                                                                                    |
+| 80  | **The pad voids its own kept line-ups as soon as its Reset succeeds** (ruling 1203), even when its next read of the line-ups fails. Slice 2b.                                                                                                                                                                                                                                                                                         |
+| 81  | **A Reserve picked when nobody is on takes number 1** (ruling 1204), as "Who starts?" at round N does. A bout started on an older pad, and the first "Change fighter" picks Chloé: nobody leaves. Slice 2b.                                                                                                                                                                                                                           |
 
 ```text
 Decision 4, drawn:
@@ -181,8 +209,8 @@ Each is a proposal with its reason. Correct any of them.
 17. **A member can be replaced during the Tournament** (injury, substitute). Past Exchanges keep
     pointing at the member who really fought. So an Exchange stamps the slot _row_, not the slot
     number; replacing a member retires the old row and opens a new one at the same number.
-18. **A line-up row is "side X, turn N, slot S".** Changing the Fighter writes turn N+1. Fixing a
-    wrong tap rewrites the slot of the same turn. Two tablets sending the same turn give one row,
+18. **A line-up row is "side X, turn N, slot S"** (since: team, row and number,
+    decision 59). Changing the Fighter writes turn N+1. Fixing a wrong tap rewrites the slot of the same turn. Two tablets sending the same turn give one row,
     and the tap made later wins, not the one that arrives later. "Later" is the time as the server
     places it, corrected for a tablet whose clock is off, the same way a late clock press is placed
     today (`apps/api/src/modules/matches/late-press.ts:99`).
@@ -280,7 +308,7 @@ Seven words are new:
 | **Team**    | A named group entered in one team Tournament. Has a size and numbered slots.                                       |
 | **Slot**    | One numbered place in a Team. Holds a Person of the Event, or nobody.                                              |
 | **Side**    | One of the two parties of a Match: a Registration or a Team.                                                       |
-| **Line-up** | Which slot of each team is on the piste at a given moment.                                                         |
+| **Line-up** | Which slot of each team is on the piste at a given moment (since: which member, decision 59).                      |
 | **Captain** | The one named member of a Team (a Slot holder or a Reserve) marked as its captain. A mark, not a role with powers. |
 | **Reserve** | A named Person attached to a Team with no slot number, who can take a number during a Match.                       |
 | **Leg**     | A stretch of a relay Match between two line-up changes.                                                            |
@@ -297,8 +325,8 @@ key, and why.
   both in the database. No `team_slots` row is written before slice 1c (ruling 973). Until then a
   team's size is the truth.
 - New table `match_lineups` (match, side, turn, optional slot row, client id, time, staff account),
-  unique on (match, side, turn). **Not** rows in `match_events`: the repair of a lost Start reads
-  the last timeline row of any type (`apps/api/src/modules/matches/late-press.ts:235`,
+  unique on (match, side, turn); built keyed by team, with the number (decision 59). **Not**
+  rows in `match_events`: the repair of a lost Start reads the last timeline row of any type (`apps/api/src/modules/matches/late-press.ts:235`,
   `clock.service.ts:444`), and a line-up row after every Start would defeat it.
 - All three new tables: RLS policy in the same migration (hard rule 4), read exactly as a
   Registration of the same Tournament is, so hidden while the Tournament is a draft
@@ -688,7 +716,50 @@ Each slice is usable alone and lands as several single-concern commits.
      - T22: close.
 2. **Who is on, for teams with names.** "Who starts?", "Change fighter", slot stamps on Exchanges,
    `match_lineups`, the new offline queue kind, the kept line-up, Fighter on piste on TV and public
-   pages. A team with no names is untouched by this slice.
+   pages. A team with no names is untouched by this slice. It is built in two parts
+   (ruling 1196), each with its own plan. 2a deploys first: every new request field is optional, so
+   a pad of before 2b keeps working.
+
+   **2a, the database and the API, is BUILT** (rulings 1178-1199, 1202-1204, and 1271-1275 from
+   its review rounds), on `feat/team-tournaments` from "refactor(db): the cascade probe's lists and
+   delete cases in files of their own" to the commit that closes it. Its migrations are 0296, 0297,
+   0298 and 0300 (0299 is a fix of the identity work beside it). Its tasks, in order, all done, each
+   with its review fixups:
+   - T00: the cascade probe's lists and delete cases move to files of their own.
+   - T0: the rulings and this list.
+   - T1: `match_lineups`, its read rule, live feed and later-tap-wins write (migration 0296).
+   - T2: slot stamps on hits, cards and protests, and the colour swap swaps them (0297).
+   - T3: the roster write keeps unchanged rows and retires history (0298).
+   - T4: one owner of who is on, `@myclash/types/lineups`.
+   - T5: the roster reader carries each member's row id.
+   - T6: a force delete keeps the hits and drops the name (ruling 1181).
+   - T7: a plain delete of a member who left says so (ruling 1195).
+   - T8: a hit records who was on, and a correction keeps it (rulings 1178, 1180, 1183).
+   - T9: a card and a protest record who was on (ruling 1184).
+   - T10: the line-up doors.
+   - T11: a reset voids the bout's line-ups.
+   - T12: the bout summary names both teams' members.
+   - T13: the TV payload says who is on.
+   - T14: the gear wire names each member's row.
+   - T15: the archive carries line-ups.
+   - T16: a member's pages list the bouts she really fought (rulings 1182, 1189, 1194, 1198).
+   - T17: a bracket re-fill voids the bout's line-ups (ruling 1199, migration 0300).
+   - T18: close.
+
+   **2b, the pad, the screens and the E2E.** It needs 2a deployed. Its tasks, in order:
+   - T1: a sheet entry, and a row that holds its bout, are named apart from a tap.
+   - T2: the tablet keeps both teams' members and the line-up list.
+   - T3: a change of fighter is its own queue row, never held by a hit and never holding one.
+   - T4: a hit, a card and a protest take who is on at the tap.
+   - T5: "Who starts?" at Start and at each round (rulings 1186, 1191).
+   - T6: "Change fighter" with Reserves; a re-pick rewrites the change (rulings 1187, 1188, 1190).
+   - T7: the scoring screen names the Fighter on the piste.
+   - T8: the gear panel marks the two on the piste (ruling 1185).
+   - T9: the TV and the live board follow who is on.
+   - T10: the live bout page names the Fighter on the piste.
+   - T11: the end-to-end cases, offline and on two sides.
+   - T12: close.
+
 3. **Swap rules.** The "is a swap due" function, the cue, "Swap done", survivor end, and the
    `teamSwap` setting in **all** its homes:
    - the rules interface (`packages/rules/src/match-format.ts:127`) and the Zod schema
@@ -812,7 +883,8 @@ It answers "has every place that reads a Match side been visited?".
 
 ## Open questions for the slice plans
 
-- Does a corrected Exchange keep its slot stamp, or can the correction change it? (slice 2)
+- ~~Does a corrected Exchange keep its slot stamp, or can the correction change it? (slice 2)~~ It
+  keeps it (ruling 1178).
 - Does `pnpm db:cascade-probe` pick up new foreign keys by itself? UNVERIFIED; run it after the
   slice 1a migration and read its count.
 

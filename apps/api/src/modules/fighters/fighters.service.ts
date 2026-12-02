@@ -36,6 +36,8 @@ import {
   REACHABLE_COLUMNS,
   type DirectoryRow,
 } from './directory-predicate';
+import { editedProfileGone, isLiveProfile, pickedProfileGone } from './live-profile';
+import { readEveryLiveProfileName } from './live-profile-names';
 // Value import (NOT `import type`) — DI-injected, so the runtime needs the
 // class metadata preserved.
 import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
@@ -72,6 +74,7 @@ import {
   type RefereeProtestInput,
   type RefereeSkillInfo,
 } from './referee-stats';
+import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
 import { sideColorsFromScoringConfig } from '../events/side-colors';
 import { readPublicSparLine } from '../fightbook/spar-public-line';
 import {
@@ -82,6 +85,12 @@ import {
 } from './recent-matches';
 import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
 import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
+import {
+  GLOBAL_PERSON_HEMA_KEY,
+  hemaRatingsIdTaken,
+  storedHemaRatingsId,
+} from '../identity/hema-ratings-number';
+import { sameName, type NameParts } from '../identity/same-name';
 
 export interface MatchSummary {
   id: string;
@@ -659,7 +668,7 @@ export class FightersService {
         family_name: dto.familyName.trim(),
         club_id: dto.clubId ?? null,
         country_code: dto.countryCode?.toUpperCase() ?? null,
-        hema_ratings_id: dto.hemaRatingsId ?? null,
+        hema_ratings_id: storedHemaRatingsId(dto.hemaRatingsId),
         photo_url: dto.photoUrl ?? null,
         bio: dto.bio ?? null,
         date_of_birth: dto.dateOfBirth ?? null,
@@ -671,7 +680,8 @@ export class FightersService {
       .select('*')
       .single();
 
-    if (error) throw databaseFailed('the write of global_persons', error);
+    if (error)
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     return data;
   }
 
@@ -684,7 +694,8 @@ export class FightersService {
     if (dto.displayName !== undefined) updates['display_name'] = dto.displayName.trim();
     if (dto.clubId !== undefined) updates['club_id'] = dto.clubId;
     if (dto.countryCode !== undefined) updates['country_code'] = dto.countryCode.toUpperCase();
-    if (dto.hemaRatingsId !== undefined) updates['hema_ratings_id'] = dto.hemaRatingsId;
+    if (dto.hemaRatingsId !== undefined)
+      updates['hema_ratings_id'] = storedHemaRatingsId(dto.hemaRatingsId);
     if (dto.photoUrl !== undefined) updates['photo_url'] = dto.photoUrl;
     if (dto.bio !== undefined) updates['bio'] = dto.bio;
     if (dto.dateOfBirth !== undefined) updates['date_of_birth'] = dto.dateOfBirth;
@@ -709,7 +720,8 @@ export class FightersService {
       .select('*')
       .single();
 
-    if (error) throw databaseFailed('the write of global_persons', error);
+    if (error)
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     if (!data) throw new NotFoundException(`Fighter ${id} not found`);
     return data;
   }
@@ -1229,15 +1241,31 @@ export class FightersService {
 
     if (p.global_person_id) return this.ownLinkedFighter(p.global_person_id, claimedUserId);
 
-    // Create the global Fighter
-    const displayName = `${p.given_name} ${p.family_name}`;
-    const baseSlug = slugify(displayName);
-    const slug = `${baseSlug}-${Date.now().toString(36)}`;
+    const fighter = await this.newOrOwnFighter(p, claimedUserId);
 
-    const { data: fighter, error: fighterError } = await this.supabase.service
+    // Link Person → Fighter
+    const { error: linkError } = await this.supabase.service
+      .from('persons')
+      .update({ global_person_id: (fighter as { id: string }).id })
+      .eq('id', dto.personId);
+    if (linkError) throw databaseFailed('the write of persons', linkError);
+
+    return fighter;
+  }
+
+  /**
+   * The new global Fighter of a claimed Person. An account has one profile (0063): when it has one
+   * already (an earlier press made it, and its link was not written), its own live one is the answer.
+   */
+  private async newOrOwnFighter(
+    p: { given_name: string; family_name: string; club_id: string | null },
+    claimedUserId: string,
+  ) {
+    const displayName = `${p.given_name} ${p.family_name}`;
+    const { data: fighter, error } = await this.supabase.service
       .from('global_persons')
       .insert({
-        slug,
+        slug: `${slugify(displayName)}-${Date.now().toString(36)}`,
         display_name: displayName,
         given_name: p.given_name,
         family_name: p.family_name,
@@ -1247,20 +1275,19 @@ export class FightersService {
       })
       .select('*')
       .single();
+    if (fighter) return fighter;
 
-    if (fighterError || !fighter) {
-      throw databaseFailed('the write of global_persons', fighterError ?? {});
+    if (isUniqueViolation(error, 'global_persons_claimed_by_user_id_uk')) {
+      const { data: own, error: ownError } = await applyReachable(
+        this.supabase.service
+          .from('global_persons')
+          .select('*')
+          .eq('claimed_by_user_id', claimedUserId),
+      ).maybeSingle();
+      if (ownError) throw databaseFailed('the read of global_persons', ownError);
+      if (own) return own;
     }
-
-    const f = fighter as { id: string };
-
-    // Link Person → Fighter
-    await this.supabase.service
-      .from('persons')
-      .update({ global_person_id: f.id })
-      .eq('id', dto.personId);
-
-    return fighter;
+    throw databaseFailed('the write of global_persons', error ?? {});
   }
 
   /**
@@ -2111,9 +2138,12 @@ export class FightersService {
       ? `${GLOBAL_PERSON_PICKER_COLUMNS}, ${GLOBAL_PERSON_STAFF_COLUMNS}`
       : GLOBAL_PERSON_PICKER_COLUMNS;
 
-    let q = this.supabase.service
-      .from('global_persons')
-      .select(`${columns}, clubs(id, name, slug, abbreviation, city, country_code)`)
+    // Live profiles only (ruling 1272): the roster's and the Workshops' pickers link what it lists.
+    let q = applyReachable(
+      this.supabase.service
+        .from('global_persons')
+        .select(`${columns}, clubs(id, name, slug, abbreviation, city, country_code)`),
+    )
       .order('family_name', { ascending: true })
       .order('given_name', { ascending: true });
 
@@ -2159,7 +2189,7 @@ export class FightersService {
         given_name: dto.givenName.trim(),
         family_name: dto.familyName.trim(),
         club_id: clubId,
-        hema_ratings_id: this.trimOptional(dto.hemaRatingsId),
+        hema_ratings_id: storedHemaRatingsId(dto.hemaRatingsId),
         email: dto.email?.trim().toLowerCase() || null,
         date_of_birth: dto.dateOfBirth?.trim() || null,
         is_fighter: dto.isFighter ?? false,
@@ -2179,7 +2209,7 @@ export class FightersService {
       if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
-      throw databaseFailed('the write of global_persons', error);
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     }
 
     if (dto.isReferee) {
@@ -2190,14 +2220,12 @@ export class FightersService {
   }
 
   async updateGlobalPerson(id: string, dto: UpdateGlobalPersonDto) {
-    const { data: existing, error: existingError } = await this.supabase.service
-      .from('global_persons')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle();
+    const { data: existing, error: existingError } = await applyReachable(
+      this.supabase.service.from('global_persons').select('*').eq('id', id),
+    ).maybeSingle();
 
     if (existingError) throw databaseFailed('the read of global_persons', existingError);
-    if (!existing) throw new NotFoundException(`Global person ${id} not found`);
+    if (!existing) throw editedProfileGone();
 
     const row = existing as Row;
     const nextRoles = {
@@ -2220,7 +2248,7 @@ export class FightersService {
       updates['club_id'] = await this.resolveGlobalPersonClubInput(dto);
     }
     if (dto.hemaRatingsId !== undefined) {
-      updates['hema_ratings_id'] = this.trimOptional(dto.hemaRatingsId);
+      updates['hema_ratings_id'] = storedHemaRatingsId(dto.hemaRatingsId);
     }
     if (dto.email !== undefined) {
       updates['email'] = dto.email?.trim().toLowerCase() || null;
@@ -2236,20 +2264,22 @@ export class FightersService {
     if (dto.isInstructor !== undefined) updates['is_instructor'] = dto.isInstructor;
     updates['updated_at'] = new Date().toISOString();
 
-    const { data, error } = await this.supabase.service
-      .from('global_persons')
-      .update(updates)
-      .eq('id', id)
-      .select('*, clubs(id, name, slug, abbreviation, city, country_code)')
-      .single();
+    // Live still: an erasure since the read would get a name and an address written back.
+    const { data, error } = await applyReachable(
+      this.supabase.service
+        .from('global_persons')
+        .update(updates)
+        .eq('id', id)
+        .select('*, clubs(id, name, slug, abbreviation, city, country_code)'),
+    ).maybeSingle();
 
     if (error) {
       if (isUniqueViolation(error, GLOBAL_PERSON_EMAIL_KEY)) {
         throw new ConflictException('email_in_use');
       }
-      throw databaseFailed('the write of global_persons', error);
+      throw hemaRatingsIdTaken(error) ?? databaseFailed('the write of global_persons', error);
     }
-    if (!data) throw new NotFoundException(`Global person ${id} not found`);
+    if (!data) throw editedProfileGone();
 
     if (nextRoles.isReferee) await this.ensureRefereeProfile(id);
     return data;
@@ -2318,14 +2348,17 @@ export class FightersService {
     }
 
     const nameMatches = new Map<string, { id: string; displayName: string }>();
-    const hemaMatches = new Map<string, { id: string; displayName: string }>();
+    const hemaMatches = new Map<
+      string,
+      { name: NameParts; profile: { id: string; displayName: string } }
+    >();
 
     if (nameKeys.size > 0 || hemaIds.size > 0) {
-      const { data: existing } = await this.supabase.service
-        .from('global_persons')
-        .select('id, given_name, family_name, display_name, hema_ratings_id')
-        .is('deleted_at', null);
-      for (const row of (existing ?? []) as Row[]) {
+      // Every live profile, page after page by id: PostgREST cuts one read at 1000 rows, and a
+      // profile past the cut was offered as "create", a second one (closing review C-M1). Not by the
+      // file's names: the match below is on trimmed lower case, which no `.in()` reproduces.
+      const existing = await readEveryLiveProfileName(this.supabase.service);
+      for (const row of existing) {
         const id = String(row['id']);
         const given = String(row['given_name'] ?? '')
           .toLowerCase()
@@ -2337,7 +2370,8 @@ export class FightersService {
         const key = `${given} ${family}`;
         if (!nameMatches.has(key)) nameMatches.set(key, { id, displayName });
         const hema = typeof row['hema_ratings_id'] === 'string' ? row['hema_ratings_id'] : null;
-        if (hema && !hemaMatches.has(hema)) hemaMatches.set(hema, { id, displayName });
+        const name = { givenName: given, familyName: family };
+        if (hema) hemaMatches.set(hema, { name, profile: { id, displayName } });
       }
     }
 
@@ -2374,7 +2408,11 @@ export class FightersService {
     for (const row of validRows) {
       const key = `${row.given_name.toLowerCase().trim()} ${row.family_name.toLowerCase().trim()}`;
       const dupByName = nameMatches.get(key);
-      const dupByHema = row.hema_ratings_id ? hemaMatches.get(row.hema_ratings_id) : undefined;
+      // The number's profile under another name is another person's (ruling 1270): overwriting it
+      // would give it this row's name. The commit answers for the number.
+      const numbered = row.hema_ratings_id ? hemaMatches.get(row.hema_ratings_id) : undefined;
+      const rowName = { givenName: row.given_name, familyName: row.family_name };
+      const dupByHema = numbered && sameName(numbered.name, rowName) ? numbered.profile : undefined;
       const duplicate = dupByName ?? dupByHema ?? null;
       out.push({
         index: row.line,
@@ -2436,6 +2474,15 @@ export class FightersService {
       this.logger.warn(`global import: row on line ${index} not saved: ${logReason(cause)}`);
       failed.push({ index, reason: 'not_saved' });
     };
+    const refused = (
+      { index, hemaRatingsId }: ImportDecisionDto,
+      error: { code?: string; message?: string },
+    ) => {
+      if (!isUniqueViolation(error, GLOBAL_PERSON_HEMA_KEY)) {
+        return notSaved(index, unreadable('row not saved', error));
+      }
+      failed.push({ index, reason: HEMA_RATINGS_ID_TAKEN_CODE, value: hemaRatingsId?.trim() });
+    };
     const newClubs: string[] = [];
 
     for (const decision of decisions) {
@@ -2480,7 +2527,7 @@ export class FightersService {
         given_name: givenName,
         family_name: familyName,
         club_id: clubId,
-        hema_ratings_id: decision.hemaRatingsId?.trim() || null,
+        hema_ratings_id: storedHemaRatingsId(decision.hemaRatingsId),
         email: emailRaw,
         date_of_birth: dobRaw,
         gender_category: decision.genderCategory?.trim() || null,
@@ -2497,12 +2544,19 @@ export class FightersService {
             failed.push({ index: decision.index, reason: 'no_profile_to_overwrite' });
             continue;
           }
-          const { error } = await this.supabase.service
-            .from('global_persons')
-            .update({ ...payload, updated_at: new Date().toISOString() })
-            .eq('id', decision.targetGlobalPersonId);
+          // Live still: an overwrite would write a name and an address back on an erased one (1272).
+          const { data: overwritten, error } = await applyReachable(
+            this.supabase.service
+              .from('global_persons')
+              .update({ ...payload, updated_at: new Date().toISOString() })
+              .eq('id', decision.targetGlobalPersonId),
+          ).select('id');
           if (error) {
-            notSaved(decision.index, unreadable('row not saved', error));
+            refused(decision, error);
+            continue;
+          }
+          if (overwritten?.length === 0) {
+            failed.push({ index: decision.index, reason: 'no_profile_to_overwrite' });
             continue;
           }
           globalPersonId = decision.targetGlobalPersonId;
@@ -2516,7 +2570,7 @@ export class FightersService {
             .select('id')
             .single();
           if (error) {
-            notSaved(decision.index, unreadable('row not saved', error));
+            refused(decision, error);
             continue;
           }
           globalPersonId = data ? String((data as Row)['id']) : null;
@@ -2658,6 +2712,8 @@ export class FightersService {
   }
 
   async linkWorkshopEnrollment(enrollmentId: string, globalPersonId: string) {
+    if (!(await isLiveProfile(this.supabase.service, globalPersonId))) throw pickedProfileGone();
+
     // An instructor holds no participant seat in a workshop they teach
     // (enforced on self-enrollment in EnrollmentService.enroll). Linking an
     // orphan enrollment to that workshop's instructor would recreate exactly
@@ -2682,11 +2738,12 @@ export class FightersService {
     enrollmentId: string,
     globalPersonId: string,
   ): Promise<boolean> {
-    const { data: enrollment } = await this.supabase.service
+    const { data: enrollment, error: enrollmentError } = await this.supabase.service
       .from('workshop_enrollments')
       .select('workshop_sessions ( workshop_id )')
       .eq('id', enrollmentId)
       .maybeSingle();
+    if (enrollmentError) throw databaseFailed('the read of workshop_enrollments', enrollmentError);
 
     // UNIQUE(workshop_id) on workshop_sessions (migration 0098) makes PostgREST
     // embed the parent as an object, but it can still arrive as an array.
@@ -2695,12 +2752,13 @@ export class FightersService {
     const workshopId = session?.workshop_id ?? null;
     if (!workshopId) return false;
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_instructors')
       .select('id')
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle(); // UNIQUE(workshop_id, global_person_id) — migration 0103
+    if (error) throw databaseFailed('the read of workshop_instructors', error);
 
     return Boolean(data);
   }

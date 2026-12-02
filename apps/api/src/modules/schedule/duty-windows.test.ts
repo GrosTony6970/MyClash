@@ -324,14 +324,26 @@ describe('resolveDutyWindows', () => {
 
 const at = (iso: string) => Date.parse(iso);
 
+/** A fighter's block reads the status, and the teams and result (ruling 1275). */
+const BLOCK_COLUMNS = `${MATCH_COLUMNS}, status, red_team_id, blue_team_id, winner_team_id, end_reason`;
+
 /** A bout's window as the block reads answer it. */
-const windowOf = (row: ReturnType<typeof match> & { status: string }, endMs: number | null) => ({
+const windowOf = (
+  row: ReturnType<typeof match> & { status: string; [team: string]: unknown },
+  endMs: number | null,
+) => ({
   id: row.id,
   poolId: row.pool_id,
   phaseId: row.phase_id,
   status: row.status,
   startMs: row.scheduled_at === null ? null : at(row.scheduled_at),
   endMs,
+  teams: {
+    red: row['red_team_id'] ?? null,
+    blue: row['blue_team_id'] ?? null,
+    winner: row['winner_team_id'] ?? null,
+    endReason: row['end_reason'] ?? null,
+  },
 });
 
 describe('resolvePoolBouts', () => {
@@ -366,7 +378,7 @@ describe('resolvePoolBouts', () => {
       windowOf(y1, at('2026-06-01T15:05:00Z')),
     ]);
     // The duties' columns and `status`: the person page's span skips a voided row.
-    expect(selectsFor(supabase.from, 'matches')).toEqual([`${MATCH_COLUMNS}, status`]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([BLOCK_COLUMNS]);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['pool_id', ['pool-x', 'pool-y']]]);
   });
 
@@ -416,7 +428,15 @@ describe('resolvePhaseBouts', () => {
    * comes back with its status, for the span to skip (a replayed slot keeps one beside its live
    * Match). Phase B, a Swiss phase, is read in the same call.
    */
-  const f1 = { ...match('f1', null, '2026-06-01T10:30:00+00:00'), status: 'completed' };
+  // A team bout: Paris beat Lyon, and the bout says so.
+  const f1 = {
+    ...match('f1', null, '2026-06-01T10:30:00+00:00'),
+    status: 'completed',
+    red_team_id: 'team-lyon',
+    blue_team_id: 'team-paris',
+    winner_team_id: 'team-paris',
+    end_reason: 'points',
+  };
   const fVoid = { ...match('f-void', null, '2026-06-01T18:00:00+00:00'), status: 'voided' };
   const g1 = {
     ...match('g1', null, '2026-06-01T16:00:00+00:00', { phaseId: 'phase-b' }),
@@ -434,7 +454,7 @@ describe('resolvePhaseBouts', () => {
       windowOf(fVoid, at('2026-06-01T18:05:00Z')),
       windowOf(g1, at('2026-06-01T16:05:00Z')),
     ]);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([`${MATCH_COLUMNS}, status`]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([BLOCK_COLUMNS]);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([
       ['phase_id', ['phase-a', 'phase-b']],
     ]);

@@ -24,6 +24,8 @@ export interface IndividualGearSide extends GearCheck {
 
 /** One named member of a team side. */
 export interface TeamGearMember extends GearCheck {
+  /** The member's row of the team, as a line-up and a stamp name it. */
+  teamSlotId: string;
   name: string;
   /** The Slot number, from 1; null for a Reserve. */
   position: number | null;

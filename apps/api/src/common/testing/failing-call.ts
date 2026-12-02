@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest';
-import { supabaseChain, type SupabaseChain } from './supabase-chain';
+import { supabaseChain, type ChainResult, type SupabaseChain } from './supabase-chain';
 
 /** The one call that fails: `nth` of `table`'s calls of `verb` with `columns` (a read's projection). */
 export interface FailingCall {
@@ -9,6 +9,8 @@ export interface FailingCall {
   columns?: string;
   /** 1 (the default) is the first. */
   nth?: number;
+  /** What the call answers. Left out: `LOST`. */
+  answer?: ChainResult;
 }
 
 /** A lost connection: a fault, whatever the call. */
@@ -27,7 +29,7 @@ export const lostOf = (what: string): string => `${what}: connection_failure (08
  */
 export function failCall(
   from: Mock<(table: string) => SupabaseChain>,
-  { table, verb, columns, nth = 1 }: FailingCall,
+  { table, verb, columns, nth = 1, answer = LOST }: FailingCall,
 ): () => boolean {
   const ask = from.getMockImplementation()!;
   let calls = 0;
@@ -37,7 +39,7 @@ export function failCall(
     const call = chain[verb].getMockImplementation() as (...args: unknown[]) => unknown;
     chain[verb].mockImplementation((...args: unknown[]) => {
       const counts = columns === undefined || args[0] === columns;
-      return counts && ++calls === nth ? supabaseChain(LOST) : call(...args);
+      return counts && ++calls === nth ? supabaseChain(answer) : call(...args);
     });
     return chain;
   });

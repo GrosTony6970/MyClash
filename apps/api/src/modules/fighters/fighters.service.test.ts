@@ -367,7 +367,7 @@ describe('FightersService', () => {
       });
 
       const updateChain = makeChain({ data: null, error: null });
-      updateChain.single.mockResolvedValue({
+      updateChain.maybeSingle.mockResolvedValue({
         data: {
           id: 'global-1',
           display_name: 'Jean D.',

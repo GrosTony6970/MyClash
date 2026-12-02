@@ -30,16 +30,21 @@ const BOUTS = {
 };
 
 function makeService(boutsThatGo: string[], matches: TableSeed = BOUTS) {
-  const supabase = mockSupabase({
-    // No lock row: the board is unlocked, and the lock is another file's.
-    referee_assignments: { rows: [] },
-    registrations: {
-      rows: [{ id: 'reg-1', person_id: 'person-1', tournament_id: 't-1', tournaments: REG_EVENT }],
+  const supabase = mockSupabase(
+    {
+      // No lock row: the board is unlocked, and the lock is another file's.
+      referee_assignments: { rows: [] },
+      registrations: {
+        rows: [
+          { id: 'reg-1', person_id: 'person-1', tournament_id: 't-1', tournaments: REG_EVENT },
+        ],
+      },
+      matches,
+      persons: { data: null, error: null },
+      team_slots: { rows: [] },
     },
-    matches,
-    persons: { data: null, error: null },
-    team_slots: { rows: [] },
-  });
+    { release_person_team_rows: () => ({ data: null, error: null }) },
+  );
   /** The writes of bouts that had landed when the seam was asked. */
   const boutWritesWhenAsked: string[][] = [];
   const matchAlerts = {

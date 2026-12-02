@@ -25,6 +25,11 @@
  *     ruling 116 moves no follow;
  *   - the survivor keeps the stricter FightBook daily limit, the merged profile's row stays, and a
  *     revert touches neither (0271; lib/merge-probe-fightbook-limit.mjs);
+ *   - a profile erased while it was merged away stays erased after a revert, and takes no account
+ *     back (ruling 1262; lib/merge-probe-erasure.mjs);
+ *   - one live profile holds a HEMA Ratings number (ruling 1270, 0299): the index, what a merge and
+ *     its revert do with the number, and 0299's clean-up on profiles that share one, run again here
+ *     (lib/merge-probe-hema-number.mjs);
  *   - every refusal, in the words the API answers (P0001 = 400, P0002 = 404; 125);
  *   - a failure at the last step (the record) leaves nothing moved;
  *   - only the service role may call either function.
@@ -62,8 +67,10 @@ import {
   revertMovesBackOnlyWhatIsStillThere,
   strictSurvivorStaysStrict,
 } from './lib/merge-probe-scenarios.mjs';
+import { erasedDuplicateStaysErased } from './lib/merge-probe-erasure.mjs';
 import { fightBookMovesWithTheMerge } from './lib/merge-probe-fightbook.mjs';
 import { dailyLimitMovesWithTheMerge } from './lib/merge-probe-fightbook-limit.mjs';
+import { oneLiveProfilePerNumber } from './lib/merge-probe-hema-number.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -73,8 +80,10 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
-const EXPECTED_CHECKS = 105;
+/** What the database said on the way: 0299 says how many numbers it cleared. */
+const heard = [];
+const sql = postgres(databaseUrl, { max: 1, onnotice: ({ message }) => heard.push(message) });
+const EXPECTED_CHECKS = 123;
 
 // ── Refusals (ruling 125) ───────────────────────────────────────────────────
 async function refusalsBeforeAnyMerge(q) {
@@ -166,14 +175,19 @@ async function refusals(tx) {
     await revertHistoryRefusals(q, first);
     await revertWindowRefusals(q, first);
   });
-  await scenario(tx, async (q) => {
-    await q`UPDATE global_persons SET deleted_at = now() WHERE id = ${P.third}`;
-    check(
-      'target deleted',
-      await refusal(q, (sp) => merge(sp, P.source, P.third)),
-      words('P0001', 'Target fighter cannot be a merged/deleted profile'),
-    );
-  });
+  for (const [state, column] of [
+    ['deleted', 'deleted_at'],
+    ['erased', 'account_deleted_at'],
+  ]) {
+    await scenario(tx, async (q) => {
+      await q`UPDATE global_persons SET ${q(column)} = now() WHERE id = ${P.third}`;
+      check(
+        `target ${state}`,
+        await refusal(q, (sp) => merge(sp, P.source, P.third)),
+        words('P0001', 'Target fighter cannot be a merged/deleted profile'),
+      );
+    });
+  }
 }
 
 // ── All or nothing, and who may call ────────────────────────────────────────
@@ -231,6 +245,8 @@ try {
       await manyFollowsMoveInOneCall(tx);
       await fightBookMovesWithTheMerge(tx);
       await dailyLimitMovesWithTheMerge(tx);
+      await erasedDuplicateStaysErased(tx);
+      await oneLiveProfilePerNumber(tx, heard);
       await refusals(tx);
       await allOrNothing(tx);
       await onlyTheServiceRole(tx);

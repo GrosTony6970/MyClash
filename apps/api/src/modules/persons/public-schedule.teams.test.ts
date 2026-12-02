@@ -165,6 +165,9 @@ function serviceFor(matches: unknown[] = BOUTS) {
       ],
     },
     matches: { rows: matches as never[] },
+    // No record of who fought, and no time on a bout: the roster now (ruling 1194, "boutsFoughtBy").
+    match_lineups: { rows: [] },
+    exchanges: { rows: [] },
   });
   const privacy = { canSeeWorkshops: vi.fn(async () => false) };
   return {
@@ -199,17 +202,18 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
       ['m-alone', null, false, 'Jeanne Roux', null, 0, 0],
       LYON_BOUTS[1],
     ]);
-    // One read, ordered by the database: by her Registration and by her teams.
-    expect(filtersFor(db.from, 'matches', 'or')).toEqual([
-      [
-        'red_registration_id.in.(reg-anna),blue_registration_id.in.(reg-anna),' +
-          `red_team_id.in.(${LYON},${LYON_B}),blue_team_id.in.(${LYON},${LYON_B})`,
-      ],
+    // One read, ordered by the database: by her Registration, by her teams, and by the bouts she
+    // fought; after the paged read of her teams' finished bouts.
+    expect(filtersFor(db.from, 'matches', 'or').at(-1)).toEqual([
+      'red_registration_id.in.(reg-anna),blue_registration_id.in.(reg-anna),' +
+        `red_team_id.in.(${LYON},${LYON_B}),blue_team_id.in.(${LYON},${LYON_B}),` +
+        'id.in.(m-won,m-lost)',
     ]);
-    expect(filtersFor(db.from, 'matches', 'order')).toEqual([
+    expect(filtersFor(db.from, 'matches', 'order').slice(-1)).toEqual([
       ['scheduled_at', { ascending: true }],
     ]);
-    expect(selectsFor(db.from, 'matches').map((s) => s.replace(/\s+/g, ' ').trim())).toEqual([
+    const hers = selectsFor(db.from, 'matches').slice(-1);
+    expect(hers.map((s) => s.replace(/\s+/g, ' ').trim())).toEqual([
       'id, match_number_label, status, scheduled_at, phase_id, pool_id, lice_id, planned_duration_override_minutes, ' +
         'red_score, blue_score, winner_registration_id, winner_team_id, end_reason, ' +
         'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
@@ -218,9 +222,10 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
         'pools ( name, sort_order ), lices ( name ), bracket_slots ( round ), swiss_rounds ( round_number ), ' +
         'phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
     ]);
-    // Her seats, live ones only: a Slot and a Reserve place alike.
+    // Her rows, in one read: the retired ones for who fought, the live ones her seats.
     expect(filtersFor(db.from, 'team_slots', 'in')[0]).toEqual(['person_id', ['p-anna']]);
-    expect(filtersFor(db.from, 'team_slots', 'is')[0]).toEqual(['retired_at', null]);
+    expect(filtersFor(db.from, 'team_slots', 'is')).toEqual([]);
+    expect(new Set(selectsFor(db.from, 'team_slots')).size).toBe(1);
   });
 
   it('shows Chloé, a Reserve with no Registration, the same Lyon bouts as Anna', async () => {
@@ -229,8 +234,8 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
 
     expect(schedule.matches.map(shown)).toEqual(LYON_BOUTS);
     // No Registration: no clause by Registration, never an empty list.
-    expect(filtersFor(db.from, 'matches', 'or')).toEqual([
-      [`red_team_id.in.(${LYON}),blue_team_id.in.(${LYON})`],
+    expect(filtersFor(db.from, 'matches', 'or').at(-1)).toEqual([
+      `red_team_id.in.(${LYON}),blue_team_id.in.(${LYON}),id.in.(m-won,m-lost)`,
     ]);
   });
 
@@ -269,6 +274,7 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
       status: 'scheduled',
       startMs: Date.parse(start),
       endMs: Date.parse(end),
+      teams: { red: null, blue: null, winner: null, endReason: null },
     });
     vi.mocked(resolvePhaseBouts).mockResolvedValue([
       span('first', '2027-05-22T09:00:00Z', '2027-05-22T09:05:00Z'),

@@ -46,6 +46,7 @@ import { resolveDutyWindows } from '../schedule/duty-windows';
 import { inStartOrder } from '../workshops/session-order';
 import { sidesOf } from '../matches/bout-sides';
 import { ownBoutsFilter } from '../persons/own-bout-side';
+import { ownSidesOf } from '../teams/fought-bouts';
 import { readEachEventApart } from './upcoming-apart';
 import { type MySeat, readMySeats } from './my-team-seats';
 
@@ -90,8 +91,9 @@ export interface MyEventTournament {
   seed: number | null;
   bibNumber: number | null;
   /**
-   * Her team, in a team Tournament she holds a live seat in (`registered` is then true, with no
-   * `registrationId`). `position` is her Slot; null for a Reserve. Null for a Fighter's entry.
+   * Her team, in a team Tournament she holds a live seat in, or fought in and left (`registered`
+   * is then true, with no `registrationId`). `position` is her Slot, the one she held for a team she
+   * left; null for a Reserve. Null for a Fighter's entry.
    */
   team: { id: string; name: string; position: number | null } | null;
 }
@@ -494,7 +496,7 @@ export class MeEventsService {
 
   /**
    * Each listed Event's Tournaments she may see, flagging the ones she is entered in, by a
-   * Registration or by a live seat on a team, and her bout count per Event, by her side in each.
+   * Registration or by a seat on a team (`readMySeats`), and her bout count per Event.
    * An entry in a Tournament not listed is neither flagged nor counted.
    */
   private async addTournaments(
@@ -507,7 +509,7 @@ export class MeEventsService {
       this.fetchSwissProgress(tournaments.map((t) => t.id)),
       this.fetchMatchCounts(
         registrations.map((r) => r.id),
-        seats.map((s) => s.teamId),
+        seats.flatMap((s) => (s.live ? [s.teamId] : [])),
       ),
     ]);
     // One claimed row per Event (0220), so one entry of hers per Tournament at most.
@@ -528,7 +530,7 @@ export class MeEventsService {
       const side = sideKey(reg?.id, seat?.teamId);
       if (side !== null) {
         entry.roles.isCompetitor = true;
-        entry.counts.matches += matchCounts.get(side) ?? 0;
+        entry.counts.matches += (matchCounts.get(side) ?? 0) + (seat?.fought ?? 0);
       }
       entry.tournaments.push({
         id: t.id,
@@ -1097,16 +1099,17 @@ export class MeEventsService {
   }
 
   /**
-   * Her bouts, counted by her side: by each of her Registrations, and by each of her teams, whose
-   * every Match she fights, Slot holder or Reserve (ruling 1106). Keyed by side key (`sidesOf`).
+   * Her bouts, counted by her side: by each of her Registrations, and by each of her live teams,
+   * whose every Match she fights, Slot holder or Reserve (ruling 1106). Keyed by side key
+   * (`sidesOf`). A finished team bout is not counted here: `readMySeats` counts those she fought.
    */
   private async fetchMatchCounts(
     registrationIds: string[],
-    teamIds: string[],
+    liveTeamIds: string[],
   ): Promise<Map<string, number>> {
     const sides = [
       ...registrationIds.map((id) => ({ id, team: false })),
-      ...teamIds.map((id) => ({ id, team: true })),
+      ...liveTeamIds.map((id) => ({ id, team: true })),
     ];
     const idsOf = (piece: typeof sides, team: boolean) =>
       piece.filter((side) => side.team === team).map((side) => side.id);
@@ -1118,7 +1121,9 @@ export class MeEventsService {
       read = await readEveryRowInChunks<(typeof sides)[number], Row>(sides, (piece, after) => {
         const query = this.supabase.service
           .from('matches')
-          .select('id, red_registration_id, blue_registration_id, red_team_id, blue_team_id')
+          .select(
+            'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id',
+          )
           // A piece is never empty (`inListChunks`), so its filter names a side.
           .or(ownBoutsFilter(idsOf(piece, false), idsOf(piece, true)) as string)
           .order('id', { ascending: true });
@@ -1130,9 +1135,9 @@ export class MeEventsService {
       }
       throw err;
     }
-    const own = new Set(sides.map((side) => side.id));
     const counts = new Map<string, number>();
     for (const bout of new Map(read.map((m) => [String(m['id']), m])).values()) {
+      const own = ownSidesOf(bout, { registrationIds, liveTeamIds, foughtTeams: new Map() });
       const { red, blue } = sidesOf(bout);
       for (const side of [red, blue]) {
         if (side !== null && own.has(side)) counts.set(side, (counts.get(side) ?? 0) + 1);

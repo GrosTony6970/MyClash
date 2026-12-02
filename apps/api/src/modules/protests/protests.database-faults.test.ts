@@ -100,6 +100,16 @@ describe('POST /matches/:id/protests: a failed insert answers by its code (1148)
     });
   });
 
+  it('a failed read of the saved protest is a 500 in our words, and nothing is written', async () => {
+    quietFailedCalls();
+    const { db, service } = setup({ protests: { data: null, error: FETCH_FAILED } });
+
+    const error = await failureOf(service.createProtest('m1', dto(), PAD));
+
+    expect(error).toEqual(new OwnWordsError('the read of match_protests: no code'));
+    expect(db.writes).toEqual([]);
+  });
+
   it('a blip on the read of the bout is a 500, and nothing is written', async () => {
     quietFailedCalls();
     const { db, service } = setup();
@@ -138,5 +148,24 @@ describe('the remembered undo’s reads of a protest: a blip is a 500 (1148)', (
 
     expect(error).toEqual(new OwnWordsError('the read of match_protests: no code'));
     expect(db.writes).toEqual([]);
+  });
+
+  // A 500 also for a refusal: the pad sends its undo again on a 5xx only.
+  it.each([
+    ['a blip', FETCH_FAILED, 'no code'],
+    ['the row is gone', { code: 'PGRST116', message: 'x' }, 'not_exactly_one_row (PGRST116)'],
+  ])('PATCH /match-protests/:id/void: the write fails (%s)', async (_, failed, reason) => {
+    quietFailedCalls();
+    const saved = { id: 'protest-1', match_id: 'm1', voided: false };
+    const { service } = setup({
+      protests: [
+        { data: saved, error: null },
+        { data: null, error: failed },
+      ],
+    });
+
+    const error = await failureOf(service.voidProtest('protest-1', { reason: 'undo' }, PAD));
+
+    expect(error).toEqual(new OwnWordsError(`the write of match_protests: ${reason}`));
   });
 });

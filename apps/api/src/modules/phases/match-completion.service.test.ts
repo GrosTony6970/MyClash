@@ -286,6 +286,7 @@ function uncompleteSupabase(fixture: {
       exchanges: { rows: fixture.exchanges ?? [] },
       match_penalties: { rows: fixture.match_penalties ?? [] },
       match_protests: { rows: [] },
+      match_lineups: { rows: [] },
       match_events: { rows: fixture.match_events ?? [] },
     }),
   );
@@ -395,8 +396,8 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
     expect(supabase.writes).toEqual([]);
   });
 
-  /** A reset Match starts at zero protests (the protest counter's design, call 3). */
-  it("a reset voids the bout's live protests", async () => {
+  /** A reset Match starts at zero protests (the protest counter's design, call 3), nobody on. */
+  it.each(['match_protests', 'match_lineups'])('a reset voids the live %s', async (table) => {
     const supabase = uncompleteSupabase(bracketFixture(true));
 
     await new MatchCompletionService(
@@ -405,12 +406,12 @@ describe('MatchCompletionService.onMatchUncompleted', () => {
       { clearDownstreamOf: vi.fn().mockResolvedValue(undefined) } as never,
     ).onMatchUncompleted('match-r1p1', { discardDependents: true, actor: ORGANISER });
 
-    // `revertMatchToUnplayed` voids the protests of each bout it puts back, as it voids its hits.
+    // `revertMatchToUnplayed` voids them for each bout it puts back, as it voids its hits.
     const reverted = writesTo(supabase, 'exchanges').map((w) => scopedTo(w, 'match_id'));
     expect(reverted.length).toBeGreaterThan(0);
-    const protests = writesTo(supabase, 'match_protests');
-    expect(protests.map((w) => scopedTo(w, 'match_id'))).toEqual(reverted);
-    for (const write of protests) {
+    const voided = writesTo(supabase, table);
+    expect(voided.map((w) => scopedTo(w, 'match_id'))).toEqual(reverted);
+    for (const write of voided) {
       expect(write.row).toEqual({ voided: true, voided_reason: expect.any(String) });
       expect(scopedTo(write, 'voided')).toBe(false);
     }

@@ -61,7 +61,9 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     reaches: [{ column: 'global_person_id', reach: 'global_person' }],
     file: 'profile.json',
   },
-  persons: { reaches: [{ column: 'claimed_by_user_id', reach: 'uid' }], file: 'events.csv' },
+  // The Event rows themselves, by the reach (ruling 1276): those the account claims, and an unclaimed
+  // one linked to her profile that carries her confirmed address (`findReach`).
+  persons: { reaches: [{ column: 'id', reach: 'person' }], file: 'events.csv' },
   guest_sessions: {
     reaches: [{ column: 'person_id', reach: 'person' }],
     file: 'account.json',
@@ -169,6 +171,11 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     reaches: [{ column: 'by_user_id', reach: 'uid' }],
     file: 'protests.csv',
     note: 'by_user_id is who RECORDED the protest; protests made in the subject’s own matches are reached via matches.',
+  },
+  match_lineups: {
+    reaches: [{ column: 'by_user_id', reach: 'uid' }],
+    file: 'exchanges.csv',
+    note: 'by_user_id is who RECORDED the change; the line-ups of the subject’s own matches are reached via matches.',
   },
   match_forfeits: {
     reaches: [
@@ -345,6 +352,15 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     file: 'audit.csv',
     note: 'Actions the subject took. Covers their authorship of the org assets excluded below.',
   },
+};
+
+/** What is recorded on the subject's own matches, by table, and the file each lands in. */
+export const FILE_OF_MATCH_TABLE: Readonly<Record<string, string>> = {
+  match_events: 'exchanges.csv',
+  match_penalties: 'penalties.csv',
+  match_protests: 'protests.csv',
+  match_lineups: 'exchanges.csv',
+  match_forfeits: 'matches.csv',
 };
 
 // The excluded set and its reasons live in ./subject-export.excluded.ts; re-exported here so

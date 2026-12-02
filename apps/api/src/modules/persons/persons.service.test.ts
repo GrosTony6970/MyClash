@@ -388,7 +388,7 @@ describe('PersonsService.findGlobalPersonMatch — narrow query', () => {
 
   it("masks the match's email: the person may sit on any organisation's roster", async () => {
     const { supabase, queueResult } = makeRecordingSupabase();
-    const bruno = { id: 'gp-77', display_name: 'Bruno Keller', clubs: null };
+    const bruno = { id: 'gp-77', given_name: 'Bruno', family_name: 'Keller', clubs: null };
     queueResult('global_persons', { data: [bruno], error: null });
     queueResult('persons', { data: { email: 'bruno.keller@example.test' }, error: null });
     const csv = new CsvImportService();

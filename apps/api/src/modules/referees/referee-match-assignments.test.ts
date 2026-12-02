@@ -185,6 +185,7 @@ describe('toRegistrationPersons', () => {
 
 describe('toSidePeople', () => {
   const member = (personId: string, name: string, position: number | null) => ({
+    teamSlotId: `slot-${personId}`,
     personId,
     position,
     captain: false,

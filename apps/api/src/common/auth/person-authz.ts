@@ -8,6 +8,7 @@
 import { NotFoundException } from '@nestjs/common';
 import {
   assertCanManageEvent,
+  assertEventMember,
   MANAGE_EVENT_ROLE,
   type EventAuthzDeps,
   type OrgRole,
@@ -40,8 +41,25 @@ export async function assertCanManagePerson(
   userId: string,
   minRole: OrgRole = MANAGE_EVENT_ROLE,
 ): Promise<string> {
-  const eventId = await eventIdForPerson(deps.supabase, personId);
-  if (!eventId) throw new NotFoundException(`Person ${personId} not found`);
+  const eventId = await requireEventIdForPerson(deps.supabase, personId);
   await assertCanManageEvent(deps, eventId, userId, minRole);
+  return eventId;
+}
+
+/** `assertEventMember` reached through a person: returns the caller's role. */
+export async function assertPersonEventMember(
+  deps: EventAuthzDeps,
+  personId: string,
+  userId: string,
+): Promise<OrgRole> {
+  return assertEventMember(deps, await requireEventIdForPerson(deps.supabase, personId), userId);
+}
+
+async function requireEventIdForPerson(
+  supabase: EventAuthzDeps['supabase'],
+  personId: string,
+): Promise<string> {
+  const eventId = await eventIdForPerson(supabase, personId);
+  if (!eventId) throw new NotFoundException(`Person ${personId} not found`);
   return eventId;
 }

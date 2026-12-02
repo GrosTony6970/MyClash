@@ -17,8 +17,9 @@ export interface MyEventsAnswer {
       registered: boolean;
       poolName: string | null;
       /**
-       * Her team, in a team Tournament she is a member of; null for her own entry. `position` is
-       * her numbered seat, null for a Reserve. A team's bouts are the team's, not hers (ruling 1110).
+       * Her team, in a team Tournament she is a member of, or fought in and left; null for her own
+       * entry. `position` is her numbered seat, null for a Reserve. Her bouts there are the
+       * finished ones she fought and her team's next ones (call 18; rulings 1182, 1189).
        */
       team: { name: string; position: number | null } | null;
     }[];

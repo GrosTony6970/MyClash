@@ -69,6 +69,14 @@ scores for both teams, and the schedule run treats every team Match as one Fight
 not the empty state. It is a ledger test: a gate (`quality:side-readers`) that lists every reader of
 a side id and refuses a new one that no one has decided on.
 
+**Who is on a team side is a row and a number** (slice 2a, rulings 1179-1181). A hit, a card, a
+protest and a line-up of a team side record the member on the piste as two things: the team's
+`team_slots` row and the seat number on the piste. Chloé, a Reserve, replaces Ben on seat 2: every
+hit records "Chloé as number 2" (ruling 1180). A walk-in on an empty seat 3 records the number only,
+with no row (ruling 1179). An organiser force-deletes Anna: her hits keep their rows, which keep
+their numbers and lose her name and her personal link ("seat 1 (removed)", ruling 1181). The side
+stays the team: a stamp names no new kind of side, and no score reads it.
+
 ## Consequences
 
 - **Easy:** Registration, and the 69 files that read a name through it, keep their meaning. An

@@ -98,7 +98,9 @@ const FLAGS_ANSWER: RpcAnswer = () => ({ data: FLAGS_ERASED, error: null });
 
 function erasureWith(seed: Record<string, TableSeed>, flagsErase: RpcAnswer = FLAGS_ANSWER) {
   const supabase = mockSupabase(seed, { fightbook_flags_erase: flagsErase });
-  return { erasure: new ErasureService(supabase as never), supabase };
+  const account = { ok: true, status: 200, data: { id: SUBJECT }, detail: null };
+  const getAuthAdminUser = async () => account;
+  return { erasure: new ErasureService({ ...supabase, getAuthAdminUser } as never), supabase };
 }
 
 /** The deletes on `table` scoped by `column`, as the ids each one named. */

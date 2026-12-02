@@ -235,7 +235,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Download everything MyClash holds about the current user */
+    /** Download what MyClash holds that is surely about the current user */
     get: operations['SubjectExportController_download'];
     put?: never;
     post?: never;
@@ -8124,6 +8124,24 @@ export interface paths {
     patch: operations['ProtestsController_voidProtest'];
     trace?: never;
   };
+  '/api/v1/matches/{id}/lineups': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the line-ups of a match, voided ones included */
+    get: operations['LineupsController_listMatchLineups'];
+    put?: never;
+    /** Record who is on the piste for a team of a match */
+    post: operations['LineupsController_createLineup'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/teams': {
     parameters: {
       query?: never;
@@ -11805,6 +11823,16 @@ export interface components {
       firstStrikeValue?: number | null;
       afterblowValue?: number | null;
       noExchangeReason?: string | null;
+      redStamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
+      blueStamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
     };
     RoundPressDto: {
       /** Format: uuid */
@@ -13193,6 +13221,11 @@ export interface components {
       sentAt?: string;
       clockTimeMs?: number | null;
       reason?: string;
+      stamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
     };
     VoidPenaltyDto: {
       reason?: string;
@@ -13215,9 +13248,30 @@ export interface components {
       /** Format: date-time */
       sentAt?: string;
       clockTimeMs?: number | null;
+      stamp?: {
+        /** Format: uuid */
+        teamSlotId: string | null;
+        position: number;
+      } | null;
     };
     VoidProtestDto: {
       reason?: string;
+    };
+    CreateLineupDto: {
+      /** Format: uuid */
+      clientUuid: string;
+      /** Format: uuid */
+      teamId: string;
+      turn: number;
+      position: number;
+      /** Format: uuid */
+      teamSlotId: string | null;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      sentAt: string;
+      /** Format: uuid */
+      rewrites?: string | null;
     };
     CreateTeamDto: {
       name: string;
@@ -23779,7 +23833,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Has blocking matches, force-purge refused; or holds a team seat, plain delete refused (person_in_team) */
+      /** @description Has blocking matches, force-purge refused; or is on a team (person_in_team) or was on one when one of its bouts was played or due (person_fought_for_team), plain delete refused */
       409: {
         headers: {
           [name: string]: unknown;
@@ -25881,6 +25935,48 @@ export interface operations {
     };
     responses: {
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LineupsController_listMatchLineups: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LineupsController_createLineup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateLineupDto'];
+      };
+    };
+    responses: {
+      201: {
         headers: {
           [name: string]: unknown;
         };

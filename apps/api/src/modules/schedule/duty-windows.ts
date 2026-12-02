@@ -52,6 +52,16 @@ interface DutyMatch {
   plannedDurationOverrideMinutes: number | null;
   /** Read for a fighter's block only, whose span skips a `voided` row (a replayed slot keeps one). */
   status?: string;
+  /** Read for a fighter's block only, with `status`: whether her team is out (ruling 1275). */
+  teams?: BoutTeams;
+}
+
+/** A bout's two teams and its result; null on a side that is no team, or with no winner. */
+export interface BoutTeams {
+  red: string | null;
+  blue: string | null;
+  winner: string | null;
+  endReason: string | null;
 }
 
 const MATCH_COLUMNS =
@@ -59,10 +69,11 @@ const MATCH_COLUMNS =
 
 /**
  * A fighter's block (a Pool, a bracket or Swiss phase) also reads each Match's status: a `voided`
- * row sits beside the live one. A duty keeps `MATCH_COLUMNS` and today's hull, voided rows
- * included: a referee's duty is not a person busy as a Fighter.
+ * row sits beside the live one; and its teams and result: a member is out of a bracket when her
+ * team is (ruling 1275). A duty keeps `MATCH_COLUMNS` and today's hull, voided rows included: a
+ * referee's duty is not a person busy as a Fighter.
  */
-const PHASE_MATCH_COLUMNS = `${MATCH_COLUMNS}, status`;
+const PHASE_MATCH_COLUMNS = `${MATCH_COLUMNS}, status, red_team_id, blue_team_id, winner_team_id, end_reason`;
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -93,6 +104,10 @@ async function readMatches(
         scheduled_at: string | null;
         planned_duration_override_minutes: number | null;
         status?: string;
+        red_team_id?: string | null;
+        blue_team_id?: string | null;
+        winner_team_id?: string | null;
+        end_reason?: string | null;
       }>;
     }),
   );
@@ -103,7 +118,16 @@ async function readMatches(
     phaseId: row.phase_id,
     scheduledAt: row.scheduled_at,
     plannedDurationOverrideMinutes: row.planned_duration_override_minutes,
-    ...(row.status !== undefined && { status: row.status }),
+    // `PHASE_MATCH_COLUMNS` reads the status and the teams together.
+    ...(row.status !== undefined && {
+      status: row.status,
+      teams: {
+        red: row.red_team_id ?? null,
+        blue: row.blue_team_id ?? null,
+        winner: row.winner_team_id ?? null,
+        endReason: row.end_reason ?? null,
+      },
+    }),
   }));
 }
 
@@ -278,6 +302,8 @@ export interface BlockBoutWindow {
   startMs: number | null;
   /** Its planned end, or its next bout when the sheet cannot be read; null when neither is known. */
   endMs: number | null;
+  /** Its teams and result: when a member's team is out of a bracket (ruling 1275). */
+  teams: BoutTeams;
 }
 
 /** A placed Match's planned end, or where its next bout ends it; null when unplaced or unknown. */
@@ -291,7 +317,7 @@ function boutEndMs(match: DutyMatch, ends: Ends): number | null {
 }
 
 function boutWindows(
-  matches: ReadonlyArray<DutyMatch & { status: string }>,
+  matches: ReadonlyArray<DutyMatch & { status: string; teams: BoutTeams }>,
   ends: Ends,
 ): BlockBoutWindow[] {
   return matches.map((match) => ({
@@ -301,6 +327,7 @@ function boutWindows(
     status: match.status,
     startMs: match.scheduledAt === null ? null : Date.parse(match.scheduledAt),
     endMs: boutEndMs(match, ends),
+    teams: match.teams,
   }));
 }
 
@@ -322,9 +349,9 @@ async function readBlockBouts(
   column: 'pool_id' | 'phase_id',
   ids: readonly string[],
 ): Promise<BlockBoutWindow[]> {
-  // The select carries `status` (PHASE_MATCH_COLUMNS), so every row has one.
+  // The select carries `status` and the teams (PHASE_MATCH_COLUMNS), so every row has them.
   const matches = (await readMatches(db, column, ids, PHASE_MATCH_COLUMNS)) as Array<
-    DutyMatch & { status: string }
+    DutyMatch & { status: string; teams: BoutTeams }
   >;
   const what = column === 'pool_id' ? 'its Pool spans' : 'its bracket and Swiss spans';
   return boutWindows(matches, await eventEnds(db, logger, eventId, matches, what));

@@ -43,6 +43,7 @@ import { FighterStatusService } from '../matches/fighter-status.service';
 import { MatchForfeitsService } from '../matches/match-forfeits.service';
 import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
+import { checkedEntryStamp, insertKeepingWho } from '../matches/slot-stamps';
 import { rescoreAfterSave } from '../matches/rescore-after-save';
 import { cardChangeLocked, tournamentClockOf } from '../events/tournament-clock';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -1045,11 +1046,17 @@ export class PenaltiesService {
       insertPayload.short_name = entry.shortName;
     }
 
-    const { data, error } = await this.supabase.service
-      .from('match_penalties')
-      .insert(insertPayload)
-      .select('*')
-      .single();
+    const db = this.supabase.service;
+    const { data, error } = await insertKeepingWho(
+      (stamp) =>
+        db
+          .from('match_penalties')
+          .insert({ ...insertPayload, ...stamp })
+          .select('*')
+          .single(),
+      await checkedEntryStamp(db, match, side, dto.stamp),
+      `Match ${matchId}`,
+    );
     // By the database's code, never its text (the plan's call 7).
     if (error?.code === '23505') {
       const raceExisting = await this.savedCardOf(matchId, dto.clientUuid);

@@ -81,7 +81,7 @@ describe('platform account deletion column schema', () => {
 
   /**
    * Event records outlive the login. The button promises it
-   * ("Historical event facts remain" — admin.users.actions.confirmCleanupDelete),
+   * ("Names and event results remain" — admin.users.actions.confirmCleanupDelete),
    * and ErasureService keeps the same posture for GDPR erasure.
    */
   it('never deletes historical event facts', () => {

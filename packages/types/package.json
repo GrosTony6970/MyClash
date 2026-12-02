@@ -50,6 +50,26 @@
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
     },
+    "./hema-ratings-id-taken": {
+      "types": "./dist/hema-ratings-id-taken.d.ts",
+      "default": "./dist/hema-ratings-id-taken.js"
+    },
+    "./lineup-not-a-side": {
+      "types": "./dist/lineup-not-a-side.d.ts",
+      "default": "./dist/lineup-not-a-side.js"
+    },
+    "./lineups": {
+      "types": "./dist/lineups.d.ts",
+      "default": "./dist/lineups.js"
+    },
+    "./merge-clash": {
+      "types": "./dist/merge-clash.d.ts",
+      "default": "./dist/merge-clash.js"
+    },
+    "./merge-target-gone": {
+      "types": "./dist/merge-target-gone.d.ts",
+      "default": "./dist/merge-target-gone.js"
+    },
     "./match-already-closed": {
       "types": "./dist/match-already-closed.d.ts",
       "default": "./dist/match-already-closed.js"
@@ -89,6 +109,10 @@
     "./pool-standings": {
       "types": "./dist/pool-standings.d.ts",
       "default": "./dist/pool-standings.js"
+    },
+    "./profile-not-live": {
+      "types": "./dist/profile-not-live.d.ts",
+      "default": "./dist/profile-not-live.js"
     },
     "./sentry-data-collection": {
       "types": "./dist/sentry-data-collection.d.ts",

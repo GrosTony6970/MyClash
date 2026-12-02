@@ -142,7 +142,8 @@ const ROUTES: Route[] = [
     byEntry: false,
     call: (r) => controller.list(TOURNAMENT_A, r as never),
     reached: () => registrations.list!,
-    handed: [TOURNAMENT_A],
+    // An editor reads the email (persons/contact-fields.roles.test.ts).
+    handed: [TOURNAMENT_A, true],
   },
   {
     name: 'listForEvent',

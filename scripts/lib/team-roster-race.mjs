@@ -1,6 +1,6 @@
 /**
- * The roster write's call (migration 0291, `replace_team_members`) and its opposite-order race,
- * for `team-roster-probe.mjs`.
+ * The roster write's call (migrations 0291 and 0298, `replace_team_members`) and its opposite-order
+ * race, for `team-roster-probe.mjs`.
  *
  * The race: two teams name the same two Persons in opposite order at once. A probe-only trigger
  * holds the first save after its first row, so the second save starts while the first holds one

@@ -27,7 +27,7 @@ vi.mock('../../common/auth/request-user', async (importOriginal) => ({
   resolveRequestUserId: vi.fn(() => Promise.resolve('user-1')),
 }));
 vi.mock('../../common/auth/event-authz', () => ({
-  assertTournamentMember: vi.fn(() => Promise.resolve('org-1')),
+  assertTournamentMember: vi.fn(() => Promise.resolve('read_only')),
 }));
 
 const EVENT = 'event-1';

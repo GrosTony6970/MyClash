@@ -3,6 +3,7 @@ import { HemaRatingsService, parseHemaRatingsDetailHtml } from './hema-ratings.s
 import { Logger } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 
 function makeLatestSnapshotChain(result: unknown) {
   const chain = {
@@ -664,6 +665,7 @@ describe('HemaRatingsService', () => {
       const personsChain = {
         select: vi.fn().mockReturnThis(),
         not: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
         order: vi.fn().mockResolvedValue({ data: personsRows, error: null }),
       };
       const from = makeFromMock({
@@ -687,6 +689,7 @@ describe('HemaRatingsService', () => {
       const personsChain = {
         select: vi.fn().mockReturnThis(),
         not: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
         order: vi.fn().mockResolvedValue({
           data: [
             {
@@ -724,12 +727,44 @@ describe('HemaRatingsService', () => {
       const personsChain = {
         select: vi.fn().mockReturnThis(),
         not: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
         order: vi.fn().mockResolvedValue({ data: [], error: null }),
       };
       const from = makeFromMock({ global_persons: () => personsChain });
       const service = new HemaRatingsService({ service: { from } } as never);
 
       await expect(service.listTrackedFighters()).resolves.toEqual([]);
+    });
+
+    // A merged-away profile keeps its number (0299): the page listed the number twice.
+    it('listTrackedFighters lists live profiles only', async () => {
+      const row = (id: string, over = {}) => ({
+        id,
+        hema_ratings_id: '6282',
+        clubs: null,
+        ...over,
+      });
+      const db = mockSupabase({
+        global_persons: {
+          rows: [
+            row('merged', { merged_into_id: 'live' }),
+            row('deleted', { deleted_at: '2026-01-01T00:00:00Z' }),
+            row('erased', { account_deleted_at: '2026-01-01T00:00:00Z' }),
+            row('live'),
+          ],
+        },
+        hema_ratings_snapshots: { data: null, error: null },
+      });
+      const listed = await new HemaRatingsService(db as never).listTrackedFighters();
+      expect(listed.map((fighter) => fighter.globalPersonId)).toEqual(['live']);
+      expect(filtersFor(db.from, 'global_persons', 'is')).toEqual([
+        ['deleted_at', null],
+        ['merged_into_id', null],
+        ['account_deleted_at', null],
+      ]);
+      expect(selectsFor(db.from, 'global_persons')).toEqual([
+        'id, slug, display_name, given_name, family_name, hema_ratings_id, photo_url, club_id, clubs(name)',
+      ]);
     });
 
     it('getSyncHistory returns rows ordered newest first', async () => {

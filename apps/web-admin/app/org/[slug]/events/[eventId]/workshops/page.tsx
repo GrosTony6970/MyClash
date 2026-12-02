@@ -72,7 +72,8 @@ import { useWorkshopListFilters } from './useWorkshopListFilters';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { Time24Input } from '@/components/Time24Input';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { apiRequest, failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 interface NamedRef {
@@ -847,7 +848,10 @@ export default function WorkshopsAdminPage() {
       { method: 'PATCH', body: { enrollmentId } },
     );
     if (!r.ok) {
-      const message = failureMessage(r, t, t('admin.common.saveFailed'));
+      const message =
+        failureCode(r) === PROFILE_NOT_LIVE_CODE
+          ? t('admin.common.profileNotLive')
+          : failureMessage(r, t, t('admin.common.saveFailed'));
       if (message) toast.error(message);
       return;
     }

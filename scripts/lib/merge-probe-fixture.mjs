@@ -100,10 +100,11 @@ export async function scenarioCheck(tx, label, expected, run) {
   check(label, actual, expected);
 }
 
-export const merge = (q, source, target, reason = 'duplicate') =>
+/** `picture`: what the merge record keeps of each profile. */
+export const merge = (q, source, target, reason = 'duplicate', picture = snapshot) =>
   q`SELECT public.merge_fighters(${source}, ${target}, ${U.actor}, ${reason},
-      ${JSON.stringify(snapshot(source))}::text::jsonb,
-      ${JSON.stringify(snapshot(target))}::text::jsonb) AS moved`.then((rows) => rows[0].moved);
+      ${JSON.stringify(picture(source))}::text::jsonb,
+      ${JSON.stringify(picture(target))}::text::jsonb) AS moved`.then((rows) => rows[0].moved);
 
 export const revert = (q, auditId) => q`SELECT public.revert_fighter_merge(${auditId}, ${U.actor})`;
 

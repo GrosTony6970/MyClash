@@ -832,7 +832,7 @@ describe('EventsService', () => {
         // in this fixture, just an event-only fighter.
         makeAwaitableChain({ data: [], error: null }),
       );
-    assertOrgRole.mockResolvedValue(undefined);
+    assertOrgRole.mockResolvedValue('editor');
 
     await expect(service.listEventClubs('event-1', { scope: 'all' }, 'user-1')).resolves.toEqual([
       expect.objectContaining({ id: 'club-1', eventFighterCount: 1 }),
@@ -904,7 +904,7 @@ describe('EventsService', () => {
           error: null,
         }),
       );
-    assertOrgRole.mockResolvedValue(undefined);
+    assertOrgRole.mockResolvedValue('editor');
 
     const result = await service.listEventClubs('event-1', { scope: 'all' }, 'user-1');
 

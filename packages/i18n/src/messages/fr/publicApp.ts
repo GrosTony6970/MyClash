@@ -1035,7 +1035,7 @@ export const publicApp = {
     googleOnlyBody: 'Aucun mot de passe nécessaire — continuez avec Google.',
     dataTitle: 'Vos données',
     dataSubtitle:
-      'Téléchargez tout ce que MyClash conserve à votre sujet — profil, événements, matchs, arbitrage, ateliers, la liste des photos envoyées depuis votre espace personnel et préférences — sous forme d’une archive de fichiers lisibles.',
+      'Téléchargez ce que MyClash conserve à votre sujet — profil, événements, matchs, arbitrage, ateliers, la liste des photos envoyées depuis votre espace personnel et préférences — sous forme d’une archive de fichiers lisibles. Une inscription à un événement en fait partie quand elle est à coup sûr la vôtre : vous l’avez revendiquée, ou aucun compte ne l’a revendiquée, elle est liée à votre profil et elle porte votre adresse e-mail confirmée.',
     dataDownload: 'Télécharger mes données',
     dataDownloading: 'Préparation du téléchargement…',
     dataError: 'Impossible de générer votre export. Réessayez.',

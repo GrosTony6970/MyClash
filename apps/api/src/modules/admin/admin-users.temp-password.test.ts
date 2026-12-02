@@ -44,6 +44,7 @@ function vault(seed: TableSeed, answer: unknown = account(STORED.supabase_update
     } as never,
     {} as never,
     { get: () => undefined } as never,
+    {} as never,
   );
   const audited = () =>
     writesTo(supabase, 'audit_log').map((write) => (write.row as { action: string }).action);

@@ -97,6 +97,33 @@ describe('danglingReferences', () => {
     expect(found).toEqual([{ table: 'team_slots', column: 'person_id', id: 'p-ghost' }]);
   });
 
+  it.each(['event', 'tournament'] as const)(
+    'finds a Slot a stamp names and the archive does not contain (%s scope)',
+    (scope) => {
+      const found = danglingReferences(
+        archive(scope, 'scoring', {
+          ...PHASE,
+          teams: [{ id: 'tm-1' }],
+          teamSlots: [{ id: 'ts-1', team_id: 'tm-1', person_id: null }],
+          matches: [{ id: 'm-1', phase_id: 'ph-1', red_team_id: 'tm-1' }],
+          exchanges: [
+            { id: 'ex-1', match_id: 'm-1', red_team_slot_id: 'ts-1', blue_team_slot_id: 'ts-b' },
+            { id: 'ex-2', match_id: 'm-1', red_team_slot_id: 'ts-r', blue_team_slot_id: null },
+          ],
+          matchPenalties: [{ id: 'mp-1', match_id: 'm-1', team_id: 'tm-1', team_slot_id: 'ts-p' }],
+          matchProtests: [{ id: 'mpr-1', match_id: 'm-1', team_id: 'tm-1', team_slot_id: 'ts-q' }],
+        }),
+      );
+
+      expect(found).toEqual([
+        { table: 'exchanges', column: 'red_team_slot_id', id: 'ts-r' },
+        { table: 'exchanges', column: 'blue_team_slot_id', id: 'ts-b' },
+        { table: 'match_penalties', column: 'team_slot_id', id: 'ts-p' },
+        { table: 'match_protests', column: 'team_slot_id', id: 'ts-q' },
+      ]);
+    },
+  );
+
   it('leaves a global person alone wherever person_id names one', () => {
     const found = danglingReferences(
       archive('event', 'scoring', {

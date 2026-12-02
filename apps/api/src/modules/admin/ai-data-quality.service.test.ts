@@ -4,6 +4,7 @@ import { AIDataQualityService, detectPlaceholderName } from './ai-data-quality.s
 import { OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { filtersFor, selectsFor, supabaseFrom } from '../../common/testing/supabase-chain';
 import { BudgetExceededException } from '../ai-usage/budget-exceeded.exception';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
@@ -26,8 +27,13 @@ const mockFlags = {
   isEnabled: isEnabledMock,
 };
 
+/**
+ * A canned answer. A paged read (`readEveryRowById`) asks again after the last id: that page, the
+ * one with `.gt()`, is empty, so the canned rows are the whole table.
+ */
 function chain(data: unknown = [], error: unknown = null) {
   const methods = {
+    gt: vi.fn((): unknown => chain([])),
     select: vi.fn().mockReturnThis(),
     insert: vi.fn().mockReturnThis(),
     update: vi.fn().mockReturnThis(),
@@ -298,6 +304,83 @@ describe('AIDataQualityService', () => {
     expect(types).toContain('global_person_duplicate');
     expect(types).toContain('identity_gap');
     expect(types).toContain('placeholder_name');
+  });
+
+  it('reads every row of each table past the server cut, page after page by id (C-M1)', async () => {
+    // One read was cut at 1000 rows: two Jean Dupont past the cut were never proposed for a merge.
+    const filler = (id: string) => ({
+      id,
+      given_name: id,
+      family_name: 'Unique',
+      is_referee: true,
+    });
+    const jean = (id: string) => ({ id, given_name: 'Jean', family_name: 'Dupont' });
+    const three = (prefix: string, row: object = {}) =>
+      ['a', 'b', 'c'].map((n) => ({ id: `${prefix}-${n}`, ...row }));
+    const PAGED = {
+      clubs: three('club', { name: 'Club' }),
+      referee_qualifications: three('rq', { person_id: 'gp-a' }),
+      persons: three('p', { event_id: 'e-1', given_name: 'P', global_person_id: 'gp-a' }),
+      registrations: three('r', { persons: { global_person_id: 'gp-a' } }),
+    };
+    const tables = supabaseFrom({
+      global_persons: {
+        rows: [filler('gp-a'), filler('gp-b'), jean('gp-c'), jean('gp-d')],
+        maxRows: 2,
+      },
+      ...Object.fromEntries(
+        Object.entries(PAGED).map(([table, rows]) => [table, { rows, maxRows: 2 }]),
+      ),
+    });
+    const scanInsert = chain({ id: 'scan-paged' });
+    const findingsUpsert = chain(null);
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'ai_data_quality_scans') return scanInsert;
+      if (table === 'ai_data_quality_findings') return findingsUpsert;
+      if (table === 'global_persons' || table in PAGED) return tables(table);
+      return chain(null);
+    });
+    const service = new AIDataQualityService(
+      mockSupabase as never,
+      mockPlatformAI as never,
+      mockFlags as never,
+    );
+    await service.runDeterministicScan('actor-1');
+
+    const persisted = findingsUpsert.upsert.mock.calls[0]?.[0] as Array<{
+      finding_type: string;
+      entity_ids?: Record<string, string[]>;
+    }>;
+    const duplicates = persisted.filter((f) => f.finding_type === 'global_person_duplicate');
+    expect(duplicates.map((f) => f.entity_ids)).toEqual([{ globalPersonIds: ['gp-c', 'gp-d'] }]);
+    expect(selectsFor(tables, 'global_persons')).toEqual(
+      Array(3).fill(
+        'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at, account_deleted_at',
+      ),
+    );
+    expect(filtersFor(tables, 'global_persons', 'order')).toEqual(Array(3).fill(['id']));
+    expect(filtersFor(tables, 'global_persons', 'gt')).toEqual([
+      ['id', 'gp-b'],
+      ['id', 'gp-d'],
+    ]);
+    expect(filtersFor(tables, 'global_persons', 'limit')).toEqual(Array(3).fill([1000]));
+    const SELECTS = {
+      clubs: 'id, name, abbreviation, city, country_code, unverified',
+      referee_qualifications:
+        'id, person_id, global_person_id, global_persons!referee_qualifications_person_id_fkey(given_name, family_name, display_name)',
+      persons: 'id, event_id, given_name, family_name, global_person_id, club_id',
+      registrations: 'id, persons!inner(global_person_id)',
+    };
+    for (const [table, select] of Object.entries(SELECTS)) {
+      const prefix = PAGED[table as keyof typeof PAGED][0]!.id.slice(0, -2);
+      expect(selectsFor(tables, table)).toEqual(Array(3).fill(select));
+      expect(filtersFor(tables, table, 'order')).toEqual(Array(3).fill(['id']));
+      expect(filtersFor(tables, table, 'gt')).toEqual([
+        ['id', `${prefix}-b`],
+        ['id', `${prefix}-c`],
+      ]);
+      expect(filtersFor(tables, table, 'limit')).toEqual(Array(3).fill([1000]));
+    }
   });
 
   it('flags event-scoped persons with no global_person_id as identity_gap.persons_unlinked', async () => {
@@ -737,21 +820,32 @@ describe('AIDataQualityService', () => {
   // thing linking the pair. Add a reason without adding its bucket and
   // one of these goes red.
 
-  async function scanWith(rows: { persons?: unknown[]; clubs?: unknown[] }) {
+  async function scanWith(rows: {
+    persons?: unknown[];
+    clubs?: unknown[];
+    qualifications?: unknown[];
+  }) {
+    const profiles = chain(rows.persons ?? []);
     const findings = findingsTable();
     const scanInsert = chain({ id: 'scan-dup' });
     const noop = chain(null);
     fromMock.mockImplementation((table: string) => {
       if (table === 'ai_data_quality_scans') return scanInsert;
       if (table === 'ai_data_quality_findings') return findings;
-      if (table === 'global_persons') return chain(rows.persons ?? []);
+      if (table === 'global_persons') return profiles;
       if (table === 'clubs') return chain(rows.clubs ?? []);
-      if (table === 'referee_qualifications') return chain([]);
+      if (table === 'referee_qualifications') return chain(rows.qualifications ?? []);
       if (table === 'persons') return chain([]);
       if (table === 'registrations') return chain([]);
       return noop;
     });
     await newService().runDeterministicScan(null);
+    // A page, then the empty page that ends the paged read; an empty first page ends it.
+    expect(profiles.select.mock.calls).toEqual(
+      Array(rows.persons?.length ? 2 : 1).fill([
+        'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at, account_deleted_at',
+      ]),
+    );
     return upsertedRows(findings);
   }
 
@@ -818,6 +912,30 @@ describe('AIDataQualityService', () => {
     });
 
     expect(duplicatesOf(rows, 'global_person_duplicate')).toHaveLength(0);
+  });
+
+  // Ruling 1272: a finding offers a profile to merge or to link, and an erased one is neither.
+  it('says nothing of an erased, merged or soft-deleted person', async () => {
+    const gone = (id: string, over: object) => ({
+      id,
+      given_name: 'Test',
+      family_name: 'Fighter',
+      is_referee: true,
+      ...over,
+    });
+    const rows = await scanWith({
+      persons: [
+        gone('gp-erased', { account_deleted_at: '2026-01-01' }),
+        gone('gp-erased-too', { account_deleted_at: '2026-01-01' }),
+        gone('gp-merged', { merged_into_id: 'gp-x' }),
+        gone('gp-gone', { deleted_at: '2026-01-01' }),
+      ],
+      qualifications: [
+        { id: 'q-1', global_persons: { given_name: 'Test', family_name: 'Fighter' } },
+      ],
+    });
+
+    expect(rows.map((row) => row.finding_type)).toEqual([]);
   });
 
   it('reports a pair that matches two blocking keys exactly once', async () => {

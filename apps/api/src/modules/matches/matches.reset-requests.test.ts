@@ -43,6 +43,7 @@ function setup(status: string, over: Record<string, TableSeed> = {}) {
       exchanges: { rows: [] },
       match_penalties: { rows: [] },
       match_protests: { rows: [] },
+      match_lineups: { rows: [] },
       match_events: { rows: [] },
       ...over,
     }),
@@ -103,6 +104,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
       'exchanges',
       'match_penalties',
       'match_protests',
+      'match_lineups',
       'match_events',
       'matches',
     ]);
@@ -123,10 +125,10 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
     expect(s.frozen.tellClosedByReset).not.toHaveBeenCalled();
   });
 
-  it('protests that could not be voided stop the reset as a fault, before its line and the bout', async () => {
+  it('line-ups that could not be voided stop the reset as a fault, before its line and the bout', async () => {
     quietFailedCalls();
     const s = setup('running', {
-      match_protests: { data: null, error: { message: 'the database is away' } },
+      match_lineups: { data: null, error: { message: 'the database is away' } },
     });
 
     await expect(
@@ -138,6 +140,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
       'exchanges',
       'match_penalties',
       'match_protests',
+      'match_lineups',
     ]);
   });
 

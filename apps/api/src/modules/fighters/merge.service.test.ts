@@ -1,5 +1,14 @@
-import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { MERGE_CLASH_CODE } from '@myclash/types/merge-clash';
+import { MERGE_TARGET_GONE_CODE } from '@myclash/types/merge-target-gone';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lastFunctionSource } from '../../common/testing/migration-function';
 import {
   filtersFor,
   mockSupabase,
@@ -7,7 +16,7 @@ import {
   selectsFor,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { FighterMergeService } from './merge.service';
+import { FighterMergeService, TARGET_GONE } from './merge.service';
 
 // Ruling 133: a merge and a revert are ONE database call each (`merge_fighters`,
 // `revert_fighter_merge`, migration 0212), all or nothing. What moves, the refusals and the
@@ -68,6 +77,26 @@ async function expectFailure(
   expect(failure).toBeInstanceOf(type);
   expect((failure as Error).message).toBe(message);
 }
+
+/** A unique key refused a write inside the function, which rolled back: a 409 in our words, and a log line. */
+async function expectClash(press: () => Promise<unknown>, what: string) {
+  const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  const failure = await press().catch((error: unknown) => error);
+  expect(warn.mock.calls).toEqual([
+    [`${what} refused: unique_violation (23505), global_persons_email_lower_idx`],
+  ]);
+  expect(failure).toBeInstanceOf(ConflictException);
+  expect((failure as ConflictException).getResponse()).toEqual({
+    code: MERGE_CLASH_CODE,
+    message: expect.stringMatching(/^Another profile holds the same email or HEMA Ratings number/),
+  });
+}
+const DUPLICATE = refusal(
+  '23505',
+  'duplicate key value violates unique constraint "global_persons_email_lower_idx"',
+);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('FighterMergeService.merge — one database call (ruling 133)', () => {
   it('reads both profiles whole, then calls merge_fighters once with masked snapshots', async () => {
@@ -154,6 +183,25 @@ describe('FighterMergeService.merge — one database call (ruling 133)', () => {
     );
   });
 
+  // Closing review E-M4: a stale merge page meets a target erased since; the page words the code.
+  it('answers a target that is not live 400 with a code of ours, not the function’s English', async () => {
+    const { service } = makeDb(undefined, refusal('P0001', TARGET_GONE));
+    const failure = await service
+      .merge({ sourceId: 'source', targetId: 'target' }, 'actor')
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BadRequestException);
+    expect((failure as BadRequestException).getResponse()).toEqual({
+      code: MERGE_TARGET_GONE_CODE,
+      message: expect.stringMatching(/^The profile to keep was erased, merged or deleted/),
+    });
+  });
+
+  // Review F1 M4: the newest definition, not 0299 by name. A later migration that rewrites the
+  // function and its sentence turns this red, so the API's branch above cannot stop firing unseen.
+  it('reads the words of the target refusal where the newest merge_fighters raises them', () => {
+    expect(lastFunctionSource('merge_fighters')).toContain(`raise exception '${TARGET_GONE}'`);
+  });
+
   it("answers the function's not-found (P0002) 404 in its own words", async () => {
     const { service } = makeDb(undefined, refusal('P0002', 'target fighter target not found'));
     await expectFailure(
@@ -164,12 +212,18 @@ describe('FighterMergeService.merge — one database call (ruling 133)', () => {
   });
 
   it('fails any other database error as a 5xx: the merge did not happen, nothing is guessed', async () => {
-    const { service } = makeDb(undefined, refusal('23505', 'duplicate key value'));
+    const { service } = makeDb(undefined, refusal('40001', 'could not serialize'));
     const failure = await service
       .merge({ sourceId: 'source', targetId: 'target' }, 'actor')
       .catch((error: unknown) => error);
     expect(failure).not.toBeInstanceOf(HttpException);
-    expect((failure as Error).message).toBe('fighter merge failed: duplicate key value');
+    expect((failure as Error).message).toBe('fighter merge failed: could not serialize');
+  });
+
+  it('answers a unique key that refused it 409, in our words', async () => {
+    const { service } = makeDb(undefined, DUPLICATE);
+    const press = () => service.merge({ sourceId: 'source', targetId: 'target' }, 'actor');
+    await expectClash(press, 'the fighter merge');
   });
 });
 
@@ -207,9 +261,14 @@ describe('FighterMergeService.revertMerge — one database call (ruling 133)', (
   });
 
   it('fails any other database error as a 5xx', async () => {
-    const { service } = makeDb(undefined, refusal('23505', 'duplicate key value'));
+    const { service } = makeDb(undefined, refusal('40001', 'could not serialize'));
     const failure = await service.revertMerge('audit-1', 'actor').catch((error: unknown) => error);
     expect(failure).not.toBeInstanceOf(HttpException);
-    expect((failure as Error).message).toBe('fighter merge revert failed: duplicate key value');
+    expect((failure as Error).message).toBe('fighter merge revert failed: could not serialize');
+  });
+
+  it('answers a unique key that refused it 409, in our words', async () => {
+    const { service } = makeDb(undefined, DUPLICATE);
+    await expectClash(() => service.revertMerge('audit-1', 'actor'), 'the fighter merge revert');
   });
 });

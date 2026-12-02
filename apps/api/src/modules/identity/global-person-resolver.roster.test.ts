@@ -23,14 +23,29 @@ describe('a match writes nothing onto the profile it links to', () => {
   // Anna's unclaimed profile, with no email and no date of birth on file — a
   // shape the fill touched. Every case brings both, so a fill of either one at
   // any tier writes.
-  const ANNA = { data: [{ id: 'gp-anna', email: null, date_of_birth: null }], error: null };
+  const ANNA = {
+    data: [
+      {
+        id: 'gp-anna',
+        given_name: 'Jean',
+        family_name: 'Dupont',
+        email: null,
+        date_of_birth: null,
+      },
+    ],
+    error: null,
+  };
   const NOBODY = { data: [], error: null };
   const CLUB = { clubId: 'club-1', hemaRatingsId: null };
   const NO_TIER = { clubId: null, hemaRatingsId: null };
 
   it.each([
     // Canned: the one tier the identifiers allow asks, and finds Anna.
-    ['Tier 1, the HEMA Ratings id', { clubId: null, hemaRatingsId: '1234' }, ANNA],
+    [
+      'Tier 1, the HEMA Ratings id',
+      { clubId: null, hemaRatingsId: '1234' },
+      { ...ANNA, data: ANNA.data[0] },
+    ],
     ['Tier 2, name + club + date of birth', CLUB, ANNA],
     // A queue: Tier 2 finds nobody, then Tier 3 finds Anna.
     ['Tier 3, name + club', CLUB, [NOBODY, ANNA]],
@@ -72,7 +87,7 @@ describe('a match writes nothing onto the profile it links to', () => {
     const db = mockSupabase({
       // Tier 1 finds nobody, the email link finds nobody, then the insert.
       global_persons: [
-        NOBODY,
+        { data: null, error: null },
         { data: null, error: null },
         { data: { id: 'gp-new' }, error: null },
       ],
@@ -102,14 +117,16 @@ describe('a match writes nothing onto the profile it links to', () => {
 
 /**
  * The roster rows, as the last resort before minting (operator rulings 43 and
- * 44, 2026-09-22): when no profile holds the typed HEMA Ratings id and no other
- * tier matched, the one live profile every roster row with that id is linked
- * to — if that profile holds no HEMA Ratings id of its own. Since ruling 35 the
- * typed id stays on the roster row.
+ * 44, 2026-09-22): when no other tier matched, the one live profile of the same
+ * name (ruling 1270, global-person-resolver.hema-name.test.ts) that the roster
+ * rows with that id are linked to — if it holds no HEMA Ratings id of its own.
+ * Since ruling 35 the typed id stays on the roster row.
  */
 describe('the roster rows, as the last resort', () => {
   const live = (id: string, over: Record<string, unknown> = {}) => ({
     id,
+    given_name: 'Jean',
+    family_name: 'Dupont',
     hema_ratings_id: null,
     merged_into_id: null,
     deleted_at: null,
@@ -139,7 +156,7 @@ describe('the roster rows, as the last resort', () => {
   };
   const MINTABLE = { returning: { id: 'gp-new' } };
 
-  // The one tier with an accepted false positive leaves a trace when it fires.
+  // The tier leaves a trace when it fires: the id of the profile, not the number.
   const logged = () => vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   afterEach(() => vi.restoreAllMocks());
 
@@ -151,7 +168,7 @@ describe('the roster rows, as the last resort', () => {
     });
     await expect(result).resolves.toEqual({ id: 'gp-anna', created: false, mintReason: null });
     expect(writesTo(db, 'global_persons')).toEqual([]);
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/1234.*gp-anna/));
+    expect(log.mock.calls).toEqual([['HEMA Ratings id matched through roster rows: gp-anna']]);
   });
 
   it('a profile that holds the id wins over the roster rows', async () => {
@@ -163,21 +180,6 @@ describe('the roster rows, as the last resort', () => {
       persons: { rows: [typed('gp-anna')] },
     });
     await expect(result).resolves.toMatchObject({ id: 'gp-real', created: false });
-  });
-
-  it('does not ask the roster when two profiles hold the id', async () => {
-    const { result } = resolve({
-      global_persons: {
-        rows: [
-          live('gp-anna'),
-          live('gp-x', { hema_ratings_id: '1234' }),
-          live('gp-y', { hema_ratings_id: '1234' }),
-        ],
-        ...MINTABLE,
-      },
-      persons: { rows: [typed('gp-anna')] },
-    });
-    await expect(result).resolves.toMatchObject({ id: 'gp-new', created: true });
   });
 
   it('lets an email match of the same name win over the roster rows', async () => {
@@ -215,7 +217,7 @@ describe('the roster rows, as the last resort', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('links nothing when the roster rows point at two profiles', async () => {
+  it('links nothing when the roster rows point at two profiles of the name', async () => {
     const { result } = resolve({
       global_persons: { rows: [live('gp-anna'), live('gp-bruno')], ...MINTABLE },
       persons: { rows: [typed('gp-anna'), typed('gp-bruno')] },
@@ -226,7 +228,8 @@ describe('the roster rows, as the last resort', () => {
   it.each([
     ['a merged', { merged_into_id: 'gp-other' }],
     ['a deleted', { deleted_at: '2026-01-01T00:00:00Z' }],
-    // Erasure blanks the profile's id but keeps the roster rows' own.
+    // An erasure blanks the id of the rows it reaches (1260): a linked, unclaimed row with another
+    // address or none keeps it (1269), and a row may be typed since.
     ['an erased', { account_deleted_at: '2026-01-01T00:00:00Z' }],
   ])('never links %s profile', async (_state, over) => {
     const { result } = resolve({

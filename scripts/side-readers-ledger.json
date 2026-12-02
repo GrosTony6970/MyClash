@@ -209,7 +209,7 @@
     "apps/api/src/modules/me/me-events.service.ts": {
       "verdict": "side-key",
       "hits": 8,
-      "why": "\"my events\": an entry is a Registration or a live seat on a team (`readMySeats` in `my-team-seats.ts`, the team's Pool by `team_id`), each flagging its Tournament (`addTournaments`; `registrationId` only for a Registration, `team` for a seat); her bout counts select both kinds of side, find her bouts by her Registrations and her teams in one paged read (`ownBoutsFilter`) and count each by side key (`sidesOf`); a Registration's Pool is read by `registration_id`"
+      "why": "\"my events\": an entry is a Registration or a live seat on a team (`readMySeats` in `my-team-seats.ts`, the team's Pool by `team_id`), each flagging its Tournament (`addTournaments`; `registrationId` only for a Registration, `team` for a seat); her bout counts select both kinds of side, find her bouts by her Registrations and her live teams in one paged read (`ownBoutsFilter`) and count each by side key (`sidesOf`, `ownSidesOf`), a finished team bout by `boutsFoughtBy` (`my-team-seats.ts`) instead; a Registration's Pool is read by `registration_id`"
     },
     "apps/api/src/modules/notifications/event-handlers/swiss-round-context.ts": {
       "verdict": "individual-only",
@@ -259,12 +259,12 @@
     "apps/api/src/modules/persons/own-bout-side.ts": {
       "verdict": "side-key",
       "hits": 7,
-      "why": "a person's own bouts: the `.or` filter names her Registrations and her teams, a clause only for a non-empty list (`ownBoutsFilter`); her side, the winner and the outcome by `sideKey` over both kinds (`ownBoutSide`); the opponent's Registration is the id the schedule names by a second read, a team side is named by `sideLabel`"
+      "why": "a person's own bouts: the `.or` filter names her Registrations, her teams and the bouts she fought, a clause only for a non-empty list (`ownBoutsFilter`); her side, the winner and the outcome by `sideKey` over both kinds (`ownBoutSide`); the opponent's Registration is the id the schedule names by a second read, a team side is named by `sideLabel`"
     },
     "apps/api/src/modules/persons/public-schedule.service.ts": {
       "verdict": "side-key",
       "hits": 3,
-      "why": "a person's schedule selects both kinds of side and the team winner (`fetchMatches`), finds her bouts by her Registrations and her live seats (`liveSeatsOf`, `ownBoutsFilter`) in one read, and judges her side, opponent and outcome by side key in `own-bout-side.ts`"
+      "why": "a person's schedule selects both kinds of side and the team winner (`fetchMatches`), finds her bouts by her Registrations, her live seats (`liveSeatsOf`) and the team bouts she fought (`boutsFoughtBy`) in one read (`ownBoutsFilter`), and judges her side, opponent and outcome by side key in `own-bout-side.ts`, her sides told per bout (`ownSidesOf`)"
     },
     "apps/api/src/modules/phases/bracket-advance.service.ts": {
       "verdict": "side-key",
@@ -881,6 +881,11 @@
       "hits": 4,
       "why": "0294's colour swap again: each side moves whole, its Registration and its team together; the closed forfeit is a Fighter's (a team takes no reserve) and names no side of the bout"
     },
+    "packages/db/migrations/0297_slot_stamps.sql": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "0295's colour swap again: each side moves whole, its Registration and its team together, and each hit's two slot stamps with its colour; a card's and a protest's stamp names no colour, so it does not move"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -950,11 +955,6 @@
       "why": "`liveProtestsOf` counts a side's protests by side key through `isRowOfSide` (`:19`): a Fighter's or a team's, a side with no key counts none; no side token left, listed by hand",
       "byHand": true
     },
-    "scripts/db-cascade-probe.mjs": {
-      "verdict": "no-side-read",
-      "hits": 8,
-      "why": "a probe's list of foreign-key names (`:104`-`:111`, `:253`)"
-    },
     "scripts/db-synthetic-fixture.mjs": {
       "verdict": "individual-only",
       "hits": 12,
@@ -964,6 +964,11 @@
       "verdict": "no-side-read",
       "hits": 4,
       "why": "stub rows the E2E server returns; reads no side"
+    },
+    "scripts/lib/cascade-probe-tables.mjs": {
+      "verdict": "no-side-read",
+      "hits": 8,
+      "why": "a probe's lists of foreign-key names: the keys checked at commit (`:40`, `:42`, `:47`, `:50`), the keys that may refuse a delete (`:114`-`:117`)"
     },
     "scripts/lib/fighter-status-probe-kit.mjs": {
       "verdict": "individual-only",

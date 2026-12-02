@@ -2,11 +2,12 @@ import type { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed } from '../../common/database-failed';
 
 /** The tables a reset voids beside the hits, in this order. */
-const RESET_ENTRY_TABLES = ['match_penalties', 'match_protests'] as const;
+const RESET_ENTRY_TABLES = ['match_penalties', 'match_protests', 'match_lineups'] as const;
 
 /**
- * What a reset voids beside the bout's hits: its cards, and its protests (a bout fought again
- * starts at zero protests, the protest counter's design, call 3).
+ * What a reset voids beside the bout's hits: its cards, its protests (a bout fought again starts at
+ * zero protests, the protest counter's design, call 3), and its line-ups (it starts with nobody on the
+ * piste: the key on live rows frees turn 1 of each team, 0296).
  *
  * One owner for both reset paths, `MatchesService.resetMatch` and `revertMatchToUnplayed`, as
  * `unplayedMatchColumns` is for what "unplayed" means. The hits are voided apart: `resetMatch`

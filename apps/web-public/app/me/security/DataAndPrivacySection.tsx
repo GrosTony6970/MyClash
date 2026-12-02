@@ -4,7 +4,7 @@
  * DataAndPrivacySection — the subject's own data rights on /me/security.
  *
  * Two jobs:
- *  1. Download everything MyClash holds about you (GDPR Art. 15 / 20).
+ *  1. Download what MyClash holds that is surely about you (GDPR Art. 15 / 20; ruling 1276).
  *  2. Say honestly what deleting the account does AND does not remove. Results
  *     keep the competitor's name as a public record, and a user is entitled to
  *     know that before they press delete rather than after (Art. 13/14).

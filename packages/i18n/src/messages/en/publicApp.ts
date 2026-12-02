@@ -1034,7 +1034,7 @@ export const publicApp = {
     googleOnlyBody: 'No password is needed — keep signing in with Google.',
     dataTitle: 'Your data',
     dataSubtitle:
-      'Download everything MyClash holds about you — your profile, events, matches, refereeing, workshops, the list of photos you sent from your personal space and your preferences — as a zip of readable files.',
+      'Download what MyClash holds about you — your profile, events, matches, refereeing, workshops, the list of photos you sent from your personal space and your preferences — as a zip of readable files. An event entry counts when it is yours for sure: you claimed it, or no account claimed it, it is linked to your profile and it carries your confirmed email address.',
     dataDownload: 'Download my data',
     dataDownloading: 'Preparing your download…',
     dataError: 'Could not build your export. Try again.',

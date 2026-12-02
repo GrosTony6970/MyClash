@@ -15,13 +15,35 @@ const QUIET = new Set(['Database', 'Storage']);
  * themselves.
  */
 export function quietFailedCalls(): void {
+  takeLines((context) => QUIET.has(context));
+}
+
+/**
+ * The `warn` lines of one logger, for a test that asserts them: kept, not printed. Quiets failed
+ * calls too (`quietFailedCalls`). Every other logger still writes.
+ */
+export function warningsOf(asked: string): () => string[] {
+  const lines: string[] = [];
+  takeLines((context, level, line) => {
+    if (QUIET.has(context)) return true;
+    if (context !== asked || level !== 'warn') return false;
+    lines.push(String(line));
+    return true;
+  });
+  return () => lines;
+}
+
+type Level = keyof typeof ORIGINAL;
+
+/** A line that is not taken is written, as it would be. */
+function takeLines(taken: (context: string, level: Level, line: unknown) => boolean): void {
   for (const level of ['warn', 'error'] as const) {
     vi.spyOn(Logger.prototype, level).mockImplementation(function (
       this: Logger,
       ...args: unknown[]
     ) {
-      const context = (this as unknown as { context?: string }).context;
-      if (context && QUIET.has(context)) return;
+      const { context } = this as unknown as { context?: string };
+      if (context && taken(context, level, args[0])) return;
       (ORIGINAL[level] as (...a: unknown[]) => void).apply(this, args);
     });
   }

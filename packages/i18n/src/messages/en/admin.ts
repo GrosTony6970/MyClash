@@ -313,6 +313,8 @@ export const admin = {
     teamCaptain: 'captain',
     personInTeam: 'On a team: {teams}.',
     personInTeamUnnamed: 'On a team.',
+    personFoughtForTeam:
+      'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
     noTournamentsYet: 'No tournaments in this event yet.',
     waitingListHeader: '{name} — Waiting list ({count} / {max})',
     noOneWaiting: 'No one on the waiting list.',
@@ -611,6 +613,7 @@ export const admin = {
     couldNotReopenMatch: 'Could not re-open the match.',
     couldNotSaveConfig: 'Could not save configuration',
     createParticipantFailed: 'Failed to create participant',
+    profileNotLive: 'This profile is no longer available. Pick again.',
     displayNameRequired: 'Display name required (min 2 chars)',
     dockerComposeTimedOut: 'Timed out waiting for docker compose.',
     enterRejectionReason: 'Enter a rejection reason.',
@@ -1028,12 +1031,12 @@ export const admin = {
       disableHelp: 'Block sign-in without deleting account data.',
       safeDeleteHelp: 'Delete the Auth account only when no MyClash references remain.',
       cleanupDeleteHelp:
-        'Remove supported private links, then delete the Auth account while keeping historical facts.',
+        'Erase the personal data, remove the private links, then delete the Auth account. Names and results stay.',
       confirmToggle: 'Are you sure you want to {action} {account}?',
       confirmSafeDelete:
         'Safe delete removes the Auth account only if no MyClash references exist. Continue for {account}?',
       confirmCleanupDelete:
-        'Force cleanup delete removes account access and private links before deleting Auth. Historical event facts remain. Continue for {account}?',
+        'Force cleanup delete erases the personal data of this account and removes its access before deleting Auth. This cannot be undone. Names and event results remain. Continue for {account}?',
       blockers: 'Blocked by',
       failed: 'Action failed. Please try again.',
     },
@@ -2012,6 +2015,10 @@ export const admin = {
     updateError: 'Update failed',
     errors: {
       emailInUse: 'This email is already linked to another global profile.',
+      notLive:
+        'This profile is no longer available: it was erased, merged or deleted since this page was opened. Nothing was saved.',
+      hemaRatingsIdTaken:
+        'This HEMA Ratings number is already on another profile. If they are one person, merge the two profiles; if not, clear the number on the other profile first.',
       dobFormat:
         'Date of birth must match the placeholder format (DD/MM/YYYY or MM/DD/YYYY by locale).',
     },
@@ -2088,6 +2095,10 @@ export const admin = {
       confirmMismatch: 'Typed confirmation must match the source display name.',
       auditLoadError: 'Failed to load merge audit log',
       searchFailed: 'Fighter search failed.',
+      clash:
+        'Another profile holds the same email or HEMA Ratings number, or something was saved at the same moment. Nothing was changed. Try again; if it is refused again, change the other profile first.',
+      targetGone:
+        'The profile to keep was erased, merged or deleted since you picked it. Nothing was changed. Search again and pick another one.',
       mergeFailed: 'Merge failed.',
       revertFailed: 'Merge revert failed.',
     },

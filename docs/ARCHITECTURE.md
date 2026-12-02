@@ -337,11 +337,25 @@ Three relationships are easy to get wrong, so they are worth stating explicitly:
   `0023_global_persons.sql:37`). A `global_fighter_id` anywhere in code or docs predates that
   migration and is wrong. When nobody picks the identity (an explicit link, the import's link
   decision and a promotion pick it), one resolver decides which one a roster row lands on
-  (`GlobalPersonResolverService`, tiers in its docstring). Its email tier links only a profile that
-  has the SAME NAME as the row (operator ruling 211): an email alone proves nothing, so a typo or a
+  (`GlobalPersonResolverService`, tiers in its docstring). Every tier, the import's candidates (preview
+  and commit) and an organiser's own pick link a LIVE profile only (`applyReachable`): the entry of a
+  person whose profile is erased, deleted or merged away gets a new visible one, when nobody picked
+  (operator ruling 1272). The lists a profile is picked from hold live profiles only. A picked one that
+  is not live any more (`fighters/live-profile.ts`) is refused and nothing is written: a 409
+  `profile_not_live` on the roster's add and on the link of a Workshop booking, and a row of the roster
+  import that asks for one is not saved, with that reason. A super admin's edit of a profile that is not
+  live is a 404 of the same code, the import of Global Profiles neither offers nor overwrites one, and
+  no merge goes into one. An entry already linked is not moved. The resolver's email tier links only a
+  profile that has the SAME NAME as the row (operator ruling 211): an email alone proves nothing, so a typo or a
   brother at the family address gets a profile of his own, minted without that email. His next
   roster row finds that profile again through the rows already on it: the same email and the same
-  name (ruling 211a). The sign-in reads names too (ruling 218,
+  name (ruling 211a). A HEMA Ratings number is read the same way (ruling 1270): it is public, so a
+  Fighter can type another's on her own profile. It links the live profile of that number only when
+  the names match, at the import's "is this the same fighter?" too; otherwise the next tiers are
+  asked, a minted profile leaves the number out, and the next roster row of that number and name
+  finds it through the rows. The cost: a Fighter whose name changed is not found by her number alone
+  and gets a second profile, which an admin merge joins. A failed read of these tiers throws: it used
+  to mint a second profile. The import then saves the row without one, and says so (§12.8, ruling 1273). The sign-in reads names too (ruling 218,
   `apps/api/src/modules/auth/roster-names-of-address.ts`): it gives an account the unclaimed profile
   that carries its email only when no roster row of that email has another name than the profile.
   Otherwise it gives nothing, and the person claims a profile from their page. Its limit: when the
@@ -482,12 +496,17 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A team names its members** (slice 1c-2a). A Slot holds a Person of the Event, and a Reserve is a
   row with a Person and no number. One Captain may be any named member (ruling 1121). One write
   replaces the whole roster: `PUT tournaments/:tournamentId/teams/:teamId/members` calls the
-  function `replace_team_members` (migration 0291). It deletes the team's live rows, sets `size`
-  and inserts the new rows in one transaction. It refuses in named 409s: `team_member_gone`,
-  `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
+  function `replace_team_members` (migration 0291, again in 0298). In one transaction it keeps the
+  row of a member who does not change (the same Person on the same Slot, or the same Reserve), takes
+  the other live rows off, sets `size` and inserts the new rows. A row taken off is **retired**
+  (`retired_at`) when a hit, a card, a protest or a line-up names it, or when the team has a Match
+  that is completed, in play, started or past its planned time (ruling 1194; ruling 1277 widens
+  ruling 1197's "finished a bout" to these); if not, it is deleted. It refuses in named 409s: `team_member_gone`, `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
   `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
   on another team of the Tournament). The API adds `team_bout_running`
-  (`apps/api/src/modules/teams/team-bout-running.ts`). A Person on two teams of one Tournament at
+  (`apps/api/src/modules/teams/team-bout-running.ts`). `release_person_team_rows` (0298) is the
+  force delete's: a row that a hit, a card, a protest or a line-up names stays, retired, with no
+  Person (ruling 1181), and the Person's other rows go. A Person on two teams of one Tournament at
   once is caught by a unique index, so two saves that race cannot both win. The index is per
   Tournament: a Person may hold a place in two team Tournaments (ruling 1112). The Team wire is
   the type in `@myclash/types/team-view`. One reader builds every roster, `teamRostersOf`, and one
@@ -506,27 +525,111 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A named member is private data** (slice 1c-2a). A Person who is on a team of a draft
   Tournament stays hidden from the public (`enteredOnlyIn` in
   `apps/api/src/common/auth/hidden-entrants.ts` reads `team_slots`). A plain delete of a Person who
-  holds a seat is refused and names the team. A force delete empties the seat, which stays, and
-  refuses only while a bout of that team runs (ruling 1107). A person's data export includes the
-  bouts of their teams (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
+  holds a seat is refused and names the team (`person_in_team`); of one who left every team they
+  were on, it is refused in words of its own (`person_fought_for_team`, ruling 1195): "This Person
+  was on a team when one of its bouts was played or due" (ruling 1277). A force delete
+  empties the seat, which stays, and refuses only while a bout of that team runs (ruling 1107); a
+  row that a hit, a card, a protest or a line-up names stays with no name (ruling 1181). A person's
+  data export includes the bouts of their teams
+  (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
   archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
   dialog names the members, the Reserves and the Captain
   (`TeamMembers.tsx` in the Teams page folder of web-admin). The
   web-admin page budget is 475 KiB (ruling 1122).
+- **Who is on the piste** (slice 2a, rulings 1178-1199; the pad that records it is slice 2b). A team
+  Match records which member fights for each team, and nothing of it reaches the score: no ruleset
+  reads a line-up or a stamp, so the score is the same with them and without (hard rule 1).
+  - **`match_lineups`** (migration 0296): one row per "Who starts?" pick or change of a team in a
+    Match, by `turn`, with the Slot `position` and the `team_slots` row (`team_slot_id`, null when
+    only a number is known, ruling 1179), `occurred_at`, `recorded_at` and who sent it. One live
+    row per turn (a partial unique key on the rows not voided). The later tap of a turn wins,
+    written by one function, `record_match_lineup`: it reads the bout's teams `FOR SHARE`, refuses
+    a team that is no side (`lineup_not_a_side`) and moves `recorded_at` forward on an overwrite
+    (`greatest(clock_timestamp(), stored + 1 ms)`). A pad that corrects its own tap names it
+    (`rewrites`), and then the times are not compared. The anon read rule is the bout's
+    (published, running or completed Event and Tournament); only the API writes it. It is in the
+    `supabase_realtime` publication with `REPLICA IDENTITY FULL`. A Match reset voids its rows with
+    the reset's reason, as it voids hits, cards and protests.
+  - **Slot stamps** (0297): a hit, a card and a protest carry, per side, the row and the number of
+    the member on the piste (`red_team_slot_id` and `red_position`, the same for blue; one stamp,
+    `team_slot_id` and `position`, on a card or a protest). A stamp is a row and a number (ruling
+    1180, ADR-022): the number stays when the row goes. The API checks a stamp against the bout's
+    teams and clears one that does not fit (ruling 1183); a body with no stamp is a pad of before
+    2b and is saved as before. An edit of a hit keeps its stamps (ruling 1178). The colour swap
+    swaps the stamps with the colour and the deltas (ruling 1193).
+  - **Retired rows** (0298): the roster write keeps a member's row when nothing changes, and
+    retires a row it takes off (`retired_at`) for one of two reasons: a hit, a card, a protest or a
+    line-up names it, or the team has a Match that is completed, in play, started or past its
+    planned time ("the roster at the time", ruling 1194: a result typed later for a bout with no
+    start is told by the roster of its planned time). Any other row is deleted. Rule 8 and the
+    roster reads read live rows only. The hidden-entrant read takes any row in a hidden Tournament
+    as a draft entry, a retired one too (the safe side: she stays hidden), and only a live row as
+    a public one.
+  - **A bracket re-fill voids the bout's line-ups** (0300, ruling 1199): the trigger
+    `matches_refill_voids_lineups` on an update of a bout's team columns voids every live row of the
+    bout (`voided_reason = 'refill'`), the row of a team that stays included, and empties the slot
+    ids of the bout's voided hits (their numbers stay), so a team that left can be deleted. It
+    fires only when the pair of teams changes: not on the colour swap, not on a write of the same
+    two teams, and not when an empty side is filled (Lyon wins its quarter-final, the semi-final
+    is (Lyon, none), the other quarter-final writes (Lyon, Paris): Lyon's row stays). A side
+    cleared still voids, and a fill after it finds the rows voided.
+  - **The doors**: `POST matches/:id/lineups` records a tap and `GET matches/:id/lineups` lists a
+    Match's rows, voided ones included (`apps/api/src/modules/lineups/`). Who may write is who may
+    score the Match. A tap must say when it was made (`sentAt`, placed by `pressedAtServer`). What a
+    pad can meet: `event_results_frozen`, `match_not_found`, `match_locked`, `lineup_not_a_side`,
+    `clock_press_too_old` (a tap older than a day, the clock press's code), `scored_before_reset`,
+    `entry_id_taken` and `database_refused`; a 5xx is sent again with the same `clientUuid`. A
+    replayed `clientUuid` answers the stored row. No hit is ever blocked by a line-up.
+  - **Readers**: the bout read and the pad's piste read carry both teams' live named members on
+    request (`matchSummaries(…, { withTeams: true })`, `matches/summary-teams.ts`). They are
+    public on the terms of the public team page (the design's "Public team page" row: hidden
+    while the Tournament is a draft, by the same rule as the roster), gated by `canReadBout`; a
+    failed roster read makes a team side `'unknown'` (a side that is no team stays `null`, so slice
+    2b's pad keeps the members it holds) and logs a warning. The TV payload says who is on for
+    each team side (`redOnPiste`, `blueOnPiste`, `@myclash/types/lineups`): `null` when there is
+    no line-up yet, `'unknown'` when the line-ups could not be read (the fault is reported; slice
+    2b's TV keeps the last name it knew). No screen reads these yet: the TV, the public Match page
+    and the pad read them in slice 2b. The gear wire names each member's row (`teamSlotId`).
+  - **The archive** carries `match_lineups` and the stamps, with the ids mapped on a restore. A
+    restore empties the PIN tablet (`staff_account_id`) on clock presses, hits, cards, protests and
+    line-ups (ruling 1274): the tablet is the source Event's and is deleted with it, so a kept id
+    would make the restore fail once the source Event is gone.
 - **A member's own pages show her team** (slice 1c-2b). A team Tournament has no Registration: a
-  member's seat is her entry there. One read gives the live seats of Persons, Slot holders and
-  Reserves alike (`liveSeatsOf` in `apps/api/src/modules/teams/team-roster-read.ts`, paged by id).
-  A Reserve fights every team Match like a Slot holder (ruling 1106). Only live rows count: a member
-  who left loses her team's Matches until slice 2 records who fought (ruling 1135).
+  member's seat is her entry there: her live seats, Slot holders and Reserves alike. A Reserve
+  fights every team Match like a Slot holder (ruling 1106). A Match not finished is today's
+  roster's (ruling 1189). A finished one is whose fought it, judged for each of its two teams apart
+  (ruling 1198). A team with a record of the Match (a line-up row, or a hit stamped on its side,
+  none of them voided): the members a line-up or a stamp names, retired since or not (ruling 1182).
+  A team with none: the members live at the Match's time (ruling 1194): its start; with no start,
+  when it was planned (a result typed at 18:00 for a 10:00 bout is the 10:00 roster's); with
+  neither, its end; with no time at all (a restored archive), the roster now. One owner answers
+  both, from one read of the Persons' rows, live and retired (`boutsFoughtBy` in
+  `apps/api/src/modules/teams/fought-bouts.ts`, paged by id). `liveSeatsOf`
+  (`team-roster-read.ts`) stays for the readers that look forward only: the desk's next bout and
+  the gear table.
   - **Her schedule** (her own page, the guest schedule, the person page and "Next up") reads her
-    bouts by her Registrations and by her teams in one read (`ownBoutsFilter`,
-    `apps/api/src/modules/persons/own-bout-side.ts`). Her side, score and result are her team's,
-    judged by side key. A team opponent is named by its team, and each bout carries `teamName`. MCP
+    bouts by her Registrations, her live teams and the ids of those she fought in one read
+    (`ownBoutsFilter`, `apps/api/src/modules/persons/own-bout-side.ts`), and leaves out a finished
+    one she did not fight. Her side, score and result are her team's, judged by side key, with her
+    sides told per bout (`ownSidesOf`): a member who moved fought one team's bouts, then the
+    other's. A team opponent is named by its team, and each bout carries `teamName`. MCP
     `my_schedule` and `my_upcoming` answer it as `team`.
+  - **Her bracket ends when her team is out** (ruling 1275), whoever fought the losing bout: her
+    result is her team's (ruling 1131). Anna fights Lyon's won quarter-final, Ben the lost
+    semi-final: Anna is free from the semi-final's end. Her bout list still shows only what she
+    fought. `busyBlocks` (`@myclash/schedule-core`) takes her team's bouts of the bracket she did
+    not fight, for the elimination only (`fight-spans.ts`; the bracket read carries each bout's
+    teams and result). A member who left after a won bout is free when the team is out. A member
+    who fought no bout of the bracket has it on her page while her team has a bout left there (by
+    her live seat), and not after: free once her team is out, the same answer. Every reader of her
+    spans follows: her own page, the person page, and the two Workshop booking pages. MCP
+    `my_schedule` lists bouts, no spans.
   - **"My events"** flags a seat's Tournament: `registered` is true, `registrationId` stays null,
     she is a competitor, and `team` holds `{ id, name, position }` (`position` null for a Reserve).
     It names her team's Pool, read by `pool_members.team_id` (`apps/api/src/modules/me/my-team-seats.ts`),
-    and counts her team's bouts by side key, each bout once. The web shows "{team} · Seat {n}" or
+    and counts her team's bouts by side key, each bout once: those not finished by her live seat,
+    the finished ones as she fought them. A Tournament she fought in and left is flagged too, by the
+    team she last fought for and the place she held there. The web shows "{team} · Seat {n}" or
     "{team} · Reserve". A seat in a Tournament hidden from her is neither flagged nor counted. Her
     personal Tournament page rings her team's Pool by side key (ruling 1137).
   - **The check-in desk** gives her next bout as the earliest, by instant, of her Registrations'
@@ -1598,8 +1701,8 @@ still see a draft season's standings.
 
 ### 9.2 Mechanism
 
-- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes (`exchanges`, `matches`, `match_events`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
-- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`) and deletes a phase or a Registration (migrations `0238` and `0276`: no write policy and no write grant for anon or authenticated on the six, no DELETE grant on `phases` and `registrations`).
+- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_protests`, `match_lineups`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
+- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`) and deletes a phase or a Registration (migrations `0238`, `0276` and `0296`: no write policy and no write grant for anon or authenticated on the seven, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid
 sequenceDiagram
@@ -2252,16 +2355,28 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
 - Fighter index (name, club, country, current rating).
 - Allows organizers to give a roster person a HEMA Ratings ID for their Event. It stays on the roster
   row: an Event never writes it onto an existing global profile, which only the fighter or a super
-  admin changes. A profile created for a new person takes it at creation.
+  admin changes. A profile created for a new person takes it at creation, unless a live profile of
+  another name holds it (ruling 1270, §5.1).
 - Surface current rating on fighter profiles and in admin registration UI ("this fighter is rated 1450 longsword").
 
 ### 11.2 Mechanism
 
 - Daily BullMQ cron job pulls the public dataset.
 - Stored in `hema_ratings_snapshots` with timestamp.
-- `global_persons.hema_ratings_id` is a profile's own link. An Event reads the roster row's
+- `global_persons.hema_ratings_id` is a profile's own link, and one live profile holds a number
+  (ruling 1270; `global_persons_hema_ratings_id_live_idx`, 0299, over the trimmed number of profiles
+  not merged away, deleted or erased). First come keeps it: an owner, a new profile and a super admin's
+  edit are refused with a 409 (`hema_ratings_id_taken`), a row of the Global Profiles import with the
+  same reason, and a profile minted from a roster row leaves the number out. A super admin moves one:
+  he merges the two profiles, or clears it on the first. A merge keeps the survivor's number, or gives
+  it the other one when it has none; the revert gives that one back, and it leaves the survivor
+  (ruling 1271), unless another live profile took it meanwhile. An Event reads the roster row's
   `persons.hema_ratings_id` first, then the profile's (`eventHemaRatingsId`), and the daily job fetches
-  ratings for both: every profile's id, and the roster ids of Events not yet ended.
+  ratings for both: every profile's id, and the roster ids of Events not yet ended. An erasure and an
+  anonymisation clear the profile's and that of the roster rows they reach (ruling 1260, §12 lists
+  them): there the person reads as unrated, and the HEMA Ratings file keeps their line with a blank id.
+  After an account deletion a linked, unclaimed row with another address or none keeps it (ruling
+  1269).
 - Search: full-text search on the latest snapshot to suggest matches when registering.
 
 ### 11.3 Export format (for organizers to manually submit)
@@ -2312,7 +2427,7 @@ When a user views their **My Schedule**, the system computes their personal sche
 2. **Referee assignments** — hard, cannot reschedule.
 3. **Workshop enrollments** — soft, user choice.
 
-For any pair `(item_a, item_b)` where time ranges overlap, the UI flags a **conflict**. A fighter is busy for a whole **block**, not only their own bouts: their Pool, until the later of its last bout's end and its programme bar's end (operator, 2026-11-27; `pool-block-ends.ts`), their Swiss phase, and their elimination bracket from its first bout (whoever fights it) until they are out — a lost completed bout with nothing of theirs left to fight there; while still in, to the bracket's end (operator, 2026-11-23). A voided bout is no bout: it leaves every span, and a block where the person's only bout is voided is not theirs. The rule has one owner, `busy-blocks.ts` in `@myclash/schedule-core` (`blockSpans`, `busyBlocks`, `eliminationEnd`; rulings 1131, 1139); the API reads each block's bouts (`duty-windows.ts`) and sends `poolSpans` and `phaseSpans` (`fight-spans.ts`), and a failed read fails the schedule (ruling 1138). Every clash line, on every page and between two bouts too, names the block, never the opponent: "Pool 1 · Longsword Open", "Elimination · Longsword Open", "Swiss · Longsword Open" (`conflicts.ts`, `blockLabel`). A Workshop session's line adds the block's whole window, "Conflicts with Pool 1 · Longsword Open (09:00–12:00)": the block wins over a bout inside it. A referee duty is named by its round: "Referee · Quarter-final · Longsword Open" (`workshop-clash.ts`). The user can:
+For any pair `(item_a, item_b)` where time ranges overlap, the UI flags a **conflict**. A fighter is busy for a whole **block**, not only their own bouts: their Pool, until the later of its last bout's end and its programme bar's end (operator, 2026-11-27; `pool-block-ends.ts`), their Swiss phase, and their elimination bracket from its first bout (whoever fights it) until they are out — a lost completed bout with nothing of theirs left to fight there; while still in, to the bracket's end (operator, 2026-11-23); a team member is out when her team is, whoever fought its losing bout (ruling 1275). A voided bout is no bout: it leaves every span, and a block where the person's only bout is voided is not theirs. The rule has one owner, `busy-blocks.ts` in `@myclash/schedule-core` (`blockSpans`, `busyBlocks`, `eliminationEnd`; rulings 1131, 1139); the API reads each block's bouts (`duty-windows.ts`) and sends `poolSpans` and `phaseSpans` (`fight-spans.ts`), and a failed read fails the schedule (ruling 1138). Every clash line, on every page and between two bouts too, names the block, never the opponent: "Pool 1 · Longsword Open", "Elimination · Longsword Open", "Swiss · Longsword Open" (`conflicts.ts`, `blockLabel`). A Workshop session's line adds the block's whole window, "Conflicts with Pool 1 · Longsword Open (09:00–12:00)": the block wins over a bout inside it. A referee duty is named by its round: "Referee · Quarter-final · Longsword Open" (`workshop-clash.ts`). The user can:
 
 - Cancel the workshop enrollment.
 - Acknowledge the conflict (warning persists, but user proceeds).
@@ -3917,6 +4032,25 @@ Five details that matter:
   erasure receipt is written once the data is erased, BEFORE the account is removed (ruling
   367), so it stands either way. A removal that fails and is tried again writes a second
   receipt.
+- **What an account deletion reaches** (`privacy/erasure-reach.ts`; a super admin's force cleanup
+  delete runs the same erasure and receipt first, ruling 1263, while a safe delete refuses an account
+  that holds a reference): the profile and the Event rows
+  the account claims, every profile merged into that one, transitively, that no account holds (ruling
+  1262: an anonymisation too), and an Event row linked to a reached profile that no account claims, when
+  it carries the account's own confirmed address (rulings 1261, 1269). The link alone is no proof: an
+  import finds the profile by a HEMA Ratings id, a name and a Club that its owner types. A merged-away
+  profile keeps `account_deleted_at` after a revert of its merge, so it stays hidden. A deletion leaves
+  alone a row another account claims, whatever profile it is linked to, a linked row that carries
+  another address or none, and a row that is not linked. An anonymisation, a super admin's act, reaches
+  every linked row. Each clears the personal columns (`GLOBAL_PERSON_NULLED`,
+  `PERSON_NULLED`); names and Clubs stay on the results (ruling 106). It reads again until a read
+  finds nothing new, so a row an import lands meanwhile is cleared too.
+- **What "Download my data" reaches** (`privacy/subject-export.service.ts`, ruling 1276): only what
+  is surely the account's, the reach of its deletion (`findReach`, one owner): the profiles it
+  claims and those merged into them, and the Event rows it claims or that no account claims, are
+  linked to a reached profile and carry its confirmed address: the rows themselves and what hangs on
+  them (Registrations, team seats and their bouts, guest-pass device data, results). A row linked to the profile by a name and a Club alone may be a namesake's, and is
+  left out. An account server that does not answer fails the download; it is never a smaller file.
 
 `AUTH_GUARD_MODE` defaults to `shadow`: the guard logs what it _would_ have rejected instead of
 rejecting, so the enforcement flip can be made once the would-401 log is clean.
@@ -4161,9 +4295,9 @@ winner and the end reason are not the record's): a sheet at the cap would comple
 door puts back the score the override found (ruling 332), in a write that names the score the
 row carried: a hit scored since keeps its own. The colour swap is refused on a held bout
 (`match_held_by_forfeit`): its score would stay on the wrong Fighters. The swap is one call of
-`swap_exchange_sides` (migration `0294`, ruling 1193; again in `0295`): the bout's two sides whole,
-its stored score, the round wins and closed rounds of a series, and each hit's colour and points
-move together or not at all, and the function asks
+`swap_exchange_sides` (migration `0294`, ruling 1193; again in `0295` and `0297`): the bout's two
+sides whole, its stored score, the round wins and closed rounds of a series, and each hit's colour,
+points and slot stamps move together or not at all, and the function asks
 again whether a forfeit holds the bout. A finished bout stays finished, with its winner
 (ruling 1206). A score that cannot be read again after the swap landed is reported, and the swap is
 answered as done: a second press would swap back.
@@ -4224,6 +4358,8 @@ OrganizationRole:
   - referee         : assigned Lices/matches (calls actions on the piste)
   - workshop_lead   : can edit workshop content for assigned workshops
   - read_only       : view-only access (e.g. press, partners)
+  Of an Event's people, every role below editor reads names and Clubs, never the email, birth date,
+  gender category or notes (rulings 1259, 1267, `mayReadContactFields`); platform staff read them.
 
 ImplicitRole (no row needed, derived from claim status + relations):
   - competitor      : Person has registrations in this event
@@ -4385,12 +4521,13 @@ When a row has `globalPersonMatch`, the organizer can override `defaultAction` (
     }
   ],
   "invalid": [{ "line": 18, "reason": "missing_given_name", "raw": ",Martin,,,,," }],
+  "withoutProfile": [{ "line": 13, "name": "Léa Roux", "reason": "saved_without_profile" }],
   "newClubsForReview": ["Hammaborg"],
   "unmatchableIdentities": []
 }
 ```
 
-The import only creates: a row whose person is already on the roster (`already_on_roster`) or repeats an earlier row of the file (`repeated_in_file`) is skipped and listed, never updated.
+The import only creates: a row whose person is already on the roster (`already_on_roster`) or repeats an earlier row of the file (`repeated_in_file`) is skipped and listed, never updated. A row whose picked profile is not live any more is not saved (`profile_not_live`): a new import offers it again. A row whose profile step failed (a read or a write) is saved, counted, and named in `withoutProfile` (operator ruling 1273). The same import again skips that person, and an edit of the row links nothing: a delete of the row and a new import gives one, or a Registration in an individual Tournament.
 
 Manual creation uses the same form, single-row, in `/org/[orgSlug]/events/[eventId]/persons/new`.
 

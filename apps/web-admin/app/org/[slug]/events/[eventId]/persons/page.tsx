@@ -39,7 +39,8 @@ import { WaitingListPanel } from './_components/WaitingListPanel';
 import { WithdrawControls, type EntryStatus } from './_components/WithdrawControls';
 import { addToWaitingList, tryRegisterInTournament } from './_components/registration-helpers';
 import { useEventStatus } from '../_hooks/useEventStatus';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
+import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { downloadCsv } from '@/lib/csv-file';
 import type { CsvFormat } from '@myclash/types';
@@ -645,7 +646,10 @@ export default function ParticipantsPage() {
         personRes = await postPerson(true);
       }
       if (!personRes.ok) {
-        const message = failureMessage(personRes, t, t('admin.common.createParticipantFailed'));
+        const message =
+          failureCode(personRes) === PROFILE_NOT_LIVE_CODE
+            ? t('admin.common.profileNotLive')
+            : failureMessage(personRes, t, t('admin.common.createParticipantFailed'));
         if (message) setAddError(message);
         return;
       }

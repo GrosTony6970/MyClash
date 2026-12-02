@@ -93,39 +93,39 @@ A person registers once per **event**, then holds a registration per **tournamen
 
 ## Plain-language definitions
 
-| Term                 | What it is                                                                                                                                                | Example                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| **Organization**     | The entity (club, federation, individual) that runs events.                                                                                               | Lyon AMHE; HEMA Bohemia             |
-| **Event**            | The multi-day gathering with a name, date(s), venue, and a roster of participants.                                                                        | "FAL 2026", "Swordfish 2027"        |
-| **Event day**        | One calendar day of an event, measured on the **event's** timezone — never the browser's, never UTC. Derived from a scheduled start; not a stored column. | "Sat 22/05" of a 22–23/05 event     |
-| **Tournament**       | A specific competitive format inside an event: one weapon, one category, one ruleset.                                                                     | "FAL 2026 Longsword Open"           |
-| **Phase**            | A stage of a tournament with one format. `pool`, `single_elim`, `double_elim` or `swiss`.                                                                 | "Pools", then "Top 16"              |
-| **Pool**             | A round-robin group of fighters within a pool phase.                                                                                                      | "Pool A: 6 fighters"                |
-| **Bracket**          | The slot tree of an elimination phase. Not a table — `bracket_slots` rows.                                                                                | Top 16 single-elim                  |
-| **Swiss round**      | One pairing round of a swiss phase.                                                                                                                       | "Round 3 of 5"                      |
-| **Match**            | A single fight between two sides. Always belongs to a phase.                                                                                              | "Pool A · Match 7"                  |
-| **Exchange**         | The atomic scoring unit.                                                                                                                                  | "Clean hit, fighter A, head"        |
-| **Card**             | A penalty given to a fighter in a Match, from the penalty list of the ruleset. An entry of the Match, in `match_penalties`.                               | "Yellow card, blue, round 1"        |
-| **Protest**          | One record that a fighter disputed the referee's call. An entry of the Match, in `match_protests`. Counted per fighter; never part of the score.          | "Red protests, 1 of 2"              |
-| **Round**            | One of the N rounds of a best-of-N Match. Not a Swiss round.                                                                                              | "Round 2 of 3"                      |
-| **Forfeit**          | A Match a fighter gives up or is removed from. The penalty ruleset says what it does to the score and to the fighter.                                     | "Injury, 0-X loss"                  |
-| **League**           | Standings across Events: the results of linked Tournaments, counted over one season. Outside the competition tree.                                        | "Classement 2026"                   |
-| **Spar**             | One friendly, unscored meeting between two fighters, with one or more weapons. Not a Match: no Exchanges. Outside the competition tree.                   | "Longsword spar, Sat after Pools"   |
-| **Workshop**         | A taught class inside an event. Has one or more instructors, a topic, and one or more Workshop sessions.                                                  | "Beginner Sword & Buckler workshop" |
-| **Workshop session** | One dated sitting of a Workshop, with its own seats, waiting list and roster. It can be cancelled on its own.                                             | "Sat 10:00, 20 seats"               |
-| **Event photo**      | A photo sent to an Event by someone who was there, shown on the Event's public page and deleted 30 days after the Event.                                  | "Podium, Longsword Open"            |
-| **Venue**            | A place an organization runs events at. May have sub-areas.                                                                                               | "Gymnase Jean Moulin"               |
-| **Lice**             | The fighting area a match is held on. Scoped to an event; optionally placed in a venue and area.                                                          | "Lice 3"                            |
-| **Global Person**    | One human, across every event. The cross-event identity.                                                                                                  | Jean Dupont, everywhere             |
-| **Person**           | That human at **one** event. Scoped by `event_id`.                                                                                                        | Jean Dupont at FAL 2026             |
-| **Registration**     | A person entered in **one** tournament.                                                                                                                   | Jean Dupont in the Longsword Open   |
-| **Team**             | A named group entered in one team Tournament. Has a size and numbered slots.                                                                              | "Lyon A", 3 slots                   |
-| **Slot**             | One numbered place in a Team. Holds a Person of the Event, or nobody.                                                                                     | "Fighter 2" of Lyon A               |
-| **Side**             | One of the two parties of a Match: a Registration or a Team.                                                                                              | Red side, blue side                 |
-| **Line-up**          | Which slot of each team is on the piste at a given moment.                                                                                                | Slot 1 of red, slot 3 of blue       |
-| **Captain**          | The one named member of a Team (a Slot holder or a Reserve) marked as its captain. A mark, not a role with powers.                                        | Slot 1 of Lyon A                    |
-| **Reserve**          | A named Person attached to a Team with no slot number, who can take a number during a Match.                                                              | A 4th Fighter of a team of 3        |
-| **Leg**              | A stretch of a relay Match between two line-up changes.                                                                                                   | "Leg 2: 0:30 to 1:00"               |
+| Term                 | What it is                                                                                                                                                | Example                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Organization**     | The entity (club, federation, individual) that runs events.                                                                                               | Lyon AMHE; HEMA Bohemia                  |
+| **Event**            | The multi-day gathering with a name, date(s), venue, and a roster of participants.                                                                        | "FAL 2026", "Swordfish 2027"             |
+| **Event day**        | One calendar day of an event, measured on the **event's** timezone — never the browser's, never UTC. Derived from a scheduled start; not a stored column. | "Sat 22/05" of a 22–23/05 event          |
+| **Tournament**       | A specific competitive format inside an event: one weapon, one category, one ruleset.                                                                     | "FAL 2026 Longsword Open"                |
+| **Phase**            | A stage of a tournament with one format. `pool`, `single_elim`, `double_elim` or `swiss`.                                                                 | "Pools", then "Top 16"                   |
+| **Pool**             | A round-robin group of fighters within a pool phase.                                                                                                      | "Pool A: 6 fighters"                     |
+| **Bracket**          | The slot tree of an elimination phase. Not a table — `bracket_slots` rows.                                                                                | Top 16 single-elim                       |
+| **Swiss round**      | One pairing round of a swiss phase.                                                                                                                       | "Round 3 of 5"                           |
+| **Match**            | A single fight between two sides. Always belongs to a phase.                                                                                              | "Pool A · Match 7"                       |
+| **Exchange**         | The atomic scoring unit.                                                                                                                                  | "Clean hit, fighter A, head"             |
+| **Card**             | A penalty given to a fighter in a Match, from the penalty list of the ruleset. An entry of the Match, in `match_penalties`.                               | "Yellow card, blue, round 1"             |
+| **Protest**          | One record that a fighter disputed the referee's call. An entry of the Match, in `match_protests`. Counted per fighter; never part of the score.          | "Red protests, 1 of 2"                   |
+| **Round**            | One of the N rounds of a best-of-N Match. Not a Swiss round.                                                                                              | "Round 2 of 3"                           |
+| **Forfeit**          | A Match a fighter gives up or is removed from. The penalty ruleset says what it does to the score and to the fighter.                                     | "Injury, 0-X loss"                       |
+| **League**           | Standings across Events: the results of linked Tournaments, counted over one season. Outside the competition tree.                                        | "Classement 2026"                        |
+| **Spar**             | One friendly, unscored meeting between two fighters, with one or more weapons. Not a Match: no Exchanges. Outside the competition tree.                   | "Longsword spar, Sat after Pools"        |
+| **Workshop**         | A taught class inside an event. Has one or more instructors, a topic, and one or more Workshop sessions.                                                  | "Beginner Sword & Buckler workshop"      |
+| **Workshop session** | One dated sitting of a Workshop, with its own seats, waiting list and roster. It can be cancelled on its own.                                             | "Sat 10:00, 20 seats"                    |
+| **Event photo**      | A photo sent to an Event by someone who was there, shown on the Event's public page and deleted 30 days after the Event.                                  | "Podium, Longsword Open"                 |
+| **Venue**            | A place an organization runs events at. May have sub-areas.                                                                                               | "Gymnase Jean Moulin"                    |
+| **Lice**             | The fighting area a match is held on. Scoped to an event; optionally placed in a venue and area.                                                          | "Lice 3"                                 |
+| **Global Person**    | One human, across every event. The cross-event identity.                                                                                                  | Jean Dupont, everywhere                  |
+| **Person**           | That human at **one** event. Scoped by `event_id`.                                                                                                        | Jean Dupont at FAL 2026                  |
+| **Registration**     | A person entered in **one** tournament.                                                                                                                   | Jean Dupont in the Longsword Open        |
+| **Team**             | A named group entered in one team Tournament. Has a size and numbered slots.                                                                              | "Lyon A", 3 slots                        |
+| **Slot**             | One numbered place in a Team. Holds a Person of the Event, or nobody.                                                                                     | "Fighter 2" of Lyon A                    |
+| **Side**             | One of the two parties of a Match: a Registration or a Team.                                                                                              | Red side, blue side                      |
+| **Line-up**          | Which member of each team is on the piste, and at which number, at a given moment.                                                                        | "Anna as 1 for red, Chloé as 2 for blue" |
+| **Captain**          | The one named member of a Team (a Slot holder or a Reserve) marked as its captain. A mark, not a role with powers.                                        | Slot 1 of Lyon A                         |
+| **Reserve**          | A named Person attached to a Team with no slot number, who can take a number during a Match.                                                              | A 4th Fighter of a team of 3             |
+| **Leg**              | A stretch of a relay Match between two line-up changes.                                                                                                   | "Leg 2: 0:30 to 1:00"                    |
 
 **The UI says "bout" and "piste".** On screen, in English, a Match is a "bout" and a Lice is a
 "piste". They are the same two things. Code, tables and docs say Match and Lice.
@@ -203,7 +203,7 @@ Whether a person may referee a Pool or Match is answered at one of three levels:
 - DB tables: `events`, `tournaments`, `phases`, `pools`, `bracket_slots`, `swiss_rounds`, `matches`,
   `exchanges`, `match_penalties`, `match_protests`, `registrations`, `persons`, `global_persons`,
   `workshops`, `workshop_sessions`, `workshop_instructors`, `venues`, `venue_areas`, `venue_lices`,
-  `lices`, `leagues`, `event_photos`, `spar_requests`, `teams`, `team_slots`.
+  `lices`, `leagues`, `event_photos`, `spar_requests`, `teams`, `team_slots`, `match_lineups`.
 - API routes: `/api/v1/events/:id`, `/api/v1/events/:id/tournaments`, `/api/v1/tournaments/:id`,
   `/api/v1/events/:id/workshops`, `/api/v1/events/:id/persons`.
 - App URLs:

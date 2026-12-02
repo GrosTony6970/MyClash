@@ -7,8 +7,8 @@
  * attached to the brackets, standings and results they appear in — Art. 17(3)
  * provides for exactly this, and a bracket reading "Removed profile a1b2c3" is
  * a wrecked historical document. Everything that identifies them as a private
- * individual goes: contact details, date of birth, photo, biography, social
- * links, device telemetry, and their social graph.
+ * individual goes: contact details, date of birth, gender category, photo, biography,
+ * social links, device telemetry, and their social graph.
  *
  * Callers who need the stronger guarantee — harassment, safeguarding, a
  * regulator's order — use `anonymiseGlobalPerson`, which additionally replaces
@@ -24,27 +24,32 @@ import { createHash } from 'node:crypto';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-photo';
+import { redactAuditAbout, redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import {
-  GLOBAL_PERSON_NULLED,
+  addReach,
+  assertPassLeft,
+  beyond,
+  findReach,
+  reachesNothing,
+  updateUnlessAnotherHolds,
+  verifiedAddress,
+  withMergedAway,
+  type ErasureReach,
+  type FreshReach,
+} from './erasure-reach';
+import {
+  addCounts,
+  deletedAccountProfile,
+  erasedProfile,
   PERSON_NULLED,
-  containmentProbes,
   hashSlug,
   nulls,
   pseudonymFor,
-  scrubPii,
   slugFor,
   WORKSHOP_INSTRUCTOR_NULLED,
+  type RedactionCounts,
 } from './erasure-redaction';
-
-export type RedactionCounts = Record<string, number>;
-
-/** Two receipts' counts, table by table. */
-function addCounts(a: RedactionCounts, b: RedactionCounts): RedactionCounts {
-  const sum = { ...a };
-  for (const [table, n] of Object.entries(b)) sum[table] = (sum[table] ?? 0) + n;
-  return sum;
-}
 
 export interface AnonymiseResult {
   counts: RedactionCounts;
@@ -65,43 +70,92 @@ export class ErasureService {
    *
    * Runs BEFORE the auth.users row is deleted so a mid-flight failure leaves the
    * account intact and the whole operation retryable. Every step is idempotent.
+   *
+   * What it reaches is found by the account's claims (`findReach`), so the writes that clear a claim
+   * come last: a retry after a failure before them finds the same rows, a linked row whose address is
+   * cleared already apart. What goes by a row (its sessions, its audit payloads) goes before the write
+   * that loses it: before its address, and before the claims. Race: an import, a claim, an
+   * organiser's save or a Fighter merge can land a row or a duplicate while this runs, so it reads
+   * again until a read finds nothing new (`assertPassLeft` bounds it). What lands after that read is written after the erasure.
+   * A merge that moves the claim to another profile after it is met by the last write.
    */
   async redactSubject(uid: string): Promise<RedactionCounts> {
-    const globalPersonIds = await this.idsWhere('global_persons', 'claimed_by_user_id', uid);
-    const personIds = await this.idsWhere('persons', 'claimed_by_user_id', uid);
-    // Before the profile update below clears `claimed_by_user_id`: the ids above
-    // come from that column, so a retry after a failure here still finds them.
-    const aimed = await this.deleteRowsAimedAt(globalPersonIds);
-    // Before the profile update for the same reason.
-    const workshopLines = await this.redactWorkshopLines(globalPersonIds);
-    // Before it too. Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
-    const fightBook = addCounts(
-      await eraseFightBookRows(this.supabase.service, globalPersonIds),
-      // Even with no claimed profile: the flags an unlinked account is the subject of.
-      await eraseFightBookFlags(this.supabase.service, uid, globalPersonIds),
-    );
+    const db = this.supabase.service;
+    const account = { uid, address: await verifiedAddress(this.supabase, uid) };
+    const read: ErasureReach = { globalPersonIds: [], personIds: [] };
+    const wrote: ErasureReach = { globalPersonIds: [], personIds: [] };
+    let counts: RedactionCounts = {};
+    let fresh = await findReach(db, account, read);
+    // Once even for an account that reaches nothing: the flags it is the subject of.
+    for (let pass = 1; pass === 1 || !reachesNothing(fresh); pass += 1) {
+      assertPassLeft(pass);
+      const done = await this.redactReach(uid, fresh);
+      counts = addCounts(counts, done.counts);
+      addReach(read, fresh);
+      addReach(wrote, done.wrote);
+      fresh = await findReach(db, account, read);
+    }
+    counts = addCounts(counts, await this.deleteOwnedRows(uid));
+    // Governance trail: keep the row, scrub the personal values. The Event rows' went with their pass.
+    const ofAccount = { uid, scrubAsActor: true, ...wrote, personIds: [] };
+    counts = addCounts(counts, await redactAuditPayloads(db, ofAccount));
 
+    const rows = await this.update('persons', 'claimed_by_user_id', uid, {
+      ...nulls(PERSON_NULLED),
+      claimed_by_user_id: null,
+      claim_status: 'unclaimed',
+    });
+    // Profile: strip the private individual, keep the competitor.
+    const profiles = await this.update('global_persons', 'claimed_by_user_id', uid, {
+      ...deletedAccountProfile(),
+      claimed_by_user_id: null,
+    });
+    // What landed after the last read, and only these two writes met.
+    const late = beyond(wrote, { globalPersonIds: profiles, personIds: rows });
+    counts = addCounts(counts, await redactAuditAbout(db, late));
+    addReach(wrote, late);
     return {
-      // Profile: strip the private individual, keep the competitor.
-      global_persons: await this.update('global_persons', 'claimed_by_user_id', uid, {
-        ...nulls(GLOBAL_PERSON_NULLED),
-        account_deleted_at: new Date().toISOString(),
-        claimed_by_user_id: null,
-        // Slice 3 shows "Sparred N times" for fighters with FightBook on: not for an erased one.
-        fightbook_enabled: false,
-        updated_at: new Date().toISOString(),
-      }),
-      persons: await this.update('persons', 'claimed_by_user_id', uid, {
-        ...nulls(PERSON_NULLED),
-        claimed_by_user_id: null,
-        claim_status: 'unclaimed',
-      }),
-      workshop_instructors: workshopLines,
-      // Device telemetry: no historical value, delete outright.
-      guest_sessions: await this.deleteIn('guest_sessions', 'person_id', personIds),
-      ...addCounts(addCounts(await this.deleteOwnedRows(uid), aimed), fightBook),
-      // Governance trail: keep the row, scrub the personal values.
-      audit_log: await this.redactAuditPayloads(uid, globalPersonIds, personIds),
+      ...counts,
+      global_persons: wrote.globalPersonIds.length,
+      persons: wrote.personIds.length,
+    };
+  }
+
+  /**
+   * One read's worth of `redactSubject`, the claims apart. A linked row is found by its address, so the
+   * address goes last, after what goes by the row: a retry after a failure finds the row again.
+   */
+  private async redactReach(uid: string, reach: FreshReach) {
+    const db = this.supabase.service;
+    const { globalPersonIds, personIds, addresses } = reach;
+    const aimed = await this.deleteRowsAimedAt(globalPersonIds);
+    const workshopLines = await this.redactWorkshopLines(globalPersonIds);
+    // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
+    const fightBook = addCounts(
+      await eraseFightBookRows(db, globalPersonIds),
+      // Even with no claimed profile: the flags an unlinked account is the subject of.
+      await eraseFightBookFlags(db, uid, globalPersonIds),
+    );
+    const { email, ...cleared } = nulls(PERSON_NULLED);
+    const clear = (ids: string[], patch: Record<string, unknown>) =>
+      updateUnlessAnotherHolds(db, 'persons', ids, uid, patch, addresses);
+    const rows = await clear(personIds, cleared);
+    // Device telemetry: no historical value, delete outright.
+    const sessions = await this.deleteIn('guest_sessions', 'person_id', rows);
+    const audit = await redactAuditAbout(db, { globalPersonIds: [], personIds: rows });
+    await clear(rows, { email });
+    const erased = deletedAccountProfile();
+    const profiles = await updateUnlessAnotherHolds(
+      db,
+      'global_persons',
+      globalPersonIds,
+      uid,
+      erased,
+    );
+    const own = { workshop_instructors: workshopLines, guest_sessions: sessions, ...audit };
+    return {
+      counts: addCounts(addCounts(own, aimed), fightBook),
+      wrote: { globalPersonIds: profiles, personIds: rows },
     };
   }
 
@@ -177,16 +231,19 @@ export class ErasureService {
   // ── Super-admin anonymisation ───────────────────────────────────────────────
 
   /**
-   * The escape hatch: everything `redactSubject` does, plus replacing the name
-   * and rotating the slug so the person is no longer identifiable from the
-   * public record at all.
+   * The escape hatch: what `redactSubject` does to the profile, those merged into it (ruling 1262),
+   * the roster rows linked to them, the Workshop lines, the rows other people aimed at the profile and the audit payloads, plus replacing the
+   * name and rotating the slug so the person is no longer identifiable from the public record at
+   * all. The account, if one claimed the profile, stays signed in: of its own rows only the photos
+   * go (they carry the old name), and its FightBook rows stay (its blocks must hold).
    *
    * Slug rotation deliberately breaks old URLs — that is the point when the
    * problem is a cached search result carrying the name. No old→new mapping is
-   * kept: such a table would store the identifying slug forever.
+   * kept: such a table would store the identifying slug forever. A merged-away profile's page is
+   * already gone; its slug rotates so that a revert of the merge does not bring the name back.
    */
   async anonymiseGlobalPerson(globalPersonId: string): Promise<AnonymiseResult> {
-    const counts: RedactionCounts = {};
+    const counts: RedactionCounts = { global_persons: 0 };
     const pseudonym = pseudonymFor(globalPersonId);
 
     // Capture the outgoing slug BEFORE the update, so the old public URL can
@@ -204,32 +261,52 @@ export class ErasureService {
     const profile = existing as { slug?: string; claimed_by_user_id?: string | null } | null;
     const previousSlug = profile?.slug ?? null;
 
-    counts['global_persons'] = await this.update('global_persons', 'id', globalPersonId, {
-      ...nulls(GLOBAL_PERSON_NULLED),
-      display_name: pseudonym,
-      given_name: pseudonym,
-      family_name: '',
-      slug: slugFor(globalPersonId),
-      account_deleted_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-
-    const personIds = await this.idsWhere('persons', 'global_person_id', globalPersonId);
-    counts['persons'] = await this.update('persons', 'global_person_id', globalPersonId, {
-      ...nulls(PERSON_NULLED),
-      given_name: pseudonym,
-      family_name: '',
-    });
+    // Race: a merge into it can land while this runs, so it reads again until nothing is new.
+    const globalPersonIds: string[] = [];
+    const personIds: string[] = [];
+    let fresh = [globalPersonId];
+    for (let pass = 1; fresh.length > 0; pass += 1) {
+      assertPassLeft(pass);
+      for (const id of fresh) {
+        const written = await this.anonymiseProfile(id, pseudonym);
+        counts['global_persons']! += written.profiles.length;
+        personIds.push(...written.rows);
+      }
+      globalPersonIds.push(...fresh);
+      const reached = await withMergedAway(this.supabase.service, globalPersonIds);
+      fresh = reached.filter((id) => !globalPersonIds.includes(id));
+    }
+    counts['persons'] = personIds.length;
     counts['guest_sessions'] = await this.deleteIn('guest_sessions', 'person_id', personIds);
-    counts['workshop_instructors'] = await this.redactWorkshopLines([globalPersonId], pseudonym);
-    Object.assign(counts, await this.deleteRowsAimedAt([globalPersonId]));
+    counts['workshop_instructors'] = await this.redactWorkshopLines(globalPersonIds, pseudonym);
+    Object.assign(counts, await this.deleteRowsAimedAt(globalPersonIds));
     // Her personal-space photos carry the old name (ruling 462). The account link survives the
     // update above, so they are still found by it.
     const account = profile?.claimed_by_user_id;
     if (account)
       counts['event_photos'] = await this.deleteWhere('event_photos', 'uploader_user_id', account);
+    // The account stays in use: what it only wrote is about other people (ruling 1268).
+    const subject = { uid: account ?? null, scrubAsActor: false, globalPersonIds, personIds };
+    Object.assign(counts, await redactAuditPayloads(this.supabase.service, subject));
 
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };
+  }
+
+  /** One profile and the roster rows linked to it, cleared and renamed. The ids it wrote. */
+  private async anonymiseProfile(id: string, pseudonym: string) {
+    const profiles = await this.update('global_persons', 'id', id, {
+      ...erasedProfile(),
+      display_name: pseudonym,
+      given_name: pseudonym,
+      family_name: '',
+      slug: slugFor(id),
+    });
+    const rows = await this.update('persons', 'global_person_id', id, {
+      ...nulls(PERSON_NULLED),
+      given_name: pseudonym,
+      family_name: '',
+    });
+    return { profiles, rows };
   }
 
   /**
@@ -248,79 +325,6 @@ export class ErasureService {
       .limit(1);
     if (error) return false;
     return (data ?? []).length > 0;
-  }
-
-  // ── Audit payload redaction ─────────────────────────────────────────────────
-
-  /**
-   * Scrub the subject's personal values out of audit payloads, keeping the row,
-   * its action, entity and timestamp so the governance trail stays intact.
-   *
-   * Candidate rows are found three ways: the subject as actor, the subject as
-   * the row's entity, and containment matches for their ids nested inside a
-   * payload. That last set is bounded by a documented key list rather than an
-   * unindexable scan for a value at any key — the GIN index added in 0161 makes
-   * each containment probe cheap.
-   */
-  private async redactAuditPayloads(
-    uid: string,
-    globalPersonIds: string[],
-    personIds: string[],
-  ): Promise<number> {
-    const rows = await this.findAuditRowsAbout(uid, globalPersonIds, personIds);
-
-    let redacted = 0;
-    for (const row of rows.values()) {
-      const original = row['payload_json'];
-      if (original === null || original === undefined) continue;
-      const scrubbed = scrubPii(original, 0);
-      // Skip the write when nothing changed, so untouched payloads keep their
-      // original bytes rather than being rewritten by a no-op update.
-      if (JSON.stringify(scrubbed) === JSON.stringify(original)) continue;
-      const { error } = await this.supabase.service
-        .from('audit_log')
-        .update({ payload_json: scrubbed })
-        .eq('id', row['id'] as string);
-      if (error) {
-        this.logger.error(
-          `audit redaction failed for ${String(row['id'])}: ${databaseReason(error)}`,
-        );
-        continue;
-      }
-      redacted += 1;
-    }
-    return redacted;
-  }
-
-  /** Candidate audit rows, deduped by id across the three lookup strategies. */
-  private async findAuditRowsAbout(
-    uid: string,
-    globalPersonIds: string[],
-    personIds: string[],
-  ): Promise<Map<string, Record<string, unknown>>> {
-    const rows = new Map<string, Record<string, unknown>>();
-    const absorb = (data: unknown): void => {
-      for (const row of (data ?? []) as Record<string, unknown>[]) {
-        rows.set(String(row['id']), row);
-      }
-    };
-    const query = () => this.supabase.service.from('audit_log').select('id, action, payload_json');
-
-    const { data: byActor } = await query().eq('actor_user_id', uid);
-    absorb(byActor);
-
-    const { data: byEntity } = await query().in('entity_id', [
-      uid,
-      ...globalPersonIds,
-      ...personIds,
-    ]);
-    absorb(byEntity);
-
-    for (const probe of containmentProbes(uid, globalPersonIds, personIds)) {
-      const { data } = await query().contains('payload_json', probe);
-      absorb(data);
-    }
-    return rows;
   }
 
   /**
@@ -354,25 +358,20 @@ export class ErasureService {
 
   // ── Supabase helpers ────────────────────────────────────────────────────────
 
-  private async idsWhere(table: string, column: string, value: string): Promise<string[]> {
-    const { data, error } = await this.supabase.service.from(table).select('id').eq(column, value);
-    if (error) throw new Error(`${table}.${column}: ${error.message}`);
-    return ((data ?? []) as { id: string }[]).map((row) => row.id);
-  }
-
+  /** The ids of the rows it wrote. */
   private async update(
     table: string,
     column: string,
     value: string,
     patch: Record<string, unknown>,
-  ): Promise<number> {
+  ): Promise<string[]> {
     const { data, error } = await this.supabase.service
       .from(table)
       .update(patch)
       .eq(column, value)
       .select('id');
     if (error) throw new Error(`redact ${table}: ${error.message}`);
-    return (data ?? []).length;
+    return ((data ?? []) as { id: string }[]).map((row) => row.id);
   }
 
   private async deleteWhere(table: string, column: string, value: string): Promise<number> {

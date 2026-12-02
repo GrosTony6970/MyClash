@@ -11,7 +11,8 @@ vi.mock('../matches/match-summaries', () => ({ matchSummaries: async () => new M
 // API service tests — one `fromMock` reused, branched by `tableName`.
 
 const fromMock = vi.fn();
-const mockSupabase = { service: { from: fromMock } };
+const rpc = vi.fn(() => Promise.resolve({ data: null, error: null }));
+const mockSupabase = { service: { from: fromMock, rpc } };
 
 function awaitableChain(result: { data: unknown; error: unknown }) {
   const promise = Promise.resolve(result);

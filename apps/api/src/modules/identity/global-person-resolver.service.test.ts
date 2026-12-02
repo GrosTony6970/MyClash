@@ -93,7 +93,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('Tier 1 — links to a single hema_ratings_id match', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-hema', email: null, date_of_birth: null }],
+      data: { id: 'gp-hema', given_name: 'Jean', family_name: 'Dupont' },
       error: null,
     });
 
@@ -111,29 +111,10 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
     expect(insertCaptures['global_persons']).toBeUndefined();
   });
 
-  it('Tier 1 ambiguous (≥2 hits) falls through and mints', async () => {
-    const { supabase, queue, insertCaptures } = makeSupabase();
-    queue('global_persons', { data: [{ id: 'a' }, { id: 'b' }], error: null }); // Tier 1 ambiguous
-    queue('global_persons', { data: { id: 'gp-fresh' }, error: null }); // mint
-
-    const svc = new GlobalPersonResolverService(supabase as never);
-    const res = await svc.resolveOrCreateGlobalPerson({
-      ...NAME,
-      clubId: null,
-      hemaRatingsId: '10458',
-      dateOfBirth: null,
-      email: null,
-      genderCategory: null,
-    });
-
-    expect(res).toEqual({ id: 'gp-fresh', created: true, mintReason: 'first_sighting' });
-    expect(insertCaptures['global_persons']).toHaveLength(1);
-  });
-
   it('Tier 2 — links by name + club + DOB', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-ncd', email: null, date_of_birth: '1990-04-15' }],
+      data: [{ id: 'gp-ncd', given_name: 'Jean', family_name: 'Dupont' }],
       error: null,
     });
 
@@ -154,7 +135,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
   it('Tier 3 — links by unique name + club when no DOB (the E2E-7 dedup case)', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
     queue('global_persons', {
-      data: [{ id: 'gp-nc', email: null, date_of_birth: null }],
+      data: [{ id: 'gp-nc', given_name: 'Jean', family_name: 'Dupont' }],
       error: null,
     });
 
@@ -174,7 +155,8 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
 
   it('Tier 3 ambiguous (≥2 hits) mints fresh — no false merge', async () => {
     const { supabase, queue, insertCaptures } = makeSupabase();
-    queue('global_persons', { data: [{ id: 'x' }, { id: 'y' }], error: null }); // Tier 3 ambiguous
+    const namesake = (id: string) => ({ id, given_name: 'Jean', family_name: 'Dupont' });
+    queue('global_persons', { data: [namesake('x'), namesake('y')], error: null }); // Tier 3 ambiguous
     queue('global_persons', { data: { id: 'gp-fresh2' }, error: null }); // mint
 
     const svc = new GlobalPersonResolverService(supabase as never);
@@ -312,7 +294,9 @@ describe('the email link compares the address exactly', () => {
     // from it, PostgREST hands back `undefined`, nothing ever matches exactly,
     // and the email tier stops linking at all — under a green suite, because
     // this double answers from its queue whatever the read asked for.
-    expect(selectCaptures['global_persons']).toContain('id, email, given_name, family_name');
+    expect(selectCaptures['global_persons']).toContain(
+      'id, email, given_name, family_name, deleted_at, merged_into_id, account_deleted_at',
+    );
   });
 
   it('refuses the same look-alike on the duplicate-key retry', async () => {

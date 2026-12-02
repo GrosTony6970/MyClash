@@ -262,15 +262,16 @@ export async function assertCanManageRefereeQualification(
  *
  * `read_only` is the floor of the role hierarchy, so this means "any member",
  * matching the `is_org_member` bar the RLS policies use.
+ *
+ * Returns the caller's role: what a list may show can depend on it (`mayReadContactFields`).
  */
 export async function assertEventMember(
   deps: EventAuthzDeps,
   eventId: string,
   userId: string,
-): Promise<string> {
+): Promise<OrgRole> {
   const orgId = await orgIdForEvent(deps.supabase, eventId);
-  await deps.orgs.assertOrgRole(orgId, userId, 'read_only');
-  return orgId;
+  return deps.orgs.assertOrgRole(orgId, userId, 'read_only');
 }
 
 /** `assertEventMember` reached through a tournament. */
@@ -278,8 +279,7 @@ export async function assertTournamentMember(
   deps: EventAuthzDeps,
   tournamentId: string,
   userId: string,
-): Promise<string> {
+): Promise<OrgRole> {
   const orgId = await orgIdForTournament(deps.supabase, tournamentId);
-  await deps.orgs.assertOrgRole(orgId, userId, 'read_only');
-  return orgId;
+  return deps.orgs.assertOrgRole(orgId, userId, 'read_only');
 }

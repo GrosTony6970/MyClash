@@ -11,6 +11,8 @@ import { databaseFailed } from '../../common/database-failed';
  * Anna holds seat 2 of Lyon Blades (Team Open), and Lyon has fought. The organiser deletes Anna.
  *
  * - A plain delete refuses with a named 409 `person_in_team` that names Lyon and its Tournament.
+ *   When Anna left every team she was on, her rows are retired, and the 409 is
+ *   `person_fought_for_team` (ruling 1195).
  * - A force delete empties her seat (the seat stays, with no name) and takes her captain mark with
  *   it. It refuses only while a Lyon bout is running or paused: a completed team bout does not
  *   block, unlike a completed bout of her own as a Fighter.
@@ -118,11 +120,14 @@ export async function reportTeamPart(
   return { teamSeats, runningBouts };
 }
 
-/** The teams named in a refusal: each once, with its Tournament, from the Person's Event only. */
+/**
+ * The teams named in a refusal: each once, with its Tournament, from the Person's Event only. A team
+ * they left is not named.
+ */
 function personInTeam(slots: readonly PersonSlot[], eventId: string): ConflictException {
   const teams = new Map<string, { team: string; tournament: string }>();
   for (const slot of slots) {
-    if (slot.eventId !== eventId) continue;
+    if (!slot.live || slot.eventId !== eventId) continue;
     teams.set(slot.teamId, { team: slot.teamName, tournament: slot.tournamentName });
   }
   return new ConflictException({
@@ -133,9 +138,23 @@ function personInTeam(slots: readonly PersonSlot[], eventId: string): ConflictEx
 }
 
 /**
- * A plain delete of a Person on a team, live row or retired: refused by name (`person_in_team`),
- * before the delete, which the deferred key would refuse at commit with a raw 400 otherwise.
- * Null when the Person is on no team.
+ * Which of the two refusals the rows call for: `person_in_team` when one is live, or none is left to
+ * read; `person_fought_for_team` when every row is of a team they left (rulings 1195, 1197; its
+ * words, ruling 1277).
+ */
+function refusalOf(slots: readonly PersonSlot[], eventId: string): ConflictException {
+  if (slots.length === 0 || slots.some((slot) => slot.live)) return personInTeam(slots, eventId);
+  return new ConflictException({
+    reason: 'person_fought_for_team',
+    message:
+      'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
+  });
+}
+
+/**
+ * A plain delete of a Person on a team, live row or retired: refused by name (`refusalOf`), before the
+ * delete, which the deferred key would refuse at commit with a raw 400 otherwise. Null when the Person
+ * has no row.
  */
 export async function personInTeamRefusal(
   db: SupabaseClient,
@@ -143,23 +162,26 @@ export async function personInTeamRefusal(
   eventId: string,
 ): Promise<ConflictException | null> {
   const slots = await slotsOf(db, personId);
-  return slots.length > 0 ? personInTeam(slots, eventId) : null;
+  return slots.length === 0 ? null : refusalOf(slots, eventId);
 }
 
 /**
- * Force delete: every row of the Person on a team goes, live and retired, so the seat empties and
- * the captain mark goes with it. Called after every check, before the Person delete.
+ * Force delete: the Person leaves every team, in one database call (0298
+ * `release_person_team_rows`). A row that a hit, a card, a protest or a line-up names stays, retired,
+ * with no Person and no captain mark: the bout keeps its hits and loses the name (ruling 1181).
+ * Every other row goes, the retired ones too (ruling 1197). So each seat is empty. Called after every
+ * check, before the Person delete.
  */
 export async function deletePersonSlots(db: SupabaseClient, personId: string): Promise<void> {
-  const { error } = await db.from('team_slots').delete().eq('person_id', personId);
-  if (error) throw databaseFailed('the write of team_slots', error);
+  const { error } = await db.rpc('release_person_team_rows', { p_person_id: personId });
+  if (error) throw databaseFailed('the call of release_person_team_rows', error);
 }
 
 /**
  * What a refused Person delete answers. THE RACE, named: a members write that names the Person
  * between the check (or the seat delete) and the Person delete fails the Person delete at commit
- * (23503 on the deferred key). That is the same `person_in_team`, naming the team read again; a
- * failed read names no team. Anything else: what `databaseFailed` answers.
+ * (23503 on the deferred key). The rows are read again and decide (`refusalOf`); a failed read is
+ * `person_in_team` and names no team. Anything else: what `databaseFailed` answers.
  */
 export async function personDeleteRefusal(
   db: SupabaseClient,
@@ -169,7 +191,7 @@ export async function personDeleteRefusal(
 ): Promise<Error> {
   if (!isTeamPersonKeyViolation(error)) return databaseFailed('the write of persons', error);
   try {
-    return personInTeam(await slotsOf(db, personId), eventId);
+    return refusalOf(await slotsOf(db, personId), eventId);
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     logger.warn(

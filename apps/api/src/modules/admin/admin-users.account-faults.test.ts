@@ -46,6 +46,7 @@ function usersOver(
     { service, ...accounts } as never,
     { sendMagicLink: vi.fn() } as never,
     { get: () => undefined } as never,
+    { redactSubject: async () => ({}), recordErasure: async () => undefined } as never,
   );
   return Object.assign(users, { asked });
 }
@@ -202,8 +203,6 @@ describe('a deletion whose references cannot be read, or cleaned up', () => {
     [{ table: 'follows', verb: 'select', columns: 'follower_user_id', how: 'read' }],
     [{ table: 'organization_members', verb: 'select', columns: 'organization_id', how: 'read' }],
     [{ table: 'organization_members', verb: 'select', columns: 'user_id', nth: 2, how: 'read' }],
-    [{ table: 'persons', verb: 'update', how: 'write' }],
-    [{ table: 'global_persons', verb: 'update', how: 'write' }],
     [{ table: 'follows', verb: 'delete', how: 'write' }],
   ])('%o is a fault, and no account is deleted', async ({ how, ...call }) => {
     const deleteAuthAdminUser = vi.fn().mockResolvedValue(answer(200));
