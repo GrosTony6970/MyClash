@@ -125,9 +125,19 @@ describe('CreateExchangeDto — the payloads the scoring pad actually sends', ()
     ['half a number', { teamSlotId: null, position: 1.5 }],
     ['no number', { teamSlotId: base.clientUuid }],
     ['no row', { position: 1 }],
-    ['a name', { teamSlotId: null, position: 1, name: 'Anna' }],
   ])('refuses a stamp of another shape: %s', (_, stamp) => {
     expect(schema.safeParse({ ...base, type: 'clean', redStamp: stamp }).success).toBe(false);
     expect(schema.safeParse({ ...base, type: 'clean', blueStamp: stamp }).success).toBe(false);
+  });
+
+  // Closing review B-M1: `onPisteOf` answers an `OnPiste`, which TypeScript passes as a stamp. Its
+  // name and its removed mark are dropped; a 400 would hold the hit, and the hit holds its bout.
+  it('takes a stamp that carries a name and a removed mark as its row and number', () => {
+    const onPiste = { teamSlotId: base.clientUuid, position: 2, name: 'Anna', removed: false };
+    const parsed = schema.parse({ ...base, type: 'clean', redStamp: onPiste, blueStamp: onPiste });
+    expect(parsed.redStamp).toEqual({ teamSlotId: base.clientUuid, position: 2 });
+    expect(parsed.blueStamp).toEqual({ teamSlotId: base.clientUuid, position: 2 });
+    // The body around it is still strict.
+    expect(schema.safeParse({ ...base, type: 'clean', name: 'Anna' }).success).toBe(false);
   });
 });

@@ -103,6 +103,15 @@ describe('CreatePenaltyDto — the payloads the scoring pad actually sends', () 
     expect(schema.safeParse({ ...body, teamId: base.clientUuid }).success).toBe(false);
   });
 
+  it('takes a stamp that carries a name and a removed mark as its row and number (B-M1)', () => {
+    const body = { ...base, directCard: 'yellow', reason: 'late' };
+    const stamp = { teamSlotId: base.clientUuid, position: 2, name: 'Anna', removed: false };
+    expect(schema.parse({ ...body, stamp }).stamp).toEqual({
+      teamSlotId: base.clientUuid,
+      position: 2,
+    });
+  });
+
   it('refuses a stamp of another shape', () => {
     const body = { ...base, directCard: 'yellow', reason: 'late' };
     for (const stamp of [{ position: 1 }, { teamSlotId: 'anna', position: 1 }, 1]) {
