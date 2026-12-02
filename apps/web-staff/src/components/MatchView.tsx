@@ -10,6 +10,7 @@ import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { ChangeFighterButton } from './ChangeFighterButton';
+import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
@@ -850,6 +851,7 @@ export function MatchView({
         redRoundWins={series.redRoundWins}
         blueRoundWins={series.blueRoundWins}
         venues={venuesCounterOnPad(match, matchFormat, series.redVenuesWon + series.blueVenuesWon)}
+        onPiste={onPisteOfSides(match, scoring.lineups)}
       />
 
       {match.lockedAt && (

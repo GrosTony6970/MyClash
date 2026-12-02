@@ -69,6 +69,10 @@ export const pad = {
     // Shown while nothing is picked (a bout with nobody on yet, ruling 1204).
     pick: 'Pick who goes on.',
   },
+  gear: {
+    // Read before the name on the gear chip of the member on the piste (ruling 1185).
+    onPiste: 'On the piste:',
+  },
   match: {
     // A bracket bout with a side still to come (operator, 2026-11-24).
     waitingForFighter:

@@ -52,6 +52,9 @@ export const pad = {
     title: 'Changer de combattant · {team}',
     pick: 'Choisissez qui entre.',
   },
+  gear: {
+    onPiste: 'En piste :',
+  },
   match: {
     waitingForFighter:
       "En attente d'un combattant. Cet assaut n'accepte ni démarrage, ni touche, ni carton, ni inversion des couleurs tant que les deux côtés ne sont pas connus.",
