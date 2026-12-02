@@ -48,8 +48,13 @@ export type PenaltyCardColor = PenaltyCard;
  * A `protest` is one Fighter's protest of a call (the protest counter). It is
  * an entry of the bout's sheet, as a card is: it takes a number of the bout's
  * sequence, the undo takes it back, and it names no points.
+ *
+ * A `lineup` is a change of who is on the piste for one team of a team bout ("Who starts?",
+ * "Change fighter"; slice 2b). It is neither a tap nor an entry of the sheet, and it does not hold
+ * its bout ({@link holdsItsBout}): refused, it holds only itself (ruling 1192).
  */
-export type OutboxKind = 'exchange' | 'penalty' | 'press' | 'round' | 'level' | 'protest';
+export type OutboxKind =
+  'exchange' | 'penalty' | 'press' | 'round' | 'level' | 'protest' | 'lineup';
 
 /**
  * What kind of row this is. The one reader of `kind`: a caller switches on the
@@ -75,6 +80,7 @@ export function isTap(entry: { kind?: OutboxKind }): boolean {
     case 'penalty':
     case 'exchange':
     case 'protest':
+    case 'lineup':
       return false;
   }
 }
@@ -94,6 +100,7 @@ export function isSheetEntry(entry: { kind?: OutboxKind }): boolean {
     case 'press':
     case 'round':
     case 'level':
+    case 'lineup':
       return false;
   }
 }
@@ -121,6 +128,8 @@ export function holdsItsBout<T extends { kind?: OutboxKind }>(
     case 'round':
     case 'level':
       return true;
+    case 'lineup':
+      return false;
   }
 }
 
@@ -182,6 +191,22 @@ export type LimitReason = Exclude<
 
 /** `none`: pressed with no network; `seen`: a network answered after the tap (`press-queue.ts`). */
 export type StartNetwork = 'none' | 'seen';
+
+/**
+ * What a `lineup` row says: who goes on for one team, at which number, in which turn of the team's
+ * changes (`lineup-queue.ts`). `teamName` and `name` are the inbox's words and are never posted.
+ * `rewrites`: the `clientUuid` of this tablet's own change of the same turn it corrects, or null.
+ */
+export interface LineupChange {
+  teamId: string;
+  teamName: string;
+  turn: number;
+  position: number;
+  /** The member's row of the team; null for a number with no named member. */
+  teamSlotId: string | null;
+  name: string | null;
+  rewrites: string | null;
+}
 
 export interface OutboxEntry {
   /** Auto-incremented local PK — determines drain order. */
@@ -268,6 +293,8 @@ export interface OutboxEntry {
   round?: number;
   /** Step of a level bout only: which step of the chain. */
   level?: LevelPress;
+  /** Change of fighter only (`kind: 'lineup'`). Not indexed: no new version of the store. */
+  lineup?: LineupChange;
   /** Match-clock position (active ms) at record time — display metadata carried
    *  through sync so an offline exchange keeps its timeline clock label. */
   clockTimeMs?: number | null;

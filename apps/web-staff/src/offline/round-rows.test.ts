@@ -230,7 +230,7 @@ describe('the screens', () => {
   const read = (...path: string[]) => readFileSync(join(__dirname, '..', ...path), 'utf8');
 
   it('the inbox names a held round press by its button and its round', () => {
-    expect(read('components', 'QuarantineInbox.tsx')).toMatch(
+    expect(read('lib', 'held-hit.ts')).toMatch(
       /case 'round':\s+return heldRoundLabel\(entry, t\);/,
     );
   });

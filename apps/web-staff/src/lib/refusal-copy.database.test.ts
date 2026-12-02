@@ -32,7 +32,7 @@ const en = createTranslator(messages.en);
 const fr = createTranslator(messages.fr);
 
 describe('the refused-hits inbox', () => {
-  it.each(['exchange', 'penalty', 'protest', 'press', 'round', 'level', undefined])(
+  it.each(['exchange', 'penalty', 'protest', 'press', 'round', 'level', undefined] as const)(
     'says a database refusal of a held %s row in the reader’s language',
     (kind) => {
       const held = { rejectedReason: API_WORDS, rejectedCode: DATABASE_REFUSED_CODE, kind };
@@ -46,7 +46,7 @@ describe('the refused-hits inbox', () => {
     },
   );
 
-  it.each(['exchange', 'penalty', 'protest', undefined])(
+  it.each(['exchange', 'penalty', 'protest', undefined] as const)(
     'says a taken number of a held %s row in the reader’s language',
     (kind) => {
       const held = { rejectedReason: 'English', rejectedCode: SEQUENCE_TAKEN_CODE, kind };

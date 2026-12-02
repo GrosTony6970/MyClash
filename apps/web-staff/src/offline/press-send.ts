@@ -125,10 +125,19 @@ export function sentAtOf(entry: OutboxEntry, now: TabletTime = tabletTime()): st
   return pressTimes(entry, now).sentAt;
 }
 
+/** A change of fighter's bout, team and turn: the changes that are one change on the server. */
+const turnOf = (entry: OutboxEntry) =>
+  `${entry.matchId}/${entry.lineup?.teamId}/${entry.lineup?.turn}`;
+
 /** Why a row is not sent in this pass, when it must wait for a row before it. */
 export type Waits =
   /** A row of its bout is held in the inbox. Nothing is tried, nothing is counted. */
   | 'behind-held'
+  /**
+   * A change of fighter behind an earlier change of its bout, team and turn that this pass did not
+   * send. Nothing is tried, nothing is counted: it goes once that row is answered.
+   */
+  | 'behind-own-turn'
   /** A row of its bout before it was not sent in this pass: it meets that row's end. */
   | 'failed'
   | 'offline';
@@ -154,16 +163,23 @@ export type Waits =
  *
  * A hit behind a hit that could not be sent still goes, as before: two hits
  * do not depend on each other.
+ *
+ * A change of fighter (a row that does not hold its bout) stands apart: no row
+ * of its bout holds it back, and it holds back none, held or unsent (ruling
+ * 1192). Only a later change of its own bout, team and turn waits behind it
+ * (`behind-own-turn`): the server takes no correction before the tap it
+ * corrects is answered (0296), whatever that tap met in this pass.
  */
 export class BoutOrder {
   private readonly unsent = new Map<string, { press: boolean; outcome: 'failed' | 'offline' }>();
+  /** The bout, team and turn of each change of fighter this pass did not send. */
+  private readonly unsentTurns = new Set<string>();
 
   /** `held`: the bouts that hold a refused row when the pass starts. */
   constructor(private readonly held: Set<string>) {}
 
   waits(entry: OutboxEntry): Waits | null {
-    // A row that does not hold its bout stands apart: its bout's rows never hold it back.
-    if (!holdsItsBout(entry)) return null;
+    if (!holdsItsBout(entry)) return this.unsentTurns.has(turnOf(entry)) ? 'behind-own-turn' : null;
     if (this.held.has(entry.matchId)) return 'behind-held';
     const before = this.unsent.get(entry.matchId);
     if (!before) return null;
@@ -172,8 +188,10 @@ export class BoutOrder {
 
   /** What became of a row this pass sent. */
   note(entry: OutboxEntry, outcome: 'sent' | 'held' | 'failed' | 'offline'): void {
-    // Nor does it hold them back, held or unsent.
-    if (!holdsItsBout(entry)) return;
+    if (!holdsItsBout(entry)) {
+      if (outcome === 'failed' || outcome === 'offline') this.unsentTurns.add(turnOf(entry));
+      return;
+    }
     const press = isTap(entry);
     if (outcome === 'held') this.held.add(entry.matchId);
     if (outcome !== 'failed' && outcome !== 'offline') return;

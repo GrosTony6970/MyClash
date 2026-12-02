@@ -263,12 +263,13 @@ export function discardBoutOf(heldId: number): Promise<number> {
  * How many queued rows a send can try now: the ones of a bout that holds no
  * refused row. The bar offers Retry only while this, or a curable held row,
  * gives it something to do (ruling 291). The bouts that wait are those of a
- * held row that holds its bout (`holdsItsBout`).
+ * held row that holds its bout (`holdsItsBout`), and a queued row that does
+ * not hold its bout (a change of fighter) waits for none: it is always free.
  */
 export async function freeToSend(
   held: readonly Pick<RejectedEntry, 'matchId' | 'kind'>[],
 ): Promise<number> {
   const waits = new Set(held.filter(holdsItsBout).map((row) => row.matchId));
   const rows = await db.outbox.toArray();
-  return rows.filter((row) => !waits.has(row.matchId)).length;
+  return rows.filter((row) => !holdsItsBout(row) || !waits.has(row.matchId)).length;
 }

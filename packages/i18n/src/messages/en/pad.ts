@@ -24,6 +24,31 @@ export const pad = {
       'Held here, not lost: the Fighter or the team it names is not on this bout any more. Retry if they are put back on it. Or, if it still counts, enter it again for the right side, then discard it.',
     noPenaltyRules:
       'Held here, not lost: the server has no penalty rules for this bout. Ask an organiser to choose them, then retry.',
+    // A change of fighter the server refused (slice 2b, ruling 1192): it holds nothing of its bout.
+    typeLineup: 'Change of fighter',
+    // `{team}`: the team's name. `{name}`: the Fighter who goes on. `{position}`: the number.
+    lineupWho: '{team}: {name} as number {position}',
+    lineupWhoEmpty: '{team}: Fighter {position}',
+    discardLineupTitle: 'Discard this change of fighter?',
+    discardLineupBody:
+      'This deletes a change of fighter recorded on this tablet. It never reaches the server. No entry of its match waits behind it. If it still counts, make the change again.',
+    // The API's `lineup_not_a_side`: a re-fill moved the team out of the bout. It can come back.
+    lineupNotASide:
+      'Held here, not lost: this team is not on this bout any more. Retry if the team is put back on this bout, or discard it.',
+    lineupBeforeReset:
+      'This change of fighter was made before the bout was reset, so the server did not accept it. It belongs to the fight that was cancelled. Discard it.',
+    lineupTooOld:
+      'This change of fighter was made more than a day before it was sent, so the server did not accept it. Discard it.',
+    // Our own `lineup_row_damaged`: the tablet's store holds the row damaged; it was never sent.
+    lineupDamaged:
+      'This change of fighter could not be read on this tablet. Discard it, then pick again.',
+    // Any other refusal of a change of fighter: never the server's English.
+    lineupRefused:
+      'Held here, not lost: the server did not accept this change of fighter. Retry, or discard it and make the change again.',
+  },
+  lice: {
+    // The sync bar while the inbox holds changes of fighter only: no hit and no match waits.
+    lineupRefused: 'A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW',
   },
   match: {
     // A bracket bout with a side still to come (operator, 2026-11-24).

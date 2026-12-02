@@ -10,7 +10,7 @@
  * drops a row: the later version wins, and a void is sticky.
  */
 import type { LineupRow } from '@myclash/types/lineups';
-import { db, type OutboxEntry } from './db';
+import { db, kindOf, type LineupChange, type OutboxEntry } from './db';
 
 /** Where the list lives in `reads`: `kept-bout.ts` names its lists so, and asks here for this one. */
 export const keptLineupsKey = (matchId: string) => `lineups/${matchId}`;
@@ -27,15 +27,12 @@ export interface KeptLineupRow extends LineupRow {
 }
 
 /**
- * A queued change of fighter, as the union reads it: a queue row of kind `lineup` (T3 writes it,
- * with its `lineup` fields; `teamName` and `rewrites` are the inbox's and the send's).
+ * A queued change of fighter, as the union reads it: a queue row of kind `lineup`
+ * (`lineup-queue.ts`), with its `lineup` fields.
  */
-export interface QueuedLineup {
-  id?: number;
-  createdAt: number;
-  occurredAt: string;
-  lineup: Pick<LineupRow, 'teamId' | 'turn' | 'position' | 'teamSlotId' | 'name'>;
-}
+export type QueuedLineup = Pick<OutboxEntry, 'id' | 'createdAt' | 'occurredAt'> & {
+  lineup: LineupChange;
+};
 
 /** What who is on reads of a row: `onPisteOf` and `nextTurnOf` take it. */
 export type UnionRow = Pick<
@@ -145,9 +142,10 @@ export function lineupUnion(
   return [...byTurn.values()].map(({ row }) => row);
 }
 
-// Read by kind: no other row of the queue names a change of fighter.
-const isQueuedLineup = (row: OutboxEntry): row is OutboxEntry & QueuedLineup =>
-  (row.kind as string | undefined) === 'lineup';
+// Read by kind: no other row of the queue names a change of fighter. A row of the kind with no
+// change in it is damaged: the send holds it (`sync.ts`).
+export const isQueuedLineup = (row: OutboxEntry): row is OutboxEntry & QueuedLineup =>
+  kindOf(row) === 'lineup' && row.lineup !== undefined;
 
 /** The union of the bout, read inside the caller's transaction over `reads` and `outbox`. */
 export async function lineupUnionIn(matchId: string): Promise<UnionRow[]> {

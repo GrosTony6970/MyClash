@@ -7,68 +7,17 @@ import {
   boutEntryCount,
   discardBoutQuestion,
   discardQuestion,
+  entryLabel,
   heldBoutLine,
-  heldPressLabel,
-  heldLevelLabel,
-  heldRoundLabel,
   heldWaitingLine,
   heldWhoLine,
 } from '../lib/held-hit';
 import { heldReason } from '../lib/refusal-copy';
 import { canSendAgain } from '../offline/can-send-again';
 import { getRejected } from '../offline/outbox';
-import { kindOf, type ExchangeType, type RejectedEntry } from '../offline/db';
+import type { RejectedEntry } from '../offline/db';
 import { waitingBehind } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
-
-/**
- * An exhaustive switch, not `t(\`scoring.exchangeType.${type}\`)`.
- *
- * A template-literal key is invisible to the i18n reference test, which is what
- * keeps EN and FR in step — it would need a manual dynamic-prefix entry, and a
- * new ExchangeType would then ship with no French at all. This way the compiler
- * flags the gap instead.
- */
-function exchangeTypeLabel(type: ExchangeType, t: (key: string) => string): string {
-  switch (type) {
-    case 'clean':
-      return t('scoring.quarantine.typeClean');
-    case 'afterblow':
-      return t('scoring.quarantine.typeAfterblow');
-    case 'double':
-      return t('scoring.quarantine.typeDouble');
-    case 'no_exchange':
-      return t('scoring.quarantine.typeNoExchange');
-  }
-}
-
-/**
- * What a held row is, in one word.
- *
- * The queue carries penalties as well as exchanges now, and a penalty has no
- * `type` — so this row can no longer assume one. A pre-v3 row also has no
- * `kind`; every reader treats that as 'exchange'. A clock press is a third
- * kind, named by its button. No `default`: a fourth kind does not compile.
- */
-function entryLabel(
-  entry: RejectedEntry,
-  t: (key: string, values?: Record<string, string | number>) => string,
-): string {
-  switch (kindOf(entry)) {
-    case 'press':
-      return heldPressLabel(entry.pressAction, t);
-    case 'round':
-      return heldRoundLabel(entry, t);
-    case 'level':
-      return heldLevelLabel(entry.level, t);
-    case 'penalty':
-      return t('scoring.quarantine.typePenalty');
-    case 'protest':
-      return t('scoring.quarantine.typeProtest');
-    case 'exchange':
-      return entry.type ? exchangeTypeLabel(entry.type, t) : t('scoring.quarantine.typeUnknown');
-  }
-}
 
 /** How many rows of its bout wait behind each held row, by the row's id. */
 async function countWaiting(held: RejectedEntry[]): Promise<Map<number, number>> {

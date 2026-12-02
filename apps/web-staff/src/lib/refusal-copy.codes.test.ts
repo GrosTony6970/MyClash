@@ -129,7 +129,15 @@ describe('a call sent at once', () => {
   });
 });
 
-const EVERY_KIND = ['exchange', 'penalty', 'protest', 'press', 'round', 'level', undefined];
+const EVERY_KIND = [
+  'exchange',
+  'penalty',
+  'protest',
+  'press',
+  'round',
+  'level',
+  undefined,
+] as const;
 
 describe('an entry held in Review', () => {
   it.each([
@@ -170,7 +178,7 @@ describe('an entry held in Review', () => {
     ['level', 'bout_completed'],
     ['level', 'round_awaits_advance'],
     ['level', 'round_not_open'],
-  ])('a %s row keeps its words for %s', (kind, rejectedCode) => {
+  ] as const)('a %s row keeps its words for %s', (kind, rejectedCode) => {
     const held = { rejectedReason: API_WORDS, rejectedCode, kind };
 
     for (const t of [en, fr]) {

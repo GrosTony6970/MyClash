@@ -106,7 +106,7 @@ describe('heldReason', () => {
 
   // Operator, 2026-11-24: a hit, a card or a Start queued for a bout that waits for a Fighter.
   // The Fighter may arrive later, so the entry keeps its Retry.
-  it.each<[string, string | undefined]>([
+  it.each<[string, 'penalty' | 'press' | undefined]>([
     ['a hit', undefined],
     ['a card', 'penalty'],
     ['a clock press', 'press'],

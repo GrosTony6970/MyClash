@@ -110,6 +110,8 @@ const EXPECTED: Record<string, string> = {
   'src/offline/drill-request.ts': 'apiRequest 1, padRequest 1',
   // queue: a clock press, a round press, a step of a level bout.
   'src/offline/press-send.ts': 'fetchRenewingLogin 3',
+  // queue: a change of fighter (slice 2b).
+  'src/offline/lineup-send.ts': 'fetchRenewingLogin 1',
   // queue: a card, a hit and a protest. open: the three reads before a second try.
   'src/offline/sync.ts': 'fetch 3, fetchRenewingLogin 3',
   // open: who is signed in, and the pistes of this tablet.
@@ -126,13 +128,14 @@ describe('the requests of the pad, and the offline drill', () => {
     expect(census()).toEqual(EXPECTED);
   });
 
-  it('the queue meets the drill before any of its six doors', () => {
+  it('the queue meets the drill before any of its seven doors', () => {
     const engine = readFileSync(join(APP, 'src', 'offline', 'sync.ts'), 'utf8');
     const drill = engine.indexOf('if (isDrillActive()) return Promise.resolve(offlineResponse());');
     expect(drill).toBeGreaterThan(0);
     expect(drill).toBeLessThan(engine.indexOf('switch (kindOf(entry)) {'));
     // One caller of each door: `postExchange`.
     for (const door of [
+      'postLineup(',
       'postPress(',
       'postRoundPress(',
       'postLevelPress(',

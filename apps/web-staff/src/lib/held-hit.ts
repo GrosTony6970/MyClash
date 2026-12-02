@@ -12,7 +12,9 @@ import {
   holdsItsBout,
   kindOf,
   type BoutNames,
+  type ExchangeType,
   type HoldsBoutKind,
+  type LineupChange,
   type OutboxKind,
   type RejectedEntry,
 } from '../offline/db';
@@ -34,6 +36,7 @@ type Held = Pick<
   | 'cardName'
   | 'directCard'
   | 'reason'
+  | 'lineup'
 >;
 
 /**
@@ -94,18 +97,63 @@ export function heldLevelLabel(level: RejectedEntry['level'], t: Translate): str
 }
 
 /**
+ * An exhaustive switch, not `t(\`scoring.exchangeType.${type}\`)`.
+ *
+ * A template-literal key is invisible to the i18n reference test, which is what
+ * keeps EN and FR in step — it would need a manual dynamic-prefix entry, and a
+ * new ExchangeType would then ship with no French at all. This way the compiler
+ * flags the gap instead.
+ */
+function exchangeTypeLabel(type: ExchangeType, t: Translate): string {
+  switch (type) {
+    case 'clean':
+      return t('scoring.quarantine.typeClean');
+    case 'afterblow':
+      return t('scoring.quarantine.typeAfterblow');
+    case 'double':
+      return t('scoring.quarantine.typeDouble');
+    case 'no_exchange':
+      return t('scoring.quarantine.typeNoExchange');
+  }
+}
+
+/**
+ * What a held row is, in one word.
+ *
+ * The queue carries penalties as well as exchanges now, and a penalty has no
+ * `type` — so this row can no longer assume one. A pre-v3 row also has no
+ * `kind`; every reader treats that as 'exchange'. A clock press is a third
+ * kind, named by its button. No `default`: a new kind does not compile.
+ */
+export function entryLabel(entry: RejectedEntry, t: Translate): string {
+  switch (kindOf(entry)) {
+    case 'press':
+      return heldPressLabel(entry.pressAction, t);
+    case 'round':
+      return heldRoundLabel(entry, t);
+    case 'level':
+      return heldLevelLabel(entry.level, t);
+    case 'penalty':
+      return t('scoring.quarantine.typePenalty');
+    case 'protest':
+      return t('scoring.quarantine.typeProtest');
+    case 'lineup':
+      return t('pad.quarantine.typeLineup');
+    case 'exchange':
+      return entry.type ? exchangeTypeLabel(entry.type, t) : t('scoring.quarantine.typeUnknown');
+  }
+}
+
+/**
  * A held row that holds its bout (`holdsItsBout`): the only one the clock's notice
  * is said of, since the rows of its bout wait behind it.
  */
 type HoldsBout = { kind?: HoldsBoutKind };
 
 /**
- * What the bout's screen says at the clock while the inbox holds a row of this
- * bout: what was refused, why, and that what is pressed now waits behind it.
- * Null with no held row. A hit and a card stop their bout as a press does
- * (operator, 2026-10-10), so the official is told the same way.
+ * The notice's first sentence, by the kind of the held row. No `default`, and no `lineup` case: a
+ * change of fighter holds nothing of its bout, so the notice is never said of one.
  */
-/** The notice's first sentence, by the kind of the held row. No `default`. */
 function heldWhat(held: HoldsBout, t: Translate): string {
   switch (kindOf(held)) {
     case 'press':
@@ -121,6 +169,12 @@ function heldWhat(held: HoldsBout, t: Translate): string {
   }
 }
 
+/**
+ * What the bout's screen says at the clock while the inbox holds a row of this
+ * bout: what was refused, why, and that what is pressed now waits behind it.
+ * Null with no held row. A hit and a card stop their bout as a press does
+ * (operator, 2026-10-10), so the official is told the same way.
+ */
 export function heldRowNotice(
   held: (Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode'> & HoldsBout) | undefined,
   t: Translate,
@@ -172,6 +226,10 @@ const DISCARD_WORDS: Record<OutboxKind, { title: string; body: string }> = {
   protest: {
     title: 'scoring.quarantine.discardProtestTitle',
     body: 'scoring.quarantine.discardProtestBody',
+  },
+  lineup: {
+    title: 'pad.quarantine.discardLineupTitle',
+    body: 'pad.quarantine.discardLineupBody',
   },
 };
 
@@ -256,13 +314,22 @@ function cardOf(held: Held, t: Translate): string | undefined {
   return [cardWord(held.directCard, t), held.reason].filter(Boolean).join(' · ');
 }
 
+/** Who a change of fighter puts on: "Lyon: Chloé as number 2", or "Lyon: Fighter 3" for nobody. */
+function lineupWho({ teamName, name, position }: LineupChange, t: Translate): string {
+  return name
+    ? t('pad.quarantine.lineupWho', { team: teamName, name, position })
+    : t('pad.quarantine.lineupWhoEmpty', { team: teamName, position });
+}
+
 /**
  * Who scored, or which card and who it is against (ruling 246; a row queued
  * before that names only the Fighter). Null for a double, a no-exchange and a
  * card or a protest queued before the row knew its corner: there is nobody to name. Null
- * for a clock press too: it holds no striker, and its label says which button.
+ * for a clock press too: it holds no striker, and its label says which button. A change of
+ * fighter names its team and who goes on.
  */
 export function heldWhoLine(held: Held, t: Translate): string | null {
+  if (kindOf(held) === 'lineup') return held.lineup ? lineupWho(held.lineup, t) : null;
   // A protest names who protested, from its Fighter's corner.
   if (kindOf(held) === 'protest') {
     return held.cardedColor

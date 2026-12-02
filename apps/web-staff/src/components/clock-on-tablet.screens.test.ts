@@ -284,7 +284,7 @@ describe('what needs the network while presses wait', () => {
   });
 
   it('the inbox names a held step by its own label', () => {
-    const inbox = read('components', 'QuarantineInbox.tsx');
+    const inbox = read('lib', 'held-hit.ts');
     expect(inbox).toMatch(/case 'level':\s+return heldLevelLabel\(entry\.level, t\);/);
   });
 

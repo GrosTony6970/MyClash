@@ -55,6 +55,8 @@ import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import type { EndRefusedOnPad } from '../components/end-guard';
 import { tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
+import { kindOf, type OutboxKind } from '../offline/db';
+import { HELD_LINEUP, LINEUP_REFUSED } from './lineup-refusals';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -250,6 +252,7 @@ const HELD_LEVEL = new Map([
 const HELD_BY_KIND = new Map([
   ['round', HELD_ROUND],
   ['level', HELD_LEVEL],
+  ['lineup', HELD_LINEUP],
 ]);
 
 /**
@@ -271,7 +274,7 @@ export function endRefusalMessage(refusal: EndRefusedOnPad, t: Translate): strin
  * own words, which are the useful part there.
  */
 export function heldReason(
-  held: { rejectedReason: string; rejectedCode?: string; kind?: string },
+  held: { rejectedReason: string; rejectedCode?: string; kind?: OutboxKind },
   t: Translate,
 ): string {
   const own = HELD_BY_KIND.get(held.kind ?? '')?.get(held.rejectedCode ?? '');
@@ -285,7 +288,8 @@ export function heldReason(
   // Ruling 242: the API's own code of a 403 that carries no other one.
   if (held.rejectedCode === 'FORBIDDEN') return t(HELD_NOT_ALLOWED);
   const press = HELD_PRESS.get(held.rejectedCode ?? '');
-  return press ? t(press) : held.rejectedReason;
+  if (press) return t(press);
+  return kindOf(held) === 'lineup' ? t(LINEUP_REFUSED) : held.rejectedReason;
 }
 
 /** A refusal the pad knows by its `code`, or null. */

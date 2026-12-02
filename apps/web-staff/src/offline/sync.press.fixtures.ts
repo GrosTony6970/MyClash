@@ -112,8 +112,29 @@ export interface Answer {
 
 const LEVEL_DOOR = 'level-resolution/advance';
 
+/**
+ * The row the line-up door saves for a change of fighter: one row per bout, team and turn (an
+ * overwrite keeps the id and moves `recordedAt` on), the member's name from its row's id.
+ */
+export function savedLineup(matchId: string, body: Record<string, unknown>, nth: number) {
+  const teamSlotId = body['teamSlotId'] as string | null;
+  return {
+    id: `lu-${matchId}-${String(body['teamId'])}-${String(body['turn'])}`,
+    teamId: body['teamId'],
+    turn: body['turn'],
+    position: body['position'],
+    teamSlotId,
+    name: teamSlotId ? `name of ${teamSlotId}` : null,
+    removed: false,
+    occurredAt: body['occurredAt'],
+    recordedAt: new Date(Date.parse('2026-10-10T11:00:00.000Z') + nth * 1000).toISOString(),
+    voided: false,
+  };
+}
+
 /** How the server answers a write it takes: a clock, the open round, or the saved row's id. */
-function taken(door: string, matchId: string, nth: number): Answer {
+function taken(door: string, matchId: string, nth: number, body: Record<string, unknown>): Answer {
+  if (door === 'lineups') return { status: 201, body: savedLineup(matchId, body, nth) };
   if (door === 'clock') return { status: 200, body: { status: 'running', matchId } };
   if (door === 'rounds/advance') return { status: 200, body: { currentRound: 2 } };
   if (door === 'rounds/end') return { status: 200, body: { redScore: 0, blueScore: 0 } };
@@ -128,6 +149,9 @@ function callOf(door: string, matchId: string, body: Record<string, unknown>): s
   if (door === 'clock') return `clock ${matchId} ${String(body['action'])}`;
   if (door.startsWith('rounds/')) return `${door} ${matchId} ${String(body['round'])}`;
   if (door === LEVEL_DOOR) return `level ${matchId} ${String(body['step'])}`;
+  if (door === 'lineups') {
+    return `lineups ${matchId} ${String(body['teamId'])} ${String(body['turn'])} ${String(body['position'])}`;
+  }
   return `${door} ${matchId}`;
 }
 
@@ -152,7 +176,8 @@ export function mockServer(
       const call = callOf(String(door), String(matchId), body);
       calls.push(call);
       bodies.push(body);
-      const said = answer(call, calls.length) ?? taken(String(door), String(matchId), calls.length);
+      const said =
+        answer(call, calls.length) ?? taken(String(door), String(matchId), calls.length, body);
       // A real Response: the engine reads a 503's body twice (`isMadeUpAnswer`, then the filing).
       return Promise.resolve(
         new Response(JSON.stringify(said.body ?? {}), { status: said.status }),
@@ -175,6 +200,9 @@ function named(row: OutboxEntry): string {
   if (row.kind === 'press') return `press ${row.pressAction}`;
   if (row.kind === 'round') return `round ${row.roundAction} ${row.round}`;
   if (row.kind === 'level') return `level ${row.level?.kind} ${row.level?.step}`;
+  if (row.kind === 'lineup') {
+    return `lineup ${row.lineup?.teamId} ${row.lineup?.turn} ${row.lineup?.position}`;
+  }
   return 'hit';
 }
 
