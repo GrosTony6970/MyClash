@@ -38,6 +38,11 @@ describe('a team’s list in the picker', () => {
     expect(html).not.toContain('aria-pressed');
   });
 
+  // T6 review Minor 6: "Who starts?" and "Change fighter" share the list, so a neutral test id.
+  it('is found by the picker’s side test id and its corner', () => {
+    expect(drawn(null)).toContain('data-testid="fighter-picker-side" data-corner="red"');
+  });
+
   it('checks the pick alone', () => {
     const checked = [...drawn('seat-2').matchAll(/aria-checked="(true|false)"/g)].map((m) => m[1]);
 

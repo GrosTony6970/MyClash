@@ -86,16 +86,33 @@ const hitAt = (seconds: number) =>
     bout: BOUT,
   });
 
-const card = () =>
-  queueCard({
-    matchId: 'm1',
-    sequence: 2,
-    side: { kind: 'team', id: LYON },
-    bout: BOUT,
-    directCard: 'yellow',
-    reason: 'Excessive force',
-    cardedColor: 'red',
-  });
+/**
+ * Runs `enter` with the tablet's clock at `seconds` after 10:00: the card, the protest and the
+ * sent mark read the clock themselves. Only `Date` is faked; the store's timers stay real.
+ */
+async function atSecond<T>(seconds: number, enter: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(AT_TEN.wall + seconds * 1000);
+  try {
+    return await enter();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/** A yellow card for Lyon, tapped `seconds` after 10:00. */
+const card = (seconds: number) =>
+  atSecond(seconds, () =>
+    queueCard({
+      matchId: 'm1',
+      sequence: 2,
+      side: { kind: 'team', id: LYON },
+      bout: BOUT,
+      directCard: 'yellow',
+      reason: 'Excessive force',
+      cardedColor: 'red',
+    }),
+  );
 
 describe('rewritesChange', () => {
   const ben = { tappedAt: 1_000, clientUuid: 'uuid-ben', outboxId: 5 };
@@ -244,26 +261,29 @@ describe('the clock ran since the change (ruling 1226)', () => {
 });
 
 describe('a sheet entry since the change (ruling 1190): the next pick is a new turn', () => {
+  // Ben is picked at 10:00:01; each entry is tapped at 10:00:05.
   it.each([
     ['a hit', () => hitAt(5)],
-    ['a card', card],
+    ['a card', () => card(5)],
     [
       'a protest',
       () =>
-        queueProtest({
-          matchId: 'm1',
-          sequence: 3,
-          side: { kind: 'team', id: LYON },
-          clockTimeMs: null,
-          round: 1,
-          bout: BOUT,
-          cardedColor: 'red',
-        }),
+        atSecond(5, () =>
+          queueProtest({
+            matchId: 'm1',
+            sequence: 3,
+            side: { kind: 'team', id: LYON },
+            clockTimeMs: null,
+            round: 1,
+            bout: BOUT,
+            cardedColor: 'red',
+          }),
+        ),
     ],
     [
       'a held card (refused, in the inbox)',
       async () => {
-        await card();
+        await card(5);
         const row = await db.outbox.filter((one) => one.kind === 'penalty').first();
         await quarantine(row!.id!, 'refused', 'bout_locked');
         expect(await db.rejected.count()).toBe(1);
@@ -274,9 +294,11 @@ describe('a sheet entry since the change (ruling 1190): the next pick is a new t
       async () => {
         const id = await hitAt(5);
         const row = (await db.outbox.get(id))!;
-        await markSynced(id, row.clientUuid, 'm1', 1, 'server-hit');
+        await atSecond(5, () => markSynced(id, row.clientUuid, 'm1', 1, 'server-hit'));
       },
     ],
+    // The plan's `≥`: an entry at the very millisecond of the tap counts.
+    ['a hit at the same millisecond as the change', () => hitAt(1)],
   ])('%s', async (_, enter) => {
     await annaFromRead();
     await change(BEN, 1);

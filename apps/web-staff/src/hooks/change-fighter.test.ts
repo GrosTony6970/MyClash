@@ -273,6 +273,14 @@ describe('the screens', () => {
     expect(read('components', 'ScoringColumn.tsx')).toContain('{!readOnly && changeFighter}');
   });
 
+  // T6 review Minor 3. The guard stays a `false` child, never a component that draws nothing:
+  // the on-piste line hides for a team with no line-up only when it is handed no button.
+  it('only a team with a named member gets the button', () => {
+    expect(view).toMatch(
+      /const changeFighterOf = \(corner: PickerCorner\) =>\s+namedCorners\(match\)\.includes\(corner\) && \(\s+<ChangeFighterButton/,
+    );
+  });
+
   it('ruling 1188: nothing asks it in the middle of a round; only its button does', () => {
     expect(view.match(/askChange/g)).toHaveLength(1);
   });

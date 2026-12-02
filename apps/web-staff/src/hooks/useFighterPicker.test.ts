@@ -73,3 +73,18 @@ describe('the Start of a team bout, on the screen', () => {
     expect(await db.outbox.count()).toBe(0);
   });
 });
+
+describe('"Change fighter" at a halt, on the screen', () => {
+  // T6 review Minor 2: the tap read who is on with no catch; a store fault said nothing.
+  it('a tablet that cannot read who is on says "not saved" and opens nothing', async () => {
+    vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('the store is closed'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await usePickerNow().askChange('red');
+
+    expect(setError).toHaveBeenCalledWith('scoring.lice.hitNotSaved');
+    expect(logged).toHaveBeenCalled();
+    expect(usePickerNow().question).toBeNull();
+    expect(await db.outbox.count()).toBe(0);
+  });
+});

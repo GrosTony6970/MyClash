@@ -21,7 +21,7 @@ function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
     return t('pad.whoStarts.titleRound', { round: question.occasion.round });
   }
   if (question?.occasion.kind === 'change') {
-    return t('pad.changeFighter.title', { team: question.sides[0]?.teamName ?? '' });
+    return t('pad.changeFighter.title', { team: question.sides[0].teamName });
   }
   return t('pad.whoStarts.title');
 }
@@ -107,7 +107,7 @@ export function SideList({
   const nameId = useId();
   // One pick per team: a radio group named by the team (Tab to an entry, Space or Enter picks it).
   return (
-    <div data-testid="who-starts-side" data-corner={side.corner}>
+    <div data-testid="fighter-picker-side" data-corner={side.corner}>
       <p id={nameId} className="mb-2 text-sm font-bold uppercase tracking-wide text-foreground">
         {side.teamName}
       </p>

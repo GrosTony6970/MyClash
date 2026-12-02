@@ -66,7 +66,8 @@ export type WhoStartsOccasion =
 
 export interface WhoStartsQuestion {
   occasion: WhoStartsOccasion;
-  sides: SideQuestion[];
+  /** At least one side: a question with no side is none (`questionOf` gives null). */
+  sides: [SideQuestion, ...SideQuestion[]];
 }
 
 /** The pick of each side asked, by its entry's key. */
@@ -217,7 +218,8 @@ export function questionOf(
     if (occasion.kind === 'start' && on !== null) return [];
     return [{ ...side, ...preChosen(entries, on, occasion) }];
   });
-  return sides.length > 0 ? { occasion, sides } : null;
+  const [first, ...rest] = sides;
+  return first ? { occasion, sides: [first, ...rest] } : null;
 }
 
 const pickedEntry = (side: SideQuestion, picks: WhoStartsPicks) =>
