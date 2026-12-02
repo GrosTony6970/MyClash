@@ -6,7 +6,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { failCall, LOST, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  selectsFor,
+  writesTo,
+} from '../../common/testing/supabase-chain';
 import { CsvImportService } from './csv-import.service';
 import { PersonsService } from './persons.service';
 
@@ -33,14 +38,16 @@ const profile = (id: string) => ({
   account_deleted_at: null,
 });
 
-function adding(dto: object, roster: object[] = []) {
+function adding(dto: object, roster: object[] = [], resolved: object = {}) {
   const db = mockSupabase({
     persons: { rows: roster as never, returning: { id: 'p-new', clubs: null } },
     global_persons: { rows: [profile('gp-marc'), profile('gp-anna')] },
     clubs: { rows: [], returning: { id: 'club-new' } },
   });
   const resolver = {
-    resolveOrCreateGlobalPerson: vi.fn().mockResolvedValue({ id: 'gp-new', mintReason: null }),
+    resolveOrCreateGlobalPerson: vi
+      .fn()
+      .mockResolvedValue({ id: 'gp-new', mintReason: null, ...resolved }),
   };
   const csv = new CsvImportService();
   const service = new PersonsService(db as never, csv, {} as never, resolver as never);
@@ -107,6 +114,14 @@ describe('a read of a Club that failed is no "no Club"', () => {
     await expect(press()).rejects.toThrow(lostOf('the read of global_persons'));
     expect(asked()).toBe(true);
     expect(db.writes).toEqual([]);
+  });
+
+  it("a profile the resolver just made is not read: its Club is the add's, none", async () => {
+    // Read and failed, the add left a new profile that no row holds.
+    const { db, press } = adding({}, [], { created: true });
+    await press();
+    expect(selectsFor(db.from, 'global_persons')).not.toContain('club_id');
+    expect(writesTo(db, 'persons')[0]?.row).toMatchObject({ club_id: null });
   });
 
   it('the look for a Club by its name: no second Club, nobody saved', async () => {

@@ -198,6 +198,10 @@ export class PersonsService {
     // An explicit link from the UI mints nothing by definition, so only the
     // resolver branch can raise the alarm.
     let mintedIdentity: IdentityMintReason | null = null;
+    // A profile the resolver just made has the add's Club (none): its Club is not read, so a
+    // failed read never leaves a new profile with no row (it cannot be read before: the resolver
+    // names the profile).
+    let profileMade = false;
     if (!globalPersonId) {
       const resolved = await this.globalPersonResolver.resolveOrCreateGlobalPerson({
         givenName: dto.givenName,
@@ -210,6 +214,7 @@ export class PersonsService {
       });
       globalPersonId = resolved.id;
       mintedIdentity = resolved.mintReason;
+      profileMade = resolved.created;
     }
 
     // If the caller didn't supply a club, inherit it from the linked
@@ -217,7 +222,7 @@ export class PersonsService {
     // in sync at insert time so the tournament-query views can drop
     // the local/global COALESCE on every read. NULL stays NULL —
     // independent / unaffiliated fighters are a real domain case.
-    if (!resolvedClubId) {
+    if (!resolvedClubId && !profileMade) {
       const { data: gp, error: gpError } = await this.supabase.service
         .from('global_persons')
         .select('club_id')
