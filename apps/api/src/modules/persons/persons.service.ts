@@ -458,11 +458,17 @@ export class PersonsService {
         continue;
       }
 
-      // Resolve or create club
-      let clubId: string | null = null;
-      if (row.club || row.club_abv) {
-        clubId = await this.resolveOrCreateClub(row.club, row.club_abv, row.club_city, report);
+      // A failed look for a Club: not saved, so that a new import offers the row again.
+      const linkTo = pick === 'failed' ? null : pick.linkTo;
+      const clubs = await this.clubsOfRow(row, linkTo, report).catch((cause: unknown) => {
+        this.logger.warn(`import: row on line ${row.line} not saved: ${logReason(cause)}`);
+        return null;
+      });
+      if (clubs === null) {
+        report.invalid.push({ line: row.line, reason: 'not_saved', raw });
+        continue;
       }
+      const { clubId, profileClubId } = clubs;
 
       // Insert person
       const { data: newPerson, error } = await this.supabase.service
@@ -493,7 +499,7 @@ export class PersonsService {
 
       const personId = (newPerson as { id: string }).id;
 
-      const minted = await this.giveProfile(personId, row, pick, clubId);
+      const minted = await this.giveProfile(personId, row, pick, { clubId, profileClubId });
       if (minted === 'failed') {
         const name = `${row.given_name} ${row.family_name}`.trim();
         report.withoutProfile.push({ line: row.line, name, reason: 'saved_without_profile' });
@@ -758,7 +764,34 @@ export class PersonsService {
     return (newClub as { id: string }).id;
   }
 
-  /** CSV-flavoured wrapper: resolves a club name and also records it for the import report. */
+  /**
+   * A row's Club, then, for a row linked to a profile and naming no Club, the profile's Club (it
+   * goes on the row with the link). Asked before the row is saved. A look that failed throws: read
+   * as "no Club", the import made a second one, or saved the row without the profile's.
+   */
+  private async clubsOfRow(
+    row: CsvRow,
+    linkTo: string | null,
+    report: CsvImportReport,
+  ): Promise<{ clubId: string | null; profileClubId: string | null }> {
+    const clubId =
+      row.club || row.club_abv
+        ? await this.resolveOrCreateClub(row.club, row.club_abv, row.club_city, report)
+        : null;
+    if (clubId || !linkTo) return { clubId, profileClubId: null };
+    const { data, error } = await this.supabase.service
+      .from('global_persons')
+      .select('club_id')
+      .eq('id', linkTo)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
+    return { clubId, profileClubId: (data as { club_id: string | null } | null)?.club_id ?? null };
+  }
+
+  /**
+   * CSV-flavoured wrapper: resolves a club name and also records it for the import report. A failed
+   * look throws: read as "no such Club", it made a second one.
+   */
   private async resolveOrCreateClub(
     clubName: string | undefined,
     clubAbv: string | undefined,
@@ -767,17 +800,19 @@ export class PersonsService {
   ): Promise<string | null> {
     const searchTerm = clubAbv ?? clubName ?? '';
 
-    const { data: matches } = await this.supabase.service
+    const { data: matches, error: lookError } = await this.supabase.service
       .rpc('find_club_by_name', { search_name: searchTerm, threshold: 0.4 })
       .limit(1);
+    if (lookError) throw databaseFailed('the call of find_club_by_name', lookError);
 
     const first = (matches as Array<{ id: string; name: string; confidence: string }> | null)?.[0];
     if (first) return first.id;
 
     if (clubAbv && clubName) {
-      const { data: nameMatches } = await this.supabase.service
+      const { data: nameMatches, error: nameError } = await this.supabase.service
         .rpc('find_club_by_name', { search_name: clubName, threshold: 0.4 })
         .limit(1);
+      if (nameError) throw databaseFailed('the call of find_club_by_name', nameError);
       const nameFirst = (nameMatches as Array<{ id: string }> | null)?.[0];
       if (nameFirst) return nameFirst.id;
     }
@@ -965,11 +1000,11 @@ export class PersonsService {
     personId: string,
     row: CsvRow,
     pick: { linkTo: string | null } | 'failed',
-    clubId: string | null,
+    clubs: { clubId: string | null; profileClubId: string | null },
   ): Promise<IdentityMintReason | 'failed' | null> {
     if (pick === 'failed') return 'failed';
     try {
-      return await this.applyGlobalPersonDecision(personId, row, pick.linkTo, clubId);
+      return await this.applyGlobalPersonDecision(personId, row, pick.linkTo, clubs);
     } catch (cause) {
       this.logger.warn(`import: no profile for person ${personId}: ${logReason(cause)}`);
       return 'failed';
@@ -1016,24 +1051,15 @@ export class PersonsService {
     personId: string,
     row: CsvRow,
     linkTo: string | null,
-    clubId: string | null,
+    { clubId, profileClubId }: { clubId: string | null; profileClubId: string | null },
   ): Promise<IdentityMintReason | null> {
     if (!linkTo) return this.resolveProfile(personId, row, clubId);
 
-    // Inherit the global profile's club when the CSV row didn't
-    // supply one. Keeps persons.club_id consistent with
-    // global_persons.club_id at link time so views can drop the
-    // local/global COALESCE.
+    // Inherit the global profile's club when the CSV row didn't supply one (`clubsOfRow` read it
+    // before the save). Keeps persons.club_id consistent with global_persons.club_id at link time
+    // so views can drop the local/global COALESCE.
     const updates: { global_person_id: string; club_id?: string } = { global_person_id: linkTo };
-    if (!clubId) {
-      const { data: gp } = await this.supabase.service
-        .from('global_persons')
-        .select('club_id')
-        .eq('id', linkTo)
-        .maybeSingle();
-      const inherited = (gp as { club_id: string | null } | null)?.club_id ?? null;
-      if (inherited) updates.club_id = inherited;
-    }
+    if (!clubId && profileClubId) updates.club_id = profileClubId;
     await this.linkProfile(personId, updates);
     return null;
   }
