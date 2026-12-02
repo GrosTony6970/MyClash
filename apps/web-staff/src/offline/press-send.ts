@@ -8,7 +8,7 @@
  * and answers a press that is already true as done.
  */
 import { fetchRenewingLogin, type components } from '@myclash/api-client';
-import { isTap, type OutboxEntry } from './db';
+import { holdsItsBout, isTap, type OutboxEntry } from './db';
 import { pressTimes, tabletTime, type TabletTime } from './press-age';
 
 /** The server's word for "another press was saved in the same moment": send it again later. */
@@ -162,6 +162,8 @@ export class BoutOrder {
   constructor(private readonly held: Set<string>) {}
 
   waits(entry: OutboxEntry): Waits | null {
+    // A row that does not hold its bout stands apart: its bout's rows never hold it back.
+    if (!holdsItsBout(entry)) return null;
     if (this.held.has(entry.matchId)) return 'behind-held';
     const before = this.unsent.get(entry.matchId);
     if (!before) return null;
@@ -170,6 +172,8 @@ export class BoutOrder {
 
   /** What became of a row this pass sent. */
   note(entry: OutboxEntry, outcome: 'sent' | 'held' | 'failed' | 'offline'): void {
+    // Nor does it hold them back, held or unsent.
+    if (!holdsItsBout(entry)) return;
     const press = isTap(entry);
     if (outcome === 'held') this.held.add(entry.matchId);
     if (outcome !== 'failed' && outcome !== 'offline') return;

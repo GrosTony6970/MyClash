@@ -13,6 +13,7 @@ const state = (over: Partial<SyncState>): SyncState => ({
   rejectedCount: 0,
   sendableCount: 0,
   heldPressCount: 0,
+  heldBoutCount: 0,
   freeCount: 1,
   ...over,
 });

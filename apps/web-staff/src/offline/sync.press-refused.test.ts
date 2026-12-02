@@ -165,9 +165,9 @@ describe('a press refused for another cause', () => {
 describe('what the bar says of it', () => {
   it.each(CALLERS)('%s: no "hits not sent" while none waits', (_code, status, queued, none) => {
     const phase = syncPhaseOf('online', status);
-    expect(syncBarLabel(phase, 0, t, 0, 0)).toBe(`⚠ ${none}`);
-    expect(syncBarLabel(phase, 3, t, 0, 0), 'a held hit is not a waiting one').toBe(`⚠ ${none}`);
-    expect(syncBarLabel(phase, 0, t, 1, 0)).toBe(`⚠ ${queued}`);
+    expect(syncBarLabel(phase, 0, t, 0, 0, 0)).toBe(`⚠ ${none}`);
+    expect(syncBarLabel(phase, 3, t, 0, 0, 3), 'a held hit is not a waiting one').toBe(`⚠ ${none}`);
+    expect(syncBarLabel(phase, 0, t, 1, 0, 0)).toBe(`⚠ ${queued}`);
   });
 
   it('still offers the account’s sign-out, which is why the bar turns red', () => {
@@ -191,7 +191,7 @@ describe('the pad’s screens', () => {
   it('draw the bar’s sentence from the hits that wait', () => {
     const bar = read('src', 'components', 'SyncBar.tsx');
     expect(bar).toContain(
-      '{syncBarLabel(phase, rejected, t, pending, syncState?.heldPressCount ?? 0)}',
+      '{syncBarLabel(phase, rejected, t, pending, syncState?.heldPressCount ?? 0, heldBouts)}',
     );
   });
 });

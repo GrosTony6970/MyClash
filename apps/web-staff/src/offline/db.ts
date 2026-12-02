@@ -54,8 +54,10 @@ export type OutboxKind = 'exchange' | 'penalty' | 'press' | 'round' | 'level' | 
 /**
  * What kind of row this is. The one reader of `kind`: a caller switches on the
  * answer with no `default`, so a fifth kind is a compile error in each place.
+ * Generic: a row whose kind is narrowed (`holdsItsBout`) answers that narrower kind.
  */
-export const kindOf = (entry: { kind?: OutboxKind }): OutboxKind => entry.kind ?? 'exchange';
+export const kindOf = <K extends OutboxKind>(entry: { kind?: K }): K | 'exchange' =>
+  entry.kind ?? 'exchange';
 
 /**
  * Is this row a tap on a button of the bout (a clock press, a round press, a
@@ -74,6 +76,51 @@ export function isTap(entry: { kind?: OutboxKind }): boolean {
     case 'exchange':
     case 'protest':
       return false;
+  }
+}
+
+/**
+ * Is this row an entry of the bout's sheet (a hit, a card, a protest)? It takes
+ * a number of the bout's sequence, a fresh sequence can cure its 400, it is a
+ * line of the bout's list, and the undo can take it back. Named apart from
+ * `!isTap`, so a kind that is neither a tap nor an entry gets its own answer.
+ */
+export function isSheetEntry(entry: { kind?: OutboxKind }): boolean {
+  switch (kindOf(entry)) {
+    case 'exchange':
+    case 'penalty':
+    case 'protest':
+      return true;
+    case 'press':
+    case 'round':
+    case 'level':
+      return false;
+  }
+}
+
+/** The kinds of the rows that hold their bout (`holdsItsBout`). */
+export type HoldsBoutKind = Exclude<OutboxKind, 'lineup'>;
+
+/**
+ * Does this row take part in its bout's order? A held one holds the bout (the
+ * bout's rows wait behind it), and the bout's held or failed rows hold it back.
+ * A row that does not holds only itself: nothing of its bout waits for it, and
+ * it waits for nothing of its bout.
+ *
+ * A type guard, generic over the row: `heldRows.find(holdsItsBout)` keeps the
+ * row's own type, with its kind narrowed, so `heldRowNotice` takes only such a row.
+ */
+export function holdsItsBout<T extends { kind?: OutboxKind }>(
+  row: T,
+): row is T & { kind?: HoldsBoutKind } {
+  switch (kindOf(row)) {
+    case 'exchange':
+    case 'penalty':
+    case 'protest':
+    case 'press':
+    case 'round':
+    case 'level':
+      return true;
   }
 }
 

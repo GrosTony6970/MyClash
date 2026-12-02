@@ -33,7 +33,7 @@ import {
   type CallerRefusal,
 } from './caller-refusal';
 import { canSendAgain } from './can-send-again';
-import { isTap, kindOf, type OutboxEntry, type RoundPress } from './db';
+import { holdsItsBout, isSheetEntry, isTap, kindOf, type OutboxEntry, type RoundPress } from './db';
 import { isDrillActive } from './drill';
 import {
   classifySyncFailure,
@@ -89,6 +89,8 @@ export interface SyncState {
   sendableCount: number;
   /** The held ones that are presses of the clock or of a round button (`isTap`). */
   heldPressCount: number;
+  /** The held ones that hold their bout (`holdsItsBout`): the rest of their match waits. */
+  heldBoutCount: number;
   /** The queued rows a send can try: not the ones that wait behind a held row of their bout. */
   freeCount: number;
   /** Last error message, if status === 'error' */
@@ -235,6 +237,7 @@ export class SyncEngine {
       rejectedCount: rejected,
       sendableCount: held.filter(canSendAgain).length,
       heldPressCount: held.filter(isTap).length,
+      heldBoutCount: held.filter(holdsItsBout).length,
       freeCount: rejected > 0 ? await freeToSend(held) : pendingCount,
       lastError,
     };
@@ -487,7 +490,7 @@ export class SyncEngine {
     // A press holds no sequence: another one cannot cure it. Held with its code
     // (a locked bout, a round that waits, a level bout at its time). A round
     // press the same.
-    if (isTap(entry)) {
+    if (!isSheetEntry(entry)) {
       await quarantine(entry.id!, body.message ?? `HTTP ${res.status}`, body.code);
       return 'held';
     }

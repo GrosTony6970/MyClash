@@ -8,7 +8,14 @@
  * Pure, out of the component: web-staff has no React test setup.
  */
 
-import { kindOf, type BoutNames, type OutboxKind, type RejectedEntry } from '../offline/db';
+import {
+  holdsItsBout,
+  kindOf,
+  type BoutNames,
+  type HoldsBoutKind,
+  type OutboxKind,
+  type RejectedEntry,
+} from '../offline/db';
 import type { ClockPress } from '@myclash/types';
 import type { ConfirmOptions } from '@myclash/ui';
 import { cardWord } from './card-word';
@@ -87,13 +94,19 @@ export function heldLevelLabel(level: RejectedEntry['level'], t: Translate): str
 }
 
 /**
+ * A held row that holds its bout (`holdsItsBout`): the only one the clock's notice
+ * is said of, since the rows of its bout wait behind it.
+ */
+type HoldsBout = { kind?: HoldsBoutKind };
+
+/**
  * What the bout's screen says at the clock while the inbox holds a row of this
  * bout: what was refused, why, and that what is pressed now waits behind it.
  * Null with no held row. A hit and a card stop their bout as a press does
  * (operator, 2026-10-10), so the official is told the same way.
  */
 /** The notice's first sentence, by the kind of the held row. No `default`. */
-function heldWhat(held: Pick<RejectedEntry, 'kind'>, t: Translate): string {
+function heldWhat(held: HoldsBout, t: Translate): string {
   switch (kindOf(held)) {
     case 'press':
       return t('scoring.clock.pressHeld');
@@ -109,7 +122,7 @@ function heldWhat(held: Pick<RejectedEntry, 'kind'>, t: Translate): string {
 }
 
 export function heldRowNotice(
-  held: Pick<RejectedEntry, 'kind' | 'rejectedReason' | 'rejectedCode'> | undefined,
+  held: (Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode'> & HoldsBout) | undefined,
   t: Translate,
 ): string | null {
   if (!held) return null;
@@ -175,14 +188,16 @@ export function discardQuestion(held: Pick<RejectedEntry, 'kind'>, t: Translate)
 
 /**
  * How many entries "Discard all of this match" takes off the tablet: the rows
- * of the bout the inbox holds, and the rows that wait behind them.
+ * of the bout the inbox holds that hold their bout (`holdsItsBout`, what
+ * `discardBoutOf` deletes), and the rows that wait behind them.
  */
 export function boutEntryCount(
   entry: Pick<RejectedEntry, 'matchId'>,
-  held: readonly Pick<RejectedEntry, 'matchId'>[],
+  held: readonly Pick<RejectedEntry, 'matchId' | 'kind'>[],
   waiting: number,
 ): number {
-  return held.filter((row) => row.matchId === entry.matchId).length + waiting;
+  const ofBout = held.filter((row) => row.matchId === entry.matchId && holdsItsBout(row));
+  return ofBout.length + waiting;
 }
 
 /**

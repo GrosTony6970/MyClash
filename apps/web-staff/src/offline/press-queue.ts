@@ -12,6 +12,7 @@
 import type { ClockPress } from '@myclash/types';
 import {
   db,
+  holdsItsBout,
   isTap,
   type BoutNames,
   type LevelPress,
@@ -181,11 +182,12 @@ export async function holdsPress(): Promise<boolean> {
 /**
  * The bouts that hold a refused row: their rows wait behind it. A hit or a
  * card as much as a press (operator, 2026-10-10): an End sent past a held hit
- * would end the bout on the server without it.
+ * would end the bout on the server without it. Only a row that holds its bout
+ * (`holdsItsBout`).
  */
 export async function boutsBehindHeldRow(): Promise<Set<string>> {
   const held = await db.rejected.toArray();
-  return new Set(held.map((row) => row.matchId));
+  return new Set(held.filter(holdsItsBout).map((row) => row.matchId));
 }
 
 /** The refused rows of one bout, oldest first: what the bout's screen says at the clock. */
@@ -209,9 +211,15 @@ export async function holdsBack(heldId: number): Promise<boolean> {
  * queued row of the bout, as `BoutOrder` holds them all. A row with a place
  * BEFORE the held one waits too: a hit that met a server fault stays queued
  * while the hit after it goes and is refused.
+ *
+ * Only rows that hold their bout (`holdsItsBout`): a held row that does not
+ * holds nothing back, and a queued one does not wait.
  */
-export function waitingBehind(held: Pick<RejectedEntry, 'matchId'>): Promise<number> {
-  return db.outbox.where('matchId').equals(held.matchId).count();
+export async function waitingBehind(
+  held: Pick<RejectedEntry, 'matchId' | 'kind'>,
+): Promise<number> {
+  if (!holdsItsBout(held)) return 0;
+  return db.outbox.where('matchId').equals(held.matchId).filter(holdsItsBout).count();
 }
 
 /**
@@ -225,13 +233,28 @@ export function waitingBehind(held: Pick<RejectedEntry, 'matchId'>): Promise<num
  * still held: it is read again here, in one write transaction with the
  * deletes. Gone (a Retry put it back in the queue): nothing is deleted, and 0
  * is the answer.
+ *
+ * Only rows that hold their bout (`holdsItsBout`) go: a held row that does not
+ * takes only itself.
  */
 export function discardBoutOf(heldId: number): Promise<number> {
   return db.transaction('rw', db.outbox, db.rejected, async () => {
     const held = await db.rejected.get(heldId);
     if (!held) return 0;
-    const refused = await db.rejected.where('matchId').equals(held.matchId).delete();
-    const waiting = await db.outbox.where('matchId').equals(held.matchId).delete();
+    if (!holdsItsBout(held)) {
+      await db.rejected.delete(heldId);
+      return 1;
+    }
+    const refused = await db.rejected
+      .where('matchId')
+      .equals(held.matchId)
+      .filter(holdsItsBout)
+      .delete();
+    const waiting = await db.outbox
+      .where('matchId')
+      .equals(held.matchId)
+      .filter(holdsItsBout)
+      .delete();
     return refused + waiting;
   });
 }
@@ -239,10 +262,13 @@ export function discardBoutOf(heldId: number): Promise<number> {
 /**
  * How many queued rows a send can try now: the ones of a bout that holds no
  * refused row. The bar offers Retry only while this, or a curable held row,
- * gives it something to do (ruling 291).
+ * gives it something to do (ruling 291). The bouts that wait are those of a
+ * held row that holds its bout (`holdsItsBout`).
  */
-export async function freeToSend(held: readonly Pick<RejectedEntry, 'matchId'>[]): Promise<number> {
-  const waits = new Set(held.map((row) => row.matchId));
+export async function freeToSend(
+  held: readonly Pick<RejectedEntry, 'matchId' | 'kind'>[],
+): Promise<number> {
+  const waits = new Set(held.filter(holdsItsBout).map((row) => row.matchId));
   const rows = await db.outbox.toArray();
   return rows.filter((row) => !waits.has(row.matchId)).length;
 }

@@ -303,8 +303,10 @@ describe('what needs the network while presses wait', () => {
 
 describe('a row of the bout the server refused', () => {
   it('is said at the clock, as an alert, with its reason and the way out', () => {
-    // A press, a hit or a card: the oldest held row of the bout (`heldRowNotice`).
-    expect(view).toContain('const heldPressNotice = heldRowNotice(padClock.heldRows[0], t);');
+    // A press, a hit or a card: the oldest held row that holds the bout (`heldRowNotice`).
+    expect(view).toContain(
+      'const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);',
+    );
     expect(view).toContain('heldPressNotice={heldPressNotice}');
     // The bar offers Retry for what a send can try, not for the rows that wait behind it.
     expect(read('components', 'SyncBar.tsx')).toContain('pending={syncState?.freeCount ?? 0}');

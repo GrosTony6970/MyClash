@@ -30,7 +30,7 @@ import {
   tabletResult,
   tabletWinner,
 } from '../offline/pad-clock';
-import type { PressedOn } from '../offline/db';
+import { holdsItsBout, type PressedOn } from '../offline/db';
 import { queuePress } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
 import { readMatchConfig } from '../lib/match-config-read';
@@ -653,10 +653,10 @@ export function MatchView({
       ? ownResult
       : serverResult;
 
-  // A row of this bout the server refused, a press, a hit or a card: said at
-  // the clock, with the way out. The rows of this bout wait behind it until
-  // the inbox acts.
-  const heldPressNotice = heldRowNotice(padClock.heldRows[0], t);
+  // The oldest row of this bout the server refused that holds its bout (a
+  // press, a hit, a card): said at the clock, with the way out. The rows of
+  // this bout wait behind it until the inbox acts.
+  const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);
 
   // A hit or a card was written on the tablet. The press reads nothing from
   // the server (ruling 316): the engine says the new count, which shows the

@@ -8,8 +8,16 @@
  */
 
 import { canSendAgain } from './can-send-again';
-import { db, isTap, kindOf, type OutboxEntry, type OutboxKind, type RejectedEntry } from './db';
+import {
+  db,
+  isSheetEntry,
+  kindOf,
+  type OutboxEntry,
+  type OutboxKind,
+  type RejectedEntry,
+} from './db';
 import { tabletTime } from './press-age';
+import { openRoundFor } from './queued-context';
 import { sideFields, type QueuedSide } from './queued-side';
 
 // ── Write ─────────────────────────────────────────────────────────────────────
@@ -62,15 +70,6 @@ export async function enqueue({
       attempts: 0,
     }),
   );
-}
-
-/** The round a hit or a card belongs to: the screen's, or the one a queued "Start round" opens. */
-async function openRoundFor(entry: { matchId: string; round?: number }): Promise<number> {
-  const queued = await db.outbox.where('matchId').equals(entry.matchId).toArray();
-  const opened = queued
-    .filter((row) => kindOf(row) === 'round' && row.roundAction === 'advance')
-    .map((row) => row.round ?? 0);
-  return Math.max(entry.round ?? 0, ...opened);
 }
 
 /** A card's row in the queue: what every card carries, around its side (`QueuedSide`). */
@@ -258,7 +257,7 @@ function backInQueue(held: RejectedEntry, sequence: number): OutboxEntry {
     ...payload
   } = held;
   const place = outboxId === undefined ? {} : { id: outboxId };
-  if (!isTap(held)) return { ...payload, ...place, sequence, attempts: 0 };
+  if (isSheetEntry(held)) return { ...payload, ...place, sequence, attempts: 0 };
   return { ...payload, ...place, attempts: 0 };
 }
 
@@ -300,7 +299,7 @@ export async function requeueRejected(): Promise<number> {
       if (entry.id === undefined || !(await db.rejected.get(entry.id))) continue;
       const sequence = nextByMatch.get(entry.matchId) ?? entry.sequence;
       // A press takes no number of the bout's sequence.
-      if (!isTap(entry)) nextByMatch.set(entry.matchId, sequence + 1);
+      if (isSheetEntry(entry)) nextByMatch.set(entry.matchId, sequence + 1);
       await db.outbox.add(backInQueue(entry, sequence));
       await db.rejected.delete(entry.id);
     }

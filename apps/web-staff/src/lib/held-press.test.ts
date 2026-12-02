@@ -126,7 +126,7 @@ describe('the question before every entry of a bout is discarded', () => {
     const hook = read('hooks', 'usePendingOutbox.ts');
     expect(hook).toContain("db.transaction('r', db.outbox, db.rejected, () =>");
     expect(hook).toContain('Promise.all([getPendingForMatch(matchId), heldRowsOf(matchId)]),');
-    expect(hook).toContain('setHolds({ entries, held: refused.length > 0 });');
+    expect(hook).toContain('setHolds({ entries, held: refused.some(holdsItsBout) });');
     expect(hook).toContain('}, [matchId, refreshKey, pendingCount, rejectedCount]);');
     expect(read('hooks', 'useMatchScoringData.ts')).toContain('args.syncRejectedCount,');
     const view = read('components', 'MatchView.tsx');
@@ -209,18 +209,18 @@ describe('the notice at the clock of a bout that holds a refused row', () => {
 
 describe('the bar over a held press', () => {
   it('says the press was refused and its match waits, whatever else is held', () => {
-    expect(syncBarLabel('error', 1, t, 2, 1)).toBe('⚠ scoring.lice.pressRefused');
-    expect(syncBarLabel('error', 3, t, 0, 1)).toBe('⚠ scoring.lice.pressRefused');
+    expect(syncBarLabel('error', 1, t, 2, 1, 1)).toBe('⚠ scoring.lice.pressRefused');
+    expect(syncBarLabel('error', 3, t, 0, 1, 3)).toBe('⚠ scoring.lice.pressRefused');
   });
 
   it('keeps its words for held hits when no press is held', () => {
-    expect(syncBarLabel('error', 1, t, 0, 0)).toContain('scoring.lice.hitsRefused');
-    expect(syncBarLabel('error', 0, t, 1, 0)).toBe('⚠ scoring.lice.syncError');
+    expect(syncBarLabel('error', 1, t, 0, 0, 1)).toContain('scoring.lice.hitsRefused');
+    expect(syncBarLabel('error', 0, t, 1, 0, 0)).toBe('⚠ scoring.lice.syncError');
   });
 
   it('does not reword another state: a session that ended is said first', () => {
-    expect(syncBarLabel('signed-out', 1, t, 1, 1)).toBe('⚠ scoring.lice.sessionEnded');
-    expect(syncBarLabel('offline', 0, t, 1, 1)).toBe('● scoring.lice.offlineQueued');
+    expect(syncBarLabel('signed-out', 1, t, 1, 1, 1)).toBe('⚠ scoring.lice.sessionEnded');
+    expect(syncBarLabel('offline', 0, t, 1, 1, 0)).toBe('● scoring.lice.offlineQueued');
   });
 });
 
@@ -254,10 +254,10 @@ describe('the bar over a refused entry with no network', () => {
   });
 
   it('says the refusal, and that there is no connection', () => {
-    expect(syncBarLabel('offline', 1, t, 3, 0)).toBe(
+    expect(syncBarLabel('offline', 1, t, 3, 0, 1)).toBe(
       `⚠ ${t('scoring.lice.hitsRefused', { count: '1', plural: '' })} · scoring.lice.noConnectionToo`,
     );
-    expect(syncBarLabel('offline', 2, t, 0, 1)).toBe(
+    expect(syncBarLabel('offline', 2, t, 0, 1, 2)).toBe(
       '⚠ scoring.lice.pressRefused · scoring.lice.noConnectionToo',
     );
   });
@@ -269,17 +269,17 @@ describe('the bar over a refused entry with no network', () => {
   // Operator, 2026-10-13: the same in read-only mode. It was grey.
   it('is red in read-only mode too, and says the refusal and "maintenance"', () => {
     expect(syncBarTone('maintenance', 1)).toBe(red);
-    expect(syncBarLabel('maintenance', 1, t, 3, 0)).toBe(
+    expect(syncBarLabel('maintenance', 1, t, 3, 0, 1)).toBe(
       `⚠ ${t('scoring.lice.hitsRefused', { count: '1', plural: '' })} · scoring.lice.maintenanceToo`,
     );
-    expect(syncBarLabel('maintenance', 2, t, 0, 1)).toBe(
+    expect(syncBarLabel('maintenance', 2, t, 0, 1, 2)).toBe(
       '⚠ scoring.lice.pressRefused · scoring.lice.maintenanceToo',
     );
   });
 
   it('read-only mode with no refused entry stays grey, with its own words', () => {
     expect(syncBarTone('maintenance', 0)).toBe(grey);
-    expect(syncBarLabel('maintenance', 0, t, 3, 0)).toBe('● scoring.lice.maintenanceQueued');
+    expect(syncBarLabel('maintenance', 0, t, 3, 0, 0)).toBe('● scoring.lice.maintenanceQueued');
   });
 
   // Nothing tells the pad that read-only mode ended: its Retry stays while a hit waits.
