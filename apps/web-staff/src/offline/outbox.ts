@@ -8,8 +8,16 @@
  */
 
 import { canSendAgain } from './can-send-again';
-import { db, isTap, kindOf, type OutboxEntry, type OutboxKind, type RejectedEntry } from './db';
+import {
+  db,
+  isSheetEntry,
+  kindOf,
+  type OutboxEntry,
+  type OutboxKind,
+  type RejectedEntry,
+} from './db';
 import { tabletTime } from './press-age';
+import { openRoundFor, stampsFor, type BoutSides, type RowStamps } from './queued-context';
 import { sideFields, type QueuedSide } from './queued-side';
 
 // ── Write ─────────────────────────────────────────────────────────────────────
@@ -34,9 +42,13 @@ import { sideFields, type QueuedSide } from './queued-side';
  * queued "Start round" opens, read in the same transaction.
  *
  * A card's or a protest's side comes as one `QueuedSide`: one field is written (`sideFields`).
+ *
+ * Who is on at the tap (slice 2b, call 6) is read here too, never handed in: a hit names the
+ * teams of its bout (`sides`), and `stampsFor` reads who is on for each in this transaction.
  */
 export async function enqueue({
   side,
+  sides,
   ...entry
 }: Omit<
   OutboxEntry,
@@ -48,13 +60,15 @@ export async function enqueue({
   | 'pressOrigin'
   | 'registrationId'
   | 'teamId'
-> & { side?: QueuedSide }): Promise<number> {
+  | keyof RowStamps
+> & { side?: QueuedSide; sides?: BoutSides }): Promise<number> {
   const at = tabletTime();
-  return db.transaction('rw', db.outbox, db.synced, async () =>
+  return db.transaction('rw', db.outbox, db.synced, db.reads, async () =>
     db.outbox.add({
       ...entry,
       ...(side ? sideFields(side) : {}),
       ...(entry.round === undefined ? {} : { round: await openRoundFor(entry) }),
+      ...(await stampsFor(entry, side, sides)),
       pressedPerf: at.page,
       pressOrigin: at.origin,
       sequence: Math.max(entry.sequence, await nextSequence(entry.matchId)),
@@ -62,29 +76,6 @@ export async function enqueue({
       attempts: 0,
     }),
   );
-}
-
-/** The round a hit or a card belongs to: the screen's, or the one a queued "Start round" opens. */
-async function openRoundFor(entry: { matchId: string; round?: number }): Promise<number> {
-  const queued = await db.outbox.where('matchId').equals(entry.matchId).toArray();
-  const opened = queued
-    .filter((row) => kindOf(row) === 'round' && row.roundAction === 'advance')
-    .map((row) => row.round ?? 0);
-  return Math.max(entry.round ?? 0, ...opened);
-}
-
-/** A card's row in the queue: what every card carries, around its side (`QueuedSide`). */
-export function queueCard(
-  card: Omit<Parameters<typeof enqueue>[0], 'kind' | 'clientUuid' | 'occurredAt'> & {
-    side: QueuedSide;
-  },
-): Promise<number> {
-  return enqueue({
-    kind: 'penalty',
-    clientUuid: crypto.randomUUID(),
-    occurredAt: new Date().toISOString(),
-    ...card,
-  });
 }
 
 // ── Read ──────────────────────────────────────────────────────────────────────
@@ -126,7 +117,8 @@ export async function markFailed(id: number, error: string): Promise<void> {
 
 /**
  * Remove an entry from the outbox after successful sync.
- * Also writes to the `synced` table for reconciliation.
+ * Also writes to the `synced` table for reconciliation, with the entry's tap
+ * time (`occurredAt`): a change of fighter reads it, never the send's time.
  */
 export async function markSynced(
   id: number,
@@ -134,6 +126,7 @@ export async function markSynced(
   matchId: string,
   sequence: number,
   serverId: string,
+  occurredAt?: string,
 ): Promise<void> {
   await db.transaction('rw', db.outbox, db.synced, async () => {
     await db.outbox.delete(id);
@@ -143,6 +136,7 @@ export async function markSynced(
       sequence,
       serverId,
       syncedAt: Date.now(),
+      ...(occurredAt === undefined ? {} : { occurredAt }),
     });
   });
 }
@@ -258,7 +252,7 @@ function backInQueue(held: RejectedEntry, sequence: number): OutboxEntry {
     ...payload
   } = held;
   const place = outboxId === undefined ? {} : { id: outboxId };
-  if (!isTap(held)) return { ...payload, ...place, sequence, attempts: 0 };
+  if (isSheetEntry(held)) return { ...payload, ...place, sequence, attempts: 0 };
   return { ...payload, ...place, attempts: 0 };
 }
 
@@ -300,7 +294,7 @@ export async function requeueRejected(): Promise<number> {
       if (entry.id === undefined || !(await db.rejected.get(entry.id))) continue;
       const sequence = nextByMatch.get(entry.matchId) ?? entry.sequence;
       // A press takes no number of the bout's sequence.
-      if (!isTap(entry)) nextByMatch.set(entry.matchId, sequence + 1);
+      if (isSheetEntry(entry)) nextByMatch.set(entry.matchId, sequence + 1);
       await db.outbox.add(backInQueue(entry, sequence));
       await db.rejected.delete(entry.id);
     }

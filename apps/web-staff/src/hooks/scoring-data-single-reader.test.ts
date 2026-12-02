@@ -43,11 +43,30 @@ const APP_ROOT = join(__dirname, '..', '..');
 const SCANNED = ['src', 'app'];
 
 /** Hooks that must have exactly one reader, the module each lives in, and who
- *  is allowed to read it. */
-const SINGLE_READER = [
+ *  is allowed to read it. `testedBy` is the one test file that may import it too:
+ *  a test adds no request to a scored hit. */
+const SINGLE_READER: ReadonlyArray<{
+  hook: string;
+  module: string;
+  owner: string;
+  testedBy?: string;
+}> = [
   { hook: 'usePenalties', module: 'usePenalties', owner: 'src/hooks/useMatchScoringData.ts' },
   { hook: 'useExchanges', module: 'useExchanges', owner: 'src/hooks/useMatchScoringData.ts' },
   { hook: 'useProtests', module: 'useProtests', owner: 'src/hooks/useMatchScoringData.ts' },
+  {
+    hook: 'useLineups',
+    module: 'useLineups',
+    owner: 'src/hooks/useMatchScoringData.ts',
+    testedBy: 'src/hooks/useLineups.test.ts',
+  },
+  // The read `useLineups` runs, exported for its test: a second caller would add the request too.
+  {
+    hook: 'lineupsAfter',
+    module: 'useLineups',
+    owner: 'src/hooks/useLineups.ts',
+    testedBy: 'src/hooks/useLineups.test.ts',
+  },
   // Same fault, different shape: `MatchView` and `MatchHeader` both called this
   // with the same arguments, so `/neighbors` was fetched twice per hit. It is
   // imported from `@myclash/ui`. Its one reader is the pad's own hook, which
@@ -62,7 +81,7 @@ const SINGLE_READER = [
     module: 'usePadNeighbours',
     owner: 'src/components/MatchView.tsx',
   },
-] as const;
+];
 
 function sourceFiles(dir: string, found: string[] = []): string[] {
   let entries: string[];
@@ -131,12 +150,12 @@ describe('the pad reads its match events once', () => {
     expect(repoPaths).toContain('app/matches/[matchId]/page.tsx');
   });
 
-  for (const { hook, module, owner } of SINGLE_READER) {
+  for (const { hook, module, owner, testedBy } of SINGLE_READER) {
     it(`only ${owner} calls ${hook}`, () => {
       const callers: string[] = [];
       for (const file of files) {
         const repoPath = relative(APP_ROOT, file).split(sep).join('/');
-        if (repoPath === owner) continue;
+        if (repoPath === owner || repoPath === testedBy) continue;
         const source = ts.createSourceFile(
           repoPath,
           readFileSync(file, 'utf8'),

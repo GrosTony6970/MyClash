@@ -1,5 +1,5 @@
 import { failureCode, type ApiFailure } from '@myclash/api-client';
-import { isTap, kindOf, type OutboxEntry } from '../offline/db';
+import { isSheetEntry, kindOf, type OutboxEntry } from '../offline/db';
 import { classifySyncFailure } from '../offline/failure-kind';
 import { newestOf } from '../offline/newest-entry';
 import { getPendingForMatch } from '../offline/outbox';
@@ -126,9 +126,10 @@ async function undoLanded(
 ): Promise<ClearLastOutcome> {
   const { apiUrl, t } = deps;
   const kind = kindOf(entry);
-  // `undoLastEntry` lists hits, cards and protests only: a press here is a bug of this file.
-  if (kind === 'press' || kind === 'round' || kind === 'level') {
-    throw new Error('A press is never undone');
+  // `undoLastEntry` lists hits, cards and protests only: a press or a change of fighter here is a
+  // bug of this file.
+  if (kind === 'press' || kind === 'round' || kind === 'level' || kind === 'lineup') {
+    throw new Error('A press or a change of fighter is never undone');
   }
   // No id (the store kept none, or the entry's own uuid after a second try).
   if (serverId && serverId !== entry.clientUuid) {
@@ -214,7 +215,7 @@ export async function undoLastEntry(deps: UndoDeps): Promise<UndoOutcome> {
     (last, row, at) => (closesEntriesBefore(row) ? at : last),
     -1,
   );
-  const waiting = queued.slice(lastRoundPress + 1).filter((entry) => !isTap(entry));
+  const waiting = queued.slice(lastRoundPress + 1).filter(isSheetEntry);
   if (lastRoundPress >= 0 && waiting.length === 0) {
     return { kind: 'failed', message: deps.t(undoStops(queued[lastRoundPress])) };
   }

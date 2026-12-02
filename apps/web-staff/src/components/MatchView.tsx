@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MatchHeader } from './MatchHeader';
 import { ScoringColumn } from './ScoringColumn';
 import { ScoringCenterControls } from './ScoringCenterControls';
@@ -8,9 +8,14 @@ import { MatchCorrectionsDrawer } from './MatchCorrectionsDrawer';
 import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
+import { WhoStartsDialog } from './WhoStartsDialog';
+import { ChangeFighterButton } from './ChangeFighterButton';
+import { onPisteOfSides } from './GearSideChips';
+import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
+import { useFighterPicker } from '../hooks/useFighterPicker';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
 import { useUndoLast } from '../hooks/useUndoLast';
@@ -30,7 +35,7 @@ import {
   tabletResult,
   tabletWinner,
 } from '../offline/pad-clock';
-import type { PressedOn } from '../offline/db';
+import { holdsItsBout, type PressedOn } from '../offline/db';
 import { queuePress } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
 import { readMatchConfig } from '../lib/match-config-read';
@@ -42,7 +47,7 @@ import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@my
 import { protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { editionOf } from '../lib/bout-edition';
-import type { PadBoutRules } from '../lib/bout-read';
+import type { PadBoutRules, SummaryTeam } from '../lib/bout-read';
 import {
   forfeitAsksOnPad,
   rulesOnPad,
@@ -71,6 +76,9 @@ export interface MatchInfo {
   /** A team's side (0282). None on a copy the tablet kept before the bout read carried it. */
   redTeamId?: string | null;
   blueTeamId?: string | null;
+  /** Each team side's members (`boutOf`). None on a copy kept before the bout read carried them. */
+  redTeam?: SummaryTeam;
+  blueTeam?: SummaryTeam;
   redScore: number;
   blueScore: number;
   /** The RECORDED winner. Authoritative over the two scores — a forfeit or a
@@ -297,15 +305,20 @@ export function MatchView({
     matchId: match.id,
     tournamentId: match.tournamentId,
     cardKey: match.rules ? cardCatalogueKey(match.rules.cardRulesetId) : null,
+    teams: match,
     refreshKey,
     config: scoringConfig,
     scoringUnit: matchFormat.scoringUnit,
     syncPendingCount: syncState?.pendingCount ?? 0,
     syncRejectedCount: syncState?.rejectedCount ?? 0,
   });
+  // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186).
+  const whoStarts = useFighterPicker({ match, syncEngine, setError: setClockError, t });
+  const askWhoStarts = whoStarts.ask;
   // The rounds: which is open, its score, who closed the ones before it. A
   // bout of one round is one round here, so the numerals have ONE source.
   const rounds = usePadRounds({
+    askWhoStarts,
     match,
     matchFormat,
     scoring,
@@ -412,6 +425,13 @@ export function MatchView({
       t,
     ],
   );
+  // A Start waits for "Who starts?": Confirm presses with the network and the rules of its render.
+  // A layout effect, as the Space listener's below: a key in the gap before the passive effects
+  // run must not press with the render before's (closing C Minor 2).
+  const pressLatest = useRef(pressClock);
+  useLayoutEffect(() => {
+    pressLatest.current = pressClock;
+  }, [pressClock]);
 
   // Reopen and Reset are a person's, with a network (ruling 13): the server
   // answers them under the finger, as every clock press did before.
@@ -479,6 +499,8 @@ export function MatchView({
         setPendingResume(action);
         return;
       }
+      if (action === 'start')
+        return askWhoStarts({ kind: 'start' }, () => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
     },
@@ -489,6 +511,7 @@ export function MatchView({
       matchFormat,
       clockState?.activeMs,
       inSuddenDeath,
+      askWhoStarts,
       askServerClock,
       pressClock,
       setClockError,
@@ -653,10 +676,10 @@ export function MatchView({
       ? ownResult
       : serverResult;
 
-  // A row of this bout the server refused, a press, a hit or a card: said at
-  // the clock, with the way out. The rows of this bout wait behind it until
-  // the inbox acts.
-  const heldPressNotice = heldRowNotice(padClock.heldRows[0], t);
+  // The oldest row of this bout the server refused that holds its bout (a
+  // press, a hit, a card): said at the clock, with the way out. The rows of
+  // this bout wait behind it until the inbox acts.
+  const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);
 
   // A hit or a card was written on the tablet. The press reads nothing from
   // the server (ruling 316): the engine says the new count, which shows the
@@ -693,6 +716,7 @@ export function MatchView({
     matchId: match.id,
     nextSequence,
     clockTimeMs,
+    sides: { red: match.redTeamId ?? null, blue: match.blueTeamId ?? null },
     bout: boutNames(match),
     round: series.round,
     syncEngine,
@@ -756,6 +780,16 @@ export function MatchView({
 
   const redName = match.redFighterName ?? t('scoring.lice.red');
   const blueName = match.blueFighterName ?? t('scoring.lice.blue');
+  // "Change fighter" (call 8): a team with a named member, live at a halt of a bout in play.
+  const changeLive = changeFighterLive(boutStatus, boutClock?.status, !!match.lockedAt);
+  const changeFighterOf = (corner: PickerCorner) =>
+    namedCorners(match).includes(corner) && (
+      <ChangeFighterButton
+        teamName={corner === 'red' ? redName : blueName}
+        live={changeLive}
+        onTap={() => void whoStarts.askChange(corner)}
+      />
+    );
   // The closed round the bout stands on, at a round break: the server's own
   // record of it (`rounds_json`), or the tablet's while the server has none.
   const closedRound = series.closed.find((round) => round.round === series.round) ?? null;
@@ -819,6 +853,7 @@ export function MatchView({
         redRoundWins={series.redRoundWins}
         blueRoundWins={series.blueRoundWins}
         venues={venuesCounterOnPad(match, matchFormat, series.redVenuesWon + series.blueVenuesWon)}
+        onPiste={onPisteOfSides(match, scoring.lineups)}
       />
 
       {match.lockedAt && (
@@ -917,6 +952,7 @@ export function MatchView({
           submit={submit}
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
+          changeFighter={changeFighterOf('red')}
         />
 
         <ScoringCenterControls
@@ -936,7 +972,7 @@ export function MatchView({
           canScore={canScore}
           startBlocked={waitingForFighter}
           clockState={boutClock}
-          clockLoading={clockLoading}
+          clockLoading={clockLoading || whoStarts.pressing}
           clockError={clockError}
           pressesWaiting={padClock.pressesWaiting > 0 || padClock.heldPresses.length > 0}
           heldPressNotice={heldPressNotice}
@@ -981,6 +1017,7 @@ export function MatchView({
           submit={submit}
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
+          changeFighter={changeFighterOf('blue')}
         />
       </div>
 
@@ -1053,7 +1090,8 @@ export function MatchView({
           (a clinched round ends the clock instead of awaiting). The ROUND's
           winner, from the closed round — not the match's. The score is the
           round view's: at a break it stands on the closed round. "Start round"
-          is a row of the queue: the screen closes at the tap. */}
+          is a row of the queue: the screen closes at the tap, or for a team
+          bout once "Who starts?" over it is answered (Cancel leaves it up). */}
       <RoundBreakDialog
         open={isBestOf && series.awaitingStart && boutClock?.status !== 'ended'}
         round={series.round}
@@ -1071,6 +1109,9 @@ export function MatchView({
         protests={protestPair}
         onStart={rounds.startNextRound}
       />
+
+      {/* "Who starts?": after the round break, so it opens over it. */}
+      <WhoStartsDialog picker={whoStarts} />
 
       {/* End-of-match review: winner, score, and how the bout got there. */}
       {boutClock?.status === 'ended' && !resultDismissed && (

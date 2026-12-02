@@ -22,7 +22,7 @@
  * hardcoded.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { TournamentScoringConfig } from '@myclash/types';
 import { afterblowButtonPoints } from './afterblow-button';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -34,10 +34,11 @@ import type { ExchangeSide, UseScoringSubmitResult } from '../hooks/useScoringSu
 import { cardAsksFirst } from '../lib/card-asks-first';
 import { cardWord } from '../lib/card-word';
 import { quickEntriesOf, searchedEntries, sortedEntries } from '../lib/penalty-entries';
-import { queueCard } from '../offline/outbox';
+import { queueCard } from '../offline/card-queue';
 import type { QueuedSide } from '../offline/queued-side';
 import type { SyncEngine } from '../offline/sync';
 import { AskFirstDialog } from './AskFirstDialog';
+import { OnPisteLine } from './OnPisteLine';
 import { ProtestControl } from './ProtestControl';
 
 interface ScoringColumnProps {
@@ -95,6 +96,8 @@ interface ScoringColumnProps {
    * on every scored hit.
    */
   scoring: MatchScoringData;
+  /** "Change fighter" of a team with a named member: it sits on the team's `OnPisteLine`. */
+  changeFighter?: ReactNode;
 }
 
 // raw-color-exempt -- penalty-card colours are DOMAIN values, not decoration:
@@ -147,6 +150,7 @@ export function ScoringColumn({
   submit,
   onPenaltyRecorded,
   scoring,
+  changeFighter,
 }: ScoringColumnProps) {
   const { t } = useI18n();
   const { padScope } = useScoringTheme();
@@ -334,6 +338,9 @@ export function ScoringColumn({
         </p>
         {club && <p className="text-lg text-muted mt-0.5 truncate">{club}</p>}
       </div>
+      <OnPisteLine side={boutSide} rows={scoring.lineups}>
+        {!readOnly && changeFighter}
+      </OnPisteLine>
 
       {/* Card-counter chips (ruleset-driven), then the protest button: the chips
           show, the button records. */}

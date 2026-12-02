@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { apiRequest } from '@myclash/api-client';
 import { isOwnSitePath } from '@myclash/types';
+import type { LineupRow } from '@myclash/types/lineups';
 import { getServerApiUrl } from '@/lib/api-url';
 import { backLabelKey, boutPagePath } from '@/lib/bout-page';
 import { loginCookieHeader } from '@/lib/login-cookie';
@@ -94,6 +95,20 @@ async function fetchProtests(matchId: string, login: LoginHeaders): Promise<Matc
 }
 
 /**
+ * Who is on the piste: a team bout's line-ups. A Fighter's bout and a hidden bout read `[]`.
+ * The page reads it on every bout, a Fighter's too, in parallel with the other reads: it does
+ * not know the bout is a team bout until the bout's own read answers, and waiting for that answer
+ * would add a round trip. The cost is one more server read against the public read limit.
+ */
+async function fetchLineups(matchId: string, login: LoginHeaders): Promise<LineupRow[]> {
+  const result = await apiRequest<LineupRow[]>(API_URL, `/api/v1/matches/${matchId}/lineups`, {
+    next: { revalidate: 0 },
+    headers: login,
+  });
+  return result.ok ? result.data : [];
+}
+
+/**
  * The bout and its summary, read ONCE per request: the page and its title both
  * ask (`cache`), with the viewer's login.
  */
@@ -112,11 +127,12 @@ export default async function MatchPage({ params, searchParams }: Props) {
   const { return: returnParam } = await searchParams;
 
   const login = loginCookieHeader(await cookies());
-  const [[match, summary], exchanges, penalties, protests] = await Promise.all([
+  const [[match, summary], exchanges, penalties, protests, lineups] = await Promise.all([
     readBout(matchId),
     fetchExchanges(matchId, login),
     fetchPenalties(matchId, login),
     fetchProtests(matchId, login),
+    fetchLineups(matchId, login),
   ]);
 
   if (!match) notFound();
@@ -135,6 +151,7 @@ export default async function MatchPage({ params, searchParams }: Props) {
       initialExchanges={exchanges}
       initialPenalties={penalties}
       initialProtests={protests}
+      initialLineups={lineups}
       backHref={backHref}
       backLabelKey={backLabelKey(validReturn, eventSlug)}
       sharePath={boutPagePath(eventSlug, matchId)}

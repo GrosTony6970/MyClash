@@ -26,6 +26,8 @@ import {
 } from './outbox';
 import { sideOnWire } from './queued-side';
 import { fetchRenewingLogin } from '@myclash/api-client';
+import { MATCH_NOT_FOUND_CODE } from '@myclash/types/match-not-found';
+import type { LineupRow } from '@myclash/types/lineups';
 import {
   callerRefusalOf,
   hearCallerRefusals,
@@ -33,7 +35,7 @@ import {
   type CallerRefusal,
 } from './caller-refusal';
 import { canSendAgain } from './can-send-again';
-import { isTap, kindOf, type OutboxEntry, type RoundPress } from './db';
+import { holdsItsBout, isSheetEntry, isTap, kindOf, type OutboxEntry, type RoundPress } from './db';
 import { isDrillActive } from './drill';
 import {
   classifySyncFailure,
@@ -58,7 +60,11 @@ import {
   postPress,
   postRoundPress,
   sentAtOf,
+  type Waits,
 } from './press-send';
+import { isQueuedLineup } from './kept-lineups';
+import { keepSentLineup } from './lineup-queue';
+import { postLineup } from './lineup-send';
 import { takeBack, type TakenBack } from './take-back';
 import { keepTabletStorageOnce } from './keep-storage';
 
@@ -89,6 +95,8 @@ export interface SyncState {
   sendableCount: number;
   /** The held ones that are presses of the clock or of a round button (`isTap`). */
   heldPressCount: number;
+  /** The held ones that hold their bout (`holdsItsBout`): the rest of their match waits. */
+  heldBoutCount: number;
   /** The queued rows a send can try: not the ones that wait behind a held row of their bout. */
   freeCount: number;
   /** Last error message, if status === 'error' */
@@ -132,6 +140,21 @@ interface Refused {
  */
 interface Unanswered {
   unanswered: Response;
+}
+
+/**
+ * Does this row's end move the count of failures in a row (`maxConsecutiveFailures`)? Not a row
+ * that waits behind a server fault of its own bout: it says nothing about the network, and other
+ * bouts go on. Behind a dead network it counts, so three rows of one bout still end the send as
+ * "offline". Not a change of fighter that met a server fault (refresh 2): its door is not the
+ * hits', and it must never stop them; it does not reset the count either. A dead network is
+ * everybody's: a change of fighter that met none counts as every row. Not a damaged change of
+ * fighter: it is held with no request made, so it says nothing of the network (closing A Minor 2).
+ */
+function movesFailureCount(entry: OutboxEntry, outcome: Filed, waits: Waits | null): boolean {
+  if (waits === 'failed') return false;
+  if (kindOf(entry) === 'lineup' && !isQueuedLineup(entry)) return false;
+  return holdsItsBout(entry) || outcome !== 'failed';
 }
 
 /** Highest `sequence` in a list response, or 0 when it carries none. */
@@ -235,6 +258,7 @@ export class SyncEngine {
       rejectedCount: rejected,
       sendableCount: held.filter(canSendAgain).length,
       heldPressCount: held.filter(isTap).length,
+      heldBoutCount: held.filter(holdsItsBout).length,
       freeCount: rejected > 0 ? await freeToSend(held) : pendingCount,
       lastError,
     };
@@ -263,6 +287,11 @@ export class SyncEngine {
    * can re-send the SAME hit under a corrected one. Every optional field is
    * sent as an explicit null — see the note on `CreateExchangeDto`; do not
    * "tidy" these into omissions.
+   *
+   * The one exception: the stamp keys (`redStamp`, `blueStamp`, `stamp`; slice
+   * 2b, call 6) are sent only when the row holds a stamp. The doors are strict:
+   * an API of before 2a answers an unknown key with a 400, and a held hit holds
+   * its bout. With no stamp the body is the body of before, key for key.
    */
   private postExchange(entry: OutboxEntry, sequence: number): Promise<Response> {
     // The offline drill meets the queue here, and ONLY here: every kind of row.
@@ -275,8 +304,10 @@ export class SyncEngine {
     // any of that would be teaching the crew a screen they will never see.
     if (isDrillActive()) return Promise.resolve(offlineResponse());
 
-    // Six kinds of row, six doors. No `default`: a seventh kind does not compile.
+    // Seven kinds of row, seven doors. No `default`: an eighth kind does not compile.
     switch (kindOf(entry)) {
+      case 'lineup':
+        return postLineup(this.apiUrl, entry);
       case 'press':
         return postPress(this.apiUrl, entry);
       case 'round':
@@ -309,6 +340,7 @@ export class SyncEngine {
         occurredAt: entry.occurredAt,
         sentAt: sentAtOf(entry),
         clockTimeMs: entry.clockTimeMs ?? null,
+        ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
     });
   }
@@ -334,6 +366,7 @@ export class SyncEngine {
         ...(entry.rulesetEntryId ? { rulesetEntryId: entry.rulesetEntryId } : {}),
         ...(entry.directCard ? { directCard: entry.directCard } : {}),
         ...(entry.reason ? { reason: entry.reason } : {}),
+        ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
     });
   }
@@ -354,6 +387,8 @@ export class SyncEngine {
         afterblowValue: entry.afterblowValue ?? null,
         noExchangeReason: entry.noExchangeReason ?? null,
         clockTimeMs: entry.clockTimeMs ?? null,
+        ...(entry.redStamp ? { redStamp: entry.redStamp } : {}),
+        ...(entry.blueStamp ? { blueStamp: entry.blueStamp } : {}),
       }),
     });
   }
@@ -487,7 +522,7 @@ export class SyncEngine {
     // A press holds no sequence: another one cannot cure it. Held with its code
     // (a locked bout, a round that waits, a level bout at its time). A round
     // press the same.
-    if (isTap(entry)) {
+    if (!isSheetEntry(entry)) {
       await quarantine(entry.id!, body.message ?? `HTTP ${res.status}`, body.code);
       return 'held';
     }
@@ -501,6 +536,7 @@ export class SyncEngine {
         entry.matchId,
         retried.sequence,
         retried.serverId,
+        entry.occurredAt,
       );
       this.pressRefused = null;
       return 'sent';
@@ -643,18 +679,17 @@ export class SyncEngine {
       if (this.aborted) break;
 
       const waits = order.waits(entry);
+      // It waits behind a row the inbox holds, or behind an earlier change of its turn: nothing
+      // was tried.
+      if (waits === 'behind-held' || waits === 'behind-own-turn') continue;
       const outcome = waits ?? (await this.sendClaimed(entry));
-      // The undo removed it since this pass listed it: nothing was sent. Or it
-      // waits behind a row the inbox holds: nothing was tried.
-      if (outcome === 'gone' || outcome === 'behind-held') continue;
+      // The undo removed it since this pass listed it: nothing was sent.
+      if (outcome === 'gone') continue;
       if (outcome === 'stopped') return 'stopped';
       order.note(entry, outcome);
       if (outcome === 'failed') this.metFault = true;
       if (outcome === 'offline') this.metNoNetwork = true;
-      // A row that waits behind a server fault of its own bout says nothing
-      // about the network: other bouts go on. Behind a dead network it counts,
-      // so three rows of one bout still end the send as "offline".
-      if (waits === 'failed') continue;
+      if (!movesFailureCount(entry, outcome, waits)) continue;
       const failed = outcome === 'failed' || outcome === 'offline';
       consecutiveFailures = failed ? consecutiveFailures + 1 : 0;
 
@@ -728,15 +763,26 @@ export class SyncEngine {
    * dead network; `failed` is any other the entry waits behind.
    */
   private async sendEntry(entry: OutboxEntry): Promise<Filed> {
+    if (kindOf(entry) === 'lineup' && !isQueuedLineup(entry)) return this.holdDamagedLineup(entry);
     try {
       const res = await this.postExchange(entry, entry.sequence);
       await this.judgeByAnswer(entry, res);
 
+      const lineup = kindOf(entry) === 'lineup';
+      if (res.ok && lineup) return await this.fileLineupSent(entry, res);
+      if (res.status === 404 && lineup) return await this.answerLineupGone(entry, res);
       if (res.ok && isTap(entry)) return await this.filePressSent(entry, res);
       if (res.ok || res.status === 201) {
         // Success or idempotent duplicate — remove from outbox
         const data = (await res.json()) as ExchangeResponse;
-        await markSynced(entry.id!, entry.clientUuid, entry.matchId, entry.sequence, data.id);
+        await markSynced(
+          entry.id!,
+          entry.clientUuid,
+          entry.matchId,
+          entry.sequence,
+          data.id,
+          entry.occurredAt,
+        );
         this.pressRefused = null;
         await this.emit('syncing');
         return 'sent';
@@ -803,6 +849,62 @@ export class SyncEngine {
     this.pressRefused = null;
     await this.emit('syncing');
     return 'sent';
+  }
+
+  /**
+   * The server took a change of fighter, or had it (a resend answers the saved row): the answer
+   * is kept and the row leaves the queue, in one transaction (`keepSentLineup`). Never `markSynced`:
+   * `synced` holds the sheet's entries. The door checks the caller (`authorizeMatchScoring`), so a
+   * 2xx clears a refusal of a press, as the other 2xx do.
+   *
+   * A throw here is the tablet's store, not the network: answered `failed`, which stops no other
+   * row (`movesFailureCount`). The row stays queued, and its next send is answered by the server's
+   * saved row. Words of our own: the server said nothing wrong.
+   */
+  private async fileLineupSent(entry: OutboxEntry, res: Response): Promise<Filed> {
+    try {
+      await keepSentLineup(entry, (await res.json()) as LineupRow);
+    } catch (err) {
+      console.error('[sync] a change of fighter the server took could not be kept', err);
+      await markFailed(entry.id!, 'the tablet could not keep the answer');
+      return 'failed';
+    }
+    this.pressRefused = null;
+    await this.emit('syncing');
+    return 'sent';
+  }
+
+  /**
+   * A change of fighter with no change in it: only a damaged store writes one (`queueLineup`
+   * always writes the change). Sent, it would throw, and a throw reads as no network: three such
+   * rows would end every pass. Held at once, never sent, with words and a code of our own (the
+   * inbox says `pad.quarantine.lineupDamaged`); it holds nothing of its bout, and it moves no count
+   * of failures in a row (`movesFailureCount`).
+   */
+  private async holdDamagedLineup(entry: OutboxEntry): Promise<Filed> {
+    await quarantine(
+      entry.id!,
+      'the tablet holds this change of fighter damaged',
+      'lineup_row_damaged',
+    );
+    await this.emit('syncing');
+    return 'held';
+  }
+
+  /**
+   * A 404 on a change of fighter (refresh 2): coded `match_not_found`, the bout is gone, and the
+   * row is held with its code. Retry and Discard are offered; it holds nothing of its bout. Any
+   * other 404 (the edge, an API of before 2a) is no verdict, as for every row.
+   */
+  private async answerLineupGone(entry: OutboxEntry, res: Response): Promise<Filed> {
+    const body = (await res
+      .clone()
+      .json()
+      .catch(() => null)) as FailureBody | null;
+    if (body?.code !== MATCH_NOT_FOUND_CODE) return this.fileUnanswered(entry, res);
+    await quarantine(entry.id!, body.message ?? `HTTP ${res.status}`, body.code);
+    await this.emit('syncing');
+    return 'held';
   }
 
   /**

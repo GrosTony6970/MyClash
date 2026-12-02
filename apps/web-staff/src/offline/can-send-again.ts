@@ -12,13 +12,16 @@ import { ENTRY_ID_TAKEN_CODE } from '@myclash/types/entry-id-taken';
  * or at another place of the chain than the tablet counted: the entries the
  * step was tapped on are on the server by then, and a new send finds the same.
  * Not an entry or a press whose id the server holds for another one: a new send
- * carries the same id. (A card or a protest of a side that is not on the bout any
- * more keeps its Retry, as a bout that waits for a Fighter does: the server's side
- * can come back.)
+ * carries the same id. (A card, a protest or a change of fighter of a side that is
+ * not on the bout any more keeps its Retry, as a bout that waits for a Fighter does:
+ * the server's side can come back. `not_a_side` and `lineup_not_a_side` stay out.)
+ * Not a change of fighter the tablet holds damaged (`lineup_row_damaged`, our own
+ * code): it is never sent, and a new send finds it damaged again.
  * So its row in the inbox offers Discard alone, and Retry on the bar leaves it
  * held (ruling 291).
  */
 const NEVER_AGAIN = new Set([
+  'lineup_row_damaged',
   'scored_before_reset',
   'clock_press_too_old',
   'time_not_finished',

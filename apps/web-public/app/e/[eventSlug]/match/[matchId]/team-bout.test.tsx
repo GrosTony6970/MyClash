@@ -97,6 +97,7 @@ function render(row: Record<string, unknown>, summary: MatchSummary, penalties: 
         initialExchanges={[]}
         initialPenalties={penalties}
         initialProtests={[]}
+        initialLineups={[]}
         backHref="/e/test-event/home"
         backLabelKey="publicApp.tournament.backToEventHome"
         sharePath="/e/test-event/match/m-1"

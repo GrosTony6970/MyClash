@@ -120,7 +120,7 @@ describe('a fault of the server', () => {
     const last = await drainWatched();
 
     const phase = syncPhaseOf('online', last?.status);
-    expect(syncBarLabel(phase, 0, createTranslator(tree), 1, 0)).toBe(words);
+    expect(syncBarLabel(phase, 0, createTranslator(tree), 1, 0, 0)).toBe(words);
   });
 });
 

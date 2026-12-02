@@ -2,16 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type {
-  ClockSnapshot,
-  DisplayMatch,
-  ExchangeRow,
-  MatchProtest,
-  Penalty,
-} from '../types/match-events';
+import type { ClockSnapshot, ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
 import { deriveFreshness, livePollMs, type Freshness } from './realtime-freshness';
 import { readLiveMatch } from './live-match-read';
 import { createCoalescer, type Coalescer } from './coalesce';
+import { keepOnPiste, type LiveDisplayMatch, type OnPisteMemory } from './on-piste-memory';
 
 // The wire shapes live in ../types/match-events (a leaf module the pure
 // timeline utils can import without depending on this hook). Re-exported here
@@ -28,7 +23,8 @@ export type {
 } from '../types/match-events';
 
 export interface UseLiveMatchResult {
-  match: DisplayMatch | null;
+  /** Who is on is never 'unknown' here: a failed read of the line-ups keeps the last name. */
+  match: LiveDisplayMatch | null;
   penalties: Penalty[];
   /** The bout's protests. Includes voided rows — the timeline filters them. */
   protests: MatchProtest[];
@@ -82,9 +78,10 @@ function computeElapsedMs(state: ClockSnapshot): number {
  * set is pinned in apps/api/src/common/auth/public-routes.test.ts.
  *
  * Subscribes to Supabase realtime postgres_changes on the `matches`,
- * `exchanges`, `match_penalties`, `match_protests` and `match_events` tables filtered
- * to this matchId. Any change triggers a refetch. `pollMs` is the
- * fallback for when that channel cannot carry the bout — see the parameter docs.
+ * `exchanges`, `match_penalties`, `match_protests`, `match_events` and `match_lineups`
+ * tables filtered to this matchId (who is on rides on `/display`). Any change
+ * triggers a refetch. `pollMs` is the fallback for when that channel cannot
+ * carry the bout — see the parameter docs.
  *
  * Also runs a 50ms `setInterval` ticker while the clock is RUNNING
  * so the displayed timer doesn't visibly stutter.
@@ -129,7 +126,8 @@ export function useLiveMatch(
    */
   realtimeDisabled = false,
 ): UseLiveMatchResult {
-  const [match, setMatch] = useState<DisplayMatch | null>(null);
+  const [match, setMatch] = useState<LiveDisplayMatch | null>(null);
+  const onPiste = useRef<OnPisteMemory>({ red: null, blue: null });
   const [penalties, setPenalties] = useState<Penalty[]>([]);
   const [protests, setProtests] = useState<MatchProtest[]>([]);
   const [exchanges, setExchanges] = useState<ExchangeRow[]>([]);
@@ -160,7 +158,9 @@ export function useLiveMatch(
     // make a poll that fires and fails look exactly like one that works,
     // which is the whole condition `stale` exists to catch.
     setLastUpdateAt(Date.now());
-    setMatch(read.match);
+    const kept = keepOnPiste(read.match, onPiste.current);
+    onPiste.current = kept.memory;
+    setMatch(kept.match);
     if (read.penalties) setPenalties(read.penalties);
     if (read.protests) setProtests(read.protests);
     if (read.exchanges) setExchanges(read.exchanges);
@@ -179,7 +179,7 @@ export function useLiveMatch(
   /**
    * Realtime signals go through a coalescer; nothing else does.
    *
-   * The channel binds five tables with `event: '*'`, and each handler used to
+   * The channel binds six tables with `event: '*'`, and each handler used to
    * call `refresh` — five HTTP requests today — directly. A bulk write like resetting
    * a 16-exchange match therefore fired ~64 requests at EVERY subscribed
    * display. See `coalesce.ts` for why the leading edge is kept.
@@ -239,6 +239,11 @@ export function useLiveMatch(
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_events', filter: `match_id=eq.${matchId}` },
+        () => scheduleRefresh(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'match_lineups', filter: `match_id=eq.${matchId}` },
         () => scheduleRefresh(),
       )
       .subscribe((status) => {

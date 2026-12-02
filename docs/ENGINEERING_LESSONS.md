@@ -166,6 +166,12 @@ here.
 - **Two reads that write one copy need the time of the ASK, not of the write.** The slow read's
   answer can land last and be the older one. Stamp a copy with the moment its read was asked, and
   let an answer replace only a copy of an earlier ask, inside one transaction.
+- **A value the write derives is decided inside the write's transaction; what a dialog showed is
+  a preview.** The pad's "Change fighter" dialog read "a correction" and showed Chloé as Anna's
+  number 1. While it was open, a queued hit was sent, so Confirm wrote a new change, where Chloé
+  takes Ben's number 2. Carry what the person chose (who), never what was derived from it (her
+  number), and derive it again from the same read that decides the write (`turnFor`,
+  ARCHITECTURE §10.2).
 - **A page with an id in its address must read the id from the address when a service worker can
   serve it as a shell.** The `params` Next hands the page are those of the address the shell was
   KEPT under. One shell per route (asked as `/matches/_`) then serves every bout.

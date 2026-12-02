@@ -115,12 +115,18 @@ export function syncBarPulses(phase: SyncPhase, rejected: number): boolean {
   return kind === 'syncing' || kind === 'waiting';
 }
 
-/** What the inbox holds, in the bar's words: a refused clock press is said first. */
-function refusedWords(rejected: number, heldPresses: number, t: Translate): string {
+/**
+ * What the inbox holds, in the bar's words: a refused clock press is said first. The
+ * held rows are counted by `heldBouts`, the ones that hold their bout: "the rest of
+ * the match waits" is said of those only. With none, the inbox holds changes of
+ * fighter only (said while something is held): no hit waits, and no match does.
+ */
+function refusedWords(heldBouts: number, heldPresses: number, t: Translate): string {
   if (heldPresses > 0) return t('scoring.lice.pressRefused');
+  if (heldBouts === 0) return t('pad.lice.lineupRefused');
   return t('scoring.lice.hitsRefused', {
-    count: String(rejected),
-    plural: rejected === 1 ? '' : 'S',
+    count: String(heldBouts),
+    plural: heldBouts === 1 ? '' : 'S',
   });
 }
 
@@ -136,6 +142,10 @@ function refusedWords(rejected: number, heldPresses: number, t: Translate): stri
  * `heldPresses` rewords an error once more: a refused clock press stops the
  * rows of its bout behind it, so the bar says that first, whatever else is held.
  *
+ * `heldBouts` is how many held rows hold their bout (`SyncState.heldBoutCount`):
+ * the number the bar says. Required, with no default: a default of 0 or of
+ * `rejected` would be a value the app never passes.
+ *
  * With no network a refused entry is still said, and "no connection" after it.
  * In read-only mode too, and "maintenance" after it.
  */
@@ -145,6 +155,7 @@ export function syncBarLabel(
   t: Translate,
   pending: number,
   heldPresses: number,
+  heldBouts: number,
 ): string {
   const waits = pending > 0;
   switch (phase) {
@@ -162,16 +173,16 @@ export function syncBarLabel(
       return `⚠ ${waits ? t('scoring.lice.pinRoleCannotScore') : t('scoring.lice.pinRoleCannotScoreNoHits')}`;
     case 'offline':
       return refusedWhileWaiting(phase, rejected)
-        ? `⚠ ${refusedWords(rejected, heldPresses, t)} · ${t('scoring.lice.noConnectionToo')}`
+        ? `⚠ ${refusedWords(heldBouts, heldPresses, t)} · ${t('scoring.lice.noConnectionToo')}`
         : `● ${t('scoring.lice.offlineQueued')}`;
     case 'maintenance':
       return refusedWhileWaiting(phase, rejected)
-        ? `⚠ ${refusedWords(rejected, heldPresses, t)} · ${t('scoring.lice.maintenanceToo')}`
+        ? `⚠ ${refusedWords(heldBouts, heldPresses, t)} · ${t('scoring.lice.maintenanceToo')}`
         : `● ${t('scoring.lice.maintenanceQueued')}`;
     case 'error':
       // A held press is one of the refused entries: `rejected` counts it.
       return rejected > 0
-        ? `⚠ ${refusedWords(rejected, heldPresses, t)}`
+        ? `⚠ ${refusedWords(heldBouts, heldPresses, t)}`
         : `⚠ ${t('scoring.lice.syncError')}`;
   }
 }

@@ -12,9 +12,11 @@ PR, from `79b523ac2` to the commit that closed it. Slice 1c-2, the team gets nam
 (names in use) is built, from `85be90a21` to the commit that wrote this line, which closes it and
 moves this design to `archive/specs/` (ruling 1104). Slice 2 is split in two (ruling 1196). Slice 2a
 (who is on: the database and the API) is built on the same branch, from "refactor(db): the cascade
-probe's lists and delete cases in files of their own" to the commit that closes it. Slices 2b to 8
-are not built; this design keeps their reasoning, and what 1a to 2a left them is listed under
-"Slices".
+probe's lists and delete cases in files of their own" to the commit that closes it. Slice 2b (who
+is on: the pad, the screens and the E2E) is built on the same branch, from "refactor(pad): a sheet
+entry and a row that holds its bout are named apart from a tap" to the commit that closes it, so
+slice 2 is built. Slices 3 to 8 are not built; this design keeps their reasoning, and what 1a to 2b
+left them is listed under "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -151,6 +153,11 @@ as a general option, used rarely.
 | 79  | **A best-of-3 team bout started on an older pad is asked "Who starts?" at round 2, empty, not pre-filled** (ruling 1202). "No popup" (ruling 1188) covers the middle of a running round. Slice 2b.                                                                                                                                                                                                                                    |
 | 80  | **The pad voids its own kept line-ups as soon as its Reset succeeds** (ruling 1203), even when its next read of the line-ups fails. Slice 2b.                                                                                                                                                                                                                                                                                         |
 | 81  | **A Reserve picked when nobody is on takes number 1** (ruling 1204), as "Who starts?" at round N does. A bout started on an older pad, and the first "Change fighter" picks Chloé: nobody leaves. Slice 2b.                                                                                                                                                                                                                           |
+| 82  | **Slice 2b stays on the branch until 2a's pull request merges** (ruling 1278). 2a waits in draft PR #115 and 2b is built on the same branch; once #115 merges, main is merged in and 2b goes to a new draft PR.                                                                                                                                                                                                                       |
+| 83  | **"Has the clock run since the change?" reads this tablet's own Start and Resume taps** (ruling 1279). A Resume pressed on a second tablet of the same piste is not seen: there is usually one tablet per piste. Slice 2b.                                                                                                                                                                                                            |
+| 84  | **Each task runs a short set of gates; the full chain runs after T4, after T8 and before the push** (ruling 1280). The full chain after every task cost about 15 minutes a task.                                                                                                                                                                                                                                                      |
+| 85  | **French keeps "Remplaçant" for every Reserve, with no feminine form** (ruling 1281). Chloé is a "Remplaçant" too. Slice 2b.                                                                                                                                                                                                                                                                                                          |
+| 86  | **A Reserve keeps the first number she took for the rest of the Match** (ruling 1282). Chloé replaced Anna as number 1; Anna came back; later Chloé replaces Ben (number 2), and she goes on as number 1 again. Rows voided by a reset or a re-fill do not count. Slice 2b.                                                                                                                                                           |
 
 ```text
 Decision 4, drawn:
@@ -746,7 +753,15 @@ Each slice is usable alone and lands as several single-concern commits.
    - T17: a bracket re-fill voids the bout's line-ups (ruling 1199, migration 0300).
    - T18: close.
 
-   **2b, the pad, the screens and the E2E.** It needs 2a deployed. Its tasks, in order:
+   **2b, the pad, the screens and the E2E, is BUILT** (rulings 1185-1188, 1190-1192, 1202-1204, 1226, and
+   1278-1282 from its build), on `feat/team-tournaments` from "refactor(pad): a sheet entry and a
+   row that holds its bout are named apart from a tap" to the commit that closes it. It needs 2a
+   deployed. No migration. Ruling 1226 narrows decision 66: a re-pick rewrites a change only
+   before the clock has run since it, read from this tablet's own Start and Resume taps (decision
+   83). A Reserve's number (decisions 70, 81 and 86) is decided where the change is written, in the
+   same transaction as its turn: the dialog's number is a preview. Left, named and not fixed: a hit queued
+   before a colour swap and sent after it names the corners as they were (as the first striker
+   already does). Its tasks, in order, all done, each with its review fixups:
    - T1: a sheet entry, and a row that holds its bout, are named apart from a tap.
    - T2: the tablet keeps both teams' members and the line-up list.
    - T3: a change of fighter is its own queue row, never held by a hit and never holding one.
@@ -946,9 +961,11 @@ It answers "has every place that reads a Match side been visited?".
 4. Slice 1c is split in two (ruling 979). Slice 1c-1, the Tournament finishes, is built on the
    same branch and the same pull request #109; what it left is listed under 1c-2 in "Slices".
    Slice 1c-2, the team gets names, is built in two parts, 1c-2a and 1c-2b (ruling 1104). The
-   commit that closed 1c-2b moved this design to `archive/specs/` (ruling 1104). Slices 2 to 8
-   keep their reasoning here; each gets its own plan and its own review before it is built.
-5. No code before the operator says so.
+   commit that closed 1c-2b moved this design to `archive/specs/` (ruling 1104).
+5. Slice 2, who is on, is built in two parts, 2a and 2b (ruling 1196), on the same branch. 2a is
+   in draft PR #115; 2b goes to a new draft PR once #115 merges (ruling 1278). Slices 3 to 8 keep
+   their reasoning here; each gets its own plan and its own review before it is built.
+6. No code before the operator says so.
 
 ## Review record
 

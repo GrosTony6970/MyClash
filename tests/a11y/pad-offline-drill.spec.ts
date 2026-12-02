@@ -13,7 +13,9 @@
  * `offline/drill-request.test.ts`; the census of the pad's requests is
  * `offline/drill-census.test.ts`.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
+import { focusUntil } from './helpers';
 import { comeBackOnline, openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
 
 const DRILL_KEY = 'myclash.staff.offlineDrill.v1';
@@ -186,6 +188,84 @@ test('a team bout: cards given with no network reach the server on their teams',
   expect(paris).toMatchObject({ teamId: 'team-paris', directCard: 'yellow' });
   for (const card of stub.cards) expect(card).not.toHaveProperty('registrationId');
   await expect(bar(page)).toHaveAttribute('data-pending', '0');
+});
+
+/** Lyon named (Anna, Ben, Reserve Chloé); Paris has no named member, so it is not asked. */
+const NAMED_LYON = {
+  ...TEAM_BOUT,
+  summary: {
+    ...TEAM_BOUT.summary,
+    redTeam: {
+      size: 3,
+      members: [
+        { teamSlotId: 'slot-anna', position: 1, name: 'Anna' },
+        { teamSlotId: 'slot-ben', position: 2, name: 'Ben' },
+        { teamSlotId: 'slot-chloe', position: null, name: 'Chloé' },
+      ],
+    },
+    blueTeam: { size: 3, members: [] },
+  },
+};
+
+/**
+ * "Who starts?" (slice 2b) with no network: the picker passes axe, and the keyboard alone answers
+ * it. Tab reaches the one team's list once, the arrow keys move to the Reserve and pick her, Tab
+ * reaches Confirm, Enter writes the line-up and the Start on the tablet.
+ */
+test('a team bout: "who starts?" passes axe and is answered from the keyboard', async ({
+  page,
+}) => {
+  const stub = await openBout(page, NAMED_LYON);
+  // The bout's line-up list: none yet (the stub knows no such read).
+  await page.route('**/matches/match-1/lineups', (route) =>
+    stub.network === 'down' ? route.fallback() : route.fulfill({ json: [] }),
+  );
+  stub.network = 'down';
+  await primary(page).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('radiogroup', { name: 'Lyon Blades' })).toBeVisible();
+  await expect(dialog.getByRole('radiogroup')).toHaveCount(1);
+  const axe = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([]);
+
+  // The dialog opens on the pick (Anna, seat 1, pre-chosen at the Start). The ARIA radio pattern:
+  // the list is one Tab stop, the pick.
+  const radio = (name: RegExp) => dialog.getByRole('radio', { name });
+  const [anna, ben, chloe] = [radio(/Anna/), radio(/Ben/), radio(/Chloé/)];
+  await expect(anna, 'the dialog opens on the pick').toBeFocused();
+  await expect(anna).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Tab');
+  const roleInFocus = () => page.evaluate(() => document.activeElement?.getAttribute('role'));
+  expect(await roleInFocus(), 'Tab leaves the list from its one stop').not.toBe('radio');
+  await page.keyboard.press('Shift+Tab');
+  await expect(anna).toBeFocused();
+  // An arrow key moves to the next entry and picks it.
+  await page.keyboard.press('ArrowDown');
+  await expect(ben).toBeFocused();
+  await expect(ben).toHaveAttribute('aria-checked', 'true');
+  // Space picks the entry in focus. An arrow picks as it moves, so only an entry focused another
+  // way is in focus and not picked: Anna, focused here by the test itself.
+  await anna.focus();
+  await expect(anna).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Space');
+  await expect(anna, 'Space picks the entry in focus').toHaveAttribute('aria-checked', 'true');
+  await expect(ben).toHaveAttribute('aria-checked', 'false');
+  // Up from the first goes round to the last (Chloé, after the empty seat 3), and picks her.
+  await page.keyboard.press('ArrowUp');
+  await expect(chloe).toBeFocused();
+  await expect(chloe).toHaveAttribute('aria-checked', 'true');
+  for (const other of [anna, ben]) await expect(other).toHaveAttribute('aria-checked', 'false');
+  await focusUntil(page, page.getByTestId('who-starts-confirm'));
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).toHaveCount(0);
+  await expect(status(page)).toHaveAttribute('data-status', 'running');
+  await expect(bar(page)).toHaveAttribute('data-pending', '2');
+  expect(stub.arrived).toEqual([]);
 });
 
 test('wifi with no internet: one unsent hit reads as offline, and goes by itself when the server answers', async ({

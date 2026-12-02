@@ -155,6 +155,7 @@ export function SyncBar({
   const { t } = useI18n();
   const pending = syncState?.pendingCount ?? 0;
   const rejected = syncState?.rejectedCount ?? 0;
+  const heldBouts = syncState?.heldBoutCount ?? 0;
   const sendable = syncState?.sendableCount ?? 0;
   const phase = syncPhaseOf(networkStatus, syncState?.status);
 
@@ -168,7 +169,7 @@ export function SyncBar({
       className={`flex flex-wrap items-center justify-center gap-2 px-4 py-1 text-xs font-bold text-center ${syncBarTone(phase, rejected)}`}
     >
       <SyncBarWords
-        label={syncBarLabel(phase, rejected, t, pending, syncState?.heldPressCount ?? 0)}
+        label={syncBarLabel(phase, rejected, t, pending, syncState?.heldPressCount ?? 0, heldBouts)}
         pulse={syncBarPulses(phase, rejected)}
         pending={pending}
       />

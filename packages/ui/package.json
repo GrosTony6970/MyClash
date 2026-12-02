@@ -13,6 +13,10 @@
     "./scan": {
       "types": "./dist/scan/index.d.ts",
       "default": "./dist/scan/index.js"
+    },
+    "./on-piste": {
+      "types": "./dist/on-piste/index.d.ts",
+      "default": "./dist/on-piste/index.js"
     }
   },
   "scripts": {

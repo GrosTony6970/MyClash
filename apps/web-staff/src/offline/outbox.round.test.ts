@@ -9,7 +9,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db } from './db';
-import { enqueue, queueCard } from './outbox';
+import { queueCard } from './card-queue';
+import { enqueue } from './outbox';
 import { SyncEngine } from './sync';
 import { API_URL, AT_TEN, BOUT, addRound, clearStore, mockServer } from './sync.press.fixtures';
 

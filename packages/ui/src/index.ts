@@ -357,6 +357,8 @@ export {
   IDLE_POLL_MS,
   LIVE_POLL_MS,
 } from './hooks/realtime-freshness';
+// A burst of realtime signals as one read: `useLiveMatch` and the public bout page.
+export { createCoalescer, type Coalescer } from './hooks/coalesce';
 export type {
   FallbackPollInput,
   Freshness,

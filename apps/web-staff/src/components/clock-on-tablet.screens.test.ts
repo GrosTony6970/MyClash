@@ -110,7 +110,9 @@ describe('the scoring buttons', () => {
       /const boutClock: ClockState \| null =\s+seriesDecided && clockState\s+\? \{ \.\.\.clockState, status: 'ended', runningFrom: null \}\s+: clockState;/,
     );
     expect(view).toContain("const status = boutClock?.status ?? 'idle';");
-    expect(view).toContain('clockState={boutClock}\n          clockLoading={clockLoading}');
+    expect(view).toContain(
+      'clockState={boutClock}\n          clockLoading={clockLoading || whoStarts.pressing}',
+    );
     expect(view).toContain("{boutClock?.status === 'ended' && !resultDismissed && (");
     expect(view).toMatch(
       /const scoringEnabled =\s+\(boutStatus === 'running' \|\| boutStatus === 'paused'\) &&/,
@@ -284,7 +286,7 @@ describe('what needs the network while presses wait', () => {
   });
 
   it('the inbox names a held step by its own label', () => {
-    const inbox = read('components', 'QuarantineInbox.tsx');
+    const inbox = read('lib', 'held-hit.ts');
     expect(inbox).toMatch(/case 'level':\s+return heldLevelLabel\(entry\.level, t\);/);
   });
 
@@ -303,8 +305,10 @@ describe('what needs the network while presses wait', () => {
 
 describe('a row of the bout the server refused', () => {
   it('is said at the clock, as an alert, with its reason and the way out', () => {
-    // A press, a hit or a card: the oldest held row of the bout (`heldRowNotice`).
-    expect(view).toContain('const heldPressNotice = heldRowNotice(padClock.heldRows[0], t);');
+    // A press, a hit or a card: the oldest held row that holds the bout (`heldRowNotice`).
+    expect(view).toContain(
+      'const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);',
+    );
     expect(view).toContain('heldPressNotice={heldPressNotice}');
     // The bar offers Retry for what a send can try, not for the rows that wait behind it.
     expect(read('components', 'SyncBar.tsx')).toContain('pending={syncState?.freeCount ?? 0}');

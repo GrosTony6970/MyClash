@@ -9,7 +9,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db } from './db';
-import { getAllPending, getRejected, queueCard, requeueRejected } from './outbox';
+import { queueCard } from './card-queue';
+import { getAllPending, getRejected, requeueRejected } from './outbox';
 import { queueProtest } from './protest-queue';
 import { SyncEngine } from './sync';
 

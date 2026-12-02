@@ -10,6 +10,8 @@ import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
 import { useI18n } from '@myclash/next-i18n/client';
 import { resolveMatchWinner } from '@myclash/types';
+import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
+import { onPisteLabel } from '@myclash/ui/on-piste';
 import { useMatchLiveChannel } from './use-match-live-channel';
 import { MatchEventFeed } from './match-event-feed';
 import {
@@ -27,18 +29,21 @@ import {
  * One side under its score: a team's logo, then the name with its chip, then a Fighter's club.
  * The logo sits where the TV puts a Fighter's photo (call 6). It is decorative (`alt=""`): the
  * team's name is the text right under it, and a screen reader would read it twice (WAI H2). This
- * page shows no Fighter photo, so a side with no logo shows the name alone.
+ * page shows no Fighter photo, so a side with no logo shows the name alone. A team's line says
+ * who is on the piste (`onPiste`).
  */
 function SideLabel({
   name,
   club,
   colour,
   logoUrl,
+  onPiste,
 }: {
   name: string;
   club: string | null;
   colour: string | null;
   logoUrl: string | null;
+  onPiste: string | null;
 }) {
   return (
     <>
@@ -56,13 +61,34 @@ function SideLabel({
         <TeamChip colour={colour} />
         {name}
       </span>
+      {onPiste && (
+        <span data-testid="on-piste" className="text-xs font-medium text-foreground">
+          {onPiste}
+        </span>
+      )}
       {club && <span className="text-xs text-muted">{club}</span>}
     </>
   );
 }
 
-function ScoreBoard({ match, summary }: { match: MatchRow; summary: MatchSummary }) {
+function ScoreBoard({
+  match,
+  summary,
+  lineups,
+}: {
+  match: MatchRow;
+  summary: MatchSummary;
+  lineups: LineupRow[];
+}) {
   const { t, locale } = useI18n();
+  // Who is on for a team side (slice 2b, call 10). Nothing on a Fighter's side, nor before the
+  // team's first line-up: a hidden bout read by a viewer who may not see it reads no line-up.
+  // Nothing once the bout is completed or voided either: nobody is on the piste then.
+  const ended = match.status === 'completed' || match.status === 'voided';
+  const onPiste = (teamId: string | null) => {
+    const on = teamId && !ended ? onPisteOf(lineups, teamId) : null;
+    return on && t('scoring.onPiste.line', { who: onPisteLabel(on, t) });
+  };
   // The organiser's configured side colours, not a generic red/blue: a
   // tournament run white-vs-black must read white-vs-black here too, exactly as
   // it already does on the pad and the projector. `legibleOn` keeps the white
@@ -141,6 +167,7 @@ function ScoreBoard({ match, summary }: { match: MatchRow; summary: MatchSummary
             club={summary.redClub}
             colour={summary.redColour}
             logoUrl={summary.redLogoUrl}
+            onPiste={onPiste(match.redTeamId)}
           />
         </div>
 
@@ -160,6 +187,7 @@ function ScoreBoard({ match, summary }: { match: MatchRow; summary: MatchSummary
             club={summary.blueClub}
             colour={summary.blueColour}
             logoUrl={summary.blueLogoUrl}
+            onPiste={onPiste(match.blueTeamId)}
           />
         </div>
       </div>
@@ -206,6 +234,8 @@ interface Props {
   initialExchanges: ExchangeRow[];
   initialPenalties: MatchPenaltyRow[];
   initialProtests: MatchProtest[];
+  /** A team bout's line-ups, read with the protests; `[]` on a Fighter's bout. */
+  initialLineups: LineupRow[];
   /** Where the top back-link leads (validated root-relative path). */
   backHref: string;
   /** What the back-link says, as a key: `backLabelKey` of `@/lib/bout-page` decides. */
@@ -221,6 +251,7 @@ export function MatchLiveView({
   initialExchanges,
   initialPenalties,
   initialProtests,
+  initialLineups,
   backHref,
   backLabelKey,
   sharePath,
@@ -235,6 +266,8 @@ export function MatchLiveView({
   const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges);
   const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties);
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
+  const [lineups, setLineups] = useState<LineupRow[]>(initialLineups);
+  const teamBout = !!(match.redTeamId || match.blueTeamId);
   // disable_realtime kill-switch — when on, the channel hook degrades to polling.
   const realtimeDisabled = useRealtimeDisabled();
 
@@ -242,11 +275,23 @@ export function MatchLiveView({
   const isFinal = initialMatch.status === 'completed' || initialMatch.status === 'voided';
 
   /**
+   * The line-up list, read whole. Two reads can be in flight together — the reconnect backfill's
+   * and one a line-up event started (coalesced by the channel) — and land out of order: the last
+   * answer wins, so the page can show the older line-up until the next event or poll. The same
+   * shape as the page's other refreshes.
+   */
+  const refreshLineups = useCallback(async () => {
+    const res = await apiRequest<LineupRow[]>(apiUrl, `/api/v1/matches/${matchId}/lineups`);
+    if (res.ok) setLineups(res.data);
+  }, [matchId, apiUrl]);
+
+  /**
    * Volatile state only. `/summary` is deliberately absent: fighter names,
    * clubs, referees, `scoringConfig`, `bestOf` and `matchFormat` do not change
    * mid-bout, and leaving it out takes the fallback poll from five requests to
    * four — see FALLBACK_POLL_MS for why that margin matters at a venue, where
-   * every phone shares one public IP.
+   * every phone shares one public IP. Who is on the piste is a fifth read, on a
+   * team bout only: a Fighter's bout stays at four.
    */
   const refreshLive = useCallback(async () => {
     try {
@@ -255,6 +300,7 @@ export function MatchLiveView({
         fetch(`${apiUrl}/api/v1/matches/${matchId}/exchanges`, { credentials: 'include' }),
         fetch(`${apiUrl}/api/v1/matches/${matchId}/penalties`, { credentials: 'include' }),
         apiRequest<MatchProtest[]>(apiUrl, `/api/v1/matches/${matchId}/protests`),
+        teamBout && refreshLineups(),
       ]);
       if (matchRes.ok) setMatch(mapMatchRow((await matchRes.json()) as Record<string, unknown>));
       if (exRes.ok) setExchanges((await exRes.json()) as ExchangeRow[]);
@@ -263,7 +309,7 @@ export function MatchLiveView({
     } catch {
       // network failure — stay with current state
     }
-  }, [matchId, apiUrl]);
+  }, [matchId, apiUrl, teamBout, refreshLineups]);
 
   /** Everything, summary included — the reconnect backfill, where a referee or
    *  config change made during the outage also has to land. */
@@ -296,6 +342,7 @@ export function MatchLiveView({
     setExchanges,
     setPenalties,
     setProtests,
+    refreshLineups,
   });
 
   return (
@@ -318,7 +365,7 @@ export function MatchLiveView({
           updates have stopped. */}
       {!isFinal && <FreshnessChip freshness={freshness} t={t} className="mb-4" quietWhenLive />}
 
-      <ScoreBoard match={match} summary={summary} />
+      <ScoreBoard match={match} summary={summary} lineups={lineups} />
       <MatchEventFeed
         exchanges={exchanges}
         penalties={penalties}

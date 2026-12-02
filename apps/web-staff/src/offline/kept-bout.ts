@@ -19,13 +19,16 @@ import type { MatchInfo } from '../components/MatchView';
 import type { ClockState } from '../components/scoreboard-clock';
 import { withHeldRules } from '../lib/bout-read';
 import { db } from './db';
+import { keepLineups, keptLineupsKey, type KeptLineupRow } from './kept-lineups';
+import { lastRunKey } from './press-queue';
 
 const keyOf = (matchId: string) => `bout/${matchId}`;
 const clockKeyOf = (matchId: string) => `clock/${matchId}`;
 
-/** The three lists of a bout the tablet keeps, named as their routes are. */
-export type BoutListName = 'exchanges' | 'penalties' | 'protests';
-const listKeyOf = (matchId: string, list: BoutListName) => `${list}/${matchId}`;
+/** The four lists of a bout the tablet keeps, named as their routes are. */
+export type BoutListName = 'exchanges' | 'penalties' | 'protests' | 'lineups';
+const listKeyOf = (matchId: string, list: BoutListName) =>
+  list === 'lineups' ? keptLineupsKey(matchId) : `${list}/${matchId}`;
 
 export interface KeptBout {
   match: MatchInfo;
@@ -98,6 +101,8 @@ export async function forgetBout(matchId: string): Promise<void> {
     listKeyOf(matchId, 'exchanges'),
     listKeyOf(matchId, 'penalties'),
     listKeyOf(matchId, 'protests'),
+    listKeyOf(matchId, 'lineups'),
+    lastRunKey(matchId),
   ]);
 }
 
@@ -106,12 +111,15 @@ export async function forgetBout(matchId: string): Promise<void> {
  * with no network shows them under the tablet's queue: without them the
  * timeline, the doubles count and the card counts hold the queue alone, and a
  * hit the server already has is counted again from the queue.
+ *
+ * The line-ups are merged into the kept list, never written over it (`kept-lineups.ts`).
  */
 export async function keepList(
   matchId: string,
   list: BoutListName,
   rows: unknown[],
 ): Promise<void> {
+  if (list === 'lineups') return keepLineups(matchId, rows as KeptLineupRow[]);
   await db.reads.put({ path: listKeyOf(matchId, list), body: rows, fetchedAt: Date.now() });
 }
 

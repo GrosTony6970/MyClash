@@ -11,12 +11,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
 import { undoLastEntry } from '../lib/clear-last';
+import { queueCard } from './card-queue';
 import { db, kindOf } from './db';
 import {
   enqueue,
   getAllPending,
   quarantine,
-  queueCard,
   requeueRejected,
   requeueRejectedEntry,
 } from './outbox';
@@ -230,7 +230,7 @@ describe('the screens', () => {
   const read = (...path: string[]) => readFileSync(join(__dirname, '..', ...path), 'utf8');
 
   it('the inbox names a held round press by its button and its round', () => {
-    expect(read('components', 'QuarantineInbox.tsx')).toMatch(
+    expect(read('lib', 'held-hit.ts')).toMatch(
       /case 'round':\s+return heldRoundLabel\(entry, t\);/,
     );
   });

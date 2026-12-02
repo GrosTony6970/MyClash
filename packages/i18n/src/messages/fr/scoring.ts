@@ -613,6 +613,11 @@ export const scoring = {
     waitingForMatch: 'En attente du prochain assaut...',
     noQueue: "Plus aucun assaut programmé sur cette lice aujourd'hui",
   },
+  onPiste: {
+    line: 'En piste : {who}',
+    emptySeat: 'Combattant {position}',
+    removedSeat: 'Poste {position} (retiré)',
+  },
   pad: {
     rulesChanged: "L'organisateur a changé les règles de cet assaut.",
     noExchangeReason: "Motif de l'absence d'échange",

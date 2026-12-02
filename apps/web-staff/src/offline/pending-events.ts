@@ -36,7 +36,7 @@ import {
   type MatchProtest,
   type Penalty,
 } from '@myclash/ui';
-import { isTap, kindOf, type OutboxEntry } from './db';
+import { isSheetEntry, kindOf, type OutboxEntry } from './db';
 import { createCardPricer, type PricedCard, type QueuedCardPricing } from './price-queued-cards';
 
 /**
@@ -201,7 +201,7 @@ export function pendingRowsForMatch(args: {
     // A press of the clock or of a round button is no line of the bout's list,
     // and adds to no score. A queued "Start round N" says which round the rows
     // behind it are of.
-    if (isTap(entry)) {
+    if (!isSheetEntry(entry)) {
       if (entry.roundAction === 'advance') opened = Math.max(opened, entry.round ?? 0);
       continue;
     }

@@ -35,7 +35,7 @@ import {
 } from '../lib/nav';
 import type { MatchGear } from '@myclash/types/match-gear';
 import { useMatchGear } from '../lib/useMatchGear';
-import { GearSideChips } from './GearSideChips';
+import { GearSideChips, type onPisteOfSides } from './GearSideChips';
 
 interface MatchHeaderProps {
   matchId: string;
@@ -78,6 +78,8 @@ interface MatchHeaderProps {
   blueRoundWins?: number;
   /** The venues won in the open round, over the venues a round runs to. Null: a points bout. */
   venues?: { won: number; total: number } | null;
+  /** Who is on for each side, marked on the gear line (ruling 1185). */
+  onPiste: ReturnType<typeof onPisteOfSides>;
 }
 
 export function MatchHeader({
@@ -104,6 +106,7 @@ export function MatchHeader({
   redRoundWins = 0,
   blueRoundWins = 0,
   venues = null,
+  onPiste,
 }: MatchHeaderProps) {
   const { t } = useI18n();
   const { chromeScope } = useScoringTheme();
@@ -227,7 +230,7 @@ export function MatchHeader({
             <TeamChip colour={blueColour} />
             <CornerDot hex={blueStyle.border} />
           </p>
-          <GearLine gear={gear} redName={redName} blueName={blueName} />
+          <GearLine gear={gear} redName={redName} blueName={blueName} onPiste={onPiste} />
           <button
             type="button"
             data-testid="open-corrections"
@@ -303,10 +306,12 @@ function GearLine({
   gear,
   redName,
   blueName,
+  onPiste,
 }: {
   gear: MatchGear | null;
   redName: string;
   blueName: string;
+  onPiste: MatchHeaderProps['onPiste'];
 }) {
   const { t } = useI18n();
   if (!gear) return null;
@@ -317,8 +322,8 @@ function GearLine({
         {t('scoring.gear.padLabel')}
         {gear.weaponName ? ` · ${gear.weaponName}` : ''}
       </span>
-      <GearSideChips name={redName} side={gear.red} />
-      <GearSideChips name={blueName} side={gear.blue} />
+      <GearSideChips name={redName} side={gear.red} onPiste={onPiste.red} />
+      <GearSideChips name={blueName} side={gear.blue} onPiste={onPiste.blue} />
     </p>
   );
 }

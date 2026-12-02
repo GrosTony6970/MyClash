@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`51` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`52` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -127,6 +127,7 @@ the pass/fail record.
 | `49` | team tournament          | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                   |
 | `50` | team members             | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 | `51` | schedule person clash    | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
+| `52` | team lineup              | `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                 |
 
 </div>
 
@@ -1452,6 +1453,25 @@ naming both Tournaments. It is a warning: every placement is saved as given.
 
 - The Event is hard-deleted with `E2E_CLEANUP=1`, else kept: a `test` Event nobody sees.
 
+## Who is on the piste in a team bout (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/52-team-lineup.spec.ts` scores team bouts of
+the run's Event on the real pad (`E2E_STAFF_URL`, else `<base>/staff`). For the public live page
+(`E2E_PUBLIC_URL`) it builds an Event and a Tournament of its own, publishes both (the anonymous
+channel reads a line-up only then), and reads the page with no login. An `afterAll` with a request
+context of its own flips that Event to `test`, then hard-deletes it with `E2E_CLEANUP=1`, also after
+a test that timed out. The red team is named (Anna, Ben and Cara on the seats, Dora a Reserve); the blue team
+has no names:
+
+| test     | what it proves                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------ |
+| one side | "Who starts?" asks the red side only; the hits stamp red only; Dora takes Ben's number 2; a Reset asks again |
+| two pads | two tablets offline change the same turn: the later tap wins, whatever reaches the server first              |
+| public   | the public live page names who is on, follows a change by its channel alone, and names nobody once completed |
+| re-fill  | a line-up refused after a re-fill moved its team out waits in the inbox with its reason; the next hit goes   |
+
+- `06-offline-sync.spec.ts` and `40-offline-bout.spec.ts` prove the same rows with no network.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1530,6 +1550,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 49  | A team Tournament to its champion       | `49-team-tournament.spec.ts`        | opt-in (`E2E_TEAM_TOURNAMENT=1`); see above           |
 | 50  | A team's named members and rule 8       | `50-team-members.spec.ts`           | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 51  | One person in two places on the board   | `51-schedule-person-clash.spec.ts`  | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 52  | Who is on the piste in a team bout      | `52-team-lineup.spec.ts`            | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow

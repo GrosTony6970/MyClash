@@ -198,11 +198,11 @@ export default function MatchScoringPage() {
         setLoading(false);
         return;
       }
-      // A screen that holds no bout yet (a first open races its own Start) holds back with the
-      // tablet's copy, as one that holds the bout does with its own.
-      const kept = startedUnder
-        ? ((await keptBout(matchId).catch(() => null))?.match ?? null)
-        : null;
+      // A screen that holds no bout yet holds back with the tablet's copy: its members for a side
+      // the answer could not read, and its rules only while a Start waits (a first open races its
+      // own Start), as one that holds the bout does with its own.
+      const copy = (await keptBout(matchId).catch(() => null))?.match ?? null;
+      const kept = startedUnder ? copy : null;
       // The server answered: whatever the order of the answers, it is in reach.
       setUnreachable(false);
       setLoading(false);
@@ -217,7 +217,7 @@ export default function MatchScoringPage() {
       // An answer without the bout's rules keeps the rules on screen, and so does a `scheduled`
       // one while its Start waits; another copy than the screen showed raises the notice
       // (`nextShown`).
-      setShown((now) => nextShown(now, answer.match, startedUnder, kept));
+      setShown((now) => nextShown(now, answer.match, startedUnder, kept, copy));
       // Kept for the next read that finds no network. A store that refuses the
       // write costs that convenience only. A bout read without its names (the
       // summary did not land) does not replace a copy that has them.

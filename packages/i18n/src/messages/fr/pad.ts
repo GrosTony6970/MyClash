@@ -19,6 +19,41 @@ export const pad = {
       "Conservée ici, pas perdue : le combattant ou l'équipe qu'elle désigne n'est plus sur cet assaut. Réessayez si ce côté revient sur l'assaut. Sinon, si elle compte encore, ressaisissez-la pour le bon côté, puis supprimez-la.",
     noPenaltyRules:
       "Conservée ici, pas perdue : le serveur n'a pas de règles de pénalité pour cet assaut. Demandez à un organisateur de les choisir, puis réessayez.",
+    typeLineup: 'Changement de combattant',
+    lineupWho: '{team} : {name} au poste {position}',
+    lineupWhoEmpty: '{team} : combattant {position}',
+    discardLineupTitle: 'Supprimer ce changement de combattant ?',
+    discardLineupBody:
+      "Cela supprime un changement de combattant enregistré sur cette tablette. Il n'atteindra jamais le serveur. Aucune saisie de son assaut n'attend derrière lui. S'il compte encore, refaites le changement.",
+    lineupNotASide:
+      "Conservé ici, pas perdu : cette équipe n'est plus sur cet assaut. Réessayez si l'équipe revient sur cet assaut, ou supprimez-le.",
+    lineupBeforeReset:
+      "Ce changement de combattant a été fait avant la remise à zéro de l'assaut : le serveur ne l'a pas accepté. Il appartient au combat annulé. Supprimez-le.",
+    lineupTooOld:
+      "Ce changement de combattant a été fait plus d'un jour avant son envoi : le serveur ne l'a pas accepté. Supprimez-le.",
+    lineupDamaged:
+      "Ce changement de combattant n'a pas pu être lu sur cette tablette. Supprimez-le, puis choisissez à nouveau.",
+    lineupRefused:
+      "Conservé ici, pas perdu : le serveur n'a pas accepté ce changement de combattant. Réessayez, ou supprimez-le et refaites le changement.",
+  },
+  lice: {
+    lineupRefused: "UN CHANGEMENT DE COMBATTANT N'A PAS ÉTÉ ENREGISTRÉ. OUVREZ EXAMINER",
+  },
+  whoStarts: {
+    title: 'Qui commence ?',
+    titleRound: 'Qui commence la manche {round} ?',
+    reserveAs: 'Remplaçant · entre au poste {position}',
+    pickEach: 'Choisissez qui commence pour chaque équipe.',
+    confirm: 'Valider',
+  },
+  changeFighter: {
+    button: 'Changer de combattant',
+    buttonFor: 'Changer de combattant pour {team}',
+    title: 'Changer de combattant · {team}',
+    pick: 'Choisissez qui entre.',
+  },
+  gear: {
+    onPiste: 'En piste :',
   },
   match: {
     waitingForFighter:

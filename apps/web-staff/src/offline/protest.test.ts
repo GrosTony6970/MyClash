@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { discardQuestion, heldRowNotice, heldWhoLine } from '../lib/held-hit';
-import { db } from './db';
+import { db, holdsItsBout } from './db';
 import { enqueue, getAllPending, getRejected } from './outbox';
 import { queueProtest } from './protest-queue';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
@@ -155,7 +155,7 @@ describe('a protest tapped on the pad', () => {
     expect(heldWhoLine({ ...held[0]!, bout: undefined }, t)).toBe(
       'scoring.quarantine.protestBy {"who":"scoring.lice.red"}',
     );
-    expect(heldRowNotice(held[0], t)).toMatch(/^scoring\.clock\.entryHeld /);
+    expect(heldRowNotice(held.find(holdsItsBout), t)).toMatch(/^scoring\.clock\.entryHeld /);
     expect(discardQuestion(held[0]!, t)).toMatchObject({
       title: 'scoring.quarantine.discardProtestTitle',
       description: 'scoring.quarantine.discardProtestBody',

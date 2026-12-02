@@ -17,6 +17,7 @@
  * Pure but for the fetch it is given.
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
+import type { BoutTeam, BoutTeamMember } from '@myclash/types/lineups';
 import type { MatchInfo } from '../components/MatchView';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
 
@@ -78,6 +79,12 @@ export interface BoutRow {
   rules?: PadBoutRules;
 }
 
+/**
+ * A team side of the bout with its members (2a call 17). Null: the side is no team. 'unknown': the
+ * members could not be read, so the pad keeps the ones it holds (`withHeldMembers`).
+ */
+export type SummaryTeam = BoutTeam | 'unknown' | null;
+
 export interface BoutSummary {
   roundCode: string;
   redName: string;
@@ -98,6 +105,9 @@ export interface BoutSummary {
   bestOf?: number;
   /** The bout's Event is completed or archived: its results are frozen. Absent from an older server. */
   eventOver?: boolean;
+  /** Both teams' members. Absent from a server before slice 2a. */
+  redTeam?: SummaryTeam;
+  blueTeam?: SummaryTeam;
 }
 
 export async function readBout(
@@ -132,6 +142,9 @@ export async function readBout(
  * The bout as the screen holds it. The ONE builder: the read of a whole piste
  * (`piste-read.ts`) gives the same row and the same summary per bout, so a copy
  * read ahead and a copy read by the bout screen have one shape.
+ *
+ * A summary that did not land is a failed read: a team side's members are then 'unknown', never
+ * "no team" (null), so the held ones are kept (`withHeldMembers`).
  */
 export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
   return {
@@ -143,6 +156,8 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
     blueRegistrationId: raw.blue_registration_id,
     redTeamId: raw.red_team_id,
     blueTeamId: raw.blue_team_id,
+    redTeam: summary ? summary.redTeam : raw.red_team_id ? 'unknown' : null,
+    blueTeam: summary ? summary.blueTeam : raw.blue_team_id ? 'unknown' : null,
     redScore: raw.red_score ?? 0,
     blueScore: raw.blue_score ?? 0,
     // GET /matches/:id is a select('*'), so this has always been on the wire:
@@ -196,16 +211,51 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
  * cap as the server will; only when they ARE that copy.
  */
 export function withHeldRules(
-  next: MatchInfo,
+  answer: MatchInfo,
   held: MatchInfo | null | undefined,
   startedUnder: string | undefined,
 ): MatchInfo {
+  // Before the return below: a held copy with no rules can still hold the members.
+  const next = withHeldMembers(answer, held);
   if (!held?.rules || held.id !== next.id) return next;
   if (startedUnder !== undefined && startedUnder === held.rules.id && next.status === 'scheduled') {
     const { rules, decisionEdition } = held;
     return { ...next, rules, decisionEdition };
   }
   return next.rules ? next : { ...next, rules: held.rules };
+}
+
+/** A side of the answer, or the held one's members when the answer could not read them. */
+function heldSide(
+  side: SummaryTeam | undefined,
+  teamId: string | null | undefined,
+  heldTeam: SummaryTeam | undefined,
+  heldTeamId: string | null | undefined,
+): SummaryTeam | undefined {
+  const sameTeam = typeof teamId === 'string' && teamId === heldTeamId;
+  return side === 'unknown' && sameTeam && heldTeam !== undefined ? heldTeam : side;
+}
+
+/**
+ * The bout of a new answer, keeping the members held for a side the answer could not read
+ * ('unknown'), when `held` is the same bout and that side is the same team. Null alone says "this
+ * side is no team"; another team keeps nothing. The screen's bout and the kept copy both go through
+ * it (`withHeldRules`).
+ */
+export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefined): MatchInfo {
+  if (!held || held.id !== next.id) return next;
+  const redTeam = heldSide(next.redTeam, next.redTeamId, held.redTeam, held.redTeamId);
+  const blueTeam = heldSide(next.blueTeam, next.blueTeamId, held.blueTeam, held.blueTeamId);
+  if (redTeam === next.redTeam && blueTeam === next.blueTeam) return next;
+  return { ...next, redTeam, blueTeam };
+}
+
+/**
+ * The named members of a side: none for a side that is no team, and none for a side whose members
+ * are not known ('unknown' after `withHeldMembers`, or a copy kept before the bout carried them).
+ */
+export function namedMembers(side: SummaryTeam | undefined): BoutTeamMember[] {
+  return typeof side === 'object' && side !== null ? side.members : [];
 }
 
 /** The bout on the screen, where it came from, and whether its rules changed under it. */
@@ -221,6 +271,9 @@ export interface ShownBout {
  * The bout the screen shows after a server answer. `now` is what it shows (a copy, the server's
  * last answer, another bout, or nothing); `kept` is the tablet's copy, the held bout when the
  * screen shows none of this bout and a Start waits (a fresh open races its own Start).
+ * `tablet` is the tablet's copy whatever waits: a screen that shows none of this bout takes its
+ * members for a side the answer could not read ('unknown'), never its rules. A bout opened online
+ * is the common case, and its kept copy (the piste read keeps it) names the members.
  *
  * The notice "the organiser changed the rules" lives here, not in the screen: the screen is
  * mounted again when the server's bout replaces the tablet's copy, and a remembered id would go
@@ -232,10 +285,11 @@ export function nextShown(
   answer: MatchInfo,
   startedUnder: string | undefined,
   kept: MatchInfo | null = null,
+  tablet: MatchInfo | null = null,
 ): ShownBout {
   const same = now?.match.id === answer.id;
   const held = same ? now!.match : kept;
-  const match = withHeldRules(answer, held, startedUnder);
+  const match = withHeldRules(same ? answer : withHeldMembers(answer, tablet), held, startedUnder);
   const before = held?.rules?.id;
   const after = match.rules?.id;
   const changed = before !== undefined && after !== undefined && before !== after;

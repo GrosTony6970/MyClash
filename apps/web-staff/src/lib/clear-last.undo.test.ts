@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 
 import { db } from '../offline/db';
-import { enqueue, getPendingForMatch, queueCard } from '../offline/outbox';
+import { queueCard } from '../offline/card-queue';
+import { enqueue, getPendingForMatch } from '../offline/outbox';
 import { pendingRowsForMatch } from '../offline/pending-events';
 import type { TakenBack } from '../offline/take-back';
 import { newestToUndo } from './clear-last';

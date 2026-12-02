@@ -208,7 +208,9 @@ function ClosedOnTablet() {
  * clock and the score to 0–0.
  *
  * "Start round" is a row of the tablet's queue: the screen closes at the tap,
- * with a network or with none, so the button is never disabled. (A disabled
+ * with a network or with none, so the button is never disabled. For a team
+ * bout it stays up until "Who starts?", opened over it, is answered; Cancel
+ * leaves it up (slice 2b). (A disabled
  * button here left the focus on "End round" behind the screen, and Space
  * pressed that.)
  *

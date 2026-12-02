@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { getPendingForMatch } from '../offline/outbox';
-import { db, type OutboxEntry } from '../offline/db';
+import { db, holdsItsBout, type OutboxEntry } from '../offline/db';
 import { heldRowsOf } from '../offline/press-queue';
 
 /** What the tablet holds of one bout: the rows that wait, and whether the server refused one. */
 export interface PendingOutbox {
   entries: OutboxEntry[];
-  /** A row of this bout is held in the inbox. */
+  /** A row of this bout that holds its bout (`holdsItsBout`) is held in the inbox. */
   held: boolean;
 }
 
@@ -59,7 +59,7 @@ export function usePendingOutbox(
       Promise.all([getPendingForMatch(matchId), heldRowsOf(matchId)]),
     );
     void read.then(([entries, refused]) => {
-      if (!cancelled) setHolds({ entries, held: refused.length > 0 });
+      if (!cancelled) setHolds({ entries, held: refused.some(holdsItsBout) });
     });
     return () => {
       cancelled = true;

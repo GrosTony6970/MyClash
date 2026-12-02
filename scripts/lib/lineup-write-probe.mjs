@@ -24,6 +24,7 @@
  *     second waits, and one row is left, the later tap's; an earlier tap that waits on a void of the
  *     row it would lose to is a new live row; a void waits on a tap that lost to its row;
  *   - a voided turn 1 allows a new turn 1;
+ *   - a write, an overwrite and a correction add no row to the bout's timeline (`match_events`);
  *   - a team that is not a side of the Match, the same on a Match with one side empty, and a Match
  *     that is gone, are refused with their code, prefix and JSON `detail`, and no row is written;
  *   - a team with only a voided line-up of a Match that does not name it is deleted, and the row
@@ -198,6 +199,27 @@ async function afterAReset(conns, check) {
   );
 }
 
+/**
+ * A line-up is no row of the bout's timeline (0296): the repair of a lost Start reads the timeline's
+ * last row (`late-press.ts`), so a line-up written after a Start must not stand between them. A new
+ * tap, a later one that overwrites it and a correction of that one add no `match_events` row.
+ */
+async function noTimelineRow(conns, check) {
+  const timeline = async (q) => (await q`SELECT count(*)::int AS n FROM match_events`)[0].n;
+  await rolledBackCase(
+    conns,
+    check,
+    'a line-up write, an overwrite and a correction add no timeline row',
+    async (tx) => {
+      const before = await timeline(tx);
+      await storedThen(tx, { at: LATE });
+      await record(tx, { client: tapId(3), position: 3, at: EARLY, rewrites: tapId(2) });
+      return { before, after: await timeline(tx) };
+    },
+    ({ before, after }) => after === before,
+  );
+}
+
 const countAll = async (q) => (await q`SELECT count(*)::int AS n FROM match_lineups`)[0].n;
 
 /** Each refusal: the pad's id and what else is sent, the code, the message's prefix and the whole `detail`. */
@@ -285,7 +307,7 @@ async function whoRunsIt({ watch }, check) {
   );
 }
 
-/** Every case; 32 checks. */
+/** Every case; 33 checks. */
 export async function lineupWriteCases({ databaseUrl, watch, check, event }) {
   const options = { max: 1, onnotice: () => {}, connection: { statement_timeout: 30_000 } };
   const conns = {
@@ -300,6 +322,7 @@ export async function lineupWriteCases({ databaseUrl, watch, check, event }) {
     await lineupCorrections(conns, check);
     await aheadOfTheClock(conns, check);
     await afterAReset(conns, check);
+    await noTimelineRow(conns, check);
     await lineupRaces(conns, check);
     for (const spec of REFUSALS) await refused(conns, check, spec);
     await deletedTeam(conns, check);
