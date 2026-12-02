@@ -2,8 +2,9 @@
  * Who is on the piste for a team, in words (`@myclash/ui/on-piste`; slice 2b, call 9). The one
  * owner of those words: the pad's on-piste line, the TV and the public live page ask here.
  *
- * A subpath on purpose: the root barrel ships to every page of every app (CJS, no tree-shaking),
- * and only the screens that name the Fighter on the piste import this.
+ * A subpath for the apps, which import it here. The TV (`TVScoreboard`, in the root barrel) imports
+ * it too, so this small function ships with the root barrel to every page of every app (CJS, no
+ * tree-shaking).
  */
 import type { OnPiste } from '@myclash/types/lineups';
 import type { Translator } from '../types/translator';

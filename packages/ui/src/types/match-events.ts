@@ -8,8 +8,8 @@
  * `hooks/` — that inversion would become a real cycle the moment a hook wants
  * `UnifiedEvent` back.
  *
- * It is a leaf WITHIN packages/ui: the one import below crosses a package
- * boundary to `@myclash/types` and is type-only, so it cannot participate in a
+ * It is a leaf WITHIN packages/ui: the imports below cross a package boundary
+ * to `@myclash/types` and are type-only, so they cannot participate in a
  * cycle here. Keep it that way — an import from `hooks/` or `components/` in
  * this file is the thing the layout exists to prevent.
  *
@@ -30,6 +30,7 @@ import type {
   PhaseType,
   TournamentScoringConfig,
 } from '@myclash/types';
+import type { OnPisteAnswer } from '@myclash/types/lineups';
 
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
 
@@ -251,6 +252,13 @@ export interface DisplayMatch {
   /** A team side's logo, shown where a Fighter's photo is; null on a Fighter's side. */
   redLogoUrl: string | null;
   blueLogoUrl: string | null;
+  /**
+   * Who is on the piste for a team side (slice 2a, call 16): null on a Fighter's side and for a
+   * team with no line-up yet; 'unknown' when the line-ups could not be read. `useLiveMatch` never
+   * hands 'unknown' on (`keepOnPiste`). Absent from an API of before 2a.
+   */
+  redOnPiste?: OnPisteAnswer;
+  blueOnPiste?: OnPisteAnswer;
   /** Fighter photos for the scoreboard avatar — resolved server-side from
    *  the global identity (global_persons.photo_url). Null when the fighter
    *  has no photo or isn't linked to a global person. */

@@ -84,14 +84,14 @@ function teamProtest(id: string, teamId: string): MatchProtest {
   };
 }
 
-function render(): string {
+function render(translate: typeof t = t): string {
   return renderToStaticMarkup(
     <TVScoreboard
       matchId="m1"
       apiBaseUrl="http://api.test"
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
-      t={t}
+      t={translate}
     />,
   );
 }
@@ -231,6 +231,58 @@ describe('TVScoreboard on a team bout', () => {
     expect(nameLine.exec(red)?.[0]).toContain('Lyon Blades');
     expect(nameLine.exec(blue)?.[0]).toContain('Paris Rapiers');
     expect(html).toMatch(/<p data-theme="dark" class="text-stage-name font-bold">🏆/);
+  });
+});
+
+// Who is on the piste (slice 2b, call 9): a line under the team name, from the payload. The hook
+// has already kept the last name over a failed read (`keepOnPiste`).
+describe('TVScoreboard names the Fighter on the piste', () => {
+  const words = (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}(${Object.values(values).join()})` : key;
+  const onPisteLine = (column: string) =>
+    /<p[^>]*data-testid="tv-on-piste"[^>]*>([^<]*)<\/p>/.exec(column)?.[1];
+
+  it("shows each team's Fighter under its name", () => {
+    live.match = {
+      ...teamBout,
+      redOnPiste: { position: 1, teamSlotId: 'slot-anna', name: 'Anna', removed: false },
+      blueOnPiste: { position: 3, teamSlotId: null, name: null, removed: false },
+    };
+    const { red, blue } = columns(render(words));
+    expect(onPisteLine(red)).toBe('scoring.onPiste.line(Anna)');
+    expect(onPisteLine(blue)).toBe('scoring.onPiste.line(scoring.onPiste.emptySeat(3))');
+    expect(red.indexOf('Lyon Blades')).toBeLessThan(red.indexOf('tv-on-piste'));
+  });
+
+  // Closing D Minor 1: the last bout of the day stays on the end card all evening. Nobody is on
+  // the piste then, and the phone page says nothing: the TV says nothing either.
+  it.each(['completed', 'voided'] as const)('shows nothing on a %s bout', (status) => {
+    live.match = {
+      ...teamBout,
+      status,
+      winnerSideId: status === 'completed' ? 'team-red' : null,
+      redOnPiste: { position: 1, teamSlotId: 'slot-anna', name: 'Anna', removed: false },
+      blueOnPiste: { position: 3, teamSlotId: null, name: null, removed: false },
+    };
+    live.clock = { status: 'ended', activeMs: 0, runningFrom: null };
+    expect(render(words)).not.toContain('tv-on-piste');
+  });
+
+  it('shows nothing for a team with no line-up yet', () => {
+    live.match = { ...teamBout, redOnPiste: null, blueOnPiste: null };
+    expect(render(words)).not.toContain('tv-on-piste');
+  });
+
+  it("shows nothing on a Fighter's bout", () => {
+    live.match = {
+      ...teamBout,
+      redSideId: 'reg-red',
+      blueSideId: 'reg-blue',
+      redColour: null,
+      redOnPiste: null,
+      blueOnPiste: null,
+    };
+    expect(render(words)).not.toContain('scoring.onPiste');
   });
 });
 

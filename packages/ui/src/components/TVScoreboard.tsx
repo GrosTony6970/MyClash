@@ -22,7 +22,9 @@
 import * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { OnPiste } from '@myclash/types/lineups';
 import type { Translator } from '../types/translator';
+import { onPisteLabel } from '../on-piste';
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   DEFAULT_SCORING_CONFIG,
@@ -261,6 +263,10 @@ export function TVScoreboard({
   const isLiveBout = match.status === 'running' || match.status === 'paused';
   const showCue = !isFinalMatch && (alarming ? graceElapsed : isLiveBout);
   const connectionCue = showCue ? <FreshnessChip freshness={freshness} t={t} /> : null;
+  // Nobody is on the piste once the bout is completed or voided, as the public page says: the
+  // end card of the day's last bout names no one (closing D Minor 1).
+  const redOnPiste = isFinalMatch ? null : match.redOnPiste;
+  const blueOnPiste = isFinalMatch ? null : match.blueOnPiste;
 
   const redColumn = (
     <FighterColumn
@@ -272,6 +278,7 @@ export function TVScoreboard({
       club={match.redClub ?? null}
       score={match.redScore}
       sideId={match.redSideId}
+      onPiste={redOnPiste}
       penalties={penalties}
       protests={protests}
       protestLimit={protestLimit}
@@ -289,6 +296,7 @@ export function TVScoreboard({
       club={match.blueClub ?? null}
       score={match.blueScore}
       sideId={match.blueSideId}
+      onPiste={blueOnPiste}
       penalties={penalties}
       protests={protests}
       protestLimit={protestLimit}
@@ -512,6 +520,7 @@ function FighterColumn({
   club,
   score,
   sideId,
+  onPiste,
   penalties,
   protests,
   protestLimit,
@@ -528,6 +537,8 @@ function FighterColumn({
   score: number;
   /** The side key: a Fighter's Registration id or a team's id; null while not known. */
   sideId: string | null;
+  /** Who is on the piste for a team (slice 2b, call 9); null shows no line. */
+  onPiste: OnPiste | null;
   penalties: Penalty[];
   protests: MatchProtest[];
   protestLimit: number | null;
@@ -549,6 +560,14 @@ function FighterColumn({
       <p data-theme="dark" className="text-stage-name text-center font-bold leading-tight">
         <SideName name={name} colour={colour} />
       </p>
+      {onPiste && (
+        <p
+          data-testid="tv-on-piste"
+          className="text-stage-subtitle text-center text-stage-foreground"
+        >
+          {t('scoring.onPiste.line', { who: onPisteLabel(onPiste, t) })}
+        </p>
+      )}
       {club && (
         <div className="text-stage-club flex items-center justify-center gap-3 text-gray-300">
           {club.logoUrl && (
