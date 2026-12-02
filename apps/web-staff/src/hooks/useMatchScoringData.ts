@@ -13,7 +13,8 @@
  * which is the network this app exists to survive.
  *
  * Now `MatchView` calls this once and hands the result down as one prop. Four
- * requests per hit, five since the protests are read too (`useProtests`).
+ * requests per hit, five since the protests are read too (`useProtests`), six
+ * on a team bout, whose line-ups are read too (`useLineups`).
  *
  * WHY A PROP AND NOT A CONTEXT. Every consumer is a DIRECT child of
  * `MatchView`, so there is no drilling depth for a context to remove — and a
@@ -31,7 +32,10 @@
 import { useMemo } from 'react';
 import type { ExchangeRow, MatchProtest, Penalty } from '@myclash/ui';
 import type { ScoringUnit, TournamentScoringConfig } from '@myclash/types';
+import type { MatchInfo } from '../components/MatchView';
+import type { UnionRow } from '../offline/kept-lineups';
 import { useExchanges } from './useExchanges';
+import { useLineups } from './useLineups';
 import { useProtests } from './useProtests';
 import {
   usePenalties,
@@ -94,6 +98,11 @@ export interface MatchScoringData {
    * one state: the rounds are computed from both (`usePendingOutbox`).
    */
   boutHeld: boolean;
+  /**
+   * Who is on, as the tablet knows it: the kept line-ups and the queued changes of fighter, one row
+   * per team and turn (`useLineups`). `onPisteOf` and `nextTurnOf` read it. None on a bout with no team.
+   */
+  lineups: UnionRow[];
 
   // ── Helpers ────────────────────────────────────────────────────────────────
   countFor: (sideId: string | null, card: PenaltyCard) => number;
@@ -121,6 +130,8 @@ export function useMatchScoringData(args: {
   /** Where the catalogue of the bout's own card rules is kept (`cardCatalogueKey`); null for a
    *  bout read without its rules. */
   cardKey?: string | null;
+  /** The bout's team sides: a bout with none reads no line-up. */
+  teams: Pick<MatchInfo, 'redTeamId' | 'blueTeamId'>;
   refreshKey: number;
   config: TournamentScoringConfig;
   /** The bout's scoring unit, from the format `rulesOnPad` gives: it prices a queued hit. */
@@ -156,6 +167,7 @@ export function useMatchScoringData(args: {
     active: serverPenalties,
   } = usePenalties(apiUrl, matchId, refreshKey, args.tournamentId, args.cardKey);
   const { active: serverProtests } = useProtests(apiUrl, matchId, refreshKey);
+  const lineups = useLineups(apiUrl, matchId, args.teams, refreshKey, args.syncPendingCount);
   const activeExchanges = notTakenBack(serverExchanges, takenBack);
   const activePenalties = notTakenBack(serverPenalties, takenBack);
   const activeProtests = notTakenBack(serverProtests, takenBack);
@@ -237,6 +249,7 @@ export function useMatchScoringData(args: {
     queuedCardsFor,
     queuedRoundPresses,
     boutHeld,
+    lineups,
     countFor,
     protestCountFor,
     resolveCard,

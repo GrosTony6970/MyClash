@@ -33,6 +33,8 @@ import { DirectCardPanel, NO_DIRECT_CARD_DRAFT } from './DirectCardPanel';
 import { ForfeitPanel } from './ForfeitPanel';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { padRequest } from '../offline/drill-request';
+import { voidKeptLineups } from '../offline/kept-lineups';
+import { postCorrection } from '../lib/correction-post';
 import { RESET_PHRASE } from '../lib/reset-phrase';
 import { ResetMatchZone } from './ResetMatchZone';
 
@@ -175,15 +177,18 @@ export function MatchCorrectionsDrawer({
 
   const disabled = busy || !online || locked;
 
-  async function post(path: string, body: Record<string, unknown> = {}) {
+  /** `afterOk`: the tablet's own step after a 2xx, before the bout is read again (ruling 1203). */
+  async function post(
+    path: string,
+    body: Record<string, unknown> = {},
+    afterOk?: () => Promise<void>,
+  ) {
     setBusy(true);
     setError(null);
-    const result = await padRequest(apiUrl, path, { method: 'POST', body });
+    const send = () => padRequest(apiUrl, path, { method: 'POST', body });
+    const result = await postCorrection(send, afterOk, onDone);
     setBusy(false);
-    if (result.ok) {
-      onDone();
-      return true;
-    }
+    if (result.ok) return true;
     const refusal = refusalMessage(result, t, 'scoring.corrections.actionFailed');
     if (refusal) setError(refusal);
     return false;
@@ -417,10 +422,14 @@ export function MatchCorrectionsDrawer({
           <ResetMatchZone
             disabled={disabled}
             onReset={() =>
-              post(`/api/v1/matches/${matchId}/reset`, {
-                confirmation: RESET_PHRASE,
-                reason: reason || t('scoring.corrections.defaultReason'),
-              })
+              post(
+                `/api/v1/matches/${matchId}/reset`,
+                {
+                  confirmation: RESET_PHRASE,
+                  reason: reason || t('scoring.corrections.defaultReason'),
+                },
+                () => voidKeptLineups(matchId),
+              )
             }
           />
         </div>

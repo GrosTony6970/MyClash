@@ -42,7 +42,7 @@ import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@my
 import { protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { editionOf } from '../lib/bout-edition';
-import type { PadBoutRules } from '../lib/bout-read';
+import type { PadBoutRules, SummaryTeam } from '../lib/bout-read';
 import {
   forfeitAsksOnPad,
   rulesOnPad,
@@ -71,6 +71,9 @@ export interface MatchInfo {
   /** A team's side (0282). None on a copy the tablet kept before the bout read carried it. */
   redTeamId?: string | null;
   blueTeamId?: string | null;
+  /** Each team side's members (`boutOf`). None on a copy kept before the bout read carried them. */
+  redTeam?: SummaryTeam;
+  blueTeam?: SummaryTeam;
   redScore: number;
   blueScore: number;
   /** The RECORDED winner. Authoritative over the two scores — a forfeit or a
@@ -297,6 +300,7 @@ export function MatchView({
     matchId: match.id,
     tournamentId: match.tournamentId,
     cardKey: match.rules ? cardCatalogueKey(match.rules.cardRulesetId) : null,
+    teams: match,
     refreshKey,
     config: scoringConfig,
     scoringUnit: matchFormat.scoringUnit,

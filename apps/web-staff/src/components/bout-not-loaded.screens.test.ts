@@ -33,11 +33,12 @@ describe('the page’s read of the bout', () => {
   it('opens the tablet’s copy only while the screen holds no bout', () => {
     // A server answer that landed first is never replaced by the copy: not the
     // bout on screen, and not the "gone" of a later read. Its second read is no
-    // screen: the bout a server answer holds back with while a Start waits.
+    // screen: the bout a server answer holds back with, its rules while a Start waits and its
+    // members always (slice 2b T2 fix round: a bout opened online keeps the members it holds).
     expect(page.match(/keptBout\(/g)).toHaveLength(2);
     expect(page).toContain('setShown((now) => now ?? { ...kept, rulesChanged: false });');
     expect(page).toMatch(
-      /const kept = startedUnder\s+\? \(\(await keptBout\(matchId\)\.catch\(\(\) => null\)\)\?\.match \?\? null\)\s+: null;/,
+      /const copy = \(await keptBout\(matchId\)\.catch\(\(\) => null\)\)\?\.match \?\? null;\s+const kept = startedUnder \? copy : null;/,
     );
   });
 
@@ -65,7 +66,7 @@ describe('the page’s read of the bout', () => {
 
   it('keeps the bout the server gave, and forgets the one it said is gone', () => {
     expect(page).toMatch(
-      /if \(answer\.kind !== 'bout'\) \{\s+setShown\(null\);[^}]*if \(answer\.kind === 'gone'\) void forgetBout\(matchId\)\.catch\(\(\) => undefined\);\s+return;\s+\}\s+(\/\/[^\n]*\s+)+setShown\(\(now\) => nextShown\(now, answer\.match, startedUnder, kept\)\);/,
+      /if \(answer\.kind !== 'bout'\) \{\s+setShown\(null\);[^}]*if \(answer\.kind === 'gone'\) void forgetBout\(matchId\)\.catch\(\(\) => undefined\);\s+return;\s+\}\s+(\/\/[^\n]*\s+)+setShown\(\(now\) => nextShown\(now, answer\.match, startedUnder, kept, copy\)\);/,
     );
     // A bout with no names is shown, and not kept over a copy that has them.
     expect(page).toMatch(
