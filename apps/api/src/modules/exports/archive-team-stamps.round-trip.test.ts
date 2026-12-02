@@ -130,6 +130,7 @@ function lineup(
     position,
     team_slot_id,
     occurred_at: '2026-12-01T10:00:00+00:00',
+    recorded_at: '2026-12-01T10:00:02+00:00',
     by_user_id: 'user-claire',
     staff_account_id: 'staff-1',
     voided: false,
@@ -226,6 +227,8 @@ describe.each(SCOPES)('the line-ups of an archive ($scope scope)', ({ generate, 
       match_id: bout,
       turn: 1,
       occurred_at: '2026-12-01T10:00:00+00:00',
+      // When the server took it: the copy keeps the time of the source, as a hit keeps its own.
+      recorded_at: '2026-12-01T10:00:02+00:00',
       // Who recorded it is no row of the archive: an account outlives the Event, a PIN tablet does
       // not (ruling 1274).
       by_user_id: 'user-claire',
