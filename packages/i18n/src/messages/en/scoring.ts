@@ -656,6 +656,16 @@ export const scoring = {
     waitingForMatch: 'Waiting for next match...',
     noQueue: 'No more matches scheduled on this lice today',
   },
+  // Who is on the piste for a team (slice 2b, `onPisteLabel` in @myclash/ui/on-piste): the pad,
+  // the TV and the public live page. The only words of slice 2b here: web-public loads `scoring`.
+  onPiste: {
+    // `{who}`: the Fighter's name, or one of the two below, or "—" before the first line-up.
+    line: 'On piste: {who}',
+    // A number with no named member (ruling 1179).
+    emptySeat: 'Fighter {position}',
+    // A member whose row lost its Person: the number stays, the name is gone (ruling 1181).
+    removedSeat: 'Seat {position} (removed)',
+  },
   pad: {
     rulesChanged: 'The organiser changed the rules of this match.',
     noExchangeReason: 'Reason for no exchange',

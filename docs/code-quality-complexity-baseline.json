@@ -805,7 +805,7 @@
     "apps/web-staff/src/components/MatchView.tsx:158",
     "apps/web-staff/src/components/ProtestControl.tsx:45",
     "apps/web-staff/src/components/ScoringCenterControls.tsx:146",
-    "apps/web-staff/src/components/ScoringColumn.tsx:127",
+    "apps/web-staff/src/components/ScoringColumn.tsx:128",
     "apps/web-staff/src/hooks/useMatchScoringData.ts:125",
     "apps/web-staff/src/hooks/usePenalties.ts:89",
     "apps/web-staff/src/hooks/useScoringSubmit.ts:59",

@@ -42,7 +42,6 @@ export const pad = {
   whoStarts: {
     title: 'Qui commence ?',
     titleRound: 'Qui commence la manche {round} ?',
-    emptySeat: 'Combattant {position}',
     reserveAs: 'Remplaçant · entre au poste {position}',
     pickEach: 'Choisissez qui commence pour chaque équipe.',
     confirm: 'Valider',

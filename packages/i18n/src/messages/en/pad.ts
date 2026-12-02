@@ -54,8 +54,6 @@ export const pad = {
   whoStarts: {
     title: 'Who starts?',
     titleRound: 'Who starts round {round}?',
-    // A seat with no named member (ruling 1179).
-    emptySeat: 'Fighter {position}',
     // A Reserve takes the number pre-chosen on the list (ruling 1191).
     reserveAs: 'Reserve · goes on as number {position}',
     // Shown while a team has no pick (a relay that reached round 2 with no line-up, ruling 1202).

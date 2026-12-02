@@ -24,6 +24,7 @@
  * by the queue in the transaction that writes it (`queueLineup`, call 5), never here.
  */
 import { onPisteOf, proposedNext, type BoutTeam, type OnPiste } from '@myclash/types/lineups';
+import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
 import type { ClockStatus } from '../components/scoreboard-clock';
 import type { UnionRow } from '../offline/kept-lineups';
@@ -31,7 +32,7 @@ import type { LineupPick } from '../offline/lineup-turn';
 import { namedMembers } from './bout-read';
 import { boutNames } from './held-hit';
 
-type Translate = (key: string, values?: Record<string, string | number>) => string;
+type Translate = Parameters<typeof onPisteLabel>[1];
 export type PickerCorner = 'red' | 'blue';
 
 /** One line of a side's list: a seat (its number, its holder or nobody) or a Reserve. */
@@ -94,9 +95,13 @@ export function pickerEntries(team: BoutTeam): PickerEntry[] {
   return [...seats, ...reserves];
 }
 
-/** The entry's words: the Fighter's name, or "Fighter 3" for an empty seat (ruling 1179). */
+/**
+ * The entry's words: the Fighter's name, or "Fighter 3" for an empty seat (ruling 1179), from the
+ * one owner of those words (`onPisteLabel`), so the list and the on-piste line say it alike.
+ */
 export function pickerEntryLabel(entry: PickerEntry, t: Translate): string {
-  return entry.name ?? t('pad.whoStarts.emptySeat', { position: entry.seat ?? 0 });
+  const { teamSlotId, name } = entry;
+  return onPisteLabel({ position: entry.seat ?? 0, teamSlotId, name, removed: false }, t);
 }
 
 /** A Reserve's mark, with the number she goes on as (ruling 1191). */

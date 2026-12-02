@@ -38,6 +38,7 @@ import { queueCard } from '../offline/card-queue';
 import type { QueuedSide } from '../offline/queued-side';
 import type { SyncEngine } from '../offline/sync';
 import { AskFirstDialog } from './AskFirstDialog';
+import { OnPisteLine } from './OnPisteLine';
 import { ProtestControl } from './ProtestControl';
 
 interface ScoringColumnProps {
@@ -95,7 +96,7 @@ interface ScoringColumnProps {
    * on every scored hit.
    */
   scoring: MatchScoringData;
-  /** "Change fighter" of this side's team (`ChangeFighterButton`); none for a Fighters' bout. */
+  /** "Change fighter" of a team with a named member: it sits on the team's `OnPisteLine`. */
   changeFighter?: ReactNode;
 }
 
@@ -337,7 +338,9 @@ export function ScoringColumn({
         </p>
         {club && <p className="text-lg text-muted mt-0.5 truncate">{club}</p>}
       </div>
-      {!readOnly && changeFighter}
+      <OnPisteLine side={boutSide} rows={scoring.lineups}>
+        {!readOnly && changeFighter}
+      </OnPisteLine>
 
       {/* Card-counter chips (ruleset-driven), then the protest button: the chips
           show, the button records. */}
