@@ -149,9 +149,10 @@ describe('the Global Profiles import', () => {
     const { rows } = await service.previewGlobalPersonsImport(FILE);
 
     expect(rows.map(({ duplicate }) => duplicate?.id)).toEqual([offered]);
-    expect(selectsFor(db.from, 'global_persons')).toEqual([
-      'id, given_name, family_name, display_name, hema_ratings_id',
-    ]);
+    // A page, then the empty page that ends the read (C-M1).
+    expect(selectsFor(db.from, 'global_persons')).toEqual(
+      Array(2).fill('id, given_name, family_name, display_name, hema_ratings_id'),
+    );
   });
 
   it('a failed read of the profiles is no "no duplicate"', async () => {

@@ -37,6 +37,7 @@ import {
   type DirectoryRow,
 } from './directory-predicate';
 import { editedProfileGone, isLiveProfile, pickedProfileGone } from './live-profile';
+import { readEveryLiveProfileName } from './live-profile-names';
 // Value import (NOT `import type`) — DI-injected, so the runtime needs the
 // class metadata preserved.
 import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
@@ -2353,13 +2354,11 @@ export class FightersService {
     >();
 
     if (nameKeys.size > 0 || hemaIds.size > 0) {
-      const { data: existing, error } = await applyReachable(
-        this.supabase.service
-          .from('global_persons')
-          .select('id, given_name, family_name, display_name, hema_ratings_id'),
-      );
-      if (error) throw databaseFailed('the read of global_persons', error);
-      for (const row of (existing ?? []) as Row[]) {
+      // Every live profile, page after page by id: PostgREST cuts one read at 1000 rows, and a
+      // profile past the cut was offered as "create", a second one (closing review C-M1). Not by the
+      // file's names: the match below is on trimmed lower case, which no `.in()` reproduces.
+      const existing = await readEveryLiveProfileName(this.supabase.service);
+      for (const row of existing) {
         const id = String(row['id']);
         const given = String(row['given_name'] ?? '')
           .toLowerCase()

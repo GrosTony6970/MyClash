@@ -82,6 +82,25 @@ describe('the Global Profiles import', () => {
     expect(filtersFor(db.from, 'global_persons', 'is')).toEqual(LIVE_FILTERS);
   });
 
+  it('finds a profile past the server cut of 1000 rows: page after page, by id', async () => {
+    // Closing review C-M1: one read was cut, and Marc, past it, was offered as "create", twice.
+    const rows = [ANNA, { ...ANNA, id: 'gp-bea', given_name: 'Béa', hema_ratings_id: null }, MARC];
+    const { db, service } = over({ rows, maxRows: 2 });
+    const preview = await service.previewGlobalPersonsImport(FILE);
+    expect(preview.rows.map(({ duplicate }) => duplicate?.id)).toEqual(['gp-marc']);
+    const reads = selectsFor(db.from, 'global_persons');
+    expect(reads).toEqual(
+      Array(3).fill('id, given_name, family_name, display_name, hema_ratings_id'),
+    );
+    expect(filtersFor(db.from, 'global_persons', 'is')).toEqual(Array(3).fill(LIVE_FILTERS).flat());
+    expect(filtersFor(db.from, 'global_persons', 'order')).toEqual(Array(3).fill(['id']));
+    expect(filtersFor(db.from, 'global_persons', 'gt')).toEqual([
+      ['id', 'gp-bea'],
+      ['id', 'gp-marc'],
+    ]);
+    expect(filtersFor(db.from, 'global_persons', 'limit')).toEqual(Array(3).fill([1000]));
+  });
+
   it('offers the live one', async () => {
     const { rows } = await over({ rows: [...GONE, MARC] }).service.previewGlobalPersonsImport(FILE);
     expect(rows.map(({ duplicate }) => duplicate?.id)).toEqual(['gp-marc']);

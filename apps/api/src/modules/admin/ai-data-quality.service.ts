@@ -19,6 +19,12 @@ import type { DataQualityFindingStatus } from './dto/data-quality.dto';
 import { PlatformAISettingsService, toActorUuid } from './platform-ai-settings.service';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { storedReason } from '../../common/log-reason';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import {
+  type PageAnswer,
+  PageReadFailed,
+  readEveryRowById,
+} from '../../common/read-every-row-by-id';
 
 type FindingType =
   | 'global_person_duplicate'
@@ -102,6 +108,19 @@ function interleaveByType(candidates: Candidate[], cap: number): Candidate[] {
  * no proxy will accept.
  */
 const RECONCILE_CHUNK = 200;
+
+/** Every row of a read, page after page by id (`readEveryRowById`); a refused page throws. */
+async function everyRow<T>(
+  what: string,
+  page: (after: string | undefined) => PromiseLike<PageAnswer<Record<string, unknown>>>,
+): Promise<T[]> {
+  try {
+    return (await readEveryRowById(page)).rows as T[];
+  } catch (err) {
+    if (err instanceof PageReadFailed) throw databaseFailed(what, err);
+    throw err;
+  }
+}
 
 function chunked<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -502,44 +521,53 @@ export class AIDataQualityService {
     // global_persons has NO `club_name` column — the club name lives on
     // clubs.name via the club_id FK. Embed it and flatten to `club_name` so the
     // same-club dedup heuristic + evidence keep working. (Selecting a bare
-    // `club_name` 400s the whole query against real PostgREST.)
-    const { data, error } = await this.supabase.service
-      .from('global_persons')
-      .select(
-        'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at, account_deleted_at',
-      );
-    if (error) throw databaseFailed('the read of global_persons', error);
-    const rows = (data ?? []) as Array<
+    // `club_name` 400s the whole query against real PostgREST.) Page after page by id: one read
+    // is cut at 1000 rows, and the scan proposed no merge among the profiles past the cut
+    // (closing review C-M1).
+    const rows = await everyRow<
       GlobalPersonRow & { clubs?: { name: string | null } | { name: string | null }[] | null }
-    >;
+    >('the read of global_persons', (after) => {
+      const query = this.supabase.service
+        .from('global_persons')
+        .select(
+          'id, given_name, family_name, display_name, hema_ratings_id, claimed_by_user_id, club_id, clubs(name), is_referee, merged_into_id, deleted_at, account_deleted_at',
+        )
+        .order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
     return rows.map(({ clubs, ...person }) => {
       const club = Array.isArray(clubs) ? clubs[0] : clubs;
       return { ...person, club_name: club?.name ?? null };
     });
   }
 
-  private async loadClubs(): Promise<ClubRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('clubs')
-      // No `verified` column exists — verification is derived from the
-      // `unverified` TEXT flag ('true'/'false') below.
-      .select('id, name, abbreviation, city, country_code, unverified');
-    if (error) throw databaseFailed('the read of clubs', error);
-    return (data ?? []) as ClubRow[];
+  private loadClubs(): Promise<ClubRow[]> {
+    // Paged as the profiles are: a Club past the cut met no duplicate.
+    return everyRow<ClubRow>('the read of clubs', (after) => {
+      const query = this.supabase.service
+        .from('clubs')
+        // No `verified` column exists — verification is derived from the
+        // `unverified` TEXT flag ('true'/'false') below.
+        .select('id, name, abbreviation, city, country_code, unverified')
+        .order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
   }
 
-  private async loadRefereeQualifications(): Promise<RefereeQualificationRow[]> {
+  private loadRefereeQualifications(): Promise<RefereeQualificationRow[]> {
     // Post-0063: referee_qualifications.person_id → global_persons. The legacy
     // `global_person_id` column (added in 0023) is now redundant — kept for
     // backwards compatibility with the findUnlinkedReferees heuristic, but
     // unused in greenfield data.
-    const { data, error } = await this.supabase.service
-      .from('referee_qualifications')
-      .select(
-        'id, person_id, global_person_id, global_persons!referee_qualifications_person_id_fkey(given_name, family_name, display_name)',
-      );
-    if (error) throw databaseFailed('the read of referee_qualifications', error);
-    return (data ?? []) as RefereeQualificationRow[];
+    return everyRow<RefereeQualificationRow>('the read of referee_qualifications', (after) => {
+      const query = this.supabase.service
+        .from('referee_qualifications')
+        .select(
+          'id, person_id, global_person_id, global_persons!referee_qualifications_person_id_fkey(given_name, family_name, display_name)',
+        )
+        .order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
   }
 
   private findGlobalPersonDuplicates(persons: GlobalPersonRow[]): Candidate[] {
@@ -940,25 +968,29 @@ export class AIDataQualityService {
     return candidates;
   }
 
-  private async loadEventPersons(): Promise<EventPersonRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('persons')
-      .select('id, event_id, given_name, family_name, global_person_id, club_id');
-    if (error) throw databaseFailed('the read of persons', error);
-    return (data ?? []) as EventPersonRow[];
+  private loadEventPersons(): Promise<EventPersonRow[]> {
+    return everyRow<EventPersonRow>('the read of persons', (after) => {
+      const query = this.supabase.service
+        .from('persons')
+        .select('id, event_id, given_name, family_name, global_person_id, club_id')
+        .order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
   }
 
   private async loadRegistrations(): Promise<RegistrationRow[]> {
     // Identity now flows through person_id → persons.global_person_id;
     // the legacy registrations.fighter_id column was retired in 0083.
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('id, persons!inner(global_person_id)');
-    if (error) throw databaseFailed('the read of registrations', error);
-    const rows = (data ?? []) as Array<{
+    const rows = await everyRow<{
       id: string;
       persons: { global_person_id: string | null } | { global_person_id: string | null }[] | null;
-    }>;
+    }>('the read of registrations', (after) => {
+      const query = this.supabase.service
+        .from('registrations')
+        .select('id, persons!inner(global_person_id)')
+        .order('id');
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    });
     return rows.map((r) => {
       const link = Array.isArray(r.persons) ? r.persons[0] : r.persons;
       return { id: r.id, fighter_id: link?.global_person_id ?? null };
