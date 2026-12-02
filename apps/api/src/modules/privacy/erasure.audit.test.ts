@@ -231,21 +231,29 @@ describe('the audit payloads of an erased person', () => {
     },
   );
 
-  // PostgREST cuts a read at 1000 rows and says nothing.
-  it('reads page after page, by id, and scrubs every row', async () => {
+  // PostgREST cuts a read at 1000 rows and says nothing. Only the first and the last row of each run
+  // of fifty hold an email, so every page's edges and the short last page are written: a write per
+  // row would cost the double a whole chain each, 2300 of them (CI timed it out at 5 s).
+  it('reads page after page, by id, and scrubs every row that holds something personal', async () => {
+    const id = (i: number) => `audit-${String(i).padStart(5, '0')}`;
+    const personal = (i: number) => i % 50 === 0 || i % 50 === 49;
     const rows = Array.from({ length: 2300 }, (_, i) => ({
-      id: `audit-${String(i).padStart(5, '0')}`,
+      id: id(i),
       entity_id: PROFILE,
-      payload_json: { email: `p${i}@example.test` },
+      payload_json: personal(i) ? { email: `p${i}@example.test` } : { round: i },
     }));
+    const scrubbed = rows.flatMap((row, i) => (personal(i) ? [row.id] : []));
     const { db } = seededAudit(rows);
     const subject = { uid: null, scrubAsActor: false, globalPersonIds: [PROFILE], personIds: [] };
 
     expect(await redactAuditPayloads(db.service as never, subject)).toEqual({
-      audit_log: 2300,
+      audit_log: scrubbed.length,
       'audit_log.failed': 0,
     });
-    expect(new Set(auditWrites(db).map((w) => w.where[0]![1])).size).toBe(2300);
+    expect(scrubbed).toEqual(
+      expect.arrayContaining([id(999), id(1000), id(1999), id(2000), id(2299)]),
+    );
+    expect(auditWrites(db).map((w) => w.where[0]![1])).toEqual(scrubbed);
     expect(filtersFor(db.from, 'audit_log', 'order').every(([by]) => by === 'id')).toBe(true);
     expect(filtersFor(db.from, 'audit_log', 'gt')).toEqual([
       ['id', 'audit-00999'],
