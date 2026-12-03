@@ -75,7 +75,7 @@ const parisHits = (value: number, position?: number) =>
 const lyonHits = (value: number, position?: number) =>
   ex({ firstStrikerColor: 'blue', firstStrikeValue: value, redPosition: position });
 
-type Bout = typeof POOL_TEAMS | typeof BRACKET_TEAMS | typeof POOL_INDIVIDUAL;
+type Bout = Parameters<typeof computeMatchFormatScore>[0] & Parameters<typeof roundOutcome>[0];
 function decide(bout: Bout, exchanges: Exchange[], format = survivor()) {
   const score = computeMatchFormatScore(bout, exchanges, format);
   return { score, ...roundOutcome(bout, score, format, EDITION_2026_10) };
@@ -217,6 +217,18 @@ describe('the cap is not read under survivor (ruling 1231)', () => {
     expect(decide(POOL_TEAMS, ten)).toMatchObject({ ...OPEN, score: { redScore: 10 } });
     // An individual bout under a club's survivor rule keeps its cap (call 8).
     expect(decide(POOL_INDIVIDUAL, ten)).toMatchObject({
+      autoOver: true,
+      winnerColor: 'red',
+      endReason: 'first_to_points',
+    });
+  });
+
+  it('one side with no size is not survivor: no tally, and 10 on Lyon ends at the cap', () => {
+    // "Both team sizes given" (call 18): one size missing is not enough.
+    const oneSize = { ...POOL_TEAMS, blueTeamSize: null };
+    const decided = decide(oneSize, [parisHits(5, 1), parisHits(5, 2)]);
+    expect(decided.score).not.toHaveProperty('survivor');
+    expect(decided).toMatchObject({
       autoOver: true,
       winnerColor: 'red',
       endReason: 'first_to_points',

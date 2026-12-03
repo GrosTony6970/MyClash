@@ -10,7 +10,7 @@ import {
   storedBout,
 } from './scoring.service.corrections.fixtures';
 import { MATCH_ROW_SELECT } from './scoring.service';
-import { sheet, survivorRules, teamBout } from './scoring.service.survivor.fixtures';
+import { lyonHits, sheet, survivorRules, teamBout } from './scoring.service.survivor.fixtures';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
@@ -79,6 +79,17 @@ describe('ScoringService.recomputeMatchScore — survivor reads the stamps and t
     await expect(stamped.service.recomputeMatchScore(BOUT)).resolves.toEqual({
       redScore: 15,
       blueScore: 0,
+    });
+    expect(stamped.written()?.row).not.toHaveProperty('status');
+    expect(stamped.matchCompletion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+
+  it("reads the red side's stamps too: Lyon hits Paris's Anna 7, Ben 5, Chloé 3 and Paris is not out", async () => {
+    const lyonSheet = [lyonHits(1, 7, 1), lyonHits(2, 5, 2), lyonHits(3, 3, 3)];
+    const stamped = setup(teamBout(), lyonSheet, RUNNING_EVENT);
+    await expect(stamped.service.recomputeMatchScore(BOUT)).resolves.toEqual({
+      redScore: 0,
+      blueScore: 15,
     });
     expect(stamped.written()?.row).not.toHaveProperty('status');
     expect(stamped.matchCompletion.onMatchCompleted).not.toHaveBeenCalled();

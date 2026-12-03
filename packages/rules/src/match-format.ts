@@ -759,7 +759,7 @@ export function applyScoringDirection(
 }
 
 export function computeMatchFormatScore(
-  match: Pick<Match, 'phaseType' | 'matchNumberLabel' | 'redTeamSize' | 'blueTeamSize'>,
+  match: Pick<Match, 'phaseType' | 'redTeamSize' | 'blueTeamSize'>,
   exchanges: Exchange[],
   config: MatchFormatConfig,
   afterblowMode: AfterblowMode = 'full',
