@@ -65,6 +65,9 @@ export const SCORING_CHANGE_PATHS = [
   'matchFormat.scoringUnit',
   ...PER_PHASE('venuesPerRound'),
   'matchFormat.stopWhenDecided',
+  'matchFormat.teamSwap.count',
+  'matchFormat.teamSwap.every',
+  'matchFormat.teamSwap.who',
   'winBonus',
   'doublePenaltyFormula',
   'scoreFormula',
@@ -224,6 +227,9 @@ export const rulesChangeKey: Record<RulesChangePath, string> = {
   'matchFormat.venuesPerRound.bracket': 'common.rulesChange.path.venuesPerRoundBracket',
   'matchFormat.venuesPerRound.finals': 'common.rulesChange.path.venuesPerRoundFinals',
   'matchFormat.stopWhenDecided': 'common.rulesChange.path.stopWhenDecided',
+  'matchFormat.teamSwap.count': 'common.rulesChange.path.teamSwapCount',
+  'matchFormat.teamSwap.every': 'common.rulesChange.path.teamSwapEvery',
+  'matchFormat.teamSwap.who': 'common.rulesChange.path.teamSwapWho',
   winBonus: 'common.rulesChange.path.winBonus',
   doublePenaltyFormula: 'common.rulesChange.path.doublePenaltyFormula',
   scoreFormula: 'common.rulesChange.path.scoreFormula',
@@ -253,6 +259,8 @@ const NUMBER_PATHS: ReadonlySet<RulesChangePath> = new Set<RulesChangePath>([
   'matchFormat.venuesPerRound.swiss',
   'matchFormat.venuesPerRound.bracket',
   'matchFormat.venuesPerRound.finals',
+  // Its unit is the count's, worded on its own line.
+  'matchFormat.teamSwap.every',
   'winBonus',
   ...(FORFEIT_NUMBER_PATHS as ReadonlySet<RulesChangePath>),
 ]);
@@ -313,6 +321,15 @@ const ENUM_VALUE_KEYS: Partial<Record<RulesChangePath, Readonly<Record<string, s
     points: 'common.rulesChange.value.scoringPoints',
     venues: 'common.rulesChange.value.scoringVenues',
   },
+  'matchFormat.teamSwap.count': {
+    exchanges: 'common.rulesChange.value.swapExchanges',
+    points: 'common.rulesChange.value.swapPoints',
+    seconds: 'common.rulesChange.value.swapSeconds',
+  },
+  'matchFormat.teamSwap.who': {
+    together: 'common.rulesChange.value.swapTogether',
+    alternating: 'common.rulesChange.value.swapAlternating',
+  },
   ...FORFEIT_ENUM_VALUE_KEYS,
 };
 
@@ -321,11 +338,13 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 /**
  * The words for an empty value. An absent Swiss key follows the pool's (`match-format.ts`: the
  * Swiss keys are optional, falling back to `pool`); `scoringDiff` keeps it absent, so it crosses
- * JSON as a missing `before` or `after`. Absent elsewhere is no known shape: null, so "changed".
+ * JSON as a missing `before` or `after`. An absent swap rule is no rule: "none". Absent elsewhere
+ * is no known shape: null, so "changed".
  * A null limit is "no limit"; a null afterblow mode is the engine's default (`full`).
  */
 function emptyValueKey(path: RulesChangePath, value: null | undefined): string | null {
   if (value === undefined) {
+    if (path.startsWith('matchFormat.teamSwap.')) return 'common.rulesChange.value.none';
     return formatPhaseOfPath(path) === 'swiss' ? 'common.rulesChange.value.asPool' : null;
   }
   if (LIMIT_PATHS.has(path)) return 'common.rulesChange.value.noLimit';
