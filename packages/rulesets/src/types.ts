@@ -53,7 +53,13 @@ export interface MatchEndDecision {
    * the moment the bout ends — only `'max_doubles'` means loss for both.
    */
   reason:
-    'time_limit' | 'first_to_points' | 'venue_limit' | MaxDoubleHitEndReason | 'manual' | null;
+    | 'time_limit'
+    | 'first_to_points'
+    | 'venue_limit'
+    | 'team_out'
+    | MaxDoubleHitEndReason
+    | 'manual'
+    | null;
 }
 
 export interface FighterAggregates {

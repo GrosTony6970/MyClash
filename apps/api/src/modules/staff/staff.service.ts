@@ -44,7 +44,7 @@ import type { PhaseType, StaffRole } from '@myclash/types';
 import { getEffectiveBestOf } from '@myclash/rulesets';
 import { boutMatchFormat, shownRulesetOf } from '../matches/match-summaries';
 import { onPisteOfBout } from '../matches/on-piste-read';
-import type { Match as RulesetMatch, Ruleset } from '@myclash/rulesets';
+import type { Ruleset } from '@myclash/rulesets';
 import type { FastifyRequest } from 'fastify';
 import {
   eventHidesFromPublic,
@@ -1967,16 +1967,7 @@ export class StaffService {
     const boutFormat = boutMatchFormat(String(match['id'] ?? ''), match, extras.ruleset);
     const displayMatchFormat = boutFormat ?? DEFAULT_MATCH_FORMAT_CONFIG;
     const effectiveBestOf = getEffectiveBestOf(
-      {
-        id: String(match['id'] ?? ''),
-        redSideId: '',
-        blueSideId: '',
-        rulesetCode: 'TF_v1',
-        rulesetVersion: '1.0.0',
-        status: 'running',
-        phaseType: phaseType ?? undefined,
-        matchNumberLabel,
-      } satisfies RulesetMatch,
+      { phaseType: phaseType ?? undefined, matchNumberLabel },
       displayMatchFormat,
     );
 

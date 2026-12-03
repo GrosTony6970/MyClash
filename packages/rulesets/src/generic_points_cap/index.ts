@@ -122,7 +122,7 @@ const inPoints = (matchFormat: MatchFormatConfig): MatchFormatConfig => ({
  * same schema and DOES offer venues.
  */
 function computeScore(
-  match: Pick<Match, 'phaseType'>,
+  match: Pick<Match, 'phaseType' | 'redTeamSize' | 'blueTeamSize'>,
   exchanges: Exchange[],
   config: GenericPointsCapConfig,
 ): MatchScore {

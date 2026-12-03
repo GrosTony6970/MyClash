@@ -183,11 +183,11 @@ export interface PressedOn {
 
 /**
  * The reasons a bout ends for at its doubles limit, one per outcome of the format. The venue
- * limit is none of them: it wipes no board.
+ * limit and a team out under survivor are none of them: they wipe no board.
  */
 export type LimitReason = Exclude<
   NonNullable<ReturnType<typeof roundOutcome>['endReason']>,
-  'first_to_points' | 'venue_limit'
+  'first_to_points' | 'venue_limit' | 'team_out'
 >;
 
 /** `none`: pressed with no network; `seen`: a network answered after the tap (`press-queue.ts`). */

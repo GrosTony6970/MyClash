@@ -74,7 +74,8 @@ function venueLimitEnd(
  *
  * A board at the cap AND at the limit is the cap's in a bout that counts up:
  * `roundOutcome` owns that order, and this answers null there. A board at the
- * venue limit is no doubles limit either (`venueLimitEnd`): null.
+ * venue limit is no doubles limit either (`venueLimitEnd`): null. Nor is a team
+ * out under survivor: null, and the End keeps the board.
  */
 export function limitEnd(
   score: EndBoard,
@@ -83,7 +84,9 @@ export function limitEnd(
   edition: DecisionEdition,
 ): LimitReason | null {
   const { endReason } = outcomeOn(score, bout, matchFormat, edition);
-  return endReason === 'first_to_points' || endReason === 'venue_limit' ? null : endReason;
+  const noLimit =
+    endReason === 'first_to_points' || endReason === 'venue_limit' || endReason === 'team_out';
+  return noLimit ? null : endReason;
 }
 
 export function endIsEarly(
