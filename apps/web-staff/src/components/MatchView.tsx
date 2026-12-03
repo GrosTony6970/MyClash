@@ -343,6 +343,7 @@ export function MatchView({
     askWhoStarts,
     match,
     matchFormat,
+    afterblowMode: scoringConfig.afterblowMode,
     scoring,
     clockState,
     // With the queued rows, from one read: never "none refused" over rows that are gone.

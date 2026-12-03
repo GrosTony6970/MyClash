@@ -15,16 +15,18 @@
  * goes back to the server's row, and the reason is said at the clock.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { MatchFormatConfig } from '@myclash/types';
+import type { AfterblowMode, MatchFormatConfig } from '@myclash/types';
 import { editionOf } from '../lib/bout-edition';
 import { sideIdOf } from '../lib/bout-sides';
 import { endRefusedOnPad, pressedOn } from '../components/end-guard';
 import type { MatchInfo } from '../components/MatchView';
 import { elapsedActiveMs, type ClockState } from '../components/scoreboard-clock';
+import type { SummaryTeam } from '../lib/bout-read';
 import { boutNames } from '../lib/held-hit';
 import { endRefusalMessage } from '../lib/refusal-copy';
 import type { PressedOn } from '../offline/db';
 import { boutOver, padSeries, type PadSeries, type ServerRounds } from '../offline/pad-series';
+import type { TallyBout } from '../offline/pad-tally';
 import { forgotten, showSeries, type SeriesMemory } from '../offline/pad-series-memory';
 import { queueRoundPress } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
@@ -52,6 +54,8 @@ interface PadRoundsArgs {
   askWhoStarts: FighterPicker['ask'];
   match: MatchInfo;
   matchFormat: MatchFormatConfig;
+  /** The bout's afterblow mode (`rulesOnPad`): survivor's tally prices each hit under it. */
+  afterblowMode: AfterblowMode;
   scoring: Pick<
     MatchScoringData,
     | 'activeExchanges'
@@ -88,8 +92,24 @@ function useServerRounds(match: MatchInfo): ServerRounds {
   );
 }
 
+/** A team's size; null for a side that is no team, or whose roster was not read. */
+const sizeOf = (team: SummaryTeam | undefined): number | null =>
+  team && team !== 'unknown' ? team.size : null;
+
+/** What the round's tally reads of the bout beside its rows: survivor's inputs among them. */
+function useTallyBout({ match, matchFormat, afterblowMode }: PadRoundsArgs): TallyBout {
+  const redTeamSize = sizeOf(match.redTeam);
+  const blueTeamSize = sizeOf(match.blueTeam);
+  return useMemo(
+    () => ({ matchFormat, afterblowMode, redTeamSize, blueTeamSize }),
+    [matchFormat, afterblowMode, redTeamSize, blueTeamSize],
+  );
+}
+
 /** The rounds computed from what the server and the tablet hold now (`padSeries`). */
-function useSeriesNow({ match, matchFormat, scoring, held }: PadRoundsArgs): PadSeries {
+function useSeriesNow(args: PadRoundsArgs): PadSeries {
+  const { match, scoring, held } = args;
+  const tallyBout = useTallyBout(args);
   const bestOf = match.bestOf ?? 1;
   const phaseType = match.phaseType ?? undefined;
   const edition = editionOf(match);
@@ -105,7 +125,7 @@ function useSeriesNow({ match, matchFormat, scoring, held }: PadRoundsArgs): Pad
         bestOf,
         phaseType,
         matchNumberLabel,
-        matchFormat,
+        ...tallyBout,
         server,
         redSideId,
         blueSideId,
@@ -121,7 +141,7 @@ function useSeriesNow({ match, matchFormat, scoring, held }: PadRoundsArgs): Pad
       bestOf,
       phaseType,
       matchNumberLabel,
-      matchFormat,
+      tallyBout,
       server,
       redSideId,
       blueSideId,

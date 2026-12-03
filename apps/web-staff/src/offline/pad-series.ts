@@ -28,13 +28,14 @@ import {
   getEffectiveMaxDoubles,
   roundOutcome,
   seriesResult,
+  type CapScore,
   type DecisionEdition,
-  type MatchFormatConfig,
   type PhaseType,
 } from '@myclash/types';
-import { isWonVenue, type ExchangeRow, type Penalty } from '@myclash/ui';
+import type { ExchangeRow, Penalty } from '@myclash/ui';
 import type { OutboxEntry } from './db';
 import { countsDown, serverScore } from './pad-server-score';
+import { tally, type TallyBout } from './pad-tally';
 import { provisionalDeltas } from './pending-events';
 
 type Color = 'red' | 'blue';
@@ -80,6 +81,8 @@ export interface PadSeries {
    */
   redVenuesWon: number;
   blueVenuesWon: number;
+  /** Under survivor only: the points each Slot took, the list's and the queue's (`pad-tally.ts`). */
+  survivor?: CapScore['survivor'];
   /** The doubles limit the server applies to this bout, or null for none. */
   doublesLimit: number | null;
   /** Every closed round, in order. */
@@ -107,11 +110,11 @@ export interface ServerRounds {
   blueScore: number;
 }
 
-export interface PadSeriesArgs {
+/** The bout's format, afterblow mode and team sizes are what the round's tally reads too. */
+export interface PadSeriesArgs extends TallyBout {
   bestOf: number;
   phaseType: PhaseType | undefined;
   matchNumberLabel: string | null | undefined;
-  matchFormat: MatchFormatConfig;
   server: ServerRounds;
   /** The bout's side keys (`sideKey`): a card counts on its own side, a team's included. */
   redSideId: string | null;
@@ -280,21 +283,7 @@ function roundCount(args: PadSeriesArgs, round: number, serverRound: number) {
       queued,
       queuedCards: args.queuedPenalties.filter(queuedIn),
     }),
-    ...tally(args.exchanges.filter(ofRound), queued),
-  };
-}
-
-/** A venue `side` won: a clean hit of theirs. Read from the exchange type, as the server does. */
-const wonVenue = (side: Color) => (row: ExchangeRow) => isWonVenue(row) && row.scoringSide === side;
-
-/** The doubles and the venues won of a round's rows: the server's, plus the tablet's. */
-function tally(server: readonly ExchangeRow[], queued: readonly ExchangeRow[]) {
-  const count = (test: (row: ExchangeRow) => boolean) =>
-    server.filter(test).length + queued.filter(test).length;
-  return {
-    doubles: count((row) => row.type === 'double'),
-    redVenuesWon: count(wonVenue('red')),
-    blueVenuesWon: count(wonVenue('blue')),
+    ...tally(args, args.exchanges.filter(ofRound), queued),
   };
 }
 
@@ -307,7 +296,7 @@ function singleRound(args: PadSeriesArgs): PadSeries {
       queued: args.queued,
       queuedCards: args.queuedPenalties,
     }),
-    ...tally(args.exchanges, args.queued),
+    ...tally(args, args.exchanges, args.queued),
   };
   return {
     ...standing({ ...args, bestOf: 1 }, on, [], 'server'),

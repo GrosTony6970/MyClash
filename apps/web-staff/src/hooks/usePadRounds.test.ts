@@ -42,6 +42,7 @@ function drawn(match: MatchInfo, queuedPenalties: MatchScoringData['pendingPenal
       askWhoStarts: () => Promise.resolve(),
       match,
       matchFormat: FORMAT,
+      afterblowMode: 'full',
       scoring: {
         activeExchanges: [],
         activePenalties: [],

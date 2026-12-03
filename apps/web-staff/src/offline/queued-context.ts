@@ -16,6 +16,22 @@ export async function openRoundFor(entry: { matchId: string; round?: number }): 
   return Math.max(entry.round ?? 0, ...opened);
 }
 
+/**
+ * The round a queued hit or card is of on the tablet, or null when the tablet
+ * does not know (a row queued before rows kept their round): `padSeries` reads
+ * that as the server's open round. (Not `pad-series.ts`'s `queuedRound`, which
+ * puts a row against the server's open round.)
+ *
+ * The row's own round (`OutboxEntry.round`), and never under the round a
+ * "Start round" queued BEFORE it opens: the queue goes out in order, so the
+ * server counts the row in that round at least. That covers a hit queued while
+ * its "Start round" was held in the inbox, and put behind it again by a Retry.
+ */
+export function roundOfQueuedRow(entry: OutboxEntry, opened: number): number | null {
+  const round = Math.max(entry.round ?? 0, opened);
+  return round > 0 ? round : null;
+}
+
 /** The bout's team on each corner; null for a corner that is no team. */
 export interface BoutSides {
   red: string | null;

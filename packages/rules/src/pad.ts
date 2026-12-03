@@ -119,6 +119,14 @@ export { isDecisionEdition } from './match-format';
  */
 export { survivorRefusal } from './survivor';
 export type { SurvivorFormat, SurvivorRefusal } from './survivor';
+
+/**
+ * Survivor's tally on the pad: is the bout fought under survivor (the scorer's own test), and the
+ * points each Slot took, its queued hits included, by the scorer's own count. The server ends the
+ * bout `team_out` on the same two; the pad's tally is a prediction.
+ */
+export { pointsTaken } from './survivor';
+export { survivorInForce } from './match-format';
 export type {
   LevelStep,
   MatchFormatConfig,

@@ -120,6 +120,7 @@ function drawn(match: MatchInfo, matchFormat: MatchFormatConfig, screen: Screen)
       askWhoStarts: () => Promise.resolve(),
       match,
       matchFormat,
+      afterblowMode: 'full',
       scoring,
       clockState: null,
       held: false,

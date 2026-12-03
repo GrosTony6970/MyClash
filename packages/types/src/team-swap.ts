@@ -4,9 +4,10 @@
  * to no page through the package root. The API asks the refusal after a settings merge (a team
  * Tournament only) and on every club ruleset's save; the screens before they send. The pad and
  * slice 4's TV ask `swapDue`, which takes the rule from `ruleInForce`, never `matchFormat.teamSwap`
- * raw (slice 3 plan, calls 3, 4 and 8). One value comes from `@myclash/rules`, survivor's refusal,
- * which the server asks too (its §7.3 row); "is a swap due" is arithmetic over numbers the caller
- * holds (call 4).
+ * raw (slice 3 plan, calls 3, 4 and 8). Three values come from `@myclash/rules`, each with its §7.3
+ * row because the server calls it on the same input: survivor's refusal, asked here, and
+ * `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call 18). "Is a
+ * swap due" is arithmetic over numbers the caller holds (call 4).
  */
 import {
   survivorRefusal,
@@ -16,6 +17,9 @@ import {
   type SurvivorRefusal,
 } from '@myclash/rules/pad';
 import type { BoutTeam } from './lineups';
+
+/** Survivor's tally on the pad: the scorer's own test and count (call 18). */
+export { pointsTaken, survivorInForce } from '@myclash/rules/pad';
 
 export type TeamSwapRule = NonNullable<MatchFormatConfig['teamSwap']>;
 

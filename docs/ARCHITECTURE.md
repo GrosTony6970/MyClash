@@ -1145,6 +1145,8 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `exchangeDeltas` (`@myclash/rules`)                  | price a queued hit with the server's pricer — its button value, or 1 in venues mode — and say which side it won a venue for                            |
 | `getEffectiveVenuesPerRound` (`@myclash/rules`)      | read N, the venues of the round the pad closes, by the server's own phase dispatch                                                                     |
 | `survivorRefusal` (`@myclash/rules`)                 | play a survivor rule the format cannot hold (best-of above 1, venues, a score counting down) as no rule, by the check the server refuses its save with |
+| `survivorInForce` (`@myclash/rules`)                 | say whether a bout is fought under survivor, by the scorer's own test                                                                                  |
+| `pointsTaken` (`@myclash/rules`)                     | count the points each Slot took, its queued hits included, by the scorer's own count                                                                   |
 
 **Both fighters out of points in a bout that counts down.** A `reverse_zero_loses` board stops at
 zero, so one afterblow can leave both sides at 0. The scorer (`computeMatchFormatScore`) then says
@@ -1165,9 +1167,12 @@ lives in the subpath `@myclash/types/team-swap`, beside `swapRuleRefusal`,
 `ruleInForce`, `swapPeriod` and `canSwap` (§7.4, "The swap rule"). The pad asks
 `swapDue`, and slice 4's TV will too. The server acts on no cue, so a
 `@myclash/rules` export of it would fail the first test above. The subpath
-imports one value from `@myclash/rules`, `survivorRefusal`, which has its row
-above: `swapRuleRefusal` asks it, and the server refuses a survivor format on
-save by the same call. Every other import from `@myclash/rules` is a type
+takes three values from `@myclash/rules`, each with its row above.
+`swapRuleRefusal` asks `survivorRefusal`, and the server refuses a survivor
+format on save by the same call. `survivorInForce` and `pointsTaken` are
+re-exported for the pad's survivor tally (`offline/pad-tally.ts`): the server's
+scorer asks the same two on the same hits, and ends the bout `team_out` on
+them. Every other import from `@myclash/rules` is a type
 (`import type … from '@myclash/rules/pad'`): `swapDue` is arithmetic over
 numbers the caller already holds, so it gives the pad no new power over a score.
 Keep it so. Any other value imported from `@myclash/rules` into it would reach
@@ -1219,7 +1224,7 @@ which counts `redVenuesWon` / `blueVenuesWon` on the score), the server's stored
 delta on a hit's save and edit (`computeDeltas` in `matches.service.ts`), and the
 pad's queued hit (`offline/pending-events.ts`). Who won a venue on a stored hit
 row is `isWonVenue` (`packages/ui/src/utils/venues-won.ts`), built on the same
-pricer; the pad's venue tally (`pad-series.ts`, its `wonVenue`) reads it.
+pricer; the pad's venue tally (`pad-tally.ts`, its `wonVenue`) reads it.
 
 **When a venues round ends.** `roundOutcome` stays the one decider, for a single
 bout, a best-of round and the pad. In venues mode its `venueLimitOutcome` takes

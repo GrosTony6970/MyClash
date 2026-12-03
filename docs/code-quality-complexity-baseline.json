@@ -809,7 +809,7 @@
     "apps/web-staff/src/hooks/useMatchScoringData.ts:133",
     "apps/web-staff/src/hooks/usePenalties.ts:89",
     "apps/web-staff/src/hooks/useScoringSubmit.ts:59",
-    "apps/web-staff/src/offline/pending-events.ts:151",
+    "apps/web-staff/src/offline/pending-events.ts:137",
     "eslint-rules/no-literal-string.mjs:120",
     "eslint-rules/no-server-api-url-leak.mjs:105",
     "infra/ops-runner/backup-core.mjs:154",
