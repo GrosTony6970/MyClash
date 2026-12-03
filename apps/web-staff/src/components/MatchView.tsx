@@ -10,8 +10,12 @@ import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { ChangeFighterButton } from './ChangeFighterButton';
+import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
+import { bothTeams, swapDoneCorners } from '../lib/swap-cue';
+import { useSwapAnswers } from '../hooks/useSwapAnswers';
+import { useSwapCue } from '../hooks/useSwapCue';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
@@ -312,6 +316,8 @@ export function MatchView({
     syncPendingCount: syncState?.pendingCount ?? 0,
     syncRejectedCount: syncState?.rejectedCount ?? 0,
   });
+  // The swaps answered on this tablet: read again after each press (a Start deletes them).
+  const swapAnswers = useSwapAnswers(match.id, padClock.pressTick, bothTeams(match));
   // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186).
   const whoStarts = useFighterPicker({ match, syncEngine, setError: setClockError, t });
   const askWhoStarts = whoStarts.ask;
@@ -782,12 +788,34 @@ export function MatchView({
   const blueName = match.blueFighterName ?? t('scoring.lice.blue');
   // "Change fighter" (call 8): a team with a named member, live at a halt of a bout in play.
   const changeLive = changeFighterLive(boutStatus, boutClock?.status, !!match.lockedAt);
+  // The swap cue (slice 3a): the light at a halt here, the beep in the centre column.
+  const swapCue = useSwapCue({
+    match,
+    matchFormat,
+    series,
+    levelSteps,
+    answers: swapAnswers.answers,
+    boutStatus,
+    clock: boutClock,
+    locked: !!match.lockedAt,
+  });
   const changeFighterOf = (corner: PickerCorner) =>
     namedCorners(match).includes(corner) && (
       <ChangeFighterButton
         teamName={corner === 'red' ? redName : blueName}
         live={changeLive}
+        due={swapCue.light[corner] !== null}
         onTap={() => void whoStarts.askChange(corner)}
+      />
+    );
+  const swapDoneOf = (corner: PickerCorner) =>
+    swapDoneCorners(match, matchFormat).includes(corner) && (
+      <SwapDoneButton
+        matchId={match.id}
+        teamName={corner === 'red' ? redName : blueName}
+        due={swapCue.light[corner]}
+        reread={swapAnswers.reread}
+        onFailed={() => setClockError(t('pad.swap.notSaved'))}
       />
     );
   // The closed round the bout stands on, at a round break: the server's own
@@ -953,6 +981,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('red')}
+          swapDone={swapDoneOf('red')}
         />
 
         <ScoringCenterControls
@@ -990,6 +1019,7 @@ export function MatchView({
           levelPending={levelPending}
           inSuddenDeath={inSuddenDeath}
           onAdvanceLevelResolution={takeLevelStep}
+          swapBout={swapCue.bout}
         />
 
         <ScoringColumn
@@ -1018,6 +1048,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('blue')}
+          swapDone={swapDoneOf('blue')}
         />
       </div>
 

@@ -1,0 +1,213 @@
+/**
+ * The swap cue on the pad (slice 3a, calls 10, 11 and 15-17; rulings 1227, 1287): which side's swap
+ * is due, for the light at a halt and for the beep. Pure: no store, no React (the pad has no React
+ * test setup). The hooks are `useSwapAnswers` (the answers) and `useSwapCue` (the light and the beep).
+ *
+ * It decides only through `swapDue` (`@myclash/types/team-swap`), which takes the bout's FORMAT and
+ * reads the rule in force itself (`ruleInForce`, call 8): no function here takes a rule, and none
+ * reads one. A rule the refusal names is no rule: no cue, no light, no "Swap done".
+ */
+import {
+  effectiveTimeLimitSeconds,
+  pendingLevelStep,
+  type MatchFormatConfig,
+} from '@myclash/types';
+import {
+  canSwap,
+  ruleInForce,
+  swapDue,
+  type SwapAnswers,
+  type SwapCorner,
+  type SwapCounters,
+  type SwapDue,
+} from '@myclash/types/team-swap';
+import type { MatchInfo } from '../components/MatchView';
+import type { ClockState, ClockStatus } from '../components/scoreboard-clock';
+import type { PadSeries } from '../offline/pad-series';
+import { changeFighterLive, namedCorners, type PickerCorner } from './fighter-picker';
+
+/** Both sides are teams: the cue keys on it, never on the format alone (call 8). */
+export const bothTeams = (
+  match: MatchInfo,
+): match is MatchInfo & { redTeamId: string; blueTeamId: string } =>
+  !!match.redTeamId && !!match.blueTeamId;
+
+/**
+ * The sides a swap can be due for. None on a Fighter's bout (`bothTeams`). None with no rule in
+ * force. A team with one Slot and no Reserve has nobody to swap to; a roster that could not be read
+ * gets the cue (call 15).
+ */
+export function swapCorners(match: MatchInfo, matchFormat: MatchFormatConfig): SwapCorner[] {
+  if (!bothTeams(match) || ruleInForce(matchFormat) === null) return [];
+  const sides = [
+    { color: 'red' as const, teamId: match.redTeamId, team: match.redTeam },
+    { color: 'blue' as const, teamId: match.blueTeamId, team: match.blueTeam },
+  ];
+  // A copy kept before the bout read carried the members holds none: its roster was not read.
+  return sides
+    .filter(({ team }) => canSwap(team === undefined ? 'unknown' : team))
+    .map(({ color, teamId }) => ({ color, teamId }));
+}
+
+/** The sides that get "Swap done": a team with no named member, with a rule (design decision 2b). */
+export const swapDoneCorners = (match: MatchInfo, matchFormat: MatchFormatConfig): PickerCorner[] =>
+  swapCorners(match, matchFormat)
+    .map(({ color }) => color)
+    .filter((color) => !namedCorners(match).includes(color));
+
+/**
+ * The points a points rule counts (call 10; ruling 1284): the board as the pad shows it, cards
+ * included. A board that counts up: the higher score. One that counts down from the cap: the
+ * points the other side earned, the higher of `cap − score`.
+ */
+export function swapPoints(
+  series: Pick<PadSeries, 'redScore' | 'blueScore'>,
+  matchFormat: MatchFormatConfig,
+): number {
+  if (matchFormat.scoringDirection !== 'reverse_zero_loses') {
+    return Math.max(series.redScore, series.blueScore);
+  }
+  return Math.max(matchFormat.pointCap - series.redScore, matchFormat.pointCap - series.blueScore);
+}
+
+/** What the cue reads of a bout, all but the time on its clock. */
+export interface SwapBout {
+  matchId: string;
+  /** The bout's format: `swapDue` reads the rule in force from it. */
+  matchFormat: MatchFormatConfig;
+  corners: readonly SwapCorner[];
+  /** The counters, one set for both sides, all but the time (`swapDue` adds it). */
+  counts: Omit<SwapCounters, 'elapsedMs'>;
+  answers: SwapAnswers;
+}
+
+export interface SwapBoutArgs {
+  match: MatchInfo;
+  matchFormat: MatchFormatConfig;
+  series: Pick<PadSeries, 'round' | 'redScore' | 'blueScore' | 'exchanges' | 'awaitingStart'>;
+  /** The clock's `levelResolutionSteps`: the steps of the level chain the round has taken. */
+  levelSteps: number;
+  /** The answers `useSwapAnswers` read; null before its first read lands. */
+  answers: SwapAnswers | null;
+}
+
+/**
+ * The bout as the cue reads it, or null when no swap can be due: no side to cue, the answers not
+ * read yet (no light before them, call 17), or a round waiting for "Start round".
+ *
+ * The step applied is the chain's, whatever the board (call 11): `pendingLevelStep(…, levelSteps −
+ * 1)`. Never MatchView's `levelApplied`, which is null once a hit breaks the level: a hit in extra
+ * time is the ordinary case, and the period must stay extra time after it.
+ */
+export function swapBoutOf(args: SwapBoutArgs): SwapBout | null {
+  const { match, matchFormat, series, levelSteps, answers } = args;
+  const corners = swapCorners(match, matchFormat);
+  if (corners.length === 0 || answers === null || series.awaitingStart) return null;
+  const phase = match.phaseType ?? undefined;
+  const label = match.matchNumberLabel;
+  const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
+  const appliedStep =
+    levelSteps > 0 ? pendingLevelStep(matchFormat, phase, label, levelSteps - 1) : null;
+  return {
+    matchId: match.id,
+    matchFormat,
+    corners,
+    answers,
+    counts: {
+      exchanges: series.exchanges,
+      points: swapPoints(series, matchFormat),
+      limitMs: limit === null ? null : limit * 1000,
+      round: series.round,
+      levelSteps,
+      appliedStep,
+    },
+  };
+}
+
+/** A swap due on one side: `due` is what a writer answers (`answerSwap`). */
+export interface SwapDueSide {
+  color: PickerCorner;
+  due: SwapDue;
+}
+
+/** The swaps due at `elapsedMs` of the open round: one per side at most (ruling 1230). */
+export function dueSides(bout: SwapBout, elapsedMs: number): SwapDueSide[] {
+  const counters: SwapCounters = { ...bout.counts, elapsedMs };
+  return bout.corners.flatMap((corner) => {
+    const due = swapDue(bout.matchFormat, corner, counters, bout.answers);
+    return due ? [{ color: corner.color, due }] : [];
+  });
+}
+
+/** Each side's swap due, as the light shows it; null where none is. */
+export type SwapLight = Readonly<Record<PickerCorner, SwapDue | null>>;
+export const NO_LIGHT: SwapLight = { red: null, blue: null };
+
+/**
+ * The light (call 17; ruling 1227): only at a halt of a bout in play that is not locked
+ * (`changeFighterLive`), when hits are entered. A halted clock stands still, so its time is its
+ * active time.
+ */
+export function swapLight(
+  bout: SwapBout | null,
+  at: { boutStatus: string; clock: ClockState | null; locked: boolean },
+): SwapLight {
+  if (!bout || !changeFighterLive(at.boutStatus, at.clock?.status, at.locked)) return NO_LIGHT;
+  const light: Record<PickerCorner, SwapDue | null> = { red: null, blue: null };
+  for (const { color, due } of dueSides(bout, at.clock?.activeMs ?? 0)) light[color] = due;
+  return light;
+}
+
+/**
+ * The beep's memory on one screen (call 16). Each swap due beeps once: `heard` holds it by side,
+ * period and k, so a counter that dips and comes back (a drain, a held hit) does not beep twice, and
+ * extra time or round 2 (new periods, never through idle) beep their own k = 1.
+ */
+export interface BeepMemory {
+  matchId: string | null;
+  /** The clock's status at the reading before; null when no clock was known. */
+  status: ClockStatus | null;
+  /**
+   * The screen saw the clock start running, from a status it knew: a Start or a Resume. Before
+   * that it beeps nothing: a screen opens with its lists still on the way, and a count that jumps
+   * when they land is no swap that fell due here.
+   */
+  armed: boolean;
+  heard: readonly string[];
+}
+
+export const NO_BEEPS: BeepMemory = { matchId: null, status: null, armed: false, heard: [] };
+
+/**
+ * One reading of the clock: the memory after it, and whether a swap just fell due. A reading at
+ * `idle` clears the memory (a Reset; the next press is a Start). A `reset_clock` leaves the clock
+ * halted, not idle, so a swap already beeped lights again at its threshold and does not beep: the
+ * official heard it. A new bout on the same screen starts with no memory.
+ */
+export function nextBeep(
+  memory: BeepMemory,
+  bout: SwapBout | null,
+  clock: ClockState | null,
+  elapsedMs: number,
+): { memory: BeepMemory; beep: boolean } {
+  const status = clock?.status ?? null;
+  const matchId = bout?.matchId ?? memory.matchId;
+  // A memory of no known bout adopts the first one read (T7 review Minor 1): a Start that beats
+  // the answers' first read keeps its arming. A reading at `idle` forgets the bout before.
+  const same = matchId === memory.matchId || memory.matchId === null;
+  const before = same ? { ...memory, matchId } : { ...NO_BEEPS, matchId };
+  if (status === 'idle') {
+    return { memory: { ...NO_BEEPS, matchId: bout?.matchId ?? null, status }, beep: false };
+  }
+  const started = status === 'running' && before.status !== null && before.status !== 'running';
+  const armed = before.armed || started;
+  const live = bout !== null && (status === 'running' || status === 'halted');
+  const heard = (live ? dueSides(bout, elapsedMs) : []).map(
+    ({ color, due }) => `${color}:${due.key}:${due.k}`,
+  );
+  const fresh = heard.filter((id) => !before.heard.includes(id));
+  return {
+    memory: { matchId, status, armed, heard: [...before.heard, ...fresh] },
+    beep: armed && fresh.length > 0,
+  };
+}
