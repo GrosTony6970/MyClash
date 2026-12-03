@@ -81,7 +81,9 @@ describe('the answers on the screen', () => {
     );
   });
 
-  it('a failed read after a good one keeps the answers it had', async () => {
+  // A Start deleted the answers, and the read after it failed: answers kept from before the Start
+  // would leave the new life's swap dark. None is harmless (call 15).
+  it('a failed read after a good one gives no answers: the cue cannot go dark', async () => {
     await answerSwap('m1', [{ key: 'team-lyon:r1:s0', k: 1 }]);
     useScreenNow(true);
     await vi.waitFor(() => expect(held()).not.toBeNull());
@@ -91,6 +93,6 @@ describe('the answers on the screen', () => {
     useScreenNow(true);
     await vi.waitFor(() => expect(logged).toHaveBeenCalled());
 
-    expect(held()).toEqual({ matchId: 'm1', answers: { 'team-lyon:r1:s0': 1 } });
+    expect(held()).toEqual({ matchId: 'm1', answers: {} });
   });
 });

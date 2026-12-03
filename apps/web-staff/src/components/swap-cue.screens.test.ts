@@ -150,6 +150,14 @@ describe('the buttons', () => {
     expect(due).toContain('aria-label="pad.swap.doneFor(Paris)"');
   });
 
+  it('"Swap done" names its "Swap due" line to a screen reader while a swap is due', () => {
+    const due = swapDoneButton({ key: 'team-paris:r1:s0', k: 1 });
+    const id = /<p id="([^"]+)" data-testid="swap-due"/.exec(due)?.[1];
+    expect(id).toBeTruthy();
+    expect(due).toContain(`aria-describedby="${id}"`);
+    expect(swapDoneButton(null)).not.toContain('aria-describedby');
+  });
+
   it('a lit "Change fighter" reads "Swap due"', () => {
     const button = (due: boolean) =>
       renderToStaticMarkup(

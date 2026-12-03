@@ -2403,8 +2403,8 @@ bouts is where an official sees that entries still wait.
 > - **One reader.** `useSwapAnswers(matchId, pressTick, enabled)` is the screen's one reader of the
 >   answers, on a team bout only. It reads them again on the pad clock's press tick (so after a
 >   Start) and after every other writer (`reread`: the picker's Confirm and "Not now", "Swap
->   done"). Until its first read lands, nothing is lit. A store it cannot read keeps the answers it
->   had, else none, and says so in the console. The question at Resume and "Change fighter" read
+>   done"). Until its first read lands, nothing is lit. A store it cannot read gives no answers, and
+>   says so in the console: an answered swap may light again (harmless), never a due one go dark. The question at Resume and "Change fighter" read
 >   the answers from the tablet at the tap: the screen's copy can lag one render, but a swap is
 >   never asked twice.
 > - **The beep** (`swapCue`, `lib/pad-cue.ts`; ruling 1287): a vibration of its own

@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { SwapDue } from '@myclash/types/team-swap';
 import { useI18n } from '@myclash/next-i18n/client';
 import { answerSwap } from '../offline/swap-answers';
@@ -28,6 +29,8 @@ export function SwapDoneButton({
   onFailed: () => void;
 }) {
   const { t } = useI18n();
+  // The "Swap due" line describes the button: a screen reader hears it, as on the named side.
+  const dueId = useId();
   async function answer(swap: SwapDue) {
     try {
       await answerSwap(matchId, [swap]);
@@ -40,7 +43,7 @@ export function SwapDoneButton({
   return (
     <div className="flex flex-col items-center gap-2">
       {due && (
-        <p data-testid="swap-due" className="text-sm font-bold text-foreground">
+        <p id={dueId} data-testid="swap-due" className="text-sm font-bold text-foreground">
           {t('pad.swap.due')}
         </p>
       )}
@@ -49,6 +52,7 @@ export function SwapDoneButton({
         data-testid="swap-done"
         disabled={due === null}
         aria-label={t('pad.swap.doneFor', { team: teamName })}
+        aria-describedby={due ? dueId : undefined}
         onClick={() => {
           if (due) void answer(due);
         }}

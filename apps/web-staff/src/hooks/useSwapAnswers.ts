@@ -24,10 +24,11 @@ export interface SwapAnswersRead {
 
 /**
  * The swaps answered on this tablet, for the screen (slice 3a, call 17): their ONE reader. Its
- * writers are not on the screen's path, so the screen is told. "Swap done" calls `reread()` after
- * its write. The bout's Start deletes the answers in the press row's own transaction (call 13), and
- * every press moves the pad clock's press tick (`usePadClock`): the tick is a REQUIRED input, so a
- * Start on this screen is read again. A Reset leaves the next press a Start.
+ * writers are not on the screen's path, so the screen is told: the picker calls `reread()` after
+ * its Confirm and "Not now" (`onAnswered`; "Change fighter" uses the same Confirm), and "Swap
+ * done" after its write. The bout's Start deletes the answers in the press row's own transaction
+ * (call 13), and every press moves the pad clock's press tick (`usePadClock`): the tick is a
+ * REQUIRED input, so a Start on this screen is read again. A Reset leaves the next press a Start.
  *
  * Called in `MatchView` above `useFighterPicker`: the light below it needs the rounds, which need
  * the picker. THE RACE: two reads in flight (a press, then a `reread`). Each read belongs to its
@@ -51,12 +52,12 @@ export function useSwapAnswers(
       (read) => {
         if (!cancelled) setHeld(read);
       },
-      // A store that cannot be read keeps the bout's answers it had, else none, and says so: a
-      // cue is harmless (call 15); a cue gone dark in silence is not.
+      // A store that cannot be read gives no answers, and says so: a cue is harmless (call 15);
+      // a cue gone dark in silence is not. Answers kept from before a Start that deleted them
+      // would leave the new life's swap dark.
       (err: unknown) => {
         console.error('[pad] the swaps answered could not be read on the tablet', err);
-        if (!cancelled)
-          setHeld((now) => (now?.matchId === matchId ? now : { matchId, answers: {} }));
+        if (!cancelled) setHeld({ matchId, answers: {} });
       },
     );
     return () => {
