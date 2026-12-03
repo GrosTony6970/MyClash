@@ -15,8 +15,9 @@ moves this design to `archive/specs/` (ruling 1104). Slice 2 is split in two (ru
 probe's lists and delete cases in files of their own" to the commit that closes it. Slice 2b (who
 is on: the pad, the screens and the E2E) is built on the same branch, from "refactor(pad): a sheet
 entry and a row that holds its bout are named apart from a tap" to the commit that closes it, so
-slice 2 is built. Slices 3 to 8 are not built; this design keeps their reasoning, and what 1a to 2b
-left them is listed under "Slices".
+slice 2 is built. Slice 3 is split in two (ruling 1237). Slice 3a (the swap rule and the cue) is
+built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) and slices 4 to 8 are not
+built; this design keeps their reasoning, and what 1a to 3a left them is listed under "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -274,8 +275,8 @@ Each is a proposal with its reason. Correct any of them.
     (slice 3 plan, call 4). `docs/ARCHITECTURE.md` §7.3 lets into the pad only a function the
     server also calls on the same input, or a constant. The server acts on no cue, so a rules
     export fails that test. The function is plain arithmetic over numbers the caller already
-    holds, so it gives the pad no new power over a score. Slice 4's TV can read it too. It
-    corrects the "One owner" paragraph below.
+    holds, so it gives the pad no new power over a score. Slice 4's TV can read it too. Built in
+    slice 3a as `swapDue`; the "Is a swap due?" item under "One owner" below says so.
 25. **The bout's Start forgets the answered swaps** (slice 3 plan, call 13). The tablet deletes its
     answers for the bout in the Start's own transaction. A Reset, a bracket re-fill and a fresh
     bout all pass through a new Start. "Start round N" is not a Start, and its round counts on its
@@ -419,13 +420,13 @@ key, and why.
   about fourteen copies of "name of a side" exist today
   (`apps/api/src/modules/staff/lice-matches.ts:88` and its twins), and a new owner that nobody
   calls yet would be a fifteenth.
-- **"Is a swap due?"** One pure function in `@myclash/rules`, exported through the `/pad` door so
-  it runs offline. The thresholds are multiples of the rule's number on a counter that only grows
-  (clock, Exchange count, score), so the answer needs no line-up row. Line-up rows only tell the
-  screen which swaps were already made. A new `/pad` export needs its row in `docs/ARCHITECTURE.md`
-  §7.3 first (`scripts/check-package-purity.mjs`). Slice 3's plan moves it (call 24 above): it lives
-  in `@myclash/types/team-swap`, and slice 3a's task T5 builds it there. This paragraph is
-  corrected when 3a closes.
+- **"Is a swap due?"** One pure function, `swapDue`, in the subpath `@myclash/types/team-swap`
+  (call 24 above; slice 3 plan, call 4), not in `@myclash/rules`. It runs offline. It imports no
+  value from `@myclash/rules`, so it needs no row in `docs/ARCHITECTURE.md` §7.3. The thresholds
+  are multiples of the rule's number on a counter of the period (its active time, its Exchanges,
+  the board), so the answer needs no line-up row. Which swaps were already answered is the
+  tablet's own memory (`swap-answers/<matchId>`), not the line-up rows. The light, the beep and
+  the question at Resume all ask it, and slice 4's TV can too.
 - **"Is a team out?"** `roundOutcome` (`packages/rules/src/match-format.ts:924`) stays the one
   place that decides an ending, with a new end reason `team_out`. Today it reads a finished score
   only. It gains one input, the points taken per slot and in total, worked out by one pure function
@@ -826,16 +827,33 @@ Each slice is usable alone and lands as several single-concern commits.
      (`packages/rulesets/src/match-format.ts:178`);
    - the shape check that would otherwise drop a config holding only this key
      (`packages/rulesets/src/match-format.ts:242`);
-   - the strict API schema, with the refusal of survivor plus best-of
-     (`apps/api/src/modules/events/dto/events.dto.ts:281`);
+   - the strict API schema (`apps/api/src/modules/events/dto/events.dto.ts:281`). The refusals
+     that read the whole format (a points rule with venues in 3a; survivor with best-of in 3b) are
+     not on it: `swapRuleRefusal` (`@myclash/types/team-swap`) judges the format after the merge;
    - the rules-lock list and its `en`/`fr` labels (`packages/types/src/rules-change.ts:42`);
    - the Tournament form and the club ruleset form
      (`apps/web-admin/src/components/rulesets/RulesetMatchFormatBox.tsx`).
 
    Slice 3 is split in two (ruling 1237), each part with its own draft pull request from
-   `feat/team-tournaments`. **3a, the rule and the cue,** touches no score and no end of a Match,
-   so it deploys alone: with `own` not yet a choice, no Tournament can ask for an end the engine
-   does not know. No migration. Its tasks, in order:
+   `feat/team-tournaments`. **3a, the rule and the cue, is BUILT** (rulings 1227-1230, 1233, 1235,
+   1237, 1258, 1283-1288, 1291), built 2026-12-03, branch `feat/team-tournaments`. It touches no
+   score and no end of a Match, so it deploys alone: with `own` not yet a choice, no Tournament can
+   ask for an end the engine does not know. No migration. `docs/ARCHITECTURE.md` §7.4 ("The swap
+   rule") and §10.2 ("The swap cue on the tablet") say what the code does. What shipped differs
+   from the plan in five places:
+   - `answerThen` is the one Confirm of every occasion ("Who starts?", "Change fighter", the
+     round, and "Swap" in the window). There is no `answerSwapThen`.
+   - The swap fields live in `apps/web-admin/src/components/TeamSwapControl.tsx`, which the club
+     ruleset box shares, and `_shared/TeamSwapFields.tsx` mounts them on a Tournament's screens.
+     The bounds of `every` are one constant, `@myclash/rulesets/team-swap-bounds`.
+   - The pad's tap procedures (no React) live in `hooks/fighter-picker-taps.ts`;
+     `useFighterPicker` re-exports them.
+   - A named team's "Change fighter" reads "Swap due" when lit. `OnPisteLine` gains no line.
+     "Swap done" has a slot of its own under the team's name.
+   - The beep is armed only after the screen has seen a Start or a Resume. A tablet reloaded
+     while the clock runs gives no beep until the next Resume (named cost).
+
+   Its tasks, in order:
    - T0: the rulings, the word "Swap rule" and this list.
    - T1: the swap rule is a match format setting, absent when unused.
    - T2: the settings save takes and removes a swap rule (ruling 1288 on a team Tournament).
