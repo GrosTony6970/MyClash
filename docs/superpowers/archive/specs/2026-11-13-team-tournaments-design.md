@@ -297,6 +297,26 @@ Each is a proposal with its reason. Correct any of them.
 28. **"Count-down" in ruling 1231 is the score that counts down from the cap**
     (`scoringDirection: 'reverse_zero_loses'`; slice 3 plan, call 21), not the clock's display.
     The clock's mode is display only and the default of every Tournament.
+29. **Survivor's helpers live in `@myclash/rules`** (slice 3 plan, call 18). The server calls them
+    and the pad calls them on its own rows, so each passes `docs/ARCHITECTURE.md` §7.3's test and
+    gets a row there when it joins the `/pad` door. `survivorRefusal` is the one owner of
+    survivor's legality: survivor is refused with best-of-N rounds, with venues and with a score
+    that counts down. `survivorInForce` is the one test of call 30: the rule is "each on its own",
+    both sides are teams, the phase plays one round, and `survivorRefusal` refuses nothing.
+30. **Survivor is on the score, not the config** (slice 3 plan, call 19). The scorer adds a
+    `survivor` part to a Match's score only when survivor is in force. An individual Match, a team
+    Match without survivor and a best-of-N Match get no such part, so their score stays the object
+    it was, and the TF_v1 reference data cannot move.
+31. **When a team is out** (slice 3 plan, call 20; ruling 1234). Out = the sum over the numbers 1
+    to size of the points each number took, each capped at N, plus the points taken with no number,
+    reaches size × N. All points stamped: every Slot has taken N. None stamped: size × N in total.
+    A number above the team's size counts as no number. Nothing asks "does the team have names?",
+    which would change when the roster is edited after the Match.
+32. **Survivor's own cue** (slice 3 plan, call 22). A named side's swap is due while the Slot on the
+    piste has taken at least N, answered per number. A side with nobody known on the piste, and a
+    side with no names, is due at each multiple of N taken in total, answered per multiple. The
+    proposal skips the numbers already used up; with every other number used up, nothing is
+    pre-chosen. Picking a used-up Fighter is allowed.
 
 ## Chosen extras (decision 12)
 
