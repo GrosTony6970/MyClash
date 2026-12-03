@@ -17,6 +17,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { focusUntil } from './helpers';
 import { comeBackOnline, openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
+import { rulesOf } from './pad-rounds-score';
 
 const DRILL_KEY = 'myclash.staff.offlineDrill.v1';
 const NO_CONNECTION = 'No connection. This needs the network — try again once you are back online.';
@@ -266,6 +267,40 @@ test('a team bout: "who starts?" passes axe and is answered from the keyboard', 
   await expect(status(page)).toHaveAttribute('data-status', 'running');
   await expect(bar(page)).toHaveAttribute('data-pending', '2');
   expect(stub.arrived).toEqual([]);
+});
+
+/**
+ * "Swap due" at Resume (slice 3a), due on both sides at one Exchange, no network: axe; Tab goes the
+ * pick (Ben, the next) → Back → Not now → Swap; Escape is "Back"; Enter on "Swap" resumes.
+ */
+test('a team bout: "swap due" passes axe and is answered from the keyboard', async ({ page }) => {
+  const rules = rulesOf(false, 10);
+  Object.assign(rules.matchFormat, { teamSwap: { who: 'together', count: 'exchanges', every: 1 } });
+  const stub = await openBout(page, { ...NAMED_LYON, rules });
+  stub.network = 'down';
+  await primary(page).click();
+  await page.getByTestId('who-starts-confirm').click();
+  await primary(page).click();
+  await expect(status(page)).toHaveAttribute('data-status', 'halted');
+  await redHit(page).first().click();
+  await expect(bar(page)).toHaveAttribute('data-pending', '4');
+  await primary(page).click();
+  const dialog = page.getByRole('dialog', { name: 'Swap due' });
+  await expect(dialog.getByRole('radio', { name: /Ben/ })).toBeFocused();
+  const axe = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([]);
+  for (const id of ['swap-back', 'swap-not-now', 'swap-confirm']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId(id)).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(bar(page), 'Escape is "Back": nothing written').toHaveAttribute('data-pending', '4');
+  await primary(page).click();
+  await focusUntil(page, dialog.getByTestId('swap-confirm'));
+  await page.keyboard.press('Enter');
+  await expect(status(page)).toHaveAttribute('data-status', 'running');
+  await expect(bar(page)).toHaveAttribute('data-pending', '6');
 });
 
 test('wifi with no internet: one unsent hit reads as offline, and goes by itself when the server answers', async ({
