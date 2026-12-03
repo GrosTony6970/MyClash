@@ -95,7 +95,7 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
           defaultValue={start?.pointCap}
           onChange={(v) => set({ pointCap: v })}
           min={1}
-          max={50}
+          max={100}
         />
       )}
 

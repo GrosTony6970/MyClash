@@ -129,7 +129,7 @@ export function Step2MatchFormat({
           value={data.pointCap}
           onChange={(v) => setData({ ...data, pointCap: v })}
           min={1}
-          max={50}
+          max={100}
         />
       )}
 

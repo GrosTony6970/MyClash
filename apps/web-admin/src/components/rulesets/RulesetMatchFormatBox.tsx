@@ -161,7 +161,7 @@ export function RulesetMatchFormatBox(props: Props) {
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {props.hasVenues && venueFields(fields, venues, t)}
         {!venues &&
-          number('pointCap', { label: t('admin.srcComponents.pointCapLabel'), min: 1, max: 50 })}
+          number('pointCap', { label: t('admin.srcComponents.pointCapLabel'), min: 1, max: 100 })}
         {select('timerMode', t('admin.srcComponents.timerModeLabel'), {
           countdown: t('admin.srcComponents.timerModeCountdown'),
           countup: t('admin.srcComponents.timerModeCountup'),

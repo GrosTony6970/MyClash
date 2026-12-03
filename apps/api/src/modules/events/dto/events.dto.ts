@@ -309,7 +309,7 @@ const teamSwapSchema = z
  */
 const matchFormatSchema = z
   .object({
-    pointCap: z.number().min(1).max(50).optional(),
+    pointCap: z.number().min(1).max(100).optional(),
     timerMode: z.enum(['countdown', 'countup']).optional(),
     timeLimitsSeconds: timeLimitsSecondsSchema.optional(),
     softClockLimitSeconds: z.number().min(0).max(600).optional(),

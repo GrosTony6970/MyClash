@@ -46,6 +46,13 @@ describe('UpdateTournamentDto — rulesetConfig.matchFormat', () => {
     );
   });
 
+  it('takes a point cap up to 100 and refuses 101 (ruling 1237: a relay of 6 at 10 points needs 60)', () => {
+    const cap = (pointCap: number) =>
+      schema.safeParse({ rulesetConfig: { matchFormat: { pointCap } } }).success;
+    expect(cap(100)).toBe(true);
+    expect(cap(101)).toBe(false);
+  });
+
   it('accepts a per-phase best-of (odd values)', () => {
     expect(
       schema.safeParse({
