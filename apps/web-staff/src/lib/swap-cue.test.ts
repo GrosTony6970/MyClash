@@ -58,7 +58,6 @@ const series = (more: Partial<SwapBoutArgs['series']> = {}): SwapBoutArgs['serie
   round: 1,
   redScore: 0,
   blueScore: 0,
-  exchanges: 0,
   awaitingStart: false,
   ...more,
 });
@@ -67,6 +66,7 @@ const boutOf = (more: Partial<SwapBoutArgs> = {}) =>
     match: MATCH,
     matchFormat: TOGETHER_30S,
     series: series(),
+    exchanges: 0,
     levelSteps: 0,
     answers: {},
     ...more,
@@ -109,9 +109,9 @@ describe('the counters (call 10)', () => {
     });
   });
 
-  it('exchanges: the series count of the open round', () => {
+  it('exchanges: the count of the open round', () => {
     const at = (exchanges: number) =>
-      lightAt(boutOf({ matchFormat: EVERY_3_EXCHANGES, series: series({ exchanges }) }), 10);
+      lightAt(boutOf({ matchFormat: EVERY_3_EXCHANGES, exchanges }), 10);
     expect(at(2)).toEqual(NO_LIGHT);
     expect(at(3).red).toEqual({ key: `${LYON}:r1`, k: 1 });
   });
@@ -253,8 +253,7 @@ describe('the beep (call 16)', () => {
   });
 
   it('the same k after a dip (a drain) beeps no more', () => {
-    const counted = (exchanges: number) =>
-      boutOf({ matchFormat: EVERY_3_EXCHANGES, series: series({ exchanges }) });
+    const counted = (exchanges: number) => boutOf({ matchFormat: EVERY_3_EXCHANGES, exchanges });
     expect(
       listen([
         idle(counted(0)),
@@ -274,8 +273,7 @@ describe('the beep (call 16)', () => {
       false,
     ]);
     // Halted at 0:40: the lists land after the first reading, the count jumps, and still no beep.
-    const counted = (exchanges: number) =>
-      boutOf({ matchFormat: EVERY_3_EXCHANGES, series: series({ exchanges }) });
+    const counted = (exchanges: number) => boutOf({ matchFormat: EVERY_3_EXCHANGES, exchanges });
     expect(listen([halt(40, counted(0)), halt(40, counted(6)), run(40, counted(6))])).toEqual([
       false,
       false,

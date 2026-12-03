@@ -23,7 +23,14 @@ import {
 } from '@myclash/types/team-swap';
 import type { MatchInfo } from '../components/MatchView';
 import type { ClockState, ClockStatus } from '../components/scoreboard-clock';
-import type { PadSeries } from '../offline/pad-series';
+import type { MatchScoringData } from '../hooks/useMatchScoringData';
+import {
+  boutOver,
+  listedRound,
+  queuedRound,
+  serverStands,
+  type PadSeries,
+} from '../offline/pad-series';
 import { changeFighterLive, namedCorners, type PickerCorner } from './fighter-picker';
 
 /** Both sides are teams: the cue keys on it, never on the format alone (call 8). */
@@ -84,28 +91,67 @@ export interface SwapBout {
 export interface SwapBoutArgs {
   match: MatchInfo;
   matchFormat: MatchFormatConfig;
-  series: Pick<PadSeries, 'round' | 'redScore' | 'blueScore' | 'exchanges' | 'awaitingStart'>;
+  /** The rounds the screen shows. Not their Exchanges: the counter counts rows (`swapExchanges`). */
+  series: Pick<PadSeries, 'round' | 'redScore' | 'blueScore' | 'awaitingStart'>;
+  /** The Exchanges of the round shown, `swapExchanges`'s count. */
+  exchanges: number;
   /** The clock's `levelResolutionSteps`: the steps of the level chain the round has taken. */
   levelSteps: number;
   /** The answers `useSwapAnswers` read; null before its first read lands. */
   answers: SwapAnswers | null;
 }
 
+/** The rows of the bout's hits on screen: three lists with no hit in two (`sentHitsOnScreen`). */
+export type SwapRows = Pick<
+  MatchScoringData,
+  'activeExchanges' | 'pendingExchanges' | 'sentExchanges' | 'boutHeld'
+>;
+
+/**
+ * The Exchanges of the round shown, for the swap cue (call 10; ruling 1294; review FX3 I-B): the
+ * server's list on screen, the queue and the hits the server took that the list has not brought yet
+ * (`sent-rows.ts`). Each hit is in one of the three only, matched by `client_uuid`, so each counts
+ * once. Without the kept hits the counter dipped after a send, and the light went out.
+ *
+ * It counts rows, never a count of the view: the view shown can be the screen's memory
+ * (`pad-series-memory.ts`), drawn while a hit was still queued, which already holds the hit that is
+ * now kept. It reads only the view's round: the light and the taps count the round they show.
+ *
+ * Each row counts in the round `padSeries` counts it in, by its own rules (`listedRound`,
+ * `queuedRound`, `serverStands`): a kept one in the round the server put it in. A bout of one round
+ * has round 1 only. "No exchange" counts; a card is no Exchange, and the rows hold none.
+ */
+export function swapExchanges(
+  match: Pick<MatchInfo, 'currentRound' | 'status'>,
+  shown: Pick<PadSeries, 'round'>,
+  rows: SwapRows,
+): number {
+  const { round } = shown;
+  const kept = rows.sentExchanges.filter(({ hit }) => hit.round === round).length;
+  const open = match.currentRound ?? 1;
+  const stands = serverStands(rows.boutHeld, boutOver(match.status));
+  const listed = rows.activeExchanges.filter((row) => listedRound(row) === round).length;
+  const queued = rows.pendingExchanges.filter(
+    (row) => (stands ? open : queuedRound(row, open)) === round,
+  ).length;
+  return listed + queued + kept;
+}
+
 /**
  * The bout's counters, all but the time. The step applied is the chain's, whatever the board (call
  * 11): `pendingLevelStep(…, levelSteps − 1)`. Never MatchView's `levelApplied`, which is null once a
  * hit breaks the level: a hit in extra time is the ordinary case, and the period must stay extra
- * time after it.
+ * time after it. The Exchanges are `swapExchanges`'s.
  */
 export function swapCountsOf(args: Omit<SwapBoutArgs, 'answers'>): SwapBout['counts'] {
-  const { match, matchFormat, series, levelSteps } = args;
+  const { match, matchFormat, series, exchanges, levelSteps } = args;
   const phase = match.phaseType ?? undefined;
   const label = match.matchNumberLabel;
   const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
   const appliedStep =
     levelSteps > 0 ? pendingLevelStep(matchFormat, phase, label, levelSteps - 1) : null;
   return {
-    exchanges: series.exchanges,
+    exchanges,
     points: swapPoints(series, matchFormat),
     limitMs: limit === null ? null : limit * 1000,
     round: series.round,

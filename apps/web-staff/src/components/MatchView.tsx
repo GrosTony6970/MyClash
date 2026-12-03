@@ -303,7 +303,12 @@ export function MatchView({
    * briefly lags is a smaller lie than one that briefly double-counts. A hit
    * the server took leaves the queue at once and the server is read at the
    * end of the pass: while a long queue goes out, the score reads LOW by the
-   * hits already taken, and comes right when the pass ends.
+   * hits already taken, and comes right when the pass ends. That dip is
+   * accepted (ruling 1294): the board, its counters and every decision read
+   * what they read before, and lag together. Only the swap cue's counter of
+   * Exchanges does not dip: it counts the hits the server took that its list
+   * has not brought yet, matched by `client_uuid` (`offline/sent-rows.ts`; the
+   * swap cue's `scoring`, below). A board with no dip is a later slice.
    */
   const scoring = useMatchScoringData({
     apiUrl,
@@ -808,6 +813,7 @@ export function MatchView({
     series,
     levelSteps,
     answers: swapAnswers.answers,
+    scoring,
     boutStatus,
     clock: boutClock,
     locked: !!match.lockedAt,

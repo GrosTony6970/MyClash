@@ -124,9 +124,12 @@ describe('the question before every entry of a bout is discarded', () => {
     // gone": the screen closed a round on rows the Discard had just deleted.
     const read = (...path: string[]) => readFileSync(join(__dirname, '..', ...path), 'utf8');
     const hook = read('hooks', 'usePendingOutbox.ts');
-    expect(hook).toContain("db.transaction('r', db.outbox, db.rejected, () =>");
-    expect(hook).toContain('Promise.all([getPendingForMatch(matchId), heldRowsOf(matchId)]),');
-    expect(hook).toContain('setHolds({ entries, held: refused.some(holdsItsBout) });');
+    // The rows the server took are read in the same transaction since ruling 1292 (`sent-rows.ts`).
+    expect(hook).toContain("db.transaction('r', db.outbox, db.rejected, db.synced, () =>");
+    expect(hook).toMatch(
+      /Promise\.all\(\[\s+getPendingForMatch\(matchId\),\s+heldRowsOf\(matchId\),/,
+    );
+    expect(hook).toContain('setHolds({ entries, held: refused.some(holdsItsBout), sent });');
     expect(hook).toContain('}, [matchId, refreshKey, pendingCount, rejectedCount]);');
     expect(read('hooks', 'useMatchScoringData.ts')).toContain('args.syncRejectedCount,');
     const view = read('components', 'MatchView.tsx');

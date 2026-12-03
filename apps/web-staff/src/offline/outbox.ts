@@ -17,6 +17,7 @@ import {
   type RejectedEntry,
 } from './db';
 import { tabletTime } from './press-age';
+import { keptHitOf } from './sent-rows';
 import { openRoundFor, stampsFor, type BoutSides, type RowStamps } from './queued-context';
 import { sideFields, type QueuedSide } from './queued-side';
 
@@ -116,9 +117,9 @@ export async function markFailed(id: number, error: string): Promise<void> {
 // ── Delete ────────────────────────────────────────────────────────────────────
 
 /**
- * Remove an entry from the outbox after successful sync.
- * Also writes to the `synced` table for reconciliation, with the entry's tap
- * time (`occurredAt`): a change of fighter reads it, never the send's time.
+ * Remove an entry from the outbox after successful sync. Also writes to the `synced` table for
+ * reconciliation, with the tap time (`occurredAt`): a change of fighter reads it, not the send's.
+ * And what the swap counter reads of a hit (`keptHitOf`), in this one transaction.
  */
 export async function markSynced(
   id: number,
@@ -127,9 +128,13 @@ export async function markSynced(
   sequence: number,
   serverId: string,
   occurredAt?: string,
+  answer: { round_number?: unknown; voided?: unknown } = {},
 ): Promise<void> {
   await db.transaction('rw', db.outbox, db.synced, async () => {
+    const row = await db.outbox.get(id);
     await db.outbox.delete(id);
+    const hit = row ? keptHitOf(row, answer) : null;
+    const { page, origin } = tabletTime();
     await db.synced.put({
       clientUuid,
       matchId,
@@ -137,6 +142,7 @@ export async function markSynced(
       serverId,
       syncedAt: Date.now(),
       ...(occurredAt === undefined ? {} : { occurredAt }),
+      ...(hit && { sent: hit, sentAt: { page, origin } }),
     });
   });
 }

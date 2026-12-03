@@ -1837,7 +1837,9 @@ HEMA events happen in sports halls, basements, and convention centers with hosti
 ### 10.2 Architecture
 
 Implemented in [`apps/web-staff/src/offline/`](../apps/web-staff/src/offline/) — `db.ts` (the
-Dexie store, six tables: `outbox` the queue, `synced`, `rejected` the refused rows the inbox
+Dexie store, six tables: `outbox` the queue, `synced` the rows the server took (a hit with what
+the swap counter reads of it until its list brings it, `sent-rows.ts`, `sent-store.ts`),
+`rejected` the refused rows the inbox
 shows, `reads` the copies of setup data and of bouts, `undone` and `undoNotices` for the undo),
 `outbox.ts`, `sync.ts` (`SyncEngine`), `press-queue.ts` and `press-send.ts` (the presses, and the
 order of a bout's rows), `pad-clock.ts` and `pad-series.ts` (the clock and the rounds on the
@@ -2084,7 +2086,22 @@ bouts is where an official sees that entries still wait.
 > count at once, which shows the hit as provisional, so a scored hit costs ONE read per
 > endpoint, at the end of its pass. A press that joins a send as it stops is said under the
 > send's last word, never as `syncing`. A hit the server took leaves the queue at once, so while
-> a long queue goes out the score reads low by the hits already taken, until the pass ends. Two
+> a long queue goes out the board reads low by the hits already taken, until the bout and its
+> lists are read again at the end of the pass. The board, its total, the round's Exchanges,
+> doubles and venues won, the venues counter, the doubles chip, the gold, and every round and End
+> decision behave as before (ruling 1294): they may read one hit low for a moment, never high,
+> and they lag together, so no decision mixes an exact count with a lagging board (review FX2
+> I-A). Only the swap cue's counter of Exchanges does not dip (rulings 1292, 1294): in the same
+> transaction `markSynced` keeps the round the server put the hit in (from its answer), with the
+> page's clock (`offline/sent-rows.ts`). `swapExchanges` counts it in that round, beside the
+> round's rows on the list and in the queue (never on top of a round view, which can be the
+> screen's memory drawn while the hit was queued: review FX3 I-B), until a read of the list of
+> hits that left after that moment has landed: that list
+> holds it (the `client_uuid` dedupe), or it was voided or taken back since. Then it counts no
+> more, and its body is dropped. A hit the server answers as voided is not kept; a card and a
+> protest are not kept. A hit of another page counts nowhere: a reload reads everything again.
+> With no network nothing is sent, so nothing is kept: offline is unchanged. A board with no dip
+> (the server naming the hits its score holds) is a later slice. Two
 > passes that end close together each read the bout: an answer that lands after a later read's
 > answer is dropped, and no answer is dropped before that. Each press carries the bout screen's
 > sequence counter, which moves on only once the screen has drawn again; the store gives a press
@@ -2356,8 +2373,9 @@ bouts is where an official sees that entries still wait.
 >   no halt make one swap per side (ruling 1230). A Fighter's bout gets no cue, and neither does a
 >   side with one Slot and no Reserve. A side whose roster was not read gets the cue (`canSwap`).
 > - **The counters** (`swapCountsOf`: one set for both sides). Exchanges: the Exchanges of the
->   open round, on the server's list and in the tablet's queue, "no exchange" included, cards not
->   (rulings 1228, 1258; `PadSeries.exchanges`). Points: the board as the pad shows it, cards
+>   open round, on the server's list, in the tablet's queue and taken by the server but not listed
+>   yet, "no exchange" included, cards not (rulings 1228, 1258, 1294). `swapExchanges` counts them
+>   from the rows, each once by `client_uuid`, in the round `padSeries` counts them in, by its own exported rules (`listedRound`, `queuedRound`, `serverStands`). Points: the board as the pad shows it, cards
 >   included (ruling 1284): the higher score, or in a bout that counts down the higher of
 >   `pointCap − score`. Seconds: the active time of the period. A time threshold counts only
 >   strictly under the period's limit.

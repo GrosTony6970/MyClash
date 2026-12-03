@@ -327,6 +327,24 @@ export interface SyncedEntry {
    * Minor 1). Not indexed: no new store version. A row of an older pad has none.
    */
   occurredAt?: string;
+  /**
+   * Of a hit: what `markSynced` kept of it, the round from the server's answer, and the page's
+   * clock when it filed it. The swap counter of Exchanges, and no other count, holds it until a
+   * read of the list of hits that left after that moment has landed; then both go (`sent-rows.ts`,
+   * rulings 1292, 1294). Not indexed: no new store version. A card, a protest, a hit answered as
+   * voided and a row of an older pad have neither.
+   */
+  sent?: KeptHit;
+  sentAt?: { page: number; origin: number };
+}
+
+/**
+ * What `markSynced` keeps of a hit the server took: its round, and nothing else. The swap counter
+ * of Exchanges counts the hit in that round (`swapExchanges`).
+ */
+export interface KeptHit {
+  /** The round the server counted it in (its answer's `round_number`): never moved to a later one. */
+  round: number;
 }
 
 /**

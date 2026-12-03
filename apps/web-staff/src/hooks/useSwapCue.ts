@@ -8,11 +8,13 @@ import {
   nextBeep,
   swapBoutOf,
   swapCountsOf,
+  swapExchanges,
   swapLight,
   type BeepMemory,
   type SwapBout,
   type SwapBoutArgs,
   type SwapLight,
+  type SwapRows,
   type SwapTap,
 } from '../lib/swap-cue';
 
@@ -31,22 +33,27 @@ export interface SwapCue {
  * `tapRef`: where it keeps the numbers of each draw for the picker's taps (`SwapTap`). The picker is
  * called above the rounds, so it cannot take them as an input; it reads them at the tap. A layout
  * effect, as `MatchView`'s `pressLatest`: a tap or a key after a paint reads the numbers it showed.
+ *
+ * `scoring`: the rows of the bout's hits. The Exchanges of the round shown are counted from them
+ * (`swapExchanges`), once a draw, for the light and the taps alike.
  */
 export function useSwapCue(
-  args: SwapBoutArgs & Parameters<typeof swapLight>[1] & { tapRef: { current: SwapTap | null } },
+  args: Omit<SwapBoutArgs, 'exchanges'> &
+    Parameters<typeof swapLight>[1] & { scoring: SwapRows; tapRef: { current: SwapTap | null } },
 ): SwapCue {
-  const { match, matchFormat, series, levelSteps, answers, tapRef } = args;
+  const { match, matchFormat, series, levelSteps, answers, scoring, tapRef } = args;
+  const exchanges = swapExchanges(match, series, scoring);
   const bout = useMemo(
-    () => swapBoutOf({ match, matchFormat, series, levelSteps, answers }),
-    [match, matchFormat, series, levelSteps, answers],
+    () => swapBoutOf({ match, matchFormat, series, exchanges, levelSteps, answers }),
+    [match, matchFormat, series, exchanges, levelSteps, answers],
   );
   const { boutStatus, clock, locked } = args;
   // A halted clock stands still: its time is its active time, as the light reads it.
   const elapsedMs = clock?.activeMs ?? 0;
   useLayoutEffect(() => {
-    const counts = swapCountsOf({ match, matchFormat, series, levelSteps });
+    const counts = swapCountsOf({ match, matchFormat, series, exchanges, levelSteps });
     tapRef.current = { matchFormat, counters: { ...counts, elapsedMs } };
-  }, [tapRef, match, matchFormat, series, levelSteps, elapsedMs]);
+  }, [tapRef, match, matchFormat, series, exchanges, levelSteps, elapsedMs]);
   return { bout, light: swapLight(bout, { boutStatus, clock, locked }) };
 }
 

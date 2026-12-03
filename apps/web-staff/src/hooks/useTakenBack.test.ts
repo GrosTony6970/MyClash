@@ -41,7 +41,10 @@ describe('the bout’s lists', () => {
     expect(hook).toContain('const takenBack = useTakenBack(refreshKey, args.syncPendingCount);');
     expect(hook).toContain('const activeExchanges = notTakenBack(serverExchanges, takenBack);');
     expect(hook).toContain('const activePenalties = notTakenBack(serverPenalties, takenBack);');
-    expect(hook).toMatch(/active: serverExchanges, refresh: refreshExchanges \} = useExchanges\(/);
+    // `askedAt` is read above them since ruling 1292 (`sent-rows.ts`).
+    expect(hook).toMatch(
+      /active: serverExchanges,\s+refresh: refreshExchanges,\s+\} = useExchanges\(/,
+    );
     expect(hook).toMatch(/active: serverPenalties,\s+\} = usePenalties\(/);
   });
 });

@@ -61,15 +61,22 @@ export interface ShownList<T> {
   matchId: string;
   rows: T[];
   fromServer: boolean;
+  /**
+   * The server's rows: the page's clock when their read was asked for, just before it left. A row
+   * the server took before that moment is in them, or was voided since (`sent-rows.ts`). Absent
+   * for the tablet's copy.
+   */
+  askedAt?: number;
 }
 
-/** The list on screen after `read`, for the bout `matchId`. */
+/** The list on screen after `read`, for the bout `matchId`; `askedAt`: when `read` was asked for. */
 export function listAfterRead<T>(
   now: ShownList<T> | null,
   matchId: string,
   read: BoutListRead<T>,
+  askedAt?: number,
 ): ShownList<T> | null {
-  if (read.kind === 'server') return { matchId, rows: read.rows, fromServer: true };
+  if (read.kind === 'server') return { matchId, rows: read.rows, fromServer: true, askedAt };
   if (read.kind !== 'tablet') return now;
   if (now?.matchId === matchId && now.fromServer) return now;
   return { matchId, rows: read.rows, fromServer: false };

@@ -29,7 +29,7 @@
  * hook's.
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ExchangeRow, MatchProtest, Penalty } from '@myclash/ui';
 import type { ScoringUnit, TournamentScoringConfig } from '@myclash/types';
 import type { MatchInfo } from '../components/MatchView';
@@ -53,6 +53,8 @@ import {
   queuedCardsFor as queuedCardsOfSide,
 } from '../offline/pending-events';
 import { priorsWithQueued, resolveEntryCard } from '../offline/resolve-entry-card';
+import { dropSent } from '../offline/sent-store';
+import { sentHitsOnScreen, spentOf, type SentRow } from '../offline/sent-rows';
 
 export interface MatchScoringData {
   // ── What the server has ────────────────────────────────────────────────────
@@ -98,6 +100,12 @@ export interface MatchScoringData {
    * one state: the rounds are computed from both (`usePendingOutbox`).
    */
   boutHeld: boolean;
+  /**
+   * The hits the server took that the list on screen has not brought yet, each with the round the
+   * server put it in (`sent-rows.ts`, ruling 1294). The swap cue's counter of Exchanges counts them,
+   * and nothing else does: never the rounds, the board or a decision (review FX2 I-A).
+   */
+  sentExchanges: SentRow[];
   /**
    * Who is on, as the tablet knows it: the kept line-ups and the queued changes of fighter, one row
    * per team and turn (`useLineups`). `onPisteOf` and `nextTurnOf` read it. None on a bout with no team.
@@ -153,13 +161,15 @@ export function useMatchScoringData(args: {
   syncRejectedCount: number;
 }): MatchScoringData {
   const { apiUrl, matchId, refreshKey, config, scoringUnit } = args;
+  // A hit the server took before the screen opened is in its first read of the list of hits.
+  const [openedAt] = useState(() => performance.now());
 
   const takenBack = useTakenBack(refreshKey, args.syncPendingCount);
-  const { active: serverExchanges, refresh: refreshExchanges } = useExchanges(
-    apiUrl,
-    matchId,
-    refreshKey,
-  );
+  const {
+    askedAt,
+    active: serverExchanges,
+    refresh: refreshExchanges,
+  } = useExchanges(apiUrl, matchId, refreshKey);
   const {
     ruleset,
     priors,
@@ -172,12 +182,17 @@ export function useMatchScoringData(args: {
   const activePenalties = notTakenBack(serverPenalties, takenBack);
   const activeProtests = notTakenBack(serverProtests, takenBack);
 
-  const { entries: pendingEntries, held: boutHeld } = usePendingOutbox(
+  const outbox = usePendingOutbox(
     matchId,
     refreshKey,
     args.syncPendingCount,
     args.syncRejectedCount,
   );
+  const { entries: pendingEntries, held: boutHeld, sent } = outbox;
+  // A hit no read counts again (a read of the list that left after it has landed) leaves the store.
+  useEffect(() => {
+    void dropSent(spentOf(sent, askedAt));
+  }, [sent, askedAt]);
 
   const pending = useMemo(
     () =>
@@ -204,6 +219,14 @@ export function useMatchScoringData(args: {
       priors,
     ],
   );
+
+  // The hits the server took count in the swap counter of Exchanges until a read of the list that
+  // left after them has landed, and none the list or the queue holds: each hit counts once (1294).
+  const sentExchanges = useMemo(() => {
+    const rows = [...activeExchanges, ...pending.exchanges];
+    const counted = new Set(rows.flatMap((row) => (row.client_uuid ? [row.client_uuid] : [])));
+    return sentHitsOnScreen(sent, { askedAt: askedAt ?? openedAt, takenBack, counted });
+  }, [sent, askedAt, openedAt, takenBack, activeExchanges, pending.exchanges]);
 
   const queuedRoundPresses = useMemo(
     () => pendingEntries.filter((entry) => kindOf(entry) === 'round'),
@@ -249,6 +272,7 @@ export function useMatchScoringData(args: {
     queuedCardsFor,
     queuedRoundPresses,
     boutHeld,
+    sentExchanges,
     lineups,
     countFor,
     protestCountFor,
