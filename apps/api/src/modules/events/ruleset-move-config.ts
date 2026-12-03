@@ -80,7 +80,7 @@ function formatAfterPatch(own: unknown, sent: unknown): unknown {
  * The direction a venues bout counts in is resolved at read, never stored: a countdown Tournament
  * that tries venues and goes back to points counts down again. Throws the engine's ZodError on a
  * refused format: run it under `inEngineWords`. On a team Tournament, the merged format's swap rule
- * is judged too (ruling 1288); never on an individual one, whose screens hide the rule (call 8).
+ * is judged too (rulings 1231, 1286, 1288); never on an individual one, whose screens hide it.
  */
 function mergedSettings(
   base: unknown,

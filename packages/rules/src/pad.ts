@@ -112,6 +112,13 @@ export type { DecisionEdition } from './match-format';
  * knows? An unknown one falls back to `EDITION_2026_10`, said in the console.
  */
 export { isDecisionEdition } from './match-format';
+
+/**
+ * Why a format's survivor rule cannot be played (best-of above 1, venues, a score counting down).
+ * The server refuses it on save; `swapRuleRefusal` asks it, so the pad plays a refused rule as none.
+ */
+export { survivorRefusal } from './survivor';
+export type { SurvivorFormat, SurvivorRefusal } from './survivor';
 export type {
   LevelStep,
   MatchFormatConfig,

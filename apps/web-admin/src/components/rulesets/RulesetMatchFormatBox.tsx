@@ -10,6 +10,7 @@ import {
   engineLeaf,
   ownTeamSwap,
   shownLeaf,
+  swapScoringOf,
   withOwn,
   withoutOwn,
   withTeamSwap,
@@ -194,19 +195,19 @@ export function RulesetMatchFormatBox(props: Props) {
             nullable: true,
           })}
       </div>
-      <ClubSwapRule props={checked} venues={venues} />
+      <ClubSwapRule props={checked} />
     </div>
   );
 }
 
 /** The swap rule, one control (call 3): "No swap rule" leaves the key out, a rule is whole. */
-function ClubSwapRule({ props, venues }: { props: Props; venues: boolean }) {
+function ClubSwapRule({ props }: { props: Props }) {
   const { t } = useI18n();
   return (
     <div className="mt-3">
       <TeamSwapControl
         value={ownTeamSwap(props.own)}
-        venues={venues}
+        scoring={swapScoringOf(props.own, props.hasVenues)}
         hint={t('organizer.tournaments.settings.teamSwap.teamOnly')}
         disabled={props.disabled}
         onChange={(rule) => props.onChange(withTeamSwap(props.own, rule))}
@@ -216,15 +217,16 @@ function ClubSwapRule({ props, venues }: { props: Props; venues: boolean }) {
 }
 
 /**
- * Every edit asks the swap rule's one check (`swapHeld`: the server's refusal, ruling 1288, and the
- * bounds of "Every"): a rule it holds makes the form's Save refuse, so nothing is sent.
+ * Every edit asks the swap rule's one check (`swapHeld`: the server's refusal, rulings 1231, 1286,
+ * 1288, and the bounds of "Every"): a rule it holds makes the form's Save refuse, so nothing is
+ * sent. A change of best-of, unit or direction is judged as a change of the rule is.
  */
 function withSwapCheck(props: Props): Props {
   return {
     ...props,
     onChange: (next) => {
-      const venues = props.hasVenues && shownLeaf(next, 'scoringUnit') === 'venues';
-      props.onValidity('teamSwap', !swapHeld(ownTeamSwap(next), venues));
+      const scoring = swapScoringOf(next, props.hasVenues);
+      props.onValidity('teamSwap', !swapHeld(ownTeamSwap(next), scoring));
       props.onChange(next);
     },
   };

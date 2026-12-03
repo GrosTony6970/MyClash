@@ -196,11 +196,11 @@ export interface MatchFormatConfig {
   teamSwap?: TeamSwapRule;
 }
 
-/** Every `every` of `count`, both teams swap, or one at a time from red. Pairs, bounds: the schema. */
+/** Every `every` of `count`: both teams, one at a time from red, or each on its own (survivor). */
 export interface TeamSwapRule {
   count: 'exchanges' | 'points' | 'seconds';
   every: number;
-  who: 'together' | 'alternating';
+  who: 'together' | 'alternating' | 'own';
 }
 
 /**

@@ -125,6 +125,16 @@ describe('a match format holding a swap rule', () => {
     await expect(answer).rejects.toMatchObject({ response: { code: 'swap_points_with_venues' } });
   });
 
+  it.each([
+    ['best-of 3 in the finals', { bestOf: { finals: 3 } }, 'survivor_with_best_of'],
+    ['venues', { scoringUnit: 'venues' }, 'survivor_with_venues'],
+    ['a score counting down', { scoringDirection: 'reverse_zero_loses' }, 'survivor_counting_down'],
+  ])('refuses survivor with %s (S4)', async (_name, format, code) => {
+    const teamSwap = { count: 'points', every: 5, who: 'own' };
+    const answer = service.update('r1', { matchFormatDefaults: { ...format, teamSwap } }, 'actor');
+    await expect(answer).rejects.toMatchObject({ response: { code } });
+  });
+
   it('names an unknown key of the rule', async () => {
     const matchFormatDefaults = { teamSwap: { ...POINTS, x: 1 } };
     await expect(service.update('r1', { matchFormatDefaults }, 'actor')).rejects.toThrow(

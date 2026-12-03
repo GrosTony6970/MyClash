@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import { createTranslator, en, fr } from '@myclash/i18n';
 import { RULES_CHANGE_CODES } from '@myclash/types';
-import { rulesChangeRefusal } from './rules-change-refusal';
+import { rulesChangeRefusal, swapRefusalMessage } from './rules-change-refusal';
 
 const english = createTranslator(en);
 const french = createTranslator(fr);
@@ -116,6 +116,17 @@ describe('rulesChangeRefusal', () => {
       );
     });
   });
+
+  it.each(['survivor_with_best_of', 'survivor_with_venues', 'survivor_counting_down'])(
+    'words the 400 %s in English and in French, each its own sentence (S4)',
+    (code) => {
+      const inEnglish = swapRefusalMessage(refused(400, code), english);
+      const inFrench = swapRefusalMessage(refused(400, code), french);
+      expect(inEnglish).toMatch(/^Each team on its own .*\.$/);
+      expect(inFrench).toMatch(/^« Chaque équipe pour soi » .*\.$/);
+      expect(rulesChangeRefusal(refused(400, code), english)).toBe(inEnglish);
+    },
+  );
 
   it('has nothing to say of a failure that carries no rules-change code', () => {
     expect(rulesChangeRefusal(refused(403, 'FORBIDDEN'), english)).toBeNull();

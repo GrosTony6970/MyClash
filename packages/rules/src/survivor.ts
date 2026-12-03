@@ -12,18 +12,13 @@
 import type { Exchange, SurvivorSide } from './domain';
 import type { MatchFormatConfig, ScoringDirection, ScoringUnit } from './match-format';
 
-type SwapRule = NonNullable<MatchFormatConfig['teamSwap']>;
-
 /**
  * The keys of a format survivor reads. A stored format may be partial: the screens pass a form
  * and the fork a stored format raw. An absent best-of is 1, an absent unit is points, an absent
  * direction counts up: the engine's defaults.
- *
- * `who` names `'own'` here, ahead of the rule's own type, which learns it with the schema
- * (slice 3 plan, S4): until then no stored format can hold it.
  */
 export interface SurvivorFormat {
-  teamSwap?: Omit<SwapRule, 'who'> & { who: SwapRule['who'] | 'own' };
+  teamSwap?: MatchFormatConfig['teamSwap'];
   bestOf?: Partial<MatchFormatConfig['bestOf']>;
   scoringUnit?: ScoringUnit;
   scoringDirection?: ScoringDirection;

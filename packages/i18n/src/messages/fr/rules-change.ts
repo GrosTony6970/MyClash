@@ -83,6 +83,8 @@ export const rulesChange = {
     swapSeconds: 'Secondes',
     swapTogether: 'Ensemble',
     swapAlternating: 'Une équipe à la fois',
+    // Brouillon (slice 3b) : la règle du survivant.
+    swapOwn: 'Chaque équipe pour soi',
   },
   forfeit: {
     disqualifyAfter: 'Disqualifier après ce nombre de forfaits',

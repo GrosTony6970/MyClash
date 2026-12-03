@@ -4,25 +4,41 @@
  * to no page through the package root. The API asks the refusal after a settings merge (a team
  * Tournament only) and on every club ruleset's save; the screens before they send. The pad and
  * slice 4's TV ask `swapDue`, which takes the rule from `ruleInForce`, never `matchFormat.teamSwap`
- * raw (slice 3 plan, calls 3, 4 and 8). No value comes from `@myclash/rules`: "is a swap due" is
- * arithmetic over numbers the caller holds (call 4).
+ * raw (slice 3 plan, calls 3, 4 and 8). One value comes from `@myclash/rules`, survivor's refusal,
+ * which the server asks too (its §7.3 row); "is a swap due" is arithmetic over numbers the caller
+ * holds (call 4).
  */
-import type { LevelStep, MatchFormatConfig } from '@myclash/rules/pad';
+import {
+  survivorRefusal,
+  type LevelStep,
+  type MatchFormatConfig,
+  type SurvivorFormat,
+  type SurvivorRefusal,
+} from '@myclash/rules/pad';
 import type { BoutTeam } from './lineups';
 
 export type TeamSwapRule = NonNullable<MatchFormatConfig['teamSwap']>;
 
-/** The keys of a format the checks read. A stored format may be partial: no unit is points. */
-export type SwapFormat = Partial<Pick<MatchFormatConfig, 'teamSwap' | 'scoringUnit'>>;
+/**
+ * The keys of a format the checks read. A stored format may be partial: no unit is points, no
+ * best-of is 1, no direction counts up.
+ */
+export type SwapFormat = SurvivorFormat;
 
 /** Why a format's swap rule cannot be played. */
 export interface SwapRuleRefusal {
-  /** A points rule on a bout scored in venues (ruling 1288). */
-  code: 'swap_points_with_venues';
+  /** A points rule on a bout scored in venues (ruling 1288), or survivor's (rulings 1231, 1286). */
+  code: 'swap_points_with_venues' | SurvivorRefusal['code'];
 }
 
-/** Why `format`'s swap rule cannot be played with the rest of it; null when it can, or has none. */
+/**
+ * Why `format`'s swap rule cannot be played with the rest of it; null when it can, or has none.
+ * Survivor's check runs first: survivor counts points, so ruling 1288's would answer its venues
+ * case, and the screen could never say why survivor cannot be chosen.
+ */
 export function swapRuleRefusal(format: SwapFormat): SwapRuleRefusal | null {
+  const survivor = survivorRefusal(format);
+  if (survivor) return survivor;
   if (format.teamSwap?.count === 'points' && format.scoringUnit === 'venues') {
     return { code: 'swap_points_with_venues' };
   }
@@ -107,8 +123,8 @@ export function swapPeriod(input: SwapClock & { count: TeamSwapRule['count'] }):
  * Resume all ask here, with the bout's format, never a rule: the rule is `ruleInForce`'s. The
  * answer is the highest swap passed that is this side's and not yet answered, so two thresholds
  * passed with no halt ask once (ruling 1230, call 14). Together: every k. One team at a time: red
- * odd, blue even (decision 4). A `who` or a `count` this pad does not know answers null: a pad's
- * copy of a bout's rules is spread, not parsed.
+ * odd, blue even (decision 4). Each team on its own answers null until its cue (slice 3b, S6), as
+ * does a `who` or a `count` this pad does not know: a pad's copy of a bout's rules is spread.
  */
 export function swapDue(
   format: SwapFormat,

@@ -9,7 +9,7 @@ import {
   type WizardMatchFormat,
 } from '../../_shared/match-format-form';
 import { RulesFormState } from '../../_shared/RulesFormState';
-import { swapRefused, TeamSwapFields } from '../../_shared/TeamSwapFields';
+import { survivorHidesCap, swapRefused, TeamSwapFields } from '../../_shared/TeamSwapFields';
 import { useEffectiveRules } from '../../_shared/useEffectiveRules';
 import { RulesChangeElsewhere } from './RulesChangeElsewhere';
 import { LevelAtTimeEditor, levelChainsAreValid } from './LevelAtTimeEditor';
@@ -124,7 +124,7 @@ export function Step2MatchFormat({
         </>
       )}
 
-      {!venues && (
+      {!venues && !survivorHidesCap(rules, venues) && (
         <NumberField
           label={t('organizer.tournaments.settings.pointCap')}
           hint={t('organizer.tournaments.settings.pointCapHelp')}

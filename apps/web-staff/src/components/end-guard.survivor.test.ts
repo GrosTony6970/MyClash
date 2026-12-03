@@ -13,8 +13,8 @@ import {
 } from '@myclash/types';
 import { limitEnd, pressedOn } from './end-guard';
 
-/** "Each team on its own, 5 points". A cast: `who: 'own'` joins the rule's type in S4, which drops it. */
-const OWN = { count: 'points', every: 5, who: 'own' } as unknown as MatchFormatConfig['teamSwap'];
+/** "Each team on its own, 5 points". */
+const OWN: MatchFormatConfig['teamSwap'] = { count: 'points', every: 5, who: 'own' };
 const survivor: MatchFormatConfig = { ...DEFAULT_MATCH_FORMAT_CONFIG, teamSwap: OWN };
 const POOL = { phaseType: 'pool' as const, matchNumberLabel: null };
 

@@ -12,7 +12,7 @@ import {
 } from '../../../_shared/match-format-form';
 import { LevelAtTimeEditor, levelChainsAreValid } from '../../../new/_wizard/LevelAtTimeEditor';
 import { RulesFormState } from '../../../_shared/RulesFormState';
-import { swapRefused, TeamSwapFields } from '../../../_shared/TeamSwapFields';
+import { survivorHidesCap, swapRefused, TeamSwapFields } from '../../../_shared/TeamSwapFields';
 import { NumberField, SelectField, VenuesFields } from './match-format-fields';
 import { useTabRules } from './useTabRules';
 import type { TabProps } from './tab-props';
@@ -88,7 +88,7 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
 
       {venues && <VenuesFields data={data} start={start} set={set} t={t} />}
 
-      {!venues && (
+      {!venues && !survivorHidesCap(rules, venues) && (
         <NumberField
           label={t('organizer.tournaments.settings.pointCap')}
           hint={t('organizer.tournaments.settings.pointCapHelp')}

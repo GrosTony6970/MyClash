@@ -444,8 +444,9 @@ key, and why.
   (`apps/api/src/modules/staff/lice-matches.ts:88` and its twins), and a new owner that nobody
   calls yet would be a fifteenth.
 - **"Is a swap due?"** One pure function, `swapDue`, in the subpath `@myclash/types/team-swap`
-  (call 24 above; slice 3 plan, call 4), not in `@myclash/rules`. It runs offline. It imports no
-  value from `@myclash/rules`, so it needs no row in `docs/ARCHITECTURE.md` §7.3. The thresholds
+  (call 24 above; slice 3 plan, call 4), not in `@myclash/rules`. It runs offline. Its subpath
+  imports one value from `@myclash/rules`, survivor's refusal (`survivorRefusal`, slice 3b), which
+  has its own row in `docs/ARCHITECTURE.md` §7.3; `swapDue` itself needs none. The thresholds
   are multiples of the rule's number on a counter of the period (its active time, its Exchanges,
   the board), so the answer needs no line-up row. Which swaps were already answered is the
   tablet's own memory (`swap-answers/<matchId>`), not the line-up rows. The light, the beep and

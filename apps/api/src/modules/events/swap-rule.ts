@@ -1,6 +1,6 @@
 /**
- * The swap rule at the API's writes (slice 3 plan, calls 3, 6 and 8; ruling 1288): the 400 of a
- * rule the rest of the format cannot play, and the settings a fork of a Tournament stores.
+ * The swap rule at the API's writes (slice 3 plan, calls 3, 6 and 8; rulings 1231, 1286, 1288): the
+ * 400 of a rule the rest of the format cannot play, and the settings a fork of a Tournament stores.
  *
  * The refusal itself is `swapRuleRefusal` (`@myclash/types/team-swap`), the screens' own test. It
  * is asked for a team Tournament's settings write (`mergedSettings`) and for every club ruleset's
@@ -12,6 +12,9 @@ import { swapRuleRefusal, type SwapFormat, type SwapRuleRefusal } from '@myclash
 
 const REFUSED: Record<SwapRuleRefusal['code'], string> = {
   swap_points_with_venues: 'A swap rule that counts points cannot be used with venues scoring.',
+  survivor_with_best_of: 'Each team on its own cannot be used with best-of above 1 in any phase.',
+  survivor_with_venues: 'Each team on its own cannot be used with venues scoring.',
+  survivor_counting_down: 'Each team on its own cannot be used with a score that counts down.',
 };
 
 /** Throws 400, named by the refusal's code, when `format`'s swap rule cannot be played. */

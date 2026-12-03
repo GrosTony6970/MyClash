@@ -291,13 +291,13 @@ const EVERY_MAX = Math.max(...EVERY_BOUND_LIST.map((bound) => bound.max));
 
 /**
  * A swap rule, partial: a PATCH sends the leaves that changed (`{ every: 60 }`), null removes it.
- * The pair, each count's bound and ruling 1288 are judged after the merge (`mergedSettings`).
+ * The pair, each count's bound and `swapRuleRefusal` are judged after the merge (`mergedSettings`).
  */
 const teamSwapSchema = z
   .object({
     count: z.enum(['exchanges', 'points', 'seconds']).optional(),
     every: z.number().int().min(EVERY_MIN).max(EVERY_MAX).optional(),
-    who: z.enum(['together', 'alternating']).optional(),
+    who: z.enum(['together', 'alternating', 'own']).optional(),
   })
   .strict();
 

@@ -260,6 +260,17 @@ describe('a fork of a Tournament holding a swap rule', () => {
     expect(payload['swapRuleLeftOut']).toBe('swap_points_with_venues');
   });
 
+  it('of an individual Tournament holding survivor with best-of 3 leaves it out (S4)', async () => {
+    const own = { count: 'points', every: 5, who: 'own' };
+    const { svc, captured } = forkHarness(holding({ bestOf: { finals: 3 }, teamSwap: own }));
+    await expect(svc.forkCodedRulesetForTournament('t1', 'u1')).resolves.toBeDefined();
+
+    const tfConfig = captured.forkInsert!['tf_config'] as { matchFormat: unknown };
+    expect(tfConfig.matchFormat).toEqual({ pointCap: 7, bestOf: { finals: 3 } });
+    const payload = captured.audit!['payload_json'] as Record<string, unknown>;
+    expect(payload['swapRuleLeftOut']).toBe('survivor_with_best_of');
+  });
+
   it('keeps a legal seconds rule, and the audit names nothing left out', async () => {
     const seconds = { count: 'seconds', every: 30, who: 'together' };
     const { svc, captured } = forkHarness(holding({ scoringUnit: 'venues', teamSwap: seconds }));

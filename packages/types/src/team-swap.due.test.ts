@@ -243,8 +243,8 @@ describe('swapDue: rules it does not act on', () => {
     });
   });
 
-  it("`who: 'own'` answers null in 3a", () => {
-    const own = { teamSwap: { count: 'points', every: 5, who: 'own' } } as unknown as SwapFormat;
+  it("`who: 'own'` answers null until survivor's cue (S6)", () => {
+    const own: SwapFormat = { teamSwap: { count: 'points', every: 5, who: 'own' } };
     expect(() => swapDue(own, RED, counters({ points: 15 }), {})).not.toThrow();
     expect(dueKs(own, counters({ points: 15 }), {})).toEqual({ red: null, blue: null });
   });

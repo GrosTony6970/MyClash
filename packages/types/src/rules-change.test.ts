@@ -201,6 +201,16 @@ describe('rulesChangeLines', () => {
       ]);
     });
 
+    it('words survivor, "each team on its own" (slice 3b, S4)', () => {
+      const own = [change('matchFormat.teamSwap.who', 'together', 'own')];
+      expect(rulesChangeLines(own, en)).toEqual([
+        'Swap rule, who swaps: Together → Each team on its own',
+      ]);
+      expect(rulesChangeLines(own, fr)).toEqual([
+        'Règle de changement, qui change : Ensemble → Chaque équipe pour soi',
+      ]);
+    });
+
     it('words a rule edited, `every` as a bare number', () => {
       const edited = [
         change('matchFormat.teamSwap.count', 'exchanges', 'points'),

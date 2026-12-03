@@ -12,10 +12,11 @@ export const EVERY_BOUNDS = {
 
 /**
  * The counts each "who" allows, in the order a screen offers them (design call 7): `together`
- * with all three, `alternating` with seconds or exchanges. One team at a time on points would
- * swap exactly as `together` does, so it is not offered.
+ * with all three, `alternating` with seconds or exchanges, `own` (survivor) with points only. One
+ * team at a time on points would swap exactly as `together` does, so it is not offered.
  */
 export const COUNTS_OF_WHO = {
   together: ['seconds', 'exchanges', 'points'],
   alternating: ['seconds', 'exchanges'],
+  own: ['points'],
 } as const;

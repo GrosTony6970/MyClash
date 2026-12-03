@@ -12433,7 +12433,7 @@ export interface components {
             count?: 'exchanges' | 'points' | 'seconds';
             every?: number;
             /** @enum {string} */
-            who?: 'together' | 'alternating';
+            who?: 'together' | 'alternating' | 'own';
           } | null;
         };
       };
@@ -12586,7 +12586,7 @@ export interface components {
             count?: 'exchanges' | 'points' | 'seconds';
             every?: number;
             /** @enum {string} */
-            who?: 'together' | 'alternating';
+            who?: 'together' | 'alternating' | 'own';
           } | null;
         };
       };
