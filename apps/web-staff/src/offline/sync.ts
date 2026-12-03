@@ -62,6 +62,7 @@ import {
   sentAtOf,
   type Waits,
 } from './press-send';
+import { clockOnWire } from './clock-on-wire';
 import { isQueuedLineup } from './kept-lineups';
 import { keepSentLineup } from './lineup-queue';
 import { postLineup } from './lineup-send';
@@ -345,7 +346,7 @@ export class SyncEngine {
         ...sideOnWire(entry),
         occurredAt: entry.occurredAt,
         sentAt: sentAtOf(entry),
-        clockTimeMs: entry.clockTimeMs ?? null,
+        clockTimeMs: clockOnWire(entry),
         ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
     });
@@ -368,7 +369,7 @@ export class SyncEngine {
         ...sideOnWire(entry),
         occurredAt: entry.occurredAt,
         sentAt: sentAtOf(entry),
-        clockTimeMs: entry.clockTimeMs ?? null,
+        clockTimeMs: clockOnWire(entry),
         ...(entry.rulesetEntryId ? { rulesetEntryId: entry.rulesetEntryId } : {}),
         ...(entry.directCard ? { directCard: entry.directCard } : {}),
         ...(entry.reason ? { reason: entry.reason } : {}),
@@ -392,7 +393,7 @@ export class SyncEngine {
         firstStrikeValue: entry.firstStrikeValue ?? null,
         afterblowValue: entry.afterblowValue ?? null,
         noExchangeReason: entry.noExchangeReason ?? null,
-        clockTimeMs: entry.clockTimeMs ?? null,
+        clockTimeMs: clockOnWire(entry),
         ...(entry.redStamp ? { redStamp: entry.redStamp } : {}),
         ...(entry.blueStamp ? { blueStamp: entry.blueStamp } : {}),
       }),
