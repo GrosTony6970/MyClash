@@ -52,6 +52,7 @@ const at = (seconds: number, more: Partial<SwapCounters> = {}): SwapCounters => 
   appliedStep: null,
   exchanges: 0,
   points: 0,
+  survivor: null,
   ...more,
 });
 

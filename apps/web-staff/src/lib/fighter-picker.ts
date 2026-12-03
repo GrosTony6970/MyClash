@@ -27,7 +27,15 @@
  * previews), and whether it is written at all (who is on already: nothing), are decided by the
  * queue in the transaction that writes it (`queueLineup`, call 5), never here.
  */
-import { onPisteOf, proposedNext, type BoutTeam, type OnPiste } from '@myclash/types/lineups';
+import {
+  holderOf,
+  numberAfter,
+  onPisteOf,
+  proposedNext,
+  type BoutTeam,
+  type OnPiste,
+  type SlotStamp,
+} from '@myclash/types/lineups';
 import type { SwapDue } from '@myclash/types/team-swap';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
@@ -68,21 +76,26 @@ export interface SideQuestion {
   taken: Record<string, number>;
 }
 
+/** The Slot numbers survivor has used up on each side (call 22): the proposal skips them. */
+export type UsedUp = Readonly<Record<PickerCorner, readonly number[]>>;
+
 /** "Swap due" at Resume (slice 3a, call 17): each side a swap is due on, with the swap it answers. */
 export interface SwapOccasion {
   kind: 'swap';
   corners: readonly SwapDueSide[];
+  /** Under survivor, the numbers used up (`usedUpOf`); absent when none is. */
+  usedUp?: UsedUp;
 }
 
 /**
  * Why the picker asks. "Change fighter" opened while a swap is due on its side carries that swap
  * (`answer`): its Confirm answers it. Opened with nothing due it answers nothing (a manual change
- * never moves the next swap).
+ * never moves the next swap). Under survivor it carries the numbers used up (`usedUp`).
  */
 export type WhoStartsOccasion =
   | { kind: 'start' }
   | { kind: 'round'; round: number }
-  | { kind: 'change'; corner: PickerCorner; answer?: SwapDue }
+  | { kind: 'change'; corner: PickerCorner; answer?: SwapDue; usedUp?: UsedUp }
   | SwapOccasion;
 
 export interface WhoStartsQuestion {
@@ -172,15 +185,17 @@ function preChosen(entries: PickerEntry[], on: OnPiste | null, occasion: WhoStar
  * takes the leaving Fighter's number. With nobody on, nothing is pre-chosen and a Reserve takes
  * number 1 (ruling 1204). `union` holds the rows the change stands on (`readStandingRows`): when
  * the pick rewrites a mistaken change, the leaving Fighter is the one on before it (ruling 1187).
+ * Under survivor the proposal skips the numbers used up (`usedUp`, call 22).
  */
 function proposal(
   team: BoutTeam,
   entries: PickerEntry[],
   union: readonly UnionRow[],
   teamId: string,
+  usedUp: readonly number[],
 ) {
   const on = onPisteOf(union, teamId);
-  const next = proposedNext(team, union, teamId);
+  const next = proposedFresh(team, union, teamId, usedUp);
   if (on === null || next === null) return { chosen: null, number: on?.position ?? 1 };
   const entry = entries.find((one) =>
     next.teamSlotId === null
@@ -188,6 +203,25 @@ function proposal(
       : one.teamSlotId === next.teamSlotId,
   );
   return { chosen: entry?.key ?? null, number: on.position };
+}
+
+/**
+ * The next Fighter past the numbers survivor used up (call 22): `proposedNext`, then each number
+ * after it in turn (`numberAfter`, `holderOf`: its rule). Null when every other number is used up:
+ * nothing is pre-chosen. Picking a used-up Fighter stays allowed (anti-goal 3).
+ */
+function proposedFresh(
+  team: BoutTeam,
+  union: readonly UnionRow[],
+  teamId: string,
+  usedUp: readonly number[],
+): SlotStamp | null {
+  let next = proposedNext(team, union, teamId);
+  for (let left = team.size - 1; next !== null && usedUp.includes(next.position); left -= 1) {
+    if (left <= 1) return null;
+    next = holderOf(team, union, teamId, numberAfter(team, next.position));
+  }
+  return next;
 }
 
 /** The sides that may be asked: a team with a named member known. */
@@ -233,8 +267,9 @@ export function questionOf(
     if (occasion.kind === 'change' || occasion.kind === 'swap') {
       const asked =
         occasion.kind === 'change' ? [occasion.corner] : occasion.corners.map((due) => due.color);
+      const usedUp = occasion.usedUp?.[corner] ?? [];
       return asked.includes(corner)
-        ? [{ ...side, ...proposal(team, entries, before, teamId) }]
+        ? [{ ...side, ...proposal(team, entries, before, teamId, usedUp) }]
         : [];
     }
     const on = onPisteOf(union, teamId);

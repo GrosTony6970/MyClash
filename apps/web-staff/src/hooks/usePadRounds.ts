@@ -20,13 +20,14 @@ import { editionOf } from '../lib/bout-edition';
 import { sideIdOf } from '../lib/bout-sides';
 import { endRefusedOnPad, pressedOn } from '../components/end-guard';
 import type { MatchInfo } from '../components/MatchView';
-import { elapsedActiveMs, type ClockState } from '../components/scoreboard-clock';
-import type { SummaryTeam } from '../lib/bout-read';
+import type { ClockState } from '../components/scoreboard-clock';
+import { clockAtTap } from '../lib/protest-tap';
 import { boutNames } from '../lib/held-hit';
-import { endRefusalMessage } from '../lib/refusal-copy';
+import { survivorEndOf } from '../lib/swap-cue';
+import { endRefusalMessage } from '../lib/end-refusal-copy';
 import type { PressedOn } from '../offline/db';
 import { boutOver, padSeries, type PadSeries, type ServerRounds } from '../offline/pad-series';
-import type { TallyBout } from '../offline/pad-tally';
+import { teamSizeOf, type TallyBout } from '../offline/pad-tally';
 import { forgotten, showSeries, type SeriesMemory } from '../offline/pad-series-memory';
 import { queueRoundPress } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
@@ -92,14 +93,10 @@ function useServerRounds(match: MatchInfo): ServerRounds {
   );
 }
 
-/** A team's size; null for a side that is no team, or whose roster was not read. */
-const sizeOf = (team: SummaryTeam | undefined): number | null =>
-  team && team !== 'unknown' ? team.size : null;
-
 /** What the round's tally reads of the bout beside its rows: survivor's inputs among them. */
 function useTallyBout({ match, matchFormat, afterblowMode }: PadRoundsArgs): TallyBout {
-  const redTeamSize = sizeOf(match.redTeam);
-  const blueTeamSize = sizeOf(match.blueTeam);
+  const redTeamSize = teamSizeOf(match.redTeam);
+  const blueTeamSize = teamSizeOf(match.blueTeam);
   return useMemo(
     () => ({ matchFormat, afterblowMode, redTeamSize, blueTeamSize }),
     [matchFormat, afterblowMode, redTeamSize, blueTeamSize],
@@ -225,21 +222,25 @@ export function usePadRounds(args: PadRoundsArgs): PadRounds {
 
   // A level round is not ended on the tablet: the two refusals the server
   // gives it are given here first, in the same words, and nothing is queued
-  // (`endRefusedOnPad`). A round with a leader ends, as with a network.
+  // (`endRefusedOnPad`). A round with a leader ends, as with a network. Survivor is asked by its one
+  // owner (`survivorEndOf`), which says no to a bout of more than one round.
   const endRound = () => {
     const edition = editionOf(match);
+    const survivorEnd = survivorEndOf(match, matchFormat);
     const refused = endRefusedOnPad({
       matchFormat,
       phaseType: match.phaseType ?? undefined,
       matchNumberLabel: match.matchNumberLabel,
-      elapsedMs: elapsedActiveMs(clockState, Date.now()),
+      elapsedMs: clockAtTap(clockState) ?? 0,
       score: series,
       levelStepsTaken: clockState?.levelResolutionSteps ?? 0,
+      survivorEnd,
       edition,
     });
     if (refused) setError(endRefusalMessage(refused, t));
     // The row carries the score it is pressed on: the round is closed on it.
-    else void press('end', series.round, pressedOn(series, matchFormat, match, edition));
+    else
+      void press('end', series.round, pressedOn(series, matchFormat, match, edition, survivorEnd));
   };
 
   return { isBestOf: bestOf > 1, bestOf, series, startNextRound, endRound, forget };

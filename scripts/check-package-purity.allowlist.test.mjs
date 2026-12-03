@@ -58,6 +58,8 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // `survivorInForce` and `pointsTaken` joined for survivor's tally on the pad (slice 3b, S5): the
   // scorer asks the same two on the same hits and ends the bout `team_out` on them. The pad counts
   // the points each Slot took on the hits it shows; the server decides.
+  // `teamIsOut` joined for survivor's End and cue on the pad (slice 3b, S6): the scorer ends the
+  // bout `team_out` on it. `roundOutcome` cannot say who is out (both out level plays on).
   assert.deepEqual([...allowed].sort(), [
     'EDITION_2026_10',
     'applyScoringDirection',
@@ -81,6 +83,7 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
     'seriesResult',
     'survivorInForce',
     'survivorRefusal',
+    'teamIsOut',
     'timeIsFinished',
     'winnerColorFrom',
   ]);

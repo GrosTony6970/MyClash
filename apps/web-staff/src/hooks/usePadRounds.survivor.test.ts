@@ -116,7 +116,9 @@ describe('the rounds hook feeds survivor’s tally from the bout', () => {
 describe('a hit the server took, not yet on its list, counts nowhere in the tally (ruling 1294)', () => {
   it('Lyon’s hit kept after the send, the queue empty: the tally is the list’s alone', () => {
     const list = [lyonAfterblow(4, 0)];
-    const kept: SentRow = { clientUuid: 'kept-1', hit: { round: 1 }, at: 150 };
+    // Kept with its `took` (ruling 1295): Paris's number 1 took 1 more; the tally reads none.
+    const took = { red: { position: 1, points: 0 }, blue: { position: 1, points: 1 } };
+    const kept: SentRow = { clientUuid: 'kept-1', hit: { round: 1, took }, at: 150 };
     const shown = drawn({ list, sent: [kept] });
     expect(shown.survivor).toEqual({ red: side({}), blue: side({ 1: 4 }) });
     expect(shown).toEqual(drawn({ list, sent: [] }));

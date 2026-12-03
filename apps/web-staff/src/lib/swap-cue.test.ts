@@ -67,6 +67,7 @@ const boutOf = (more: Partial<SwapBoutArgs> = {}) =>
     matchFormat: TOGETHER_30S,
     series: series(),
     exchanges: 0,
+    survivor: null,
     levelSteps: 0,
     answers: {},
     ...more,

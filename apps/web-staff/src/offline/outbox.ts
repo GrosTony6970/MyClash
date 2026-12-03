@@ -17,7 +17,7 @@ import {
   type RejectedEntry,
 } from './db';
 import { tabletTime } from './press-age';
-import { keptHitOf } from './sent-rows';
+import { keptHitOf, type KeptAnswer } from './sent-rows';
 import { openRoundFor, stampsFor, type BoutSides, type RowStamps } from './queued-context';
 import { sideFields, type QueuedSide } from './queued-side';
 
@@ -128,7 +128,7 @@ export async function markSynced(
   sequence: number,
   serverId: string,
   occurredAt?: string,
-  answer: { round_number?: unknown; voided?: unknown } = {},
+  answer: KeptAnswer = {},
 ): Promise<void> {
   await db.transaction('rw', db.outbox, db.synced, async () => {
     const row = await db.outbox.get(id);

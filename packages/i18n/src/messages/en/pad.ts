@@ -86,6 +86,9 @@ export const pad = {
     notNow: 'Not now',
     // Writes nothing and presses nothing.
     back: 'Back',
+    // "End match" under survivor while no team is out and time is left, or with no time limit
+    // (rulings 1289, 1290): the tablet's own refusal, and the server's when it holds the End.
+    survivorNotOver: 'No team is out yet. Keep fighting.',
   },
   gear: {
     // Read before the name on the gear chip of the member on the piste (ruling 1185).

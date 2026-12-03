@@ -12,13 +12,17 @@
  * voided or taken back since: either way it counts no more, and its body is dropped (`spentOf`,
  * `dropSent`).
  *
+ * Survivor's cue counts it too (ruling 1295, "Exact cue, as 3a"): the hit also keeps who took its
+ * points on each side, the Slot number and the points, from the server's saved row, and
+ * `survivorCueTally` counts it from rows by `client_uuid`, as `swapExchanges` does.
+ *
  * It counts NOWHERE else. The board, its total, the round's Exchanges, doubles and venues won, the
- * venues counter, the doubles chip, the gold, every round and End decision read what they read
- * before the fix: the server's lists and row, plus the queue (`padSeries`). They can read one hit
- * low for a moment after a send, and they lag together, so no decision mixes an exact count with a
- * lagging board. A board with no dip (the server naming the hits its score holds) is a later slice.
- * A card and a protest are not kept. A hit the server answers as voided (a resend of a hit the undo
- * took back) is not kept.
+ * venues counter, the doubles chip, the gold, survivor's tally, every round and End decision read
+ * what they read before the fix: the server's lists and row, plus the queue (`padSeries`). They
+ * can read one hit low for a moment after a send, and they lag together, so no decision mixes an
+ * exact count with a lagging board (ruling 1294). A board with no dip (the server naming the hits
+ * its score holds) is a later slice. A card and a protest are not kept. A hit the server answers
+ * as voided (a resend of a hit the undo took back) is not kept.
  *
  * The page's clock (`performance.now()`), never the time of day: it never jumps. A hit kept on
  * another page (a reload) counts nowhere: every read of this page left after it.
@@ -34,18 +38,45 @@ export interface SentRow {
   at: number;
 }
 
+/** What `keptHitOf` reads of the server's answer: the saved row (`select('*')`). */
+export interface KeptAnswer {
+  round_number?: unknown;
+  voided?: unknown;
+  red_score_delta?: unknown;
+  blue_score_delta?: unknown;
+  red_position?: unknown;
+  blue_position?: unknown;
+}
+
 /**
  * What `markSynced` keeps of the row the server took, from the server's answer; null: nothing. Not
  * a card, a protest or a press. Not a hit answered as voided. Not an answer that does not say its
- * round (a 2xx whose body did not read): its round is not known.
+ * round (a 2xx whose body did not read): its round is not known. An answer that does not say who
+ * took its points keeps the round only: survivor's cue then reads that hit low, never high.
  */
-export function keptHitOf(
-  row: OutboxEntry,
-  answer: { round_number?: unknown; voided?: unknown },
-): KeptHit | null {
+export function keptHitOf(row: OutboxEntry, answer: KeptAnswer): KeptHit | null {
   if (kindOf(row) !== 'exchange' || answer.voided === true) return null;
   if (typeof answer.round_number !== 'number') return null;
-  return { round: answer.round_number };
+  const took = tookOf(answer);
+  return took ? { round: answer.round_number, took } : { round: answer.round_number };
+}
+
+/**
+ * Who took the hit's points on each side (call 19): red took what blue gained
+ * (`blue_score_delta`), on the number stamped on red (`red_position`), and blue the other way
+ * round. The server's saved row, never the queued row's stamps: the server may clear a stamp that
+ * names a foreign row (ruling 1183). Its deltas come from the one pricer (`exchangeDeltas`), as
+ * the pad prices a listed row, so a hit counts the same kept and listed.
+ */
+function tookOf(answer: KeptAnswer): KeptHit['took'] | null {
+  const { red_score_delta: redGained, blue_score_delta: blueGained } = answer;
+  if (typeof redGained !== 'number' || typeof blueGained !== 'number') return null;
+  if (!('red_position' in answer) || !('blue_position' in answer)) return null;
+  const numberOf = (value: unknown) => (typeof value === 'number' ? value : null);
+  return {
+    red: { position: numberOf(answer.red_position), points: blueGained },
+    blue: { position: numberOf(answer.blue_position), points: redGained },
+  };
 }
 
 /** The kept hits of this page (`origin`: `performance.timeOrigin`). */

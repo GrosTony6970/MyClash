@@ -179,6 +179,8 @@ export interface PressedOn {
   blue: number;
   winner?: 'red' | 'blue';
   endReason?: LimitReason;
+  /** Pressed on a survivor bout: a held End's `time_not_finished` gets survivor's words. Never sent. */
+  survivor?: true;
 }
 
 /**
@@ -328,23 +330,32 @@ export interface SyncedEntry {
    */
   occurredAt?: string;
   /**
-   * Of a hit: what `markSynced` kept of it, the round from the server's answer, and the page's
-   * clock when it filed it. The swap counter of Exchanges, and no other count, holds it until a
-   * read of the list of hits that left after that moment has landed; then both go (`sent-rows.ts`,
-   * rulings 1292, 1294). Not indexed: no new store version. A card, a protest, a hit answered as
-   * voided and a row of an older pad have neither.
+   * Of a hit: what `markSynced` kept of it, from the server's answer, and the page's clock when it
+   * filed it. The swap cue's counters, and no other count, hold it until a read of the list of hits
+   * that left after that moment has landed; then both go (`sent-rows.ts`, rulings 1292, 1294,
+   * 1295). Not indexed: no new store version. A card, a protest, a hit answered as voided and a
+   * row of an older pad have neither.
    */
   sent?: KeptHit;
   sentAt?: { page: number; origin: number };
 }
 
 /**
- * What `markSynced` keeps of a hit the server took: its round, and nothing else. The swap counter
- * of Exchanges counts the hit in that round (`swapExchanges`).
+ * What `markSynced` keeps of a hit the server took: its round, and who took its points on each
+ * side. Numbers only. The swap counter of Exchanges counts the hit in that round
+ * (`swapExchanges`); survivor's cue counts what each side took (`survivorCueTally`, ruling 1295).
  */
 export interface KeptHit {
   /** The round the server counted it in (its answer's `round_number`): never moved to a later one. */
   round: number;
+  /** From the server's saved row; none from an API before the slot stamps (migration 0297). */
+  took?: { red: KeptTook; blue: KeptTook };
+}
+
+/** What one side took on a kept hit: the Slot number on that side (null: none), and the points. */
+export interface KeptTook {
+  position: number | null;
+  points: number;
 }
 
 /**

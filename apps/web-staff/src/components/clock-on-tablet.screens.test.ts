@@ -128,8 +128,8 @@ describe('"End match" on the tablet', () => {
     expect(view).toContain('if (refused) setClockError(endRefusalMessage(refused, t));');
     // The End carries the score it is pressed on, for the result screen, and
     // the winner of a board at 0 - 0 that a fighter won (`pressedOn`).
-    expect(view).toContain(
-      "else void onClockAction('end', false, pressedOn(series, matchFormat, match, edition));",
+    expect(view).toMatch(
+      /else\s+void onClockAction\('end', false, pressedOn\(series, matchFormat, match, edition, survivorEnd\)\);/,
     );
     // Every rule of the End asks with the edition of the bout's own version.
     expect(view).toContain('const edition = editionOf(match);');
@@ -143,19 +143,31 @@ describe('"End match" on the tablet', () => {
     // down it says how far under zero each side went, and with both at zero
     // the End, the early-End question and the gold numeral read a winner there.
     expect(view).toMatch(/endRefusedOnPad\(\{[^}]*score: series,/);
-    expect(view).toMatch(
-      /endIsEarly\([^)]*elapsedActiveMs\(clockState, Date\.now\(\)\),\s+series,/,
-    );
+    // The clock at the tap has one owner (`clockAtTap`), as the protest's time.
+    expect(view).toMatch(/endIsEarly\([^)]*clockAtTap\(clockState\) \?\? 0,\s+series,/);
+    expect(view).toMatch(/endRefusedOnPad\(\{[^}]*elapsedMs: clockAtTap\(clockState\) \?\? 0,/);
+    // "End round" reads the clock by the same owner.
+    expect(rounds).toMatch(/endRefusedOnPad\(\{[^}]*elapsedMs: clockAtTap\(clockState\) \?\? 0,/);
     // The gold numeral reads the venue limit too (`decidedSide`): offline it is the
     // referee's only sign that a venues bout of one round is decided.
     expect(view).toContain(
-      'const capWinnerSide = decidedSide(series, match, matchFormat, edition);',
+      'const capWinnerSide = decidedSide(series, match, matchFormat, edition, survivorEnd);',
     );
+    // Once the board names a side, nobody glows as leading: under survivor the team out can lead.
+    expect(view).toContain(
+      'leading={capWinnerSide === null && !reverseScoring && redScore > blueScore}',
+    );
+    expect(view).toContain(
+      'leading={capWinnerSide === null && !reverseScoring && blueScore > redScore}',
+    );
+    // Survivor as the server's End reads it: both team ids set (`survivorEndOf`, slice 3b S6).
+    expect(view).toContain('const survivorEnd = survivorEndOf(match, matchFormat);');
     expect(rounds).toMatch(/endRefusedOnPad\(\{[^}]*score: series,/);
     // "End round" carries the winner the cap names too, as "End match" does.
-    expect(rounds).toContain(
-      "else void press('end', series.round, pressedOn(series, matchFormat, match, edition));",
+    expect(rounds).toMatch(
+      /else\s+void press\('end', series\.round, pressedOn\(series, matchFormat, match, edition, survivorEnd\)\);/,
     );
+    expect(rounds).toContain('const survivorEnd = survivorEndOf(match, matchFormat);');
     // Twice: "End round" here, and the round view on screen below.
     expect(rounds.match(/const edition = editionOf\(match\);/g)).toHaveLength(2);
     expect(rounds).toMatch(/endRefusedOnPad\(\{[^}]*\bedition,\s*\}\);/);
@@ -176,7 +188,7 @@ describe('"End match" on the tablet', () => {
     );
     // The score the End was pressed on: the score on screen moves while the queue goes out.
     expect(view).toMatch(
-      /const ownResult = tabletResult\(\s*padClock\.endScore,\s*pressedOn\(series, matchFormat, match, edition\),?\s*\);/,
+      /const ownResult = tabletResult\(\s*padClock\.endScore,\s*pressedOn\(series, matchFormat, match, edition, survivorEnd\),?\s*\);/,
     );
     expect(view).toContain('unconfirmed={unconfirmed}');
     // A decided series is said by its rounds won, confirmed or not; else the

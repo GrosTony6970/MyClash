@@ -18,7 +18,8 @@ import {
   heldWaitingLine,
   heldWhoLine,
 } from './held-hit';
-import { endRefusalMessage, heldReason } from './refusal-copy';
+import { endRefusalMessage } from './end-refusal-copy';
+import { heldReason } from './refusal-copy';
 import { offersRetry, syncBarLabel, syncBarPulses, syncBarTone } from './sync-bar';
 
 const t = (key: string, values?: Record<string, string | number>) =>

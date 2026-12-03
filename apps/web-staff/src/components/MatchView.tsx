@@ -14,7 +14,7 @@ import { ChangeFighterButton } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
-import { bothTeams, swapDoneCorners, type SwapTap } from '../lib/swap-cue';
+import { bothTeams, survivorEndOf, swapDoneCorners, type SwapTap } from '../lib/swap-cue';
 import { useSwapAnswers } from '../hooks/useSwapAnswers';
 import { useSwapCue } from '../hooks/useSwapCue';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -31,7 +31,8 @@ import type { ProtestPairProps } from './ProtestButton';
 import { entryLine, roundStaysClosed } from '../lib/undone-line';
 import { boutNames, heldRowNotice } from '../lib/held-hit';
 import { isPadLetter, pressButtonOf } from '../lib/pad-keys';
-import { endRefusalMessage, refusalMessage } from '../lib/refusal-copy';
+import { endRefusalMessage } from '../lib/end-refusal-copy';
+import { refusalMessage } from '../lib/refusal-copy';
 import { sideMissing, sideOf } from '../lib/bout-sides';
 import { nextSequence as outboxNextSequence } from '../offline/outbox';
 import {
@@ -62,7 +63,7 @@ import {
 import { padPointCap, venuesCounterOnPad } from '../lib/venues-pad';
 import { cardCatalogueKey } from '../lib/penalty-catalogue';
 import { sideStyle, useWakeLock } from '@myclash/ui';
-import { effectiveTimeLimitSeconds, elapsedActiveMs, levelChainApplies } from './scoreboard-clock';
+import { effectiveTimeLimitSeconds, levelChainApplies } from './scoreboard-clock';
 import { pendingLevelStep, type LevelStep } from '@myclash/types';
 import { resumeBlockedByRuleset } from './resume-guard';
 import { decidedSide, endIsEarly, endRefusedOnPad, pressedOn } from './end-guard';
@@ -627,8 +628,33 @@ export function MatchView({
   // side went in a bout that counts down: with both at zero, one has won. Every
   // rule of the end here asks with the edition of the bout's own version.
   const edition = editionOf(match);
-  const capWinnerSide = decidedSide(series, match, matchFormat, edition);
+  // Under survivor (both team ids set, as the server's End reads it) the cap is hidden.
+  const survivorEnd = survivorEndOf(match, matchFormat);
+  const capWinnerSide = decidedSide(series, match, matchFormat, edition, survivorEnd);
   const reverseScoring = matchFormat.scoringDirection === 'reverse_zero_loses';
+
+  // "End match" is taken on the tablet (ruling 11), so the two refusals the
+  // server gives a level bout are given here first (`endRefusedOnPad`). No End
+  // of a best-of bout comes here: the controls and the resume warning end its
+  // ROUND (`rounds.endRound`), and the series ends by its rounds. Declared
+  // above its callers: a handler a prop reaches before its declaration makes
+  // the React Compiler skip this whole component, and its lint with it.
+  function endMatch() {
+    const refused = endRefusedOnPad({
+      matchFormat,
+      phaseType: match.phaseType ?? undefined,
+      matchNumberLabel: match.matchNumberLabel,
+      elapsedMs: clockAtTap(clockState) ?? 0,
+      score: series,
+      levelStepsTaken: levelSteps,
+      survivorEnd,
+      edition,
+    });
+    if (refused) setClockError(endRefusalMessage(refused, t));
+    // The End carries the score it is pressed on, for the result screen.
+    else
+      void onClockAction('end', false, pressedOn(series, matchFormat, match, edition, survivorEnd));
+  }
 
   // The controls' clock buttons. "End match" before the cap or the time is asked
   // about first (`end-guard.ts`). It reads the score on the screen, unsent hits
@@ -642,39 +668,24 @@ export function MatchView({
         matchFormat,
         match.phaseType ?? undefined,
         match.matchNumberLabel,
-        elapsedActiveMs(clockState, Date.now()),
+        clockAtTap(clockState) ?? 0,
         series,
         edition,
+        survivorEnd,
       );
     if (early) setPendingEnd(true);
     else if (action === 'end') endMatch();
     else void onClockAction(action);
   };
 
-  // "End match" is taken on the tablet (ruling 11), so the two refusals the
-  // server gives a level bout are given here first (`endRefusedOnPad`). No End
-  // of a best-of bout comes here: the controls and the resume warning end its
-  // ROUND (`rounds.endRound`), and the series ends by its rounds.
-  function endMatch() {
-    const refused = endRefusedOnPad({
-      matchFormat,
-      phaseType: match.phaseType ?? undefined,
-      matchNumberLabel: match.matchNumberLabel,
-      elapsedMs: elapsedActiveMs(clockState, Date.now()),
-      score: series,
-      levelStepsTaken: levelSteps,
-      edition,
-    });
-    if (refused) setClockError(endRefusalMessage(refused, t));
-    // The End carries the score it is pressed on, for the result screen.
-    else void onClockAction('end', false, pressedOn(series, matchFormat, match, edition));
-  }
-
   // The result is the tablet's own until the server's row says "completed":
   // the score the End was pressed on, and its leader. Never an old row of the
   // server, and never a score that moves while the queue goes out (ruling 11).
   const unconfirmed = resultUnconfirmed(match.status, boutClock?.status ?? 'idle');
-  const ownResult = tabletResult(padClock.endScore, pressedOn(series, matchFormat, match, edition));
+  const ownResult = tabletResult(
+    padClock.endScore,
+    pressedOn(series, matchFormat, match, edition, survivorEnd),
+  );
   // A board at 0 - 0 that a fighter won (a bout that counts down): the
   // tablet's own result names that fighter, as the server's row will. A
   // series decided here is won by its rounds (`series.decided`); naming it
@@ -818,6 +829,7 @@ export function MatchView({
     boutStatus,
     clock: boutClock,
     locked: !!match.lockedAt,
+    afterblowMode: scoringConfig.afterblowMode,
     tapRef: swapTap,
   });
   const changeFighterOf = (corner: PickerCorner) =>
@@ -990,9 +1002,9 @@ export function MatchView({
           provisionalDelta={series.redQueued}
           reachedCap={capWinnerSide === 'red'}
           unconfirmed={readFromTabletAt !== null}
-          leading={!reverseScoring && redScore > blueScore}
+          leading={capWinnerSide === null && !reverseScoring && redScore > blueScore}
           readOnly={!!match.lockedAt}
-          pointCap={padPointCap(matchFormat)}
+          pointCap={padPointCap(matchFormat, survivorEnd)}
           reverse={reverseScoring}
           config={scoringConfig}
           scoringEnabled={scoringEnabled}
@@ -1057,9 +1069,9 @@ export function MatchView({
           provisionalDelta={series.blueQueued}
           reachedCap={capWinnerSide === 'blue'}
           unconfirmed={readFromTabletAt !== null}
-          leading={!reverseScoring && blueScore > redScore}
+          leading={capWinnerSide === null && !reverseScoring && blueScore > redScore}
           readOnly={!!match.lockedAt}
-          pointCap={padPointCap(matchFormat)}
+          pointCap={padPointCap(matchFormat, survivorEnd)}
           reverse={reverseScoring}
           config={scoringConfig}
           scoringEnabled={scoringEnabled}

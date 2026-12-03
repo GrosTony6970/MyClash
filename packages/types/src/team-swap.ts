@@ -4,22 +4,27 @@
  * to no page through the package root. The API asks the refusal after a settings merge (a team
  * Tournament only) and on every club ruleset's save; the screens before they send. The pad and
  * slice 4's TV ask `swapDue`, which takes the rule from `ruleInForce`, never `matchFormat.teamSwap`
- * raw (slice 3 plan, calls 3, 4 and 8). Three values come from `@myclash/rules`, each with its §7.3
- * row because the server calls it on the same input: survivor's refusal, asked here, and
- * `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call 18). "Is a
- * swap due" is arithmetic over numbers the caller holds (call 4).
+ * raw (slice 3 plan, calls 3, 4 and 8). Four values come from `@myclash/rules`, each with its §7.3
+ * row because the server calls it on the same input: survivor's refusal and `teamIsOut`, asked
+ * here, and `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call
+ * 18). "Is a swap due" is arithmetic over numbers the caller holds (call 4).
  */
 import {
   survivorRefusal,
+  teamIsOut,
   type LevelStep,
   type MatchFormatConfig,
   type SurvivorFormat,
   type SurvivorRefusal,
+  type SurvivorSide,
 } from '@myclash/rules/pad';
 import type { BoutTeam } from './lineups';
 
-/** Survivor's tally on the pad: the scorer's own test and count (call 18). */
-export { pointsTaken, survivorInForce } from '@myclash/rules/pad';
+/**
+ * Survivor on the pad: the scorer's own test, count and "out" (call 18), for the tally, the End and
+ * the cue.
+ */
+export { pointsTaken, survivorInForce, teamIsOut } from '@myclash/rules/pad';
 
 export type TeamSwapRule = NonNullable<MatchFormatConfig['teamSwap']>;
 
@@ -71,12 +76,30 @@ export interface SwapClock {
   appliedStep: LevelStep | null;
 }
 
-/** The numbers "is a swap due" reads. One set for the bout: the counts are the same for both sides. */
+/**
+ * The numbers "is a swap due" reads. A rule that swaps together or one team at a time reads one set
+ * for the bout: its counts are the same for both sides. Survivor reads each side's own (`survivor`).
+ */
 export interface SwapCounters extends SwapClock {
   /** The Exchanges of the open round, "no exchange" included, cards not (rulings 1228, 1258). */
   exchanges: number;
   /** The points the board shows (call 10): the higher score, or the higher points earned. */
   points: number;
+  /**
+   * Each side under survivor (call 22); null when the bout is not fought under it. Required: a
+   * caller with nothing to say says null out loud (an optional input is a silent opt-out).
+   */
+  survivor: { red: SurvivorCue; blue: SurvivorCue } | null;
+}
+
+/** One team side under survivor, as its cue reads it (call 22; ruling 1295). */
+export interface SurvivorCue {
+  /** The points the side took, by Slot number and with none; `size` null when it is not known. */
+  taken: SurvivorSide<number | null>;
+  /** The Slot number on the piste; null when nobody is known on it (ruling 1188). */
+  onPiste: number | null;
+  /** The team has a named member: its cue is per number. Else it is on the total. */
+  named: boolean;
 }
 
 /** The period a swap is counted in (call 11). */
@@ -127,8 +150,8 @@ export function swapPeriod(input: SwapClock & { count: TeamSwapRule['count'] }):
  * Resume all ask here, with the bout's format, never a rule: the rule is `ruleInForce`'s. The
  * answer is the highest swap passed that is this side's and not yet answered, so two thresholds
  * passed with no halt ask once (ruling 1230, call 14). Together: every k. One team at a time: red
- * odd, blue even (decision 4). Each team on its own answers null until its cue (slice 3b, S6), as
- * does a `who` or a `count` this pad does not know: a pad's copy of a bout's rules is spread.
+ * odd, blue even (decision 4). Each team on its own: survivor's cue (`survivorDue`). A `who` or a
+ * `count` this pad does not know answers null: a pad's copy of a bout's rules is spread.
  */
 export function swapDue(
   format: SwapFormat,
@@ -138,6 +161,7 @@ export function swapDue(
 ): SwapDue | null {
   const rule = ruleInForce(format);
   if (rule === null) return null;
+  if (rule.who === 'own') return survivorDue(rule.every, corner, counters.survivor, answers);
   const period = swapPeriod({ ...counters, count: rule.count });
   const passed = swapsPassed(rule, counters, period);
   const own = corner.color === 'red' ? 1 : 0;
@@ -149,6 +173,39 @@ export function swapDue(
         : 0;
   const key = `${corner.teamId}:${period.key}`;
   return k > 0 && k > (answers[key] ?? 0) ? { key, k } : null;
+}
+
+/**
+ * Survivor's cue (call 22): N = `every` points taken. Nothing on either side once a side is out:
+ * the Match ends at once (ruling 726), and one afterblow can bring both Fighters to N. A side whose
+ * size is not known is read as not out: a cue is harmless, the server decides (call 15).
+ *
+ * A named side with someone on is due while that Slot number has taken N, answered per number
+ * (`<teamId>:own:n<number>`): after "Not now" the next point on Anna asks nothing. A side with no
+ * names, or nobody known on the piste (ruling 1188), is due at each `k × N` taken in total,
+ * answered per k (`<teamId>:own:total`): "Not now" ends that swap, not the next (ruling 1283).
+ */
+function survivorDue(
+  every: number,
+  corner: SwapCorner,
+  survivor: SwapCounters['survivor'],
+  answers: SwapAnswers,
+): SwapDue | null {
+  if (survivor === null || !(every > 0)) return null;
+  if (isOut(survivor.red, every) || isOut(survivor.blue, every)) return null;
+  const { taken, onPiste, named } = survivor[corner.color];
+  const number = named ? onPiste : null;
+  const key = `${corner.teamId}:own:${number === null ? 'total' : `n${number}`}`;
+  const total = Object.values(taken.byNumber).reduce((sum, n) => sum + n, taken.unnumbered);
+  const onNumber = number === null ? 0 : (taken.byNumber[number] ?? 0);
+  const k = number === null ? Math.floor(total / every) : onNumber >= every ? 1 : 0;
+  return k > 0 && k > (answers[key] ?? 0) ? { key, k } : null;
+}
+
+/** `teamIsOut` on the cue's own count; a side with no size known is not out. */
+function isOut({ taken }: SurvivorCue, every: number): boolean {
+  const { size } = taken;
+  return size !== null && teamIsOut({ ...taken, size }, every);
 }
 
 /** The highest swap the counters have passed (call 9): `k × every`, a time one under the limit. */

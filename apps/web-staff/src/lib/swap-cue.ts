@@ -4,18 +4,24 @@
  * test setup). The hooks are `useSwapAnswers` (the answers) and `useSwapCue` (the light and the beep).
  *
  * It decides only through `swapDue` (`@myclash/types/team-swap`), which takes the bout's FORMAT and
- * reads the rule in force itself (`ruleInForce`, call 8): no function here takes a rule, and none
- * reads one. A rule the refusal names is no rule: no cue, no light, no "Swap done".
+ * reads the rule in force itself (`ruleInForce`, call 8): no function here takes a rule. Survivor's
+ * input asks the End's own test (`survivorEndOf`), and the numbers it used up (slice 3b, S6) read
+ * the rule's `every` through `ruleInForce`, never `teamSwap` raw. A rule the refusal names is no rule: no cue, no light,
+ * no "Swap done". The kept hits of a send are read here only (`swapExchanges`, `survivorCueTally`).
  */
 import {
   effectiveTimeLimitSeconds,
   pendingLevelStep,
   type MatchFormatConfig,
 } from '@myclash/types';
+import { onPisteOf } from '@myclash/types/lineups';
 import {
   canSwap,
+  pointsTaken,
   ruleInForce,
+  survivorInForce,
   swapDue,
+  type SurvivorCue,
   type SwapAnswers,
   type SwapCorner,
   type SwapCounters,
@@ -31,13 +37,22 @@ import {
   serverStands,
   type PadSeries,
 } from '../offline/pad-series';
-import { changeFighterLive, namedCorners, type PickerCorner } from './fighter-picker';
+import { takenRowOf, teamSizeOf, type TallyBout } from '../offline/pad-tally';
+import { changeFighterLive, namedCorners, type PickerCorner, type UsedUp } from './fighter-picker';
 
 /** Both sides are teams: the cue keys on it, never on the format alone (call 8). */
 export const bothTeams = (
   match: MatchInfo,
 ): match is MatchInfo & { redTeamId: string; blueTeamId: string } =>
   !!match.redTeamId && !!match.blueTeamId;
+
+/**
+ * The bout is fought under survivor, as the server's End reads it: both team ids set (call 18).
+ * The pad's End, its gold and its cap print key on it, never on the tally, which a bout copy kept
+ * before the members were read cannot count (no sizes).
+ */
+export const survivorEndOf = (match: MatchInfo, matchFormat: MatchFormatConfig): boolean =>
+  survivorInForce(matchFormat, { bothTeams: bothTeams(match) });
 
 /**
  * The sides a swap can be due for. None on a Fighter's bout (`bothTeams`). None with no rule in
@@ -83,7 +98,7 @@ export interface SwapBout {
   /** The bout's format: `swapDue` reads the rule in force from it. */
   matchFormat: MatchFormatConfig;
   corners: readonly SwapCorner[];
-  /** The counters, one set for both sides, all but the time (`swapDue` adds it). */
+  /** The counters, all but the time (`swapDue` adds it). Survivor's are per side. */
   counts: Omit<SwapCounters, 'elapsedMs'>;
   answers: SwapAnswers;
 }
@@ -95,6 +110,8 @@ export interface SwapBoutArgs {
   series: Pick<PadSeries, 'round' | 'redScore' | 'blueScore' | 'awaitingStart'>;
   /** The Exchanges of the round shown, `swapExchanges`'s count. */
   exchanges: number;
+  /** Each side under survivor (`survivorCueOf`); null when the bout is not fought under it. */
+  survivor: SwapCounters['survivor'];
   /** The clock's `levelResolutionSteps`: the steps of the level chain the round has taken. */
   levelSteps: number;
   /** The answers `useSwapAnswers` read; null before its first read lands. */
@@ -126,25 +143,111 @@ export function swapExchanges(
   shown: Pick<PadSeries, 'round'>,
   rows: SwapRows,
 ): number {
-  const { round } = shown;
-  const kept = rows.sentExchanges.filter(({ hit }) => hit.round === round).length;
+  const { listed, queued, kept } = roundRows(match, shown, rows);
+  return listed.length + queued.length + kept.length;
+}
+
+/** The rows of the round shown, each in the round `padSeries` counts it in, by its own rules. */
+function roundRows(
+  match: Pick<MatchInfo, 'currentRound' | 'status'>,
+  { round }: Pick<PadSeries, 'round'>,
+  rows: SwapRows,
+) {
   const open = match.currentRound ?? 1;
   const stands = serverStands(rows.boutHeld, boutOver(match.status));
-  const listed = rows.activeExchanges.filter((row) => listedRound(row) === round).length;
-  const queued = rows.pendingExchanges.filter(
-    (row) => (stands ? open : queuedRound(row, open)) === round,
-  ).length;
-  return listed + queued + kept;
+  return {
+    listed: rows.activeExchanges.filter((row) => listedRound(row) === round),
+    queued: rows.pendingExchanges.filter(
+      (row) => (stands ? open : queuedRound(row, open)) === round,
+    ),
+    kept: rows.sentExchanges.filter(({ hit }) => hit.round === round),
+  };
+}
+
+/**
+ * The points each team side took in the round shown, for survivor's CUE only (ruling 1295, "Exact
+ * cue, as 3a"): the rows of the server's list and of the queue, priced as the scorer prices them
+ * (`takenRowOf`), plus what the hits the server took and its list has not brought yet took
+ * (`KeptHit.took`), each hit once by `client_uuid`, as `swapExchanges` counts them. So the cue does
+ * not dip after a send. Rows, never a view: the view shown may already hold a kept hit.
+ *
+ * The one place a kept hit's `took` is read. Survivor's tally (`padSeries`), the gold, the End and
+ * the board read no kept hit (ruling 1294): they lag one hit for a round trip, never high. A hit
+ * kept from an API before the slot stamps (migration 0297) has no `took`: it counts nothing here
+ * (low, never high). A side whose size is not known (`null`) counts every stamped number as itself.
+ */
+export function survivorCueTally(
+  match: Pick<MatchInfo, 'currentRound' | 'status'>,
+  shown: Pick<PadSeries, 'round'>,
+  rows: SwapRows,
+  bout: TallyBout,
+) {
+  const { listed, queued, kept } = roundRows(match, shown, rows);
+  const priced = [...listed, ...queued].map(takenRowOf(bout));
+  const took = kept.flatMap(({ hit }) => (hit.took ? [hit.took] : []));
+  const fromKept = took.map(({ red, blue }) => ({
+    red: blue.points,
+    blue: red.points,
+    redPosition: red.position,
+    bluePosition: blue.position,
+  }));
+  return pointsTaken([...priced, ...fromKept], { red: bout.redTeamSize, blue: bout.blueTeamSize });
+}
+
+/** The rows survivor's cue reads: the swap cue's, and who is on (`lineups`). */
+export type SurvivorRows = SwapRows & Pick<MatchScoringData, 'lineups'>;
+
+/**
+ * Each side under survivor, for `swapDue` (call 22); null unless the bout is fought under survivor
+ * as the End reads it (`survivorEndOf`: both team ids set). Not both sizes: the cue still lights on a bout
+ * copy kept before the members were read (call 15), counted with no size.
+ */
+export function survivorCueOf(args: {
+  match: MatchInfo;
+  matchFormat: MatchFormatConfig;
+  shown: Pick<PadSeries, 'round'>;
+  rows: SurvivorRows;
+  afterblowMode: TallyBout['afterblowMode'];
+}): SwapCounters['survivor'] {
+  const { match, matchFormat, rows } = args;
+  if (!bothTeams(match) || !survivorEndOf(match, matchFormat)) return null;
+  const sizes = {
+    redTeamSize: teamSizeOf(match.redTeam),
+    blueTeamSize: teamSizeOf(match.blueTeam),
+  };
+  const bout = { matchFormat, afterblowMode: args.afterblowMode, ...sizes };
+  const taken = survivorCueTally(match, args.shown, rows, bout);
+  const named = namedCorners(match);
+  const cue = (color: PickerCorner, teamId: string): SurvivorCue => ({
+    taken: taken[color],
+    onPiste: onPisteOf(rows.lineups, teamId)?.position ?? null,
+    named: named.includes(color),
+  });
+  return { red: cue('red', match.redTeamId), blue: cue('blue', match.blueTeamId) };
+}
+
+/**
+ * The Slot numbers survivor has used up on each side (call 22): taken N or more. The picker's
+ * proposal skips them; null when none is.
+ */
+export function usedUpOf(matchFormat: MatchFormatConfig, counters: SwapCounters): UsedUp | null {
+  const every = ruleInForce(matchFormat)?.every;
+  const { survivor } = counters;
+  if (!survivor || every === undefined) return null;
+  const of = ({ taken }: SurvivorCue) =>
+    Object.entries(taken.byNumber).flatMap(([n, points]) => (points >= every ? [Number(n)] : []));
+  const usedUp = { red: of(survivor.red), blue: of(survivor.blue) };
+  return usedUp.red.length + usedUp.blue.length > 0 ? usedUp : null;
 }
 
 /**
  * The bout's counters, all but the time. The step applied is the chain's, whatever the board (call
  * 11): `pendingLevelStep(…, levelSteps − 1)`. Never MatchView's `levelApplied`, which is null once a
  * hit breaks the level: a hit in extra time is the ordinary case, and the period must stay extra
- * time after it. The Exchanges are `swapExchanges`'s.
+ * time after it. The Exchanges are `swapExchanges`'s; survivor's sides, `survivorCueOf`'s.
  */
 export function swapCountsOf(args: Omit<SwapBoutArgs, 'answers'>): SwapBout['counts'] {
-  const { match, matchFormat, series, exchanges, levelSteps } = args;
+  const { match, matchFormat, series, exchanges, survivor, levelSteps } = args;
   const phase = match.phaseType ?? undefined;
   const label = match.matchNumberLabel;
   const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
@@ -157,6 +260,7 @@ export function swapCountsOf(args: Omit<SwapBoutArgs, 'answers'>): SwapBout['cou
     round: series.round,
     levelSteps,
     appliedStep,
+    survivor,
   };
 }
 

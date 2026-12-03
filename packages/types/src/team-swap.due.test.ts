@@ -33,6 +33,7 @@ function counters(more: Partial<SwapCounters> = {}): SwapCounters {
     round: 1,
     levelSteps: 0,
     appliedStep: null,
+    survivor: null,
     ...more,
   };
 }
@@ -243,7 +244,8 @@ describe('swapDue: rules it does not act on', () => {
     });
   });
 
-  it("`who: 'own'` answers null until survivor's cue (S6)", () => {
+  // Survivor's own cue reads its per-side input, never the board (`team-swap.survivor.test.ts`).
+  it("`who: 'own'` with no survivor input answers null, whatever the board", () => {
     const own: SwapFormat = { teamSwap: { count: 'points', every: 5, who: 'own' } };
     expect(() => swapDue(own, RED, counters({ points: 15 }), {})).not.toThrow();
     expect(dueKs(own, counters({ points: 15 }), {})).toEqual({ red: null, blue: null });

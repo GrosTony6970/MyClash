@@ -1147,6 +1147,7 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `survivorRefusal` (`@myclash/rules`)                 | play a survivor rule the format cannot hold (best-of above 1, venues, a score counting down) as no rule, by the check the server refuses its save with |
 | `survivorInForce` (`@myclash/rules`)                 | say whether a bout is fought under survivor, by the scorer's own test                                                                                  |
 | `pointsTaken` (`@myclash/rules`)                     | count the points each Slot took, its queued hits included, by the scorer's own count                                                                   |
+| `teamIsOut` (`@myclash/rules`)                       | say whether a team is out under survivor, by the scorer's own test: the gold, the End's refusal and the swap cue ask it                                |
 
 **Both fighters out of points in a bout that counts down.** A `reverse_zero_loses` board stops at
 zero, so one afterblow can leave both sides at 0. The scorer (`computeMatchFormatScore`) then says
@@ -1167,12 +1168,15 @@ lives in the subpath `@myclash/types/team-swap`, beside `swapRuleRefusal`,
 `ruleInForce`, `swapPeriod` and `canSwap` (§7.4, "The swap rule"). The pad asks
 `swapDue`, and slice 4's TV will too. The server acts on no cue, so a
 `@myclash/rules` export of it would fail the first test above. The subpath
-takes three values from `@myclash/rules`, each with its row above.
+takes four values from `@myclash/rules`, each with its row above.
 `swapRuleRefusal` asks `survivorRefusal`, and the server refuses a survivor
-format on save by the same call. `survivorInForce` and `pointsTaken` are
-re-exported for the pad's survivor tally (`offline/pad-tally.ts`): the server's
-scorer asks the same two on the same hits, and ends the bout `team_out` on
-them. Every other import from `@myclash/rules` is a type
+format on save by the same call. The bout-flow chart hides its cap line by
+`survivorInForce` from the package root (`scoring-config.ts`), not this subpath:
+`packages/ui` is bundled whole by every app. `survivorInForce` and `pointsTaken` are re-exported for the pad's
+survivor tally (`offline/pad-tally.ts`): the server's scorer asks the same two
+on the same hits, and ends the bout `team_out` on them. `teamIsOut` is the
+scorer's "out": `swapDue` asks it, and the pad's End (`components/end-guard.ts`)
+through the re-export. Every other import from `@myclash/rules` is a type
 (`import type … from '@myclash/rules/pad'`): `swapDue` is arithmetic over
 numbers the caller already holds, so it gives the pad no new power over a score.
 Keep it so. Any other value imported from `@myclash/rules` into it would reach
@@ -1868,7 +1872,7 @@ HEMA events happen in sports halls, basements, and convention centers with hosti
 
 Implemented in [`apps/web-staff/src/offline/`](../apps/web-staff/src/offline/) — `db.ts` (the
 Dexie store, six tables: `outbox` the queue, `synced` the rows the server took (a hit with what
-the swap counter reads of it until its list brings it, `sent-rows.ts`, `sent-store.ts`),
+the swap cue reads of it until its list brings it, `sent-rows.ts`, `sent-store.ts`),
 `rejected` the refused rows the inbox
 shows, `reads` the copies of setup data and of bouts, `undone` and `undoNotices` for the undo),
 `outbox.ts`, `sync.ts` (`SyncEngine`), `press-queue.ts` and `press-send.ts` (the presses, and the
@@ -2128,7 +2132,12 @@ bouts is where an official sees that entries still wait.
 > screen's memory drawn while the hit was queued: `lib/swap-exchanges.test.ts`), until a read of the list of
 > hits that left after that moment has landed: that list
 > holds it (the `client_uuid` dedupe), or it was voided or taken back since. Then it counts no
-> more, and its body is dropped. A hit the server answers as voided is not kept; a card and a
+> more, and its body is dropped. Survivor's cue does not dip either (ruling 1295): the kept body
+> also holds who took the hit's points on each side, the Slot number and the points, from the
+> server's saved row (`KeptHit.took`), and `survivorCueTally` counts it from rows by the same
+> rules. Survivor's tally, the gold and the End read no kept hit. An answer that does not say who
+> took the points keeps the round only: the cue reads that hit low, never high. A hit the server
+> answers as voided is not kept; a card and a
 > protest are not kept. A hit of another page counts nowhere: a reload reads everything again.
 > With no network nothing is sent, so nothing is kept: offline is unchanged. A board with no dip
 > (the server naming the hits its score holds) is a later slice. Two
@@ -2405,7 +2414,7 @@ bouts is where an official sees that entries still wait.
 >   sides at every k. One team at a time: red at odd k, blue at even k. Two thresholds passed with
 >   no halt make one swap per side (ruling 1230). A Fighter's bout gets no cue, and neither does a
 >   side with one Slot and no Reserve. A side whose roster was not read gets the cue (`canSwap`).
-> - **The counters** (`swapCountsOf`: one set for both sides). Exchanges: the Exchanges of the
+> - **The counters** (`swapCountsOf`: one set for both sides, and survivor's per side, below). Exchanges: the Exchanges of the
 >   open round, on the server's list, in the tablet's queue and taken by the server but not listed
 >   yet, "no exchange" included, cards not (rulings 1228, 1258, 1294). `swapExchanges` counts them
 >   from the rows, each once by `client_uuid`, in the round `padSeries` counts them in, by its own exported rules (`listedRound`, `queuedRound`, `serverStands`). Points: the board as the pad shows it, cards
@@ -2466,6 +2475,27 @@ bouts is where an official sees that entries still wait.
 >   occasion. "Not now" answers, keeps who is on, and resumes (`notNowThen`): that swap is over,
 >   and the next question comes at the next threshold. "Back" writes nothing and presses nothing.
 >   A tablet that cannot read or write the answers resumes nothing and says so.
+> - **Survivor's cue** (slice 3b; call 22; rulings 726, 1283, 1295). Under "each team on its own"
+>   `swapDue` reads each side's own count (`SwapCounters.survivor`), which `survivorCueOf` fills
+>   when the rule in force is survivor's and both team ids are set. A named side with someone on
+>   is due while that Slot number has taken N, answered per number (`<teamId>:own:n<number>`): after
+>   "Not now" the next point on that Fighter asks nothing. A side with no names, or nobody known
+>   on the piste, is due at each `k × N` taken in total (`<teamId>:own:total`). Nothing is due on
+>   either side once a side is out (`teamIsOut`); a side whose size is not known is read as not
+>   out. The count is `survivorCueTally`: the rows of the list and the queue, priced as the scorer
+>   prices them (`takenRowOf`), plus what each kept hit took, each hit once by `client_uuid`. The
+>   proposal skips the numbers used up (`usedUpOf`); with every other number used up, nothing is
+>   pre-chosen, and picking a used-up Fighter stays allowed.
+> - **Survivor's End on the tablet** (rulings 1231, 1289, 1290, 1298). The End, the gold and the
+>   cap print read survivor as the server's End does: both team ids set (`survivorEndOf`), never
+>   the tally, which a bout copy kept before its members were read cannot count. The gold is the
+>   team not out (`decidedSide`), never the hidden cap, and no "/ cap" is printed (`padPointCap`).
+>   "End match" asks no "End early?". With nobody out, before time is up or with no time limit,
+>   it is refused with survivor's own words (`survivor_not_over`, `pad.swap.survivorNotOver`).
+>   Both out and level is a draw in a Pool, and the End is taken; in a phase where a level bout
+>   may not end (a bracket) it plays on with the sudden-death words. A held End the server answers
+>   `time_not_finished` gets survivor's words when its row says it was pressed under survivor
+>   (`PressedOn.survivor`, kept on the tablet). The gold, the End and the board read no kept hit.
 >
 > **The server's own End or Halt.** The server stops the clock by itself, with no press of the
 > pad, in three places: a hit or a card that takes a bout to its cap (`endClockBestEffort`), a

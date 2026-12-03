@@ -63,6 +63,8 @@ export const pad = {
     swap: 'Changer',
     notNow: 'Pas maintenant',
     back: 'Retour',
+    // Brouillon (slice 3b) : le refus de « Fin du match » sous la règle du survivant.
+    survivorNotOver: "Aucune équipe n'est encore éliminée. Continuez l'assaut.",
   },
   gear: {
     onPiste: 'En piste :',
