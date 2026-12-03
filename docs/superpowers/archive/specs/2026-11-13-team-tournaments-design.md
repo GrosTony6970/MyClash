@@ -158,6 +158,26 @@ as a general option, used rarely.
 | 84  | **Each task runs a short set of gates; the full chain runs after T4, after T8 and before the push** (ruling 1280). The full chain after every task cost about 15 minutes a task.                                                                                                                                                                                                                                                      |
 | 85  | **French keeps "Remplaçant" for every Reserve, with no feminine form** (ruling 1281). Chloé is a "Remplaçant" too. Slice 2b.                                                                                                                                                                                                                                                                                                          |
 | 86  | **A Reserve keeps the first number she took for the rest of the Match** (ruling 1282). Chloé replaced Anna as number 1; Anna came back; later Chloé replaces Ben (number 2), and she goes on as number 1 again. Rows voided by a reset or a re-fill do not count. Slice 2b.                                                                                                                                                           |
+| 87  | **At a halt, a due swap lights its button; Resume asks "Swap first? / Not now"** (ruling 1227). Hits are entered while the clock is halted, so every hit of the halt goes in under the Fighter who fought it, before the swap. Slice 3a.                                                                                                                                                                                              |
+| 88  | **"Every 3 exchanges" counts every entry recorded as an Exchange, "no exchange" included** (ruling 1228). Cards and protests are not Exchanges. Slice 3a.                                                                                                                                                                                                                                                                             |
+| 89  | **A time rule counts again in each step of extra time, from its start, red first; in sudden death it says nothing** (ruling 1229). An exchange or point rule keeps counting through both. Slice 3a.                                                                                                                                                                                                                                   |
+| 90  | **Two time thresholds passed with no halt make one swap** (ruling 1230). The rule is "every 30 seconds" and nobody halts between 0:20 and 1:10: at the halt the tablet asks for one swap, not two. Slice 3a.                                                                                                                                                                                                                          |
+| 91  | **Survivor does not use the point cap, and hides it; venues and a score counting down are refused with survivor** (ruling 1231). Slice 3b.                                                                                                                                                                                                                                                                                            |
+| 92  | **Both teams out on one hit: the higher score wins; a level score follows the phase's rule** (ruling 1232). Slice 3b.                                                                                                                                                                                                                                                                                                                 |
+| 93  | **With best-of-N rounds, the swap counts and the turns start again each round, red first** (ruling 1233). Slice 3a.                                                                                                                                                                                                                                                                                                                   |
+| 94  | **Survivor: points past a Fighter's number are lost for a named team and counted for a team with no names; a point with no Fighter counts toward size × N** (ruling 1234). Call 19 stays. Slice 3b.                                                                                                                                                                                                                                   |
+| 95  | **"Swap done" and "Not now" are known only to the tablet that tapped them, offline included** (ruling 1235). No migration: a second tablet shows the cue once, and one tap clears it. Slice 3a.                                                                                                                                                                                                                                       |
+| 96  | **Survivor, the clock runs out: the board decides** (ruling 1236). Slice 3b.                                                                                                                                                                                                                                                                                                                                                          |
+| 97  | **The point cap goes up from 50 to 100** (ruling 1237), and slice 3 is split in two: 3a, the rule and the cue; 3b, survivor. Slice 3a.                                                                                                                                                                                                                                                                                                |
+| 98  | **Cards do not count in "every 3 exchanges"** (ruling 1258, after 1228): only Exchanges, "no exchange" included. Slice 3a.                                                                                                                                                                                                                                                                                                            |
+| 99  | **"Not now" ends that swap** (ruling 1283). Lyon swaps every 3 exchanges. After the 3rd the official taps "Not now"; the next question comes at the 6th. Slice 3a.                                                                                                                                                                                                                                                                    |
+| 100 | **A card's point counts toward a points swap: the board decides** (ruling 1284). Lyon swaps every 5 points and has 4. A card on Paris gives Lyon its 5th point: the swap is due. Slice 3a.                                                                                                                                                                                                                                            |
+| 101 | **The cap of 100 holds for every Tournament, individual and team, on every screen that sets it** (ruling 1285, the reading of 1237). Slice 3a.                                                                                                                                                                                                                                                                                        |
+| 102 | **"Count-down" in ruling 1231 is a score that counts down from the cap** (ruling 1286). A clock that counts down is allowed with survivor. Slice 3b.                                                                                                                                                                                                                                                                                  |
+| 103 | **The swap cue vibrates where the device can, and plays a short tone of its own** (ruling 1287), not the time-up tone: an iPad cannot vibrate. Slice 3a.                                                                                                                                                                                                                                                                              |
+| 104 | **A points swap rule on a bout scored in venues is refused at setup** (ruling 1288), as survivor with venues is. On a team Tournament only (slice 3 plan, call 8). Slice 3a.                                                                                                                                                                                                                                                          |
+| 105 | **Under survivor the server refuses an End while time is left and no team is out** (ruling 1289), with `time_not_finished`. A tablet still on 3a's bundle holds that End in Review. Slice 3b.                                                                                                                                                                                                                                         |
+| 106 | **A survivor bout with no time limit ends only when a team is out**, or by a forfeit, a card, or the organiser's typed result (ruling 1290). Lyon leads 9-3 and nobody is out: "End match" is refused. Slice 3b.                                                                                                                                                                                                                      |
 
 ```text
 Decision 4, drawn:
@@ -250,6 +270,29 @@ Each is a proposal with its reason. Correct any of them.
       seed) are not renamed in 1a. No team reaches them before 1b; each is renamed in the slice
       that first sends a team through it. Swiss is left alone.
       One person's history (`packages/rules/src/results/fighter-career.ts`) keeps its own names.
+24. **"Is a swap due" lives in a new `@myclash/types/team-swap` subpath, not in `@myclash/rules`**
+    (slice 3 plan, call 4). `docs/ARCHITECTURE.md` §7.3 lets into the pad only a function the
+    server also calls on the same input, or a constant. The server acts on no cue, so a rules
+    export fails that test. The function is plain arithmetic over numbers the caller already
+    holds, so it gives the pad no new power over a score. Slice 4's TV can read it too. It
+    corrects the "One owner" paragraph below.
+25. **The bout's Start forgets the answered swaps** (slice 3 plan, call 13). The tablet deletes its
+    answers for the bout in the Start's own transaction. A Reset, a bracket re-fill and a fresh
+    bout all pass through a new Start. "Start round N" is not a Start, and its round counts on its
+    own anyway.
+26. **One swap per side** (slice 3 plan, call 14). Ruling 1230 is read per side: when two
+    thresholds of one side pass with no halt, that side is asked once (Anna to Ben, never Anna to
+    Chloé). Under "one team at a time", red's 0:30 and blue's 1:00 passing with no halt are two
+    sides, each asked once, in one window.
+27. **The light and the question** (slice 3 plan, call 17; ruling 1227). At a halt, a side with a
+    due swap shows "Swap due". A named side's "Change fighter" lights and proposes the next
+    Fighter. A side with no names gets a "Swap done" button, enabled only at a halt while a swap is
+    due on that side. At Resume a window "Swap due" lists each due side. "Swap" writes the changes,
+    then resumes. "Not now" keeps who is on, then resumes (ruling 1283). "Back" writes nothing and
+    presses nothing. The answer is written in the same transaction as the change.
+28. **"Count-down" in ruling 1231 is the score that counts down from the cap**
+    (`scoringDirection: 'reverse_zero_loses'`; slice 3 plan, call 21), not the clock's display.
+    The clock's mode is display only and the default of every Tournament.
 
 ## Chosen extras (decision 12)
 
@@ -380,7 +423,9 @@ key, and why.
   it runs offline. The thresholds are multiples of the rule's number on a counter that only grows
   (clock, Exchange count, score), so the answer needs no line-up row. Line-up rows only tell the
   screen which swaps were already made. A new `/pad` export needs its row in `docs/ARCHITECTURE.md`
-  §7.3 first (`scripts/check-package-purity.mjs`).
+  §7.3 first (`scripts/check-package-purity.mjs`). Slice 3's plan moves it (call 24 above): it lives
+  in `@myclash/types/team-swap`, and slice 3a's task T5 builds it there. This paragraph is
+  corrected when 3a closes.
 - **"Is a team out?"** `roundOutcome` (`packages/rules/src/match-format.ts:924`) stays the one
   place that decides an ending, with a new end reason `team_out`. Today it reads a finished score
   only. It gains one input, the points taken per slot and in total, worked out by one pure function
@@ -786,6 +831,36 @@ Each slice is usable alone and lands as several single-concern commits.
    - the rules-lock list and its `en`/`fr` labels (`packages/types/src/rules-change.ts:42`);
    - the Tournament form and the club ruleset form
      (`apps/web-admin/src/components/rulesets/RulesetMatchFormatBox.tsx`).
+
+   Slice 3 is split in two (ruling 1237), each part with its own draft pull request from
+   `feat/team-tournaments`. **3a, the rule and the cue,** touches no score and no end of a Match,
+   so it deploys alone: with `own` not yet a choice, no Tournament can ask for an end the engine
+   does not know. No migration. Its tasks, in order:
+   - T0: the rulings, the word "Swap rule" and this list.
+   - T1: the swap rule is a match format setting, absent when unused.
+   - T2: the settings save takes and removes a swap rule (ruling 1288 on a team Tournament).
+   - T3: the point cap goes up to 100 (rulings 1237, 1285).
+   - T4: a change of the swap rule is a named rules change.
+   - T5: "is a swap due", one owner for the pad and slice 4's TV (`@myclash/types/team-swap`).
+   - T6: the tablet counts a period's Exchanges and keeps the answered swaps.
+   - T7: the beep, the lit button and "Swap done" (ruling 1287).
+   - T8: Resume asks "Swap due", and a change answers the swap (rulings 1227, 1283).
+   - T9: the organiser sets the swap rule.
+   - T10: the end-to-end cases: the cue offline, and the rule saved.
+   - T11: close 3a.
+
+   **3b, survivor,** starts once 3a is merged or reviewed clean, after its own review rounds
+   (ruling 1291). Its tasks, in order:
+   - S0: the word "Survivor".
+   - S1: the scorer counts the points each Slot took.
+   - S2: the scorer reads the stamps and the team sizes.
+   - S3: `team_out` ends a Match, names its winner, and a correction decides it again (rulings
+     1232, 1236, 1289, 1290).
+   - S4: survivor is offered, and refused where it cannot work (rulings 1231, 1286).
+   - S5: the tablet's rows carry who took each point.
+   - S6: survivor's cue, the gold and the End.
+   - S7: the end-to-end cases and close 3b.
+
 4. **The team on show.** The public team page, who scored for the team, the leg score, the swap
    countdown and "next" on TV. Needs slices 1 to 3.
 5. **Blind line-up.** The Tournament switch, the hidden entry of the two orders on the scorekeeper

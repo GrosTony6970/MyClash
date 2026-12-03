@@ -126,6 +126,7 @@ A person registers once per **event**, then holds a registration per **tournamen
 | **Captain**          | The one named member of a Team (a Slot holder or a Reserve) marked as its captain. A mark, not a role with powers.                                        | Slot 1 of Lyon A                         |
 | **Reserve**          | A named Person attached to a Team with no slot number, who can take a number during a Match.                                                              | A 4th Fighter of a team of 3             |
 | **Leg**              | A stretch of a relay Match between two line-up changes.                                                                                                   | "Leg 2: 0:30 to 1:00"                    |
+| **Swap rule**        | When teams change their Fighter on the piste: together, one team at a time, or each on its own; every N exchanges, points or seconds.                     | "Together, every 30 seconds"             |
 
 **The UI says "bout" and "piste".** On screen, in English, a Match is a "bout" and a Lice is a
 "piste". They are the same two things. Code, tables and docs say Match and Lice.
