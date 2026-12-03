@@ -29,6 +29,7 @@ import type {
   RoundEvaluation,
   Ruleset,
 } from '@myclash/rulesets';
+import { teamOutOutcome } from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { unreadable } from '../../common/log-reason';
@@ -322,8 +323,8 @@ export class ScoringService {
       // ran has no End to stop at that time, and the row kept the queue's arrival.
       matchUpdates['ended_at'] = endedAtOf(causedAt, m);
       Object.assign(matchUpdates, winnerColumns(m as SideColumns, scored.winnerSideId));
-      // 'first_to_points' | 'time_limit' | 'max_doubles' | 'venue_limit' — lets the
-      // pad + TV distinguish a 0-0 double loss from a genuine tie.
+      // 'first_to_points' | 'time_limit' | 'venue_limit' | 'team_out' | a max-doubles reason —
+      // lets the pad + TV tell a 0-0 double loss from a genuine tie.
       matchUpdates['end_reason'] = decision.reason;
     }
 
@@ -776,6 +777,8 @@ export class ScoringService {
    * a level board is a genuine draw and stays winner-less.
    * `max_doubles` and `max_doubles_draw` both wipe the board, so neither has a
    * winner to name; a plain `max_doubles` is a loss for both.
+   * `team_out` names the side not out, never null with one side out (a bracket
+   * would stall); both out on one hit, the board's leader (ruling 1232).
    */
   private endWinnerSideId(
     reason: MatchEndDecision['reason'],
@@ -786,6 +789,10 @@ export class ScoringService {
   ): string | null {
     if (reason === 'first_to_points') {
       return getPointCapWinnerSideId(match, score, matchFormat, edition);
+    }
+    if (reason === 'team_out') {
+      const winner = teamOutOutcome(match, score, matchFormat)?.winnerColor ?? null;
+      return winner === null ? null : winner === 'red' ? match.redSideId : match.blueSideId;
     }
     // A venues bout ends on the venues won: the leader wins, as under a stood max-doubles.
     if (reason === 'max_doubles_result_stands' || reason === 'venue_limit') {

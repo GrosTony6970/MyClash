@@ -14,9 +14,10 @@ import {
   timeIsFinished,
 } from '@myclash/rulesets';
 import type { LevelStep, Match, MatchFormatConfig } from '@myclash/rulesets';
+import { effectiveTimeLimitSeconds, survivorInForce } from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { asRow, boutRulesOf } from './bout-rules';
-import { sidesOf } from './bout-sides';
+import { idOf, sidesOf } from './bout-sides';
 import { winnerColumns, type SideColumns } from './winner-columns';
 
 /** The match format a bout is being fought under, plus what dispatches it. */
@@ -137,9 +138,14 @@ export type EndOnClock = { complete: Record<string, unknown> } | { refuse: EndRe
  * told to play a minute of extra time, take the minute, press End again and be
  * sent to sudden death — with none of that minute fought. Granting extra time
  * moves elapsed back below the limit, so this branch is also what makes the
- * granted time real. It does NOT re-test for a limit: `timeIsFinished` answers
- * true when there is none, and writing that condition twice invites a second
- * implementation that disagrees with the first.
+ * granted time real. This level branch does NOT re-test for a limit:
+ * `timeIsFinished` answers true when there is none, and writing that condition
+ * twice invites a second implementation that disagrees with the first.
+ *
+ * A SURVIVOR BOUT ENDS WHEN A TEAM IS OUT, never early on the board (rulings
+ * 1289, 1290): `survivorEndRefused`, asked before the leader, refuses the End
+ * while time is left and, in a phase with no limit, always. It tests the limit
+ * itself, for survivor only, because there "no limit" must refuse.
  *
  * `levelStepsTaken` and `elapsedMs` are both REQUIRED. An optional trailing
  * input is a silent opt-out — a caller that forgets it gets today's behaviour
@@ -158,9 +164,13 @@ export function timeLimitResult(
   // decided by its rounds is completed too, and its End passes here.
   if (match['status'] === 'completed') return { complete: {} };
 
-  const { matchFormat, phaseType, matchNumberLabel } = matchFormatContext(match);
-  const bestOf = getEffectiveBestOf({ phaseType, matchNumberLabel } as Match, matchFormat);
+  const context = matchFormatContext(match);
+  const { matchFormat, phaseType, matchNumberLabel } = context;
+  const bestOf = getEffectiveBestOf({ phaseType, matchNumberLabel }, matchFormat);
   if (bestOf > 1) return { refuse: { reason: 'series_not_decided' } };
+  if (survivorEndRefused(match, context, elapsedMs)) {
+    return { refuse: { reason: 'time_not_finished' } };
+  }
 
   const leader = boardLeader(match);
   if (leader !== null) {
@@ -188,4 +198,23 @@ export function timeLimitResult(
   const step = pendingLevelStep(matchFormat, phaseType, matchNumberLabel, levelStepsTaken);
   if (step?.kind === 'draw') return { complete: { end_reason: 'time_limit' } };
   return { refuse: { reason: 'level', step } };
+}
+
+/**
+ * Must the End of this bout wait for a team to go out (rulings 1289, 1290)? Only under survivor
+ * (`survivorInForce`): the format holds "each team on its own", the scoring allows it, and both
+ * sides are teams (both team ids set, as the End reads them; an individual bout under a club's
+ * survivor rule ends on the board, call 8). Then the End waits while the time limit has not run
+ * out, and always when the phase has none. With no clock the ways out are a team out, a forfeit,
+ * a card, or the organiser's override on the bout's admin page; each completes the bout first.
+ */
+function survivorEndRefused(
+  match: Record<string, unknown>,
+  { matchFormat, phaseType, matchNumberLabel }: MatchFormatContext,
+  elapsedMs: number,
+): boolean {
+  const bothTeams = idOf(match['red_team_id']) !== null && idOf(match['blue_team_id']) !== null;
+  if (!survivorInForce(matchFormat, { bothTeams })) return false;
+  const limit = effectiveTimeLimitSeconds(matchFormat, phaseType, matchNumberLabel);
+  return limit === null || !timeIsFinished(elapsedMs, matchFormat, phaseType, matchNumberLabel);
 }

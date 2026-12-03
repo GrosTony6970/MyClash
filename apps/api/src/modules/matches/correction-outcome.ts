@@ -64,11 +64,16 @@ export interface CorrectionInput {
  * out until somebody places it here. A bout with no reason at all is left
  * alone too. A level bout the clock ended as a draw stores `time_limit`
  * (`timeLimitResult`); it used to store nothing, and this file guessed it back
- * from a level board with no winner.
+ * from a level board with no winner. A team out under survivor is the board's
+ * too (ruling 1297): once no team is out, the bout goes back to its referee while
+ * it can still be ended again; once nobody can end it again (`staysFinished`),
+ * its leader wins `time_limit`, even the team that was out, as when the clock
+ * runs out.
  */
 const DECIDED_ON_THE_BOARD: readonly string[] = [
   'first_to_points',
   'venue_limit',
+  'team_out',
   'time_limit',
   'max_doubles',
   'max_doubles_draw',

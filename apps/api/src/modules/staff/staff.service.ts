@@ -1982,8 +1982,8 @@ export class StaffService {
       roundCode,
       redScore: match['red_score'],
       blueScore: match['blue_score'],
-      // Why the match ended ('first_to_points' | 'time_limit' | 'max_doubles' |
-      // 'venue_limit') + the winner (`winnerSideId`) — lets the TV show a 0-0
+      // Why the match ended ('first_to_points' | 'time_limit' | 'max_doubles' | 'venue_limit' |
+      // 'team_out') + the winner (`winnerSideId`) — lets the TV show a 0-0
       // 'max_doubles' DOUBLE LOSS distinctly from a tie. Null on manual end /
       // legacy rows.
       endReason: match['end_reason'] ?? null,

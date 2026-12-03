@@ -10,6 +10,7 @@ import {
   storedBout,
 } from './scoring.service.corrections.fixtures';
 import { MATCH_ROW_SELECT } from './scoring.service';
+import { sheet, survivorRules, teamBout } from './scoring.service.survivor.fixtures';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
@@ -18,61 +19,12 @@ afterEach(() => vi.restoreAllMocks());
 /**
  * Survivor on the server (slice 3 plan, S2): the scorer reads each hit's stamp and both team
  * sizes, and the bout ends `team_out` on the hit that puts a team out. Who wins is S3's
- * (`endWinnerSideId`), so no case here names a winner.
+ * (`scoring.service.team-out.test.ts`).
  *
  * Paris (red) hits Lyon (blue). Teams of 3, "each team on its own, 5 points": Lyon is out when
  * each of its three Fighters has taken 5. The cap of 10 is hidden under survivor, so it must not
  * end these bouts; on a bout not under survivor it does.
  */
-
-/** The bout's copy of its rules, with survivor's rule in it; `bestOf` for every phase. */
-const survivorRules = (bestOf = 1) => ({
-  ruleset_code: 'TF_v1',
-  ruleset_version: '1.1.0',
-  ruleset_config: {
-    matchFormat: {
-      pointCap: 10,
-      bestOf: { pool: bestOf, bracket: bestOf, finals: bestOf },
-      levelAtTime: {
-        pool: [{ kind: 'draw' }],
-        bracket: [{ kind: 'sudden_death' }],
-        finals: [{ kind: 'sudden_death' }],
-      },
-      teamSwap: { count: 'points', every: 5, who: 'own' },
-    },
-  },
-  scoring_config_json: {},
-});
-
-/** A team bout in play, each team's size as the read embeds it. */
-const teamBout = (over: Record<string, unknown> = {}) =>
-  storedBout({
-    red_registration_id: null,
-    blue_registration_id: null,
-    red_team_id: 'team-paris',
-    blue_team_id: 'team-lyon',
-    red_team: { size: 3 },
-    blue_team: { size: 3 },
-    status: 'running',
-    winner_registration_id: null,
-    winner_team_id: null,
-    end_reason: null,
-    red_score: 0,
-    blue_score: 0,
-    match_rules: survivorRules(),
-    ...over,
-  });
-
-/** Paris hits Lyon's Fighter number `position` for `value`; no `position`: the hit has no stamp. */
-const parisHits = (seq: number, value: number, position?: number) => ({
-  ...hit(seq, 'red', value),
-  red_position: null,
-  blue_position: position ?? null,
-});
-
-/** Paris's hits on Lyon's numbers, in order: `[value, position]`. */
-const sheet = (hits: Array<[number, number?]>) =>
-  hits.map(([value, position], i) => parisHits(i + 1, value, position));
 
 describe('ScoringService.recomputeMatchScore — survivor reads the stamps and the team sizes', () => {
   it('Anna 5, Ben 5, Chloé 4 plays on past the cap; the hit that crosses ends it team_out', async () => {

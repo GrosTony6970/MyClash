@@ -5,8 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  boutOutcomes,
   computeMatchFormatScore,
   EDITION_2026_10,
+  isDoubleLossBout,
   roundOutcome,
   teamOutOutcome,
   type Exchange,
@@ -219,5 +221,16 @@ describe('the cap is not read under survivor (ruling 1231)', () => {
       winnerColor: 'red',
       endReason: 'first_to_points',
     });
+  });
+});
+
+describe('a bout ended team_out reads as a win and a loss (S3 pins)', () => {
+  it('is never a loss for both: only `max_doubles` is', () => {
+    expect(isDoubleLossBout('team_out')).toBe(false);
+  });
+
+  it('the stored winner wins, the other side loses', () => {
+    const paris = { redSideId: 'paris', blueSideId: 'lyon', endReason: 'team_out' };
+    expect(boutOutcomes({ ...paris, winnerSideId: 'paris' })).toEqual({ red: 'win', blue: 'loss' });
   });
 });

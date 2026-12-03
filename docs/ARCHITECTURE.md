@@ -4617,7 +4617,17 @@ sheet and put no score back. A voided bout keeps its own. A bout completed throu
 winner, `winnerSideId`, one of its two sides, a Fighter or a team (ruling 1010, `winner_not_in_bout`), and clears the end reason: a
 result by hand is its winner alone. A level bout the clock ends as a draw stores `time_limit` with
 no winner; a clock End on a best-of bout still in play is refused (`series_not_decided`), since
-its rounds end it.
+its rounds end it. Under survivor (`survivorInForce`, both sides teams) a team out ends the bout
+`team_out` for the side not out; both out on one hit, the board's leader wins, and a level board
+follows the phase's level rule (ruling 1232). A clock End there is refused `time_not_finished`
+while no team is out and time is left, and always in a phase with no time limit (rulings 1289,
+1290, `survivorEndRefused`). A correction after `team_out` that leaves no team out follows the
+rule above. While the bout can still be ended again, it goes back to its referee. Once nobody can
+end it again (the Event is over, or a later Swiss round is drawn), the board decides: its leader
+wins a `time_limit` result, even the team that was out, and a level board follows the phase's
+level rule, a draw or the refusal `correction_leaves_bout_level` (ruling 1297). A later bout
+already fought refuses the change in either case, when the result would change
+(`correction_later_bout_fought`).
 A clock action over HTTP goes through `ScoringService.clockAction`: a bout that holds the result
 of a live record which cut it short (the record found it not completed) reads its sheet again once
 the clock has put it back in play. A bout fought to its end does not, by the board, under an
