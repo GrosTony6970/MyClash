@@ -309,9 +309,10 @@ describe('the screens', () => {
 
   it('the Start asks on every path that presses it, the resume warning’s forced one too', () => {
     // Below the resume guard (a forced Start comes back with `force`) and above the line that
-    // presses: the two lines `clock-on-tablet.screens.test.ts` pins stay together.
+    // presses: the two lines `clock-on-tablet.screens.test.ts` pins stay together. Slice 3a: the
+    // Resume asks "Swap due" between the Start and the reopen line, below the guard too.
     expect(view).toMatch(
-      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(\{ kind: 'start' \}, \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
+      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(\{ kind: 'start' \}, \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'resume'\) return askSwap\(\(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
     );
   });
 

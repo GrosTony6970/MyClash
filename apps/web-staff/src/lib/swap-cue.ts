@@ -92,36 +92,47 @@ export interface SwapBoutArgs {
 }
 
 /**
- * The bout as the cue reads it, or null when no swap can be due: no side to cue, the answers not
- * read yet (no light before them, call 17), or a round waiting for "Start round".
- *
- * The step applied is the chain's, whatever the board (call 11): `pendingLevelStep(…, levelSteps −
- * 1)`. Never MatchView's `levelApplied`, which is null once a hit breaks the level: a hit in extra
- * time is the ordinary case, and the period must stay extra time after it.
+ * The bout's counters, all but the time. The step applied is the chain's, whatever the board (call
+ * 11): `pendingLevelStep(…, levelSteps − 1)`. Never MatchView's `levelApplied`, which is null once a
+ * hit breaks the level: a hit in extra time is the ordinary case, and the period must stay extra
+ * time after it.
  */
-export function swapBoutOf(args: SwapBoutArgs): SwapBout | null {
-  const { match, matchFormat, series, levelSteps, answers } = args;
-  const corners = swapCorners(match, matchFormat);
-  if (corners.length === 0 || answers === null || series.awaitingStart) return null;
+export function swapCountsOf(args: Omit<SwapBoutArgs, 'answers'>): SwapBout['counts'] {
+  const { match, matchFormat, series, levelSteps } = args;
   const phase = match.phaseType ?? undefined;
   const label = match.matchNumberLabel;
   const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
   const appliedStep =
     levelSteps > 0 ? pendingLevelStep(matchFormat, phase, label, levelSteps - 1) : null;
   return {
-    matchId: match.id,
-    matchFormat,
-    corners,
-    answers,
-    counts: {
-      exchanges: series.exchanges,
-      points: swapPoints(series, matchFormat),
-      limitMs: limit === null ? null : limit * 1000,
-      round: series.round,
-      levelSteps,
-      appliedStep,
-    },
+    exchanges: series.exchanges,
+    points: swapPoints(series, matchFormat),
+    limitMs: limit === null ? null : limit * 1000,
+    round: series.round,
+    levelSteps,
+    appliedStep,
   };
+}
+
+/**
+ * The bout as the cue reads it, or null when no swap can be due: no side to cue, the answers not
+ * read yet (no light before them, call 17), or a round waiting for "Start round".
+ */
+export function swapBoutOf(args: SwapBoutArgs): SwapBout | null {
+  const { match, matchFormat, series, answers } = args;
+  const corners = swapCorners(match, matchFormat);
+  if (corners.length === 0 || answers === null || series.awaitingStart) return null;
+  return { matchId: match.id, matchFormat, corners, answers, counts: swapCountsOf(args) };
+}
+
+/**
+ * The cue's numbers at the screen's last draw (`useSwapCue` keeps them), for the picker's taps:
+ * Resume asks "Swap due", "Change fighter" answers a swap due. The answers are not here: a tap reads
+ * them from the tablet (Dexie wins over the screen's copy, call 17).
+ */
+export interface SwapTap {
+  matchFormat: MatchFormatConfig;
+  counters: SwapCounters;
 }
 
 /** A swap due on one side: `due` is what a writer answers (`answerSwap`). */

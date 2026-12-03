@@ -9,11 +9,12 @@ import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
+import { SwapDueDialog } from './SwapDueDialog';
 import { ChangeFighterButton } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
-import { bothTeams, swapDoneCorners } from '../lib/swap-cue';
+import { bothTeams, swapDoneCorners, type SwapTap } from '../lib/swap-cue';
 import { useSwapAnswers } from '../hooks/useSwapAnswers';
 import { useSwapCue } from '../hooks/useSwapCue';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -318,9 +319,19 @@ export function MatchView({
   });
   // The swaps answered on this tablet: read again after each press (a Start deletes them).
   const swapAnswers = useSwapAnswers(match.id, padClock.pressTick, bothTeams(match));
-  // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186).
-  const whoStarts = useFighterPicker({ match, syncEngine, setError: setClockError, t });
+  // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186); "Swap due"
+  // at Resume, from the cue's numbers `useSwapCue` keeps at each draw (slice 3a).
+  const swapTap = useRef<SwapTap | null>(null);
+  const whoStarts = useFighterPicker({
+    match,
+    syncEngine,
+    setError: setClockError,
+    t,
+    onAnswered: swapAnswers.reread,
+    swapTap,
+  });
   const askWhoStarts = whoStarts.ask;
+  const askSwap = whoStarts.askSwap;
   // The rounds: which is open, its score, who closed the ones before it. A
   // bout of one round is one round here, so the numerals have ONE source.
   const rounds = usePadRounds({
@@ -507,6 +518,7 @@ export function MatchView({
       }
       if (action === 'start')
         return askWhoStarts({ kind: 'start' }, () => pressLatest.current(action));
+      if (action === 'resume') return askSwap(() => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
     },
@@ -518,6 +530,7 @@ export function MatchView({
       clockState?.activeMs,
       inSuddenDeath,
       askWhoStarts,
+      askSwap,
       askServerClock,
       pressClock,
       setClockError,
@@ -798,6 +811,7 @@ export function MatchView({
     boutStatus,
     clock: boutClock,
     locked: !!match.lockedAt,
+    tapRef: swapTap,
   });
   const changeFighterOf = (corner: PickerCorner) =>
     namedCorners(match).includes(corner) && (
@@ -1143,6 +1157,7 @@ export function MatchView({
 
       {/* "Who starts?": after the round break, so it opens over it. */}
       <WhoStartsDialog picker={whoStarts} />
+      <SwapDueDialog picker={whoStarts} />
 
       {/* End-of-match review: winner, score, and how the bout got there. */}
       {boutClock?.status === 'ended' && !resultDismissed && (

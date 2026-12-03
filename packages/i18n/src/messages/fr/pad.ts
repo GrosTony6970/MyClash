@@ -59,6 +59,10 @@ export const pad = {
     done: 'Changement fait',
     doneFor: 'Changement fait pour {team}',
     notSaved: "Le changement n'a pas été noté sur cette tablette. Réessayez.",
+    nowFor: '{team} : changement maintenant',
+    swap: 'Changer',
+    notNow: 'Pas maintenant',
+    back: 'Retour',
   },
   gear: {
     onPiste: 'En piste :',

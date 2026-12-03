@@ -79,6 +79,13 @@ export const pad = {
     done: 'Swap done',
     doneFor: 'Swap done for {team}',
     notSaved: 'The swap was not noted on this tablet. Try again.',
+    // The window at Resume, titled "Swap due" (ruling 1283): a team with no names gets one line.
+    nowFor: '{team}: swap now',
+    swap: 'Swap',
+    // The swap is noted, who is on stays on, and the clock runs.
+    notNow: 'Not now',
+    // Writes nothing and presses nothing.
+    back: 'Back',
   },
   gear: {
     // Read before the name on the gear chip of the member on the piste (ruling 1185).
