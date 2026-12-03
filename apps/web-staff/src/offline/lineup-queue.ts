@@ -8,23 +8,29 @@
  * The send is `lineup-send.ts`; this is the store.
  */
 import type { LineupRow } from '@myclash/types/lineups';
+import type { SwapDue } from '@myclash/types/team-swap';
 import { db, type BoutNames, type LineupChange, type OutboxEntry } from './db';
 import { keepLineups, type KeptLineupRow } from './kept-lineups';
 import { turnFor, type LineupPick } from './lineup-turn';
 import { tabletTime, type TabletTime } from './press-age';
+import { answerSwap } from './swap-answers';
 
 /**
  * Writes one change of fighter on the tablet: the official's pick, with its turn and the change it
  * rewrites decided in the SAME `rw` transaction that adds the row (call 5, `turnFor`): over
  * `outbox`, `reads`, `rejected` and `synced`, so no send, read or tap lands between the decision
- * and the row. Returns its row; null when the pick is who is on already (nothing is written).
+ * and the row. Returns its row; null when the pick is who is on already (no row is written).
+ *
+ * `answer`: the swap due on the side at the ask (call 12), answered in this transaction: the change
+ * and its answer land together or not at all. A pick of who is on writes no row, and still answers.
  */
 export function queueLineup(
-  change: { matchId: string; bout: BoutNames; pick: LineupPick },
+  change: { matchId: string; bout: BoutNames; pick: LineupPick; answer?: SwapDue },
   at: TabletTime = tabletTime(),
 ): Promise<OutboxEntry | null> {
   return db.transaction('rw', [db.outbox, db.reads, db.rejected, db.synced], async () => {
     const decided = await turnFor(change.matchId, change.pick);
+    if (change.answer) await answerSwap(change.matchId, [change.answer]);
     if (decided === null) return null;
     const row = lineupRow({ ...change, lineup: { ...change.pick, ...decided } }, at);
     return { ...row, id: await db.outbox.add(row) };

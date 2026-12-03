@@ -71,6 +71,8 @@ export interface PadSeries {
   blueBelowZero?: number;
   /** The doubles of that round, the ones the tablet still holds included. */
   doubles: number;
+  /** The Exchanges of that round, queued ones and "no exchange" included, cards not (call 10). */
+  exchanges: number;
   /**
    * The venues each side won in that round, the ones the tablet still holds
    * included: its clean hits, counted in every scoring unit. A venues round
@@ -273,11 +275,12 @@ function roundCount(args: PadSeriesArgs, round: number, serverRound: number) {
 /** A venue `side` won: a clean hit of theirs. Read from the exchange type, as the server does. */
 const wonVenue = (side: Color) => (row: ExchangeRow) => isWonVenue(row) && row.scoringSide === side;
 
-/** The doubles and the venues won of a round's rows: the server's, plus the tablet's. */
+/** The Exchanges, doubles and venues won of a round's rows: the server's, plus the tablet's. */
 function tally(server: readonly ExchangeRow[], queued: readonly ExchangeRow[]) {
   const count = (test: (row: ExchangeRow) => boolean) =>
     server.filter(test).length + queued.filter(test).length;
   return {
+    exchanges: server.length + queued.length,
     doubles: count((row) => row.type === 'double'),
     redVenuesWon: count(wonVenue('red')),
     blueVenuesWon: count(wonVenue('blue')),
