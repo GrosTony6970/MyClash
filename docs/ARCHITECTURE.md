@@ -1284,12 +1284,13 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   `packages/rulesets/src/team-swap-schema.ts`). The object is strict: an unknown
   key is a refusal. Its `superRefine` checks the legal pairs ("together" with
   all three counts; "alternating" with exchanges or seconds) and the bounds of
-  `every`. The bounds are one constant, `EVERY_BOUNDS`
-  (`@myclash/rulesets/team-swap-bounds`, a file with no import, so a screen that
-  reads it takes no zod): exchanges 1-50, points 1-100 (the cap's own bound),
-  seconds 5-3600.
+  `every`. The pairs and the bounds are one constant each, `COUNTS_OF_WHO` and
+  `EVERY_BOUNDS` (`@myclash/rulesets/team-swap-bounds`, a file with no import,
+  so a screen that reads it takes no zod; the screens offer the same pairs):
+  exchanges 1-50, points 1-100 (the cap's own bound), seconds 5-3600.
 - **The settings PATCH** (`teamSwapSchema`, `events.dto.ts`) takes a partial
-  rule: strict, every key optional, `every` a whole number from 1 to 3600. The
+  rule: strict, every key optional, `every` a whole number inside the widest
+  bound of any count (1 to 3600, read from `EVERY_BOUNDS`). The
   pair and the bound of each count are judged after the merge, by the schema.
   `teamSwap: null` removes the key (`formatAfterPatch`, `ruleset-move-config.ts`);
   null is never stored. A partial rule sent onto no stored rule is a 400.
@@ -1301,16 +1302,20 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   through `assertSwapRulePlayable` (`events/swap-rule.ts`, a 400 named by the
   code):
   - on a team Tournament only, when a write carries a match format: the create,
-    the settings save, a ruleset switch, and a re-pin with its preview
-    (`mergedSettings`). The kind comes from the row written or stored, never a
-    default. An individual Tournament is never asked: its screens hide the rule,
+    the settings save and a ruleset switch (`mergedSettings`). The kind comes
+    from the row written or stored, never a default. A re-pin (and its preview)
+    sends no match format, so it asks nothing: a rule the refusal names that
+    arrives through a re-pin is stored, and `ruleInForce` gives it no cue
+    (below). An individual Tournament is never asked: its screens hide the rule,
     so the organiser could never remove it;
   - on every club ruleset save, whatever the Tournaments it serves
     (`validateMatchFormatDefaults`).
 - **The fork.** "Customise this format" writes a club ruleset from the
   Tournament's settings, copied raw. A rule the refusal names is left out
   (`forkSettingsOf`), so the club ruleset is born legal and the fork is never
-  refused. The fork's audit row names the code (`swapRuleLeftOut`).
+  refused. The fork's audit row names the code (`swapRuleLeftOut`). An audit
+  write that fails does not fail the fork; it is logged with the Tournament and
+  the payload, so a rule left out is never silent.
 - **The rule in force.** A Basics save that switches the kind to team sends no
   match format, so no check runs, and a team Tournament can hold a refused rule.
   So `ruleInForce(format)` is the one reader of the rule: it answers the rule, or
@@ -1323,6 +1328,8 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   (`src/components/TeamSwapControl.tsx`) and ask one check before a send
   (`swapHeld`: the refusal, a pair its "who" does not allow, an `every` out of
   bounds). A count the refusal names is not offered, and its reason is shown.
+  An `every` out of bounds says its bounds in words ("From 5 to 3600 seconds"),
+  which the field names to a screen reader with its unit.
 - **The rules lock.** A change of the rule is a named rules change, on three leaf
   paths: `matchFormat.teamSwap.count`, `.every` and `.who`
   (`packages/types/src/rules-change.ts`). A rule added or removed reads "None" on
@@ -1563,6 +1570,10 @@ after it is decided as it was fought (operator ruling "TF_v1 version", 2026-10-1
 - **A version move.** On a built-in, moving to its other version keeps the Tournament's settings; a
   club ruleset's other version is its content, so the settings follow it (`settingsAfterMove`,
   `apps/api/src/modules/events/ruleset-move-config.ts`, rulings "A version move", "Club version").
+  The built-in's defaults fill only what the stored row lacks, except the swap rule: a stored match
+  format with no `teamSwap` means "no rule", so a rule in the built-in's defaults (a super admin's
+  `tf_config`) does not come back on a version move or a re-pin to that version. A row with no
+  match format at all takes the defaults' rule.
 - **An unknown pair is refused** at every door that sets one (create, edit, the re-pin and its
   preview, the fork), before anything is written. A Tournament may be pinned to a draft and is scored
   as its draft.
@@ -2090,12 +2101,12 @@ bouts is where an official sees that entries still wait.
 > lists are read again at the end of the pass. The board, its total, the round's Exchanges,
 > doubles and venues won, the venues counter, the doubles chip, the gold, and every round and End
 > decision behave as before (ruling 1294): they may read one hit low for a moment, never high,
-> and they lag together, so no decision mixes an exact count with a lagging board (review FX2
-> I-A). Only the swap cue's counter of Exchanges does not dip (rulings 1292, 1294): in the same
+> and they lag together, so no decision mixes an exact count with a lagging board
+> (`hooks/sent-hits-swap-only.test.ts`). Only the swap cue's counter of Exchanges does not dip (rulings 1292, 1294): in the same
 > transaction `markSynced` keeps the round the server put the hit in (from its answer), with the
 > page's clock (`offline/sent-rows.ts`). `swapExchanges` counts it in that round, beside the
 > round's rows on the list and in the queue (never on top of a round view, which can be the
-> screen's memory drawn while the hit was queued: review FX3 I-B), until a read of the list of
+> screen's memory drawn while the hit was queued: `lib/swap-exchanges.test.ts`), until a read of the list of
 > hits that left after that moment has landed: that list
 > holds it (the `client_uuid` dedupe), or it was voided or taken back since. Then it counts no
 > more, and its body is dropped. A hit the server answers as voided is not kept; a card and a
@@ -2134,7 +2145,10 @@ bouts is where an official sees that entries still wait.
 > `unsentStarts`), a read that still says `scheduled` does not replace the rules the screen and the
 > kept copy hold when they ARE that copy, nor their edition (`withHeldRules`, the queue asked
 > before the read): the answer after the Start decides, and another copy than the screen showed
-> says "the organiser changed the rules of this match" (`nextShown`).
+> says "the organiser changed the rules of this match" (`nextShown`). A queued hit, card or
+> protest carries the bout clock's time as it is sent, never below 0:00 (`clockOnWire`,
+> `offline/clock-on-wire.ts`; ruling 1293). A Pause inside the Start's round trip can read a few
+> ms below 0, and the server refuses a time below 0. There is no upper bound: overtime is kept.
 >
 > **A level bout on the tablet (quick-win ruling 13, and the operator's ruling of 2026-10-12).**
 > A bout, or a round of a best-of bout, that is level when its time ends follows its phase's

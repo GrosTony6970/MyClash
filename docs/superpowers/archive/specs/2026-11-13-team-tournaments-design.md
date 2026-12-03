@@ -179,6 +179,9 @@ as a general option, used rarely.
 | 104 | **A points swap rule on a bout scored in venues is refused at setup** (ruling 1288), as survivor with venues is. On a team Tournament only (slice 3 plan, call 8). Slice 3a.                                                                                                                                                                                                                                                          |
 | 105 | **Under survivor the server refuses an End while time is left and no team is out** (ruling 1289), with `time_not_finished`. A tablet still on 3a's bundle holds that End in Review. Slice 3b.                                                                                                                                                                                                                                         |
 | 106 | **A survivor bout with no time limit ends only when a team is out**, or by a forfeit, a card, or the organiser's typed result (ruling 1290). Lyon leads 9-3 and nobody is out: "End match" is refused. Slice 3b.                                                                                                                                                                                                                      |
+| 107 | **A hit the server took counts until the server's list brings it back** (ruling 1292): the tablet keeps it, so the count does not dip for one round trip. Lyon's 3rd Exchange is sent; "Change fighter" at once answers the swap. Narrowed by ruling 1294. Slice 3a.                                                                                                                                                                  |
+| 108 | **A clock reading below 0 is sent as 0:00** (ruling 1293), on every bout, individual ones included. A Pause inside the Start's round trip reads a few ms below 0; the server refuses that time, and the hit was held. No upper bound: overtime is kept. Slice 3a.                                                                                                                                                                     |
+| 109 | **Exact counts, the board as today** (ruling 1294, narrows 1292). The board and its total may read one hit low for a moment, never high; a board with no dip is a later slice. The controller's call within it, told to the operator: a kept hit feeds only the swap cue's counter of Exchanges. Slice 3a.                                                                                                                            |
 
 ```text
 Decision 4, drawn:
@@ -836,11 +839,11 @@ Each slice is usable alone and lands as several single-concern commits.
 
    Slice 3 is split in two (ruling 1237), each part with its own draft pull request from
    `feat/team-tournaments`. **3a, the rule and the cue, is BUILT** (rulings 1227-1230, 1233, 1235,
-   1237, 1258, 1283-1288, 1291), built 2026-12-03, branch `feat/team-tournaments`. It touches no
-   score and no end of a Match, so it deploys alone: with `own` not yet a choice, no Tournament can
-   ask for an end the engine does not know. No migration. `docs/ARCHITECTURE.md` §7.4 ("The swap
-   rule") and §10.2 ("The swap cue on the tablet") say what the code does. What shipped differs
-   from the plan in five places:
+   1237, 1258, 1283-1288, 1291, 1292-1294), built 2026-12-03, branch `feat/team-tournaments`. It
+   touches no score and no end of a Match, so it deploys alone: with `own` not yet a choice, no
+   Tournament can ask for an end the engine does not know. No migration. `docs/ARCHITECTURE.md`
+   §7.4 ("The swap rule") and §10.2 ("The swap cue on the tablet") say what the code does. What
+   shipped differs from the plan in these places:
    - `answerThen` is the one Confirm of every occasion ("Who starts?", "Change fighter", the
      round, and "Swap" in the window). There is no `answerSwapThen`.
    - The swap fields live in `apps/web-admin/src/components/TeamSwapControl.tsx`, which the club
@@ -852,6 +855,17 @@ Each slice is usable alone and lands as several single-concern commits.
      "Swap done" has a slot of its own under the team's name.
    - The beep is armed only after the screen has seen a Start or a Resume. A tablet reloaded
      while the clock runs gives no beep until the next Resume (named cost).
+   - A hit the server took is kept on the tablet until its list brings it back (rulings 1292,
+     1294): `offline/sent-rows.ts`, `offline/sent-store.ts`, the `synced.sent` body. Only the swap
+     cue's counter of Exchanges reads it (`swapExchanges`, `lib/swap-cue.ts`, which counts by the
+     round rules `offline/pad-series.ts` exports). The board, the tally and every decision read as
+     before.
+   - A clock reading below 0 is sent as 0:00, on every bout (`clockOnWire`,
+     `offline/clock-on-wire.ts`, ruling 1293).
+   - Spec 53 gained tests 4-6 (the clock floor, a hit sent and not yet in the list, the answers
+     forgotten with neither team named); its helpers live in `tests/e2e/_swap.ts`.
+   - A move to a built-in's other version, or a re-pin to it, keeps a Tournament's "no swap
+     rule": a rule in the built-in's defaults does not come back (`settingsAfterMove`).
 
    Its tasks, in order:
    - T0: the rulings, the word "Swap rule" and this list.
@@ -866,6 +880,8 @@ Each slice is usable alone and lands as several single-concern commits.
    - T9: the organiser sets the swap rule.
    - T10: the end-to-end cases: the cue offline, and the rule saved.
    - T11: close 3a.
+   - FX1-FX4, then the closing fix wave: the review waves (rulings 1292-1294, the swap
+     counter's kept hits, the clock floor, the version move).
 
    **3b, survivor,** starts once 3a is merged or reviewed clean, after its own review rounds
    (ruling 1291). Its tasks, in order:
