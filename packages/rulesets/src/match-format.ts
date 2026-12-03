@@ -46,6 +46,7 @@ import type { MatchEndDecision } from './types';
 // docblock for why that side owns it. The schema below must still PRODUCE it,
 // which match-format.test.ts asserts by parsing an empty config.
 import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
+import { TeamSwapRuleSchema } from './team-swap-schema';
 
 // The arithmetic moved to @myclash/rules, which has no dependencies and is
 // therefore reachable from the scoring pad. Re-exported so nothing importing
@@ -228,6 +229,7 @@ export const MatchFormatConfigSchema = z.object({
   scoringUnit: ScoringUnitSchema.default('points'),
   venuesPerRound: VenuesPerRoundConfigSchema,
   stopWhenDecided: z.boolean().default(true),
+  teamSwap: TeamSwapRuleSchema.optional(), // never a default: absent when unused (the fingerprint)
 });
 
 /**
@@ -268,8 +270,8 @@ export function normalizeMatchFormatConfig(input: unknown): MatchFormatConfig {
  * The format in force: a venues bout always counts up. Resolved at read, once, so every reader
  * of a resolved format (the engine, the pad, the bout-flow chart) sees the one answer, and never
  * stored: a countdown Tournament that tries venues and goes back to points counts down again.
- * A write-time refusal cannot carry it either: the API's match-format schema is a partial PATCH
- * shape, and a cross-field refine on this schema would break every reader of its `.shape`.
+ * A write-time refusal cannot carry it either: venues with a countdown is a legal stored format
+ * (the trip back to points above; a ruleset that forces points plays it), so it must parse.
  *
  * Asked AFTER a ruleset's own strip (`scoredMatchFormat` in the API): a ruleset that forces
  * points plays its stored direction.
@@ -309,7 +311,9 @@ export function parseMatchFormatConfig(input: unknown): MatchFormatConfig {
     // The venues keys, the same trap a fourth time: alone, each was dropped.
     'scoringUnit' in raw ||
     'venuesPerRound' in raw ||
-    'stopWhenDecided' in raw;
+    'stopWhenDecided' in raw ||
+    // The swap rule, the same trap a fifth time: alone, it would be dropped.
+    'teamSwap' in raw;
 
   if (hasSharedShape) {
     const parsed = MatchFormatConfigSchema.parse(raw);
