@@ -2,14 +2,17 @@
 
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { bestOfOptions } from '@/lib/best-of-options';
+import { swapHeld, TeamSwapControl } from '../TeamSwapControl';
 import { CheckField, NumberField, SelectField } from './RulesetFormFields';
 import {
   acceptsLeaf,
   differsFromEngine,
   engineLeaf,
+  ownTeamSwap,
   shownLeaf,
   withOwn,
   withoutOwn,
+  withTeamSwap,
   type BestOfLeaf,
   type LeafValue,
   type MatchFormatLeaf,
@@ -21,8 +24,8 @@ interface Props {
   /** What the ruleset stored when the form opened: a best-of select keeps offering its value. */
   loaded: OwnMatchFormat;
   onChange: (own: OwnMatchFormat) => void;
-  /** Called with a field's key and whether its typed value can be saved. */
-  onValidity: (leaf: MatchFormatLeaf, valid: boolean) => void;
+  /** Called with a field's key and whether its value can be saved (the swap rule: ruling 1288). */
+  onValidity: (leaf: MatchFormatLeaf | 'teamSwap', valid: boolean) => void;
   /** False for an engine with no doubles ceiling (Points cap): the field is not shown. */
   hasMaxDoubles: boolean;
   /** False for an engine that scores in points only (Points cap): no unit choice, no venue fields. */
@@ -147,7 +150,8 @@ function venueFields(
  */
 export function RulesetMatchFormatBox(props: Props) {
   const { t } = useI18n();
-  const fields = leafFields(props, t);
+  const checked = withSwapCheck(props);
+  const fields = leafFields(checked, t);
   const { number, select, bestOf } = fields;
   // Venues mode counts up from nothing: no point cap, no direction (the server forces 'normal').
   const venues = props.hasVenues && shownLeaf(props.own, 'scoringUnit') === 'venues';
@@ -190,6 +194,38 @@ export function RulesetMatchFormatBox(props: Props) {
             nullable: true,
           })}
       </div>
+      <ClubSwapRule props={checked} venues={venues} />
     </div>
   );
+}
+
+/** The swap rule, one control (call 3): "No swap rule" leaves the key out, a rule is whole. */
+function ClubSwapRule({ props, venues }: { props: Props; venues: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3">
+      <TeamSwapControl
+        value={ownTeamSwap(props.own)}
+        venues={venues}
+        hint={t('organizer.tournaments.settings.teamSwap.teamOnly')}
+        disabled={props.disabled}
+        onChange={(rule) => props.onChange(withTeamSwap(props.own, rule))}
+      />
+    </div>
+  );
+}
+
+/**
+ * Every edit asks the swap rule's one check (`swapHeld`: the server's refusal, ruling 1288, and the
+ * bounds of "Every"): a rule it holds makes the form's Save refuse, so nothing is sent.
+ */
+function withSwapCheck(props: Props): Props {
+  return {
+    ...props,
+    onChange: (next) => {
+      const venues = props.hasVenues && shownLeaf(next, 'scoringUnit') === 'venues';
+      props.onValidity('teamSwap', !swapHeld(ownTeamSwap(next), venues));
+      props.onChange(next);
+    },
+  };
 }

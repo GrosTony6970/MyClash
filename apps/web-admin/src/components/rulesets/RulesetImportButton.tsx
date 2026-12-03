@@ -5,6 +5,7 @@ import { rowActionClasses, useToast } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '../../lib/api-url';
+import { swapRefusalMessage } from '../../lib/rules-change-refusal';
 
 const apiUrl = getPublicApiUrl();
 
@@ -62,7 +63,9 @@ export function RulesetImportButton({
       } else if (result.invalid) {
         toast.error(t('admin.rulesets.portability.invalidFile'));
       } else if (result.failure) {
-        const message = failureMessage(result.failure, t, t('admin.rulesets.actionFailed'));
+        const message =
+          swapRefusalMessage(result.failure, t) ??
+          failureMessage(result.failure, t, t('admin.rulesets.actionFailed'));
         if (message) toast.error(message);
       }
     } finally {

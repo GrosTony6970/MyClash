@@ -6,6 +6,7 @@
  */
 
 import type { RulesStart } from '@myclash/types';
+import type { TeamSwapRule } from '@myclash/types/team-swap';
 import type { LevelAtTimeChains } from '../new/_wizard/LevelAtTimeEditor';
 import type { RulesFormSpec } from './useEffectiveRules';
 
@@ -29,6 +30,11 @@ export interface WizardMatchFormat {
   bestOf: { pool: number; bracket: number; finals: number };
   /** What the referee plays when the clock runs out and nobody leads. */
   levelAtTime: LevelAtTimeChains;
+  /**
+   * A team Tournament's swap rule; null for none (slice 3a, call 6). The settings save sends null
+   * to remove it, and a rule chosen from none whole (`patchOf`: null is no object to diff).
+   */
+  teamSwap: TeamSwapRule | null;
 }
 
 /**
@@ -80,6 +86,7 @@ export function matchFormatForm(rules: RulesStart): WizardMatchFormat {
       bracket: mf.levelAtTime.bracket,
       finals: mf.levelAtTime.finals,
     },
+    teamSwap: mf.teamSwap ?? null,
   };
 }
 

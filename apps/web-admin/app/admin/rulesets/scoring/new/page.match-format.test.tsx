@@ -1,4 +1,5 @@
 import type * as ApiClient from '@myclash/api-client';
+import { apiRequest } from '@myclash/api-client';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -47,5 +48,27 @@ describe('the platform’s new scoring ruleset', () => {
 
     const create = page.saves.find((s) => s.path === '/api/v1/admin/custom-rulesets');
     expect(create?.body['matchFormatDefaults']).toBeNull();
+  });
+
+  it('says the server’s swap rule refusal in the reader’s words, never the server’s English', async () => {
+    const serverEnglish = 'A swap rule that counts points cannot be used with venues scoring.';
+    page = await openPenaltyPage(<NewRulesetPage />, {});
+    vi.mocked(apiRequest).mockResolvedValue({
+      ok: false,
+      kind: 'http',
+      status: 400,
+      detail: serverEnglish,
+      validationErrors: null,
+      code: 'swap_points_with_venues',
+      details: null,
+    } as Awaited<ReturnType<typeof apiRequest>>);
+
+    await typeInto(labelled('Name'), 'Platform pools');
+    await authorFormula();
+    await save();
+
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('A swap every N points cannot be played on a bout scored in venues.');
+    expect(text).not.toContain(serverEnglish);
   });
 });

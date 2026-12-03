@@ -1,5 +1,6 @@
 import { failureCode, type ApiFailure } from '@myclash/api-client';
 import { RULES_CHANGE_CODES, type RulesChange, type RulesChangeCode } from '@myclash/types';
+import type { SwapRuleRefusal } from '@myclash/types/team-swap';
 
 /**
  * What the API answers a change to a Tournament's scoring rules, in the reader's language.
@@ -37,6 +38,29 @@ const FORFEIT_INVALID_KEY = {
   ruleset: 'admin.orgTournaments.forfeitRulesetInvalid',
 } as const;
 
+/**
+ * A swap rule the scoring refuses (`swapRuleRefusal`, slice 3a, ruling 1288): one sentence per
+ * code, for the reason beside the swap fields and for the settings save's 400 alike. Keyed by the
+ * code type: a code added there without words here does not compile.
+ */
+const SWAP_REFUSAL_KEY: Record<SwapRuleRefusal['code'], string> = {
+  swap_points_with_venues: 'organizer.tournaments.settings.teamSwap.pointsWithVenues',
+};
+
+/** The words of a swap rule's refusal. */
+export const swapRefusalKey = (code: SwapRuleRefusal['code']): string => SWAP_REFUSAL_KEY[code];
+
+/**
+ * The words of the API's swap rule refusal (a 400 whose code `SWAP_REFUSAL_KEY` holds), or null
+ * for any other failure. Asked ahead of `failureMessage` wherever a save or an Import can send a
+ * swap rule, so the server's English never shows (hard rule 6).
+ */
+export function swapRefusalMessage(failure: ApiFailure, t: (key: string) => string): string | null {
+  const code = failureCode(failure);
+  if (code === null || !Object.hasOwn(SWAP_REFUSAL_KEY, code)) return null;
+  return t(swapRefusalKey(code as SwapRuleRefusal['code']));
+}
+
 const detailsOf = (failure: ApiFailure) =>
   'details' in failure ? (failure.details ?? undefined) : undefined;
 
@@ -49,6 +73,8 @@ export function rulesChangeRefusal(failure: ApiFailure, t: (key: string) => stri
       details?.['cause'] === 'ruleset' ? FORFEIT_INVALID_KEY.ruleset : FORFEIT_INVALID_KEY.changes,
     );
   }
+  const swap = swapRefusalMessage(failure, t);
+  if (swap !== null) return swap;
   if (code === null || !Object.hasOwn(REFUSAL_KEY, code)) return null;
   if (code === RULES_CHANGE_CODES.closed && details?.['closedBy'] === 'event') {
     return t(CLOSED_BY_EVENT_KEY);
