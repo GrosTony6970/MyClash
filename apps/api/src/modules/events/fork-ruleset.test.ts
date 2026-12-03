@@ -11,7 +11,7 @@
  * The mock dispatches by TABLE NAME (the matches-mock lesson): an ordered queue
  * desyncs the moment a query is added.
  */
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventsService } from './events.service';
 import { buildCodedForkRow } from './ruleset-defaults';
@@ -87,7 +87,11 @@ function customRulesetsChain(systemName: string, cap: Captured) {
   return chain;
 }
 
-function forkHarness(current: Record<string, unknown>, systemName = 'TF_v1') {
+function forkHarness(
+  current: Record<string, unknown>,
+  systemName = 'TF_v1',
+  auditError: { code: string; message: string } | null = null,
+) {
   const cap: Captured = { forkInsert: null, repoint: null, audit: null };
   const from = vi.fn().mockImplementation((table: string) => {
     if (table === 'events') return eventsChain();
@@ -97,7 +101,7 @@ function forkHarness(current: Record<string, unknown>, systemName = 'TF_v1') {
       return {
         insert: vi.fn((p: Record<string, unknown>) => {
           cap.audit = p;
-          return Promise.resolve({ error: null });
+          return Promise.resolve({ error: auditError });
         }),
       };
     }
@@ -221,6 +225,68 @@ describe('forkCodedRulesetForTournament', () => {
     await svc.forkCodedRulesetForTournament('t1', 'u1');
 
     expect(restamped()).toEqual(['t1']);
+  });
+});
+
+/**
+ * The fork writes a club ruleset, so it gets a club ruleset's check, every kind (slice 3 plan, call
+ * 8). An individual Tournament may hold a points rule on venues: a TF_v1 team Tournament given the
+ * rule, switched to individual before its first entrant (ruling 1101), then to venues. The rule is
+ * left out of the fork, never refused, and the audit names it.
+ */
+describe('a fork of a Tournament holding a swap rule', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    assertOrgRole.mockResolvedValue(undefined);
+  });
+
+  const holding = (format: Record<string, unknown>) => ({
+    ...TF_TOURNAMENT,
+    entrant_kind: 'individual',
+    ruleset_config: { ...TF_TOURNAMENT.ruleset_config, matchFormat: { pointCap: 7, ...format } },
+  });
+
+  it('leaves out a points rule on venues, keeps the rest, and the audit names it', async () => {
+    const points = { count: 'points', every: 5, who: 'together' };
+    const { svc, captured } = forkHarness(holding({ scoringUnit: 'venues', teamSwap: points }));
+    await expect(svc.forkCodedRulesetForTournament('t1', 'u1')).resolves.toBeDefined();
+
+    expect(captured.forkInsert!['tf_config']).toEqual({
+      winBonus: 5,
+      doublePenaltyFormula: 'n*(n-1)/3',
+      matchFormat: { pointCap: 7, scoringUnit: 'venues' },
+    });
+    const payload = captured.audit!['payload_json'] as Record<string, unknown>;
+    expect(payload['swapRuleLeftOut']).toBe('swap_points_with_venues');
+  });
+
+  it('keeps a legal seconds rule, and the audit names nothing left out', async () => {
+    const seconds = { count: 'seconds', every: 30, who: 'together' };
+    const { svc, captured } = forkHarness(holding({ scoringUnit: 'venues', teamSwap: seconds }));
+    await svc.forkCodedRulesetForTournament('t1', 'u1');
+
+    const tfConfig = captured.forkInsert!['tf_config'] as { matchFormat: unknown };
+    expect(tfConfig.matchFormat).toEqual({ pointCap: 7, scoringUnit: 'venues', teamSwap: seconds });
+    expect(captured.audit!['payload_json']).not.toHaveProperty('swapRuleLeftOut');
+  });
+
+  it('logs a failed audit write with the Tournament and the rule left out: never silent', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const points = { count: 'points', every: 5, who: 'together' };
+    const failed = { code: '42501', message: 'permission denied for table audit_log' };
+    const { svc } = forkHarness(
+      holding({ scoringUnit: 'venues', teamSwap: points }),
+      'TF_v1',
+      failed,
+    );
+    await expect(svc.forkCodedRulesetForTournament('t1', 'u1')).resolves.toBeDefined();
+
+    const lines = warn.mock.calls.map(([line]) => String(line));
+    const line = lines.find((text) => text.includes('fork audit'));
+    expect(line).toContain('Tournament t1');
+    expect(line).toContain('"swapRuleLeftOut":"swap_points_with_venues"');
+    expect(line).not.toContain('permission denied');
+    warn.mockRestore();
   });
 });
 

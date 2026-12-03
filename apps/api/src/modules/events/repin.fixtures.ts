@@ -19,6 +19,7 @@ export const RUNNING_TF: Row = {
   event_id: 'e1',
   name: 'Épée  Dames',
   status: 'running',
+  entrant_kind: 'individual',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.0.0',
   ruleset_config: { winBonus: 3 },

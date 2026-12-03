@@ -38,7 +38,9 @@ function tables(
         },
       ],
     },
-    tournaments: { rows: [{ id: SECRET, event_id: EVENT, status: tournamentStatus }] },
+    tournaments: {
+      rows: [{ id: SECRET, event_id: EVENT, status: tournamentStatus, entrant_kind: 'individual' }],
+    },
   };
 }
 

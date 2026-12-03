@@ -54,6 +54,7 @@ export const ON_TF_1_0_0: Row = {
   event_id: 'e1',
   name: 'Sabre',
   status: 'draft',
+  entrant_kind: 'individual',
   updated_at: '2026-10-01T09:00:00.000Z',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.0.0',

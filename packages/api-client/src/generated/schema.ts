@@ -12428,6 +12428,13 @@ export interface components {
             finals?: number;
           };
           stopWhenDecided?: boolean;
+          teamSwap?: {
+            /** @enum {string} */
+            count?: 'exchanges' | 'points' | 'seconds';
+            every?: number;
+            /** @enum {string} */
+            who?: 'together' | 'alternating';
+          } | null;
         };
       };
       lockConfig?: {
@@ -12574,6 +12581,13 @@ export interface components {
             finals?: number;
           };
           stopWhenDecided?: boolean;
+          teamSwap?: {
+            /** @enum {string} */
+            count?: 'exchanges' | 'points' | 'seconds';
+            every?: number;
+            /** @enum {string} */
+            who?: 'together' | 'alternating';
+          } | null;
         };
       };
       lockConfig?: {

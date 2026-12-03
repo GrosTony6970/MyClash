@@ -109,6 +109,39 @@ describe('a TF_v1 ruleset’s match format', () => {
   });
 });
 
+/**
+ * A club ruleset's swap rule (slice 3 plan, calls 3 and 8). A club ruleset serves both kinds, so it
+ * is checked as a team Tournament's would be: a points rule on venues is refused (ruling 1288).
+ */
+describe('a match format holding a swap rule', () => {
+  const POINTS = { count: 'points', every: 5, who: 'together' };
+
+  it.each([
+    ['a club formula', { matchFormatDefaults: { scoringUnit: 'venues', teamSwap: POINTS } }],
+    ['a TF_v1 copy', { tfConfig: { matchFormat: { scoringUnit: 'venues', teamSwap: POINTS } } }],
+  ])('refuses %s with a points rule on venues', async (_name, body) => {
+    const answer = service.update('r1', body, 'actor');
+    await expect(answer).rejects.toBeInstanceOf(BadRequestException);
+    await expect(answer).rejects.toMatchObject({ response: { code: 'swap_points_with_venues' } });
+  });
+
+  it('names an unknown key of the rule', async () => {
+    const matchFormatDefaults = { teamSwap: { ...POINTS, x: 1 } };
+    await expect(service.update('r1', { matchFormatDefaults }, 'actor')).rejects.toThrow(
+      'Unknown match format setting: teamSwap.x',
+    );
+  });
+
+  it('stores a legal rule as sent', async () => {
+    await service.update('r1', { matchFormatDefaults: { teamSwap: POINTS } }, 'actor');
+
+    const written = vi.mocked(rows['update'] as (v: unknown) => unknown).mock.calls[0]?.[0];
+    expect((written as Record<string, unknown>)['match_format_defaults']).toEqual({
+      teamSwap: POINTS,
+    });
+  });
+});
+
 describe('what a door stores (guards: true before the check existed)', () => {
   it('is the author’s partial object, raw', async () => {
     await service.createForOrg(
