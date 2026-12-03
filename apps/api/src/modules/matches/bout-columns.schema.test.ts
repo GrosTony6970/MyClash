@@ -65,6 +65,28 @@ describe('the columns of a bout read', () => {
     ).toEqual([]);
   });
 
+  /**
+   * The scorer reads both team sizes, which survivor counts against (slice 3 plan, S2). The mocks
+   * answer any projection, so the read is pinned whole, as it is written; the hints are the
+   * foreign keys the side labels already read by (`TEAM_SIDE_EMBEDS`).
+   */
+  it("reads the bout and both team sizes, with the bout's copy", () => {
+    expect(MATCH_ROW_SELECT).toEqual(
+      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status, winner_registration_id, winner_team_id, end_reason, red_score, blue_score, match_number_label, current_round, rounds_json, red_round_wins, blue_round_wins, awaiting_round_advance, back_in_play_at, started_at, phases(type), red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size), ' +
+        BOUT_RULES,
+    );
+  });
+
+  it('asks each team only for columns it has', () => {
+    const teams = embedsFromSelect(MATCH_ROW_SELECT, {}).filter(
+      (embed) => embed.target === 'teams',
+    );
+    expect(teams, 'MATCH_ROW_SELECT embeds both teams').toHaveLength(2);
+    expect(
+      teams.flatMap((team) => missingColumns('teams', team.columns, 'MATCH_ROW_SELECT')),
+    ).toEqual([]);
+  });
+
   it("asks a bout's copy only for columns it has", () => {
     const copies = embedsFromSelect(BOUT_RULES, {}).filter(
       (embed) => embed.target === 'match_rules',
