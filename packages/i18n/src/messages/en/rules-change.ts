@@ -48,6 +48,10 @@ export const rulesChange = {
     venuesPerRoundBracket: 'Venues per round (bracket)',
     venuesPerRoundFinals: 'Venues per round (finals)',
     stopWhenDecided: 'Stop a round once decided',
+    // A team Tournament's swap rule: "every" is a bare number, its unit the count's.
+    teamSwapCount: 'Swap rule, counted in',
+    teamSwapEvery: 'Swap rule, every',
+    teamSwapWho: 'Swap rule, who swaps',
     winBonus: 'Win bonus',
     doublePenaltyFormula: 'Double-hit penalty',
     scoreFormula: 'Score formula',
@@ -81,6 +85,11 @@ export const rulesChange = {
     resultStands: 'The bout stops, the score stands',
     scoringPoints: 'Points',
     scoringVenues: 'Won venues',
+    swapExchanges: 'Exchanges',
+    swapPoints: 'Points',
+    swapSeconds: 'Seconds',
+    swapTogether: 'Together',
+    swapAlternating: 'One team at a time',
   },
   // The forfeit rules in force (rulings 142, 145): the words of the penalty ruleset's screen.
   forfeit: {

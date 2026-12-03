@@ -125,7 +125,7 @@ const SITES: Site[] = [
         supabase: overTables({ custom_rulesets: refused(failed) }),
         registry: createRulesetRegistry(),
         systemRulesetName: async () => 'TF_v1',
-      }).createCodedFork({ ruleset_config: {} }, 'TF_v1', '1.0.0', 'org-1', 'actor'),
+      }).createCodedFork({}, 'TF_v1', '1.0.0', 'org-1', 'actor'),
     says: 'already exists',
     kind: ConflictException,
   },

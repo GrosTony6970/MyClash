@@ -9,6 +9,7 @@ import {
   type WizardMatchFormat,
 } from '../../_shared/match-format-form';
 import { RulesFormState } from '../../_shared/RulesFormState';
+import { swapRefused, TeamSwapFields } from '../../_shared/TeamSwapFields';
 import { useEffectiveRules } from '../../_shared/useEffectiveRules';
 import { RulesChangeElsewhere } from './RulesChangeElsewhere';
 import { LevelAtTimeEditor, levelChainsAreValid } from './LevelAtTimeEditor';
@@ -65,6 +66,7 @@ export function Step2MatchFormat({
     setData({ ...data, venuesPerRound: { ...data.venuesPerRound, [phase]: v } });
   // The best-of read: a select keeps offering it after another pick (a 9 is no standard choice).
   const loaded = rules.rules?.matchFormat.bestOf;
+  const unsendable = !levelChainsAreValid(data.levelAtTime) || swapRefused(rules, venues);
 
   async function saveAndAdvance() {
     // Recorded, not inferred: the step is sent with whatever changed, alone when nothing did.
@@ -129,7 +131,7 @@ export function Step2MatchFormat({
           value={data.pointCap}
           onChange={(v) => setData({ ...data, pointCap: v })}
           min={1}
-          max={50}
+          max={100}
         />
       )}
 
@@ -271,6 +273,8 @@ export function Step2MatchFormat({
         />
       )}
 
+      <TeamSwapFields rules={rules} venues={venues} />
+
       {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="match-format" />}
       <div className="flex justify-between mt-6">
         <button
@@ -286,8 +290,8 @@ export function Step2MatchFormat({
           // A chain ending in extra time is a 400 from the API's match-format
           // schema, and the editor already says why in place. Blocking here
           // means the organiser fixes it where they built it rather than
-          // reading a rejected save.
-          disabled={saving || readOnly || !levelChainsAreValid(data.levelAtTime)}
+          // reading a rejected save. So is a swap rule the scoring refuses (ruling 1288).
+          disabled={saving || readOnly || unsendable}
           title={readOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
           className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
         >

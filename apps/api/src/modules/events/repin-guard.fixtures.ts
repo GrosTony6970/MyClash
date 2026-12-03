@@ -170,6 +170,7 @@ export const RUNNING_TF = {
   id: 't1',
   event_id: 'e1',
   status: 'running',
+  entrant_kind: 'individual',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.0.0',
   ruleset_config: { winBonus: 3 },

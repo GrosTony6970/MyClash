@@ -5,6 +5,7 @@ import {
   ForfeitRulesPatchSchema,
   MAX_AUTHORED_TARGET_VALUE,
 } from '@myclash/rulesets';
+import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
 import { canonicalZone } from '@myclash/time';
 import { EVENT_KINDS, isCalendarDay, PHOTO_MODES } from '@myclash/types';
 import { settingsAuditSchema } from './rules-audit.schema';
@@ -283,6 +284,23 @@ const levelAtTimeSchema = z
   })
   .strict();
 
+/** The widest `every` of any count: the hull of the engine's own bounds. */
+const EVERY_BOUND_LIST = Object.values(EVERY_BOUNDS);
+const EVERY_MIN = Math.min(...EVERY_BOUND_LIST.map((bound) => bound.min));
+const EVERY_MAX = Math.max(...EVERY_BOUND_LIST.map((bound) => bound.max));
+
+/**
+ * A swap rule, partial: a PATCH sends the leaves that changed (`{ every: 60 }`), null removes it.
+ * The pair, each count's bound and ruling 1288 are judged after the merge (`mergedSettings`).
+ */
+const teamSwapSchema = z
+  .object({
+    count: z.enum(['exchanges', 'points', 'seconds']).optional(),
+    every: z.number().int().min(EVERY_MIN).max(EVERY_MAX).optional(),
+    who: z.enum(['together', 'alternating']).optional(),
+  })
+  .strict();
+
 /**
  * Match-format payload sent by the tournament creation wizard (Step 2)
  * and the per-tournament settings page. Persisted under
@@ -291,7 +309,7 @@ const levelAtTimeSchema = z
  */
 const matchFormatSchema = z
   .object({
-    pointCap: z.number().min(1).max(50).optional(),
+    pointCap: z.number().min(1).max(100).optional(),
     timerMode: z.enum(['countdown', 'countup']).optional(),
     timeLimitsSeconds: timeLimitsSecondsSchema.optional(),
     softClockLimitSeconds: z.number().min(0).max(600).optional(),
@@ -309,6 +327,7 @@ const matchFormatSchema = z
     scoringUnit: z.enum(['points', 'venues']).optional(),
     venuesPerRound: venuesPerRoundSchema.optional(),
     stopWhenDecided: z.boolean().optional(),
+    teamSwap: teamSwapSchema.nullable().optional(),
   })
   .strict();
 

@@ -19,6 +19,8 @@ interface UseExchangesResult {
   loading: boolean;
   error: string | null;
   refresh: () => void;
+  /** When the server's list on screen was asked for (`ShownList.askedAt`); null: none yet. */
+  askedAt: number | null;
 }
 
 /**
@@ -46,10 +48,11 @@ export function useExchanges(
     setLoading(true);
     setError(null);
     // With no network the read gives the rows the tablet kept (`bout-list-read.ts`).
+    const askedAt = performance.now();
     void readBoutList<ExchangeRow>(apiUrl, matchId, 'exchanges', controller.signal).then((read) => {
       setLoading(false);
       if (controller.signal.aborted) return;
-      setList((now) => listAfterRead(now, matchId, read));
+      setList((now) => listAfterRead(now, matchId, read, askedAt));
       // The status alone: no screen shows this, and a sentence would need a key.
       if (read.kind === 'failed') setError(String(read.status));
     });
@@ -65,5 +68,5 @@ export function useExchanges(
   const exchanges = list?.rows ?? NO_ROWS;
   const active = exchanges.filter((row) => !row.voided);
 
-  return { exchanges, active, loading, error, refresh };
+  return { exchanges, active, loading, error, refresh, askedAt: list?.askedAt ?? null };
 }

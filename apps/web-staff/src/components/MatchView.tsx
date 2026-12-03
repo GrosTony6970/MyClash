@@ -9,9 +9,14 @@ import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
+import { SwapDueDialog } from './SwapDueDialog';
 import { ChangeFighterButton } from './ChangeFighterButton';
+import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
+import { bothTeams, swapDoneCorners, type SwapTap } from '../lib/swap-cue';
+import { useSwapAnswers } from '../hooks/useSwapAnswers';
+import { useSwapCue } from '../hooks/useSwapCue';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
@@ -298,7 +303,12 @@ export function MatchView({
    * briefly lags is a smaller lie than one that briefly double-counts. A hit
    * the server took leaves the queue at once and the server is read at the
    * end of the pass: while a long queue goes out, the score reads LOW by the
-   * hits already taken, and comes right when the pass ends.
+   * hits already taken, and comes right when the pass ends. That dip is
+   * accepted (ruling 1294): the board, its counters and every decision read
+   * what they read before, and lag together. Only the swap cue's counter of
+   * Exchanges does not dip: it counts the hits the server took that its list
+   * has not brought yet, matched by `client_uuid` (`offline/sent-rows.ts`; the
+   * swap cue's `scoring`, below). A board with no dip is a later slice.
    */
   const scoring = useMatchScoringData({
     apiUrl,
@@ -312,9 +322,21 @@ export function MatchView({
     syncPendingCount: syncState?.pendingCount ?? 0,
     syncRejectedCount: syncState?.rejectedCount ?? 0,
   });
-  // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186).
-  const whoStarts = useFighterPicker({ match, syncEngine, setError: setClockError, t });
+  // The swaps answered on this tablet: read again after each press (a Start deletes them).
+  const swapAnswers = useSwapAnswers(match.id, padClock.pressTick, bothTeams(match));
+  // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186); "Swap due"
+  // at Resume, from the cue's numbers `useSwapCue` keeps at each draw (slice 3a).
+  const swapTap = useRef<SwapTap | null>(null);
+  const whoStarts = useFighterPicker({
+    match,
+    syncEngine,
+    setError: setClockError,
+    t,
+    onAnswered: swapAnswers.reread,
+    swapTap,
+  });
   const askWhoStarts = whoStarts.ask;
+  const askSwap = whoStarts.askSwap;
   // The rounds: which is open, its score, who closed the ones before it. A
   // bout of one round is one round here, so the numerals have ONE source.
   const rounds = usePadRounds({
@@ -501,6 +523,7 @@ export function MatchView({
       }
       if (action === 'start')
         return askWhoStarts({ kind: 'start' }, () => pressLatest.current(action));
+      if (action === 'resume') return askSwap(() => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
     },
@@ -512,6 +535,7 @@ export function MatchView({
       clockState?.activeMs,
       inSuddenDeath,
       askWhoStarts,
+      askSwap,
       askServerClock,
       pressClock,
       setClockError,
@@ -782,12 +806,36 @@ export function MatchView({
   const blueName = match.blueFighterName ?? t('scoring.lice.blue');
   // "Change fighter" (call 8): a team with a named member, live at a halt of a bout in play.
   const changeLive = changeFighterLive(boutStatus, boutClock?.status, !!match.lockedAt);
+  // The swap cue (slice 3a): the light at a halt here, the beep in the centre column.
+  const swapCue = useSwapCue({
+    match,
+    matchFormat,
+    series,
+    levelSteps,
+    answers: swapAnswers.answers,
+    scoring,
+    boutStatus,
+    clock: boutClock,
+    locked: !!match.lockedAt,
+    tapRef: swapTap,
+  });
   const changeFighterOf = (corner: PickerCorner) =>
     namedCorners(match).includes(corner) && (
       <ChangeFighterButton
         teamName={corner === 'red' ? redName : blueName}
         live={changeLive}
+        due={swapCue.light[corner] !== null}
         onTap={() => void whoStarts.askChange(corner)}
+      />
+    );
+  const swapDoneOf = (corner: PickerCorner) =>
+    swapDoneCorners(match, matchFormat).includes(corner) && (
+      <SwapDoneButton
+        matchId={match.id}
+        teamName={corner === 'red' ? redName : blueName}
+        due={swapCue.light[corner]}
+        reread={swapAnswers.reread}
+        onFailed={() => setClockError(t('pad.swap.notSaved'))}
       />
     );
   // The closed round the bout stands on, at a round break: the server's own
@@ -953,6 +1001,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('red')}
+          swapDone={swapDoneOf('red')}
         />
 
         <ScoringCenterControls
@@ -990,6 +1039,7 @@ export function MatchView({
           levelPending={levelPending}
           inSuddenDeath={inSuddenDeath}
           onAdvanceLevelResolution={takeLevelStep}
+          swapBout={swapCue.bout}
         />
 
         <ScoringColumn
@@ -1018,6 +1068,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('blue')}
+          swapDone={swapDoneOf('blue')}
         />
       </div>
 
@@ -1112,6 +1163,7 @@ export function MatchView({
 
       {/* "Who starts?": after the round break, so it opens over it. */}
       <WhoStartsDialog picker={whoStarts} />
+      <SwapDueDialog picker={whoStarts} />
 
       {/* End-of-match review: winner, score, and how the bout got there. */}
       {boutClock?.status === 'ended' && !resultDismissed && (

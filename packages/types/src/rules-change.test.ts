@@ -163,6 +163,56 @@ describe('rulesChangeLines', () => {
     ]);
   });
 
+  describe('the swap rule (slice 3 plan, call 7): an absent rule is none, never changed', () => {
+    const added = [
+      change('matchFormat.teamSwap.count', undefined, 'seconds'),
+      change('matchFormat.teamSwap.every', undefined, 30),
+      change('matchFormat.teamSwap.who', undefined, 'together'),
+    ];
+    const removed = [
+      change('matchFormat.teamSwap.count', 'exchanges', undefined),
+      change('matchFormat.teamSwap.every', 3, undefined),
+      change('matchFormat.teamSwap.who', 'alternating', undefined),
+    ];
+
+    it('words a rule added', () => {
+      expect(rulesChangeLines(added, en)).toEqual([
+        'Swap rule, counted in: None → Seconds',
+        'Swap rule, every: None → 30',
+        'Swap rule, who swaps: None → Together',
+      ]);
+      expect(rulesChangeLines(added, fr)).toEqual([
+        'Règle de changement, comptée en : Aucun → Secondes',
+        'Règle de changement, intervalle : Aucun → 30',
+        'Règle de changement, qui change : Aucun → Ensemble',
+      ]);
+    });
+
+    it('words a rule removed', () => {
+      expect(rulesChangeLines(removed, en)).toEqual([
+        'Swap rule, counted in: Exchanges → None',
+        'Swap rule, every: 3 → None',
+        'Swap rule, who swaps: One team at a time → None',
+      ]);
+      expect(rulesChangeLines(removed, fr)).toEqual([
+        'Règle de changement, comptée en : Échanges → Aucun',
+        'Règle de changement, intervalle : 3 → Aucun',
+        'Règle de changement, qui change : Une équipe à la fois → Aucun',
+      ]);
+    });
+
+    it('words a rule edited, `every` as a bare number', () => {
+      const edited = [
+        change('matchFormat.teamSwap.count', 'exchanges', 'points'),
+        change('matchFormat.teamSwap.every', 3, 5),
+      ];
+      expect(rulesChangeLines(edited, en)).toEqual([
+        'Swap rule, counted in: Exchanges → Points',
+        'Swap rule, every: 3 → 5',
+      ]);
+    });
+  });
+
   it('never shows a raw code: a value it cannot word reads as changed', () => {
     const changes = [
       change('matchFormat.timerMode', 'countdown', 'hourglass'),

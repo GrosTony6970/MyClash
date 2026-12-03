@@ -79,6 +79,8 @@ export interface PadClock {
   endScore: PressedOn | null;
   /** This screen just wrote a press: read the queue now. */
   pressed: () => void;
+  /** Moves at each `pressed()`: a reader of what a press writes reads again (`useSwapAnswers`). */
+  pressTick: number;
 }
 
 interface PadClockArgs {
@@ -199,12 +201,12 @@ function useQueuedPresses({ matchId, refreshKey, pendingCount, rejectedCount }: 
     [rows.held, matchId],
   );
   const endScore = rows.endScore?.matchId === matchId ? rows.endScore : null;
-  return { presses, held, endScore, pressed };
+  return { presses, held, endScore, pressed, pressTick };
 }
 
 export function usePadClock(args: PadClockArgs): PadClock {
   const { server, sent, error, setError, readClock } = useServerClock(args);
-  const { presses, held, endScore, pressed } = useQueuedPresses(args);
+  const { presses, held, endScore, pressed, pressTick } = useQueuedPresses(args);
   const clock = useMemo(
     () => padClock(args.matchId, server, presses, sent),
     [args.matchId, server, presses, sent],
@@ -220,5 +222,6 @@ export function usePadClock(args: PadClockArgs): PadClock {
     pressesWaiting: presses.filter((row) => !sent.has(row.clientUuid)).length,
     endScore,
     pressed,
+    pressTick,
   };
 }

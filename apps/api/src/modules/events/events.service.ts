@@ -103,6 +103,7 @@ import {
   type RulesSeed,
 } from './ruleset-move-config';
 import { cardChangeLocked, tournamentClockOf } from './tournament-clock';
+import { forkSettingsOf } from './swap-rule';
 import {
   assertAuditedSaveShape,
   changesRulesColumn,
@@ -159,6 +160,7 @@ import {
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import { databaseReason } from '../../common/log-reason';
 
 /**
  * Distinct people with an ACTIVE registration across the event, deduped by
@@ -3186,7 +3188,13 @@ export class EventsService {
     // unvalidated today (a club ruleset's seed is any shape), so parsing them
     // here would newly 400 creates that work today.
     const rulesetConfig = dto.rulesetConfig
-      ? settingsOfSeed({ code, kind, seed: rulesetDefaults, patch: dto.rulesetConfig })
+      ? settingsOfSeed({
+          code,
+          kind,
+          seed: rulesetDefaults,
+          patch: dto.rulesetConfig,
+          entrant: entrantKind,
+        })
       : rulesetDefaults;
 
     // Seed scoring_config_json from the ruleset's grammar, so the referee's pad
@@ -3364,7 +3372,9 @@ export class EventsService {
 
     const currentJson = current as Record<string, unknown>;
     const eventRow = event as Record<string, unknown>;
-    assertFitsKind(kindInForce(currentJson['entrant_kind'], dto), dto);
+    // Strict: a row read without its kind is not an individual Tournament (call 8).
+    const entrant = kindInForce(storedKind(currentJson['entrant_kind']), dto);
+    assertFitsKind(entrant, dto);
     // Does this save move the pair: the ONE answer, asked by the audited form and the switch.
     const currentCode = currentJson['ruleset_code'] as string | undefined;
     const currentVersionRaw = currentJson['ruleset_version'] as string | undefined;
@@ -3468,6 +3478,7 @@ export class EventsService {
         storedSettings: currentJson['ruleset_config'],
         storedScoring: currentJson['scoring_config_json'],
         patch: dto.rulesetConfig,
+        entrant,
       });
       updates['ruleset_config'] = next.rulesetConfig;
       if (next.seededScoring) {
@@ -3482,6 +3493,7 @@ export class EventsService {
         code: currentCode ?? 'TF_v1',
         stored: currentJson['ruleset_config'],
         patch: dto.rulesetConfig,
+        entrant,
       });
     }
 
@@ -3748,7 +3760,8 @@ export class EventsService {
     }
     refuseNonTfBase(code);
 
-    const fork = await this.createCodedFork(row, code, version, orgId, userId);
+    const { tfConfig, swapRuleLeftOut } = forkSettingsOf(row['ruleset_config']);
+    const fork = await this.createCodedFork(tfConfig, code, version, orgId, userId);
     // Re-point only the pointer. Scoring is byte-identical (same engine, same
     // config), so ruleset_config and scoring_config_json are left untouched. A
     // failed re-point leaves an unreferenced private fork — harmless.
@@ -3763,6 +3776,7 @@ export class EventsService {
       fromVersion: version,
       toCode: fork['code'],
       forkId: fork['id'],
+      ...(swapRuleLeftOut ? { swapRuleLeftOut } : {}),
     });
     // The bouts not yet started point at the fork too: the organisation edits
     // the fork from here on, and a bout left on the built-in would not follow.
@@ -3772,11 +3786,11 @@ export class EventsService {
   }
 
   /**
-   * Build and insert the private coded fork for `tournamentRow`, capturing its
-   * current ruleset_config as the fork's tf_config and its grammar as columns.
+   * Build and insert the private coded fork of a Tournament: its settings as the
+   * fork's tf_config (`forkSettingsOf`) and its pair's grammar as columns.
    */
   private async createCodedFork(
-    tournamentRow: Record<string, unknown>,
+    tfConfig: Record<string, unknown>,
     code: string,
     version: string,
     orgId: string,
@@ -3791,7 +3805,7 @@ export class EventsService {
       name: `${await this.systemRulesetName(code)} (customised)`,
       ownerOrganizationId: orgId,
       actorUserId: userId,
-      tfConfig: (tournamentRow['ruleset_config'] as Record<string, unknown>) ?? {},
+      tfConfig,
       grammar,
     });
     const { data: fork, error } = await this.supabase.service
@@ -3838,22 +3852,31 @@ export class EventsService {
     return (data as { name: string } | null)?.name ?? code;
   }
 
-  /** Best-effort append to audit_log; a fork must not fail because logging did. */
+  /**
+   * Best-effort append to audit_log; a fork must not fail because logging did. A write that fails
+   * is logged with the Tournament and the payload: the audit is the only trace of a swap rule the
+   * fork left out (`swapRuleLeftOut`).
+   */
   private async writeForkAudit(
     actorUserId: string,
     tournamentId: string,
     payload: Record<string, unknown>,
   ): Promise<void> {
+    const notWritten = (reason: string) =>
+      this.logger.warn(
+        `The fork audit of Tournament ${tournamentId} was not written (${reason}): ${JSON.stringify(payload)}`,
+      );
     try {
-      await insertAuditLog(this.supabase.service, {
+      const { error } = await insertAuditLog(this.supabase.service, {
         actorUserId: actorUserId === 'unknown' ? null : actorUserId,
         action: 'tournament.ruleset.fork',
         entityType: 'tournament',
         entityId: tournamentId,
         payload,
       });
+      if (error) notWritten(databaseReason(error));
     } catch {
-      // swallow — the fork + re-point are the source of truth
+      notWritten('the write threw');
     }
   }
 
@@ -3983,6 +4006,7 @@ export class EventsService {
       ...move,
       storedSettings: row['ruleset_config'],
       storedScoring: row['scoring_config_json'],
+      entrant: storedKind(row['entrant_kind']),
     });
     const next: NextRules = {
       rulesetCode: move.toCode,

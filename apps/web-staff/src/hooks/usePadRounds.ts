@@ -24,7 +24,7 @@ import { elapsedActiveMs, type ClockState } from '../components/scoreboard-clock
 import { boutNames } from '../lib/held-hit';
 import { endRefusalMessage } from '../lib/refusal-copy';
 import type { PressedOn } from '../offline/db';
-import { padSeries, type PadSeries, type ServerRounds } from '../offline/pad-series';
+import { boutOver, padSeries, type PadSeries, type ServerRounds } from '../offline/pad-series';
 import { forgotten, showSeries, type SeriesMemory } from '../offline/pad-series-memory';
 import { queueRoundPress } from '../offline/press-queue';
 import type { SyncEngine } from '../offline/sync';
@@ -79,7 +79,7 @@ function useServerRounds(match: MatchInfo): ServerRounds {
     () => ({
       currentRound: currentRound ?? 1,
       awaitingRoundAdvance: !!awaitingRoundAdvance,
-      over: status === 'completed' || status === 'voided',
+      over: boutOver(status),
       roundsJson,
       redScore,
       blueScore,

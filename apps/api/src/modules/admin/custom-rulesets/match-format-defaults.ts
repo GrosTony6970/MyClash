@@ -11,6 +11,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { MatchFormatConfigSchema, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import { inEngineWords } from '../../events/tournament-config';
+import { assertSwapRulePlayable } from '../../events/swap-rule';
 
 const TOP_KEYS = Object.keys(MatchFormatConfigSchema.shape);
 
@@ -20,6 +21,7 @@ const INNER_KEYS: Record<string, string[]> = {
   bestOf: Object.keys(MatchFormatConfigSchema.shape.bestOf.unwrap().shape),
   levelAtTime: Object.keys(MatchFormatConfigSchema.shape.levelAtTime.unwrap().shape),
   venuesPerRound: Object.keys(MatchFormatConfigSchema.shape.venuesPerRound.unwrap().shape),
+  teamSwap: Object.keys(MatchFormatConfigSchema.shape.teamSwap.unwrap().shape),
 };
 
 function unknownKeys(format: Record<string, unknown>): string[] {
@@ -38,7 +40,10 @@ function unknownKeys(format: Record<string, unknown>): string[] {
   return unknown;
 }
 
-/** The format to store: null for none, else the author's own keys as sent. A 400 otherwise. */
+/**
+ * The format to store: null for none, else the author's own keys as sent. A 400 otherwise, and for
+ * a swap rule the rest of the format cannot play: a club ruleset serves team Tournaments too.
+ */
 export function validateMatchFormatDefaults(raw: unknown): Record<string, unknown> | null {
   if (raw === null || raw === undefined) return null;
   if (typeof raw !== 'object' || Array.isArray(raw)) {
@@ -49,7 +54,7 @@ export function validateMatchFormatDefaults(raw: unknown): Record<string, unknow
   if (unknown.length > 0) {
     throw new BadRequestException(`Unknown match format setting: ${unknown.join(', ')}`);
   }
-  inEngineWords(() => normalizeMatchFormatConfig(format));
+  assertSwapRulePlayable(inEngineWords(() => normalizeMatchFormatConfig(format)));
   return format;
 }
 

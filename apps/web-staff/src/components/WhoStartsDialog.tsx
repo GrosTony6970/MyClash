@@ -34,7 +34,7 @@ function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
  * focus went somewhere else meanwhile. After Cancel, or when the opener stays live (the round
  * break's button, "Change fighter"), the trap has already given it back and this does nothing.
  */
-function useFocusBackAfterPress(open: boolean, pressing: boolean) {
+export function useFocusBackAfterPress(open: boolean, pressing: boolean) {
   const opener = useRef<HTMLElement | null>(null);
   // A layout effect: it runs before the trap (a passive effect) moves the focus into the dialog.
   useLayoutEffect(() => {

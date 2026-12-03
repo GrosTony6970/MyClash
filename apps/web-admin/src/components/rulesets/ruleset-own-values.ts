@@ -17,6 +17,8 @@ import {
   TFv1DefaultConfig,
   type DoublePenaltySpec,
 } from '@myclash/rulesets';
+import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
+import type { TeamSwapRule } from '@myclash/types/team-swap';
 
 /** A ruleset's own match format as stored: any subset, keys the box does not show included. */
 export type OwnMatchFormat = Record<string, unknown>;
@@ -128,6 +130,33 @@ export function withOwn(
   const { parent, phase } = PHASED[leaf];
   const current = own[parent];
   return { ...own, [parent]: { ...(isObject(current) ? current : {}), [phase]: value } };
+}
+
+// ── The swap rule (slice 3a, call 3) ─────────────────────────────────────────
+
+/**
+ * The ruleset's own swap rule: one value, never three leaves, read by its three keys only. Never
+ * through the bounds of `every`: a rule being typed ("4" on the way to "45") stays on screen, and
+ * the box's Save waits on `swapHeld` until it fits. The engine holds no rule to follow
+ * (`DEFAULT_MATCH_FORMAT_CONFIG` has no `teamSwap`), so anything else reads as none.
+ */
+export function ownTeamSwap(own: OwnMatchFormat): TeamSwapRule | null {
+  const rule = own['teamSwap'];
+  if (!isObject(rule)) return null;
+  const { count, every, who } = rule;
+  const known =
+    typeof count === 'string' &&
+    Object.hasOwn(EVERY_BOUNDS, count) &&
+    typeof every === 'number' &&
+    (who === 'together' || who === 'alternating');
+  return known ? { count: count as TeamSwapRule['count'], every, who } : null;
+}
+
+/** `own` with `rule` stored whole; "No swap rule" leaves the key out (a ruleset saves whole). */
+export function withTeamSwap(own: OwnMatchFormat, rule: TeamSwapRule | null): OwnMatchFormat {
+  const next = { ...own };
+  delete next['teamSwap'];
+  return rule ? { ...next, teamSwap: rule } : next;
 }
 
 /** What a Save stores: null when the ruleset sets nothing of its own. */

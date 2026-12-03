@@ -11,7 +11,8 @@
  * version's settings, as a move to another code always did (ruling "Club
  * version", 2026-10-18). A caller's own patch, sent with the move, goes on top
  * of either. A stored row is fully parsed, so its keys win; the defaults fill
- * only what a stored row lacks (an empty or a legacy row). A club formula
+ * only what a stored row lacks (an empty or a legacy row), never a swap rule
+ * its match format left out (`settingsAfterMove`). A club formula
  * stores only its own seed and the patch (ruling "Club move", 2026-10-20).
  *
  * The buttons follow the same rule (operator ruling "Draft switch",
@@ -36,11 +37,10 @@ import {
   normalizeTournamentScoringConfig,
   validateTournamentRulesetConfig,
 } from './tournament-config';
+import { assertSwapRulePlayable, objectOr } from './swap-rule';
+import type { EntrantKind } from './tournament-kind';
 
 type Settings = Record<string, unknown>;
-
-const objectOr = (value: unknown): Settings =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Settings) : {};
 
 /** `settings` without its `key`: a copy, the key gone. */
 function without(settings: Settings, key: string): Settings {
@@ -64,24 +64,37 @@ function engineFormatOr(stored: unknown): unknown {
 }
 
 /**
+ * The sent match format on top of `own`. A swap rule sent as null is removed, never stored (call
+ * 6): the merge writes a null through, which the schema refuses.
+ */
+function formatAfterPatch(own: unknown, sent: unknown): unknown {
+  const merged = deepMergeJson(own, sent);
+  return objectOr(sent)['teamSwap'] === null ? without(objectOr(merged), 'teamSwap') : merged;
+}
+
+/**
  * `base` with the caller's `patch` on top: the ONE merge of a settings write (a save, a create, a
  * move). The base's match format is normalized BEFORE the sent one goes on top, so a stored legacy
  * key (`firstToPoints`, which the normalizer prefers to `pointCap`) cannot beat the organiser's
  * new value; it is written parsed (`parseMatchFormatConfig`), every key as the organiser set it.
  * The direction a venues bout counts in is resolved at read, never stored: a countdown Tournament
  * that tries venues and goes back to points counts down again. Throws the engine's ZodError on a
- * refused format: run it under `inEngineWords`.
+ * refused format: run it under `inEngineWords`. On a team Tournament, the merged format's swap rule
+ * is judged too (ruling 1288); never on an individual one, whose screens hide the rule (call 8).
  */
-function mergedSettings(base: unknown, patch: Settings | undefined): Settings {
+function mergedSettings(
+  base: unknown,
+  patch: Settings | undefined,
+  entrant: EntrantKind,
+): Settings {
   const stored = objectOr(base);
   const sent = patch ?? {};
   let settings = deepMergeJson(stored, without(sent, 'matchFormat')) as Settings;
   if (sent['matchFormat'] !== undefined) {
     const own = engineFormatOr(stored['matchFormat'] ?? {});
-    settings = {
-      ...settings,
-      matchFormat: parseMatchFormatConfig(deepMergeJson(own, sent['matchFormat'])),
-    };
+    const format = parseMatchFormatConfig(formatAfterPatch(own, sent['matchFormat']));
+    if (entrant === 'team') assertSwapRulePlayable(format);
+    settings = { ...settings, matchFormat: format };
   }
   return settings;
 }
@@ -97,9 +110,11 @@ export function settingsOfSave(save: {
   code: string;
   stored: unknown;
   patch?: Settings;
+  /** The kind in force, as written or stored: never a fail-to-default (call 8). */
+  entrant: EntrantKind;
 }): Settings {
   return inEngineWords(() => {
-    const settings = mergedSettings(save.stored, save.patch);
+    const settings = mergedSettings(save.stored, save.patch, save.entrant);
     const parsed = validateTournamentRulesetConfig(save.code, settings);
     return Object.fromEntries(
       Object.keys(parsed).flatMap((key) => (key in settings ? [[key, settings[key]]] : [])),
@@ -119,12 +134,14 @@ export function settingsOfSeed(seeded: {
   kind: ScoringStructure['kind'];
   seed: unknown;
   patch?: Settings;
+  entrant: EntrantKind;
 }): Settings {
   if (seeded.kind === 'formula') {
-    return settingsOfSave({ code: seeded.code, stored: seeded.seed, patch: seeded.patch });
+    const { code, seed, patch, entrant } = seeded;
+    return settingsOfSave({ code, stored: seed, patch, entrant });
   }
   return inEngineWords(() => {
-    const settings = mergedSettings(seeded.seed, seeded.patch);
+    const settings = mergedSettings(seeded.seed, seeded.patch, seeded.entrant);
     return validateTournamentRulesetConfig(seeded.code, settings);
   });
 }
@@ -145,10 +162,20 @@ function keepsStored(move: Pick<RulesetMove, 'fromCode' | 'toCode' | 'builtIn'>)
   return move.builtIn && move.fromCode === move.toCode;
 }
 
-/** The settings a move starts from, before the caller's patch (`settingsOfSeed` puts it on). */
+/**
+ * The settings a move starts from, before the caller's patch (`settingsOfSeed` puts it on). On a
+ * built-in's other version the stored keys win and the defaults fill what the row lacks, except the
+ * swap rule: its absence from a stored match format means "no rule" (call 3), so the defaults' rule
+ * (a super admin's `tf_config`) never comes back onto a format that holds none. A row with no
+ * match format (an empty or a legacy one) takes the defaults' rule.
+ */
 export function settingsAfterMove(move: RulesetMove): Record<string, unknown> {
   if (!keepsStored(move)) return move.defaults;
-  return deepMergeJson(move.defaults, move.stored) as Record<string, unknown>;
+  const kept = deepMergeJson(move.defaults, move.stored) as Settings;
+  const format: unknown = objectOr(move.stored)['matchFormat'];
+  // No stored format object (`objectOr` answers a new one), or one holding a rule: the merge stands.
+  if (objectOr(format) !== format || 'teamSwap' in objectOr(format)) return kept;
+  return { ...kept, matchFormat: without(objectOr(kept['matchFormat']), 'teamSwap') };
 }
 
 /**
@@ -178,6 +205,8 @@ export interface MoveRequest {
   storedScoring: unknown;
   /** Settings the caller sends with the move (the PATCH's `rulesetConfig`). */
   patch?: Record<string, unknown>;
+  /** The Tournament's kind in force, as stored or as the PATCH switches it (call 8). */
+  entrant: EntrantKind;
 }
 
 /** The rules after a move: the settings written, and the seeded scoring config or null when kept. */
@@ -203,7 +232,8 @@ export async function nextOfMove(
     scoringKindOf(supabase, registry, move.toCode, move.toVersion),
   ]);
   const seed = settingsAfterMove({ ...move, builtIn, stored: move.storedSettings, defaults });
-  const rulesetConfig = settingsOfSeed({ code: move.toCode, kind, seed, patch: move.patch });
+  const { toCode: code, patch, entrant } = move;
+  const rulesetConfig = settingsOfSeed({ code, kind, seed, patch, entrant });
   if (keepsStored({ ...move, builtIn })) return { rulesetConfig, seededScoring: null };
   const grammar = await resolveRulesetGrammar(supabase, registry, move.toCode, move.toVersion);
   const seedScoring = buildSeededScoringConfig(grammar, rulesetConfig, kind);

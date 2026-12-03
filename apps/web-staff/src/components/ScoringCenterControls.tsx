@@ -44,6 +44,8 @@ import {
 import type { MatchScoringData } from '../hooks/useMatchScoringData';
 import type { UseScoringSubmitResult } from '../hooks/useScoringSubmit';
 import { useTimeUpCue } from '../hooks/useTimeUpCue';
+import { useSwapBeep } from '../hooks/useSwapCue';
+import type { SwapBout } from '../lib/swap-cue';
 import type { UndoLast } from '../hooks/useUndoLast';
 import { PAD_KEYS } from '../lib/pad-keys';
 import { isDoubleLoss } from './is-double-loss';
@@ -125,6 +127,8 @@ interface ScoringCenterControlsProps {
   inSuddenDeath?: boolean;
   /** Take the bout one step down its chain: a row of the tablet's queue. */
   onAdvanceLevelResolution?: () => void;
+  /** What the swap cue reads of the bout (`useSwapCue`): the beep is rung here, where time ticks. */
+  swapBout: SwapBout | null;
 }
 
 /**
@@ -178,6 +182,7 @@ export function ScoringCenterControls({
   levelPending = null,
   inSuddenDeath = false,
   onAdvanceLevelResolution,
+  swapBout,
 }: ScoringCenterControlsProps) {
   const { t } = useI18n();
   // This column IS the pad, so it takes the pad scope. Needed in JS because
@@ -222,6 +227,7 @@ export function ScoringCenterControls({
   // The beep of "time is up", from the one live time of the screen. At the
   // limit whatever the clock counts: the bout ends there in both modes.
   useTimeUpCue(status, elapsedMs, limitSeconds === null ? null : limitSeconds * 1000);
+  useSwapBeep(swapBout, clockState, elapsedMs);
   // The remedy button, or nothing. Resolved HERE rather than where the chain is
   // read, because this is the only place holding the LIVE elapsed time: the
   // fetched clock is refreshed after a successful action, and a refused End is

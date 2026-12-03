@@ -4,15 +4,18 @@ import { useEffect, useState } from 'react';
 import { getPendingForMatch } from '../offline/outbox';
 import { db, holdsItsBout, type OutboxEntry } from '../offline/db';
 import { heldRowsOf } from '../offline/press-queue';
+import { sentRowsOf, type SentRow } from '../offline/sent-rows';
 
 /** What the tablet holds of one bout: the rows that wait, and whether the server refused one. */
 export interface PendingOutbox {
   entries: OutboxEntry[];
   /** A row of this bout that holds its bout (`holdsItsBout`) is held in the inbox. */
   held: boolean;
+  /** The hits of this bout the server took on this page, for the swap counter (`sent-rows.ts`). */
+  sent: SentRow[];
 }
 
-const NONE: PendingOutbox = { entries: [], held: false };
+const NONE: PendingOutbox = { entries: [], held: false, sent: [] };
 
 /**
  * The rows this match still has queued on the tablet, and whether the inbox
@@ -27,7 +30,11 @@ const NONE: PendingOutbox = { entries: [], held: false };
  * and none is refused). Read by two hooks, "none is refused" could reach a
  * draw before "the rows are gone": after "Discard all of this match" the
  * screen then closed a round on rows the tablet no longer held, and remembered
- * it.
+ * it. The hits the server took are read in the same transaction (`sent`): a
+ * hit that leaves the queue (`markSynced`) is in the one or in the other, so
+ * no draw counts it out of the swap counter of Exchanges. Unless the server's
+ * answer did not name its round (`keptHitOf`): that hit is in neither until
+ * the next list read, and the counter reads it low for that round trip.
  *
  * Re-reads on three triggers:
  *
@@ -54,12 +61,18 @@ export function usePendingOutbox(
   useEffect(() => {
     if (!matchId) return;
     let cancelled = false;
-    // One read transaction: a Discard or a refusal lands wholly before it or wholly after.
-    const read = db.transaction('r', db.outbox, db.rejected, () =>
-      Promise.all([getPendingForMatch(matchId), heldRowsOf(matchId)]),
+    // One read transaction: a Discard, a refusal or a send lands wholly before it or wholly after.
+    const read = db.transaction('r', db.outbox, db.rejected, db.synced, () =>
+      Promise.all([
+        getPendingForMatch(matchId),
+        heldRowsOf(matchId),
+        db.synced.where('matchId').equals(matchId).toArray(),
+      ]),
     );
-    void read.then(([entries, refused]) => {
-      if (!cancelled) setHolds({ entries, held: refused.some(holdsItsBout) });
+    void read.then(([entries, refused, synced]) => {
+      if (cancelled) return;
+      const sent = sentRowsOf(synced, performance.timeOrigin);
+      setHolds({ entries, held: refused.some(holdsItsBout), sent });
     });
     return () => {
       cancelled = true;

@@ -8,6 +8,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { RulesetForm } from '../../../../../src/components/rulesets/RulesetForm';
 import { DEFAULT_AFTERBLOW_GRAMMAR } from '../../../../../src/components/rulesets/AfterblowGrammarEditor';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { swapRefusalMessage } from '@/lib/rules-change-refusal';
 import { BackLink } from '@/components/BackLink';
 
 const apiUrl = getPublicApiUrl();
@@ -63,7 +64,8 @@ export default function NewRulesetPage() {
               body: data,
             });
             if (!r.ok) {
-              const message = failureMessage(r, t, t('admin.rulesets.actionFailed'));
+              const message =
+                swapRefusalMessage(r, t) ?? failureMessage(r, t, t('admin.rulesets.actionFailed'));
               if (message) setError(message);
               setBusy(false);
               return;

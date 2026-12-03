@@ -1159,6 +1159,17 @@ entry is a function the SERVER also calls on the same input, or a constant such
 a function takes, and none of them may reach for a database. Anything failing
 either test belongs server-side.
 
+**"Is a swap due" is not on the list, and needs no row** (slice 3a, call 4). It
+lives in the subpath `@myclash/types/team-swap`, beside `swapRuleRefusal`,
+`ruleInForce`, `swapPeriod` and `canSwap` (§7.4, "The swap rule"). The pad asks
+`swapDue`, and slice 4's TV will too. The server acts on no cue, so a
+`@myclash/rules` export of it would fail the first test above. The subpath
+imports no value from `@myclash/rules`, only types
+(`import type … from '@myclash/rules/pad'`): `swapDue` is arithmetic over
+numbers the caller already holds, so it gives the pad no new power over a score.
+Keep it so. A value imported from `@myclash/rules` into it would reach the pad
+through `@myclash/types`, and the gate below refuses that without a row.
+
 **The table above is the gate, not a description of one.** `pnpm
 quality:package-purity` parses these rows and refuses any value that reaches the
 pad from `@myclash/rules` without one — whether imported directly or re-exported
@@ -1252,6 +1263,77 @@ scoreboard show the venues won in the open round over N, beside "Round 2/3".
 Both count from the hit rows they already hold, by `isWonVenue`
 (`venuesCounterOnPad`, `venuesWonInRound`); nothing is added to the display
 payload.
+
+**The point cap's bound** (rulings 1237, 1285). The Tournament create and
+settings body takes a cap from 1 to 100 (`matchFormatSchema`, `events.dto.ts`),
+for every Tournament, individual and team. The three screens that set it (the
+wizard's Step 2, the settings Match format tab and the club ruleset box) offer
+up to 100. The engine's schema has no upper bound (`pointCap`, a positive whole
+number), and a club ruleset's own save parses through it. So a club ruleset
+saved through the API with a cap of 150 seeds a Tournament whose settings tab
+cannot save that cap until it is lowered. Named, not fixed.
+
+**The swap rule** (`teamSwap`; slice 3a; `docs/HIERARCHY.md`, "Swap rule").
+Beside the keys above, the same three places hold a team Tournament's swap rule:
+`{ count: 'exchanges' | 'points' | 'seconds'; every; who: 'together' | 'alternating' }`.
+
+- **Absent when unused.** The key is optional, with no default, and never null.
+  A present key would move every ruleset's fingerprint (`content-hash.ts`
+  normalises through the same schema). One rule per Tournament, not per phase.
+- **The rule itself** (`TeamSwapRuleSchema`,
+  `packages/rulesets/src/team-swap-schema.ts`). The object is strict: an unknown
+  key is a refusal. Its `superRefine` checks the legal pairs ("together" with
+  all three counts; "alternating" with exchanges or seconds) and the bounds of
+  `every`. The pairs and the bounds are one constant each, `COUNTS_OF_WHO` and
+  `EVERY_BOUNDS` (`@myclash/rulesets/team-swap-bounds`, a file with no import,
+  so a screen that reads it takes no zod; the screens offer the same pairs):
+  exchanges 1-50, points 1-100 (the cap's own bound), seconds 5-3600.
+- **The settings PATCH** (`teamSwapSchema`, `events.dto.ts`) takes a partial
+  rule: strict, every key optional, `every` a whole number inside the widest
+  bound of any count (1 to 3600, read from `EVERY_BOUNDS`). The
+  pair and the bound of each count are judged after the merge, by the schema.
+  `teamSwap: null` removes the key (`formatAfterPatch`, `ruleset-move-config.ts`);
+  null is never stored. A partial rule sent onto no stored rule is a 400.
+- **The refusal of the whole format.** One check reads the rest of the format:
+  `swapRuleRefusal` (`@myclash/types/team-swap`). Its one code today is
+  `swap_points_with_venues`, a points rule on a bout scored in venues (ruling
+  1288). It is not on the schema: an individual Tournament seeded from a club's
+  points rule may pick venues, and its format must still parse. The API asks it
+  through `assertSwapRulePlayable` (`events/swap-rule.ts`, a 400 named by the
+  code):
+  - on a team Tournament only, when a write carries a match format: the create,
+    the settings save and a ruleset switch (`mergedSettings`). The kind comes
+    from the row written or stored, never a default. A re-pin (and its preview)
+    sends no match format, so it asks nothing: a rule the refusal names that
+    arrives through a re-pin is stored, and `ruleInForce` gives it no cue
+    (below). An individual Tournament is never asked: its screens hide the rule,
+    so the organiser could never remove it;
+  - on every club ruleset save, whatever the Tournaments it serves
+    (`validateMatchFormatDefaults`).
+- **The fork.** "Customise this format" writes a club ruleset from the
+  Tournament's settings, copied raw. A rule the refusal names is left out
+  (`forkSettingsOf`), so the club ruleset is born legal and the fork is never
+  refused. The fork's audit row names the code (`swapRuleLeftOut`). An audit
+  write that fails does not fail the fork; it is logged with the Tournament and
+  the payload, so a rule left out is never silent.
+- **The rule in force.** A Basics save that switches the kind to team sends no
+  match format, so no check runs, and a team Tournament can hold a refused rule.
+  So `ruleInForce(format)` is the one reader of the rule: it answers the rule, or
+  null when `swapRuleRefusal` refuses it. The pad's cue reads the rule only
+  through it (§10.2, "The swap cue on the tablet"). No score reads the rule.
+- **The screens.** The wizard's Step 2 and the settings tab show the rule on a
+  team Tournament only (`entrant_kind` of `GET /tournaments/:id`,
+  `_shared/TeamSwapFields.tsx`). The club ruleset box always shows it, labelled
+  "team Tournaments only". All three draw one owner of the fields
+  (`src/components/TeamSwapControl.tsx`) and ask one check before a send
+  (`swapHeld`: the refusal, a pair its "who" does not allow, an `every` out of
+  bounds). A count the refusal names is not offered, and its reason is shown.
+  An `every` out of bounds says its bounds in words ("From 5 to 3600 seconds"),
+  which the field names to a screen reader with its unit.
+- **The rules lock.** A change of the rule is a named rules change, on three leaf
+  paths: `matchFormat.teamSwap.count`, `.every` and `.who`
+  (`packages/types/src/rules-change.ts`). A rule added or removed reads "None" on
+  its absent side.
 
 ---
 
@@ -1488,6 +1570,10 @@ after it is decided as it was fought (operator ruling "TF_v1 version", 2026-10-1
 - **A version move.** On a built-in, moving to its other version keeps the Tournament's settings; a
   club ruleset's other version is its content, so the settings follow it (`settingsAfterMove`,
   `apps/api/src/modules/events/ruleset-move-config.ts`, rulings "A version move", "Club version").
+  The built-in's defaults fill only what the stored row lacks, except the swap rule: a stored match
+  format with no `teamSwap` means "no rule", so a rule in the built-in's defaults (a super admin's
+  `tf_config`) does not come back on a version move or a re-pin to that version. A row with no
+  match format at all takes the defaults' rule.
 - **An unknown pair is refused** at every door that sets one (create, edit, the re-pin and its
   preview, the fork), before anything is written. A Tournament may be pinned to a draft and is scored
   as its draft.
@@ -1762,7 +1848,9 @@ HEMA events happen in sports halls, basements, and convention centers with hosti
 ### 10.2 Architecture
 
 Implemented in [`apps/web-staff/src/offline/`](../apps/web-staff/src/offline/) — `db.ts` (the
-Dexie store, six tables: `outbox` the queue, `synced`, `rejected` the refused rows the inbox
+Dexie store, six tables: `outbox` the queue, `synced` the rows the server took (a hit with what
+the swap counter reads of it until its list brings it, `sent-rows.ts`, `sent-store.ts`),
+`rejected` the refused rows the inbox
 shows, `reads` the copies of setup data and of bouts, `undone` and `undoNotices` for the undo),
 `outbox.ts`, `sync.ts` (`SyncEngine`), `press-queue.ts` and `press-send.ts` (the presses, and the
 order of a bout's rows), `pad-clock.ts` and `pad-series.ts` (the clock and the rounds on the
@@ -2009,7 +2097,22 @@ bouts is where an official sees that entries still wait.
 > count at once, which shows the hit as provisional, so a scored hit costs ONE read per
 > endpoint, at the end of its pass. A press that joins a send as it stops is said under the
 > send's last word, never as `syncing`. A hit the server took leaves the queue at once, so while
-> a long queue goes out the score reads low by the hits already taken, until the pass ends. Two
+> a long queue goes out the board reads low by the hits already taken, until the bout and its
+> lists are read again at the end of the pass. The board, its total, the round's Exchanges,
+> doubles and venues won, the venues counter, the doubles chip, the gold, and every round and End
+> decision behave as before (ruling 1294): they may read one hit low for a moment, never high,
+> and they lag together, so no decision mixes an exact count with a lagging board
+> (`hooks/sent-hits-swap-only.test.ts`). Only the swap cue's counter of Exchanges does not dip (rulings 1292, 1294): in the same
+> transaction `markSynced` keeps the round the server put the hit in (from its answer), with the
+> page's clock (`offline/sent-rows.ts`). `swapExchanges` counts it in that round, beside the
+> round's rows on the list and in the queue (never on top of a round view, which can be the
+> screen's memory drawn while the hit was queued: `lib/swap-exchanges.test.ts`), until a read of the list of
+> hits that left after that moment has landed: that list
+> holds it (the `client_uuid` dedupe), or it was voided or taken back since. Then it counts no
+> more, and its body is dropped. A hit the server answers as voided is not kept; a card and a
+> protest are not kept. A hit of another page counts nowhere: a reload reads everything again.
+> With no network nothing is sent, so nothing is kept: offline is unchanged. A board with no dip
+> (the server naming the hits its score holds) is a later slice. Two
 > passes that end close together each read the bout: an answer that lands after a later read's
 > answer is dropped, and no answer is dropped before that. Each press carries the bout screen's
 > sequence counter, which moves on only once the screen has drawn again; the store gives a press
@@ -2042,7 +2145,10 @@ bouts is where an official sees that entries still wait.
 > `unsentStarts`), a read that still says `scheduled` does not replace the rules the screen and the
 > kept copy hold when they ARE that copy, nor their edition (`withHeldRules`, the queue asked
 > before the read): the answer after the Start decides, and another copy than the screen showed
-> says "the organiser changed the rules of this match" (`nextShown`).
+> says "the organiser changed the rules of this match" (`nextShown`). A queued hit, card or
+> protest carries the bout clock's time as it is sent, never below 0:00 (`clockOnWire`,
+> `offline/clock-on-wire.ts`; ruling 1293). A Pause inside the Start's round trip can read a few
+> ms below 0, and the server refuses a time below 0. There is no upper bound: overtime is kept.
 >
 > **A level bout on the tablet (quick-win ruling 13, and the operator's ruling of 2026-10-12).**
 > A bout, or a round of a best-of bout, that is level when its time ends follows its phase's
@@ -2266,6 +2372,81 @@ bouts is where an official sees that entries still wait.
 >   words for a screen reader (`GearSideChips.tsx`, ruling 1185); an empty seat marks nobody. Every
 >   other word of the pad is under `pad.*`, so the public site, which loads `scoring` whole, carries
 >   only the three `scoring.onPiste` keys. The TV and the public page: §9.2.
+>
+> **The swap cue on the tablet (slice 3a; rulings 1227-1230, 1233, 1235, 1258, 1283, 1284,
+> 1287).** A team Tournament's swap rule (§7.4, "The swap rule") tells the official when the teams
+> change their Fighter. The cue is a beep and a lit button. The tablet decides it with no network.
+> It adds no queue kind and no server state, and it reaches no score.
+>
+> - **One owner.** `swapDue(format, corner, counters, answers)` (`@myclash/types/team-swap`) says
+>   whether a swap is due for one side: the highest swap this side has passed and not answered.
+>   It takes the bout's format, never a rule, and reads the rule through `ruleInForce`, so a rule
+>   the refusal names gives no cue. The light, the beep, the question at Resume and "Change
+>   fighter" all ask it, through `lib/swap-cue.ts`. Swap k falls at `k × every`. Together: both
+>   sides at every k. One team at a time: red at odd k, blue at even k. Two thresholds passed with
+>   no halt make one swap per side (ruling 1230). A Fighter's bout gets no cue, and neither does a
+>   side with one Slot and no Reserve. A side whose roster was not read gets the cue (`canSwap`).
+> - **The counters** (`swapCountsOf`: one set for both sides). Exchanges: the Exchanges of the
+>   open round, on the server's list, in the tablet's queue and taken by the server but not listed
+>   yet, "no exchange" included, cards not (rulings 1228, 1258, 1294). `swapExchanges` counts them
+>   from the rows, each once by `client_uuid`, in the round `padSeries` counts them in, by its own exported rules (`listedRound`, `queuedRound`, `serverStands`). Points: the board as the pad shows it, cards
+>   included (ruling 1284): the higher score, or in a bout that counts down the higher of
+>   `pointCap − score`. Seconds: the active time of the period. A time threshold counts only
+>   strictly under the period's limit.
+> - **The periods** (`swapPeriod`). A round is a period for every count, so each round counts from
+>   zero again, red first (ruling 1233). For a time rule each step of extra time is a period too:
+>   it runs from where the step put the clock (`max(0, limit − seconds)`) to the limit. The step
+>   applied comes from the clock's level steps (`pendingLevelStep(…, levelSteps − 1)`), never from
+>   the board, which is no longer level after the first hit of extra time. With no time limit a
+>   step opens no period. In sudden death a time rule says nothing; an exchange or point rule keeps
+>   counting (ruling 1229). The period key is `r<round>` for an exchange or point rule and
+>   `r<round>:s<step>` for a time rule.
+> - **The answers** (`offline/swap-answers.ts`; ruling 1235). Per bout, the tablet keeps the
+>   highest k answered per team and period, in the `reads` row `swap-answers/<matchId>`, keyed
+>   `<teamId>:<period key>`. A swap is due while its k is above the answer. Every write is a
+>   max-merge in one `rw` transaction (`answerSwap`), so two writers in any order give the same
+>   answers. "Swap" in the window, "Swap done", "Not now", and a "Change fighter" confirmed while
+>   a swap is due all answer it. A change and its answer are written in one transaction
+>   (`queueLineup`'s `answer`), also when the pick writes no row. So a void then a new Exchange
+>   does not cue twice, and a clock taken back never brings an answered swap back. Another tablet
+>   does not know the answers: it shows the cue once, and one tap clears it.
+> - **The Start forgets them.** `queuePress` deletes `swap-answers/<matchId>` in the press row's
+>   own transaction when it queues a Start. A Reset, a bracket re-fill and a fresh bout all pass
+>   through a new Start. "Start round N" forgets nothing: its round is its own period.
+>   `forgetBout` deletes the row too.
+> - **One reader.** `useSwapAnswers(matchId, pressTick, enabled)` is the screen's one reader of the
+>   answers, on a team bout only. It reads them again on the pad clock's press tick (so after a
+>   Start) and after every other writer (`reread`: the picker's Confirm and "Not now", "Swap
+>   done"). Until its first read lands, nothing is lit. A store it cannot read gives no answers, and
+>   says so in the console: an answered swap may light again (harmless), never a due one go dark. The question at Resume and "Change fighter" read
+>   the answers from the tablet at the tap: the screen's copy can lag one render, but a swap is
+>   never asked twice.
+> - **The beep** (`swapCue`, `lib/pad-cue.ts`; ruling 1287): a vibration of its own
+>   (`SWAP_PATTERN`) where the device can, and a tone of its own (`SWAP_TONE`, higher and shorter
+>   than time-up), because an iPad cannot vibrate. It fires in the one component that ticks
+>   (`useSwapBeep` in `ScoringCenterControls.tsx`), by the pure `nextBeep`. Each swap beeps once
+>   per screen, keyed by side, period key and k: a counter that dips and comes back does not beep
+>   twice, and extra time or round 2 beep their own k = 1. A reading at `idle` (a Reset) clears the
+>   memory. A `reset_clock` leaves the clock halted, so a swap already beeped lights again at its
+>   threshold and does not beep. The beep is armed only after the screen has seen the clock start
+>   running from a status it knew: a Start or a Resume. So a screen that opens never beeps for a
+>   count that jumps when its lists land. The cost, named: a tablet reloaded while the clock runs
+>   gives no beep until the next Resume. The light at the next halt still shows.
+> - **The light** (`swapLight`; ruling 1227) shows only at a halt of a bout in play that is not
+>   locked (`changeFighterLive`), when hits are entered. A named team's "Change fighter" is lit,
+>   reads "Swap due" (`pad.swap.due`), and proposes the next Fighter (`proposedNext`).
+>   `OnPisteLine` is unchanged. A team with no names gets "Swap done" (`SwapDoneButton`, in a slot
+>   of its own under the team's name in `ScoringColumn`), shown with a rule in force and enabled
+>   only while a swap is due on its side at a halt. Its tap answers the swap on this tablet.
+> - **The question at Resume** (`SwapDueDialog`, `askSwapThen`; ruling 1283). The Resume button,
+>   the Space key and the forced path of the resume warning all pass `onClockAction`, which first
+>   reads what is due at the tap. With nothing due, it resumes. Else a window "Swap due" lists each
+>   due side: a named team as 2b's list (`SideList`) with the next Fighter chosen, a team with no
+>   names as one line ("Paris: swap now"). "Swap" writes the changes with their answers, then the
+>   answers of the teams with no names, then resumes: `answerThen` is the one Confirm of every
+>   occasion. "Not now" answers, keeps who is on, and resumes (`notNowThen`): that swap is over,
+>   and the next question comes at the next threshold. "Back" writes nothing and presses nothing.
+>   A tablet that cannot read or write the answers resumes nothing and says so.
 >
 > **The server's own End or Halt.** The server stops the clock by itself, with no press of the
 > pad, in three places: a hit or a card that takes a bout to its cap (`endClockBestEffort`), a

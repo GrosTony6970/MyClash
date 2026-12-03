@@ -19,118 +19,82 @@
  * Confirm writes the changes, then runs what was asked for (the Start, or the round press; nothing
  * for "Change fighter"), so the queue holds the line-up before the press. Cancel writes nothing.
  * All of it is the tablet's own store: it works with no network.
+ *
+ * "Swap due" at Resume (slice 3a, call 17; rulings 1227, 1283): what is due is read from the
+ * tablet at the tap (Dexie wins over the screen's copy: never asked twice) and decided by the
+ * light's own `swapDue`. "Swap" writes the changes with their answers (one transaction each,
+ * `queueLineup`), then the Resume; "Not now" the answers, then the Resume; "Back" nothing. After
+ * Confirm and "Not now", the REQUIRED `onAnswered` has the screen read the answers again.
  */
 import { useCallback, useState } from 'react';
 import type { MatchInfo } from '../components/MatchView';
 import {
-  changesOf,
   isAnswered,
-  namedCorners,
-  questionOf,
+  isSwapQuestion,
   type PickerCorner,
-  type WhoStartsOccasion,
+  type SwapQuestion,
   type WhoStartsPicks,
   type WhoStartsQuestion,
 } from '../lib/fighter-picker';
-import { boutNames } from '../lib/held-hit';
-import { queueLineup } from '../offline/lineup-queue';
-import { readStandingRows } from '../offline/lineup-turn';
+import type { SwapTap } from '../lib/swap-cue';
 import type { SyncEngine } from '../offline/sync';
-import { writeHit } from './useScoringSubmit';
+import {
+  answerThen,
+  askSwapThen,
+  askThen,
+  changeOccasion,
+  notNowThen,
+  type AskOccasion,
+  type PickerQuestion,
+  type Proceed,
+} from './fighter-picker-taps';
+
+// The taps, with no React, live in `fighter-picker-taps.ts`; they are the picker's, so the picker
+// gives them out too.
+export {
+  answerThen,
+  askSwapThen,
+  askThen,
+  changeOccasion,
+  notNowThen,
+  questionFor,
+} from './fighter-picker-taps';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
-type Proceed = () => Promise<unknown> | void;
 
-/**
- * The question, read from the tablet at the tap. A bout with no named side reads nothing. Each
- * named side's rows are read without the change a pick now rewrites (`readStandingRows`), so a
- * correction's leaving Fighter is the one on before the mistaken pick (ruling 1187), at "Change
- * fighter" and at "Who starts?" alike.
- */
-export function questionFor(
-  match: MatchInfo,
-  occasion: WhoStartsOccasion,
-): Promise<WhoStartsQuestion | null> {
-  const corners = namedCorners(match);
-  if (corners.length === 0) return Promise.resolve(null);
-  const teamIds = corners.flatMap((corner) => {
-    const teamId = corner === 'red' ? match.redTeamId : match.blueTeamId;
-    return teamId ? [teamId] : [];
-  });
-  return readStandingRows(match.id, teamIds).then(({ union, standing }) =>
-    questionOf(match, union, occasion, standing),
-  );
-}
-
-/**
- * The tap: opens the question, or runs `proceed` at once when nothing is asked. A tablet that
- * cannot read who is on opens nothing and runs nothing: 'not_saved', as a hit it cannot write.
- */
-export async function askThen(
-  match: MatchInfo,
-  occasion: WhoStartsOccasion,
-  proceed: Proceed,
-  open: (question: WhoStartsQuestion) => void,
-): Promise<'not_saved' | undefined> {
-  let question: WhoStartsQuestion | null;
-  try {
-    question = await questionFor(match, occasion);
-  } catch (err) {
-    console.error('[pad] who is on could not be read on the tablet', err);
-    return 'not_saved';
-  }
-  if (question) open(question);
-  else await proceed();
-  return undefined;
-}
-
-/**
- * Confirm: the changes are written on the tablet (each turn decided as it is written), and only
- * then `proceed`. A side with no pick writes nothing and proceeds with nothing; a store that
- * refuses the write presses nothing either.
- */
-export async function answerThen(
-  match: MatchInfo,
-  question: WhoStartsQuestion,
-  picks: WhoStartsPicks,
-  proceed: Proceed,
-  syncEngine: Pick<SyncEngine, 'sendBehind'> | null | undefined,
-): Promise<'saved' | 'not_saved' | 'unanswered'> {
-  if (!isAnswered(question, picks)) return 'unanswered';
-  const bout = boutNames(match);
-  const written = await writeHit(
-    async () => {
-      for (const pick of changesOf(question, picks)) {
-        await queueLineup({ matchId: match.id, bout, pick });
-      }
-    },
-    syncEngine,
-    undefined,
-  );
-  if (written === 'saved') await proceed();
-  return written;
-}
-
+/** "Who starts?" and "Change fighter" (`WhoStartsDialog`). */
 export interface FighterPicker {
+  /** The question up; null while none is, or while the "Swap due" window is. */
   question: WhoStartsQuestion | null;
   picks: WhoStartsPicks;
   ready: boolean;
   /**
-   * From Confirm until what it writes is written (the line-ups, then the Start or the round
-   * press): the clock buttons stay busy, and a second Start asks nothing and presses nothing.
+   * From Confirm (or "Not now") until what it writes is written (the line-ups, then the press):
+   * the clock buttons stay busy, and a second Start or Resume asks nothing and presses nothing.
    */
   pressing: boolean;
   /** At the Start, or "Start round N": asks, or runs `proceed` at once. */
-  ask: (occasion: WhoStartsOccasion, proceed: Proceed) => Promise<void>;
+  ask: (occasion: AskOccasion, proceed: Proceed) => Promise<void>;
   /** "Change fighter" for one side, at a halt (call 8): asks; Confirm writes the change only. */
   askChange: (corner: PickerCorner) => Promise<void>;
   pick: (corner: PickerCorner, key: string) => void;
   confirm: () => Promise<void>;
+  /** Cancel, and the window's "Back": writes nothing and runs nothing. */
   cancel: () => void;
 }
 
+/** The picker with the "Swap due" window (slice 3a, call 17; `SwapDueDialog`). */
+export interface SwapPicker extends FighterPicker {
+  /** The window up; null otherwise. */
+  swap: SwapQuestion | null;
+  /** At Resume: opens "Swap due", or runs `proceed` at once when nothing is due. */
+  askSwap: (proceed: Proceed) => Promise<void>;
+  /** The window's "Not now": answers the swaps, keeps who is on, then runs `proceed`. */
+  notNow: () => Promise<void>;
+}
+
 interface Asked {
-  question: WhoStartsQuestion;
+  question: PickerQuestion;
   picks: WhoStartsPicks;
   proceed: Proceed;
 }
@@ -140,57 +104,119 @@ interface PickerArgs {
   syncEngine: Pick<SyncEngine, 'sendBehind'> | null | undefined;
   setError: (message: string | null) => void;
   t: Translate;
+  /** `useSwapAnswers`' `reread`: called after Confirm and "Not now" have written (call 17). */
+  onAnswered: () => void;
+  /** The cue's numbers at the screen's last draw (`useSwapCue` keeps them), read at a tap. */
+  swapTap: { readonly current: SwapTap | null };
 }
 
 /**
- * Confirm. The dialog closes at the tap, as a press acts at once; the writes follow. `pressing`
- * holds from the tap until they are written (closing C Minor 3): the Start stays busy.
+ * Confirm and "Not now". The dialog closes at the tap, as a press acts at once; the writes follow.
+ * `pressing` holds from the tap until they are written (closing C Minor 3): the Start stays busy.
+ * Then the screen reads the answers again (`onAnswered`): the writes may have answered a swap.
  */
 function useConfirm(asked: Asked | null, setAsked: (next: null) => void, args: PickerArgs) {
-  const { match, syncEngine, setError, t } = args;
+  const { match, syncEngine, setError, t, onAnswered } = args;
   const [pressing, setPressing] = useState(false);
+  const settle = useCallback(
+    async (write: () => Promise<string>, failed: string) => {
+      setAsked(null);
+      setError(null);
+      setPressing(true);
+      try {
+        if ((await write()) === 'not_saved') setError(t(failed));
+      } finally {
+        setPressing(false);
+        onAnswered();
+      }
+    },
+    [setAsked, setError, t, onAnswered],
+  );
   const confirm = useCallback(async () => {
     if (!asked || !isAnswered(asked.question, asked.picks)) return;
-    setAsked(null);
-    setError(null);
-    setPressing(true);
-    try {
-      const { question, picks, proceed } = asked;
-      const written = await answerThen(match, question, picks, proceed, syncEngine);
-      if (written === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
-    } finally {
-      setPressing(false);
-    }
-  }, [asked, setAsked, match, syncEngine, setError, t]);
-  return { confirm, pressing };
+    const { question, picks, proceed } = asked;
+    const write = () => answerThen(match, question, picks, proceed, syncEngine);
+    // A failed "Swap" has closed its window: "Tap it again" would point at nothing.
+    await settle(
+      write,
+      isSwapQuestion(question) ? 'pad.swap.notSaved' : 'scoring.lice.hitNotSaved',
+    );
+  }, [asked, settle, match, syncEngine]);
+  const notNow = useCallback(async () => {
+    const swap = asked?.question;
+    if (!asked || !swap || !isSwapQuestion(swap)) return;
+    await settle(() => notNowThen(match, swap, asked.proceed), 'pad.swap.notSaved');
+  }, [asked, settle, match]);
+  return { confirm, notNow, pressing };
 }
 
-/** The dialog's state, owned by the bout's screen (`MatchView`), shown by `WhoStartsDialog`. */
-export function useFighterPicker(args: PickerArgs): FighterPicker {
+/**
+ * The swap's two taps (call 17), reading the cue's numbers at the tap. Resume: as `ask`, a second
+ * one while a Confirm writes does nothing. "Change fighter" carries the swap due on its side; a
+ * store that cannot read the answers asks with none, and says so.
+ */
+function useSwapAsks(
+  args: PickerArgs,
+  picker: { ask: FighterPicker['ask']; open: (question: PickerQuestion, proceed: Proceed) => void },
+  pressing: boolean,
+) {
+  const { match, setError, swapTap, t } = args;
+  const { ask, open } = picker;
+  const askSwap = useCallback(
+    async (proceed: Proceed) => {
+      if (pressing) return;
+      const tap = swapTap.current;
+      // The numbers are kept at each draw (`useSwapCue`'s layout effect, before the first paint),
+      // so no real tap reaches this: it is unreachable after the first paint. If it ever fires,
+      // a due swap is skipped, so it leaves a trace before the Resume.
+      if (!tap) {
+        console.error('[pad] Resume was tapped before the swap numbers were kept: nothing asked');
+        await proceed();
+        return;
+      }
+      const opened = (swap: SwapQuestion) => open(swap, proceed);
+      const read = await askSwapThen(match, tap.matchFormat, tap.counters, proceed, opened);
+      if (read === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
+    },
+    [match, pressing, swapTap, open, setError, t],
+  );
+  // Nothing follows a change of fighter: the clock stays halted until the official resumes.
+  const askChange = useCallback(
+    async (corner: PickerCorner) => {
+      const occasion = await changeOccasion(match, swapTap.current, corner).catch((err) => {
+        console.error('[pad] the swaps due could not be read on the tablet', err);
+        return { kind: 'change', corner } as const;
+      });
+      await ask(occasion, () => undefined);
+    },
+    [ask, match, swapTap],
+  );
+  return { askSwap, askChange };
+}
+
+/** The dialogs' state, owned by `MatchView`, shown by `WhoStartsDialog` and `SwapDueDialog`. */
+export function useFighterPicker(args: PickerArgs): SwapPicker {
   const { match, setError, t } = args;
   const [asked, setAsked] = useState<Asked | null>(null);
-  const { confirm, pressing } = useConfirm(asked, setAsked, args);
+  const { confirm, notNow, pressing } = useConfirm(asked, setAsked, args);
+
+  const open = useCallback((question: PickerQuestion, proceed: Proceed) => {
+    const picks = Object.fromEntries(question.sides.map((side) => [side.corner, side.chosen]));
+    setAsked({ question, picks, proceed });
+  }, []);
 
   // The tap's own alert when the tablet cannot read who is on: the same as a hit it cannot write.
   // While a Confirm writes, a second Start (the Space key) would read the line-ups just written,
   // ask nothing and write a second Start the server refuses (closing C Minor 3): it does nothing.
   const ask = useCallback(
-    async (occasion: WhoStartsOccasion, proceed: Proceed) => {
+    async (occasion: AskOccasion, proceed: Proceed) => {
       if (pressing) return;
-      const read = await askThen(match, occasion, proceed, (question) => {
-        const picks = Object.fromEntries(question.sides.map((side) => [side.corner, side.chosen]));
-        setAsked({ question, picks, proceed });
-      });
+      const read = await askThen(match, occasion, proceed, (question) => open(question, proceed));
       if (read === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
     },
-    [match, pressing, setError, t],
+    [match, pressing, open, setError, t],
   );
-
-  // Nothing follows a change of fighter: the clock stays halted until the official resumes.
-  const askChange = useCallback(
-    (corner: PickerCorner) => ask({ kind: 'change', corner }, () => undefined),
-    [ask],
-  );
+  const { askSwap, askChange } = useSwapAsks(args, { ask, open }, pressing);
 
   const pick = useCallback((corner: PickerCorner, key: string) => {
     setAsked((now) => now && { ...now, picks: { ...now.picks, [corner]: key } });
@@ -198,15 +224,19 @@ export function useFighterPicker(args: PickerArgs): FighterPicker {
 
   const cancel = useCallback(() => setAsked(null), []);
 
+  const question = asked?.question ?? null;
   return {
-    question: asked?.question ?? null,
+    question: question && !isSwapQuestion(question) ? question : null,
+    swap: question && isSwapQuestion(question) ? question : null,
     picks: asked?.picks ?? {},
     ready: asked !== null && isAnswered(asked.question, asked.picks),
     pressing,
     ask,
     askChange,
+    askSwap,
     pick,
     confirm,
+    notNow,
     cancel,
   };
 }

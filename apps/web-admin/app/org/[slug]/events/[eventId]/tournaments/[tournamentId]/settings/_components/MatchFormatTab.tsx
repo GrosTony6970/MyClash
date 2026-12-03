@@ -12,6 +12,7 @@ import {
 } from '../../../_shared/match-format-form';
 import { LevelAtTimeEditor, levelChainsAreValid } from '../../../new/_wizard/LevelAtTimeEditor';
 import { RulesFormState } from '../../../_shared/RulesFormState';
+import { swapRefused, TeamSwapFields } from '../../../_shared/TeamSwapFields';
 import { NumberField, SelectField, VenuesFields } from './match-format-fields';
 import { useTabRules } from './useTabRules';
 import type { TabProps } from './tab-props';
@@ -95,7 +96,7 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
           defaultValue={start?.pointCap}
           onChange={(v) => set({ pointCap: v })}
           min={1}
-          max={50}
+          max={100}
         />
       )}
 
@@ -239,10 +240,17 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
         />
       )}
 
+      <TeamSwapFields rules={rules} venues={venues} start={start?.teamSwap} />
+
       <button
         type="button"
         onClick={() => void rules.saveTab()}
-        disabled={rules.saving || readOnly || !levelChainsAreValid(data.levelAtTime)}
+        disabled={
+          rules.saving ||
+          readOnly ||
+          !levelChainsAreValid(data.levelAtTime) ||
+          swapRefused(rules, venues)
+        }
         title={readOnlyWhy}
         className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
       >

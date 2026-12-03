@@ -37,6 +37,7 @@ import {
   type Penalty,
 } from '@myclash/ui';
 import { isSheetEntry, kindOf, type OutboxEntry } from './db';
+import { clockOnWire } from './clock-on-wire';
 import { createCardPricer, type PricedCard, type QueuedCardPricing } from './price-queued-cards';
 
 /**
@@ -124,7 +125,7 @@ function pendingPenaltyRow(entry: OutboxEntry, priced: PricedCard | null): Penal
     causes_match_forfeit: false,
     voided: false,
     occurred_at: entry.occurredAt,
-    clock_time_ms: entry.clockTimeMs ?? null,
+    clock_time_ms: clockOnWire(entry),
     pending: true,
   };
 }
@@ -234,7 +235,7 @@ export function pendingRowsForMatch(args: {
       // REQUIRED by `orderedWithNumbers`: without it the newest touch sorts
       // to #1 and the whole merged list renumbers wrongly.
       occurredAt: entry.occurredAt,
-      clockTimeMs: entry.clockTimeMs ?? null,
+      clockTimeMs: clockOnWire(entry),
       scoringSide: entry.firstStrikerColor ?? null,
       scoreDelta,
       defenderDelta,
@@ -257,7 +258,7 @@ function pendingProtestRow(entry: OutboxEntry, round: number | null): MatchProte
     team_id: entry.teamId ?? null,
     sequence: entry.sequence,
     round_number: round,
-    clock_time_ms: entry.clockTimeMs ?? null,
+    clock_time_ms: clockOnWire(entry),
     occurred_at: entry.occurredAt,
     voided: false,
     pending: true,

@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`52` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`53` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -128,6 +128,7 @@ the pass/fail record.
 | `50` | team members             | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 | `51` | schedule person clash    | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 | `52` | team lineup              | `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                 |
+| `53` | team swap                | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
 
 </div>
 
@@ -1472,6 +1473,28 @@ has no names:
 
 - `06-offline-sync.spec.ts` and `40-offline-bout.spec.ts` prove the same rows with no network.
 
+## The swap rule of a team Tournament (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/53-team-swap.spec.ts` saves a swap rule on the
+organiser's screens, then scores team bouts of the run's Event on the real pad (`E2E_STAFF_URL`,
+else `<base>/staff`) under "both teams together, every 3 exchanges". The red team is named (Anna,
+Ben and Cara on the seats); the blue team has no names.
+
+- **The rule**: the wizard stores "together, every 30 seconds"; "No swap rule" on the settings tab
+  stores no rule.
+- **The cue**: with no network the 3rd Exchange lights "Swap due". "Swap" puts Ben on, and the
+  answer holds at the next halt, after a reload and at the 4th Exchange. The change of fighter
+  reaches the server once. A Reset and a new Start forget the answer. "Change fighter" at a halt
+  answers its own side with no Resume.
+- **Not now**: "Not now" keeps who is on and writes no change of fighter; the answer holds after a
+  reload with no network.
+- **With the network** (the service worker blocked, so the spec can hold the page's requests): a
+  Pause inside the Start's round trip reads the clock below 0:00, and the "no exchange" entered
+  then reaches the server at 0:00; the 3rd Exchange sent and not yet in the list keeps "Swap due"
+  lit, and "Change fighter" answers it; with neither team named, a Reset and a Start with no "Who
+  starts?" forget the answers.
+- The window's keyboard and axe are in `tests/a11y/pad-offline-drill.spec.ts`.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1551,6 +1574,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 50  | A team's named members and rule 8       | `50-team-members.spec.ts`           | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 51  | One person in two places on the board   | `51-schedule-person-clash.spec.ts`  | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 52  | Who is on the piste in a team bout      | `52-team-lineup.spec.ts`            | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 53  | The swap rule, and its cue offline      | `53-team-swap.spec.ts`              | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow

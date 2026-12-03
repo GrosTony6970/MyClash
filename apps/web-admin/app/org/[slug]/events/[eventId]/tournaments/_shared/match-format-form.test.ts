@@ -74,6 +74,23 @@ describe('a venues form', () => {
   });
 });
 
+describe('the swap rule (slice 3a, call 6)', () => {
+  const RULE = { who: 'together', count: 'seconds', every: 30 } as const;
+
+  it('reads an absent rule as null, and a stored one as itself', () => {
+    expect(matchFormatForm(RULES).teamSwap).toBeNull();
+    const stored = { ...RULES, matchFormat: normalizeMatchFormatConfig({ teamSwap: RULE }) };
+    expect(matchFormatForm(stored).teamSwap).toEqual(RULE);
+  });
+
+  it('sends "No swap rule" as null, which a JSON body keeps', () => {
+    const body = matchFormatBody({ ...matchFormatForm(RULES), teamSwap: null });
+    expect(JSON.parse(JSON.stringify(body))).toMatchObject({
+      rulesetConfig: { matchFormat: { teamSwap: null } },
+    });
+  });
+});
+
 describe('matchFormatBody', () => {
   it('sends the match format under the settings and the afterblow mode under the scoring', () => {
     const body = matchFormatBody(matchFormatForm(RULES));

@@ -52,6 +52,18 @@ export const pad = {
     title: 'Changer de combattant · {team}',
     pick: 'Choisissez qui entre.',
   },
+  // Brouillon (slice 3a) : le signal de changement d'un tournoi par équipes.
+  swap: {
+    due: 'Changement dû',
+    dueFor: 'Changement dû pour {team} : changer de combattant',
+    done: 'Changement fait',
+    doneFor: 'Changement fait pour {team}',
+    notSaved: "Le changement n'a pas été noté sur cette tablette. Réessayez.",
+    nowFor: '{team} : changement maintenant',
+    swap: 'Changer',
+    notNow: 'Pas maintenant',
+    back: 'Retour',
+  },
   gear: {
     onPiste: 'En piste :',
   },

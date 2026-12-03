@@ -69,6 +69,24 @@ export const pad = {
     // Shown while nothing is picked (a bout with nobody on yet, ruling 1204).
     pick: 'Pick who goes on.',
   },
+  // A team bout's swap rule, at a halt (slice 3a, call 17; ruling 1227).
+  swap: {
+    // On the lit "Change fighter" of a team with names, and above "Swap done" of a team without.
+    due: 'Swap due',
+    // The lit "Change fighter"'s name for a screen reader.
+    dueFor: 'Swap due for {team}: change fighter',
+    // A team with no names: the official saw the swap, the tablet notes it (design decision 2b).
+    done: 'Swap done',
+    doneFor: 'Swap done for {team}',
+    notSaved: 'The swap was not noted on this tablet. Try again.',
+    // The window at Resume, titled "Swap due" (ruling 1283): a team with no names gets one line.
+    nowFor: '{team}: swap now',
+    swap: 'Swap',
+    // The swap is noted, who is on stays on, and the clock runs.
+    notNow: 'Not now',
+    // Writes nothing and presses nothing.
+    back: 'Back',
+  },
   gear: {
     // Read before the name on the gear chip of the member on the piste (ruling 1185).
     onPiste: 'On the piste:',

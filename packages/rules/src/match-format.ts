@@ -191,6 +191,15 @@ export interface MatchFormatConfig {
    * rather than fight all N. Read only in venues mode.
    */
   stopWhenDecided: boolean;
+  /** Absent when unused, never null: a present key would move every ruleset's fingerprint. */
+  teamSwap?: TeamSwapRule;
+}
+
+/** Every `every` of `count`, both teams swap, or one at a time from red. Pairs, bounds: the schema. */
+export interface TeamSwapRule {
+  count: 'exchanges' | 'points' | 'seconds';
+  every: number;
+  who: 'together' | 'alternating';
 }
 
 /**

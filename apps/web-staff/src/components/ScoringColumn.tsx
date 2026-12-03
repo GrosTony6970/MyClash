@@ -98,6 +98,8 @@ interface ScoringColumnProps {
   scoring: MatchScoringData;
   /** "Change fighter" of a team with a named member: it sits on the team's `OnPisteLine`. */
   changeFighter?: ReactNode;
+  /** "Swap done" of a team with no names, under its name (`SwapDoneButton`). */
+  swapDone?: ReactNode;
 }
 
 // raw-color-exempt -- penalty-card colours are DOMAIN values, not decoration:
@@ -151,6 +153,7 @@ export function ScoringColumn({
   onPenaltyRecorded,
   scoring,
   changeFighter,
+  swapDone,
 }: ScoringColumnProps) {
   const { t } = useI18n();
   const { padScope } = useScoringTheme();
@@ -341,6 +344,7 @@ export function ScoringColumn({
       <OnPisteLine side={boutSide} rows={scoring.lineups}>
         {!readOnly && changeFighter}
       </OnPisteLine>
+      {!readOnly && swapDone}
 
       {/* Card-counter chips (ruleset-driven), then the protest button: the chips
           show, the button records. */}

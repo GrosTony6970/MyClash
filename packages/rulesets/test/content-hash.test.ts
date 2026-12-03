@@ -111,6 +111,37 @@ describe('canonicalizeScoringBehaviour — coded', () => {
   });
 });
 
+describe('the swap rule and the fingerprint', () => {
+  const builtIn: CodedScoringBehaviour = {
+    ...codedBase,
+    matchFormat: null,
+    winBonus: null,
+    doublePenaltyFormula: null,
+  };
+  const copyFormat = { pointCap: 7, bestOf: { bracket: 3 }, timeLimitsSeconds: { pool: 120 } };
+  const copy: CodedScoringBehaviour = { ...builtIn, matchFormat: copyFormat, winBonus: 3 };
+  const withRule = (teamSwap: Record<string, unknown>) =>
+    hashOf({ ...copy, matchFormat: { ...copyFormat, teamSwap } });
+
+  it('a ruleset with no swap rule keeps the fingerprint it had before the key existed', () => {
+    // Captured at dcf549fc1, before the match format knew `teamSwap`: the sha256 the API stores
+    // is taken over exactly these strings.
+    expect(hashOf(builtIn)).toBe(
+      '{"afterblowMode":"deductive","doublePenaltyFormula":null,"engine":"TF_v1@1.0.0","grammar":{"afterblowFixedValue":1,"afterblowValuation":"fixed","hasAfterblow":true,"targets":[{"name":"deep","value":2},{"name":"shallow","value":1}]},"kind":"coded","matchFormat":{"bestOf":{"bracket":1,"finals":1,"pool":1},"levelAtTime":{"bracket":[{"kind":"extra_time","seconds":60},{"kind":"sudden_death"}],"finals":[{"kind":"extra_time","seconds":60},{"kind":"sudden_death"}],"pool":[{"kind":"draw"}]},"maxDoubleHitOutcome":"double_loss_zero_scores","maxDoubleHits":4,"pointCap":10,"scoringDirection":"normal","scoringUnit":"points","softClockLimitSeconds":5,"stopWhenDecided":true,"timeLimitsSeconds":{"bracket":90,"finals":90,"pool":90},"timerMode":"countdown","venuesPerRound":{"bracket":5,"finals":5,"pool":5}},"winBonus":null}',
+    );
+    expect(hashOf(copy)).toBe(
+      '{"afterblowMode":"deductive","doublePenaltyFormula":null,"engine":"TF_v1@1.0.0","grammar":{"afterblowFixedValue":1,"afterblowValuation":"fixed","hasAfterblow":true,"targets":[{"name":"deep","value":2},{"name":"shallow","value":1}]},"kind":"coded","matchFormat":{"bestOf":{"bracket":3,"finals":1,"pool":1},"levelAtTime":{"bracket":[{"kind":"extra_time","seconds":60},{"kind":"sudden_death"}],"finals":[{"kind":"extra_time","seconds":60},{"kind":"sudden_death"}],"pool":[{"kind":"draw"}]},"maxDoubleHitOutcome":"double_loss_zero_scores","maxDoubleHits":4,"pointCap":7,"scoringDirection":"normal","scoringUnit":"points","softClockLimitSeconds":5,"stopWhenDecided":true,"timeLimitsSeconds":{"bracket":90,"finals":90,"pool":120},"timerMode":"countdown","venuesPerRound":{"bracket":5,"finals":5,"pool":5}},"winBonus":3}',
+    );
+  });
+
+  it('two different rules give two fingerprints; one rule in another key order gives one', () => {
+    const together = withRule({ count: 'seconds', every: 30, who: 'together' });
+    expect(together).not.toBe(hashOf(copy));
+    expect(together).not.toBe(withRule({ count: 'seconds', every: 30, who: 'alternating' }));
+    expect(together).toBe(withRule({ who: 'together', every: 30, count: 'seconds' }));
+  });
+});
+
 describe('canonicalizeScoringBehaviour — formula', () => {
   it('changes when the score formula AST changes', () => {
     const changed: FormulaScoringBehaviour = {

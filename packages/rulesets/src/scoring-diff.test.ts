@@ -33,6 +33,7 @@ const matchFormat = {
   scoringUnit: 'points',
   venuesPerRound: { pool: 5, swiss: 5, bracket: 5, finals: 7 },
   stopWhenDecided: true,
+  teamSwap: { count: 'seconds', every: 30, who: 'together' },
 };
 const grammar = {
   targets: [
@@ -207,6 +208,51 @@ describe('scoringDiff — leaf coverage', () => {
       { canonical: after, buttons: NO_BUTTONS },
     ).map((c) => c.path);
     expect(paths).toEqual(['matchFormat.pointCap', 'winBonus', 'unknown']);
+  });
+});
+
+describe('scoringDiff — the swap rule (slice 3 plan, call 7)', () => {
+  const noRule = structuredClone(coded);
+  delete (noRule['matchFormat'] as Record<string, unknown>)['teamSwap'];
+  const diff = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+    scoringDiff(
+      { canonical: before, buttons: NO_BUTTONS },
+      { canonical: after, buttons: NO_BUTTONS },
+    );
+
+  it('keeps the rule in the canonical, absent when unused', () => {
+    expect((coded['matchFormat'] as Record<string, unknown>)['teamSwap']).toEqual(
+      matchFormat.teamSwap,
+    );
+    expect(noRule['matchFormat']).not.toHaveProperty('teamSwap');
+  });
+
+  it('lists its three leaves, absent before, when a rule is added', () => {
+    expect(diff(noRule, coded)).toEqual([
+      { path: 'matchFormat.teamSwap.count', before: undefined, after: 'seconds' },
+      { path: 'matchFormat.teamSwap.every', before: undefined, after: 30 },
+      { path: 'matchFormat.teamSwap.who', before: undefined, after: 'together' },
+    ]);
+  });
+
+  it('lists its three leaves, absent after, when the rule is removed', () => {
+    expect(diff(coded, noRule)).toEqual([
+      { path: 'matchFormat.teamSwap.count', before: 'seconds', after: undefined },
+      { path: 'matchFormat.teamSwap.every', before: 30, after: undefined },
+      { path: 'matchFormat.teamSwap.who', before: 'together', after: undefined },
+    ]);
+  });
+
+  it('lists only the leaves an edit moved', () => {
+    const edited = withValue(
+      withValue(coded, 'matchFormat.teamSwap.every', 3),
+      'matchFormat.teamSwap.count',
+      'exchanges',
+    );
+    expect(diff(coded, edited)).toEqual([
+      { path: 'matchFormat.teamSwap.count', before: 'seconds', after: 'exchanges' },
+      { path: 'matchFormat.teamSwap.every', before: 30, after: 3 },
+    ]);
   });
 });
 

@@ -475,3 +475,18 @@ describe('venues scoring config', () => {
     ).toBe(50);
   });
 });
+
+describe('the swap rule', () => {
+  it('the default holds no swap rule: absent when unused, never null', () => {
+    // A present key would move every ruleset's fingerprint.
+    const parsed = MatchFormatConfigSchema.parse({});
+    expect(parsed).toEqual(DEFAULT_MATCH_FORMAT_CONFIG);
+    expect('teamSwap' in parsed).toBe(false);
+    expect('teamSwap' in normalizeMatchFormatConfig({ pointCap: 7 })).toBe(false);
+  });
+
+  it('a format holding only teamSwap keeps it', () => {
+    const teamSwap = { count: 'seconds', every: 30, who: 'together' } as const;
+    expect(parseMatchFormatConfig({ teamSwap }).teamSwap).toEqual(teamSwap);
+  });
+});

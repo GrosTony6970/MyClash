@@ -9,7 +9,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { padSeries } from '../offline/pad-series';
 import { bout, hit, start } from '../offline/pad-series.fixtures';
-import { quarantine } from '../offline/outbox';
+import { markSynced, quarantine } from '../offline/outbox';
 import { addLineup, clearAll } from '../offline/sync.lineup.fixtures';
 import { addHit } from '../offline/sync.press.fixtures';
 import { usePendingOutbox, type PendingOutbox } from './usePendingOutbox';
@@ -52,6 +52,16 @@ describe('usePendingOutbox', () => {
     await quarantine(id, 'refused', 'match_locked');
 
     expect((await holdsOf('m1')).held).toBe(true);
+  });
+
+  it('a hit the server took is read with the queue, as kept (rulings 1292, 1294)', async () => {
+    const id = await addHit('m1', 'hit-1');
+    await markSynced(id, 'hit-1', 'm1', 1, 'srv-1', undefined, { round_number: 1 });
+
+    const holds = await holdsOf('m1');
+
+    expect(holds.entries).toEqual([]);
+    expect(holds.sent.map(({ clientUuid }) => clientUuid)).toEqual(['hit-1']);
   });
 
   it('so padSeries keeps the tablet’s round view of a best-of bout', async () => {

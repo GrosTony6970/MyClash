@@ -28,6 +28,7 @@
  * queue in the transaction that writes it (`queueLineup`, call 5), never here.
  */
 import { onPisteOf, proposedNext, type BoutTeam, type OnPiste } from '@myclash/types/lineups';
+import type { SwapDue } from '@myclash/types/team-swap';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
 import type { ClockStatus } from '../components/scoreboard-clock';
@@ -36,6 +37,7 @@ import type { LineupPick } from '../offline/lineup-turn';
 import { namedMembers } from './bout-read';
 import { boutNames } from './held-hit';
 import { firstNumberOf } from './reserve-number';
+import type { SwapDueSide } from './swap-cue';
 
 type Translate = Parameters<typeof onPisteLabel>[1];
 export type PickerCorner = 'red' | 'blue';
@@ -66,8 +68,22 @@ export interface SideQuestion {
   taken: Record<string, number>;
 }
 
+/** "Swap due" at Resume (slice 3a, call 17): each side a swap is due on, with the swap it answers. */
+export interface SwapOccasion {
+  kind: 'swap';
+  corners: readonly SwapDueSide[];
+}
+
+/**
+ * Why the picker asks. "Change fighter" opened while a swap is due on its side carries that swap
+ * (`answer`): its Confirm answers it. Opened with nothing due it answers nothing (a manual change
+ * never moves the next swap).
+ */
 export type WhoStartsOccasion =
-  { kind: 'start' } | { kind: 'round'; round: number } | { kind: 'change'; corner: PickerCorner };
+  | { kind: 'start' }
+  | { kind: 'round'; round: number }
+  | { kind: 'change'; corner: PickerCorner; answer?: SwapDue }
+  | SwapOccasion;
 
 export interface WhoStartsQuestion {
   occasion: WhoStartsOccasion;
@@ -213,8 +229,11 @@ export function questionOf(
     const entries = pickerEntries(team);
     const before = standing[teamId] ?? union;
     const side = { corner, teamId, teamName, entries, taken: takenBy(entries, before, teamId) };
-    if (occasion.kind === 'change') {
-      return corner === occasion.corner
+    // "Swap due" asks each due side as "Change fighter" asks its one: on the next Fighter.
+    if (occasion.kind === 'change' || occasion.kind === 'swap') {
+      const asked =
+        occasion.kind === 'change' ? [occasion.corner] : occasion.corners.map((due) => due.color);
+      return asked.includes(corner)
         ? [{ ...side, ...proposal(team, entries, before, teamId) }]
         : [];
     }
@@ -227,18 +246,79 @@ export function questionOf(
   return first ? { occasion, sides: [first, ...rest] } : null;
 }
 
+/**
+ * "Swap due" at Resume (slice 3a, call 17): the named due sides' lists, each on the next Fighter
+ * (`questionOf`), and one line for each due side with no names. Both may be empty, not together.
+ */
+export interface SwapQuestion {
+  occasion: SwapOccasion;
+  sides: SideQuestion[];
+  lines: { corner: PickerCorner; teamName: string }[];
+}
+
+/** The window's question: the due sides `questionOf` listed, and a line for each other one. */
+export function swapQuestionOf(
+  match: MatchInfo,
+  occasion: SwapOccasion,
+  sides: SideQuestion[],
+): SwapQuestion {
+  const bout = boutNames(match);
+  const lines = occasion.corners
+    .filter(({ color }) => !sides.some((side) => side.corner === color))
+    .map(({ color }) => ({ corner: color, teamName: color === 'red' ? bout.red : bout.blue }));
+  return { occasion, sides, lines };
+}
+
+/** The window's question, not "Who starts?" nor "Change fighter". */
+export const isSwapQuestion = (
+  question: WhoStartsQuestion | SwapQuestion,
+): question is SwapQuestion => 'lines' in question;
+
 const pickedEntry = (side: SideQuestion, picks: WhoStartsPicks) =>
   side.entries.find((entry) => entry.key === picks[side.corner]);
 
 /** Every side asked has a pick. */
-export const isAnswered = (question: WhoStartsQuestion, picks: WhoStartsPicks): boolean =>
-  question.sides.every((side) => pickedEntry(side, picks) !== undefined);
+export const isAnswered = (
+  question: { sides: readonly SideQuestion[] },
+  picks: WhoStartsPicks,
+): boolean => question.sides.every((side) => pickedEntry(side, picks) !== undefined);
+
+/** The swaps an occasion answers (call 17): every due side's, or "Change fighter"'s own side's. */
+export function answersOf(occasion: WhoStartsOccasion): readonly SwapDueSide[] {
+  if (occasion.kind === 'swap') return occasion.corners;
+  if (occasion.kind === 'change' && occasion.answer) {
+    return [{ color: occasion.corner, due: occasion.answer }];
+  }
+  return [];
+}
+
+/**
+ * What a Confirm writes: each side's pick with the swap due on that side (written in the change's
+ * own transaction, `queueLineup`; a pick of who is on writes no row and still answers), and the
+ * swaps of the due sides with no list (a nameless team), answered on their own.
+ */
+export function writesOf(
+  question: { occasion: WhoStartsOccasion; sides: readonly SideQuestion[] },
+  picks: WhoStartsPicks,
+): { changes: { pick: LineupPick; answer?: SwapDue }[]; answers: SwapDue[] } {
+  const due = answersOf(question.occasion);
+  const answerOn = (corner: PickerCorner) => due.find(({ color }) => color === corner)?.due;
+  const changes = question.sides.flatMap((side) =>
+    changesOf({ sides: [side] }, picks).map((pick) => ({ pick, answer: answerOn(side.corner) })),
+  );
+  const listed = question.sides.map((side) => side.corner);
+  const answers = due.filter(({ color }) => !listed.includes(color)).map((side) => side.due);
+  return { changes, answers };
+}
 
 /**
  * The pick of each side answered: who, never a Reserve's number. Its turn, a Reserve's number and
  * whether it writes at all are the queue's, from one read (`turnFor`).
  */
-export function changesOf(question: WhoStartsQuestion, picks: WhoStartsPicks): LineupPick[] {
+export function changesOf(
+  question: { sides: readonly SideQuestion[] },
+  picks: WhoStartsPicks,
+): LineupPick[] {
   return question.sides.flatMap((side) => {
     const entry = pickedEntry(side, picks);
     if (!entry) return [];

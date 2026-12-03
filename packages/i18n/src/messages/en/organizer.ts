@@ -895,6 +895,32 @@ export const organizer = {
       stopWhenDecidedLabel: 'Stop the round as soon as it is decided',
       stopWhenDecidedHelp:
         'Off: all won venues are fought, even when the result can no longer change.',
+      // A team Tournament's swap rule (slice 3a, ruling 1288). A rule is a whole sentence per
+      // count: French agrees "toutes les secondes" but "tous les échanges".
+      teamSwap: {
+        title: 'Swap rule',
+        help: 'When the teams change fighter. The scoring tablet signals each swap.',
+        teamOnly: 'Team Tournaments only: an individual Tournament ignores it.',
+        who: 'Who swaps',
+        none: 'No swap rule',
+        together: 'Both teams together',
+        alternating: 'One team at a time',
+        count: 'Counted in',
+        seconds: 'Seconds',
+        exchanges: 'Exchanges',
+        points: 'Points',
+        every: 'Every',
+        unitSeconds: 'seconds',
+        unitExchanges: 'exchanges',
+        unitPoints: 'points',
+        bounds: 'From {min} to {max} {unit}.',
+        ruleSeconds: '{who}, every {every} seconds',
+        ruleExchanges: '{who}, every {every} exchanges',
+        rulePoints: '{who}, every {every} points',
+        unplayable: 'This rule cannot be played: {rule}',
+        pointsWithVenues:
+          'A swap every N points cannot be played on a bout scored in venues. Choose exchanges or seconds, or no swap rule.',
+      },
       softClock: 'Soft clock',
       maxDoubleHits: 'Max double hits',
       maxDoubleHitOutcome: 'Result at the doubles ceiling',

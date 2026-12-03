@@ -62,6 +62,7 @@ import {
   sentAtOf,
   type Waits,
 } from './press-send';
+import { clockOnWire } from './clock-on-wire';
 import { isQueuedLineup } from './kept-lineups';
 import { keepSentLineup } from './lineup-queue';
 import { postLineup } from './lineup-send';
@@ -105,8 +106,14 @@ export interface SyncState {
 
 export type SyncStateListener = (state: SyncState) => void;
 
+/**
+ * The saved row a sheet write is answered with (`select('*')`). A hit's names its round and
+ * whether it stands: `markSynced` keeps it for the swap counter by them (`keptHitOf`).
+ */
 interface ExchangeResponse {
   id: string;
+  round_number?: number;
+  voided?: boolean;
 }
 
 /**
@@ -339,7 +346,7 @@ export class SyncEngine {
         ...sideOnWire(entry),
         occurredAt: entry.occurredAt,
         sentAt: sentAtOf(entry),
-        clockTimeMs: entry.clockTimeMs ?? null,
+        clockTimeMs: clockOnWire(entry),
         ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
     });
@@ -362,7 +369,7 @@ export class SyncEngine {
         ...sideOnWire(entry),
         occurredAt: entry.occurredAt,
         sentAt: sentAtOf(entry),
-        clockTimeMs: entry.clockTimeMs ?? null,
+        clockTimeMs: clockOnWire(entry),
         ...(entry.rulesetEntryId ? { rulesetEntryId: entry.rulesetEntryId } : {}),
         ...(entry.directCard ? { directCard: entry.directCard } : {}),
         ...(entry.reason ? { reason: entry.reason } : {}),
@@ -386,7 +393,7 @@ export class SyncEngine {
         firstStrikeValue: entry.firstStrikeValue ?? null,
         afterblowValue: entry.afterblowValue ?? null,
         noExchangeReason: entry.noExchangeReason ?? null,
-        clockTimeMs: entry.clockTimeMs ?? null,
+        clockTimeMs: clockOnWire(entry),
         ...(entry.redStamp ? { redStamp: entry.redStamp } : {}),
         ...(entry.blueStamp ? { blueStamp: entry.blueStamp } : {}),
       }),
@@ -409,7 +416,12 @@ export class SyncEngine {
    */
   private async retryWithFreshSequence(
     entry: OutboxEntry,
-  ): Promise<{ sequence: number; serverId: string } | Refused | Unanswered | null> {
+  ): Promise<
+    | { sequence: number; serverId: string; answer: Partial<ExchangeResponse> }
+    | Refused
+    | Unanswered
+    | null
+  > {
     // Never the entry's own sequence: it is in the outbox, and `nextSequence`
     // counts it.
     const sequence = await this.freshSequence(entry.matchId);
@@ -421,7 +433,7 @@ export class SyncEngine {
     // Only a 2xx is on the server.
     if (!res.ok) return { unanswered: res };
     const data = (await res.json().catch(() => ({}))) as Partial<ExchangeResponse>;
-    return { sequence, serverId: data.id ?? entry.clientUuid };
+    return { sequence, serverId: data.id ?? entry.clientUuid, answer: data };
   }
 
   /**
@@ -537,6 +549,7 @@ export class SyncEngine {
         retried.sequence,
         retried.serverId,
         entry.occurredAt,
+        retried.answer,
       );
       this.pressRefused = null;
       return 'sent';
@@ -782,6 +795,7 @@ export class SyncEngine {
           entry.sequence,
           data.id,
           entry.occurredAt,
+          data,
         );
         this.pressRefused = null;
         await this.emit('syncing');

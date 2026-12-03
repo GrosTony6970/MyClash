@@ -83,7 +83,7 @@ describe('settingsAfterMove and seededScoringOfMove', () => {
   it("puts the caller's cap on top of a kept legacy one, which the engine would prefer", () => {
     const seed = { matchFormat: { firstToPoints: 5 } };
     const patch = { matchFormat: { pointCap: 7 } };
-    const coded = settingsOfSeed({ code: 'TF_v1', kind: 'coded', seed, patch });
+    const coded = settingsOfSeed({ code: 'TF_v1', kind: 'coded', seed, patch, entrant: 'team' });
     expect(coded['matchFormat']).toMatchObject({ pointCap: 7 });
   });
 
@@ -92,7 +92,13 @@ describe('settingsAfterMove and seededScoringOfMove', () => {
     const patch = {
       matchFormat: { scoringUnit: 'venues', scoringDirection: 'reverse_zero_loses' },
     };
-    const coded = settingsOfSeed({ code: 'TF_v1', kind: 'coded', seed: {}, patch });
+    const coded = settingsOfSeed({
+      code: 'TF_v1',
+      kind: 'coded',
+      seed: {},
+      patch,
+      entrant: 'team',
+    });
     expect(coded['matchFormat']).toMatchObject({ scoringDirection: 'reverse_zero_loses' });
   });
 

@@ -41,6 +41,10 @@ export const rulesChange = {
     venuesPerRoundBracket: 'Venues par manche (tableau)',
     venuesPerRoundFinals: 'Venues par manche (finales)',
     stopWhenDecided: 'Arrêter la manche une fois décidée',
+    // Brouillon (slice 3a) : la règle de changement d'un tournoi par équipes.
+    teamSwapCount: 'Règle de changement, comptée en',
+    teamSwapEvery: 'Règle de changement, intervalle',
+    teamSwapWho: 'Règle de changement, qui change',
     winBonus: 'Bonus de victoire',
     doublePenaltyFormula: 'Pénalité de double touche',
     scoreFormula: 'Formule de score',
@@ -73,6 +77,12 @@ export const rulesChange = {
     resultStands: "L'assaut s'arrête, le score reste",
     scoringPoints: 'Points',
     scoringVenues: 'Venues gagnées',
+    // Brouillon (slice 3a) : les valeurs de la règle de changement.
+    swapExchanges: 'Échanges',
+    swapPoints: 'Points',
+    swapSeconds: 'Secondes',
+    swapTogether: 'Ensemble',
+    swapAlternating: 'Une équipe à la fois',
   },
   forfeit: {
     disqualifyAfter: 'Disqualifier après ce nombre de forfaits',

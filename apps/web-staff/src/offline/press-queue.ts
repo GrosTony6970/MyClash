@@ -24,6 +24,7 @@ import {
 } from './db';
 import { isDrillActive } from './drill';
 import { tabletTime, type TabletTime } from './press-age';
+import { swapAnswersKey } from './swap-answers';
 
 /**
  * Writes one tap on a clock button on the tablet. Returns its row.
@@ -75,6 +76,8 @@ export async function queuePress(
         fetchedAt: at.wall,
       });
     }
+    // A Start begins a new life of the bout: it forgets the answered swaps (call 13).
+    if (start) await db.reads.delete(swapAnswersKey(press.matchId));
     return { ...row, id };
   });
 }

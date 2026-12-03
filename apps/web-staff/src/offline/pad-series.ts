@@ -5,7 +5,9 @@
  * In a best-of bout the server counts by round: `matches.red_score` is the open
  * round's score, and the doubles limit is asked of the open round's doubles
  * (`recomputeBestOfRounds`). This is the ONE place the pad reads a round. A
- * single-round bout is the same function with one round.
+ * single-round bout is the same function with one round. The rules that put a
+ * row in a round are exported (`listedRound`, `queuedRound`, `serverStands`):
+ * the swap counter of Exchanges (`swapExchanges`) counts by them, never a copy.
  *
  * WITH NO NETWORK THE TABLET CLOSES A ROUND (operator, 2026-10-10). It predicts
  * with the score it shows and the server's own two rules (`roundOutcome`,
@@ -249,15 +251,27 @@ function scoreOnPad(
   };
 }
 
+type Rounded = { round_number?: number | null };
+
+/** The round a row of the server's list counts in. None: round 1, as the server reads it (`?? 1`). */
+export const listedRound = (row: Rounded): number => row.round_number ?? 1;
+
+/** A queued row's round: the server counts a row of no round, or a passed one, in its open round. */
+export const queuedRound = (row: Rounded, serverRound: number): number =>
+  Math.max(row.round_number ?? serverRound, serverRound);
+
+/** A row held, or the bout over: the server's view stands, every queued row in its round. */
+export const serverStands = (held: boolean, over: boolean): boolean => held || over;
+
+/** The bout's status says it is over on the server (`ServerRounds.over`). */
+export const boutOver = (status: string | null | undefined): boolean =>
+  status === 'completed' || status === 'voided';
+
 /** How one round counts on the pad: the server's part, plus what the tablet holds of it. */
 function roundCount(args: PadSeriesArgs, round: number, serverRound: number) {
-  // A queued row with no round, or with a round the server has passed, is
-  // counted by the server in the round open when it arrives.
-  const queuedIn = (row: { round_number?: number | null }) =>
-    Math.max(row.round_number ?? serverRound, serverRound) === round;
+  const queuedIn = (row: Rounded) => queuedRound(row, serverRound) === round;
   const queued = args.queued.filter(queuedIn);
-  // A server row with no round is of round 1: the server reads it so (`?? 1`).
-  const ofRound = (row: { round_number?: number | null }) => (row.round_number ?? 1) === round;
+  const ofRound = (row: Rounded) => listedRound(row) === round;
   return {
     round,
     // A round the tablet opened itself is one the server has not scored.
@@ -351,7 +365,7 @@ export function padSeries(args: PadSeriesArgs): PadSeries {
   const { server } = args;
   const fromServer = serverRounds(server.roundsJson);
   const waits = args.queued.length + args.queuedPenalties.length + args.roundPresses.length > 0;
-  if (args.held || !waits || server.over) {
+  if (serverStands(args.held, server.over) || !waits) {
     return serverView(args, fromServer);
   }
 
