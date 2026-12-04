@@ -18,12 +18,17 @@ export interface TeamShowBoard {
   elapsedMs: number;
   /** Blue on the left: the lines that name both sides follow the columns. */
   mirror: boolean;
+  /** The API the board reads: the verdict's line reads "who scored" there. */
+  apiBaseUrl: string;
   t: Translator;
 }
 
-/** Where a line goes: a side's corner, under the on-piste line; or the centre, under the clock. */
+/**
+ * Where a line goes: a side's corner, under the on-piste line; the centre, under the clock; or
+ * under the verdict, once the bout has ended.
+ */
 export type TeamShowProps = { board: TeamShowBoard } & (
-  { slot: 'corner'; color: 'red' | 'blue' } | { slot: 'centre' }
+  { slot: 'corner'; color: 'red' | 'blue' } | { slot: 'centre' } | { slot: 'verdict' }
 );
 
 /** The team lines' component; null on a screen that draws none (a test). */

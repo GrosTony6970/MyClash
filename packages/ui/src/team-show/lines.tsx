@@ -5,16 +5,18 @@
  * mounts them: in a side's corner under its on-piste line, "next: Ben" and survivor's "1 of 3
  * out"; in the centre under the clock, the leg ("Anna 3 – 1 Xavier") and the swap countdown
  * ("swap in 0:12", "Lyon: swap in 0:12", "swap in 2 exchanges", "swap at 10", "Swap now",
- * survivor's "Anna 3/5" and "4/15 taken"). An individual bout draws nothing. No hover, no
- * tooltip: the stage has no pointer.
+ * survivor's "Anna 3/5" and "4/15 taken"); under the verdict, the top scorer of each team (B6).
+ * An individual bout draws nothing. No hover, no tooltip: the stage has no pointer.
  *
  * Every line is worked out from what the board read at this render (B4's pure functions): the TV
- * keeps nothing between two reads. Names are cut on one line, each on its own, so a score or a
+ * keeps nothing between two reads. The verdict's line alone reads more: "who scored", once per
+ * board of a completed bout (`top-scorer.ts`). Names are cut on one line, each on its own, so a score or a
  * count is never cut away (ruling 1304).
  */
 import * as React from 'react';
 import { useMemo } from 'react';
 import type { MatchFormatConfig } from '@myclash/types';
+import type { TopScorer } from '@myclash/types/public-team';
 import { onPisteOf, type OnPiste } from '@myclash/types/lineups';
 import {
   ruleInForce,
@@ -33,17 +35,59 @@ import { tvAnswers, tvCorners, tvCounters } from './answers';
 import { teamIdOf, teamOf, type TvColor, type TvRows } from './bout';
 import { legOf, type Leg } from './leg';
 import { lineupRowsOf, nextOnTv, survivorCuesOnTv } from './survivor';
+import { useTopScorers } from './top-scorer';
 
 /** The quiet stage ink (`docs/design/display-kiosk.md`): never the page's `text-muted`. */
 const QUIET = 'text-stage-foreground/60';
 
 /** The team lines of one slot of the board. */
 export function TeamShowLines(props: TeamShowProps): React.ReactElement | null {
-  return props.slot === 'corner' ? (
-    <CornerLines board={props.board} color={props.color} />
-  ) : (
-    <CentreLines board={props.board} />
+  switch (props.slot) {
+    case 'corner':
+      return <CornerLines board={props.board} color={props.color} />;
+    case 'centre':
+      return <CentreLines board={props.board} />;
+    case 'verdict':
+      return <VerdictLines board={props.board} />;
+  }
+}
+
+/**
+ * Under the verdict, one line per team with a top scorer (call 15; rulings 1250, 1299): "top scorer
+ * Anna, 6", two tied both named, three or more "3 tied". Over each person's total for the whole
+ * Match. A team with no table (ruling 723), or none with a point, as a forfeit with no hit: no
+ * line. A forfeit after hits keeps it (ruling 1302): the hits happened.
+ */
+function VerdictLines({ board }: { board: TeamShowBoard }) {
+  const answer = useTopScorers(board);
+  const { match, mirror, t } = board;
+  const order: Order = mirror ? ['blue', 'red'] : ['red', 'blue'];
+  const lines = order.flatMap((color) => {
+    const top = answer?.[color]?.top;
+    return top ? [{ color, top }] : [];
+  });
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex w-full min-w-0 flex-col items-center gap-1">
+      {lines.map(({ color, top }) => (
+        <p
+          key={color}
+          data-testid="tv-top-scorer"
+          className="text-stage-club font-bold break-words"
+          style={{ color: tintOf(match, color) }}
+        >
+          {topWords(top, t)}
+        </p>
+      ))}
+    </div>
   );
+}
+
+function topWords(top: TopScorer, t: Translator): string {
+  if ('tied' in top) return t('tv.topTied', { n: top.tied, points: top.scored });
+  const [first, second] = top.names;
+  if (second !== undefined) return t('tv.topTwo', { first: first!, second, points: top.scored });
+  return t('tv.topScorer', { name: first!, points: top.scored });
 }
 
 /** A side's corner, under its on-piste line (the board draws them only while someone is on). */

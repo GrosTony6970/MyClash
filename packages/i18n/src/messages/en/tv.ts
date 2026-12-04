@@ -15,4 +15,8 @@ export const tv = {
   swapNow: 'Swap now',
   survivorTeam: '{taken}/{of} taken',
   out: '{n} of {total} out',
+  /** Under the verdict, one line per team (ruling 1250): over the whole Match. */
+  topScorer: 'top scorer {name}, {points}',
+  topTwo: 'top scorers {first} and {second}, {points}',
+  topTied: '{n} tied for top scorer, {points}',
 } as const satisfies MessageTree;

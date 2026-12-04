@@ -13,4 +13,7 @@ export const tv = {
   swapNow: 'Changement maintenant',
   survivorTeam: '{taken}/{of} encaissés',
   out: '{n} sur {total} éliminés',
+  topScorer: 'meilleur marqueur {name}, {points}',
+  topTwo: 'meilleurs marqueurs {first} et {second}, {points}',
+  topTied: '{n} à égalité de meilleur marqueur, {points}',
 } as const satisfies DeepString<typeof enTv>;

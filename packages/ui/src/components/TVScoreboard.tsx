@@ -288,6 +288,7 @@ export function TVScoreboard({
     clockStatus,
     elapsedMs,
     mirror,
+    apiBaseUrl,
     t,
   };
   const corner = (color: 'red' | 'blue') =>
@@ -368,6 +369,7 @@ export function TVScoreboard({
           redName={redName}
           blueName={blueName}
           teamLines={TeamLines && <TeamLines slot="centre" board={board} />}
+          verdictLines={TeamLines && <TeamLines slot="verdict" board={board} />}
           shortHistory={isTeamBout(match)}
           t={t}
         />
@@ -726,6 +728,7 @@ function CenterColumn({
   redName,
   blueName,
   teamLines,
+  verdictLines,
   shortHistory,
   t,
 }: {
@@ -741,6 +744,8 @@ function CenterColumn({
   blueName: string;
   /** The team lines under the clock (the leg, the swap countdown). */
   teamLines: React.ReactNode;
+  /** The team lines under the verdict, whichever it is (the top scorer). */
+  verdictLines: React.ReactNode;
   /** A team bout: the Match history is shorter, so the board fits the screen (ruling 1304). */
   shortHistory: boolean;
   t: (k: string, p?: Record<string, string>) => string;
@@ -891,6 +896,7 @@ function CenterColumn({
               {winner && <WinnerLine winner={winner} />}
             </>
           )}
+          {verdictLines}
           {countdownRemaining !== null && (
             <p className="text-stage-club mt-4 text-gray-400">
               {t('scoring.scoreboard.nextMatchIn', { seconds: String(countdownRemaining) })}

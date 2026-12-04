@@ -1,7 +1,8 @@
 /**
  * A team bout on show: the TV's team lines (`@myclash/ui/team-show`; slice 4, calls 23, 24, 27, 28
  * and 30). The leg, the swap answers and counters, survivor's count and who is next, worked out
- * from the rows the TV already reads: nothing is stored, nothing is kept between two reads.
+ * from the rows the TV already reads: nothing is stored, nothing is kept between two reads. Under
+ * the verdict, each team's top scorer, from one read of "who scored" per board (call 15).
  *
  * A subpath, never the root barrel (call 28): `packages/ui` is one CJS barrel with no
  * tree-shaking, and web-public's root layout imports it, so whatever the root reaches ships to
