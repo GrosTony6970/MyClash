@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 const EVENT_SELECT = 'id, status, organization_id, event_kind';
-const TOURNAMENT_SELECT = 'id, status, entrant_kind';
+const TOURNAMENT_SELECT = 'id, name, status, entrant_kind';
 const BOUT_SELECT =
   'id, status, red_team_id, blue_team_id, winner_team_id, end_reason, red_score, blue_score, ' +
   'match_number_label, scheduled_at, ' +
@@ -107,6 +107,16 @@ describe('the gates (call 20): one 404 per level', () => {
 
     expect(teams.map((team) => team.name)).toEqual(['Lyon', 'Nice', 'Paris']);
     expect(page.team.name).toBe('Lyon');
+    // The page says the draft, so its Share button stays off: a link to it opens for nobody else.
+    expect(page.tournament).toEqual({ name: 'Team Open', status: 'draft' });
+  });
+
+  it('the page names its Tournament and its status, for the way back and for Share', async () => {
+    const { controller } = door();
+
+    const page = await controller.page(EVENT, TOURNAMENT, 'lyon', req());
+
+    expect(page.tournament).toEqual({ name: 'Team Open', status: 'running' });
   });
 
   it('an unknown Tournament and an unknown team are a 404 in the Tournament`s words', async () => {
@@ -351,7 +361,8 @@ describe('a team`s page: the wire (call 18)', () => {
 
     const page = await controller.page(EVENT, TOURNAMENT, 'lyon', req());
 
-    expect(Object.keys(page).sort()).toEqual(['bouts', 'scorers', 'team']);
+    expect(Object.keys(page).sort()).toEqual(['bouts', 'scorers', 'team', 'tournament']);
+    expect(Object.keys(page.tournament).sort()).toEqual(['name', 'status']);
     expect(Object.keys(page.team).sort()).toEqual(
       ['captainName', 'colour', 'logoUrl', 'members', 'name', 'sideId', 'size', 'slug'].sort(),
     );

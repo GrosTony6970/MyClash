@@ -146,6 +146,11 @@ export interface PublicTeamScorers {
 
 /** The team page (`GET events/:eventSlug/tournaments/:tournamentSlug/teams/:teamSlug`). */
 export interface PublicTeamPage {
+  /**
+   * The team's Tournament: its name for the page's way back, its status for its Share button (a
+   * draft reaches a member of its club only, and a link to it opens for nobody else).
+   */
+  tournament: { name: string; status: string };
   team: PublicTeamOnPage;
   bouts: PublicTeamBout[];
   /** Null when no bout of the team has a table (ruling 723), or none was fought yet. */

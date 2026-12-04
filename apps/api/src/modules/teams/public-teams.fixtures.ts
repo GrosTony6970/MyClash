@@ -231,7 +231,7 @@ export function door({
     },
     tournaments: {
       rows: [
-        tournament(T, 'event-1', TOURNAMENT, { status: tournamentStatus }),
+        tournament(T, 'event-1', TOURNAMENT, { name: 'Team Open', status: tournamentStatus }),
         tournament('t-solo', 'event-1', SOLO, { entrant_kind: 'individual' }),
         tournament('t-test', 'event-test', TOURNAMENT),
         tournament('t-draft-event', 'event-draft', TOURNAMENT),

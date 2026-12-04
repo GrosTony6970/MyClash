@@ -27,7 +27,15 @@ import { teamRostersOf, type TeamRoster } from './team-roster-read';
 
 /** `isPublicEvent` reads `event_kind`: a row read without it counts as a standard Event. */
 const EVENT_SELECT = 'id, status, organization_id, event_kind';
-const TOURNAMENT_SELECT = 'id, status, entrant_kind';
+const TOURNAMENT_SELECT = 'id, name, status, entrant_kind';
+
+/** The Tournament the reader may see. */
+interface ReadableTournament {
+  id: string;
+  name: string;
+  status: string;
+  kind: 'individual' | 'team';
+}
 
 type Row = Record<string, unknown>;
 
@@ -92,6 +100,7 @@ export class PublicTeamsService {
       ...stampedSlotIds(sheets, roster.teamId),
     ]);
     return {
+      tournament: { name: tournament.name, status: tournament.status },
       team: teamOnPageOf(roster, slugs),
       bouts: rows.map((row) => teamBoutOf(row, roster.teamId)),
       scorers: sheets.length === 0 ? null : await this.scorersOf(sheets, roster.teamId, slugs),
@@ -103,7 +112,7 @@ export class PublicTeamsService {
     eventSlug: string,
     tournamentSlug: string,
     reader: PublicReader,
-  ): Promise<{ id: string; kind: 'individual' | 'team' }> {
+  ): Promise<ReadableTournament> {
     const db = this.supabase.service;
     const deps = { supabase: this.supabase, orgs: this.orgs };
     const events = await db.from('events').select(EVENT_SELECT).eq('slug', eventSlug).maybeSingle();
@@ -119,12 +128,17 @@ export class PublicTeamsService {
       .eq('slug', tournamentSlug)
       .maybeSingle();
     if (tournaments.error) throw databaseFailed('the read of tournaments', tournaments.error);
-    const row = tournaments.data as { id: string; status: string; entrant_kind: unknown } | null;
+    const row = tournaments.data as {
+      id: string;
+      name: string;
+      status: string;
+      entrant_kind: unknown;
+    } | null;
     const unknown = tournamentNotFound(tournamentSlug);
     if (!row) throw unknown;
     if (await hiddenFromReader(deps, { tournamentStatus: row.status, event }, reader))
       throw unknown;
-    return { id: row.id, kind: storedKind(row.entrant_kind) };
+    return { id: row.id, name: row.name, status: row.status, kind: storedKind(row.entrant_kind) };
   }
 
   private rostersOf(tournamentId: string): Promise<TeamRoster[]> {
