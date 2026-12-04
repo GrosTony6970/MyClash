@@ -83,6 +83,8 @@ export interface PodiumFighter {
   clubAbbrev?: string | null;
   /** A team's colour name; a Fighter has none. The podium draws its chip before the name. */
   colour?: string | null;
+  /** The place's side key (`sideKey`), only to find the page its name leads to: never shown. */
+  sideId?: string | null;
 }
 
 export interface PodiumData {

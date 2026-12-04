@@ -19,16 +19,15 @@ import type {
   PublicTeamBout,
   PublicTeamOnPage,
   PublicTeamPage,
-  PublicTeamPageMember,
   PublicTeamScorers,
 } from '@myclash/types/public-team';
 import { TeamChip, type Translator } from '@myclash/ui';
-import { onPisteLabel } from '@myclash/ui/on-piste';
 import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
 import { getServerApiUrl } from '@/lib/api-url';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { publicCanOpenTournament } from '@/lib/share-link';
+import { TeamRoster } from '../../../../_components/TeamRoster';
 import { WhoScoredTable } from '../../../../_components/WhoScoredTable';
 import { readEventOnce } from '../../../../_lib/event-or-not-found';
 import { TeamPageRefresh } from './TeamPageRefresh';
@@ -112,7 +111,7 @@ export default async function TeamPage({ params }: Props) {
       />
       <div className="grid gap-6 md:grid-cols-2">
         <Section title={t('publicApp.team.membersTitle')}>
-          <Members team={team} t={t} />
+          <TeamRoster size={team.size} members={team.members} t={t} />
         </Section>
         <Section title={t('publicApp.team.boutsTitle')}>
           <Bouts bouts={bouts} eventSlug={eventSlug} t={t} />
@@ -193,70 +192,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </h2>
       {children}
     </section>
-  );
-}
-
-/**
- * Today's live roster (call 8): each Slot by its number, an empty one as "Fighter 3"
- * (`onPisteLabel`'s words), then the Reserves. A member left the team: she is not here.
- */
-function Members({ team, t }: { team: PublicTeamOnPage; t: Translator }) {
-  const holders = new Map(
-    team.members.flatMap((member) =>
-      member.position === null ? [] : [[member.position, member] as const],
-    ),
-  );
-  const numbers = Array.from(
-    { length: Math.max(team.size, ...team.members.map((member) => member.position ?? 0)) },
-    (_, index) => index + 1,
-  );
-  const reserves = team.members.filter((member) => member.position === null);
-  return (
-    <ul className="flex flex-col divide-y divide-border text-sm">
-      {numbers.map((position) => {
-        const member = holders.get(position);
-        return (
-          <li key={`slot-${position}`} className="flex items-center gap-3 py-2">
-            <span className="w-8 shrink-0 tabular-nums text-muted">{position}</span>
-            {member ? (
-              <MemberName member={member} t={t} />
-            ) : (
-              <span className="text-muted">
-                {onPisteLabel({ name: null, position, removed: false, teamSlotId: null }, t)}
-              </span>
-            )}
-          </li>
-        );
-      })}
-      {reserves.map((member, index) => (
-        <li key={`reserve-${index}`} className="flex items-center gap-3 py-2">
-          <span className="w-auto shrink-0 text-xs font-semibold uppercase tracking-wider text-muted">
-            {t('publicApp.team.reserve')}
-          </span>
-          <MemberName member={member} t={t} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** The name, linked only where the person's public fighter page answers (call 19). */
-function MemberName({ member, t }: { member: PublicTeamPageMember; t: Translator }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
-      {member.fighterSlug ? (
-        <Link href={`/fighters/${member.fighterSlug}`} className="truncate hover:underline">
-          {member.name}
-        </Link>
-      ) : (
-        <span className="truncate">{member.name}</span>
-      )}
-      {member.captain && (
-        <span className="shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground-secondary">
-          {t('publicApp.team.captain')}
-        </span>
-      )}
-    </span>
   );
 }
 

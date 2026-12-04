@@ -2015,6 +2015,8 @@ export const publicApp = {
     live: 'Live {own}–{opponent}',
     upcoming: 'Upcoming',
     standingsLink: 'See the standings',
+    // The Tournament page's tab that lists a team Tournament's teams.
+    teamsTab: 'Teams',
     whoScored: {
       title: 'Who scored',
       fighter: 'Fighter',

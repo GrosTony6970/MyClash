@@ -2027,6 +2027,7 @@ export const publicApp = {
     live: 'En cours {own}–{opponent}',
     upcoming: 'À venir',
     standingsLink: 'Voir le classement',
+    teamsTab: 'Équipes',
     whoScored: {
       title: 'Qui a marqué',
       fighter: 'Combattant',

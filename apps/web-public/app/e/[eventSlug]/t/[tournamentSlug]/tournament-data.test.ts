@@ -86,17 +86,17 @@ describe('derivePodium', () => {
     ];
 
     expect(derivePodium(slots, { phaseType: 'single_elim' })).toEqual({
-      gold: { fighterName: 'Anna', colour: null },
-      silver: { fighterName: 'Eve', colour: null },
-      bronze: { fighterName: 'Cleo', colour: null },
-      fourth: { fighterName: 'Gus', colour: null },
+      gold: { fighterName: 'Anna', colour: null, sideId: 'reg-Anna' },
+      silver: { fighterName: 'Eve', colour: null, sideId: 'reg-Eve' },
+      bronze: { fighterName: 'Cleo', colour: null, sideId: 'reg-Cleo' },
+      fourth: { fighterName: 'Gus', colour: null, sideId: 'reg-Gus' },
     });
   });
 
   it('crowns the forfeit winner of a final won on the lower score', () => {
     const podium = derivePodium([final]);
 
-    expect(podium?.gold).toEqual({ fighterName: 'Bea', colour: null });
-    expect(podium?.silver).toEqual({ fighterName: 'Anna', colour: null });
+    expect(podium?.gold).toEqual({ fighterName: 'Bea', colour: null, sideId: 'reg-bea' });
+    expect(podium?.silver).toEqual({ fighterName: 'Anna', colour: null, sideId: 'reg-anna' });
   });
 });

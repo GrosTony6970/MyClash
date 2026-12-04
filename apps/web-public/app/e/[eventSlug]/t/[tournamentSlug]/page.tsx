@@ -30,6 +30,9 @@ import { BracketLive } from './BracketLive';
 import { TournamentTabs, type TabKey } from './TournamentTabs';
 import { PoolsCompositionView } from './PoolsCompositionView';
 import { ParticipantsTab, type ParticipantsTabEntry } from './ParticipantsTab';
+import { TeamsPanel } from './TeamsPanel';
+import { fetchTournamentTeams } from './tournament-teams';
+import { teamHrefsOf } from './team-link';
 import { FinalRankingTab } from './FinalRankingTab';
 import { StatsTab } from './StatsTab';
 import {
@@ -185,14 +188,15 @@ export default async function TournamentPage({ params }: Props) {
   const tournamentColor = (tournament as { color?: string | null }).color ?? null;
   const accentColor = colorTokenToHex(tournamentColor);
 
+  // A team Tournament's tab and team links follow its teams list only (A7): its participants
+  // route is never read. Null when the read failed: no tab, no link.
+  const teamList = teams ? await fetchTournamentTeams(eventSlug, tournamentSlug, apiUrl) : null;
+  const teamHrefs = teamHrefsOf(teamList ?? [], eventSlug, tournamentSlug);
   // Per-tournament participants — pulled from the event roster and
   // filtered to this tournament. Includes active + waitlist rows.
-  const participantsTabEntries = await fetchTournamentParticipants(
-    eventSlug,
-    tournamentSlug,
-    apiUrl,
-    t,
-  );
+  const participantsTabEntries = teams
+    ? []
+    : await fetchTournamentParticipants(eventSlug, tournamentSlug, apiUrl, t);
 
   // Published AI recap (organizer-reviewed). Null when none is published.
   const recap = await fetchPublishedRecap(tournament.id, apiUrl);
@@ -224,7 +228,9 @@ export default async function TournamentPage({ params }: Props) {
     (Boolean(swissFinalized) ||
       ((swissRoundCount ?? 0) > 0 && swissRoundsCompleted === swissRoundCount));
   const podiumTabVisible = podiumDecided || swissPodiumReady;
-  const participantsTabVisible = participantsTabEntries.length > 0;
+  const participantsTabVisible = teams
+    ? (teamList?.length ?? 0) > 0
+    : participantsTabEntries.length > 0;
   // Final Ranking tab is visible once public too — content gates on
   // `tournament.status === 'completed'`; otherwise placeholder. Hidden
   // while still draft.
@@ -320,9 +326,20 @@ export default async function TournamentPage({ params }: Props) {
         tabs={[
           {
             key: 'participants',
-            label: t('publicApp.tournament.tabs.participants'),
+            label: teams
+              ? t('publicApp.team.teamsTab')
+              : t('publicApp.tournament.tabs.participants'),
             visible: participantsTabVisible,
-            panel: <ParticipantsTab entries={participantsTabEntries} />,
+            panel: teams ? (
+              <TeamsPanel
+                teams={teamList ?? []}
+                eventSlug={eventSlug}
+                tournamentSlug={tournamentSlug}
+                t={t}
+              />
+            ) : (
+              <ParticipantsTab entries={participantsTabEntries} />
+            ),
           },
           {
             key: 'pools',
@@ -370,6 +387,7 @@ export default async function TournamentPage({ params }: Props) {
                 bracketSize={bracketSize}
                 colorToken={tournamentColor}
                 teams={teams}
+                teamHrefs={teamHrefs}
               />
             ),
           },
@@ -418,7 +436,11 @@ export default async function TournamentPage({ params }: Props) {
             panel:
               podium && podiumDecided ? (
                 <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-                  <MedalPodium podium={podium} showBronze={!!podium.bronze || !!podium.fourth} />
+                  <MedalPodium
+                    podium={podium}
+                    showBronze={!!podium.bronze || !!podium.fourth}
+                    hrefOf={(place) => teamHrefs[place.sideId ?? ''] ?? null}
+                  />
                 </div>
               ) : swissPodiumReady ? (
                 <SwissPodiumPanel tournamentId={tournament.id} />
@@ -447,6 +469,7 @@ export default async function TournamentPage({ params }: Props) {
                 secondChanceTarget={secondChanceTarget}
                 bronzeMatch={bronzeMatch}
                 repechageEntryRound={repechageEntryRound}
+                teamHrefs={teamHrefs}
               />
             ),
           },
