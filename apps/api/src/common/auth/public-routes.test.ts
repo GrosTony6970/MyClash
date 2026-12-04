@@ -135,6 +135,10 @@ const EXPECTED_PUBLIC = [
   'GET /events/:eventSlug/public-workshops',
   'GET /events/:eventSlug/tournaments/:tournamentSlug/pools-with-matches',
   'GET /events/:eventSlug/tournaments/:tournamentSlug/standings',
+  // A team Tournament's teams and a team's page (slice 4, A4): the Event's and the Tournament's
+  // gates (a hidden one answers 404); no Person id, no seed, no `checked` on the wire.
+  'GET /events/:eventSlug/tournaments/:tournamentSlug/teams',
+  'GET /events/:eventSlug/tournaments/:tournamentSlug/teams/:teamSlug',
   'GET /events/:slug',
   'GET /events/slug/:eventSlug/venues',
   // An emailed event pass lands here before its holder has any session, and an

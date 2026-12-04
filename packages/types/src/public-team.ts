@@ -1,10 +1,11 @@
 /**
  * "Who scored" for a team bout, as the public reads it (`GET matches/:id/team-scorers`; slice 4
- * plan, call 15, ruling 1299). Types only, on a subpath: it ships to no page through the package
- * root.
+ * plan, call 15, ruling 1299), and a team's public page and list. Types only, on a subpath: it
+ * ships to no page through the package root.
  *
  * Nothing here names a Person or a member's row of the team: a row is keyed on the wire by its
- * number or by its place in the list, never by an id (call 18).
+ * number or by its place in the list, never by an id (call 18). A team's own id travels only as
+ * `PublicTeam.sideId`, and a bout's as `PublicTeamBout.matchId`, never shown.
  */
 
 /** What one row scored and took in one round of the bout. */
@@ -63,4 +64,77 @@ export interface BoutScorers {
   roundsWon: { red: number; blue: number };
   red: TeamScorers | null;
   blue: TeamScorers | null;
+}
+
+/** A live member of a team (slice 4 plan, call 8). No Person id, no `checked` (call 18). */
+export interface PublicTeamMember {
+  name: string;
+  /** The Slot number; null for a Reserve. */
+  position: number | null;
+  captain: boolean;
+}
+
+/**
+ * A team as the public reads it (`GET events/:eventSlug/tournaments/:tournamentSlug/teams`). No
+ * seed (call 18).
+ */
+export interface PublicTeam {
+  /**
+   * The team's id, only to join the `sideId` the standings and the podium carry: never shown
+   * (call 18).
+   */
+  sideId: string;
+  name: string;
+  slug: string;
+  colour: string | null;
+  logoUrl: string | null;
+  size: number;
+  captainName: string | null;
+  /** The live members: the Slot holders by number, then the Reserves. */
+  members: PublicTeamMember[];
+}
+
+/** One bout of the team, from the team's side. */
+export interface PublicTeamBout {
+  /** Only to build the bout page's address: never shown. */
+  matchId: string;
+  /** The bout's code (`LSW-P1-M1`), never its stored label. */
+  roundCode: string;
+  /** Null while the other side is not known (a bracket bout). */
+  opponentName: string | null;
+  opponentColour: string | null;
+  status: string;
+  /** The team's result from the stored winner, never from the scores; null until completed. */
+  outcome: 'win' | 'loss' | 'draw' | null;
+  /** The board; on a bout of more than one round, its last round's. */
+  ownScore: number;
+  opponentScore: number;
+  /** The rounds each side won, on a bout of more than one round; null on a bout of one round. */
+  ownRoundsWon: number | null;
+  opponentRoundsWon: number | null;
+}
+
+/** One person's totals over the team's bouts (a row of `TeamScorerRow`, without the rounds). */
+export interface PublicTeamScorerRow {
+  name: string | null;
+  position: number | null;
+  removed: boolean;
+  scored: number;
+  taken: number;
+}
+
+/** "Who scored" over the team's running and completed bouts: totals only. */
+export interface PublicTeamScorers {
+  rows: PublicTeamScorerRow[];
+  /** What the cards added to the team's board over those bouts. */
+  fromCards: number;
+  top: TopScorer | null;
+}
+
+/** The team page (`GET events/:eventSlug/tournaments/:tournamentSlug/teams/:teamSlug`). */
+export interface PublicTeamPage {
+  team: PublicTeam;
+  bouts: PublicTeamBout[];
+  /** Null when no bout of the team has a table (ruling 723), or none was fought yet. */
+  scorers: PublicTeamScorers | null;
 }

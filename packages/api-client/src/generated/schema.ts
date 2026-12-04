@@ -8229,6 +8229,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventSlug}/tournaments/{tournamentSlug}/teams': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public list of the teams of a team Tournament */
+    get: operations['PublicTeamsController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventSlug}/tournaments/{tournamentSlug}/teams/{teamSlug}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public page of a team: its members, its bouts and who scored */
+    get: operations['PublicTeamsController_page'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/notifications/vapid-public-key': {
     parameters: {
       query?: never;
@@ -26164,6 +26198,47 @@ export interface operations {
     };
     responses: {
       201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PublicTeamsController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventSlug: string;
+        tournamentSlug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PublicTeamsController_page: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventSlug: string;
+        tournamentSlug: string;
+        teamSlug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };

@@ -96,8 +96,11 @@ function newRow(key: string, stamp: Stamp, names: ScorerNames, sheet: PricedShee
   return { key, ...named, position: stamp.position, byRound, scored: 0, taken: 0 };
 }
 
-/** By number, in the order each first scored; no Fighter recorded last. */
-function byNumber(a: KeyedScorerRow, b: KeyedScorerRow): number {
+/** A keyed row as the order and the top scorer read it: a bout's, or the team page's totals. */
+type RankedRow = Pick<KeyedScorerRow, 'key' | 'name' | 'position' | 'scored'>;
+
+/** By number, in the order each first scored (a stable sort); no Fighter recorded last. */
+export function byNumber(a: RankedRow, b: RankedRow): number {
   if (a.key === NONE || b.key === NONE) return Number(a.key === NONE) - Number(b.key === NONE);
   return (a.position ?? Infinity) - (b.position ?? Infinity);
 }
@@ -106,8 +109,8 @@ function byNumber(a: KeyedScorerRow, b: KeyedScorerRow): number {
  * The best scorer among the rows that name a person, over the totals: never a number with no name,
  * never no Fighter recorded. Two tied: both names; three or more: the count. None at 0.
  */
-function topOf(rows: KeyedScorerRow[]): TopScorer | null {
-  const named = rows.filter((row): row is KeyedScorerRow & { name: string } => row.name !== null);
+export function topOf(rows: readonly RankedRow[]): TopScorer | null {
+  const named = rows.filter((row): row is RankedRow & { name: string } => row.name !== null);
   const scored = Math.max(0, ...named.map((row) => row.scored));
   if (scored === 0) return null;
   const best = named.filter((row) => row.scored === scored);
