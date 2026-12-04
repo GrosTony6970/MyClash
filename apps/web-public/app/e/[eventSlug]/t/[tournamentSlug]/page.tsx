@@ -32,7 +32,7 @@ import { PoolsCompositionView } from './PoolsCompositionView';
 import { ParticipantsTab, type ParticipantsTabEntry } from './ParticipantsTab';
 import { TeamsPanel } from './TeamsPanel';
 import { fetchTournamentTeams } from './tournament-teams';
-import { teamHrefsOf } from './team-link';
+import { teamHrefsOf } from '../../_components/team-link';
 import { FinalRankingTab } from './FinalRankingTab';
 import { StatsTab } from './StatsTab';
 import {

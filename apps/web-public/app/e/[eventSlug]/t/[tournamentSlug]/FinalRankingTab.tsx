@@ -29,7 +29,7 @@ import {
 } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SelfRowFocus } from './SelfRowFocus';
-import { sideName, type TeamHrefs } from './team-link';
+import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow, SwissStandingsWireRow } from '@myclash/types/pool-standings';
 import type { BracketSlot } from './page';
 import type { TournamentPhaseType } from './tournament-data';

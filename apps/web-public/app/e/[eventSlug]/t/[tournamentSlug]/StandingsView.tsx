@@ -30,7 +30,7 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { StandingsTable } from './StandingsTable';
 import { SelfRowFocus } from './SelfRowFocus';
-import type { TeamHrefs } from './team-link';
+import type { TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import type { Pool } from './page';
 

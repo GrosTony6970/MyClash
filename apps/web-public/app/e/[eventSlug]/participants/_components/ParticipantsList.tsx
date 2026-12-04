@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { SkillBadge } from '@myclash/ui';
 import { filterParticipants, type ParticipantLike } from './filter-participants';
 import { tournamentPillClasses } from './tournament-pill-classes';
-import { teamPagePath } from '../../t/[tournamentSlug]/team-link';
+import { teamPagePath } from '../../_components/team-link';
 import { useI18n } from '@myclash/next-i18n/client';
 
 interface Props {

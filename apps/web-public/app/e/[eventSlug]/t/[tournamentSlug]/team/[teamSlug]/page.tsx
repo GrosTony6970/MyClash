@@ -31,7 +31,7 @@ import { publicCanOpenTournament } from '@/lib/share-link';
 import { TeamRoster } from '../../../../_components/TeamRoster';
 import { WhoScoredTable } from '../../../../_components/WhoScoredTable';
 import { readEventOnce } from '../../../../_lib/event-or-not-found';
-import { teamPagePath } from '../../team-link';
+import { teamPagePath } from '../../../../_components/team-link';
 import { TeamPageRefresh } from './TeamPageRefresh';
 
 interface Props {

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { PublicTeam } from '@myclash/types/public-team';
 import { TeamChip, type Translator } from '@myclash/ui';
 import { TeamRoster } from '../../_components/TeamRoster';
-import { teamPagePath } from './team-link';
+import { teamPagePath } from '../../_components/team-link';
 
 /**
  * The Teams tab of a team Tournament (slice 4 plan, A7; ruling 1246): each team with its colour,

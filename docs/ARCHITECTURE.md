@@ -747,15 +747,16 @@ What is **not** derivable from the DDL, and so belongs here:
     A bout ended by forfeit after hits may add the forfeit's muted line (ruling 1302, above). A
     failed read shows no table and logs it; a 404 (an API older than the route) logs a warning. The
     Tournament page reads the teams list on a team Tournament only, with the login header, and
-    builds the team links by `sideId` (`team-link.tsx`,
-    `teamPagePath` encodes the two slugs). Its Participants tab then shows the teams
-    (`TeamsPanel.tsx`) and follows that list alone: the participants route is not asked. A failed
-    list read shows no team link and no tab, and logs it. A team's name links to its page in the
-    standings by Pool, the final ranking, the Podium tab and the Teams tab. It stays text in a Pool
-    card (the card is one link), in the Overall standings (the name is inside a button), in a
-    bracket card and a Pool bout row (buttons that open the bout, call 6), and on the bracket tab's
-    podium. The bout page links both teams: the summary carries `redTeamSlug`, `blueTeamSlug` and
-    `tournamentSlug` (`teamLinksOf`, `matches/summary-teams.ts`).
+    builds the team links by `sideId` (`app/e/[eventSlug]/_components/team-link.tsx`, shared with
+    the bout page and the Participants page; `teamPagePath` encodes the two slugs). Its
+    Participants tab then shows the teams (`TeamsPanel.tsx`) and follows that list alone: the
+    participants route is not asked. A failed list read shows no team link and no tab, and logs
+    it. A team's name links to its page in the standings by Pool, the final ranking, the Podium tab
+    and the Teams tab. It stays text in a Pool card (the card is one link), in the Overall
+    standings (the name is inside a button), in a bracket card and a Pool bout row (buttons that
+    open the bout, call 6), and on the bracket tab's podium. The bout page links both teams: the
+    summary carries `redTeamSlug`, `blueTeamSlug` and `tournamentSlug` (`teamLinksOf`,
+    `matches/summary-teams.ts`).
   - **The Event's Participants page lists a team's members** (ruling 1246, call 22).
     `listPublicParticipants` reads the live seats of the team Tournaments the reader may see
     (`readTeamSeats`, `apps/api/src/modules/events/participant-team-seats.ts`, over

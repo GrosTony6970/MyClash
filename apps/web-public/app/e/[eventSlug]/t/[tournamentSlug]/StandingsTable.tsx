@@ -15,7 +15,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { TournamentColorDot, isOwnSide } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
-import { sideName, type TeamHrefs } from './team-link';
+import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './page';
 
 interface Props {

@@ -1,5 +1,5 @@
 import { TeamChip } from '@myclash/ui';
-import { sideName, teamPagePath } from '../../t/[tournamentSlug]/team-link';
+import { sideName, teamPagePath } from '../../_components/team-link';
 import type { MatchSummary } from './match-row';
 
 /**
