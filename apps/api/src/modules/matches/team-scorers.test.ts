@@ -176,6 +176,8 @@ describe('ruling 1299: a best-of bout, by round', () => {
         name: 'Anna Martin',
         position: 1,
         removed: false,
+        // Her public fighter page (A5); Ben and Chloé have no Global Person.
+        fighterSlug: 'anna-martin',
         byRound: [
           { round: 1, scored: 3, taken: 0 },
           { round: 2, scored: 0, taken: 5 },
@@ -188,6 +190,7 @@ describe('ruling 1299: a best-of bout, by round', () => {
         name: 'Ben Martin',
         position: 2,
         removed: false,
+        fighterSlug: null,
         byRound: [
           { round: 1, scored: 2, taken: 3 },
           { round: 2, scored: 0, taken: 0 },
@@ -200,6 +203,7 @@ describe('ruling 1299: a best-of bout, by round', () => {
         name: 'Chloé Martin',
         position: 2,
         removed: false,
+        fighterSlug: null,
         byRound: [
           { round: 1, scored: 0, taken: 0 },
           { round: 2, scored: 3, taken: 0 },

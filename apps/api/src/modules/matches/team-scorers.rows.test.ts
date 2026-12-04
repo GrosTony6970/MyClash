@@ -212,6 +212,7 @@ describe('the wire (call 18)', () => {
     expect(keys(answer.red)).toEqual(['fromCards', 'rows', 'top']);
     expect(keys(answer.red?.rows[0])).toEqual([
       'byRound',
+      'fighterSlug',
       'name',
       'position',
       'removed',

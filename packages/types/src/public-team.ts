@@ -29,6 +29,8 @@ export interface TeamScorerRow {
   position: number | null;
   /** The member was force-deleted: the row stays, the name goes (ruling 1181). */
   removed: boolean;
+  /** The address of the person's public fighter page; null when that page does not answer. */
+  fighterSlug: string | null;
   /** One entry per round of the bout, in order. */
   byRound: ScorerRound[];
   /** The totals over every round. */
@@ -114,11 +116,22 @@ export interface PublicTeamBout {
   opponentRoundsWon: number | null;
 }
 
+/** A member on the team's page: with the address of her public fighter page, when it answers. */
+export interface PublicTeamPageMember extends PublicTeamMember {
+  fighterSlug: string | null;
+}
+
+/** The team on its own page: its members link to their fighter pages (the list's do not). */
+export interface PublicTeamOnPage extends Omit<PublicTeam, 'members'> {
+  members: PublicTeamPageMember[];
+}
+
 /** One person's totals over the team's bouts (a row of `TeamScorerRow`, without the rounds). */
 export interface PublicTeamScorerRow {
   name: string | null;
   position: number | null;
   removed: boolean;
+  fighterSlug: string | null;
   scored: number;
   taken: number;
 }
@@ -133,7 +146,7 @@ export interface PublicTeamScorers {
 
 /** The team page (`GET events/:eventSlug/tournaments/:tournamentSlug/teams/:teamSlug`). */
 export interface PublicTeamPage {
-  team: PublicTeam;
+  team: PublicTeamOnPage;
   bouts: PublicTeamBout[];
   /** Null when no bout of the team has a table (ruling 723), or none was fought yet. */
   scorers: PublicTeamScorers | null;

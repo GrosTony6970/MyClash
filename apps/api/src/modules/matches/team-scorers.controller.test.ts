@@ -10,7 +10,20 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { ScoringService } from './scoring.service';
 import { builtInResolver } from './built-in-resolver.fixtures';
 import { TeamScorersController } from './team-scorers.controller';
-import { ANNA, LYON, PARIS, SLOTS, TEAMS, onPiste, teamBout } from './team-scorers.fixtures';
+import {
+  ANNA,
+  BEN,
+  GONE,
+  LINK_SELECT,
+  LINK_TABLES,
+  LYON,
+  PARIS,
+  SLOTS,
+  TEAMS,
+  ZOE,
+  onPiste,
+  teamBout,
+} from './team-scorers.fixtures';
 
 /**
  * `GET matches/:id/team-scorers` (slice 4 plan, call 15): who may read it, and which bouts have
@@ -45,6 +58,24 @@ const PUBLIC = competition('running', 'published');
 const bout = (id: string, over: Record<string, unknown> = {}) =>
   teamBout({ id, ...PUBLIC, ...over });
 
+/**
+ * A hit for each kind of member (slice 4 plan, A5): Anna (a public profile), Ben (no Global
+ * Person), Zoé (left the team; her only other entry is in a draft Tournament), and a
+ * force-deleted member.
+ */
+const EVERY_MEMBER = (
+  [
+    [ANNA, 1],
+    [BEN, 2],
+    [ZOE, 3],
+    [GONE, 3],
+  ] as const
+).map(([member, position], index) => ({
+  ...onPiste(index + 1, 'red', 1, [member, position]),
+  id: `every member: e${index + 1}`,
+  match_id: 'every member',
+}));
+
 function door() {
   const db = mockSupabase({
     matches: {
@@ -60,18 +91,23 @@ function door() {
           blue_team: null,
         }),
         bout('a side not known yet', { blue_team_id: null, blue_team: null }),
+        bout('every member'),
       ],
     },
     exchanges: {
-      rows: ['team bout', 'in a draft Event'].map((match) => ({
-        ...onPiste(1, 'red', 3, [ANNA, 1]),
-        id: `${match}: e1`,
-        match_id: match,
-      })),
+      rows: [
+        ...['team bout', 'in a draft Event'].map((match) => ({
+          ...onPiste(1, 'red', 3, [ANNA, 1]),
+          id: `${match}: e1`,
+          match_id: match,
+        })),
+        ...EVERY_MEMBER,
+      ],
     },
     match_penalties: { rows: [] },
     teams: { rows: TEAMS },
     team_slots: { rows: SLOTS },
+    ...LINK_TABLES,
     organization_members: {
       rows: [{ organization_id: 'org-a', user_id: MEMBER, role: 'read_only' }],
     },
@@ -158,6 +194,22 @@ describe('GET matches/:id/team-scorers', () => {
     await expect(controller.teamScorers('team bout', req())).rejects.toEqual(
       new OwnWordsError(lostOf('the read of matches')),
     );
+  });
+
+  it('links a row to its member`s public page only: none for no Global Person, a draft-only entry, a force delete', async () => {
+    const { controller, db } = door();
+
+    const answer = await controller.teamScorers('every member', req());
+
+    // No 5xx: a member with no Global Person, and a force-deleted one, are never asked about.
+    expect(answer.red?.rows.map((row) => [row.name, row.removed, row.fighterSlug])).toEqual([
+      ['Anna Martin', false, 'anna-martin'],
+      ['Ben Martin', false, null],
+      ['Zoé Martin', false, null],
+      [null, true, null],
+    ]);
+    expect(selectsFor(db.from, 'team_slots')).toContain(LINK_SELECT);
+    expect(filtersFor(db.from, 'team_slots', 'in')).toContainEqual(['id', [ANNA, BEN, ZOE, GONE]]);
   });
 
   it('carries no team id', async () => {

@@ -2,6 +2,7 @@ import { getEffectiveBestOf } from '@myclash/rulesets';
 import type {
   PublicTeam,
   PublicTeamBout,
+  PublicTeamOnPage,
   PublicTeamScorerRow,
   PublicTeamScorers,
 } from '@myclash/types/public-team';
@@ -13,6 +14,7 @@ import type { TeamEmbed } from '../matches/side-label';
 import { byNumber, teamScorers, topOf, type ScorerNames } from '../matches/team-scorers';
 import { matchFormatContext } from '../matches/time-limit-result';
 import { ownBoutSide } from '../persons/own-bout-side';
+import type { FighterSlugs } from './team-member-links';
 import type { TeamRoster } from './team-roster-read';
 
 /**
@@ -32,6 +34,19 @@ export function publicTeamOf(roster: TeamRoster): PublicTeam {
     captainName: roster.members.find((member) => member.captain)?.name ?? null,
     // The roster's order: the Slot holders by number, then the Reserves (`teamRostersOf`).
     members: roster.members.map(({ name, position, captain }) => ({ name, position, captain })),
+  };
+}
+
+/** The team on its own page: each member with her fighter page's slug, when it answers (A5). */
+export function teamOnPageOf(roster: TeamRoster, slugs: FighterSlugs): PublicTeamOnPage {
+  return {
+    ...publicTeamOf(roster),
+    members: roster.members.map(({ teamSlotId, name, position, captain }) => ({
+      name,
+      position,
+      captain,
+      fighterSlug: slugs.get(teamSlotId) ?? null,
+    })),
   };
 }
 
@@ -75,7 +90,7 @@ export function teamBoutOf(row: Record<string, unknown>, teamId: string): Public
 }
 
 /** A person's totals, still on the internal key (call 15). */
-interface KeyedTotal extends PublicTeamScorerRow {
+interface KeyedTotal extends Omit<PublicTeamScorerRow, 'fighterSlug'> {
   key: string;
 }
 
@@ -83,12 +98,14 @@ interface KeyedTotal extends PublicTeamScorerRow {
  * "Who scored" over the team's bouts: each bout's table (`teamScorers`), its rows summed on their
  * internal key, never on the number (a Reserve on number 2 and the member who held it elsewhere are
  * two persons); a row's number is the one it took in the first of `sheets`. Totals only: rounds of
- * two bouts are not the same round. Null when no bout has a table (ruling 723).
+ * two bouts are not the same round. Null when no bout has a table (ruling 723). On the wire, the key
+ * gives way to the row's link (`slugs`).
  */
 export function teamPageScorers(
   sheets: readonly PricedSheet[],
   teamId: string,
   names: ScorerNames,
+  slugs: FighterSlugs,
 ): PublicTeamScorers | null {
   const totals = new Map<string, KeyedTotal>();
   let fromCards = 0;
@@ -108,7 +125,7 @@ export function teamPageScorers(
   if (tables === 0) return null;
   const ordered = [...totals.values()].sort(byNumber);
   return {
-    rows: ordered.map(({ key: _key, ...row }) => row),
+    rows: ordered.map(({ key, ...row }) => ({ ...row, fighterSlug: slugs.get(key) ?? null })),
     fromCards,
     top: topOf(ordered),
   };

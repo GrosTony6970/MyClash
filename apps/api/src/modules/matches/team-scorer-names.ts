@@ -37,10 +37,7 @@ export async function scorerNamesOf(
       namedTeams.add(roster.teamId);
     }
   }
-  const stamped = sheets.flatMap((sheet) =>
-    sheet.hits.flatMap((hit) => [hit.redStamp.teamSlotId, hit.blueStamp.teamSlotId]),
-  );
-  const others = [...new Set(stamped)].filter((id): id is string => id !== null && !bySlot.has(id));
+  const others = stampedSlotIds(sheets).filter((id) => !bySlot.has(id));
   const slots = await pagedReadOrFault('the read of team_slots', () =>
     readEveryRowInChunks<string, StampedSlot>(others, (piece, after) => {
       const query = db.from('team_slots').select(STAMPED_SLOT_SELECT).in('id', piece).order('id');
@@ -51,4 +48,15 @@ export async function scorerNamesOf(
   );
   for (const slot of slots) bySlot.set(slot.id, lineupNameOf(slot));
   return { namedTeams, bySlot };
+}
+
+/** The member rows the hits of `sheets` stamped, each once: of both teams, or of `teamId`'s. */
+export function stampedSlotIds(sheets: readonly PricedSheet[], teamId?: string): string[] {
+  const stamped = sheets.flatMap((sheet) =>
+    sheet.hits.flatMap((hit) => [
+      teamId === undefined || sheet.redTeamId === teamId ? hit.redStamp.teamSlotId : null,
+      teamId === undefined || sheet.blueTeamId === teamId ? hit.blueStamp.teamSlotId : null,
+    ]),
+  );
+  return [...new Set(stamped)].filter((id): id is string => id !== null);
 }

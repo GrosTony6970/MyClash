@@ -9,9 +9,10 @@ import { databaseFailed } from '../../common/database-failed';
 import { PUBLIC_LIVE_READ_THROTTLE } from '../../common/throttling/throttle-profiles';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { fighterSlugsOf } from '../teams/team-member-links';
 // Value import, not `import type`: Nest needs the runtime class for DI metadata.
 import { ScoringService } from './scoring.service';
-import { scorerNamesOf } from './team-scorer-names';
+import { scorerNamesOf, stampedSlotIds } from './team-scorer-names';
 import { boutScorersOf } from './team-scorers';
 
 /**
@@ -54,6 +55,9 @@ export class TeamScorersController {
     // Gone between the two reads: never an empty answer that looks true.
     const [sheet] = await this.scoring.pricedSheets([id]);
     if (!sheet) throw new NotFoundException('Match not found');
-    return boutScorersOf(sheet, await scorerNamesOf(db, [sheet]));
+    const names = await scorerNamesOf(db, [sheet]);
+    // Each row's link to its member's fighter page, where that page answers (call 19).
+    const slugs = await fighterSlugsOf(this.supabase, stampedSlotIds([sheet]));
+    return boutScorersOf(sheet, names, slugs);
   }
 }

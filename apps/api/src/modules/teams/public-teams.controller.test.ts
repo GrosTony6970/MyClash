@@ -293,10 +293,24 @@ describe('a team`s page: who scored, over its bouts', () => {
     expect(scorers).toEqual({
       rows: [
         // A: 3 scored, 1 taken; B: 2 in round 1 and 1 in round 3.
-        { name: 'Anna Martin', position: 1, removed: false, scored: 6, taken: 1 },
+        {
+          name: 'Anna Martin',
+          position: 1,
+          removed: false,
+          fighterSlug: 'anna-martin',
+          scored: 6,
+          taken: 1,
+        },
         // Ben on number 2 in A and Chloé (a Reserve) on number 2 in B stay two rows.
-        { name: 'Ben Martin', position: 2, removed: false, scored: 2, taken: 0 },
-        { name: 'Chloé Martin', position: 2, removed: false, scored: 1, taken: 2 },
+        { name: 'Ben Martin', position: 2, removed: false, fighterSlug: null, scored: 2, taken: 0 },
+        {
+          name: 'Chloé Martin',
+          position: 2,
+          removed: false,
+          fighterSlug: null,
+          scored: 1,
+          taken: 2,
+        },
       ],
       fromCards: 1,
       top: { scored: 6, names: ['Anna Martin'] },
@@ -341,7 +355,13 @@ describe('a team`s page: the wire (call 18)', () => {
     expect(Object.keys(page.team).sort()).toEqual(
       ['captainName', 'colour', 'logoUrl', 'members', 'name', 'sideId', 'size', 'slug'].sort(),
     );
-    expect(Object.keys(page.team.members[0]!).sort()).toEqual(['captain', 'name', 'position']);
+    // The page's members link to their fighter pages (A5); the list's do not.
+    expect(Object.keys(page.team.members[0]!).sort()).toEqual([
+      'captain',
+      'fighterSlug',
+      'name',
+      'position',
+    ]);
     expect(Object.keys(page.bouts[0]!).sort()).toEqual(
       [
         'matchId',
@@ -358,7 +378,7 @@ describe('a team`s page: the wire (call 18)', () => {
     );
     expect(Object.keys(page.scorers!).sort()).toEqual(['fromCards', 'rows', 'top']);
     expect(Object.keys(page.scorers!.rows[0]!).sort()).toEqual(
-      ['name', 'position', 'removed', 'scored', 'taken'].sort(),
+      ['fighterSlug', 'name', 'position', 'removed', 'scored', 'taken'].sort(),
     );
   });
 });

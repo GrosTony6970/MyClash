@@ -9,12 +9,20 @@ import { assertCanReadEventRow, eventNotFound } from '../../common/auth/event-re
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { storedKind } from '../events/tournament-kind';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
-import { scorerNamesOf } from '../matches/team-scorer-names';
+import type { PricedSheet } from '../matches/priced-sheets';
+import { scorerNamesOf, stampedSlotIds } from '../matches/team-scorer-names';
 // Value imports, not `import type`: Nest needs the runtime classes for DI metadata.
 import { ScoringService } from '../matches/scoring.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { TEAM_BOUT_SELECT, publicTeamOf, teamBoutOf, teamPageScorers } from './team-page';
+import { fighterSlugsOf, type FighterSlugs } from './team-member-links';
+import {
+  TEAM_BOUT_SELECT,
+  publicTeamOf,
+  teamBoutOf,
+  teamOnPageOf,
+  teamPageScorers,
+} from './team-page';
 import { teamRostersOf, type TeamRoster } from './team-roster-read';
 
 /** `isPublicEvent` reads `event_kind`: a row read without it counts as a standard Event. */
@@ -51,7 +59,8 @@ export class PublicTeamsService {
   }
 
   /**
-   * The team, its bouts (voided ones out), and who scored over the bouts it fought. A team is
+   * The team, its bouts (voided ones out), and who scored over the bouts it fought; a member and a
+   * row of who scored link to the person's fighter page where it answers (call 19). A team is
    * addressed by its slug, which a rename keeps (call 5).
    */
   async page(
@@ -72,10 +81,16 @@ export class PublicTeamsService {
       .filter((row) => (FOUGHT_STATUSES as readonly unknown[]).includes(row['status']))
       .filter((row) => row['red_team_id'] && row['blue_team_id'])
       .map((row) => row['id'] as string);
+    const sheets = fought.length === 0 ? [] : await this.sheetsOf(fought);
+    // One read of the links (call 19) for the members and the rows of who scored alike.
+    const slugs = await fighterSlugsOf(this.supabase, [
+      ...roster.members.map((member) => member.teamSlotId),
+      ...stampedSlotIds(sheets, roster.teamId),
+    ]);
     return {
-      team: publicTeamOf(roster),
+      team: teamOnPageOf(roster, slugs),
       bouts: rows.map((row) => teamBoutOf(row, roster.teamId)),
-      scorers: fought.length === 0 ? null : await this.scorersOf(fought, roster.teamId),
+      scorers: sheets.length === 0 ? null : await this.scorersOf(sheets, roster.teamId, slugs),
     };
   }
 
@@ -133,13 +148,17 @@ export class PublicTeamsService {
     return (data ?? []) as unknown as Row[];
   }
 
-  /** Who scored over these bouts: the scorer once for all of them (call 15), in their order. */
-  private async scorersOf(matchIds: string[], teamId: string) {
+  /** The priced sheets of these bouts: the scorer once for all of them (call 15), in their order. */
+  private async sheetsOf(matchIds: string[]): Promise<PricedSheet[]> {
     const sheets = await this.scoring.pricedSheets(matchIds);
     const byId = new Map(sheets.map((sheet) => [sheet.matchId, sheet]));
-    const inOrder = matchIds.flatMap((id) => byId.get(id) ?? []);
-    const names = await scorerNamesOf(this.supabase.service, inOrder);
-    return teamPageScorers(inOrder, teamId, names);
+    return matchIds.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  /** Who scored over these sheets. */
+  private async scorersOf(sheets: PricedSheet[], teamId: string, slugs: FighterSlugs) {
+    const names = await scorerNamesOf(this.supabase.service, sheets);
+    return teamPageScorers(sheets, teamId, names, slugs);
   }
 }
 

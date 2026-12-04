@@ -6,17 +6,20 @@ import {
   ANNA,
   BEN,
   CHLOE,
+  LINK_TABLES,
   LYON,
   PARIS,
   SLOTS,
   TEAMS,
   hit,
   onPiste,
+  profileEmbed,
   teamBout,
   teamCard,
   tfRules,
 } from '../matches/team-scorers.fixtures';
 import { OrganizationsService } from '../organizations/organizations.service';
+import { pseudonymFor, slugFor } from '../privacy/erasure-redaction';
 import { PublicTeamsController } from './public-teams.controller';
 import { PublicTeamsService } from './public-teams.service';
 
@@ -186,13 +189,39 @@ export const EXCHANGES = [
 
 export const CARDS = [{ ...teamCard('c1', LYON, 1, 2), match_id: 'bout-b' }];
 
-const NICE = { ...TEAMS[1]!, id: 'team-nice', name: 'Nice', slug: 'nice', team_slots: [] };
+/** Nice's one member: her profile was anonymised, so her Person holds the pseudonym (A5). */
+export const GP_KIM = 'gp-kim';
+export const KIM = 'slot-kim';
+const PSEUDONYM = pseudonymFor(GP_KIM);
+const KIM_SLOT = {
+  id: KIM,
+  position: 1,
+  person_id: 'person-kim',
+  is_captain: false,
+  retired_at: null,
+  persons: {
+    given_name: PSEUDONYM,
+    family_name: '',
+    global_person_id: GP_KIM,
+    global_persons: profileEmbed(GP_KIM, PSEUDONYM, slugFor(GP_KIM), {
+      account_deleted_at: '2026-11-20T10:00:00.000Z',
+    }),
+  },
+};
+
+const NICE = { ...TEAMS[1]!, id: 'team-nice', name: 'Nice', slug: 'nice', team_slots: [KIM_SLOT] };
 /** Lyon and Paris (`TEAMS`) and Nice, Paris's opponent in F: the teams of the Team Open. */
 const ALL_TEAMS = [...TEAMS, NICE].map((team) => ({ ...team, tournament_id: T }));
+const ALL_SLOTS = [...SLOTS, { ...KIM_SLOT, team_id: 'team-nice', tournament_id: T }];
 
-/** The doors and the tables; `tournamentStatus` is the Team Open's. */
-export function door({ tournamentStatus = 'running' } = {}) {
+/** The doors and the tables; `tournamentStatus` is the Team Open's, `bouts` its bouts. */
+export function door({
+  tournamentStatus = 'running',
+  bouts = BOUTS,
+}: { tournamentStatus?: string; bouts?: Record<string, unknown>[] } = {}) {
   const db = mockSupabase({
+    // The link rule's tables (A5): Anna is known, Zoé is not.
+    ...LINK_TABLES,
     events: {
       rows: [
         event('event-1', EVENT),
@@ -206,11 +235,13 @@ export function door({ tournamentStatus = 'running' } = {}) {
         tournament('t-solo', 'event-1', SOLO, { entrant_kind: 'individual' }),
         tournament('t-test', 'event-test', TOURNAMENT),
         tournament('t-draft-event', 'event-draft', TOURNAMENT),
+        // Zoé's only entry beside her place on Lyon (`LINK_TABLES`).
+        tournament('t-draft', 'event-1', 'draft-open', { status: 'draft' }),
       ],
     },
     teams: { rows: ALL_TEAMS },
-    team_slots: { rows: SLOTS },
-    matches: { rows: BOUTS },
+    team_slots: { rows: ALL_SLOTS },
+    matches: { rows: bouts },
     exchanges: { rows: EXCHANGES },
     match_penalties: { rows: CARDS },
     organization_members: {

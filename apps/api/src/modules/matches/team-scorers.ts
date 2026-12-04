@@ -5,6 +5,7 @@ import type {
   TeamScorers,
   TopScorer,
 } from '@myclash/types/public-team';
+import type { FighterSlugs } from '../teams/team-member-links';
 import type { PricedSheet, Stamp } from './priced-sheets';
 
 /**
@@ -27,9 +28,10 @@ export interface ScorerNames {
 
 /**
  * A row, with its internal key (call 15): the stamp's member row, `n<number>` for a number with no
- * named member, `none` for a hit with no Fighter recorded. A route strips it (call 18).
+ * named member, `none` for a hit with no Fighter recorded. A route strips it (call 18), and puts
+ * the row's link in its place (`fighterSlugsOf`, keyed on the member row).
  */
-export interface KeyedScorerRow extends TeamScorerRow {
+export interface KeyedScorerRow extends Omit<TeamScorerRow, 'fighterSlug'> {
   key: string;
 }
 
@@ -119,18 +121,32 @@ export function topOf(rows: readonly RankedRow[]): TopScorer | null {
     : { scored, tied: best.length };
 }
 
-/** A team's table as the wire carries it: the internal key stripped (call 18). */
-export function teamScorersWire(table: KeyedTeamScorers | null): TeamScorers | null {
+/**
+ * A team's table as the wire carries it: the internal key stripped (call 18), each row's link to
+ * its member's fighter page in its place (null for a number, no Fighter recorded, and no page).
+ */
+export function teamScorersWire(
+  table: KeyedTeamScorers | null,
+  slugs: FighterSlugs,
+): TeamScorers | null {
   if (table === null) return null;
-  return { ...table, rows: table.rows.map(({ key: _key, ...row }) => row) };
+  const rows = table.rows.map(({ key, ...row }) => ({
+    ...row,
+    fighterSlug: slugs.get(key) ?? null,
+  }));
+  return { ...table, rows };
 }
 
 /** The answer of `GET matches/:id/team-scorers` for one bout's sheet. */
-export function boutScorersOf(sheet: PricedSheet, names: ScorerNames): BoutScorers {
+export function boutScorersOf(
+  sheet: PricedSheet,
+  names: ScorerNames,
+  slugs: FighterSlugs,
+): BoutScorers {
   return {
     rounds: sheet.rounds,
     roundsWon: sheet.roundsWon,
-    red: teamScorersWire(teamScorers(sheet, 'red', names)),
-    blue: teamScorersWire(teamScorers(sheet, 'blue', names)),
+    red: teamScorersWire(teamScorers(sheet, 'red', names), slugs),
+    blue: teamScorersWire(teamScorers(sheet, 'blue', names), slugs),
   };
 }
