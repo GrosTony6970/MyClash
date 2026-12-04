@@ -737,9 +737,8 @@ What is **not** derivable from the DDL, and so belongs here:
     `WhoScoredTable` (`app/e/[eventSlug]/_components/`): the team page's totals and the bout
     page's tables. It takes the translator as a prop, so a server render and a client part draw
     the same markup. The bout page shows one table per team under the result of a completed bout
-    between two teams
-    (`match/[matchId]/who-scored.tsx`, ruling 1250). On a bout of rounds: a column per round, the
-    total, one Taken column (a total), "Rounds won {own}–{other}" above it, and "From cards" as a
+    between two teams (`match/[matchId]/who-scored.tsx`, ruling 1250). On a bout of rounds: a
+    column per round, the total, one Taken column (a total), "Rounds won {own}–{other}" above it, and "From cards" as a
     footer row, per round, when a card gave a point in any round. A round's header reads "R1" on
     screen and "Round 1" to a screen reader. A bout of one round keeps the totals layout. A round
     the doubles limit wiped (`zeroed`) gets one muted line under the table: its hits are still in
@@ -2009,9 +2008,8 @@ still see a draft season's standings.
   10 s per open page. A change in a quiet stretch draws at once; a change inside the gap is drawn
   at its end, and the gap counts from the page's own draw. Each mount builds its own throttle and
   stops it for good when the page is left: an event that lands after it draws nothing. The bout
-  page reads "who scored" once
-  each time the board of a completed bout between two teams changes (`scorersBoard`,
-  `match/[matchId]/who-scored-read.ts`): when the bout turns completed, and after a void on a
+  page reads "who scored" once each time the board of a completed bout between two teams changes
+  (`scorersBoard`, `match/[matchId]/who-scored-read.ts`): when the bout turns completed, and after a void on a
   completed bout. That key holds the two scores, the round wins and each closed round's score: a
   void in an earlier round of a best-of bout rewrites only that round's snapshot in `rounds_json`
   and keeps the round's winner (ruling 247). It also holds the count of live Exchanges and live
