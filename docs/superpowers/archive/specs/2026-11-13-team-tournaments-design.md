@@ -1013,22 +1013,42 @@ Each slice is usable alone and lands as several single-concern commits.
    - A9: the Event's Participants page lists team members (ruling 1246).
    - A10: the end-to-end cases and close 4a.
 
-   **4b, the TV lines, is BUILT** (rulings 1250 for the TV, 1251, 1304), built 2026-12-04, branch
+   **4b, the TV lines, is BUILT** (rulings 1249 for the leg, 1250 for the TV, 1251, 1282, 1302 for
+   the TV, 1304), built 2026-12-04, branch
    `feat/team-tournaments`. Nothing new is stored, no migration, and the tablet shows nothing new.
    `docs/ARCHITECTURE.md` §7.3, §9.2 ("What the TV reads of a team bout", "The TV's one 'who
    scored' read") and §10.2 ("The team lines on the TV") say what the code does;
    `docs/design/display-kiosk.md` says how it looks. What shipped differs from the plan in these
    places:
-   - The clock read marks the reset that opens a new round (`opensRound: true` on the events it
-     returns, from `roundZeros`), in a commit of its own before B4: the server does not send the
-     `round_advance` row, so the TV could not tell a round's zero from the referee's Reset. An API
-     without the mark reads every reset as the referee's.
+   - The clock's events mark the reset that opens a new round (`opensRound: true`, from
+     `roundZeros`), in a commit of its own before B4: the server does not send the `round_advance`
+     row, so the TV could not tell a round's zero from the referee's Reset. Every answer that
+     returns the clock state carries the mark, the presses' answers too; the TV reads it from
+     `GET matches/:id/clock`, and the pad ignores it. No API sends the teams without the mark (both
+     are 4b), so there is no "old API reads every reset as the referee's" case.
+   - An API of before 4b: the plan said the TV would still show a time countdown, with no step of
+     extra time. Built, it draws no team line at all: with no `redTeam` the bout is not between
+     two teams for the TV (`bothTeams`). The TV counts the steps of extra time from the clock's
+     `level_resolution` rows (`levelStepsIn`, `packages/ui/src/team-show/answers.ts`), so the
+     `ClockSnapshot.levelResolutionSteps` the plan added to the TV's wire type is not there.
+   - One roster read per refresh (call 27) is two round trips of the shared pager, which stops
+     only on an empty page; the pad's summary pays the same (`docs/ARCHITECTURE.md` §9.2).
    - The clock is cut into segments at a reset, a step of extra time and a correction of the
      time, not at a reset only. The leg starts again at a reset only.
+   - The leg's start (call 30 (3) said "at or after the start, or unknown"): in the start's
+     segment, a hit counts when it sits nearer the start than the stop before it, or the
+     segment's head when no halt came before (`packages/ui/src/team-show/leg.ts`), the answers'
+     own rule for two folds.
    - A row with no clock position is placed by the server's time of the row (`recorded_at`), not
      always after the resume.
    - An edited hit counts at a resume with the version recorded before it (the first version when
-     none was), not with its value now.
+     none was), not with its value now. Named, display only: a hit entered before a resume but
+     recorded after it (queued offline), then edited, counts at that resume with its first version.
+   - The plan named, on where a row sits, a hit queued offline across a reset and a void after a
+     resume. Built, more limits are named: a hit queued offline across a step of extra time or a
+     correction too; a correction made while the clock runs; a colour swap in mid-bout under "one
+     team at a time"; a Fighter out and straight back in at one halt. `docs/ARCHITECTURE.md` §10.2
+     ("Named, display only") lists them all.
    - A void after a resume can bring "Swap now" back until the next resume: an Exchange keeps no
      time of its void. Named, display only, no migration; the plan's call 24 said otherwise and
      was corrected.
@@ -1036,7 +1056,22 @@ Each slice is usable alone and lands as several single-concern commits.
      turns it into the number a board that counts down shows. "Swap in N points" is not built: the
      cap is always there.
    - The countdown under "one team at a time" names the team ("Lyon: swap in 0:12"), not "red":
-     the corners' colours are the organiser's.
+     the corners' colours are the organiser's. When both sides' swaps are due (nobody halted at
+     two thresholds), it names each due side, "Lyon: Swap now" and "Paris: Swap now", in the
+     columns' order, not the first one only (closing review).
+   - Under survivor, a side whose roster, or the bout's line-ups, the server could not read shows
+     no count and answers no swap until a read comes back (`tvCorners`), as its leg and "next"
+     already did. The plan's call 25 counted it as a side with nobody on, or with no size, so a lost
+     read could show "Swap now" (closing review): a lost read is never "nobody on" or "no names"
+     (2b).
+   - The small lines in a side's colour (survivor's count, the countdown's team name, the top
+     scorer) take that colour lightened to 4.5:1 on the stage (`legibleOn(hex, 'dark', 'small')`),
+     not the score's 3:1: at `text-stage-club` they are large text only on a 1920 px screen. The
+     default red read 4.17:1 and blue 3.90:1 on the stage (closing review; known deviation D36).
+   - A side read of the board that fails keeps its held rows for the same bout only
+     (`packages/ui/src/hooks/side-rows.ts`): the piste TV moved to the next bout and drew the last
+     bout's hits under it when that bout's first read of its hits failed (closing review; it
+     reached the chart and the Match history too).
    - Ruling 1304 (row 125): long names are cut on one line, and a team bout's Match history is
      shorter (`max-h-[18vh]`, not `42vh`). Two long team names with both header pills still run
      about 110 px past a 1080p screen, and a 1366×768 or 1280×720 screen further (older; the
@@ -1044,15 +1079,20 @@ Each slice is usable alone and lands as several single-concern commits.
    - The TV's "who scored" key is a twin of the bout page's `scorersBoard`, not one owner: the
      TV's payload has no closed-round snapshots, so its key counts every Exchange row instead. An
      API without the route (404) draws no line and warns.
-   - web-staff grew 196 B gzip, where the plan said "unmoved": `TVScoreboard`'s mount code for the
-     required `teamShow`, through the root barrel. web-public's every-page load is 372,699 B after
-     B6 (1,061 B left).
+   - web-staff grew 500 B gzip over 4b (333,046 B after 4a, 333,546 B after the closing fixes),
+     where the plan said "unmoved": `@myclash/ui`'s root barrel ships whole to it, so
+     `TVScoreboard`'s mount code for the required `teamShow` (196 B, B5), the verdict slot's mount
+     (B6) and the closing fixes' `side-rows.ts` and `legibleOn` parameter reach it. web-public's
+     every-page load is 372,875 B after the closing fixes (885 B left).
    - The markup test of an individual bout is an inline snapshot: the repo's source-bytes test
      refuses a snapshot file.
-   - Spec 56 (`tests/e2e/56-team-tv.spec.ts`) runs axe on the TV lines at 1080p. Its third break,
-     "read who scored before completion", cannot go red on the stack: the verdict slot mounts only
-     when the clock reads ended, and the server completes the bout before it ends the clock. The
-     unit test holds that guard.
+   - Spec 56 (`tests/e2e/56-team-tv.spec.ts`) runs axe on the TV lines at 1920×1080 and at
+     1280×720, where `text-stage-club` is small text. Its third break, "read who scored before
+     completion", cannot go red on the stack: the verdict slot mounts only when the clock reads
+     ended. On a hit at the cap the server completes the bout first, then ends its clock. On the
+     referee's End it writes the clock row first and completes the bout just after
+     (`ClockService.record`), a window milliseconds wide that a run cannot hit on purpose. The unit
+     test (`packages/ui/src/team-show/top-scorer.test.tsx`) holds that guard.
 
    Its tasks, in order, all done, each with its review fixups:
    - B1: the swap helpers the TV needs move to `@myclash/types` (no behaviour change).
@@ -1228,19 +1268,26 @@ It answers "has every place that reads a Match side been visited?".
 
 ## Next
 
-1. Slice 1a shipped on branch `feat/team-tournaments` (draft PR #109); its commits are named in
-   the status line at the top, and its carry-over is listed under 1b and 1c in "Slices".
+1. Slice 1a shipped on branch `feat/team-tournaments` (PR #109, merged with 1b and 1c-1 and
+   1c-2a); its commits are named in the status line at the top, and its carry-over is listed
+   under 1b and 1c in "Slices".
 2. Slice 1b-1 is built on the same branch; what it left is listed under 1b-2 and 1c in "Slices".
 3. Slice 1b-2, the Match runs, is built on the same branch; what it left is listed under 1c in
    "Slices". Slice 1b is finished.
 4. Slice 1c is split in two (ruling 979). Slice 1c-1, the Tournament finishes, is built on the
    same branch and the same pull request #109; what it left is listed under 1c-2 in "Slices".
    Slice 1c-2, the team gets names, is built in two parts, 1c-2a and 1c-2b (ruling 1104). The
-   commit that closed 1c-2b moved this design to `archive/specs/` (ruling 1104).
-5. Slice 2, who is on, is built in two parts, 2a and 2b (ruling 1196), on the same branch. 2a is
-   in draft PR #115; 2b goes to a new draft PR once #115 merges (ruling 1278). Slices 3 to 8 keep
-   their reasoning here; each gets its own plan and its own review before it is built.
-6. No code before the operator says so.
+   commit that closed 1c-2b moved this design to `archive/specs/` (ruling 1104). 1c-2b merged in
+   PR #112.
+5. Slice 2, who is on, is built in two parts, 2a and 2b (ruling 1196), on the same branch: 2a
+   merged in PR #115, then 2b in PR #116 (ruling 1278).
+6. Slice 3 is built in two parts (ruling 1237): 3a, the swap rule and the cue, merged in PR #119;
+   3b, survivor, in PR #120.
+7. Slice 4 is built in two parts: 4a, the team page and who scored, merged in PR #121; 4b, the TV
+   lines, is built on the same branch and is not merged yet.
+8. Slices 5 to 8 keep their reasoning here; each gets its own plan and its own review before it is
+   built.
+9. No code before the operator says so.
 
 ## Review record
 

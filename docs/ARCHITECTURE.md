@@ -2016,13 +2016,22 @@ still see a draft season's standings.
   pager (`readEveryRowById`, `apps/api/src/common/read-every-row-by-id.ts`) stops only on an empty
   page, so the `teams` select goes out twice. That is the pager's design, the pad's summary pays
   the same, and it is right past one page of rows: do not cut it to one page. The three keys are
-  optional on the wire: a TV fed by an API of before 4b draws no team line. The clock read
-  (`GET matches/:id/clock`) marks the `reset_clock` that puts a new round of a best-of bout to
-  zero with `opensRound: true` (`roundZeros`, `ClockService.computeClockState`); the referee's
-  Reset carries no mark, and the `round_advance` row itself is not sent. Only that route serves
-  the mark, and the bout chart's fold ignores it. The TV's team lines read the payload, the
-  Exchanges, the cards and the clock rows the TV already reads, and nothing else while the bout
-  runs (§10.2, "The team lines on the TV").
+  optional on the wire: a TV fed by an API of before 4b draws no team line. With no `redTeam`
+  the bout is not between two teams for the TV (`bothTeams`, `packages/ui/src/team-show/bout.ts`),
+  so it shows no "next", no survivor line, no countdown and no top scorer; with no `lineups`, no
+  leg. The clock's events mark the `reset_clock` that puts a new round of a best-of bout to zero
+  with `opensRound: true` (`roundZeros`, `ClockService.computeClockState`); the referee's Reset
+  carries no mark, and the `round_advance` row itself is not sent. Every answer that returns the
+  clock state is built there, so every one carries the mark: the read (`GET matches/:id/clock`)
+  and the presses' answers (`POST matches/:id/clock`, `…/clock/adjust`,
+  `…/level-resolution/advance`). The TV reads it from the GET; the pad and the bout chart's fold
+  (`foldClockEvent`) ignore it. The same 4b API sends the teams and the mark, so a TV that has
+  the teams always has the mark. The TV's team lines read the payload, the Exchanges, the cards
+  and the clock rows the TV already reads, and nothing else while the bout runs (§10.2, "The team
+  lines on the TV"). A side read of the board that fails (the hits, the cards, the protests, the
+  clock) keeps the rows held for the same bout only (`sideRowsAfter`,
+  `packages/ui/src/hooks/side-rows.ts`): the piste TV keeps one board from bout to bout, and a
+  failed read on the next bout must not draw the last bout's hits under it.
 - **The TV's one "who scored" read** (slice 4b; rulings 1250, 1302). For the top scorer under the
   verdict, the TV reads `GET matches/:id/team-scorers` once per board of a completed bout between
   two teams (`useTopScorers`, `packages/ui/src/team-show/top-scorer.ts`), with the login, by plain
@@ -2756,8 +2765,9 @@ bouts is where an official sees that entries still wait.
 >   only.
 > - **The points the TV counts** (call 23). A hit counts the points the server stored on it
 >   (`red_score_delta`, `blue_score_delta`), which the scorer's pricer wrote. The pad prices the
->   same row with that pricer (`takenRowOf`), so the leg, survivor's count and "next" agree with the
->   tablet (`apps/web-staff/src/lib/survivor-on-tv.parity.test.ts`). A points rule's counter is the
+>   same row with that pricer (`takenRowOf`), so survivor's count, and the used-up numbers "next"
+>   skips, agree with the tablet's (`apps/web-staff/src/lib/survivor-on-tv.parity.test.ts` compares
+>   survivor's count only; the tablet shows no leg, ruling 1250). A points rule's counter is the
 >   open round's board built from those stored points and that round's cards, in the scorer's
 >   order (`buildBoutFlow`), now and at every resume: one source, never `red_score` for one of the
 >   two. The TV's numeral stays `red_score`.
@@ -2781,7 +2791,9 @@ bouts is where an official sees that entries still wait.
 >   clock position; the rows placed before R (an earlier segment; in R's segment, nearer R than
 >   the next halt; every row while the clock still runs after R); the line-up rows made before R;
 >   and an edited hit as it stood at R (`versionAt`: the version recorded before R, else the
->   first). One builder (`countersOf`) serves "now" and every R. So the TV reads "Swap now" from
+>   first); the steps of extra time are the open round's `level_resolution` rows before R
+>   (`levelStepsIn`: the TV reads no count of steps from the clock's answer). One builder
+>   (`countersOf`) serves "now" and every R. So the TV reads "Swap now" from
 >   the threshold until the clock next resumes: the rule is every 30 seconds, nobody halts at
 >   0:30, the referee halts at 0:41, the official swaps or taps "Not now", the clock runs again,
 >   and only then the TV counts down to 1:00. It does so for every team, whatever was tapped.
@@ -2789,19 +2801,28 @@ bouts is where an official sees that entries still wait.
 >   the pad's own `proposedFresh` on the server's line-up rows, skipping survivor's used-up
 >   numbers; a Reserve keeps her number, ruling 1282; none for a team with no named member), and
 >   under survivor "1 of 3 out". Under the clock, the leg, then the countdown. The leg (`legOf`,
->   call 30) is "Anna 3 – 1 Xavier": the points each side took since the last change of either
+>   call 30) is "Anna 3 – 1 Xavier": the points each side scored since the last change of either
 >   side, on the hits stamped with the pair on the piste now, from the later of the two line-up
->   times. Cards are out (ruling 1249). A step of extra time or a correction of the time is no
+>   times (in that time's segment, a hit nearer the start than the stop before it, `leg.ts`).
+>   Cards are out (ruling 1249). A step of extra time or a correction of the time is no
 >   change: the leg runs on; a reset starts it again. No leg unless the line-ups were read and both
 >   sides have someone on. The countdown reads "swap in 0:12" (whole seconds, rounded up, so 0:00
 >   never shows before "Swap now"), "Lyon: swap in 0:12" when the teams swap one at a time (the
 >   side whose swap comes first, named by its team, since the corners' colours are the
->   organiser's), "swap in 2 exchanges", "swap at 10", "Swap now", and under survivor each side's
->   "Anna 3/5" or "4/15 taken". It shows only while the bout runs or is halted: never idle,
+>   organiser's; when both sides' swaps are due, as when nobody halted at two thresholds, each
+>   due side with its team's name, in the columns' order), "swap in 2 exchanges", "swap at 10",
+>   "Swap now", and under survivor each side's "Anna 3/5" or "4/15 taken". Under survivor a side
+>   whose roster, or the bout's line-ups, the server could not read (`'unknown'`) shows no count
+>   and answers nothing until a read comes back (`tvCorners`), as its leg and "next" do. It shows
+>   only while the bout runs or is halted: never idle,
 >   completed or voided, never while a round waits for "Start round". Under the verdict, one line
 >   per team with a top scorer, "top scorer Anna, 6" ("top scorers Anna and Ben, 4" for two tied;
 >   "3 tied for top scorer, 4" for more), from the `top` of "who scored" over the whole Match (rulings 1250, 1299; the read:
->   §9.2). A forfeit after hits keeps the line (ruling 1302).
+>   §9.2). A forfeit after hits keeps the line (ruling 1302). The small lines in a side's colour
+>   (survivor's count, the countdown's team name, the top scorer: `text-stage-club`, large text
+>   only on a 1920 px screen) take that colour lightened to 4.5:1 on the stage
+>   (`legibleOn(hex, 'dark', 'small')`, `packages/ui/src/utils/side-color.ts`); the leg's bold
+>   names keep the score's 3:1 tint (known deviation D36).
 > - **Cut lines and a shorter history** (ruling 1304). With the longest names, "next" fell below
 >   a 1080p screen. So the on-piste line, "next", "1 of 3 out", the leg's two names, the
 >   countdown's team name and survivor's name are each cut on one line with "…", each on its own,
@@ -2812,9 +2833,9 @@ bouts is where an official sees that entries still wait.
 >   voided hit, and a swap the TV had answered can read "Swap now" again until the next resume,
 >   where the pad keeps its answer. On the Generic ruleset the server prices every hit again, so
 >   the leg and survivor's line count as the tablet does and can differ from the board, as the
->   bout chart does; the top scorer reads the server's count. An API of before 4b marks no
->   `opensRound`: every reset then reads as the referee's, so round 1's resumes and steps of extra
->   time count in round 2, and a time rule reads round 2 as extra time. A hit queued offline before
+>   bout chart does; the top scorer reads the server's count. A hit entered before a resume R
+>   but recorded after it (queued offline), then edited, counts at R with its first version
+>   (`versionAt`): the server recorded no version before R, so the first is a guess. A hit queued offline before
 >   a reset, a step or a correction and sent after it is read in the next segment. A correction
 >   made while the clock runs cuts a segment in mid-run. A colour swap in mid-bout under "one team
 >   at a time" counts past resumes with today's colours, where the pad keeps its answers by team.
