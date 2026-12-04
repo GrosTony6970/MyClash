@@ -18,6 +18,8 @@ export interface TeamShowBoard {
   elapsedMs: number;
   /** Blue on the left: the lines that name both sides follow the columns. */
   mirror: boolean;
+  /** Each side's name as the board's column says it, its fallback included. */
+  names: { red: string; blue: string };
   /** The API the board reads: the verdict's line reads "who scored" there. */
   apiBaseUrl: string;
   t: Translator;

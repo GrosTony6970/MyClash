@@ -111,20 +111,28 @@ describe('survivor: no cue once either side is out', () => {
 describe('survivor: the cue and the countdown count on one number', () => {
   // The TV's countdown (slice 4, call 25) reads the side as the cue does: per number or in total.
   it.each([
-    { name: 'a named side, Anna on', lyon: (n: number) => side({ 1: n }), key: 'n1', of: 5 },
+    {
+      name: 'a named side, Anna on',
+      lyon: (n: number) => side({ 1: n }),
+      key: 'n1',
+      of: 5,
+      number: 1,
+    },
     {
       name: 'a named side, nobody known on the piste',
       lyon: (n: number) => side({ 1: n }, { onPiste: null }),
       key: 'total',
       of: 15,
+      number: null,
     },
     {
       name: 'a side with no names, though number 2 is on',
       lyon: (n: number) => side({ 2: n }, { onPiste: 2, named: false }),
       key: 'total',
       of: 15,
+      number: null,
     },
-  ])('$name: due on that count, and the countdown reads it', ({ lyon, key, of }) => {
+  ])('$name: due on that count, and the countdown reads it', ({ lyon, key, of, number }) => {
     const answers: Record<string, number> = {};
     for (let n = 0; n <= 9; n += 1) {
       const now = counters(lyon(n), nameless(0));
@@ -132,7 +140,12 @@ describe('survivor: the cue and the countdown count on one number', () => {
       expect({ n, cue }).toEqual({ n, cue: n === 5 ? { key: `lyon:own:${key}`, k: 1 } : null });
       expect(swapCountdown(OWN_5, LYON, now, answers)?.kind === 'now').toBe(cue !== null);
       if (cue) answers[cue.key] = cue.k;
-      expect(swapCountdown(OWN_5, LYON, now, answers)).toEqual({ kind: 'taken', taken: n, of });
+      expect(swapCountdown(OWN_5, LYON, now, answers)).toEqual({
+        kind: 'taken',
+        taken: n,
+        of,
+        number,
+      });
     }
   });
 });

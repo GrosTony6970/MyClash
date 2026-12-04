@@ -109,18 +109,21 @@ export interface SurvivorCue {
 }
 
 /**
- * The points a points rule counts (call 10; ruling 1284): the board as it is shown, cards
- * included. A board that counts up: the higher score. One that counts down from the cap: the
- * points the other side earned, the higher of `cap − score`.
+ * A board's number as a points rule reads it: itself on a board that counts up; on one that counts
+ * down from the cap, the points the other side earned, `cap − score`. Its own inverse: it turns a
+ * count of earned points back into the number such a board shows (the TV's "swap at 10").
  */
+export const pointsRead = (
+  score: number,
+  format: Pick<MatchFormatConfig, 'scoringDirection' | 'pointCap'>,
+): number => (format.scoringDirection === 'reverse_zero_loses' ? format.pointCap - score : score);
+
+/** The points a points rule counts (call 10; ruling 1284): the board as shown, cards included. */
 export function swapPoints(
   board: { redScore: number; blueScore: number },
   format: Pick<MatchFormatConfig, 'scoringDirection' | 'pointCap'>,
 ): number {
-  if (format.scoringDirection !== 'reverse_zero_loses') {
-    return Math.max(board.redScore, board.blueScore);
-  }
-  return Math.max(format.pointCap - board.redScore, format.pointCap - board.blueScore);
+  return Math.max(pointsRead(board.redScore, format), pointsRead(board.blueScore, format));
 }
 
 /** What `swapClockOf` reads of a bout: its format, where it is fought, and its clock's steps. */
@@ -249,8 +252,8 @@ export type SwapCountdown =
   | { kind: 'exchanges'; left: number }
   /** The `points` count it falls at: `swapPoints`'s, cards in (ruling 1284), earned when down. */
   | { kind: 'points'; at: number }
-  /** Survivor: taken by the number on the piste, of N; or in all, of `size × N` (null: no size). */
-  | { kind: 'taken'; taken: number; of: number | null };
+  /** Survivor: by `number` (the one on the piste), of N; or, `number` null, in all, of `size × N`. */
+  | { kind: 'taken'; taken: number; of: number | null; number: number | null };
 
 /**
  * When is `corner`'s next swap (call 25): `swapDue`'s rule read forward, from the same
@@ -317,11 +320,11 @@ function survivorLeft(
   if (isOut(survivor.red, every) || isOut(survivor.blue, every)) return null;
   const { taken } = survivor[color];
   const number = countedNumber(survivor[color]);
-  if (number !== null) return { kind: 'taken', taken: taken.byNumber[number] ?? 0, of: every };
   return {
     kind: 'taken',
-    taken: totalTaken(taken),
-    of: taken.size === null ? null : taken.size * every,
+    number,
+    taken: number === null ? totalTaken(taken) : (taken.byNumber[number] ?? 0),
+    of: number !== null ? every : taken.size === null ? null : taken.size * every,
   };
 }
 

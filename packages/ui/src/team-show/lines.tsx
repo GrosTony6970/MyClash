@@ -15,10 +15,10 @@
  */
 import * as React from 'react';
 import { useMemo } from 'react';
-import type { MatchFormatConfig } from '@myclash/types';
 import type { TopScorer } from '@myclash/types/public-team';
 import { onPisteOf, type OnPiste } from '@myclash/types/lineups';
 import {
+  pointsRead,
   ruleInForce,
   swapCountdown,
   usedUpNumbers,
@@ -140,7 +140,9 @@ function CentreLines({ board }: { board: TeamShowBoard }) {
   return (
     <div className="flex w-full min-w-0 flex-col items-center gap-1">
       {leg && <LegLine leg={leg} match={match} order={order} t={t} />}
-      {counts.length > 0 && <SwapLine counts={counts} match={match} order={order} t={t} />}
+      {counts.length > 0 && (
+        <SwapLine counts={counts} names={board.names} match={match} order={order} t={t} />
+      )}
     </div>
   );
 }
@@ -226,7 +228,13 @@ interface LineProps {
  * first, named by its team (the corners' colours are the organiser's, not always red and blue).
  * Each team on its own (survivor): each side's count, in the columns' order and its tint.
  */
-function SwapLine({ counts, match, order, t }: LineProps & { counts: Count[] }) {
+function SwapLine({
+  counts,
+  names,
+  match,
+  order,
+  t,
+}: LineProps & { counts: Count[]; names: TeamShowBoard['names'] }) {
   const who = ruleInForce(match.matchFormat!)?.who;
   const shown =
     who === 'own'
@@ -245,7 +253,7 @@ function SwapLine({ counts, match, order, t }: LineProps & { counts: Count[] }) 
         >
           {who === 'alternating' && (
             <span className="flex min-w-0">
-              <Name tint={tintOf(match, count.color)}>{teamName(match, count.color, t)}</Name>
+              <Name tint={tintOf(match, count.color)}>{names[count.color]}</Name>
               <span className="shrink-0">{t('tv.afterSide')}</span>
             </span>
           )}
@@ -271,11 +279,6 @@ function soonest(counts: Count[]): Count {
   return counts.reduce((first, count) => (rank(count) < rank(first) ? count : first));
 }
 
-/** The team's name, as the board's column says it. */
-const teamName = (match: DisplayMatch, color: TvColor, t: Translator) =>
-  (color === 'red' ? match.redFighterName : match.blueFighterName) ??
-  t(color === 'red' ? 'scoring.lice.red' : 'scoring.lice.blue');
-
 /** One side's count in words. */
 function CountWords({ countdown, match, color, t }: Omit<LineProps, 'order'> & Count) {
   const format = match.matchFormat!;
@@ -296,12 +299,10 @@ function CountWords({ countdown, match, color, t }: Omit<LineProps, 'order'> & C
       );
     case 'points':
       return (
-        <span className="shrink-0">{t('tv.swapAt', { n: boardAt(countdown.at, format) })}</span>
+        <span className="shrink-0">{t('tv.swapAt', { n: pointsRead(countdown.at, format) })}</span>
       );
     case 'taken':
-      return (
-        <Survivor taken={countdown.taken} of={countdown.of} match={match} color={color} t={t} />
-      );
+      return <Survivor countdown={countdown} match={match} color={color} t={t} />;
   }
 }
 
@@ -312,28 +313,22 @@ function minutes(ms: number): string {
 }
 
 /**
- * The number the board shows at the swap (the controller's amendment to B5). `at` counts points
- * earned (`swapPoints`, one rule with the pad); a board that counts down from the cap then shows
- * `cap − at`. The format always holds its cap, so the TV always knows that number.
- */
-const boardAt = (at: number, format: MatchFormatConfig) =>
-  format.scoringDirection === 'reverse_zero_loses' ? format.pointCap - at : at;
-
-/**
- * Survivor's count for a side: "Anna 3/5" on the number on the piste of a named team; "4/15 taken"
- * on a team with no names or nobody known on (`swapCountdown`'s own split). A team whose size is
- * not known (its roster was not read) has no total to show: nothing.
+ * Survivor's count for a side, on `swapCountdown`'s own split: counted on a number (the one on the
+ * piste of a named team), "Anna 3/5"; else in total, "4/15 taken". A team whose size is not known
+ * (its roster was not read) has no total to show: nothing.
  */
 function Survivor({
-  taken,
-  of,
+  countdown: { taken, of, number },
   match,
   color,
   t,
-}: Omit<LineProps, 'order'> & { taken: number; of: number | null; color: TvColor }) {
+}: Omit<LineProps, 'order'> & {
+  countdown: Extract<SwapCountdown, { kind: 'taken' }>;
+  color: TvColor;
+}) {
   if (of === null) return null;
-  const on = onOf(match, color);
-  if ((teamOf(match, color)?.members.length ?? 0) > 0 && on) {
+  const on = number === null ? null : onOf(match, color);
+  if (on) {
     return (
       <>
         <span className="min-w-0 truncate">{onPisteLabel(on, t)}</span>

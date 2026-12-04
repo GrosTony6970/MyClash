@@ -363,9 +363,13 @@ describe('no countdown and no "Swap now" outside the bout', () => {
 // "next".
 describe('a side with no names', () => {
   it('shows no "next" and no leg', () => {
-    live.match = teamBout({ blueTeam: NO_NAMES, lineups: [ANNA], blueOnPiste: null });
+    // Its corner group is drawn (someone on), so its own "next" is asked and gives nothing. It has
+    // no line-up row (ruling 723: no picker), so the leg has no one on that side.
+    const fighter1 = { position: 1, teamSlotId: null, name: null, removed: false };
+    live.match = teamBout({ blueTeam: NO_NAMES, lineups: [ANNA], blueOnPiste: fighter1 });
     live.exchanges = [hit(1, 0, 3, { blue_team_slot_id: null, blue_position: null })];
     const html = render();
+    expect(all(html, 'tv-on-piste')).toBe(2);
     expect(all(html, 'tv-next')).toBe(1);
     expect(line(columns(html).left, 'tv-next')).toBe('tv.next(Ben)');
     expect(html).not.toContain('tv-leg');

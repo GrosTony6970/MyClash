@@ -288,6 +288,7 @@ export function TVScoreboard({
     clockStatus,
     elapsedMs,
     mirror,
+    names: { red: redName, blue: blueName },
     apiBaseUrl,
     t,
   };
@@ -583,8 +584,13 @@ function FighterColumn({
   // so a card is never shown under a side with no key (`null === null` put it under both).
   const myPenalties = penalties.filter((p) => !p.voided && isRowOfSide(p, sideId));
   const tint = legibleOn(tintHex, 'dark');
+  // A grid item in a `1fr` track: its one-line names below would set the track's minimum and
+  // widen the column, never cut (review B5, I1). `min-w-0` lets them cut; only with the on-piste
+  // group, the one holder of a line that does not wrap, so an individual bout's markup is the same.
   return (
-    <div className="flex flex-col items-center justify-start gap-6 pt-6">
+    <div
+      className={`flex flex-col items-center justify-start gap-6 pt-6${onPiste ? ' min-w-0' : ''}`}
+    >
       <p className="text-stage-score font-black leading-none tabular-nums" style={{ color: tint }}>
         {score}
       </p>
