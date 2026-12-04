@@ -17,8 +17,9 @@ is on: the pad, the screens and the E2E) is built on the same branch, from "refa
 entry and a row that holds its bout are named apart from a tap" to the commit that closes it, so
 slice 2 is built. Slice 3 is split in two (ruling 1237). Slice 3a (the swap rule and the cue) is
 built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) is built, 2026-12-04, on
-the same branch. Slices 4 to 8 are not built; this design keeps their reasoning, and what 1a to 3b
-left them is listed under "Slices".
+the same branch. Slice 4 is split in two: 4a (the team page and who scored) and 4b (the TV lines)
+are built, 2026-12-04, on the same branch. Slices 5 to 8 are not built; this design keeps their
+reasoning, and what 1a to 4b left them is listed under "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -197,6 +198,8 @@ as a general option, used rarely.
 | 121 | **The TV after 0:30 with no halt reads "Swap now" until the clock next resumes** (ruling 1251). The rule is "every 30 seconds" and nobody halts at 0:30. The TV reads "Swap now" from 0:30; the referee halts at 0:41, the official swaps, the clock runs again; only then the TV counts down to 1:00. The tablet's "Not now" is known to that tablet only (ruling 1235), so the TV does the same for every team. Slice 4b.                                                      |
 | 122 | **"Who scored" on a best-of Match counts the whole Match, by round** (ruling 1299). Lyon beats Paris 2 rounds to 1, 5-3, 2-5, 5-4, and no board shows a Match total. One table per team, each Fighter's points over all rounds with a column per round (R1, R2, R3, then the total), and "Rounds won 2-1" above it. Each round's column, with that round's "from cards", adds up to that round's board. A bout of one round shows one column and no "Rounds won" line. Slice 4a. |
 | 123 | **A team bout ended by forfeit after hits shows its tables, and says the board is the forfeit's** (ruling 1302). Paris withdraws at 6-4 and the board reads the forfeit's score. The bout page still shows each team's table, and one muted line: "Ended by forfeit: the board is the forfeit score, not the hits". A black card's forfeit is the same. A forfeit before the first hit keeps no table. Slice 4a.                                                                 |
+| 124 | **The controller merges 4a's pull request once CI is green** (ruling 1303), with a merge commit, as it merged 3b's (ruling 1296). Slice 4a.                                                                                                                                                                                                                                                                                                                                      |
+| 125 | **On a team bout the TV cuts long names on one line and shortens the Match history, so the board fits 1080p** (ruling 1304). Lyon's Fighter has a long name: it wraps to two lines and pushes "next" off a 1080p screen, and the board is already taller than the screen on every team bout. Her name stays on one line, cut with "…", "next" under it; the leg cuts each name and keeps its score whole; the Match history is shorter on a team bout. Slice 4b.                 |
 
 ```text
 Decision 4, drawn:
@@ -959,8 +962,8 @@ Each slice is usable alone and lands as several single-concern commits.
    - S7: the end-to-end cases and close 3b.
 
 4. **The team on show.** The public team page, who scored for the team, the leg score, the swap
-   countdown and "next" on TV. Needs slices 1 to 3. Rulings 1246-1251, 1299 and 1302 (rows
-   116-123).
+   countdown and "next" on TV. Needs slices 1 to 3. Rulings 1246-1251, 1299 and 1302-1304 (rows
+   116-125).
    Split in two: 4b starts only when 4a is merged, as it reads 4a's "who scored".
 
    **4a, the team page and who scored, is BUILT** (rulings 1246-1249, 1250 for the bout page,
@@ -1010,7 +1013,48 @@ Each slice is usable alone and lands as several single-concern commits.
    - A9: the Event's Participants page lists team members (ruling 1246).
    - A10: the end-to-end cases and close 4a.
 
-   **4b, the TV lines.** Its tasks, in order:
+   **4b, the TV lines, is BUILT** (rulings 1250 for the TV, 1251, 1304), built 2026-12-04, branch
+   `feat/team-tournaments`. Nothing new is stored, no migration, and the tablet shows nothing new.
+   `docs/ARCHITECTURE.md` §7.3, §9.2 ("What the TV reads of a team bout", "The TV's one 'who
+   scored' read") and §10.2 ("The team lines on the TV") say what the code does;
+   `docs/design/display-kiosk.md` says how it looks. What shipped differs from the plan in these
+   places:
+   - The clock read marks the reset that opens a new round (`opensRound: true` on the events it
+     returns, from `roundZeros`), in a commit of its own before B4: the server does not send the
+     `round_advance` row, so the TV could not tell a round's zero from the referee's Reset. An API
+     without the mark reads every reset as the referee's.
+   - The clock is cut into segments at a reset, a step of extra time and a correction of the
+     time, not at a reset only. The leg starts again at a reset only.
+   - A row with no clock position is placed by the server's time of the row (`recorded_at`), not
+     always after the resume.
+   - An edited hit counts at a resume with the version recorded before it (the first version when
+     none was), not with its value now.
+   - A void after a resume can bring "Swap now" back until the next resume: an Exchange keeps no
+     time of its void. Named, display only, no migration; the plan's call 24 said otherwise and
+     was corrected.
+   - `swapCountdown`'s points answer is the points earned, as `swapPoints` counts them; the TV
+     turns it into the number a board that counts down shows. "Swap in N points" is not built: the
+     cap is always there.
+   - The countdown under "one team at a time" names the team ("Lyon: swap in 0:12"), not "red":
+     the corners' colours are the organiser's.
+   - Ruling 1304 (row 125): long names are cut on one line, and a team bout's Match history is
+     shorter (`max-h-[18vh]`, not `42vh`). Two long team names with both header pills still run
+     about 110 px past a 1080p screen, and a 1366×768 or 1280×720 screen further (older; the
+     operator's call later).
+   - The TV's "who scored" key is a twin of the bout page's `scorersBoard`, not one owner: the
+     TV's payload has no closed-round snapshots, so its key counts every Exchange row instead. An
+     API without the route (404) draws no line and warns.
+   - web-staff grew 196 B gzip, where the plan said "unmoved": `TVScoreboard`'s mount code for the
+     required `teamShow`, through the root barrel. web-public's every-page load is 372,699 B after
+     B6 (1,061 B left).
+   - The markup test of an individual bout is an inline snapshot: the repo's source-bytes test
+     refuses a snapshot file.
+   - Spec 56 (`tests/e2e/56-team-tv.spec.ts`) runs axe on the TV lines at 1080p. Its third break,
+     "read who scored before completion", cannot go red on the stack: the verdict slot mounts only
+     when the clock reads ended, and the server completes the bout before it ends the clock. The
+     unit test holds that guard.
+
+   Its tasks, in order, all done, each with its review fixups:
    - B1: the swap helpers the TV needs move to `@myclash/types` (no behaviour change).
    - B2: "when is the next swap", beside "is a swap due".
    - B3: the TV payload carries the teams and who was on.

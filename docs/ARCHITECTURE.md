@@ -657,7 +657,8 @@ What is **not** derivable from the DDL, and so belongs here:
   says what each Exchange gave").
   - **Who scored** (`GET matches/:id/team-scorers`, `@Public()`,
     `apps/api/src/modules/matches/team-scorers.controller.ts`). It is asked when a bout is
-    completed, never in a live loop. The id goes through `ParseUUIDPipe`. A bout hidden from the
+    completed, never in a live loop: by the bout page, and by the TV for its top-scorer line
+    (§9.2, "The TV's one 'who scored' read"). The id goes through `ParseUUIDPipe`. A bout hidden from the
     reader (`matchVisibility`), an unknown one, an individual one and one with a side not known yet
     answer 404 "Match not found"; for the last three no scorer runs. The answer is each round's
     board (`rounds: [{ round, red, blue, zeroed }]`), `roundsWon`, and one table per team (`red`,
@@ -1322,7 +1323,8 @@ either test belongs server-side.
 **"Is a swap due" is not on the list, and needs no row** (slice 3a, call 4). It
 lives in the subpath `@myclash/types/team-swap`, beside `swapRuleRefusal`,
 `ruleInForce`, `swapPeriod` and `canSwap` (§7.4, "The swap rule"). The pad asks
-`swapDue`, and slice 4's TV will too. The server acts on no cue, so a
+`swapDue`, and so does the TV, through `swapCountdown` beside it (§10.2, "The team lines on the
+TV"). The server acts on no cue, so a
 `@myclash/rules` export of it would fail the first test above. The subpath
 takes six values from `@myclash/rules`, each with its row above, and no other.
 `swapClockOf`, the clock's counters the pad and the TV both read (slice 4,
@@ -2002,6 +2004,38 @@ still see a draft season's standings.
   screens, the TV and the public page, the line under a team shows only while the bout is not
   completed and not voided. `pnpm db:realtime-bindings` checks that every bound table is in the
   publication.
+- **What the TV reads of a team bout** (slice 4b; calls 24, 27). The display payload
+  (`GET matches/:id/display`, `onPisteOfBout` in `apps/api/src/modules/matches/on-piste-read.ts`)
+  also carries each team side as the pad's bout summary carries it (`redTeam`, `blueTeam`: the
+  team with its roster, `'unknown'` when the roster read failed, null for a side that is no team)
+  and the bout's live line-up rows (`lineups`: who was put on, as which number, at what server
+  time; `'unknown'` when that read failed, null on a bout of no team). An individual bout reads
+  neither. A team bout reads its line-ups and its rosters side by side: one roster read per
+  refresh, of its team sides only, checked against the bout's Tournament (`summaryTeams`,
+  `apps/api/src/modules/matches/summary-teams.ts`). That one read is two round trips: the shared
+  pager (`readEveryRowById`, `apps/api/src/common/read-every-row-by-id.ts`) stops only on an empty
+  page, so the `teams` select goes out twice. That is the pager's design, the pad's summary pays
+  the same, and it is right past one page of rows: do not cut it to one page. The three keys are
+  optional on the wire: a TV fed by an API of before 4b draws no team line. The clock read
+  (`GET matches/:id/clock`) marks the `reset_clock` that puts a new round of a best-of bout to
+  zero with `opensRound: true` (`roundZeros`, `ClockService.computeClockState`); the referee's
+  Reset carries no mark, and the `round_advance` row itself is not sent. Only that route serves
+  the mark, and the bout chart's fold ignores it. The TV's team lines read the payload, the
+  Exchanges, the cards and the clock rows the TV already reads, and nothing else while the bout
+  runs (§10.2, "The team lines on the TV").
+- **The TV's one "who scored" read** (slice 4b; rulings 1250, 1302). For the top scorer under the
+  verdict, the TV reads `GET matches/:id/team-scorers` once per board of a completed bout between
+  two teams (`useTopScorers`, `packages/ui/src/team-show/top-scorer.ts`), with the login, by plain
+  `fetch`. Its key (`scorersKey`) is a twin of the bout page's `scorersBoard` (below), not one
+  owner: the TV's payload carries neither the closed rounds' snapshots (`rounds_json`) nor the
+  team ids the page's key reads. In their place the TV's key holds the bout, its two scores, the
+  rounds won, the count of live Exchanges and live cards, and the count of every Exchange row,
+  voided ones too: an edit of a hit in a closed round adds a row where the page sees the round's
+  snapshot move. A refresh of an unchanged board reads nothing. A bout running or reopened has no
+  key: no read, no line; completed again on the same board, it keeps its earlier answer while the
+  new read is out. With two reads in flight, only the answer for the key on screen is kept. A 404
+  (an API older than the route) draws no line and warns once; any other failure draws no line and
+  logs an error.
 - **Who listens for a team's page and for "who scored"** (slice 4a). The team page's client part
   (`TeamPageRefresh.tsx`, beside the page) binds `matches` twice: the team's bouts as red
   (`red_team_id=eq.<id>`) and as blue (`blue_team_id=eq.<id>`), and polls while the socket is down
@@ -2690,6 +2724,103 @@ bouts is where an official sees that entries still wait.
 >   after deploying 3b. A held End the server answers
 >   `time_not_finished` gets survivor's words when its row says it was pressed under survivor
 >   (`PressedOn.survivor`, kept on the tablet). The gold, the End and the board read no kept hit.
+>
+> **The team lines on the TV (slice 4b; calls 23-30; rulings 1249-1251, 1282, 1302, 1304).** On a
+> team bout the hall TV (`TVScoreboard`) says who is next, the leg, and when the next swap falls.
+> The tablet shows nothing new (ruling 1250). The TV keeps no memory: every line is worked out
+> again at each render from the rows it already reads (§9.2, "What the TV reads of a team bout"),
+> so a TV reloaded mid-bout says the same. An individual bout draws none of it.
+>
+> - **One rule, shared with the pad.** The pieces of the pad's cue the TV needs moved into
+>   `@myclash/types`, and the pad imports them back, its old tests unedited: `swapPoints`,
+>   `swapClockOf` (the clock arithmetic of `swapCountsOf`) and `usedUpNumbers` (the body of
+>   `usedUpOf`) in `@myclash/types/team-swap`, and `proposedFresh` in `@myclash/types/lineups`.
+>   "When is the next swap" is `swapCountdown(format, corner, counters, answers)`, beside
+>   `swapDue` and built from the same `swapPeriod` and `swapsPassed`, so a count ends exactly where
+>   `swapDue` turns due. It answers `now` while a swap is due; else the time left to the side's
+>   next own threshold (none at or past the period's limit, none in sudden death), the Exchanges
+>   left, or the points count the swap falls at (earned points, as `swapPoints` counts them;
+>   `pointsRead` turns that back into the number a board that counts down shows); under survivor,
+>   the points taken by the number on the piste of a named team, or by the team in total. Display
+>   only: the server never acts on it, so it has no row in §7.3.
+> - **Where the lines live** (call 28). In the subpath `@myclash/ui/team-show`
+>   (`packages/ui/src/team-show/`), never the root barrel, which ships to every public page.
+>   `TVScoreboard` takes a required `teamShow` (a component type,
+>   `packages/ui/src/types/team-show-slot.ts`) and draws it in three slots: each corner under the
+>   on-piste line, the centre under the clock, and under the verdict. The public TV
+>   (`apps/web-public/app/e/[eventSlug]/match/[matchId]/display/display-view.tsx`) and the admin's
+>   display page (`apps/web-admin/app/display/[matchId]/page.tsx`) pass `TeamShowLines`; a test
+>   passes null. The build guard (`packages/ui/scripts/check-scan-subpath.mjs`) walks the root's
+>   `require` graph and refuses any file reached that requires `dist/team-show/`, the subpath by
+>   its name, `@myclash/types/team-swap` or `@myclash/types/lineups`. The words are the namespace `tv`, on the public and admin surfaces
+>   only.
+> - **The points the TV counts** (call 23). A hit counts the points the server stored on it
+>   (`red_score_delta`, `blue_score_delta`), which the scorer's pricer wrote. The pad prices the
+>   same row with that pricer (`takenRowOf`), so the leg, survivor's count and "next" agree with the
+>   tablet (`apps/web-staff/src/lib/survivor-on-tv.parity.test.ts`). A points rule's counter is the
+>   open round's board built from those stored points and that round's cards, in the scorer's
+>   order (`buildBoutFlow`), now and at every resume: one source, never `red_score` for one of the
+>   two. The TV's numeral stays `red_score`.
+> - **Where a row sits on the clock** (`places.ts`). The clock is cut into segments by every row
+>   that moves it other than by running: a reset (the referee's, a new round's zero, the bout's), a
+>   step of extra time, and a correction of the time (`adjust_time`). A row is placed in the
+>   segment the server recorded it in (its `recorded_at` against the moving row's time, both on
+>   the server's clock), then by its clock position inside it. Positions of two segments are never
+>   compared. A row with no clock position (an old pad) is placed by its `recorded_at`. An edited
+>   hit is placed where its first version stood (call 17). Hits and cards are entered at a halt
+>   (ruling 1227), so a row belongs to the nearer of the two stops around it (`nearerFirst`): the
+>   tablet's fold and the server's can place one halt a little apart. The position is the bout
+>   chart's own fold (`foldClockEvent`, `packages/ui/src/utils/bout-flow-clock.ts`). The open
+>   round starts after the last reset marked `opensRound`, or the last `reset_match`.
+> - **The answers, rebuilt from the clock** (`tvAnswers`, `answers.ts`; call 24, ruling 1251). The
+>   TV cannot see the tablet's "Swap done" or "Not now" (ruling 1235). For each side, the swap
+>   answered is the highest swap `swapDue` gives, with no answers, on the counters as they stood
+>   at each start or resume of the open round. The highest, not the latest: a swap answered before
+>   a `reset_clock` stays answered after it, as the pad's max-merge keeps it. A resume of another
+>   period answers nothing in this one: its answer key differs. "As they stood" at a resume R: R's
+>   clock position; the rows placed before R (an earlier segment; in R's segment, nearer R than
+>   the next halt; every row while the clock still runs after R); the line-up rows made before R;
+>   and an edited hit as it stood at R (`versionAt`: the version recorded before R, else the
+>   first). One builder (`countersOf`) serves "now" and every R. So the TV reads "Swap now" from
+>   the threshold until the clock next resumes: the rule is every 30 seconds, nobody halts at
+>   0:30, the referee halts at 0:41, the official swaps or taps "Not now", the clock runs again,
+>   and only then the TV counts down to 1:00. It does so for every team, whatever was tapped.
+> - **The lines** (`lines.tsx`). In each corner, under "On piste: Anna": "next: Ben" (`nextOnTv`:
+>   the pad's own `proposedFresh` on the server's line-up rows, skipping survivor's used-up
+>   numbers; a Reserve keeps her number, ruling 1282; none for a team with no named member), and
+>   under survivor "1 of 3 out". Under the clock, the leg, then the countdown. The leg (`legOf`,
+>   call 30) is "Anna 3 – 1 Xavier": the points each side took since the last change of either
+>   side, on the hits stamped with the pair on the piste now, from the later of the two line-up
+>   times. Cards are out (ruling 1249). A step of extra time or a correction of the time is no
+>   change: the leg runs on; a reset starts it again. No leg unless the line-ups were read and both
+>   sides have someone on. The countdown reads "swap in 0:12" (whole seconds, rounded up, so 0:00
+>   never shows before "Swap now"), "Lyon: swap in 0:12" when the teams swap one at a time (the
+>   side whose swap comes first, named by its team, since the corners' colours are the
+>   organiser's), "swap in 2 exchanges", "swap at 10", "Swap now", and under survivor each side's
+>   "Anna 3/5" or "4/15 taken". It shows only while the bout runs or is halted: never idle,
+>   completed or voided, never while a round waits for "Start round". Under the verdict, one line
+>   per team with a top scorer, "top scorer Anna, 6" ("top scorers Anna and Ben, 4" for two tied;
+>   "3 tied for top scorer, 4" for more), from the `top` of "who scored" over the whole Match (rulings 1250, 1299; the read:
+>   §9.2). A forfeit after hits keeps the line (ruling 1302).
+> - **Cut lines and a shorter history** (ruling 1304). With the longest names, "next" fell below
+>   a 1080p screen. So the on-piste line, "next", "1 of 3 out", the leg's two names, the
+>   countdown's team name and survivor's name are each cut on one line with "…", each on its own,
+>   so a score or a count is never cut away; and on a team bout the Match history is shorter
+>   (`MatchTimeline`). The design: `docs/design/display-kiosk.md`.
+> - **Named, display only.** A void after a resume: an Exchange keeps no time of its void
+>   (`voided` only, `packages/db/migrations/0001_init.sql`), so R is counted again without the
+>   voided hit, and a swap the TV had answered can read "Swap now" again until the next resume,
+>   where the pad keeps its answer. On the Generic ruleset the server prices every hit again, so
+>   the leg and survivor's line count as the tablet does and can differ from the board, as the
+>   bout chart does; the top scorer reads the server's count. An API of before 4b marks no
+>   `opensRound`: every reset then reads as the referee's, so round 1's resumes and steps of extra
+>   time count in round 2, and a time rule reads round 2 as extra time. A hit queued offline before
+>   a reset, a step or a correction and sent after it is read in the next segment. A correction
+>   made while the clock runs cuts a segment in mid-run. A colour swap in mid-bout under "one team
+>   at a time" counts past resumes with today's colours, where the pad keeps its answers by team.
+>   A Fighter swapped out and straight back in at one halt keeps a hit of before the swap in her
+>   new leg. A TV opened before its live channel listens stays stale until the next change: it
+>   polls only while the channel is down (older than 4b).
 >
 > **The server's own End or Halt.** The server stops the clock by itself, with no press of the
 > pad, in three places: a hit or a card that takes a bout to its cap (`endClockBestEffort`), a
@@ -4279,7 +4410,9 @@ partner: anything that locks a profile and then a code row is one.
 behind the subpath `@myclash/ui/scan`; the root barrel does not re-export `jsqr`, so the apps that
 never scan do not ship it. `@myclash/ui` compiles as Node16 CommonJS, so `decoder.ts` casts the
 `jsqr` import's default with a comment saying why. The ui build ends with
-`packages/ui/scripts/check-scan-subpath.mjs`, which fails the build if the root bundle holds the scanner. The
+`packages/ui/scripts/check-scan-subpath.mjs`, which fails the build if the root bundle holds the scanner. Since
+slice 4b it also walks the root's `require` graph and fails it if any file reached holds the TV's team lines
+(`@myclash/ui/team-show`, §10.2). The
 camera error sentences moved with it, as the keys `common.scan.*` (EN and FR). The camera stops
 after the first submit, because the hook re-emits a payload every 4 s and would resend a refused
 code into the throttle; a refusal shows its sentence and a "Scan again" button. In the web
