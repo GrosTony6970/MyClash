@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_MATCH_FORMAT_CONFIG, type MatchFormatConfig } from '@myclash/types';
@@ -160,25 +161,11 @@ function render(teamShow: TeamShow | null = TeamShowLines, mirror = false): stri
   );
 }
 
-/** The text of the element with `testId`, its tags dropped; undefined when it is not drawn. */
+/** The text of the first element with `testId`, read through the DOM; undefined when it is not drawn. */
 function line(html: string, testId: string): string | undefined {
-  const start = html.indexOf(`data-testid="${testId}"`);
-  if (start === -1) return undefined;
-  const open = html.lastIndexOf('<', start);
-  const tag = /^<(\w+)/.exec(html.slice(open))![1]!;
-  let depth = 0;
-  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'g');
-  re.lastIndex = open;
-  for (let m = re.exec(html); m; m = re.exec(html)) {
-    depth += m[1] ? -1 : 1;
-    if (depth === 0) {
-      return html
-        .slice(open, m.index)
-        .replace(/<[^>]+>/g, '')
-        .replace(/&#x27;/g, "'");
-    }
-  }
-  return undefined;
+  const host = document.createElement('div');
+  host.innerHTML = html;
+  return host.querySelector(`[data-testid="${testId}"]`)?.textContent ?? undefined;
 }
 
 /** Every drawn element with `testId`, in page order. */

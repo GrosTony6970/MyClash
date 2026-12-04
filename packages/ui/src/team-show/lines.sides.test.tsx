@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
 import type { BoutTeam, OnPisteRow } from '@myclash/types/lineups';
@@ -127,12 +128,11 @@ function centre(match: DisplayMatch, more: Centre = {}): string {
   return renderToStaticMarkup(<TeamShowLines slot="centre" board={board} />);
 }
 
-/** The countdown's text, its tags dropped; undefined when it is not drawn. */
+/** The countdown's text, read through the DOM; undefined when it is not drawn. */
 function swapLine(html: string): string | undefined {
-  const start = html.indexOf('data-testid="tv-swap"');
-  if (start === -1) return undefined;
-  const end = html.indexOf('</p>', start);
-  return html.slice(html.indexOf('>', start) + 1, end).replace(/<[^>]+>/g, '');
+  const host = document.createElement('div');
+  host.innerHTML = html;
+  return host.querySelector('[data-testid="tv-swap"]')?.textContent ?? undefined;
 }
 
 describe('the small lines read at 4.5:1 in the side tint (I1)', () => {
