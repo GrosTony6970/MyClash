@@ -22,7 +22,7 @@ export interface BoutFlowPause {
 }
 
 /** Running fold state — mirrors `ClockService.computeClockState`'s locals. */
-interface Fold {
+export interface Fold {
   activeMs: number;
   runningFrom: string | null;
   open: { pause: BoutFlowPause; at: string } | null;
@@ -36,7 +36,8 @@ function bank(fold: Fold, at: number): void {
   fold.runningFrom = null;
 }
 
-function step(fold: Fold, ev: ClockEvent): void {
+/** One clock row into the fold; the TV's clock positions (`@myclash/ui/team-show`) fold by it too. */
+export function foldClockEvent(fold: Fold, ev: ClockEvent): void {
   const at = Date.parse(ev.occurredAt);
   switch (ev.type) {
     case 'start':
@@ -82,6 +83,6 @@ function step(fold: Fold, ev: ClockEvent): void {
 /** Replay the clock's transitions into stoppage markers. */
 export function foldPauses(events: ClockEvent[]): BoutFlowPause[] {
   const fold: Fold = { activeMs: 0, runningFrom: null, open: null, pauses: [] };
-  for (const ev of events) step(fold, ev);
+  for (const ev of events) foldClockEvent(fold, ev);
   return fold.pauses;
 }

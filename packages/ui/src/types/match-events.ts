@@ -192,6 +192,11 @@ export interface Penalty {
   voided: boolean;
   /** ISO timestamp the penalty was applied. */
   occurred_at?: string;
+  /**
+   * The server's time of the row (raw column, NOT NULL): the TV's swap answers place a card on
+   * either side of a clock reset by it (slice 4, call 24). Absent from a row the pad built.
+   */
+  recorded_at?: string;
   /** Match-clock position (accumulated active ms) when recorded — drives
    *  the timeline's match-clock time. Null for legacy rows. */
   clock_time_ms?: number | null;
