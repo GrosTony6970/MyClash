@@ -129,6 +129,12 @@ export { pointsTaken } from './survivor';
 export { survivorInForce } from './match-format';
 
 /**
+ * Must survivor's End wait for a team out: time is left, or the phase has no time limit (rulings
+ * 1289, 1290). The server refuses the End on it; the pad refuses it before it sends.
+ */
+export { survivorTimeLeft } from './match-format';
+
+/**
  * Is a team side out under survivor: the scorer's own test, which `roundOutcome` cannot name (it
  * answers "not over" for nobody out and for both out level in a bracket alike). The pad's End and
  * its swap cue ask it on the pad's own count; the server ends the bout `team_out` on it.

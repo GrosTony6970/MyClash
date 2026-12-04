@@ -11,7 +11,9 @@ import {
   roundOutcome,
   survivorInForce,
   survivorRefusal,
+  survivorTimeLeft,
   teamIsOut,
+  timeIsFinished,
   type Exchange,
   type MatchFormatConfig,
 } from './index';
@@ -179,6 +181,20 @@ describe('survivorInForce', () => {
     expect(survivorInForce(survivor(), { bothTeams: false })).toBe(false);
     expect(survivorInForce(config(), BOTH_TEAMS)).toBe(false);
     expect(survivorInForce(survivor({ scoringUnit: 'venues' }), BOTH_TEAMS)).toBe(false);
+  });
+});
+
+describe('survivorTimeLeft (rulings 1289, 1290): the End waits, on the server and the pad', () => {
+  it('while time is left, not once it is up', () => {
+    expect(survivorTimeLeft(179_999, survivor(), 'single_elim', null)).toBe(true);
+    expect(survivorTimeLeft(180_000, survivor(), 'single_elim', null)).toBe(false);
+  });
+
+  it('always in a phase with no time limit, where `timeIsFinished` reads time up', () => {
+    const noLimit = survivor({ timeLimitsSeconds: { pool: 180, bracket: null, finals: 180 } });
+    expect(timeIsFinished(0, noLimit, 'single_elim', null)).toBe(true);
+    expect(survivorTimeLeft(0, noLimit, 'single_elim', null)).toBe(true);
+    expect(survivorTimeLeft(3_600_000, noLimit, 'single_elim', null)).toBe(true);
   });
 });
 

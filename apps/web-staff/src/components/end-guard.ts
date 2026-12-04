@@ -12,10 +12,10 @@
  * true there), so its End is never early.
  */
 import {
-  effectiveTimeLimitSeconds,
   pendingLevelStep,
   pointCapWinnerColor,
   roundOutcome,
+  survivorTimeLeft,
   type CapScore,
   type DecisionEdition,
   type LevelStep,
@@ -205,13 +205,6 @@ function aTeamIsOut({ survivor }: EndBoard, matchFormat: MatchFormatConfig): boo
   return teamIsOut(survivor.red, every) || teamIsOut(survivor.blue, every);
 }
 
-/** Time is left, or the phase has no time limit: survivor's End waits for a team out. */
-function survivorTimeLeft(args: Parameters<typeof endRefusedOnPad>[0]): boolean {
-  const { matchFormat, phaseType, matchNumberLabel, elapsedMs } = args;
-  if (effectiveTimeLimitSeconds(matchFormat, phaseType, matchNumberLabel) === null) return true;
-  return !timeIsFinished(elapsedMs, matchFormat, phaseType, matchNumberLabel);
-}
-
 /**
  * May "End match" be taken on the tablet? (Operator ruling 11: the pad checks
  * the rules it knows, then shows the bout as ended and not confirmed.)
@@ -234,8 +227,8 @@ function survivorTimeLeft(args: Parameters<typeof endRefusedOnPad>[0]): boolean 
  * Under survivor (`survivorEnd`: both team ids set, the server's own reading)
  * a team out ends the bout. Both out on a level board play on: the sudden-death
  * words, whatever the time (ruling 1298). Nobody out, with time left or no time
- * limit: refused with survivor's words, as the server refuses it (rulings 1289,
- * 1290). Nobody out at time: the board decides, as in every bout (ruling 1236).
+ * limit: refused with survivor's words, by the server's own test (`survivorTimeLeft`, rulings
+ * 1289, 1290). Nobody out at time: the board decides, as in every bout (ruling 1236).
  */
 export function endRefusedOnPad(args: {
   matchFormat: MatchFormatConfig;
@@ -255,7 +248,8 @@ export function endRefusedOnPad(args: {
     return null;
   }
   if (survivorEnd && aTeamIsOut(score, matchFormat)) return { reason: 'level', step: null };
-  if (survivorEnd && survivorTimeLeft(args)) return { reason: 'survivor_not_over' };
+  const timeLeft = survivorTimeLeft(args.elapsedMs, matchFormat, phaseType, matchNumberLabel);
+  if (survivorEnd && timeLeft) return { reason: 'survivor_not_over' };
   if (score.redScore !== score.blueScore) return null;
   if (levelBoardWinner(score, matchFormat, edition) !== null) return null;
   if (!timeIsFinished(args.elapsedMs, matchFormat, phaseType, matchNumberLabel)) {

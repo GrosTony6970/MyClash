@@ -68,6 +68,7 @@ export {
   roundWinTarget,
   seriesResult,
   survivorInForce,
+  survivorTimeLeft,
   teamOutOutcome,
   timeIsFinished,
   winnerColorFrom,

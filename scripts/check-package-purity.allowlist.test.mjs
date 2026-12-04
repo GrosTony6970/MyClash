@@ -60,6 +60,9 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // the points each Slot took on the hits it shows; the server decides.
   // `teamIsOut` joined for survivor's End and cue on the pad (slice 3b, S6): the scorer ends the
   // bout `team_out` on it. `roundOutcome` cannot say who is out (both out level plays on).
+  // `survivorTimeLeft` joined when the closing review of 3b found survivor's End wait written
+  // twice, once in the API and once on the pad: one comparison against the phase limit, where
+  // "no limit" is time left (rulings 1289, 1290). The server refuses the End on it.
   assert.deepEqual([...allowed].sort(), [
     'EDITION_2026_10',
     'applyScoringDirection',
@@ -83,6 +86,7 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
     'seriesResult',
     'survivorInForce',
     'survivorRefusal',
+    'survivorTimeLeft',
     'teamIsOut',
     'timeIsFinished',
     'winnerColorFrom',

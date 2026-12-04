@@ -1148,6 +1148,7 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `survivorInForce` (`@myclash/rules`)                 | say whether a bout is fought under survivor, by the scorer's own test                                                                                  |
 | `pointsTaken` (`@myclash/rules`)                     | count the points each Slot took, its queued hits included, by the scorer's own count                                                                   |
 | `teamIsOut` (`@myclash/rules`)                       | say whether a team is out under survivor, by the scorer's own test: the gold, the End's refusal and the swap cue ask it                                |
+| `survivorTimeLeft` (`@myclash/rules`)                | refuse survivor's End before it is sent while time is left or the phase has no time limit, by the test the server refuses that End with                |
 
 **Both fighters out of points in a bout that counts down.** A `reverse_zero_loses` board stops at
 zero, so one afterblow can leave both sides at 0. The scorer (`computeMatchFormatScore`) then says

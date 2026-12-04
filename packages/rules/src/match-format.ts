@@ -897,6 +897,22 @@ export function survivorInForce(config: MatchFormatConfig, bout: SurvivorBout): 
 }
 
 /**
+ * Must a survivor bout's End wait for a team out (rulings 1289, 1290)? While its time limit has
+ * not run out, and always in a phase with no limit: there "no limit" is time left, where
+ * {@link timeIsFinished} reads it as time up. The server refuses the End on it and the pad refuses
+ * it before it sends, so both ask this one function; each asks {@link survivorInForce} first.
+ */
+export function survivorTimeLeft(
+  elapsedMs: number,
+  config: MatchFormatConfig,
+  phaseType: PhaseType | undefined,
+  matchNumberLabel: string | null | undefined,
+): boolean {
+  if (effectiveTimeLimitSeconds(config, phaseType, matchNumberLabel) === null) return true;
+  return !timeIsFinished(elapsedMs, config, phaseType, matchNumberLabel);
+}
+
+/**
  * How far under zero each side went, for a bout that counts down: a side loses
  * what the OTHER side earned, and the board stops at zero. Nothing for a bout
  * that counts up, whose score stays the object it was.

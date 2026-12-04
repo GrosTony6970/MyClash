@@ -14,7 +14,7 @@ import {
   timeIsFinished,
 } from '@myclash/rulesets';
 import type { LevelStep, Match, MatchFormatConfig } from '@myclash/rulesets';
-import { effectiveTimeLimitSeconds, survivorInForce } from '@myclash/rules';
+import { survivorInForce, survivorTimeLeft } from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { asRow, boutRulesOf } from './bout-rules';
 import { idOf, sidesOf } from './bout-sides';
@@ -144,8 +144,9 @@ export type EndOnClock = { complete: Record<string, unknown> } | { refuse: EndRe
  *
  * A SURVIVOR BOUT ENDS WHEN A TEAM IS OUT, never early on the board (rulings
  * 1289, 1290): `survivorEndRefused`, asked before the leader, refuses the End
- * while time is left and, in a phase with no limit, always. It tests the limit
- * itself, for survivor only, because there "no limit" must refuse.
+ * while time is left and, in a phase with no limit, always. It asks
+ * `survivorTimeLeft`, for survivor only, because there "no limit" must refuse;
+ * the pad refuses the same End by the same function.
  *
  * `levelStepsTaken` and `elapsedMs` are both REQUIRED. An optional trailing
  * input is a silent opt-out — a caller that forgets it gets today's behaviour
@@ -205,7 +206,7 @@ export function timeLimitResult(
  * (`survivorInForce`): the format holds "each team on its own", the scoring allows it, and both
  * sides are teams (both team ids set, as the End reads them; an individual bout under a club's
  * survivor rule ends on the board, call 8). Then the End waits while the time limit has not run
- * out, and always when the phase has none. With no clock the ways out are a team out, a forfeit,
+ * out, and always when the phase has none (`survivorTimeLeft`, the pad's test too). With no clock the ways out are a team out, a forfeit,
  * a card, or the organiser's override on the bout's admin page; each completes the bout first.
  */
 function survivorEndRefused(
@@ -215,6 +216,5 @@ function survivorEndRefused(
 ): boolean {
   const bothTeams = idOf(match['red_team_id']) !== null && idOf(match['blue_team_id']) !== null;
   if (!survivorInForce(matchFormat, { bothTeams })) return false;
-  const limit = effectiveTimeLimitSeconds(matchFormat, phaseType, matchNumberLabel);
-  return limit === null || !timeIsFinished(elapsedMs, matchFormat, phaseType, matchNumberLabel);
+  return survivorTimeLeft(elapsedMs, matchFormat, phaseType, matchNumberLabel);
 }
