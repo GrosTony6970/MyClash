@@ -43,6 +43,7 @@ import { buildRoundCode } from '../matches/round-code.helper';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedEndIso, plannedLengthOf } from '../schedule/planned-length';
 import { derivePoolSchedule, type PoolMatchTimeRow } from './pool-schedule';
+import { addTeamSeats, readTeamSeats, type ParticipantRow } from './participant-team-seats';
 import { sideColorsFromScoringConfig } from './side-colors';
 // A zod schema, not a provider — a plain file import, so no module edge to the
 // Swiss modules and nothing for module-graph.test.ts to object to.
@@ -1924,7 +1925,7 @@ export class EventsService {
   private async readRosterTournaments(event: CompetitionEvent, reader: PublicReader) {
     const { data, error } = await this.supabase.service
       .from('tournaments')
-      .select('id, slug, name, color, weapon, status')
+      .select('id, slug, name, color, weapon, status, entrant_kind')
       .eq('event_id', event.id);
     if (error) throw new Error(`tournaments read failed: ${error.message}`);
     const rows = (data ?? []) as Array<{
@@ -1934,6 +1935,7 @@ export class EventsService {
       color: string | null;
       weapon: string | null;
       status: string;
+      entrant_kind: string | null;
     }>;
     return visibleTournaments({ supabase: this.supabase, orgs: this.orgs }, event, rows, reader);
   }
@@ -2221,37 +2223,19 @@ export class EventsService {
    * entries also carry `waitlistPosition` so consumers can render the
    * ordered waitlist queue.
    *
-   * Excludes withdrawn / disqualified registrations.
+   * Excludes withdrawn / disqualified registrations. A team member is listed too, with an
+   * `active` entry naming her team (ruling 1246, `participant-team-seats.ts`).
    */
   async listPublicParticipants(
     slugOrId: string,
     reader: PublicReader,
     opts?: { includeStaff?: boolean },
-  ): Promise<
-    Array<{
-      personId: string | null;
-      globalPersonId: string;
-      displayName: string;
-      clubName: string | null;
-      clubAbbrev: string | null;
-      isReferee: boolean;
-      isInstructor: boolean;
-      tournaments: Array<{
-        id: string;
-        slug: string;
-        name: string;
-        color: string | null;
-        registrationState: 'active' | 'waitlist';
-        waitlistPosition: number | null;
-        hemaRating: WeaponRating | null;
-      }>;
-    }>
-  > {
+  ): Promise<ParticipantRow[]> {
     const event = await this.getEventBySlug(slugOrId, () => Promise.resolve(reader.userId));
     const eventId = (event as { id: string }).id;
     // Staff (referees/instructors) who don't compete are only appended when the
-    // caller opts in — the roster is otherwise registration-only so the event
-    // home counts and per-tournament lists stay untouched.
+    // caller opts in — the roster is otherwise entrants only (Registrations and
+    // team seats) so the event home counts and per-tournament lists stay untouched.
     const includeStaff = opts?.includeStaff ?? false;
 
     const tournaments = await this.readRosterTournaments(event as CompetitionEvent, reader);
@@ -2281,9 +2265,13 @@ export class EventsService {
         waitlist_position: number | null;
       }>;
     }
-    if (registrations.length === 0 && !includeStaff) return [];
+    // A team member is held by no Registration (ruling 1246): her seat lists her.
+    const seats = await readTeamSeats(this.supabase.service, tournaments);
+    if (registrations.length === 0 && seats.length === 0 && !includeStaff) return [];
 
-    const personIds = Array.from(new Set(registrations.map((r) => r.person_id)));
+    const personIds = Array.from(
+      new Set([...registrations.map((r) => r.person_id), ...seats.map((s) => s.personId)]),
+    );
     let persons: Array<
       RatedPerson & {
         id: string;
@@ -2392,33 +2380,10 @@ export class EventsService {
       return maps.byName.get(normalizePersonName(name)) ?? null;
     };
 
-    const byPerson = new Map<
-      string,
-      {
-        personId: string | null;
-        globalPersonId: string;
-        displayName: string;
-        clubName: string | null;
-        clubAbbrev: string | null;
-        isReferee: boolean;
-        isInstructor: boolean;
-        tournaments: Array<{
-          id: string;
-          slug: string;
-          name: string;
-          color: string | null;
-          registrationState: 'active' | 'waitlist';
-          waitlistPosition: number | null;
-          hemaRating: WeaponRating | null;
-        }>;
-      }
-    >();
-    for (const reg of registrations) {
-      const person = personById.get(reg.person_id);
-      if (!person) continue;
-      const tournament = tournamentById.get(reg.tournament_id);
-      if (!tournament) continue;
-      let row = byPerson.get(reg.person_id);
+    // One row per Person, entrant or team member alike.
+    const byPerson = new Map<string, ParticipantRow>();
+    const rowOf = (person: (typeof persons)[number]): ParticipantRow => {
+      let row = byPerson.get(person.id);
       if (!row) {
         const club = person.club_id ? (clubById.get(person.club_id) ?? null) : null;
         row = {
@@ -2436,9 +2401,15 @@ export class EventsService {
             : false,
           tournaments: [],
         };
-        byPerson.set(reg.person_id, row);
+        byPerson.set(person.id, row);
       }
-      row.tournaments.push({
+      return row;
+    };
+    for (const reg of registrations) {
+      const person = personById.get(reg.person_id);
+      const tournament = tournamentById.get(reg.tournament_id);
+      if (!person || !tournament) continue;
+      rowOf(person).tournaments.push({
         id: tournament.id,
         slug: tournament.slug,
         name: tournament.name,
@@ -2446,8 +2417,11 @@ export class EventsService {
         registrationState: reg.status === 'waitlist' ? 'waitlist' : 'active',
         waitlistPosition: reg.waitlist_position,
         hemaRating: ratingFor(person, tournament.weapon),
+        team: null,
       });
     }
+    // Before the staff append: a referee who fights only in a team stays one row.
+    addTeamSeats(seats, { personById, tournamentById, rowOf, ratingFor });
 
     // Append referees/instructors who aren't registered in any tournament.
     // Their canonical identity is global_persons.id; resolve display via an

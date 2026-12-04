@@ -182,7 +182,11 @@ describe('the public person header (ruling 121a)', () => {
       'id, given_name, family_name, global_person_id, claimed_by_user_id, clubs(name)',
       'id, global_person_id',
     ]);
-    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id, status', 'id, status']);
+    // The role's read takes the kind: a seat in a team Tournament competes too (ruling 1246).
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual([
+      'id, status',
+      'id, status, entrant_kind',
+    ]);
     // The role's read names WHOSE entry it found: one read serves a whole People search.
     expect(selectsFor(supabase.from, 'registrations')).toEqual([
       'person_id',

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { SkillBadge } from '@myclash/ui';
 import { filterParticipants, type ParticipantLike } from './filter-participants';
 import { tournamentPillClasses } from './tournament-pill-classes';
+import { teamPagePath } from '../../t/[tournamentSlug]/team-link';
 import { useI18n } from '@myclash/next-i18n/client';
 
 interface Props {
@@ -84,20 +85,7 @@ export function ParticipantsList({ eventSlug, participants }: Props) {
                   <ul className="mt-2 flex flex-wrap gap-1">
                     {p.tournaments.map((t) => (
                       <li key={t.id}>
-                        <Link
-                          href={`/e/${eventSlug}/t/${encodeURIComponent(t.slug)}`}
-                          className={[
-                            'inline-block rounded-full border px-2 py-0.5 text-xs',
-                            tournamentPillClasses(t),
-                          ].join(' ')}
-                        >
-                          {t.name}
-                          {t.registrationState === 'waitlist' && (
-                            <span className="ml-1 text-[10px]">
-                              {tr('publicApp.participants.waitlistPill')}
-                            </span>
-                          )}
-                        </Link>
+                        <EntryPill eventSlug={eventSlug} entry={t} />
                       </li>
                     ))}
                   </ul>
@@ -158,20 +146,7 @@ export function ParticipantsList({ eventSlug, participants }: Props) {
                         <ul className="flex flex-wrap gap-1">
                           {p.tournaments.map((t) => (
                             <li key={t.id}>
-                              <Link
-                                href={`/e/${eventSlug}/t/${encodeURIComponent(t.slug)}`}
-                                className={[
-                                  'inline-block rounded-full border px-2 py-0.5 text-xs',
-                                  tournamentPillClasses(t),
-                                ].join(' ')}
-                              >
-                                {t.name}
-                                {t.registrationState === 'waitlist' && (
-                                  <span className="ml-1 text-[10px]">
-                                    {tr('publicApp.participants.waitlistPill')}
-                                  </span>
-                                )}
-                              </Link>
+                              <EntryPill eventSlug={eventSlug} entry={t} />
                             </li>
                           ))}
                         </ul>
@@ -208,5 +183,39 @@ export function ParticipantsList({ eventSlug, participants }: Props) {
         })}
       </p>
     </div>
+  );
+}
+
+/**
+ * One Tournament of a person's row, in both layouts: a link to the Tournament, or for a team
+ * member "Team Open · Lyon" linking her team's page (ruling 1246).
+ */
+function EntryPill({
+  eventSlug,
+  entry,
+}: {
+  eventSlug: string;
+  entry: ParticipantLike['tournaments'][number];
+}) {
+  const { t: tr } = useI18n();
+  return (
+    <Link
+      href={
+        entry.team
+          ? teamPagePath(eventSlug, entry.slug, entry.team.slug)
+          : `/e/${eventSlug}/t/${encodeURIComponent(entry.slug)}`
+      }
+      className={[
+        'inline-block rounded-full border px-2 py-0.5 text-xs',
+        tournamentPillClasses(entry),
+      ].join(' ')}
+    >
+      {entry.team
+        ? tr('publicApp.team.pill', { tournament: entry.name, team: entry.team.name })
+        : entry.name}
+      {entry.registrationState === 'waitlist' && (
+        <span className="ml-1 text-[10px]">{tr('publicApp.participants.waitlistPill')}</span>
+      )}
+    </Link>
   );
 }

@@ -10,9 +10,12 @@ import type { PublicTeam } from '@myclash/types/public-team';
  */
 export type TeamHrefs = Readonly<Record<string, string>>;
 
-/** The address of a team's page. */
+/**
+ * The address of a team's page. It encodes the two slugs it is given from the data, so a caller
+ * passes them raw; the Event's slug comes from the route, as on every `/e/...` link.
+ */
 export const teamPagePath = (eventSlug: string, tournamentSlug: string, teamSlug: string) =>
-  `/e/${eventSlug}/t/${tournamentSlug}/team/${teamSlug}`;
+  `/e/${eventSlug}/t/${encodeURIComponent(tournamentSlug)}/team/${encodeURIComponent(teamSlug)}`;
 
 /** Each team's page, by its side key. */
 export function teamHrefsOf(

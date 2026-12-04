@@ -2028,6 +2028,7 @@ export const publicApp = {
     upcoming: 'À venir',
     standingsLink: 'Voir le classement',
     teamsTab: 'Équipes',
+    pill: '{tournament} · {team}',
     whoScored: {
       title: 'Qui a marqué',
       fighter: 'Combattant',

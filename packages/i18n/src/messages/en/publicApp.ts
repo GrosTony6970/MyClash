@@ -2017,6 +2017,8 @@ export const publicApp = {
     standingsLink: 'See the standings',
     // The Tournament page's tab that lists a team Tournament's teams.
     teamsTab: 'Teams',
+    // A team member's Tournament on the Event's Participants page (ruling 1246).
+    pill: '{tournament} · {team}',
     whoScored: {
       title: 'Who scored',
       fighter: 'Fighter',
