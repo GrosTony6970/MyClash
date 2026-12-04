@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { TVScoreboard } from '../components/TVScoreboard';
 import type { DisplayMatch, ExchangeRow, Penalty } from '../types/match-events';
+import { legibleOn } from '../utils/side-color';
 import { TeamShowLines } from './lines';
 
 /**
@@ -299,6 +300,22 @@ describe('the top scorer under the verdict: what it says', () => {
       );
     });
     expect(lines()).toEqual(['tv.topScorer(Xavier,4)', 'tv.topScorer(Anna,6)']);
+  });
+
+  // Bold `text-stage-club` is large text only from about 1494 px wide: the tint is the small
+  // text's, 4.5:1 on the stage (closing review 4b, I1).
+  it("each line in its side's small-text tint", async () => {
+    answers = { m1: answer(ANNA_6, { scored: 4, names: ['Xavier'] }) };
+    await show(bout());
+    const drawn = Array.from(host.querySelectorAll<HTMLElement>('[data-testid="tv-top-scorer"]'));
+    // The page's own spelling of a colour (jsdom writes it as rgb()).
+    const asDrawn = (hex: string) =>
+      Object.assign(document.createElement('p').style, { color: hex }).color;
+    expect(drawn.map((p) => p.style.color)).toEqual([
+      asDrawn(legibleOn('#dc2626', 'dark', 'small')),
+      asDrawn(legibleOn('#2563eb', 'dark', 'small')),
+    ]);
+    expect(asDrawn(legibleOn('#2563eb', 'dark', 'small'))).not.toBe(asDrawn('#2563eb'));
   });
 
   it('a team with no table (ruling 723): no line for it', async () => {

@@ -160,6 +160,27 @@ describe('legibleOn, on a dark surface', () => {
     expect(r).toBeGreaterThan(g);
     expect(g).toBeGreaterThan(b);
   });
+
+  // The TV's team lines draw small text in the side's tint (`text-stage-club`: large only at
+  // 1920 px wide), so that tint reads as text, 4.5:1. The default red is 4.17:1 on the stage and
+  // blue 3.90:1 (closing review 4b, I1).
+  it.each(TOKENS)('reads as small text on the dark page and the stage: %s', (token) => {
+    const ink = legibleOn(sideStyle(withSidesFor(token), 'red').border, 'dark', 'small');
+    expect(ratio(ink, DARK_PAGE)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(ink, STAGE)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('lightens the default corners for small text, keeping their hue', () => {
+    const red = legibleOn('#dc2626', 'dark', 'small');
+    const blue = legibleOn('#2563eb', 'dark', 'small');
+    expect(ratio('#dc2626', STAGE)).toBeLessThan(4.5);
+    expect(ratio('#2563eb', STAGE)).toBeLessThan(4.5);
+    const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [rr, rg, rb] = channels(red) as [number, number, number];
+    const [br, bg, bb] = channels(blue) as [number, number, number];
+    expect(rr).toBeGreaterThan(Math.max(rg, rb));
+    expect(bb).toBeGreaterThan(Math.max(br, bg));
+  });
 });
 
 describe('legibleOn', () => {

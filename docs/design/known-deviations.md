@@ -973,6 +973,16 @@ helper now lightens a mid tone, keeping its hue, until it is 3:1 on the dark pag
 large or non-text. Every other side colour already cleared it and is returned unchanged, the red
 and blue defaults included. `side-color.test.ts` measures all eleven on the dark page and the stage.
 
+**Small text, 2026-12-04 (slice 4b).** The TV's team lines draw small text in the side colour:
+survivor's "Anna 3/5", the team's name in "Lyon: swap in 0:12" and the bold "top scorer Anna, 6",
+all `text-stage-club`, which is large text only on a 1920 px screen (bold, from about 1494 px). At
+3:1 they failed AA below it: the default red is 4.17:1 on the stage and blue 3.90:1. Those three
+lines take `legibleOn(hex, 'dark', 'small')`, which lightens the same way until 4.5:1 on the dark
+page: red becomes `#e24d4d`, blue `#487cee`. The 3:1 clamp stays for the large and non-text uses
+(the score, the ring, the dots, the leg's bold `text-stage-subtitle` names, large from 1196 px).
+`side-color.test.ts` measures all eleven at 4.5:1 on the dark page and the stage, and spec 56 runs
+axe on these lines at 1280×720.
+
 **Still open, beside it:** on a dark _card_ (`#1e293b`), blue is 2.83:1 and purple 2.72:1. The
 dark cards that draw side colours are in the scoring app, audited separately.
 

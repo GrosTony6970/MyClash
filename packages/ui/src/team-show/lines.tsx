@@ -74,7 +74,7 @@ function VerdictLines({ board }: { board: TeamShowBoard }) {
           key={color}
           data-testid="tv-top-scorer"
           className="text-stage-club font-bold break-words"
-          style={{ color: tintOf(match, color) }}
+          style={{ color: smallTintOf(match, color) }}
         >
           {topWords(top, t)}
         </p>
@@ -178,9 +178,17 @@ function countdowns(
   });
 }
 
-/** The side's tint on the stage, as its score's (`legibleOn(…, 'dark')`). */
+/** The side's tint on the stage, as its score's (`legibleOn(…, 'dark')`): large text only. */
 const tintOf = (match: DisplayMatch, color: TvColor) =>
   legibleOn(sideStyle(match.scoringConfig, color).border, 'dark');
+
+/**
+ * The side's tint for the small lines (`text-stage-club`, large only on a 1920 px screen):
+ * lightened to 4.5:1, not the score's 3:1 (D36). The leg's names are `text-stage-subtitle` bold,
+ * large from 1196 px, and keep `tintOf`.
+ */
+const smallTintOf = (match: DisplayMatch, color: TvColor) =>
+  legibleOn(sideStyle(match.scoringConfig, color).border, 'dark', 'small');
 
 /** Who is on for a side, from the line-up rows the leg and the cue read. */
 function onOf(match: DisplayMatch, color: TvColor): OnPiste | null {
@@ -249,11 +257,11 @@ function SwapLine({
         <span
           key={count.color}
           className="flex min-w-0 items-baseline gap-[0.3em]"
-          style={who === 'own' ? { color: tintOf(match, count.color) } : undefined}
+          style={who === 'own' ? { color: smallTintOf(match, count.color) } : undefined}
         >
           {who === 'alternating' && (
             <span className="flex min-w-0">
-              <Name tint={tintOf(match, count.color)}>{names[count.color]}</Name>
+              <Name tint={smallTintOf(match, count.color)}>{names[count.color]}</Name>
               <span className="shrink-0">{t('tv.afterSide')}</span>
             </span>
           )}
