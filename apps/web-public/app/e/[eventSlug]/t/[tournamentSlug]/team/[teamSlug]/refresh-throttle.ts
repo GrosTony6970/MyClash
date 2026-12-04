@@ -7,7 +7,7 @@
 export interface RefreshThrottle {
   /** A change happened: refresh now, or once at the end of the gap. */
   poke: () => void;
-  /** The page is gone: drop a refresh still waiting. */
+  /** The page is gone: drop a refresh still waiting, and ignore every change after. */
   stop: () => void;
 }
 
@@ -18,6 +18,7 @@ export function refreshThrottle(
 ): RefreshThrottle {
   let last = now();
   let waiting: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
   const fire = () => {
     waiting = null;
     last = now();
@@ -25,12 +26,13 @@ export function refreshThrottle(
   };
   return {
     poke() {
-      if (waiting !== null) return;
+      if (stopped || waiting !== null) return;
       const wait = last + gapMs - now();
       if (wait <= 0) fire();
       else waiting = setTimeout(fire, wait);
     },
     stop() {
+      stopped = true;
       if (waiting !== null) clearTimeout(waiting);
       waiting = null;
     },

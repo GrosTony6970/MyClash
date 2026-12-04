@@ -25,11 +25,13 @@ import { TeamChip, type Translator } from '@myclash/ui';
 import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
 import { getServerApiUrl } from '@/lib/api-url';
+import { boutPageHref } from '@/lib/bout-page';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { publicCanOpenTournament } from '@/lib/share-link';
 import { TeamRoster } from '../../../../_components/TeamRoster';
 import { WhoScoredTable } from '../../../../_components/WhoScoredTable';
 import { readEventOnce } from '../../../../_lib/event-or-not-found';
+import { teamPagePath } from '../../team-link';
 import { TeamPageRefresh } from './TeamPageRefresh';
 
 interface Props {
@@ -87,6 +89,8 @@ export default async function TeamPage({ params }: Props) {
 
   const { tournament, team, bouts, scorers } = read.data;
   const tournamentHref = `/e/${eventSlug}/t/${tournamentSlug}`;
+  // The one builder of this page's address: what Share sends, and where a bout's Back returns.
+  const teamPath = teamPagePath(eventSlug, tournamentSlug, team.slug);
   // Share only what the public can open. The Event is the layout's read, asked again at no cost.
   const eventRead = await readEventOnce(eventSlug);
   const shareable = publicCanOpenTournament(
@@ -106,7 +110,7 @@ export default async function TeamPage({ params }: Props) {
         team={team}
         tournamentName={tournament.name}
         tournamentHref={tournamentHref}
-        shareable={shareable}
+        sharePath={shareable ? teamPath : null}
         t={t}
       />
       <div className="grid gap-6 md:grid-cols-2">
@@ -114,7 +118,7 @@ export default async function TeamPage({ params }: Props) {
           <TeamRoster size={team.size} members={team.members} t={t} />
         </Section>
         <Section title={t('publicApp.team.boutsTitle')}>
-          <Bouts bouts={bouts} eventSlug={eventSlug} t={t} />
+          <Bouts bouts={bouts} eventSlug={eventSlug} returnTo={teamPath} t={t} />
         </Section>
       </div>
 
@@ -124,18 +128,25 @@ export default async function TeamPage({ params }: Props) {
   );
 }
 
-/** Who scored over the team's bouts: the totals only (rounds of two bouts are not one round). */
+/**
+ * Who scored over the team's bouts: the totals only (rounds of two bouts are not one round). A
+ * section with its heading, as Members and Bouts; the table's caption, the same words, is for a
+ * screen reader only.
+ */
 function TeamScorers({ scorers, t }: { scorers: PublicTeamScorers; t: Translator }) {
   return (
-    <section className="mt-6 rounded-xl border border-border bg-surface p-4">
-      <WhoScoredTable
-        caption={t('publicApp.team.whoScored.title')}
-        rows={scorers.rows}
-        fromCards={scorers.fromCards}
-        top={scorers.top}
-        t={t}
-      />
-    </section>
+    <div className="mt-6">
+      <Section title={t('publicApp.team.whoScored.title')}>
+        <WhoScoredTable
+          caption={t('publicApp.team.whoScored.title')}
+          captionHidden
+          rows={scorers.rows}
+          fromCards={scorers.fromCards}
+          top={scorers.top}
+          t={t}
+        />
+      </Section>
+    </div>
   );
 }
 
@@ -144,13 +155,14 @@ function TeamHeader({
   team,
   tournamentName,
   tournamentHref,
-  shareable,
+  sharePath,
   t,
 }: {
   team: PublicTeamOnPage;
   tournamentName: string;
   tournamentHref: string;
-  shareable: boolean;
+  /** The page's address, for Share; null where the public cannot open it. */
+  sharePath: string | null;
   t: Translator;
 }) {
   return (
@@ -179,7 +191,7 @@ function TeamHeader({
           </Link>
         </p>
       </div>
-      {shareable && <ShareButton path={`${tournamentHref}/team/${team.slug}`} />}
+      {sharePath && <ShareButton path={sharePath} />}
     </div>
   );
 }
@@ -195,13 +207,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Each bout opens its page, whose Back link returns here (`returnTo`). */
 function Bouts({
   bouts,
   eventSlug,
+  returnTo,
   t,
 }: {
   bouts: PublicTeamBout[];
   eventSlug: string;
+  returnTo: string;
   t: Translator;
 }) {
   if (bouts.length === 0)
@@ -211,7 +226,7 @@ function Bouts({
       {bouts.map((bout) => (
         <li key={bout.matchId}>
           <Link
-            href={`/e/${eventSlug}/match/${bout.matchId}`}
+            href={boutPageHref(eventSlug, bout.matchId, returnTo)}
             className="flex items-center justify-between gap-3 py-2 hover:bg-background"
           >
             <span className="min-w-0">

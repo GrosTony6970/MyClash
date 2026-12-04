@@ -1,9 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
-import { refreshThrottle } from './refresh-throttle';
+import { refreshThrottle, type RefreshThrottle } from './refresh-throttle';
 
 /** The gap between two draws of the page: at most 6 a minute per open page. */
 export const TEAM_PAGE_REFRESH_GAP_MS = 10_000;
@@ -17,27 +17,35 @@ export const TEAM_PAGE_REFRESH_GAP_MS = 10_000;
  * bindings poll. Each draw re-reads the page and prices all the team's bouts, per viewer. So the
  * two bindings share ONE throttle: at most one draw per 10 s, the last change of a gap drawn at its
  * end. The draw is the server's read, so it never shows less than the changes it follows.
+ *
+ * A second race: an event can land after the page is left (the channel's removal is async), and
+ * would draw whatever page the visitor went to. Each mount builds its own throttle in the effect
+ * and stops it for good in the cleanup, so a late event pokes a stopped throttle (closing review
+ * 2, M7). StrictMode's mount, unmount and mount in development builds a second one.
  */
 export function TeamPageRefresh({ teamId }: { teamId: string }) {
   const router = useRouter();
-  const [throttle] = useState(() =>
-    refreshThrottle(() => router.refresh(), TEAM_PAGE_REFRESH_GAP_MS),
-  );
-  useEffect(() => () => throttle.stop(), [throttle]);
+  const throttle = useRef<RefreshThrottle | null>(null);
+  useEffect(() => {
+    const own = refreshThrottle(() => router.refresh(), TEAM_PAGE_REFRESH_GAP_MS);
+    throttle.current = own;
+    return () => own.stop();
+  }, [router]);
+  const poke = useCallback(() => throttle.current?.poke(), []);
 
   useRealtimeWithFallback({
     channelName: `team-page-red-${teamId}`,
     table: 'matches',
     filter: `red_team_id=eq.${teamId}`,
-    onEvent: throttle.poke,
-    onFallbackPoll: throttle.poke,
+    onEvent: poke,
+    onFallbackPoll: poke,
   });
   useRealtimeWithFallback({
     channelName: `team-page-blue-${teamId}`,
     table: 'matches',
     filter: `blue_team_id=eq.${teamId}`,
-    onEvent: throttle.poke,
-    onFallbackPoll: throttle.poke,
+    onEvent: poke,
+    onFallbackPoll: poke,
   });
   return null;
 }

@@ -730,10 +730,14 @@ What is **not** derivable from the DDL, and so belongs here:
     tells search engines not to list it (`robots: { index: false }`, ruling 1248) and is in no
     sitemap. It has no `loading.tsx` of its own: the Event's covers it, so the status is sent
     before `notFound()`, and a draft's team page answers "Page not found" with HTTP 200, as every
-    page under `/e/` does. One component draws who scored, `WhoScoredTable`
-    (`app/e/[eventSlug]/_components/`): the team page's totals and the bout page's tables. It takes
-    the translator as a prop, so a server render and a client part draw the same markup. The bout
-    page shows one table per team under the result of a completed bout between two teams
+    page under `/e/` does. Its address is `teamPagePath`'s, for Share too. Each bout opens its bout
+    page with the team page as the way back (`boutPageHref`); that Back link reads a plain "Back"
+    (`backLabelKey`). Who scored is a section with its heading, as Members and Bouts; the table's
+    caption says the same words to a screen reader only. One component draws who scored,
+    `WhoScoredTable` (`app/e/[eventSlug]/_components/`): the team page's totals and the bout
+    page's tables. It takes the translator as a prop, so a server render and a client part draw
+    the same markup. The bout page shows one table per team under the result of a completed bout
+    between two teams
     (`match/[matchId]/who-scored.tsx`, ruling 1250). On a bout of rounds: a column per round, the
     total, one Taken column (a total), "Rounds won {own}–{other}" above it, and "From cards" as a
     footer row, per round, when a card gave a point in any round. A round's header reads "R1" on
@@ -2002,7 +2006,9 @@ still see a draft season's standings.
   Every Exchange of a bout updates its `matches` row, and each draw prices all the team's bouts for
   that viewer, so the two bindings share ONE throttle (`refresh-throttle.ts`): at most one draw per
   10 s per open page. A change in a quiet stretch draws at once; a change inside the gap is drawn
-  at its end, and the gap counts from the page's own draw. The bout page reads "who scored" once
+  at its end, and the gap counts from the page's own draw. Each mount builds its own throttle and
+  stops it for good when the page is left: an event that lands after it draws nothing. The bout
+  page reads "who scored" once
   each time the board of a completed bout between two teams changes (`scorersBoard`,
   `match/[matchId]/who-scored-read.ts`): when the bout turns completed, and after a void on a
   completed bout. That key holds the two scores, the round wins and each closed round's score: a

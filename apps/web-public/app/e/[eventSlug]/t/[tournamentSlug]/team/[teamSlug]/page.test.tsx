@@ -58,6 +58,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('./TeamPageRefresh', () => ({ TeamPageRefresh: () => null }));
+// The address Share sends, shown: the real button keeps it for its click.
+vi.mock('../../../../../../../src/components/ShareButton', () => ({
+  ShareButton: ({ path }: { path: string }) => <button data-path={path}>Share</button>,
+}));
 
 const PAGE_PATH = '/api/v1/events/open/tournaments/team-open/teams/lyon';
 
@@ -244,7 +248,7 @@ describe('the team page', () => {
     ).toEqual([['Anna Martin', '/fighters/anna-martin']]);
   });
 
-  it('lists the bouts with their results, read from the outcome; each opens its bout page', async () => {
+  it('lists the bouts with their results, read from the outcome; each opens its bout page, and Back returns here', async () => {
     serve(ok(LYON));
 
     const bouts = section(await draw(), 'Bouts');
@@ -253,13 +257,15 @@ describe('the team page', () => {
       a.lastElementChild?.textContent,
     ]);
 
+    // `boutPageHref`, the one builder, with this page as the way back (closing review 2, M3).
+    const back = `?return=${encodeURIComponent('/e/open/t/team-open/team/lyon')}`;
     expect(results).toEqual([
-      ['/e/open/match/bout-a', 'Won 5–3'],
-      ['/e/open/match/bout-b', 'Won 2–1'],
-      ['/e/open/match/bout-c', 'Won 0–3'],
-      ['/e/open/match/bout-d', 'Live 2–1'],
-      ['/e/open/match/bout-e', 'Upcoming'],
-      ['/e/open/match/bout-f', 'Upcoming'],
+      [`/e/open/match/bout-a${back}`, 'Won 5–3'],
+      [`/e/open/match/bout-b${back}`, 'Won 2–1'],
+      [`/e/open/match/bout-c${back}`, 'Won 0–3'],
+      [`/e/open/match/bout-d${back}`, 'Live 2–1'],
+      [`/e/open/match/bout-e${back}`, 'Upcoming'],
+      [`/e/open/match/bout-f${back}`, 'Upcoming'],
     ]);
     expect(bouts.textContent).toContain('vs Paris');
     expect(bouts.textContent).toContain('vs opponent to be decided');
@@ -269,9 +275,12 @@ describe('the team page', () => {
     serve(ok(LYON));
 
     const host = await draw();
-    const table = host.querySelector('table')!;
+    // A section with its heading, as Members and Bouts (closing review 2, M4); the table's
+    // caption is for a screen reader only, so the words are not shown twice.
+    const table = section(host, 'Who scored').querySelector('table')!;
 
     expect(table.querySelector('caption')?.textContent).toBe('Who scored');
+    expect(table.querySelector('caption')?.className).toBe('sr-only');
     expect(texts(table.querySelectorAll('tbody th'))).toEqual([
       'Anna Martin',
       'Ben Martin',
@@ -301,6 +310,12 @@ describe('the team page', () => {
   it('offers Share where the public can open it, never on a draft Tournament', async () => {
     serve(ok(LYON));
     expect((await draw()).querySelector('main button')).not.toBeNull();
+    // Its address from `teamPagePath`, the one builder, which encodes the slugs (closing review 2,
+    // M3): a slug the server never makes today shows the encoding.
+    serve(ok({ ...LYON, team: { ...LYON.team, slug: 'lyon b' } }));
+    expect((await draw()).querySelector('main button')?.getAttribute('data-path')).toBe(
+      '/e/open/t/team-open/team/lyon%20b',
+    );
 
     serve(ok({ ...LYON, tournament: { name: 'Team Open', status: 'draft' } }));
     expect((await draw()).querySelector('main button')).toBeNull();

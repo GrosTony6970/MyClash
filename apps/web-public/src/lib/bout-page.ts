@@ -21,12 +21,13 @@ export function boutPageHref(eventSlug: string, matchId: string, returnTo: strin
  *
  * - none: the link goes to the Event home, and says so;
  * - a Tournament's page: its list of bouts;
- * - anything else (a schedule): a plain "Back". It said "Back to match list"
- *   for a fighter who came from their own schedule.
+ * - anything else (a schedule, a team's page): a plain "Back". It said "Back
+ *   to match list" for a fighter who came from their own schedule, and for a
+ *   spectator who came from a team's page, which lives under its Tournament.
  */
 export function backLabelKey(validReturn: string | null, eventSlug: string): string {
   if (validReturn === null) return 'publicApp.tournament.backToEventHome';
-  return validReturn.startsWith(`/e/${eventSlug}/t/`)
-    ? 'scoring.lice.backToMatchList'
-    : 'actions.back';
+  const tournamentPage = validReturn.startsWith(`/e/${eventSlug}/t/`);
+  const teamPage = /^\/e\/[^/]+\/t\/[^/]+\/team\//.test(validReturn);
+  return tournamentPage && !teamPage ? 'scoring.lice.backToMatchList' : 'actions.back';
 }

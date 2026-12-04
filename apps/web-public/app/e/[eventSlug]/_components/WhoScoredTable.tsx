@@ -1,5 +1,10 @@
 import Link from 'next/link';
-import type { BoutRoundBoard, ScorerRound, TopScorer } from '@myclash/types/public-team';
+import type {
+  BoutRoundBoard,
+  PublicTeamScorerRow,
+  ScorerRound,
+  TopScorer,
+} from '@myclash/types/public-team';
 import type { Translator } from '@myclash/ui';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 
@@ -13,17 +18,11 @@ import { onPisteLabel } from '@myclash/ui/on-piste';
  * `useI18n().t`).
  */
 
-/** One row: a person, a number with no named member, or the hits with no Fighter recorded. */
-export interface WhoScoredRow {
-  name: string | null;
-  position: number | null;
-  removed: boolean;
-  fighterSlug: string | null;
-  /** What the row scored in each round of the bout; the bout page only. */
-  byRound?: readonly ScorerRound[];
-  scored: number;
-  taken: number;
-}
+/**
+ * One row: a person, a number with no named member, or the hits with no Fighter recorded. The
+ * wire's row is its one owner; `byRound`, what the row scored in each round, is the bout page's.
+ */
+export type WhoScoredRow = PublicTeamScorerRow & { byRound?: readonly ScorerRound[] };
 
 /** The rounds of one bout, as the bout page draws them (ruling 1299). */
 export interface WhoScoredRounds {
@@ -162,16 +161,22 @@ function ZeroedLines({ boards, t }: { boards: readonly BoutRoundBoard[]; t: Tran
     ));
 }
 
-/** The table's name; under it "Rounds won 2–1", the team's own first, when `won` is given. */
+/**
+ * The table's name; under it "Rounds won 2–1", the team's own first, when `won` is given. A
+ * `hidden` caption is for a screen reader only.
+ */
 function Caption({
   caption,
+  hidden,
   won,
   t,
 }: {
   caption: string;
+  hidden: boolean;
   won: WhoScoredRounds['won'] | null;
   t: Translator;
 }) {
+  if (hidden) return <caption className="sr-only">{caption}</caption>;
   return (
     <caption className="mb-2 text-left text-xs font-semibold uppercase tracking-wider text-muted">
       {caption}
@@ -184,15 +189,10 @@ function Caption({
   );
 }
 
-export function WhoScoredTable({
-  caption,
-  rows,
-  fromCards,
-  top,
-  rounds,
-  t,
-}: {
+interface WhoScoredTableProps {
   caption: string;
+  /** The caption for a screen reader only: the team page's section heading already says it. */
+  captionHidden?: boolean;
   rows: readonly WhoScoredRow[];
   /** The cards' points over every round. */
   fromCards: number;
@@ -200,13 +200,28 @@ export function WhoScoredTable({
   /** The bout page's rounds; none on the team page, which shows totals. */
   rounds?: WhoScoredRounds;
   t: Translator;
-}) {
+}
+
+export function WhoScoredTable({
+  caption,
+  captionHidden = false,
+  rows,
+  fromCards,
+  top,
+  rounds,
+  t,
+}: WhoScoredTableProps) {
   // A bout of one round shows its one column of points and no "Rounds won" line (ruling 1299).
   const columns = rounds && rounds.boards.length > 1 ? rounds.boards.map((b) => b.round) : null;
   return (
     <div>
       <table className="w-full text-sm">
-        <Caption caption={caption} won={columns && rounds ? rounds.won : null} t={t} />
+        <Caption
+          caption={caption}
+          hidden={captionHidden}
+          won={columns && rounds ? rounds.won : null}
+          t={t}
+        />
         <thead>
           <HeadRow columns={columns} t={t} />
         </thead>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEAM_PAGE_REFRESH_GAP_MS, TeamPageRefresh } from './TeamPageRefresh';
@@ -17,10 +17,11 @@ interface Binding {
   onFallbackPoll: () => void;
 }
 
-const wire = vi.hoisted(() => ({
-  bindings: new Map<string, unknown>(),
-  refresh: vi.fn(),
-}));
+const wire = vi.hoisted(() => {
+  const refresh = vi.fn();
+  // One router for the page's life, as Next's `useRouter` gives.
+  return { bindings: new Map<string, unknown>(), refresh, router: { refresh } };
+});
 
 // Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 vi.mock('../../../../../../../src/lib/supabase-browser', () => ({
@@ -29,7 +30,7 @@ vi.mock('../../../../../../../src/lib/supabase-browser', () => ({
     return null;
   },
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: wire.refresh }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => wire.router }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -98,5 +99,33 @@ describe('the team page draws itself again', () => {
 
     after(TEAM_PAGE_REFRESH_GAP_MS);
     expect(wire.refresh).not.toHaveBeenCalled();
+  });
+
+  it('an event that lands after the page is left draws nothing (closing review 2, M7)', () => {
+    const late = red();
+    act(() => root.unmount());
+    root = createRoot(document.createElement('div'));
+
+    // The channel's removal is async: one more event reaches the page that was left.
+    after(TEAM_PAGE_REFRESH_GAP_MS);
+    late.onEvent();
+    after(TEAM_PAGE_REFRESH_GAP_MS);
+    expect(wire.refresh).not.toHaveBeenCalled();
+  });
+
+  it('under StrictMode`s mount, unmount and mount, the page still draws itself again', () => {
+    act(() => root.unmount());
+    root = createRoot(document.createElement('div'));
+    act(() =>
+      root.render(
+        <StrictMode>
+          <TeamPageRefresh teamId={LYON} />
+        </StrictMode>,
+      ),
+    );
+
+    after(TEAM_PAGE_REFRESH_GAP_MS);
+    red().onEvent();
+    expect(wire.refresh).toHaveBeenCalledTimes(1);
   });
 });
