@@ -55,9 +55,10 @@ const SEED: Record<string, TableSeed> = {
         id: 't1',
         weapon: 'longsword',
         name: 'Open Longsword',
+        slug: 'open-longsword',
         scoring_config_json: { sides: { a: 'gold' } },
       },
-      { id: 't2', weapon: 'sabre', name: 'Sabre', scoring_config_json: null },
+      { id: 't2', weapon: 'sabre', name: 'Sabre', slug: 'sabre', scoring_config_json: null },
     ],
   },
   phases: {

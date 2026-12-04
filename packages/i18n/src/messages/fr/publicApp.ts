@@ -2037,6 +2037,13 @@ export const publicApp = {
       fromCards: 'Cartons : {n}',
       topScorer: 'Meilleur marqueur : {names}',
       topTied: '{n} à égalité pour le meilleur score',
+      round: 'M{n}',
+      total: 'Total',
+      roundsWon: 'Manches gagnées {own}–{other}',
+      cards: 'Cartons',
+      zeroed: 'Score remis à zéro par la limite de doubles ; les touches restent listées.',
+      roundZeroed:
+        'M{n} : score remis à zéro par la limite de doubles ; ses touches restent listées.',
     },
   },
 } as const satisfies DeepString<typeof enPublicApp>;

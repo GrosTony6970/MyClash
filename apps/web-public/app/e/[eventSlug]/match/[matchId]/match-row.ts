@@ -90,6 +90,13 @@ export interface MatchSummary {
   /** A team side's logo, shown by its name (call 6); null on a Fighter's side. */
   redLogoUrl: string | null;
   blueLogoUrl: string | null;
+  /**
+   * A team side's slug and its Tournament's, for the link to the team's page (slice 4 plan, A8);
+   * null on a Fighter's side. An older API sends none: no link.
+   */
+  redTeamSlug?: string | null;
+  blueTeamSlug?: string | null;
+  tournamentSlug?: string | null;
 }
 
 /** Map a raw `matches` row (snake_case, from REST or realtime) to MatchRow. */

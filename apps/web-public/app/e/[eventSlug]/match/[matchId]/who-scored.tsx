@@ -1,0 +1,106 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@myclash/next-i18n/client';
+import type { BoutScorers, TeamScorers } from '@myclash/types/public-team';
+import { getPublicApiUrl } from '@/lib/api-url';
+import { WhoScoredTable } from '../../_components/WhoScoredTable';
+import type { MatchRow } from './match-row';
+import { readTeamScorers, scorersBoard } from './who-scored-read';
+
+/**
+ * "Who scored" under the result of a team bout: one table per team (rulings 1250, 1299; slice 4
+ * plan, A8). Drawn only on a completed bout between two teams.
+ *
+ * The server page hands down its read of a bout completed when the page was drawn. Then the part
+ * reads `team-scorers` once each time the board of a completed bout changes (`scorersBoard`): when
+ * the bout turns completed, and after a void on a completed bout, in its last round or in an
+ * earlier closed one (its snapshot moves; review pass 2, MINOR 9; review A8, I1). Any other
+ * change of the bout reads nothing. A bout reopened into play shows no table until it is completed
+ * again, and then it is read again.
+ *
+ * The race: two reads in flight (a void lands while the completion's read is out) — only the
+ * answer for the board the page shows now is kept, so the server's latest answer wins. A bout
+ * completed again on the very board it was reopened from shows that board's last answer until
+ * the new read lands. A failed read shows no table (logged by `readTeamScorers`).
+ */
+export function WhoScored({
+  matchId,
+  match,
+  initial,
+  redName,
+  blueName,
+}: {
+  matchId: string;
+  match: MatchRow;
+  /** The server page's read; null when the bout was not completed then, or the read failed. */
+  initial: BoutScorers | null;
+  redName: string;
+  blueName: string;
+}) {
+  const { t } = useI18n();
+  const answer = useScorersOf(matchId, scorersBoard(match), initial);
+  const tables = answer ? sideTables(answer, redName, blueName) : [];
+  if (!answer || tables.length === 0) return null;
+
+  return (
+    <section className="mt-4 rounded-xl border border-border bg-surface p-4 shadow-sm">
+      <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">
+        {t('publicApp.team.whoScored.title')}
+      </h2>
+      <div className="flex flex-col gap-6">
+        {tables.map(({ side, name, team, won }) => (
+          <WhoScoredTable
+            key={side}
+            caption={name}
+            rows={team.rows}
+            fromCards={team.fromCards.reduce((sum, entry) => sum + entry.points, 0)}
+            top={team.top}
+            rounds={{ boards: answer.rounds, cards: team.fromCards, won }}
+            t={t}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The answer for `board`, read once per board (`scorersBoard`); null while there is no board, while
+ * its read is out, or when it failed. The server asked for the board the page was drawn with.
+ */
+function useScorersOf(
+  matchId: string,
+  board: string | null,
+  initial: BoutScorers | null,
+): BoutScorers | null {
+  // The board last asked for; reset while there is none, so a bout completed again is read again.
+  const asked = useRef(board);
+  const [shown, setShown] = useState({ board, answer: initial });
+
+  useEffect(() => {
+    if (board === null) {
+      asked.current = null;
+      return;
+    }
+    if (asked.current === board) return;
+    asked.current = board;
+    void readTeamScorers(getPublicApiUrl(), matchId).then((answer) => {
+      if (asked.current === board) setShown({ board, answer });
+    });
+  }, [board, matchId]);
+
+  return board !== null && shown.board === board ? shown.answer : null;
+}
+
+/**
+ * The tables to draw, red's first, each with the rounds its team won first. A team with no names
+ * has none (ruling 723); nor has a bout with no hit at all, as one won by forfeit (call 15).
+ */
+function sideTables(answer: BoutScorers, redName: string, blueName: string) {
+  const { red, blue } = answer.roundsWon;
+  return [
+    { side: 'red', name: redName, team: answer.red, won: { own: red, other: blue } },
+    { side: 'blue', name: blueName, team: answer.blue, won: { own: blue, other: red } },
+  ].filter((table): table is typeof table & { team: TeamScorers } => !!table.team?.rows.length);
+}

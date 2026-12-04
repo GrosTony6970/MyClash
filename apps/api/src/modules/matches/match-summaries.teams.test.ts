@@ -263,6 +263,38 @@ describe('the two reads that ask for the teams', () => {
   });
 });
 
+// Slice 4 plan, A8: the public bout page links each team's name to the team's page, whose address is
+// the Tournament's slug and the team's (`teamLinksOf`). A Fighter's side has no team, so no slug.
+describe("matchSummaries, the slugs of a team's page", () => {
+  it("gives each team side its team's slug and the bout its Tournament's slug", async () => {
+    const seed = summarySeed();
+    const rows = (seed['matches'] as { rows: Record<string, unknown>[] }).rows;
+    const teamEmbeds = {
+      red_team: { logo_url: null, slug: 'lyon-blades' },
+      blue_team: { logo_url: null, slug: 'paris-rapiers' },
+    };
+    const db = mockSupabase({
+      ...seed,
+      matches: {
+        rows: rows.map((row) => (row['id'] === 'pool' ? { ...row, ...teamEmbeds } : row)),
+      },
+    });
+
+    const summaries = await matchSummaries(db.service as never, ['pool', 'bracket'], null);
+
+    expect(summaries.get('pool')).toMatchObject({
+      redTeamSlug: 'lyon-blades',
+      blueTeamSlug: 'paris-rapiers',
+      tournamentSlug: 'open-longsword',
+    });
+    expect(summaries.get('bracket')).toMatchObject({
+      redTeamSlug: null,
+      blueTeamSlug: null,
+      tournamentSlug: 'sabre',
+    });
+  });
+});
+
 // The delete report and the AI tools ask for a bout's name: no roster, no member's name.
 describe('matchSummaries, without the teams', () => {
   it.each([undefined, {}, { withTeams: false }])(

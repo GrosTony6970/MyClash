@@ -12,8 +12,11 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { resolveMatchWinner } from '@myclash/types';
 import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
 import { onPisteLabel } from '@myclash/ui/on-piste';
+import type { BoutScorers } from '@myclash/types/public-team';
 import { useMatchLiveChannel } from './use-match-live-channel';
 import { MatchEventFeed } from './match-event-feed';
+import { SideLabel, teamHref } from './side-label';
+import { WhoScored } from './who-scored';
 import {
   mapMatchRow,
   type ExchangeRow,
@@ -25,60 +28,16 @@ import {
 
 // ── Sub-components ───────────────────────────────────────────────────────────
 
-/**
- * One side under its score: a team's logo, then the name with its chip, then a Fighter's club.
- * The logo sits where the TV puts a Fighter's photo (call 6). It is decorative (`alt=""`): the
- * team's name is the text right under it, and a screen reader would read it twice (WAI H2). This
- * page shows no Fighter photo, so a side with no logo shows the name alone. A team's line says
- * who is on the piste (`onPiste`).
- */
-function SideLabel({
-  name,
-  club,
-  colour,
-  logoUrl,
-  onPiste,
-}: {
-  name: string;
-  club: string | null;
-  colour: string | null;
-  logoUrl: string | null;
-  onPiste: string | null;
-}) {
-  return (
-    <>
-      {logoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- a storage link, not a next/image source
-        <img
-          src={logoUrl}
-          alt=""
-          width={48}
-          height={48}
-          className="h-12 w-12 rounded-full border border-border bg-background object-contain"
-        />
-      )}
-      <span className="text-sm font-semibold text-foreground">
-        <TeamChip colour={colour} />
-        {name}
-      </span>
-      {onPiste && (
-        <span data-testid="on-piste" className="text-xs font-medium text-foreground">
-          {onPiste}
-        </span>
-      )}
-      {club && <span className="text-xs text-muted">{club}</span>}
-    </>
-  );
-}
-
 function ScoreBoard({
   match,
   summary,
   lineups,
+  eventSlug,
 }: {
   match: MatchRow;
   summary: MatchSummary;
   lineups: LineupRow[];
+  eventSlug: string;
 }) {
   const { t, locale } = useI18n();
   // Who is on for a team side (slice 2b, call 10). Nothing on a Fighter's side, nor before the
@@ -164,6 +123,7 @@ function ScoreBoard({
           </span>
           <SideLabel
             name={summary.redName || t('scoring.liveMatch.red')}
+            href={teamHref(eventSlug, summary, 'red')}
             club={summary.redClub}
             colour={summary.redColour}
             logoUrl={summary.redLogoUrl}
@@ -184,6 +144,7 @@ function ScoreBoard({
           </span>
           <SideLabel
             name={summary.blueName || t('scoring.liveMatch.blue')}
+            href={teamHref(eventSlug, summary, 'blue')}
             club={summary.blueClub}
             colour={summary.blueColour}
             logoUrl={summary.blueLogoUrl}
@@ -229,7 +190,11 @@ function ScoreBoard({
 
 interface Props {
   matchId: string;
+  /** For the team links (`teamHref`). */
+  eventSlug: string;
   initialMatch: MatchRow;
+  /** "Who scored", as the server read it for a completed team bout (`WhoScored`); else null. */
+  initialScorers: BoutScorers | null;
   initialSummary: MatchSummary;
   initialExchanges: ExchangeRow[];
   initialPenalties: MatchPenaltyRow[];
@@ -246,7 +211,9 @@ interface Props {
 
 export function MatchLiveView({
   matchId,
+  eventSlug,
   initialMatch,
+  initialScorers,
   initialSummary,
   initialExchanges,
   initialPenalties,
@@ -365,7 +332,14 @@ export function MatchLiveView({
           updates have stopped. */}
       {!isFinal && <FreshnessChip freshness={freshness} t={t} className="mb-4" quietWhenLive />}
 
-      <ScoreBoard match={match} summary={summary} lineups={lineups} />
+      <ScoreBoard match={match} summary={summary} lineups={lineups} eventSlug={eventSlug} />
+      <WhoScored
+        matchId={matchId}
+        match={match}
+        initial={initialScorers}
+        redName={summary.redName || t('scoring.liveMatch.red')}
+        blueName={summary.blueName || t('scoring.liveMatch.blue')}
+      />
       <MatchEventFeed
         exchanges={exchanges}
         penalties={penalties}

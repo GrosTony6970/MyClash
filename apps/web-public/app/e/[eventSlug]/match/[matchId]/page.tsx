@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { apiRequest } from '@myclash/api-client';
 import { isOwnSitePath } from '@myclash/types';
 import type { LineupRow } from '@myclash/types/lineups';
+import type { BoutScorers } from '@myclash/types/public-team';
 import { getServerApiUrl } from '@/lib/api-url';
 import { backLabelKey, boutPagePath } from '@/lib/bout-page';
 import { loginCookieHeader } from '@/lib/login-cookie';
@@ -18,6 +19,7 @@ import {
   type MatchRow,
   type MatchSummary,
 } from './match-row';
+import { readTeamScorers, scorersBoard } from './who-scored-read';
 
 const API_URL = getServerApiUrl();
 
@@ -109,6 +111,19 @@ async function fetchLineups(matchId: string, login: LoginHeaders): Promise<Lineu
 }
 
 /**
+ * "Who scored", for a bout completed between two teams only (slice 4 plan, A8; call 15): read as
+ * soon as the bout's own read answers, beside the other reads. Null otherwise, and on a failed read.
+ */
+async function fetchScorers(
+  matchId: string,
+  match: MatchRow | null,
+  login: LoginHeaders,
+): Promise<BoutScorers | null> {
+  if (!match || scorersBoard(match) === null) return null;
+  return readTeamScorers(API_URL, matchId, { next: { revalidate: 0 }, headers: login });
+}
+
+/**
  * The bout and its summary, read ONCE per request: the page and its title both
  * ask (`cache`), with the viewer's login.
  */
@@ -127,12 +142,14 @@ export default async function MatchPage({ params, searchParams }: Props) {
   const { return: returnParam } = await searchParams;
 
   const login = loginCookieHeader(await cookies());
-  const [[match, summary], exchanges, penalties, protests, lineups] = await Promise.all([
-    readBout(matchId),
+  const bout = readBout(matchId);
+  const [[match, summary], exchanges, penalties, protests, lineups, scorers] = await Promise.all([
+    bout,
     fetchExchanges(matchId, login),
     fetchPenalties(matchId, login),
     fetchProtests(matchId, login),
     fetchLineups(matchId, login),
+    bout.then(([row]) => fetchScorers(matchId, row, login)),
   ]);
 
   if (!match) notFound();
@@ -146,7 +163,9 @@ export default async function MatchPage({ params, searchParams }: Props) {
   return (
     <MatchLiveView
       matchId={matchId}
+      eventSlug={eventSlug}
       initialMatch={match}
+      initialScorers={scorers}
       initialSummary={summary}
       initialExchanges={exchanges}
       initialPenalties={penalties}

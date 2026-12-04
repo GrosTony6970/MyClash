@@ -121,3 +121,56 @@ describe('WhoScoredTable', () => {
     expect(clientMarkup()).toBe(serverMarkup());
   });
 });
+
+// The bout page's rounds (A8; plan calls 15, 16): a round the doubles limit wiped keeps its hits in
+// the rows, and one muted line says its board was wiped.
+describe('WhoScoredTable, a round wiped by the doubles limit', () => {
+  const t = createTranslator(getMessages('en'));
+  const board = (round: number, zeroed: boolean) => ({ round, red: 0, blue: 0, zeroed });
+  const draw = (boards: ReturnType<typeof board>[]) => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <WhoScoredTable
+        caption="Lyon Blades"
+        rows={ROWS.slice(0, 1).map((row) => ({
+          ...row,
+          byRound: boards.map(({ round }) => ({ round, scored: 2, taken: 1 })),
+        }))}
+        fromCards={0}
+        top={null}
+        rounds={{ boards, cards: [], won: { own: 1, other: 1 } }}
+        t={t}
+      />,
+    );
+    return host;
+  };
+
+  it('says so for that round, and still lists its hits', () => {
+    const host = draw([board(1, false), board(2, true)]);
+
+    expect(host.textContent).toContain(
+      'R2: the score was wiped by the doubles limit; its hits stay listed.',
+    );
+    expect(host.textContent).not.toContain('R1: the score');
+    expect([...host.querySelectorAll('tbody td')].map((cell) => cell.textContent)).toEqual([
+      '2',
+      '2',
+      '6',
+      '2',
+    ]);
+  });
+
+  it('on a bout of one round, says so without a round number', () => {
+    const host = draw([board(1, true)]);
+
+    expect(host.textContent).toContain(
+      'The score was wiped by the doubles limit; the hits stay listed.',
+    );
+    expect(host.querySelector('tbody tr')?.textContent).toContain('Anna Martin');
+  });
+
+  it('draws no such line for a round that was not wiped', () => {
+    expect(draw([board(1, false), board(2, false)]).textContent).not.toContain('doubles limit');
+    expect(draw([board(1, false)]).textContent).not.toContain('doubles limit');
+  });
+});
