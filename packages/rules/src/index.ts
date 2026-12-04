@@ -20,6 +20,7 @@ export type {
   Match,
   MatchScore,
   PhaseType,
+  PricedExchange,
   ScoredMatch,
   StrikerColor,
   SurvivorSide,

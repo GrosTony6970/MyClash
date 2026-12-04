@@ -208,20 +208,25 @@ describe('a score not under survivor is the object it was', () => {
     expect(score).toStrictEqual(TODAY);
   });
 
+  // A team bout carries the priced list on any rule (slice 4 plan, call 14); only the survivor key
+  // is in question here.
+  const teamToday = (hits: Exchange[]) => ({
+    ...TODAY,
+    priced: hits.map((row) => ({ id: row.id, red: 5, blue: 0 })),
+  });
+
   it('a team bout with no rule, or another rule, gets no survivor key', () => {
-    expect(computeMatchFormatScore(TEAMS, [hit(5, 1), hit(5, 2)], config())).toStrictEqual(TODAY);
+    const hits = [hit(5, 1), hit(5, 2)];
+    expect(computeMatchFormatScore(TEAMS, hits, config())).toStrictEqual(teamToday(hits));
     const together = { count: 'points', every: 5, who: 'together' } as const;
-    const score = computeMatchFormatScore(
-      TEAMS,
-      [hit(5, 1), hit(5, 2)],
-      config({ teamSwap: together }),
-    );
-    expect(score).toStrictEqual(TODAY);
+    const score = computeMatchFormatScore(TEAMS, hits, config({ teamSwap: together }));
+    expect(score).toStrictEqual(teamToday(hits));
   });
 
   it('a best-of bout gets no survivor key', () => {
     const bestOf3 = survivor({ bestOf: { pool: 3, bracket: 3, finals: 3 } });
-    expect(computeMatchFormatScore(TEAMS, [hit(5, 1), hit(5, 2)], bestOf3)).toStrictEqual(TODAY);
+    const hits = [hit(5, 1), hit(5, 2)];
+    expect(computeMatchFormatScore(TEAMS, hits, bestOf3)).toStrictEqual(teamToday(hits));
   });
 
   it('a team bout whose score counts down gets no survivor key, and ends at 0 as today', () => {

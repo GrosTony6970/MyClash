@@ -125,6 +125,17 @@ export interface ScoredMatch {
   exchanges: Exchange[];
 }
 
+/**
+ * What each side gained on one live Exchange, priced as the board counts it: the scorer's own
+ * per-hit gain, after any reprice its ruleset made first (Generic counts every hit as a clean hit,
+ * in points). "Who scored" sums these (slice 4 plan, call 14).
+ */
+export interface PricedExchange {
+  id: string;
+  red: number;
+  blue: number;
+}
+
 export interface MatchScore {
   redScore: number;
   blueScore: number;
@@ -158,4 +169,9 @@ export interface MatchScore {
    * like the score: never stored on the bout.
    */
   survivor?: { red: SurvivorSide; blue: SurvivorSide };
+  /**
+   * Each live Exchange, in order, with what each side gained on it: on a team bout only (both team
+   * sizes given), so an individual bout's score stays the object it was. Never stored.
+   */
+  priced?: PricedExchange[];
 }
