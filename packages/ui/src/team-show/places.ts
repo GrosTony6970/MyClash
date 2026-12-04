@@ -85,8 +85,8 @@ export function segmentAt(events: readonly ClockEvent[], at: string): number {
 
 /**
  * Where the open round starts in `events`: after the last row that zeroes a round, a new round's
- * reset (`opensRound`) or the bout's; -1 when none. An API of before slice 4 marks no round's
- * reset: every reset then reads as the referee's (deploy skew, display only).
+ * reset (`opensRound`) or the bout's; -1 when none. Asked only of a bout whose teams the API sent,
+ * and an API that sends the teams always marks a round's reset (both slice 4b).
  */
 export function openRoundStart(events: readonly ClockEvent[]): number {
   let start = -1;

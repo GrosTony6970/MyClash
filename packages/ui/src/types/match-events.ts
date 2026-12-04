@@ -140,10 +140,9 @@ export interface ClockEvent {
   /**
    * True on the `reset_clock` that puts a new round of a best-of bout to zero; absent on the
    * referee's Reset (the `round_advance` row itself is not sent). The TV's swap answers start the
-   * open round here (slice 4, call 24). Absent from an API of before slice 4 (deploy skew): every
-   * reset then reads as a Reset, so a time rule's answers of round 1 count in round 2 too, and a
-   * "Swap now" there can fail to show; and round 1's steps of extra time count in round 2, so a
-   * time rule reads round 2 as extra time, "now" as well; display only.
+   * open round here (slice 4, call 24). An API that sends the bout's teams (`DisplayMatch.redTeam`)
+   * always sends this mark (both slice 4b); the TV asks no answer of an older one, which sends no
+   * teams. Optional on the wire all the same.
    */
   opensRound?: boolean;
 }

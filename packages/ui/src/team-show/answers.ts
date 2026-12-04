@@ -22,12 +22,13 @@
  *   without the voided hit: a swap the TV had answered can read "Swap now" again until the next
  *   resume, where the pad keeps its answer (its max-merge). A void on the pad never brings an
  *   answered swap back; on the TV it can, for one halt.
- * - An API of before slice 4 marks no round's zero (`ClockEvent.opensRound`): round 1's resumes
- *   then count in round 2, and so do its steps of extra time, so a time rule reads round 2 as extra
- *   time (another period key, another countdown) for "now" as well as at R.
  * - A colour swap mid-bout under "one team at a time": past resumes are recounted with today's
  *   colours (red odd, blue even), where the pad keeps its answers by team. The two can differ at
  *   the next swap.
+ *
+ * The open round starts at the clock's round mark (`ClockEvent.opensRound`). An API that sends the
+ * bout's teams always sends that mark (both slice 4b); an older one sends no teams, so the TV asks
+ * no answer of it (`tvCorners` needs both teams).
  */
 import type { MatchFormatConfig } from '@myclash/types';
 import type { OnPisteRow } from '@myclash/types/lineups';
