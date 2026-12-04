@@ -71,6 +71,7 @@ import {
 } from './correction-preflight';
 import { winnerColumns, type SideColumns } from './winner-columns';
 import { sidesOf } from './bout-sides';
+import { cardPoints } from './card-points';
 
 export type { ClosedRound };
 
@@ -614,7 +615,23 @@ export class ScoringService {
     // score, and on a finished bout a wrong result with it.
     const unread = exchangesError ?? penaltiesError;
     if (unread) throw new Error(`Could not read the sheet of match ${matchId}: ${unread.message}`);
+    return this.boutOf(
+      m,
+      (exchangeRows ?? []) as Record<string, unknown>[],
+      (penaltyRows ?? []) as Record<string, unknown>[],
+    );
+  }
 
+  /**
+   * One bout from its row and the sheet rows read for it: its live exchanges and live cards. The
+   * row is read with `MATCH_ROW_SELECT` (the team sizes, the bout's copy of its rules) and the
+   * exchanges come in `sequence` order, as `loadBout` reads them: the scorer counts in that order.
+   */
+  private async boutOf(
+    m: Record<string, unknown>,
+    rawRows: Record<string, unknown>[],
+    penaltyRows: Record<string, unknown>[],
+  ): Promise<LoadedBout> {
     const match = rulesetMatch(m, this.phaseType(m['phases']));
 
     // Resolve the ruleset (registry first, then DB-driven FormulaRuleset).
@@ -635,8 +652,8 @@ export class ScoringService {
       afterblowMode: afterblowModeOf(rules),
       matchFormat: scoredMatchFormat(config, ruleset),
       stored: storedBout(m),
-      rawRows: (exchangeRows ?? []) as Record<string, unknown>[],
-      penaltyRows: (penaltyRows ?? []) as Record<string, unknown>[],
+      rawRows,
+      penaltyRows,
     };
   }
 
@@ -747,7 +764,8 @@ export class ScoringService {
 
   /**
    * Add a set of cards to a score. The one owner, used by the single-fight path
-   * and — through the round scorer — by both best-of round-closing paths.
+   * and — through the round scorer — by both best-of round-closing paths. What the
+   * cards give each side is `cardPoints`'s.
    *
    * `doubles` is untouched on purpose: a card is not an exchange, so it can
    * never move a bout toward the doubles ceiling.
@@ -757,15 +775,12 @@ export class ScoringService {
     match: RulesetMatch,
     penaltyRows: Record<string, unknown>[],
   ): MatchScore {
-    let { redScore, blueScore } = score;
-    for (const row of penaltyRows) {
-      const delta = (row['score_delta'] as number | null) ?? 0;
-      // A card names a Fighter or a team (ADR-022): placed by its side key, never by Registration.
-      const side = sideKey(row['registration_id'] as Id, row['team_id'] as Id);
-      if (side === match.redSideId) redScore += delta;
-      if (side === match.blueSideId) blueScore += delta;
-    }
-    return { ...score, redScore, blueScore };
+    const cards = cardPoints(match, penaltyRows);
+    return {
+      ...score,
+      redScore: score.redScore + cards.red,
+      blueScore: score.blueScore + cards.blue,
+    };
   }
 
   /**
