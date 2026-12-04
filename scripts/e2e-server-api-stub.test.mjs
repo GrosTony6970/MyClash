@@ -79,6 +79,26 @@ test('a Tournament the stub does not know gets no answer', () => {
   );
 });
 
+test("a team Tournament answers its teams and a team's page; other teams get no answer", () => {
+  const TEAMS = '/api/v1/events/test-event/tournaments/team-open/teams';
+  assert.deepEqual(
+    answerFor('GET', TEAMS, undefined).json.map((team) => team.name),
+    ['Lyon', 'Paris'],
+  );
+  const page = answerFor('GET', `${TEAMS}/lyon`, undefined).json;
+  assert.equal(page.team.name, 'Lyon');
+  assert.equal(page.tournament.name, 'Team Open');
+  assert.equal(page.scorers.fromCards, 1);
+  assert.equal(answerFor('GET', `${TEAMS}/nice`, undefined), null);
+  assert.equal(
+    answerFor('GET', '/api/v1/events/test-event/tournaments/no-such/teams', undefined),
+    null,
+  );
+  // The Event's gate first: a draft Event refuses a read with no login.
+  const draft = '/api/v1/events/draft-event/tournaments/team-open/teams/lyon';
+  assert.equal(answerFor('GET', draft, undefined).status, 404);
+});
+
 test('a league answers its row by its slug, and its standings by its id', () => {
   const league = answerFor('GET', '/api/v1/leagues/lyon-cup', undefined).json;
   assert.equal(league.name, 'Coupe de Lyon');

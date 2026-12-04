@@ -28,6 +28,8 @@ const INSIDE_AN_EVENT: Array<[path: string, title: string]> = [
   // stored label (the row says `L1-P1-M03`).
   ['match/bout-1', 'Jean Dupont vs Paul Martin · Open de Lyon'],
   ['match/bout-nameless', 'Match LSW-P1-M03 · Open de Lyon'],
+  // A team's page names the team (`scripts/e2e-server-api-stub-team.mjs`).
+  ['t/team-open/team/lyon', 'Lyon · Open de Lyon'],
 ];
 
 for (const [path, title] of INSIDE_AN_EVENT) {

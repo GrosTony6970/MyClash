@@ -3,6 +3,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { teamAnswer } from './e2e-server-api-stub-team.mjs';
+
 /**
  * The API a web-public page reads ON THE SERVER, for the browser suite.
  *
@@ -343,6 +345,9 @@ export function answerFor(method, url, cookie) {
     if (typeof slug !== 'string') return slug;
     return found.membersOnly && !signedIn(cookie) ? NOT_FOUND : ok(tournamentPage(slug, rest[2]));
   }
+  // GET /events/:slug/tournaments/:tournamentSlug/teams[/:teamSlug]: `e2e-server-api-stub-team.mjs`.
+  if (rest[1] === 'tournaments' && rest[3] === 'teams')
+    return teamAnswer(rest, readable(rest[0], cookie));
   if (rest.length !== 2) return null;
   // GET /events/:id/tournaments is asked by the Event's id, the other lists by its slug.
   if (rest[1] === 'tournaments') {

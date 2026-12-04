@@ -1996,4 +1996,35 @@ export const publicApp = {
     deepTargetsCaption: 'Deepest target ({points} pts)',
     pointDistributionTitle: 'Target zones',
   },
+  // A team's public page (team Tournaments, slice 4). "Fighter 3" and "Seat 2 (removed)" are
+  // `scoring.onPiste`'s words, through `onPisteLabel`.
+  team: {
+    metaDescription: 'The team {team} at {tournament}: members, bouts and who scored.',
+    backToTournament: 'Back to {tournament}',
+    membersTitle: 'Members',
+    captain: 'Captain',
+    reserve: 'Reserve',
+    boutsTitle: 'Bouts',
+    noBouts: 'No bout yet.',
+    versus: 'vs {opponent}',
+    opponentUnknown: 'vs opponent to be decided',
+    // `{own}–{opponent}`: the points, or the rounds won on a bout of more than one round.
+    won: 'Won {own}–{opponent}',
+    lost: 'Lost {own}–{opponent}',
+    draw: 'Draw {own}–{opponent}',
+    live: 'Live {own}–{opponent}',
+    upcoming: 'Upcoming',
+    standingsLink: 'See the standings',
+    whoScored: {
+      title: 'Who scored',
+      fighter: 'Fighter',
+      scored: 'Scored',
+      taken: 'Taken',
+      noFighter: 'No Fighter recorded',
+      // What the cards added to the team's score: in no Fighter's row (ruling 1249).
+      fromCards: 'From cards: {n}',
+      topScorer: 'Top scorer: {names}',
+      topTied: '{n} tied for top scorer',
+    },
+  },
 } as const satisfies MessageTree;
