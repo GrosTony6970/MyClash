@@ -33,10 +33,13 @@ test('a team page shows its members, its bouts and who scored, and passes axe', 
   );
   await expect(main.getByRole('link', { name: 'Ben Martin' })).toHaveCount(0);
   await expect(main.getByText('Fighter 3')).toBeVisible();
+  // The bout page, with this page as its way back.
   await expect(main.getByRole('link', { name: /Won 5–3/ })).toHaveAttribute(
     'href',
-    '/e/test-event/match/bout-1',
+    `/e/test-event/match/team-bout-1?return=${encodeURIComponent('/e/test-event/t/team-open/team/lyon')}`,
   );
+  // The heading of the who-scored section; its table keeps the same words as its name.
+  await expect(main.getByRole('heading', { level: 2, name: 'Who scored' })).toBeVisible();
   await expect(main.getByRole('table', { name: 'Who scored' })).toContainText(
     'No Fighter recorded',
   );

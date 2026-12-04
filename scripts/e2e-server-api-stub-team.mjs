@@ -4,8 +4,11 @@
  * A path it does not know gets no answer (`null`), as in the stub it serves.
  *
  * Lyon, in the Team Open of `test-event`: Léa (1) has a public fighter page, Ben (2) has none,
- * number 3 is empty, Chloé is a Reserve and the captain. One bout won 5-3 against Paris (the
- * stub's `bout-1`), one to come. No id is shown on the page; `sideId` only feeds its live part.
+ * number 3 is empty, Chloé is a Reserve and the captain. One bout won 5-3 against Paris, one to
+ * come. Their ids (`team-bout-1`, `team-bout-2`) are their own: the stub answers `bout-1` and
+ * `bout-2` as other bouts, so a later click on Lyon's bout never lands on an individual one. The
+ * stub answers no read of these two; only their addresses are used. No id is shown on the page;
+ * `sideId` only feeds its live part.
  */
 
 const TEAM_OPEN = 'team-open';
@@ -40,7 +43,7 @@ const PARIS = {
 };
 
 const bout = (over) => ({
-  matchId: 'bout-1',
+  matchId: 'team-bout-1',
   roundCode: 'TEA-P1-M01',
   opponentName: 'Paris',
   opponentColour: 'amber',
@@ -60,7 +63,7 @@ function lyonPage() {
     bouts: [
       bout({}),
       bout({
-        matchId: 'bout-2',
+        matchId: 'team-bout-2',
         status: 'scheduled',
         outcome: null,
         ownScore: 0,

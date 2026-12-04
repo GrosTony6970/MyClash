@@ -89,6 +89,12 @@ test("a team Tournament answers its teams and a team's page; other teams get no 
   assert.equal(page.team.name, 'Lyon');
   assert.equal(page.tournament.name, 'Team Open');
   assert.equal(page.scorers.fromCards, 1);
+  // Lyon's bouts have ids of their own: `bout-1` and `bout-2` are other bouts of the stub.
+  assert.deepEqual(
+    page.bouts.map((bout) => bout.matchId),
+    ['team-bout-1', 'team-bout-2'],
+  );
+  assert.equal(answerFor('GET', '/api/v1/matches/team-bout-1', undefined), null);
   assert.equal(answerFor('GET', `${TEAMS}/nice`, undefined), null);
   assert.equal(
     answerFor('GET', '/api/v1/events/test-event/tournaments/no-such/teams', undefined),

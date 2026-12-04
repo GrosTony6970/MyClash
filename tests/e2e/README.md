@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`54` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`55` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -130,6 +130,7 @@ the pass/fail record.
 | `52` | team lineup              | `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                 |
 | `53` | team swap                | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
 | `54` | team survivor            | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
+| `55` | team page                | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 
 </div>
 
@@ -1596,6 +1597,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 52  | Who is on the piste in a team bout      | `52-team-lineup.spec.ts`            | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 53  | The swap rule, and its cue offline      | `53-team-swap.spec.ts`              | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 54  | Survivor: a team out ends the bout      | `54-team-survivor.spec.ts`          | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 55  | A team's public page and who scored     | `55-team-page.spec.ts`              | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow
