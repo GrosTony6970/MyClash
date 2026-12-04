@@ -7,7 +7,7 @@ import type { PageAnswer } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { cardPoints } from './card-points';
 import type { ClosedRound } from './closed-round-correction';
-import { roundOf } from './sheet-round';
+import { rowRound } from './sheet-round';
 
 /**
  * The priced sheets of team bouts (slice 4 plan, call 15): what "who scored" is worked out from.
@@ -83,6 +83,10 @@ export async function readPricedSheets(
   price: PriceBout,
 ): Promise<PricedSheet[]> {
   const ids = [...new Set(matchIds)];
+  // Race: three reads, not one moment. A void or a late hit landing between the bouts' read and
+  // the Exchanges' gives one answer whose hits are new and whose boards are old. It heals: the
+  // score is written after the Exchange, and the bout page reads again when the board changes
+  // (`who-scored-read.ts`), the team page on its next refresh.
   const bouts = await readByIds('the read of matches', ids, (piece) =>
     db.from('matches').select(boutSelect).in('id', piece),
   );
@@ -137,7 +141,7 @@ function sheetOf(bout: Row, rawRows: Row[], penaltyRows: Row[], scored: PricedBo
     if (!price) throw new Error('The scorer gave no price for a live Exchange of a team bout');
     return {
       id,
-      round: roundOf(row),
+      round: rowRound(row),
       red: price.red,
       blue: price.blue,
       redStamp: stampOf(row, 'red'),
@@ -159,7 +163,7 @@ function sheetOf(bout: Row, rawRows: Row[], penaltyRows: Row[], scored: PricedBo
       round,
       ...cardPoints(
         match,
-        penaltyRows.filter((row) => roundOf(row) === round),
+        penaltyRows.filter((row) => rowRound(row) === round),
       ),
     })),
   };
@@ -177,7 +181,7 @@ const stampOf = (row: Row, side: 'red' | 'blue'): Stamp => ({
 function roundsOf(bout: Row, closedRounds: ClosedRound[], sheetRows: Row[]): SheetRound[] {
   const closed = new Map(closedRounds.map((snapshot) => [snapshot.round, snapshot]));
   const open = (bout['current_round'] as number | null) ?? 1;
-  const numbers = new Set([...closed.keys(), open, ...sheetRows.map(roundOf)]);
+  const numbers = new Set([...closed.keys(), open, ...sheetRows.map(rowRound)]);
   return [...numbers]
     .sort((a, b) => a - b)
     .map((round) => {

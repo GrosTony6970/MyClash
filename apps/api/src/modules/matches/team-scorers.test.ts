@@ -132,6 +132,9 @@ describe('ruling 1299: a best-of bout, by round', () => {
     onPiste(7, 'red', 3, [CHLOE, 2], 3),
     onPiste(8, 'blue', 4, [ANNA, 1], 3),
   ];
+  // Completed, as the server writes it: the last round's close appends it to `rounds_json` too
+  // (`buildRoundClosure`), so every round reads from its snapshot. The open round's board (the
+  // bout's own score) is `priced-sheets.test.ts`' case, on a bout in play.
   const bout = teamBout({
     match_rules: tfRules(3, { pointCap: 5 }),
     end_reason: 'first_to_points',
@@ -139,6 +142,7 @@ describe('ruling 1299: a best-of bout, by round', () => {
     rounds_json: [
       { round: 1, redScore: 5, blueScore: 3, winnerColor: 'red', endReason: 'first_to_points' },
       { round: 2, redScore: 2, blueScore: 5, winnerColor: 'blue', endReason: 'first_to_points' },
+      { round: 3, redScore: 5, blueScore: 4, winnerColor: 'red', endReason: 'first_to_points' },
     ],
     red_score: 5,
     blue_score: 4,

@@ -28,7 +28,7 @@ import { assertBothSides, sidesOf } from './bout-sides';
 import { putVoidBack, replacementSaved, voidForEdit } from './exchange-edit-saves';
 import { assertSavedAfterLastReset, type SavedHit } from './hit-before-reset';
 import { scoredAtServer } from './late-press';
-import { roundOf } from './sheet-round';
+import { rowRound } from './sheet-round';
 import { scoringAwaitsRoundAdvance } from './round-awaits-advance';
 import { checkedStamps, insertKeepingWho, type HitStamps, type StampBout } from './slot-stamps';
 import type { LateRoundPress } from './round-advance';
@@ -102,7 +102,7 @@ function replacementExchange(original: Record<string, unknown>, dto: EditExchang
     client_uuid: randomUUID(),
     match_id: original['match_id'] as string,
     // Keep the correction in the SAME round as the exchange it replaces.
-    round_number: roundOf(original),
+    round_number: rowRound(original),
     type: dto.type,
     occurred_at: now,
     recorded_at: now,
