@@ -22,6 +22,7 @@
  */
 import { exchangeDeltas, type AfterblowMode } from './afterblow';
 import type { Exchange, Match, MatchScore, PhaseType } from './domain';
+import { isSurvivorRule, pointsTaken, survivorRefusal, teamIsOut, type TakenRow } from './survivor';
 
 export type ScoringDirection = 'normal' | 'reverse_zero_loses';
 export type TimerMode = 'countdown' | 'countup';
@@ -195,11 +196,11 @@ export interface MatchFormatConfig {
   teamSwap?: TeamSwapRule;
 }
 
-/** Every `every` of `count`, both teams swap, or one at a time from red. Pairs, bounds: the schema. */
+/** Every `every` of `count`: both teams, one at a time from red, or each on its own (survivor). */
 export interface TeamSwapRule {
   count: 'exchanges' | 'points' | 'seconds';
   every: number;
-  who: 'together' | 'alternating';
+  who: 'together' | 'alternating' | 'own';
 }
 
 /**
@@ -250,7 +251,10 @@ export function getEffectiveMatchTimeLimitSeconds(
  * bestOf.finals, else (bracket) → bestOf.bracket.
  * Returns 1 (single round) when bestOf is absent (legacy configs).
  */
-export function getEffectiveBestOf(match: Match, config: MatchFormatConfig): number {
+export function getEffectiveBestOf(
+  match: Pick<Match, 'phaseType' | 'matchNumberLabel'>,
+  config: MatchFormatConfig,
+): number {
   const bestOf = config.bestOf ?? { pool: 1, bracket: 1, finals: 1 };
   return forPhase(bestOf, match.phaseType, match.matchNumberLabel);
 }
@@ -520,9 +524,12 @@ export function maxDoubleHitEndReason(config: MatchFormatConfig): MaxDoubleHitEn
   }
 }
 
-/** The two scores, and how far under zero each side went when the scorer said so. */
+/**
+ * The two scores, how far under zero each side went when the scorer said so, and the points
+ * each team took on a bout fought under survivor.
+ */
 export type CapScore = Pick<MatchScore, 'redScore' | 'blueScore'> &
-  Partial<Pick<MatchScore, 'redBelowZero' | 'blueBelowZero'>>;
+  Partial<Pick<MatchScore, 'redBelowZero' | 'blueBelowZero' | 'survivor'>>;
 
 /**
  * Which end decision a ruleset version runs (operator ruling "TF_v1 version",
@@ -752,12 +759,14 @@ export function applyScoringDirection(
 }
 
 export function computeMatchFormatScore(
-  match: Pick<Match, 'phaseType'>,
+  match: Pick<Match, 'phaseType' | 'redTeamSize' | 'blueTeamSize'>,
   exchanges: Exchange[],
   config: MatchFormatConfig,
   afterblowMode: AfterblowMode = 'full',
 ): MatchScore {
   const active = exchanges.filter((e) => !e.voided);
+  const sizes = survivorSizes(match, config);
+  const taken: TakenRow[] = [];
 
   let redEarned = 0;
   let blueEarned = 0;
@@ -781,6 +790,9 @@ export function computeMatchFormatScore(
     blueTargetPoints += blue;
     if (venue === 'red') redVenuesWon += 1;
     if (venue === 'blue') blueVenuesWon += 1;
+    if (sizes) {
+      taken.push({ red, blue, redPosition: ex.redPosition, bluePosition: ex.bluePosition });
+    }
 
     // Who was hit, whatever the unit: a clean hit lands on the other side, and
     // an afterblow lands on the first striker.
@@ -811,6 +823,8 @@ export function computeMatchFormatScore(
   // `result_stands` the bout stops but the board stands, so there is nothing to
   // zero and the fighter who leads wins it.
   const effectiveMaxDoubles = getEffectiveMaxDoubles(match, config);
+  // Survivor's tally rides on the score only while survivor is in force (call 19).
+  const survivor = sizes ? { survivor: pointsTaken(taken, sizes) } : {};
   if (
     effectiveMaxDoubles !== null &&
     doubles >= effectiveMaxDoubles &&
@@ -828,6 +842,7 @@ export function computeMatchFormatScore(
       doubles,
       redVenuesWon,
       blueVenuesWon,
+      ...survivor,
     };
   }
 
@@ -846,7 +861,55 @@ export function computeMatchFormatScore(
     redVenuesWon,
     blueVenuesWon,
     ...belowZero(config, redEarned, blueEarned),
+    ...survivor,
   };
+}
+
+/**
+ * The two team sizes when the bout is fought under survivor, else null: the scorer then adds no
+ * `survivor` key, so an individual bout, a team bout without survivor and a best-of bout keep the
+ * score they had (call 19). Both sizes given is the scorer's reading of "both sides are teams".
+ */
+function survivorSizes(
+  match: Pick<Match, 'redTeamSize' | 'blueTeamSize'>,
+  config: MatchFormatConfig,
+): { red: number; blue: number } | null {
+  const { redTeamSize: red, blueTeamSize: blue } = match;
+  if (typeof red !== 'number' || typeof blue !== 'number') return null;
+  return survivorInForce(config, { bothTeams: true }) ? { red, blue } : null;
+}
+
+/** What {@link survivorInForce} reads of a bout. */
+export interface SurvivorBout {
+  /** Both sides are teams: the scorer reads both team sizes given, the End both team ids set. */
+  bothTeams: boolean;
+}
+
+/**
+ * Is this bout fought under survivor? The one test of it (slice 3 plan, calls 18 and 19): the
+ * format holds "each team on its own", both sides are teams, and {@link survivorRefusal} refuses
+ * nothing. A rule the refusal names (kept by a kind switch, call 8) is no rule. "The phase plays
+ * one round" needs no read of the phase: the refusal refuses best-of above 1 in every phase, so a
+ * format it lets through plays one round everywhere.
+ */
+export function survivorInForce(config: MatchFormatConfig, bout: SurvivorBout): boolean {
+  return bout.bothTeams && isSurvivorRule(config) && survivorRefusal(config) === null;
+}
+
+/**
+ * Must a survivor bout's End wait for a team out (rulings 1289, 1290)? While its time limit has
+ * not run out, and always in a phase with no limit: there "no limit" is time left, where
+ * {@link timeIsFinished} reads it as time up. The server refuses the End on it and the pad refuses
+ * it before it sends, so both ask this one function; each asks {@link survivorInForce} first.
+ */
+export function survivorTimeLeft(
+  elapsedMs: number,
+  config: MatchFormatConfig,
+  phaseType: PhaseType | undefined,
+  matchNumberLabel: string | null | undefined,
+): boolean {
+  if (effectiveTimeLimitSeconds(config, phaseType, matchNumberLabel) === null) return true;
+  return !timeIsFinished(elapsedMs, config, phaseType, matchNumberLabel);
 }
 
 /**
@@ -873,9 +936,13 @@ export function belowZero(
  * Never in venues mode. A venues format still carries a cap (hidden in the
  * editor, never asked), and the venue count takes its place
  * ({@link roundOutcome}). Read here, a low cap ended a venues bout on its board.
+ *
+ * Never on a score that carries `survivor`: survivor's format keeps a cap (hidden, default 10)
+ * that is never used, and a team out takes its place (ruling 1231, {@link teamOutOutcome}). The
+ * score says so, not the config: an individual bout under a club's survivor rule keeps its cap.
  */
 export function isPointCapReached(score: CapScore, config: MatchFormatConfig): boolean {
-  if (config.scoringUnit === 'venues') return false;
+  if (config.scoringUnit === 'venues' || score.survivor) return false;
   if (config.scoringDirection === 'reverse_zero_loses') {
     return score.redScore <= 0 || score.blueScore <= 0;
   }
@@ -902,10 +969,10 @@ export interface RoundEvaluation {
   score: MatchScore;
   /**
    * True when the round ended on an AUTOMATIC condition (point cap, venue
-   * limit, or pool max-doubles). Time-expiry is NOT automatic — it's
-   * operator-driven (the engine never sees the clock here), so `autoOver` is
-   * false when only time would end the round; the operator closes it via the
-   * End-round action.
+   * limit, a team out under survivor, or pool max-doubles). Time-expiry is NOT
+   * automatic — it's operator-driven (the engine never sees the clock here), so
+   * `autoOver` is false when only time would end the round; the operator closes
+   * it via the End-round action.
    */
   autoOver: boolean;
   /**
@@ -915,7 +982,7 @@ export interface RoundEvaluation {
    * here, which is what bounds the series to its `bestOf` rounds.
    */
   winnerColor: 'red' | 'blue' | null;
-  endReason: 'first_to_points' | 'venue_limit' | MaxDoubleHitEndReason | null;
+  endReason: 'first_to_points' | 'venue_limit' | 'team_out' | MaxDoubleHitEndReason | null;
 }
 
 /**
@@ -965,7 +1032,8 @@ export function evaluateRound(
  * A bout of ONE round asks it too (`endOnPointCapOrMaxDoubles` in
  * `@myclash/rulesets`): the order of the cap and the doubles ceiling has this
  * one owner. The cap first, except in a bout that counts down under an edition
- * since 2026-10-11. In venues mode the venue count takes the cap's place.
+ * since 2026-10-11. In venues mode the venue count takes the cap's place. Under
+ * survivor a team out is asked before all of them, and the cap is not read.
  */
 export function roundOutcome(
   match: Pick<Match, 'phaseType' | 'matchNumberLabel'>,
@@ -973,6 +1041,8 @@ export function roundOutcome(
   config: MatchFormatConfig,
   edition: DecisionEdition,
 ): Pick<RoundEvaluation, 'autoOver' | 'winnerColor' | 'endReason'> {
+  const teamOut = teamOutOutcome(match, score, config);
+  if (teamOut) return teamOut;
   const effectiveMaxDoubles = getEffectiveMaxDoubles(match, config);
   const atTheCeiling = effectiveMaxDoubles !== null && score.doubles >= effectiveMaxDoubles;
   // Pool only. A wiped board is a drawn round (no round win for either side);
@@ -1009,6 +1079,35 @@ export function roundOutcome(
   }
 
   return atTheCeiling ? ceiling : { autoOver: false, winnerColor: null, endReason: null };
+}
+
+/**
+ * Has a team gone out under survivor, and who won? Null when the score carries no `survivor`
+ * (survivor is not in force), when nobody is out, and when the bout plays on.
+ *
+ * One team out: the other wins, at once. Both out on one Exchange (an afterblow): the leader on
+ * the board wins; a level board ends with no winner where the phase allows a level end, and plays
+ * on in any other phase until the next hit puts someone ahead (ruling 1232). A best-of bout never
+ * ends here: survivor is refused there, and this asks again, in depth.
+ */
+export function teamOutOutcome(
+  match: Pick<Match, 'phaseType' | 'matchNumberLabel'>,
+  score: CapScore,
+  config: MatchFormatConfig,
+): Pick<RoundEvaluation, 'autoOver' | 'winnerColor' | 'endReason'> | null {
+  const rule = config.teamSwap;
+  if (!score.survivor || !rule || getEffectiveBestOf(match, config) > 1) return null;
+  const redOut = teamIsOut(score.survivor.red, rule.every);
+  const blueOut = teamIsOut(score.survivor.blue, rule.every);
+  if (!redOut && !blueOut) return null;
+  const winnerColor = redOut && blueOut ? leadingColor(score) : redOut ? 'blue' : 'red';
+  if (
+    winnerColor === null &&
+    !chainAllowsLevelEnd(config, match.phaseType, match.matchNumberLabel)
+  ) {
+    return null;
+  }
+  return { autoOver: true, winnerColor, endReason: 'team_out' };
 }
 
 /**

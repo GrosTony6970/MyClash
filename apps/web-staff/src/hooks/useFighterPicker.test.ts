@@ -167,6 +167,7 @@ describe('"Swap due" at Resume, on the screen', () => {
         appliedStep: null,
         exchanges: 0,
         points: 0,
+        survivor: null,
       },
     };
     await keepList('m1', 'lineups', [

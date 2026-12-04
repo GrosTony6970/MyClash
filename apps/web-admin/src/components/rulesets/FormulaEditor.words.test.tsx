@@ -64,10 +64,12 @@ describe('the words of the ruleset editor', () => {
       ...bestOf,
       ...bestOf,
       ...bestOf,
-      // The swap rule's "who swaps" (slice 3a): no rule is stored, so no count is offered yet.
+      // The swap rule's "who swaps" (slice 3a; survivor, 3b): no rule is stored, so no count is
+      // offered yet.
       'Pas de règle de changement',
       'Les deux équipes ensemble',
       'Une équipe à la fois',
+      'Chaque équipe pour soi',
     ]);
     const labels = [...container.querySelectorAll('label')].map((l) => l.textContent);
     expect(labels).toEqual(

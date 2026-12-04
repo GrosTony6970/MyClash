@@ -9,7 +9,7 @@
  * score (for clubs that just want simple pool play)."
  */
 import { z } from 'zod';
-import { exchangeDeltas } from '@myclash/rules';
+import { exchangeDeltas, teamOutOutcome } from '@myclash/rules';
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   MatchFormatConfigSchema,
@@ -122,7 +122,7 @@ const inPoints = (matchFormat: MatchFormatConfig): MatchFormatConfig => ({
  * same schema and DOES offer venues.
  */
 function computeScore(
-  match: Pick<Match, 'phaseType'>,
+  match: Pick<Match, 'phaseType' | 'redTeamSize' | 'blueTeamSize'>,
   exchanges: Exchange[],
   config: GenericPointsCapConfig,
 ): MatchScore {
@@ -162,7 +162,8 @@ function computeScore(
  * `endOnPointCapOrMaxDoubles` — but the cap question is the same one, and
  * `pointCapEndsBout` is the shared answer. Reaching the cap with NOBODY ahead
  * (one afterblow scores both fighters) is not a finished bout, and completing it
- * wrote a null winner that stalled the bracket.
+ * wrote a null winner that stalled the bracket. Under survivor a team out is
+ * asked first, as `roundOutcome` asks it, and the cap is not read.
  */
 function matchOver(
   match: Pick<Match, 'phaseType' | 'matchNumberLabel'>,
@@ -170,6 +171,9 @@ function matchOver(
   config: GenericPointsCapConfig,
   edition: DecisionEdition,
 ): MatchEndDecision {
+  if (teamOutOutcome(match, score, inPoints(config.matchFormat))) {
+    return { isOver: true, reason: 'team_out' };
+  }
   if (pointCapEndsBout(match, score, inPoints(config.matchFormat), edition)) {
     return { isOver: true, reason: 'first_to_points' };
   }

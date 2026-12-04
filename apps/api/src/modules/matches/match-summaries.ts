@@ -16,7 +16,7 @@ import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bracketToken } from '@myclash/types';
 import { getEffectiveBestOf, normalizeMatchFormatConfig } from '@myclash/rulesets';
-import type { Match as RulesetMatch, Ruleset } from '@myclash/rulesets';
+import type { Ruleset } from '@myclash/rulesets';
 import { isOver } from '../../common/live-status';
 import { asRow, boutEngineOf } from './bout-rules';
 import type { RulesetResolver } from './ruleset-resolver.service';
@@ -167,19 +167,7 @@ const PHASE_TYPES = ['pool', 'single_elim', 'double_elim', 'swiss'] as const;
 
 function bestOfFor(row: ViewRow, matchFormat: ReturnType<typeof normalizeMatchFormatConfig>) {
   const phaseType = PHASE_TYPES.find((type) => type === row.phase_type);
-  return getEffectiveBestOf(
-    {
-      id: row.match_id,
-      redSideId: '',
-      blueSideId: '',
-      rulesetCode: 'TF_v1',
-      rulesetVersion: '1.0.0',
-      status: 'running',
-      phaseType,
-      matchNumberLabel: row.match_number_label,
-    } satisfies RulesetMatch,
-    matchFormat,
-  );
+  return getEffectiveBestOf({ phaseType, matchNumberLabel: row.match_number_label }, matchFormat);
 }
 
 /** The round code and the round's own token, from the same inputs, so they cannot disagree. */

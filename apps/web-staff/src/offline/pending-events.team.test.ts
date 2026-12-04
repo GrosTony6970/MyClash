@@ -144,6 +144,41 @@ describe("a team's queued card", () => {
   });
 });
 
+describe("a team's queued hit", () => {
+  it('carries the buttons as pressed and who was on at each corner, as the server will list them', () => {
+    const afterblow = row({
+      type: 'afterblow',
+      firstStrikerColor: 'red',
+      firstStrikeValue: 3,
+      afterblowValue: 1,
+      redStamp: { teamSlotId: 'slot-marc', position: 1 },
+      blueStamp: { teamSlotId: 'slot-ben', position: 2 },
+    });
+    const unstamped = row({ type: 'clean', firstStrikerColor: 'blue', firstStrikeValue: 2 });
+
+    const { exchanges } = pending([afterblow, unstamped]);
+
+    expect(exchanges.map((hit) => hit.client_uuid)).toEqual([
+      afterblow.clientUuid,
+      unstamped.clientUuid,
+    ]);
+    expect(exchanges[0]).toMatchObject({
+      first_striker_color: 'red',
+      first_strike_value: 3,
+      afterblow_value: 1,
+      red_position: 1,
+      blue_position: 2,
+    });
+    expect(exchanges[1]).toMatchObject({
+      first_striker_color: 'blue',
+      first_strike_value: 2,
+      afterblow_value: null,
+      red_position: null,
+      blue_position: null,
+    });
+  });
+});
+
 describe('a queued card that names no side', () => {
   it('is not priced: there is no side to count its offences against', () => {
     const nobodys = row({ kind: 'penalty', rulesetEntryId: 'entry-red' });

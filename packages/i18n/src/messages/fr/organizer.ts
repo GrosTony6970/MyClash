@@ -902,11 +902,15 @@ export const organizer = {
         none: 'Pas de règle de changement',
         together: 'Les deux équipes ensemble',
         alternating: 'Une équipe à la fois',
+        // Brouillon (slice 3b) : la règle du survivant.
+        own: 'Chaque équipe pour soi',
         count: 'Compté en',
         seconds: 'Secondes',
         exchanges: 'Échanges',
         points: 'Points',
         every: 'Intervalle',
+        // Brouillon (slice 3b) : sous le survivant, N n'est pas un intervalle.
+        everyOwn: 'Chaque combattant peut prendre',
         unitSeconds: 'secondes',
         unitExchanges: 'échanges',
         unitPoints: 'points',
@@ -914,9 +918,18 @@ export const organizer = {
         ruleSeconds: '{who}, toutes les {every} secondes',
         ruleExchanges: '{who}, tous les {every} échanges',
         rulePoints: '{who}, tous les {every} points',
+        // Brouillon (slice 3b) : survivant, N est ce que chaque combattant peut prendre.
+        ruleOwn: '{who}, {every} points',
         unplayable: "Cette règle ne peut pas s'appliquer : {rule}",
         pointsWithVenues:
           "Un changement tous les N points ne peut pas s'appliquer à un assaut compté en venues. Choisissez les échanges ou les secondes, ou pas de règle de changement.",
+        // Brouillon (slice 3b, décisions 1231, 1286) : pourquoi « chaque équipe pour soi » est refusé.
+        survivorWithBestOf:
+          '« Chaque équipe pour soi » se joue en une manche par assaut. Réglez chaque phase sur une manche unique, ou choisissez une autre règle de changement.',
+        survivorWithVenues:
+          "« Chaque équipe pour soi » compte les points que prend chaque combattant : elle ne peut pas s'appliquer à un assaut compté en venues. Comptez en points, ou choisissez une autre règle de changement.",
+        survivorCountingDown:
+          "« Chaque équipe pour soi » ne peut pas s'appliquer à un score qui décompte. Choisissez le sens de score normal, ou choisissez une autre règle de changement.",
       },
       softClock: 'Horloge souple',
       maxDoubleHits: 'Doubles maximum',

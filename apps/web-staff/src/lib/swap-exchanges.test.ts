@@ -120,9 +120,14 @@ const HALTED = {
 function cueOf(match: MatchInfo, matchFormat: MatchFormatConfig, series: PadSeries, s: Screen) {
   const drawn: { cue?: SwapCue } = {};
   function Probe() {
-    const scoring = rowsOf(s);
+    const scoring = { ...rowsOf(s), lineups: [] };
     const args = { match, matchFormat, series, levelSteps: 0, answers: {}, scoring };
-    drawn.cue = useSwapCue({ ...args, ...HALTED, tapRef: { current: null } });
+    drawn.cue = useSwapCue({
+      ...args,
+      ...HALTED,
+      afterblowMode: 'full',
+      tapRef: { current: null },
+    });
     return null;
   }
   renderToStaticMarkup(createElement(Probe));
@@ -142,6 +147,7 @@ const changeAt = (match: MatchInfo, matchFormat: MatchFormatConfig, series: PadS
           matchFormat,
           series,
           exchanges: swapExchanges(match, series, rowsOf(s)),
+          survivor: null,
           levelSteps: 0,
         }),
         elapsedMs: 20_000,

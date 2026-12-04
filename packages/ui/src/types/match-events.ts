@@ -97,6 +97,17 @@ export interface ExchangeRow {
   /** Raw column — the operator's note on a `no_exchange` row. Snake_case
    *  because the API passes the row through without aliasing this one. */
   no_exchange_reason?: string | null;
+  /**
+   * Raw columns: the buttons as pressed, never netted, and the Slot number each team side
+   * had on the piste (0297; null with no stamp). The API passes them through with the rest of
+   * the row; the pad puts them on a queued row (`pendingRowsForMatch`). Survivor's tally on the
+   * pad prices them with the server's pricer and counts them on the numbers (`pad-tally.ts`).
+   */
+  first_striker_color?: 'red' | 'blue' | null;
+  first_strike_value?: number | null;
+  afterblow_value?: number | null;
+  red_position?: number | null;
+  blue_position?: number | null;
 }
 
 /**
@@ -266,7 +277,7 @@ export interface DisplayMatch {
   blueFighterPhotoUrl?: string | null;
   startedAt: string | null;
   endedAt: string | null;
-  /** Why the match ended: 'first_to_points' | 'time_limit' | 'max_doubles' | 'venue_limit'.
+  /** Why it ended: 'first_to_points' | 'time_limit' | 'max_doubles' | 'venue_limit' | 'team_out'.
    *  'max_doubles' = double-cap reached → DOUBLE LOSS (both scores 0, no
    *  winner). Null on manual clock-end / forfeit / legacy rows. */
   endReason?: string | null;

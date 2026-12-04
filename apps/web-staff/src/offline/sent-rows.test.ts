@@ -217,11 +217,8 @@ function onScreen(args: {
     serverProtests: [],
   });
   const counted = new Set([...args.list, ...pending.exchanges].map((row) => row.client_uuid!));
-  const sent = sentHitsOnScreen(args.sent ?? [H3_TAKEN], {
-    askedAt: args.askedAt,
-    takenBack: args.takenBack ?? new Set(),
-    counted,
-  });
+  const at = { askedAt: args.askedAt, takenBack: args.takenBack ?? new Set<string>(), counted };
+  const sent = sentHitsOnScreen(args.sent ?? [H3_TAKEN], at);
   const server = args.server ?? { ...ROUND_1, redScore: 2 };
   const bestOf = args.bestOf ?? 1;
   const series = padSeries(
@@ -245,6 +242,7 @@ function onScreen(args: {
     matchFormat: SWAP_EVERY_3,
     series,
     exchanges: swapExchanges(match, series, rows),
+    survivor: null,
     levelSteps: 0,
   });
   return { series, counts };

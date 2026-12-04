@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`53` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`54` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -129,6 +129,7 @@ the pass/fail record.
 | `51` | schedule person clash    | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 | `52` | team lineup              | `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                 |
 | `53` | team swap                | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
+| `54` | team survivor            | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
 
 </div>
 
@@ -1495,6 +1496,25 @@ Ben and Cara on the seats); the blue team has no names.
   starts?" forget the answers.
 - The window's keyboard and axe are in `tests/a11y/pad-offline-drill.spec.ts`.
 
+## Survivor: each team on its own (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/54-team-survivor.spec.ts` plays team bouts of
+the run's Event under "each team on its own, 5 points", teams of 3: a Fighter is used up after 5
+points taken, and a team with no names is out at 15 taken in total.
+
+- **The rule**: on the settings tab, "Each team on its own" counts points only, and the point cap
+  box goes; the stored rule is read back through the API.
+- **Online, through the API**: in a bracket of four teams, the hit that puts a team out ends the
+  bout `team_out` for the other team, and the bracket advances; the organiser voids that hit, and
+  the bout is back in play. An End at 9-3 with time left and nobody out is refused
+  `time_not_finished` (ruling 1289), and the bout stays in play.
+- **Offline, on the real pad**: "End match" at 9-3 is refused on the tablet with survivor's own
+  words, and nothing is queued; the hit that puts blue out paints red's score gold, the End is
+  taken, and the reconnect ends the bout on the server with the same winner.
+- **With the network** (the service worker blocked): Anna's 5th point sent and not yet in the list
+  keeps "Swap due" lit, and a change to Ben in the gap answers it (ruling 1295): once the list
+  lands, Anna back on the piste is not due.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1575,6 +1595,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 51  | One person in two places on the board   | `51-schedule-person-clash.spec.ts`  | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 52  | Who is on the piste in a team bout      | `52-team-lineup.spec.ts`            | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 53  | The swap rule, and its cue offline      | `53-team-swap.spec.ts`              | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 54  | Survivor: a team out ends the bout      | `54-team-survivor.spec.ts`          | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow

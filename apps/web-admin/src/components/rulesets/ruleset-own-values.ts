@@ -17,8 +17,8 @@ import {
   TFv1DefaultConfig,
   type DoublePenaltySpec,
 } from '@myclash/rulesets';
-import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
-import type { TeamSwapRule } from '@myclash/types/team-swap';
+import { COUNTS_OF_WHO, EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
+import type { SwapFormat, TeamSwapRule } from '@myclash/types/team-swap';
 
 /** A ruleset's own match format as stored: any subset, keys the box does not show included. */
 export type OwnMatchFormat = Record<string, unknown>;
@@ -148,8 +148,35 @@ export function ownTeamSwap(own: OwnMatchFormat): TeamSwapRule | null {
     typeof count === 'string' &&
     Object.hasOwn(EVERY_BOUNDS, count) &&
     typeof every === 'number' &&
-    (who === 'together' || who === 'alternating');
-  return known ? { count: count as TeamSwapRule['count'], every, who } : null;
+    typeof who === 'string' &&
+    Object.hasOwn(COUNTS_OF_WHO, who);
+  return known
+    ? { count: count as TeamSwapRule['count'], every, who: who as TeamSwapRule['who'] }
+    : null;
+}
+
+/**
+ * What the ruleset's swap rule is played with: the unit, best-of and direction the box shows (its
+ * own, else the engine's). An engine with no venues (Points cap) scores in points. A Swiss best-of
+ * the box does not show (set by Import or the API) is read as stored, so survivor's one check sees
+ * every phase.
+ */
+export function swapScoringOf(
+  own: OwnMatchFormat,
+  hasVenues: boolean,
+): Omit<SwapFormat, 'teamSwap'> {
+  const venues = hasVenues && shownLeaf(own, 'scoringUnit') === 'venues';
+  const swiss = isObject(own['bestOf']) ? own['bestOf']['swiss'] : undefined;
+  return {
+    scoringUnit: venues ? 'venues' : 'points',
+    bestOf: {
+      ...(typeof swiss === 'number' && { swiss }),
+      pool: shownLeaf(own, 'bestOfPool') as number,
+      bracket: shownLeaf(own, 'bestOfBracket') as number,
+      finals: shownLeaf(own, 'bestOfFinals') as number,
+    },
+    scoringDirection: shownLeaf(own, 'scoringDirection') as SwapFormat['scoringDirection'],
+  };
 }
 
 /** `own` with `rule` stored whole; "No swap rule" leaves the key out (a ruleset saves whole). */

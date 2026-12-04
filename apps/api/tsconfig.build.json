@@ -86,6 +86,7 @@
     "src/modules/matches/level-step.fixtures.ts",
     "src/modules/matches/match-summaries.fixtures.ts",
     "src/modules/matches/scoring.service.corrections.fixtures.ts",
+    "src/modules/matches/scoring.service.survivor.fixtures.ts",
     // The real resolver over the built-ins, handed to the scorer by its tests
     // (ruleset versions slice). Imported by tests and nothing else.
     "src/modules/matches/built-in-resolver.fixtures.ts",

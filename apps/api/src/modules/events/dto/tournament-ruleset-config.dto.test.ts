@@ -98,13 +98,14 @@ describe('tournament rulesetConfig — DTO/engine agreement', () => {
 
 /**
  * The swap rule is a partial PATCH shape (slice 3 plan, call 6): the leaves that changed, or null to
- * remove the rule. The pair, the bound of each count and ruling 1288 are judged after the merge.
+ * remove the rule. The pair, the bound of each count and `swapRuleRefusal` are judged after the merge.
  */
 describe('tournament rulesetConfig — the swap rule', () => {
   const swap = (teamSwap: unknown) => parseConfig({ matchFormat: { teamSwap } }).success;
 
   it('takes a whole rule, one leaf, and null', () => {
     expect(swap({ count: 'seconds', every: 30, who: 'alternating' })).toBe(true);
+    expect(swap({ count: 'points', every: 5, who: 'own' })).toBe(true);
     expect(swap({ every: 60 })).toBe(true);
     expect(swap(null)).toBe(true);
   });
@@ -112,7 +113,7 @@ describe('tournament rulesetConfig — the swap rule', () => {
   it('refuses an unknown key, an unknown count or who, and an `every` outside 1-3600', () => {
     expect(swap({ every: 60, x: 1 })).toBe(false);
     expect(swap({ count: 'minutes' })).toBe(false);
-    expect(swap({ who: 'own' })).toBe(false);
+    expect(swap({ who: 'survivor' })).toBe(false);
     expect(swap({ every: 0 })).toBe(false);
     expect(swap({ every: 3601 })).toBe(false);
     expect(swap({ every: 2.5 })).toBe(false);

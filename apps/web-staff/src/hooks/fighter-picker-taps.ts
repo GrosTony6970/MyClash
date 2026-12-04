@@ -21,7 +21,7 @@ import {
   type WhoStartsQuestion,
 } from '../lib/fighter-picker';
 import { boutNames } from '../lib/held-hit';
-import { dueSides, swapCorners, type SwapDueSide, type SwapTap } from '../lib/swap-cue';
+import { dueSides, swapCorners, usedUpOf, type SwapDueSide, type SwapTap } from '../lib/swap-cue';
 import { queueLineup } from '../offline/lineup-queue';
 import { readStandingRows } from '../offline/lineup-turn';
 import { answerSwap, swapAnswersOf } from '../offline/swap-answers';
@@ -104,7 +104,8 @@ async function swapQuestionFor(
 ): Promise<SwapQuestion | null> {
   const corners = await dueAtTap(match, matchFormat, counters);
   if (corners.length === 0) return null;
-  const occasion: SwapOccasion = { kind: 'swap', corners };
+  const usedUp = usedUpOf(matchFormat, counters);
+  const occasion: SwapOccasion = { kind: 'swap', corners, ...(usedUp && { usedUp }) };
   const listed = await questionFor(match, occasion);
   return swapQuestionOf(match, occasion, listed?.sides ?? []);
 }
@@ -132,7 +133,10 @@ export async function askSwapThen(
   return undefined;
 }
 
-/** "Change fighter" for `corner`, carrying the swap due on that side at the tap, if any. */
+/**
+ * "Change fighter" for `corner`, carrying the swap due on that side at the tap, if any, and under
+ * survivor the numbers used up, which its proposal skips.
+ */
 export async function changeOccasion(
   match: MatchInfo,
   tap: SwapTap | null,
@@ -140,7 +144,8 @@ export async function changeOccasion(
 ): Promise<AskOccasion> {
   const due = tap ? await dueAtTap(match, tap.matchFormat, tap.counters) : [];
   const answer = due.find(({ color }) => color === corner)?.due;
-  return answer ? { kind: 'change', corner, answer } : { kind: 'change', corner };
+  const usedUp = tap && usedUpOf(tap.matchFormat, tap.counters);
+  return { kind: 'change', corner, ...(answer && { answer }), ...(usedUp && { usedUp }) };
 }
 
 /**

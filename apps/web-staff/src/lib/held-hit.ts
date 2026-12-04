@@ -176,7 +176,8 @@ function heldWhat(held: HoldsBout, t: Translate): string {
  * (operator, 2026-10-10), so the official is told the same way.
  */
 export function heldRowNotice(
-  held: (Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode'> & HoldsBout) | undefined,
+  held:
+    (Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode' | 'endScore'> & HoldsBout) | undefined,
   t: Translate,
 ): string | null {
   if (!held) return null;

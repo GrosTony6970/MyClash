@@ -16,8 +16,6 @@
  * memos and its state (no effect), as in `usePadRounds.test.ts`.
  */
 import 'fake-indexeddb/auto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -27,10 +25,17 @@ import {
 } from '@myclash/types';
 import type { ExchangeRow } from '@myclash/ui';
 import { describe, expect, it, vi } from 'vitest';
-import { decidedSide, endIsEarly, pressedOn } from '../components/end-guard';
+import { decidedSide, endIsEarly, endRefusedOnPad, pressedOn } from '../components/end-guard';
 import type { MatchInfo } from '../components/MatchView';
 import type { SwapQuestion } from '../lib/fighter-picker';
-import { swapBoutOf, swapCountsOf, swapExchanges, swapLight, type SwapRows } from '../lib/swap-cue';
+import {
+  survivorCueTally,
+  swapBoutOf,
+  swapCountsOf,
+  swapExchanges,
+  swapLight,
+  type SwapRows,
+} from '../lib/swap-cue';
 import type { OutboxEntry } from '../offline/db';
 import type { PadSeries } from '../offline/pad-series';
 import { showSeries } from '../offline/pad-series-memory';
@@ -120,6 +125,7 @@ function drawn(match: MatchInfo, matchFormat: MatchFormatConfig, screen: Screen)
       askWhoStarts: () => Promise.resolve(),
       match,
       matchFormat,
+      afterblowMode: 'full',
       scoring,
       clockState: null,
       held: false,
@@ -186,11 +192,11 @@ describe('the four stories of review FX2 I-A', () => {
     const series = drawn(B_MATCH, VENUES_4, B_SCREEN);
     const phase = { phaseType: 'pool' as const, matchNumberLabel: B_MATCH.matchNumberLabel };
 
-    expect(decidedSide(series, phase, VENUES_4, EDITION_2026_10)).toBeNull();
+    expect(decidedSide(series, phase, VENUES_4, EDITION_2026_10, false)).toBeNull();
     expect(
-      endIsEarly(VENUES_4, 'pool', phase.matchNumberLabel, 30_000, series, EDITION_2026_10),
+      endIsEarly(VENUES_4, 'pool', phase.matchNumberLabel, 30_000, series, EDITION_2026_10, false),
     ).toBe(true);
-    expect(pressedOn(series, VENUES_4, phase, EDITION_2026_10)).toEqual({ red: 2, blue: 0 });
+    expect(pressedOn(series, VENUES_4, phase, EDITION_2026_10, false)).toEqual({ red: 2, blue: 0 });
   });
 
   it('(c) round 2 started and its hit sent, the bout’s row still old: round 2 shows 2-0, not 0-0', () => {
@@ -238,7 +244,7 @@ describe('the swap cue counts the kept hit (the finding of spec 53)', () => {
   const swap = () => {
     const series = drawn(match, SWAP_EVERY_3, screen);
     const exchanges = swapExchanges(match, series, rowsOf(screen));
-    return { match, matchFormat: SWAP_EVERY_3, series, exchanges, levelSteps: 0 };
+    return { match, matchFormat: SWAP_EVERY_3, series, exchanges, survivor: null, levelSteps: 0 };
   };
   const counters = () => ({ ...swapCountsOf(swap()), elapsedMs: 20_000 });
   const halted = {
@@ -288,36 +294,64 @@ describe('the swap cue counts the kept hit (the finding of spec 53)', () => {
   });
 });
 
-describe('the kept hits reach the swap cue and nothing else', () => {
-  const src = join(__dirname, '..');
-  const sources = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) return sources(path);
-      return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
-    });
-
-  it('only the swap cue’s count of Exchanges reads them; the bout screen hands it the rows', () => {
-    const readers = sources(src)
-      .filter((path) => readFileSync(path, 'utf8').includes('sentExchanges'))
-      .map((path) => relative(src, path).split(sep).join('/'));
-    expect(readers.sort()).toEqual(['hooks/useMatchScoringData.ts', 'lib/swap-cue.ts']);
-
-    const view = readFileSync(join(src, 'components', 'MatchView.tsx'), 'utf8');
-    const cue = view.slice(
-      view.indexOf('useSwapCue('),
-      view.indexOf('});', view.indexOf('useSwapCue(')),
-    );
-    expect(cue).toContain('    scoring,\n');
+describe('survivor: the kept hit feeds the cue and nothing else (rulings 1294, 1295)', () => {
+  // Lyon (red) v Paris, own 5 points: Anna 5, Ben 5, Chloé 4 listed; Paris's hit on Chloé kept.
+  const OWN = { count: 'points', every: 5, who: 'own' } as const;
+  const SURVIVOR = {
+    ...FORMAT,
+    timeLimitsSeconds: { pool: 180, bracket: 180, finals: 180 },
+    teamSwap: OWN,
+  };
+  const match: MatchInfo = { ...TEAM_BOUT, status: 'running', phaseType: 'pool', bestOf: 1 };
+  const on = (n: number, points: number): ExchangeRow => ({
+    ...listed('blue'),
+    scoreDelta: points,
+    first_striker_color: 'blue',
+    first_strike_value: points,
+    red_position: n,
+  });
+  const LIST = [on(1, 5), on(2, 5), on(3, 4)];
+  const TOOK = { red: { position: 3, points: 1 }, blue: { position: null, points: 0 } };
+  const chloe: SentRow = { clientUuid: 'kept-chloe', hit: { round: 1, took: TOOK }, at: 150 };
+  const withKept: Screen = { list: LIST, sent: [chloe] };
+  const bout = {
+    matchFormat: SURVIVOR,
+    afterblowMode: 'full' as const,
+    redTeamSize: 3,
+    blueTeamSize: 3,
+  };
+  /** Every decision the screen makes on its series, under survivor. */
+  const decisions = (series: PadSeries) => ({
+    gold: decidedSide(series, match, SURVIVOR, EDITION_2026_10, true),
+    early: endIsEarly(SURVIVOR, 'pool', null, 30_000, series, EDITION_2026_10, true),
+    refused: endRefusedOnPad({
+      matchFormat: SURVIVOR,
+      phaseType: 'pool',
+      matchNumberLabel: null,
+      elapsedMs: 30_000,
+      score: series,
+      levelStepsTaken: 0,
+      survivorEnd: true,
+      edition: EDITION_2026_10,
+    }),
+    pressed: pressedOn(series, SURVIVOR, match, EDITION_2026_10, true),
   });
 
-  it('the swap cue counts the round shown from the rows, for the light and for the taps', () => {
-    const hook = readFileSync(join(src, 'hooks', 'useSwapCue.ts'), 'utf8');
+  it('the cue counts Chloé 5 at once; the series’ tally still reads 4 (one round trip)', () => {
+    const series = drawn(match, SURVIVOR, withKept);
+    expect(series.survivor?.red.byNumber[3]).toBe(4);
+    expect(survivorCueTally(match, series, rowsOf(withKept), bout).red.byNumber[3]).toBe(5);
+  });
 
-    expect(hook).toContain('const exchanges = swapExchanges(match, series, scoring);');
-    expect(hook).toContain(
-      'swapBoutOf({ match, matchFormat, series, exchanges, levelSteps, answers })',
-    );
-    expect(hook).toContain('swapCountsOf({ match, matchFormat, series, exchanges, levelSteps })');
+  it('the board, the series, the gold and the End are the same with the kept hit as without', () => {
+    const series = drawn(match, SURVIVOR, withKept);
+    expect(series).toEqual(withoutKept(match, SURVIVOR, withKept));
+    expect(decisions(series)).toEqual(decisions(withoutKept(match, SURVIVOR, withKept)));
+    expect(decisions(series).refused).toEqual({ reason: 'survivor_not_over' });
+    // 3a's counter of Exchanges is as it was: it counts the kept hit, as before 1295.
+    expect(swapExchanges(match, series, rowsOf(withKept))).toBe(4);
+    // Only survivor's cue differs.
+    const cue = (screen: Screen) => survivorCueTally(match, series, rowsOf(screen), bout);
+    expect(cue(withKept)).not.toEqual(cue({ ...withKept, sent: [] }));
   });
 });

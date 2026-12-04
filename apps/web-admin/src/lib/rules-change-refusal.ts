@@ -39,12 +39,15 @@ const FORFEIT_INVALID_KEY = {
 } as const;
 
 /**
- * A swap rule the scoring refuses (`swapRuleRefusal`, slice 3a, ruling 1288): one sentence per
- * code, for the reason beside the swap fields and for the settings save's 400 alike. Keyed by the
- * code type: a code added there without words here does not compile.
+ * A swap rule the scoring refuses (`swapRuleRefusal`; rulings 1288, and 1231, 1286 for survivor):
+ * one sentence per code, for the reason beside the swap fields and for the settings save's 400
+ * alike. Keyed by the code type: a code added there without words here does not compile.
  */
 const SWAP_REFUSAL_KEY: Record<SwapRuleRefusal['code'], string> = {
   swap_points_with_venues: 'organizer.tournaments.settings.teamSwap.pointsWithVenues',
+  survivor_with_best_of: 'organizer.tournaments.settings.teamSwap.survivorWithBestOf',
+  survivor_with_venues: 'organizer.tournaments.settings.teamSwap.survivorWithVenues',
+  survivor_counting_down: 'organizer.tournaments.settings.teamSwap.survivorCountingDown',
 };
 
 /** The words of a swap rule's refusal. */

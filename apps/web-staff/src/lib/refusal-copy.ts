@@ -53,12 +53,11 @@ import { NO_PENALTY_RULESET_CODE } from '@myclash/types/no-penalty-ruleset';
 import { NOT_A_SIDE_CODE } from '@myclash/types/not-a-side';
 import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
-import type { EndRefusedOnPad } from '../components/end-guard';
 import { tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
-import { kindOf, type OutboxKind } from '../offline/db';
+import { kindOf, type RejectedEntry } from '../offline/db';
 import { HELD_LINEUP, LINEUP_REFUSED } from './lineup-refusals';
 
-type Translate = (key: string, values?: Record<string, string | number>) => string;
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 // Literal keys, never composed — the i18n reverse sweep resolves a dotted string
 // literal but needs a MANUAL_PREFIXES entry for anything templated.
@@ -88,7 +87,9 @@ const NOT_STARTED = 'scoring.corrections.boutNotStarted';
 const COMPLETED_MEANWHILE = 'scoring.corrections.boutCompletedMeanwhile';
 const LEVEL_EXTRA_TIME = 'scoring.level.refusedExtraTime';
 const LEVEL_SUDDEN_DEATH = 'scoring.level.refusedSuddenDeath';
-const TIME_NOT_FINISHED = 'scoring.level.refusedTimeNotFinished';
+export const TIME_NOT_FINISHED = 'scoring.level.refusedTimeNotFinished';
+/** No team is out under survivor, with time left or no time limit (rulings 1289, 1290). */
+export const SURVIVOR_NOT_OVER = 'pad.swap.survivorNotOver';
 const RESET_AFTER_LEVEL_STEP = 'scoring.level.resetRefused';
 const SESSION_ENDED = 'scoring.corrections.sessionEnded';
 const START_NEXT_ROUND_FIRST = 'scoring.rounds.startNextRoundFirst';
@@ -123,7 +124,7 @@ function foughtCount(details: Record<string, unknown> | null): number {
  * needs no number, so an unrecognised or missing `remedy` still tells the
  * referee something true — play on until one of them leads.
  */
-function levelAtTime(t: Translate, details: Record<string, unknown> | null): string {
+export function levelAtTime(t: Translate, details: Record<string, unknown> | null): string {
   const seconds = details?.['seconds'];
   if (details?.['remedy'] === 'extra_time' && typeof seconds === 'number') {
     return t(LEVEL_EXTRA_TIME, { seconds });
@@ -256,25 +257,14 @@ const HELD_BY_KIND = new Map([
 ]);
 
 /**
- * Why the pad itself does not take "End match" (`endRefusedOnPad`): the words
- * the server's own refusal of that End has always had here.
- */
-export function endRefusalMessage(refusal: EndRefusedOnPad, t: Translate): string {
-  if (refusal.reason === 'time_not_finished') return t(TIME_NOT_FINISHED);
-  const step = refusal.step;
-  return levelAtTime(
-    t,
-    step?.kind === 'extra_time' ? { remedy: 'extra_time', seconds: step.seconds } : null,
-  );
-}
-
-/**
  * Why a queued hit is held, for the refused-hits inbox. A refusal the pad knows
  * by its `code` is said in the reader's language; any other keeps the server's
- * own words, which are the useful part there.
+ * own words, which are the useful part there. An End pressed on a survivor bout
+ * (`endScore.survivor`) that the server refuses `time_not_finished` gets
+ * survivor's words: no team is out (rulings 1289, 1290), never a level board.
  */
 export function heldReason(
-  held: { rejectedReason: string; rejectedCode?: string; kind?: OutboxKind },
+  held: Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode' | 'kind' | 'endScore'>,
   t: Translate,
 ): string {
   const own = HELD_BY_KIND.get(held.kind ?? '')?.get(held.rejectedCode ?? '');
@@ -287,6 +277,8 @@ export function heldReason(
   if (held.rejectedCode === 'match_locked') return t(HELD_LOCKED);
   // Ruling 242: the API's own code of a 403 that carries no other one.
   if (held.rejectedCode === 'FORBIDDEN') return t(HELD_NOT_ALLOWED);
+  const survivor = held.rejectedCode === 'time_not_finished' && held.endScore?.survivor;
+  if (survivor) return t(SURVIVOR_NOT_OVER);
   const press = HELD_PRESS.get(held.rejectedCode ?? '');
   if (press) return t(press);
   return kindOf(held) === 'lineup' ? t(LINEUP_REFUSED) : held.rejectedReason;

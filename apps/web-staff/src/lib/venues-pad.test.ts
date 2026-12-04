@@ -23,11 +23,11 @@ describe('the pad venues counter', () => {
 
 describe('the pad point cap', () => {
   it('is the cap in a points bout', () => {
-    expect(padPointCap(format('points'))).toBe(DEFAULT_MATCH_FORMAT_CONFIG.pointCap);
+    expect(padPointCap(format('points'), false)).toBe(DEFAULT_MATCH_FORMAT_CONFIG.pointCap);
   });
 
   it('is nothing in a venues bout', () => {
-    expect(padPointCap(format('venues'))).toBeUndefined();
+    expect(padPointCap(format('venues'), false)).toBeUndefined();
   });
 });
 
@@ -36,7 +36,7 @@ describe('the pad screens', () => {
 
   it('MatchView gives both columns the pad cap, not the raw one', () => {
     const view = read('MatchView.tsx');
-    expect(view.match(/pointCap=\{padPointCap\(matchFormat\)\}/g)).toHaveLength(2);
+    expect(view.match(/pointCap=\{padPointCap\(matchFormat, survivorEnd\)\}/g)).toHaveLength(2);
     expect(view).not.toContain('pointCap={matchFormat.pointCap}');
   });
 

@@ -1122,28 +1122,33 @@ enforces both halves of this section: that the package stays dependency-free, an
 that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 `packages/ui`. Before that gate existed the rule above was prose only.
 
-| Function                                             | The pad uses it to                                                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `computeAfterblowDeltas` (`@myclash/rules`)          | label the afterblow buttons, and net a queued hit's provisional delta                                                                      |
-| `computePenaltySanction` (via `resolveEntryCard`)    | show which card an entry will ACTUALLY produce for this fighter                                                                            |
-| `penaltyScoreDelta` + the ruleset's per-card columns | price a queued card into the provisional score                                                                                             |
-| `effectiveTimeLimitSeconds` (`@myclash/rules`)       | pick the phase time limit the bout is actually counting against                                                                            |
-| `displayClockMs` (`@myclash/rules`)                  | turn elapsed active time into the numeral on the clock                                                                                     |
-| `pointCapWinnerColor` (`@myclash/rules`)             | paint the score gold when a side reaches the cap                                                                                           |
-| `applyScoringDirection` (`@myclash/rules`)           | read a `reverse_zero_loses` score down from the cap, on the pad and the bout-flow chart                                                    |
-| `winnerColorFrom` (`@myclash/rules`)                 | name the stored winner on the end-of-clock overlay and the TV endcard — the rule behind `resolveMatchWinner`, which the pad already calls  |
-| `pendingLevelStep` (`@myclash/rules`)                | name the remedy a LEVEL bout is waiting on — extra time, sudden death — on the button that applies it and the clock face that announces it |
-| `timeIsFinished` (`@myclash/rules`)                  | withhold that remedy button until the bout's time has actually run out — the same comparison the server refuses the End on                 |
-| `clockAfterPress` (`@myclash/rules`)                 | show the clock after a press the tablet still holds, by the rules the server replays the bout's clock rows with                            |
-| `extraTimeAdjustmentMs` (`@myclash/rules`)           | put the extra time on the clock for a step of a level bout the tablet still holds, by the correction the server writes on the step's row   |
-| `getEffectiveMaxDoubles` (`@myclash/rules`)          | show the doubles limit the server applies to this bout: the format's in a pool and a Swiss round, none in a bracket                        |
-| `roundOutcome` (`@myclash/rules`)                    | close a round of a best-of bout with no network, on the score the pad shows: at the cap or the doubles limit, by the server's own function |
-| `seriesResult` (`@myclash/rules`)                    | say a best-of series is decided, and for whom, from the rounds closed on the server and on the tablet                                      |
-| `belowZero` (`@myclash/rules`)                       | say how far under zero each side went in a bout that counts down, its unsent hits included, so both at zero names the same winner          |
-| `EDITION_2026_10` (`@myclash/rules`)                 | ask `roundOutcome` and `pointCapWinnerColor` with today's end decision when a bout carries no edition the pad knows: a name                |
-| `isDecisionEdition` (`@myclash/rules`)               | check the edition the server sends with a bout, or the tablet kept, before a decider is asked with it: an unknown name would throw there   |
-| `exchangeDeltas` (`@myclash/rules`)                  | price a queued hit with the server's pricer — its button value, or 1 in venues mode — and say which side it won a venue for                |
-| `getEffectiveVenuesPerRound` (`@myclash/rules`)      | read N, the venues of the round the pad closes, by the server's own phase dispatch                                                         |
+| Function                                             | The pad uses it to                                                                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `computeAfterblowDeltas` (`@myclash/rules`)          | label the afterblow buttons, and net a queued hit's provisional delta                                                                                  |
+| `computePenaltySanction` (via `resolveEntryCard`)    | show which card an entry will ACTUALLY produce for this fighter                                                                                        |
+| `penaltyScoreDelta` + the ruleset's per-card columns | price a queued card into the provisional score                                                                                                         |
+| `effectiveTimeLimitSeconds` (`@myclash/rules`)       | pick the phase time limit the bout is actually counting against                                                                                        |
+| `displayClockMs` (`@myclash/rules`)                  | turn elapsed active time into the numeral on the clock                                                                                                 |
+| `pointCapWinnerColor` (`@myclash/rules`)             | paint the score gold when a side reaches the cap                                                                                                       |
+| `applyScoringDirection` (`@myclash/rules`)           | read a `reverse_zero_loses` score down from the cap, on the pad and the bout-flow chart                                                                |
+| `winnerColorFrom` (`@myclash/rules`)                 | name the stored winner on the end-of-clock overlay and the TV endcard — the rule behind `resolveMatchWinner`, which the pad already calls              |
+| `pendingLevelStep` (`@myclash/rules`)                | name the remedy a LEVEL bout is waiting on — extra time, sudden death — on the button that applies it and the clock face that announces it             |
+| `timeIsFinished` (`@myclash/rules`)                  | withhold that remedy button until the bout's time has actually run out — the same comparison the server refuses the End on                             |
+| `clockAfterPress` (`@myclash/rules`)                 | show the clock after a press the tablet still holds, by the rules the server replays the bout's clock rows with                                        |
+| `extraTimeAdjustmentMs` (`@myclash/rules`)           | put the extra time on the clock for a step of a level bout the tablet still holds, by the correction the server writes on the step's row               |
+| `getEffectiveMaxDoubles` (`@myclash/rules`)          | show the doubles limit the server applies to this bout: the format's in a pool and a Swiss round, none in a bracket                                    |
+| `roundOutcome` (`@myclash/rules`)                    | close a round of a best-of bout with no network, on the score the pad shows: at the cap or the doubles limit, by the server's own function             |
+| `seriesResult` (`@myclash/rules`)                    | say a best-of series is decided, and for whom, from the rounds closed on the server and on the tablet                                                  |
+| `belowZero` (`@myclash/rules`)                       | say how far under zero each side went in a bout that counts down, its unsent hits included, so both at zero names the same winner                      |
+| `EDITION_2026_10` (`@myclash/rules`)                 | ask `roundOutcome` and `pointCapWinnerColor` with today's end decision when a bout carries no edition the pad knows: a name                            |
+| `isDecisionEdition` (`@myclash/rules`)               | check the edition the server sends with a bout, or the tablet kept, before a decider is asked with it: an unknown name would throw there               |
+| `exchangeDeltas` (`@myclash/rules`)                  | price a queued hit with the server's pricer — its button value, or 1 in venues mode — and say which side it won a venue for                            |
+| `getEffectiveVenuesPerRound` (`@myclash/rules`)      | read N, the venues of the round the pad closes, by the server's own phase dispatch                                                                     |
+| `survivorRefusal` (`@myclash/rules`)                 | play a survivor rule the format cannot hold (best-of above 1, venues, a score counting down) as no rule, by the check the server refuses its save with |
+| `survivorInForce` (`@myclash/rules`)                 | say whether a bout is fought under survivor, by the scorer's own test                                                                                  |
+| `pointsTaken` (`@myclash/rules`)                     | count the points each Slot took, its queued hits included, by the scorer's own count                                                                   |
+| `teamIsOut` (`@myclash/rules`)                       | say whether a team is out under survivor, by the scorer's own test: the gold, the End's refusal and the swap cue ask it                                |
+| `survivorTimeLeft` (`@myclash/rules`)                | refuse survivor's End before it is sent while time is left or the phase has no time limit, by the test the server refuses that End with                |
 
 **Both fighters out of points in a bout that counts down.** A `reverse_zero_loses` board stops at
 zero, so one afterblow can leave both sides at 0. The scorer (`computeMatchFormatScore`) then says
@@ -1164,11 +1169,19 @@ lives in the subpath `@myclash/types/team-swap`, beside `swapRuleRefusal`,
 `ruleInForce`, `swapPeriod` and `canSwap` (§7.4, "The swap rule"). The pad asks
 `swapDue`, and slice 4's TV will too. The server acts on no cue, so a
 `@myclash/rules` export of it would fail the first test above. The subpath
-imports no value from `@myclash/rules`, only types
+takes four values from `@myclash/rules`, each with its row above.
+`swapRuleRefusal` asks `survivorRefusal`, and the server refuses a survivor
+format on save by the same call. The bout-flow chart hides its cap line by
+`survivorInForce` from the package root (`scoring-config.ts`), not this subpath:
+`packages/ui` is bundled whole by every app. `survivorInForce` and `pointsTaken` are re-exported for the pad's
+survivor tally (`offline/pad-tally.ts`): the server's scorer asks the same two
+on the same hits, and ends the bout `team_out` on them. `teamIsOut` is the
+scorer's "out": `swapDue` asks it, and the pad's End (`components/end-guard.ts`)
+through the re-export. Every other import from `@myclash/rules` is a type
 (`import type … from '@myclash/rules/pad'`): `swapDue` is arithmetic over
 numbers the caller already holds, so it gives the pad no new power over a score.
-Keep it so. A value imported from `@myclash/rules` into it would reach the pad
-through `@myclash/types`, and the gate below refuses that without a row.
+Keep it so. Any other value imported from `@myclash/rules` into it would reach
+the pad through `@myclash/types`, and the gate below refuses that without a row.
 
 **The table above is the gate, not a description of one.** `pnpm
 quality:package-purity` parses these rows and refuses any value that reaches the
@@ -1216,7 +1229,7 @@ which counts `redVenuesWon` / `blueVenuesWon` on the score), the server's stored
 delta on a hit's save and edit (`computeDeltas` in `matches.service.ts`), and the
 pad's queued hit (`offline/pending-events.ts`). Who won a venue on a stored hit
 row is `isWonVenue` (`packages/ui/src/utils/venues-won.ts`), built on the same
-pricer; the pad's venue tally (`pad-series.ts`, its `wonVenue`) reads it.
+pricer; the pad's venue tally (`pad-tally.ts`, its `wonVenue`) reads it.
 
 **When a venues round ends.** `roundOutcome` stays the one decider, for a single
 bout, a best-of round and the pad. In venues mode its `venueLimitOutcome` takes
@@ -1275,7 +1288,7 @@ cannot save that cap until it is lowered. Named, not fixed.
 
 **The swap rule** (`teamSwap`; slice 3a; `docs/HIERARCHY.md`, "Swap rule").
 Beside the keys above, the same three places hold a team Tournament's swap rule:
-`{ count: 'exchanges' | 'points' | 'seconds'; every; who: 'together' | 'alternating' }`.
+`{ count: 'exchanges' | 'points' | 'seconds'; every; who: 'together' | 'alternating' | 'own' }`.
 
 - **Absent when unused.** The key is optional, with no default, and never null.
   A present key would move every ruleset's fingerprint (`content-hash.ts`
@@ -1283,7 +1296,8 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
 - **The rule itself** (`TeamSwapRuleSchema`,
   `packages/rulesets/src/team-swap-schema.ts`). The object is strict: an unknown
   key is a refusal. Its `superRefine` checks the legal pairs ("together" with
-  all three counts; "alternating" with exchanges or seconds) and the bounds of
+  all three counts; "alternating" with exchanges or seconds; "own", survivor,
+  with points only) and the bounds of
   `every`. The pairs and the bounds are one constant each, `COUNTS_OF_WHO` and
   `EVERY_BOUNDS` (`@myclash/rulesets/team-swap-bounds`, a file with no import,
   so a screen that reads it takes no zod; the screens offer the same pairs):
@@ -1295,10 +1309,16 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   `teamSwap: null` removes the key (`formatAfterPatch`, `ruleset-move-config.ts`);
   null is never stored. A partial rule sent onto no stored rule is a 400.
 - **The refusal of the whole format.** One check reads the rest of the format:
-  `swapRuleRefusal` (`@myclash/types/team-swap`). Its one code today is
-  `swap_points_with_venues`, a points rule on a bout scored in venues (ruling
-  1288). It is not on the schema: an individual Tournament seeded from a club's
-  points rule may pick venues, and its format must still parse. The API asks it
+  `swapRuleRefusal` (`@myclash/types/team-swap`). Survivor's check runs first:
+  `survivorRefusal` (`@myclash/rules`) refuses "each team on its own" with
+  best-of above 1 in any phase (`survivor_with_best_of`), with venues
+  (`survivor_with_venues`) and with a score that counts down from the cap
+  (`survivor_counting_down`; rulings 1231, 1286). Then
+  `swap_points_with_venues` refuses any other points rule on a bout scored in
+  venues (ruling 1288). Asked the other way round, survivor's venues code could
+  never come out. Each reads a partial format with the engine's defaults. It is
+  not on the schema: an individual Tournament seeded from a club's rule may pick
+  venues, and its format must still parse. The API asks it
   through `assertSwapRulePlayable` (`events/swap-rule.ts`, a 400 named by the
   code):
   - on a team Tournament only, when a write carries a match format: the create,
@@ -1327,9 +1347,25 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   "team Tournaments only". All three draw one owner of the fields
   (`src/components/TeamSwapControl.tsx`) and ask one check before a send
   (`swapHeld`: the refusal, a pair its "who" does not allow, an `every` out of
-  bounds). A count the refusal names is not offered, and its reason is shown.
+  bounds). The check reads the unit, best-of and direction the screen holds,
+  and the stored Swiss best-of, which no screen shows (`scoringOf`,
+  `TeamSwapFields.tsx`; the club box reads it too). A count the refusal names is
+  not offered, and its reason is shown; "Who swaps" names a refusal, and the
+  reasons are a live region, since a best-of, unit or direction change elsewhere
+  on the page can refuse the rule. A team Tournament that stores a Swiss best-of
+  above 1 and survivor keeps Save disabled, and the words "Set every phase to a
+  single round" point to a phase no screen offers: the way out is another swap
+  rule, or the API. Named, not fixed. The two server checks read the stored unit,
+  not the engine: a format of an engine with no venues (Points cap) that stores
+  `scoringUnit: 'venues'` (the API only; no screen writes it) is judged in points
+  on the screens and refused by the server (`swap_points_with_venues`, ruling
+  1288, and `survivor_with_venues`). Named, not fixed.
   An `every` out of bounds says its bounds in words ("From 5 to 3600 seconds"),
-  which the field names to a screen reader with its unit.
+  which the field names to a screen reader with its unit. Under survivor the
+  field reads "Each fighter may take", not "Every": N is not a cadence. On a team Tournament
+  whose rule in force (`ruleInForce`) is survivor, the wizard and the tab hide
+  the point cap (`survivorHidesCap`, ruling 1231); a cap still in force is never
+  hidden (an individual Tournament, a refused rule). The club box keeps its cap.
 - **The rules lock.** A change of the rule is a named rules change, on three leaf
   paths: `matchFormat.teamSwap.count`, `.every` and `.who`
   (`packages/types/src/rules-change.ts`). A rule added or removed reads "None" on
@@ -1849,7 +1885,7 @@ HEMA events happen in sports halls, basements, and convention centers with hosti
 
 Implemented in [`apps/web-staff/src/offline/`](../apps/web-staff/src/offline/) — `db.ts` (the
 Dexie store, six tables: `outbox` the queue, `synced` the rows the server took (a hit with what
-the swap counter reads of it until its list brings it, `sent-rows.ts`, `sent-store.ts`),
+the swap cue reads of it until its list brings it, `sent-rows.ts`, `sent-store.ts`),
 `rejected` the refused rows the inbox
 shows, `reads` the copies of setup data and of bouts, `undone` and `undoNotices` for the undo),
 `outbox.ts`, `sync.ts` (`SyncEngine`), `press-queue.ts` and `press-send.ts` (the presses, and the
@@ -2109,7 +2145,12 @@ bouts is where an official sees that entries still wait.
 > screen's memory drawn while the hit was queued: `lib/swap-exchanges.test.ts`), until a read of the list of
 > hits that left after that moment has landed: that list
 > holds it (the `client_uuid` dedupe), or it was voided or taken back since. Then it counts no
-> more, and its body is dropped. A hit the server answers as voided is not kept; a card and a
+> more, and its body is dropped. Survivor's cue does not dip either (ruling 1295): the kept body
+> also holds who took the hit's points on each side, the Slot number and the points, from the
+> server's saved row (`KeptHit.took`), and `survivorCueTally` counts it from rows by the same
+> rules. Survivor's tally, the gold and the End read no kept hit. An answer that does not say who
+> took the points keeps the round only: the cue reads that hit low, never high. A hit the server
+> answers as voided is not kept; a card and a
 > protest are not kept. A hit of another page counts nowhere: a reload reads everything again.
 > With no network nothing is sent, so nothing is kept: offline is unchanged. A board with no dip
 > (the server naming the hits its score holds) is a later slice. Two
@@ -2386,7 +2427,7 @@ bouts is where an official sees that entries still wait.
 >   sides at every k. One team at a time: red at odd k, blue at even k. Two thresholds passed with
 >   no halt make one swap per side (ruling 1230). A Fighter's bout gets no cue, and neither does a
 >   side with one Slot and no Reserve. A side whose roster was not read gets the cue (`canSwap`).
-> - **The counters** (`swapCountsOf`: one set for both sides). Exchanges: the Exchanges of the
+> - **The counters** (`swapCountsOf`: one set for both sides, and survivor's per side, below). Exchanges: the Exchanges of the
 >   open round, on the server's list, in the tablet's queue and taken by the server but not listed
 >   yet, "no exchange" included, cards not (rulings 1228, 1258, 1294). `swapExchanges` counts them
 >   from the rows, each once by `client_uuid`, in the round `padSeries` counts them in, by its own exported rules (`listedRound`, `queuedRound`, `serverStands`). Points: the board as the pad shows it, cards
@@ -2447,6 +2488,32 @@ bouts is where an official sees that entries still wait.
 >   occasion. "Not now" answers, keeps who is on, and resumes (`notNowThen`): that swap is over,
 >   and the next question comes at the next threshold. "Back" writes nothing and presses nothing.
 >   A tablet that cannot read or write the answers resumes nothing and says so.
+> - **Survivor's cue** (slice 3b; call 22; rulings 726, 1283, 1295). Under "each team on its own"
+>   `swapDue` reads each side's own count (`SwapCounters.survivor`), which `survivorCueOf` fills
+>   when the rule in force is survivor's and both team ids are set. A named side with someone on
+>   is due while that Slot number has taken N, answered per number (`<teamId>:own:n<number>`): after
+>   "Not now" the next point on that Fighter asks nothing. A side with no names, or nobody known
+>   on the piste, is due at each `k × N` taken in total (`<teamId>:own:total`). Nothing is due on
+>   either side once a side is out (`teamIsOut`); a side whose size is not known is read as not
+>   out. The count is `survivorCueTally`: the rows of the list and the queue, priced as the scorer
+>   prices them (`takenRowOf`), plus what each kept hit took, each hit once by `client_uuid`. The
+>   proposal skips the numbers used up (`usedUpOf`); with every other number used up, nothing is
+>   pre-chosen, and picking a used-up Fighter stays allowed.
+> - **Survivor's End on the tablet** (rulings 1231, 1289, 1290, 1298). The End, the gold and the
+>   cap print read survivor as the server's End does: both team ids set (`survivorEndOf`), never
+>   the tally, which a bout copy kept before its members were read cannot count. The gold is the
+>   team not out (`decidedSide`), never the hidden cap, and no "/ cap" is printed (`padPointCap`).
+>   "End match" asks no "End early?". With nobody out, before time is up or with no time limit,
+>   it is refused with survivor's own words (`survivor_not_over`, `pad.swap.survivorNotOver`), by
+>   the server's own test (`survivorTimeLeft`). Both out and level ends as a draw where the phase's
+>   level chain allows a level end (a Pool's, by default), and the End is taken; elsewhere (a
+>   bracket) it plays on with the sudden-death words. A bout copy kept before its members were read
+>   (no team sizes: a tablet not reloaded after 3b's deploy) has no tally, so it reads nobody out:
+>   with no network its End is refused with the same words, though the tablet cannot count who is
+>   out, until the server, online, ends the bout `team_out`. Accepted: reload every scoring tablet
+>   after deploying 3b. A held End the server answers
+>   `time_not_finished` gets survivor's words when its row says it was pressed under survivor
+>   (`PressedOn.survivor`, kept on the tablet). The gold, the End and the board read no kept hit.
 >
 > **The server's own End or Halt.** The server stops the clock by itself, with no press of the
 > pad, in three places: a hit or a card that takes a bout to its cap (`endClockBestEffort`), a
@@ -4603,7 +4670,21 @@ sheet and put no score back. A voided bout keeps its own. A bout completed throu
 winner, `winnerSideId`, one of its two sides, a Fighter or a team (ruling 1010, `winner_not_in_bout`), and clears the end reason: a
 result by hand is its winner alone. A level bout the clock ends as a draw stores `time_limit` with
 no winner; a clock End on a best-of bout still in play is refused (`series_not_decided`), since
-its rounds end it.
+its rounds end it. Under survivor (`survivorInForce`, both sides teams) a team out ends the bout
+`team_out` for the side not out; both out on one hit, the board's leader wins, and a level board
+follows the phase's level rule (ruling 1232). A clock End there is refused `time_not_finished`
+while the bout is in play and time is left (nobody out, or both out on a level board in a phase
+that may not end level), and always in a phase with no time limit (rulings 1289, 1290,
+`survivorEndRefused`, which asks `survivorTimeLeft`, the pad's own test). It does not read who is
+out. So a held End from a tablet whose count differs from the server's (a cleared stamp) gets
+survivor's words, "No team is out yet", even where both teams are out and level; "keep fighting"
+is still the right act. Named, not fixed. A correction after `team_out` that leaves no team out follows the
+rule above. While the bout can still be ended again, it goes back to its referee. Once nobody can
+end it again (the Event is over, or a later Swiss round is drawn), the board decides: its leader
+wins a `time_limit` result, even the team that was out, and a level board follows the phase's
+level rule, a draw or the refusal `correction_leaves_bout_level` (ruling 1297). A later bout
+already fought refuses the change in either case, when the result would change
+(`correction_later_bout_fought`).
 A clock action over HTTP goes through `ScoringService.clockAction`: a bout that holds the result
 of a live record which cut it short (the record found it not completed) reads its sheet again once
 the clock has put it back in play. A bout fought to its end does not, by the board, under an

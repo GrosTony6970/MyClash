@@ -1,20 +1,22 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import type { AfterblowMode } from '@myclash/types';
 import type { ClockState } from '../components/scoreboard-clock';
 import { swapCue } from '../lib/pad-cue';
 import {
   NO_BEEPS,
   nextBeep,
+  survivorCueOf,
   swapBoutOf,
   swapCountsOf,
   swapExchanges,
   swapLight,
   type BeepMemory,
+  type SurvivorRows,
   type SwapBout,
   type SwapBoutArgs,
   type SwapLight,
-  type SwapRows,
   type SwapTap,
 } from '../lib/swap-cue';
 
@@ -34,26 +36,55 @@ export interface SwapCue {
  * called above the rounds, so it cannot take them as an input; it reads them at the tap. A layout
  * effect, as `MatchView`'s `pressLatest`: a tap or a key after a paint reads the numbers it showed.
  *
- * `scoring`: the rows of the bout's hits. The Exchanges of the round shown are counted from them
- * (`swapExchanges`), once a draw, for the light and the taps alike.
+ * `scoring`: the rows of the bout's hits and who is on. The Exchanges of the round shown are counted
+ * from them (`swapExchanges`), and survivor's sides (`survivorCueOf`, ruling 1295), once a draw, for
+ * the light and the taps alike. `afterblowMode`: survivor prices each hit under it.
  */
 export function useSwapCue(
-  args: Omit<SwapBoutArgs, 'exchanges'> &
-    Parameters<typeof swapLight>[1] & { scoring: SwapRows; tapRef: { current: SwapTap | null } },
+  args: Omit<SwapBoutArgs, 'exchanges' | 'survivor'> &
+    Parameters<typeof swapLight>[1] & {
+      scoring: SurvivorRows;
+      afterblowMode: AfterblowMode;
+      tapRef: { current: SwapTap | null };
+    },
 ): SwapCue {
-  const { match, matchFormat, series, levelSteps, answers, scoring, tapRef } = args;
+  const { match, matchFormat, series, levelSteps, answers, scoring, afterblowMode, tapRef } = args;
   const exchanges = swapExchanges(match, series, scoring);
+  // Survivor's sides, from the same rows (ruling 1295). Kept across draws on the rows it reads,
+  // not on `scoring` (a new object each draw), so `bout` below holds while nothing it reads moves.
+  const { activeExchanges, pendingExchanges, sentExchanges, boutHeld, lineups } = scoring;
+  const survivor = useMemo(
+    () =>
+      survivorCueOf({
+        match,
+        matchFormat,
+        shown: series,
+        rows: { activeExchanges, pendingExchanges, sentExchanges, boutHeld, lineups },
+        afterblowMode,
+      }),
+    [
+      match,
+      matchFormat,
+      series,
+      activeExchanges,
+      pendingExchanges,
+      sentExchanges,
+      boutHeld,
+      lineups,
+      afterblowMode,
+    ],
+  );
   const bout = useMemo(
-    () => swapBoutOf({ match, matchFormat, series, exchanges, levelSteps, answers }),
-    [match, matchFormat, series, exchanges, levelSteps, answers],
+    () => swapBoutOf({ match, matchFormat, series, exchanges, survivor, levelSteps, answers }),
+    [match, matchFormat, series, exchanges, survivor, levelSteps, answers],
   );
   const { boutStatus, clock, locked } = args;
   // A halted clock stands still: its time is its active time, as the light reads it.
   const elapsedMs = clock?.activeMs ?? 0;
   useLayoutEffect(() => {
-    const counts = swapCountsOf({ match, matchFormat, series, exchanges, levelSteps });
+    const counts = swapCountsOf({ match, matchFormat, series, exchanges, survivor, levelSteps });
     tapRef.current = { matchFormat, counters: { ...counts, elapsedMs } };
-  }, [tapRef, match, matchFormat, series, exchanges, levelSteps, elapsedMs]);
+  }, [tapRef, match, matchFormat, series, exchanges, survivor, levelSteps, elapsedMs]);
   return { bout, light: swapLight(bout, { boutStatus, clock, locked }) };
 }
 

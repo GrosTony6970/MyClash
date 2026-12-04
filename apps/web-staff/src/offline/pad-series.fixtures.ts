@@ -113,6 +113,10 @@ export function bout(over: Partial<PadSeriesArgs> = {}): PadSeriesArgs {
     phaseType: 'pool',
     matchNumberLabel: 'L1-P1-M1',
     matchFormat: FORMAT,
+    // A Fighter's bout: no team, no size.
+    afterblowMode: 'full',
+    redTeamSize: null,
+    blueTeamSize: null,
     server: ROUND_1,
     redSideId: 'red',
     blueSideId: 'blue',

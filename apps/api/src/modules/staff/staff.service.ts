@@ -44,7 +44,7 @@ import type { PhaseType, StaffRole } from '@myclash/types';
 import { getEffectiveBestOf } from '@myclash/rulesets';
 import { boutMatchFormat, shownRulesetOf } from '../matches/match-summaries';
 import { onPisteOfBout } from '../matches/on-piste-read';
-import type { Match as RulesetMatch, Ruleset } from '@myclash/rulesets';
+import type { Ruleset } from '@myclash/rulesets';
 import type { FastifyRequest } from 'fastify';
 import {
   eventHidesFromPublic,
@@ -1967,16 +1967,7 @@ export class StaffService {
     const boutFormat = boutMatchFormat(String(match['id'] ?? ''), match, extras.ruleset);
     const displayMatchFormat = boutFormat ?? DEFAULT_MATCH_FORMAT_CONFIG;
     const effectiveBestOf = getEffectiveBestOf(
-      {
-        id: String(match['id'] ?? ''),
-        redSideId: '',
-        blueSideId: '',
-        rulesetCode: 'TF_v1',
-        rulesetVersion: '1.0.0',
-        status: 'running',
-        phaseType: phaseType ?? undefined,
-        matchNumberLabel,
-      } satisfies RulesetMatch,
+      { phaseType: phaseType ?? undefined, matchNumberLabel },
       displayMatchFormat,
     );
 
@@ -1991,8 +1982,8 @@ export class StaffService {
       roundCode,
       redScore: match['red_score'],
       blueScore: match['blue_score'],
-      // Why the match ended ('first_to_points' | 'time_limit' | 'max_doubles' |
-      // 'venue_limit') + the winner (`winnerSideId`) — lets the TV show a 0-0
+      // Why the match ended ('first_to_points' | 'time_limit' | 'max_doubles' | 'venue_limit' |
+      // 'team_out') + the winner (`winnerSideId`) — lets the TV show a 0-0
       // 'max_doubles' DOUBLE LOSS distinctly from a tie. Null on manual end /
       // legacy rows.
       endReason: match['end_reason'] ?? null,

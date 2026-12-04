@@ -353,6 +353,7 @@ describe('"Start round N" in the round hook', () => {
         },
         match: { ...TEAM_BOUT, bestOf: 3, currentRound: 1 },
         matchFormat: FORMAT,
+        afterblowMode: 'full',
         scoring: {
           activeExchanges: [],
           activePenalties: [],

@@ -90,6 +90,7 @@ export const rulesChange = {
     swapSeconds: 'Seconds',
     swapTogether: 'Together',
     swapAlternating: 'One team at a time',
+    swapOwn: 'Each team on its own',
   },
   // The forfeit rules in force (rulings 142, 145): the words of the penalty ruleset's screen.
   forfeit: {

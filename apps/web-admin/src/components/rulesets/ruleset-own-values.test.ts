@@ -4,9 +4,11 @@ import {
   acceptsWinBonus,
   dialDiffers,
   differsFromEngine,
+  ownTeamSwap,
   shownDial,
   shownLeaf,
   storedOwn,
+  swapScoringOf,
   withDial,
   withOwn,
   withoutOwn,
@@ -177,6 +179,34 @@ describe('a best-of field', () => {
       timeLimitsSeconds: { pool: 120 },
       bestOf: { pool: 7 },
     });
+  });
+});
+
+describe('the swap rule (slice 3a, call 3; S4)', () => {
+  it('reads a stored survivor rule back whole', () => {
+    const own = { count: 'points', every: 5, who: 'own' };
+    expect(ownTeamSwap({ teamSwap: own })).toEqual(own);
+    expect(ownTeamSwap({ teamSwap: { ...own, who: 'survivor' } })).toBeNull();
+  });
+
+  it('is played with the best-of, unit and direction the box shows', () => {
+    const own = {
+      scoringUnit: 'venues',
+      bestOf: { finals: 3 },
+      scoringDirection: 'reverse_zero_loses',
+    };
+    expect(swapScoringOf(own, true)).toEqual({
+      scoringUnit: 'venues',
+      bestOf: { pool: 1, bracket: 1, finals: 3 },
+      scoringDirection: 'reverse_zero_loses',
+    });
+    // An engine with no venues (Points cap) scores in points, whatever a row stores.
+    expect(swapScoringOf(own, false).scoringUnit).toBe('points');
+  });
+
+  it('reads a stored Swiss best-of the box does not show (S4 review Minor 3)', () => {
+    const own = { teamSwap: { count: 'points', every: 5, who: 'own' }, bestOf: { swiss: 3 } };
+    expect(swapScoringOf(own, false).bestOf).toEqual({ swiss: 3, pool: 1, bracket: 1, finals: 1 });
   });
 });
 

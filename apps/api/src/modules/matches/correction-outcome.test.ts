@@ -247,3 +247,48 @@ describe('correctionOutcome — a running Event', () => {
     expect(correctionOutcome(forfeit)).toEqual({ kind: 'unchanged' });
   });
 });
+
+describe('correctionOutcome — a bout a team out ended (survivor; ruling 1297)', () => {
+  /** Lyon (red) was out: Paris (blue) won team_out 14-15. The void of Paris's last hit follows. */
+  const teamOut = (score: { redScore: number; blueScore: number }, over: Over = {}) =>
+    input({
+      bout: { endReason: 'team_out', winnerSideId: 'blue', redScore: 14, blueScore: 15 },
+      score,
+      ...over,
+    });
+
+  it('(a) a running Event, a later bout fought: a void that hands the lead to Lyon is refused', () => {
+    const handed = teamOut(
+      { redScore: 14, blueScore: 13 },
+      { staysFinished: false, laterBoutFought: true },
+    );
+    expect(correctionOutcome(handed)).toEqual({
+      kind: 'refuse',
+      code: 'correction_later_bout_fought',
+    });
+  });
+
+  it('(b) an over Event: the board decides, and Lyon, the team that was out, wins time_limit', () => {
+    expect(correctionOutcome(teamOut({ redScore: 14, blueScore: 13 }))).toEqual({
+      kind: 'redecide',
+      winnerSideId: 'red',
+      endReason: 'time_limit',
+    });
+  });
+
+  it("(b') a level board in a Pool is a draw", () => {
+    const level = teamOut({ redScore: 14, blueScore: 14 }, { drawAllowed: true });
+    expect(correctionOutcome(level)).toEqual({
+      kind: 'redecide',
+      winnerSideId: null,
+      endReason: 'time_limit',
+    });
+  });
+
+  it("(b') a level board in a bracket is refused", () => {
+    expect(correctionOutcome(teamOut({ redScore: 14, blueScore: 14 }))).toEqual({
+      kind: 'refuse',
+      code: 'correction_leaves_bout_level',
+    });
+  });
+});

@@ -25,6 +25,39 @@ describe('swapRuleRefusal', () => {
   });
 });
 
+/** Survivor (rulings 1231, 1286): "each team on its own", 5 points. */
+const OWN: TeamSwapRule = { count: 'points', every: 5, who: 'own' };
+
+describe("swapRuleRefusal of survivor: survivor's own check, asked first", () => {
+  it('refuses best-of above 1 in any phase, read from a partial best-of', () => {
+    expect(swapRuleRefusal({ teamSwap: OWN, bestOf: { finals: 3 } })).toEqual({
+      code: 'survivor_with_best_of',
+    });
+  });
+
+  it("refuses venues with survivor's own code, never ruling 1288's", () => {
+    expect(swapRuleRefusal({ teamSwap: OWN, scoringUnit: 'venues' })).toEqual({
+      code: 'survivor_with_venues',
+    });
+  });
+
+  it('refuses a score that counts down from the cap', () => {
+    expect(swapRuleRefusal({ teamSwap: OWN, scoringDirection: 'reverse_zero_loses' })).toEqual({
+      code: 'survivor_counting_down',
+    });
+  });
+
+  it('takes survivor in points, one round, counting up, and leaves ruling 1288 to the others', () => {
+    const legal = { pool: 1, bracket: 1, finals: 1 };
+    expect(
+      swapRuleRefusal({ teamSwap: OWN, bestOf: legal, scoringDirection: 'normal' }),
+    ).toBeNull();
+    expect(swapRuleRefusal({ teamSwap: POINTS, bestOf: { finals: 3 } })).toBeNull();
+    expect(ruleInForce({ teamSwap: OWN, scoringDirection: 'reverse_zero_loses' })).toBeNull();
+    expect(ruleInForce({ teamSwap: OWN })).toEqual(OWN);
+  });
+});
+
 describe('ruleInForce', () => {
   it('answers null for a rule the refusal names', () => {
     expect(ruleInForce({ teamSwap: POINTS, scoringUnit: 'venues' })).toBeNull();

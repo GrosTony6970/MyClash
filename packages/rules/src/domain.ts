@@ -39,6 +39,13 @@ export interface Exchange {
   afterblowValue: number | null;
   noExchangeReason: string | null;
   voided: boolean;
+  /**
+   * The Slot number each team side had on the piste when the Exchange was entered (the stamp of
+   * a named team's hit). Absent or null: no number, as on an individual bout or an old tablet.
+   * Survivor counts the points a side took on its number (`pointsTaken`).
+   */
+  redPosition?: number | null;
+  bluePosition?: number | null;
 }
 
 export interface Match {
@@ -50,6 +57,19 @@ export interface Match {
   status: 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
   phaseType?: PhaseType;
   matchNumberLabel?: string | null;
+  /** Each team's size, on a team bout; absent on an individual one. Survivor reads both. */
+  redTeamSize?: number | null;
+  blueTeamSize?: number | null;
+}
+
+/**
+ * The points one team side took under survivor, per Slot number, and with no number (slice 3
+ * plan, calls 19 and 20). `byNumber` holds only the numbers that took a point.
+ */
+export interface SurvivorSide<Size extends number | null = number> {
+  size: Size;
+  byNumber: Record<number, number>;
+  unnumbered: number;
 }
 
 /**
@@ -132,4 +152,10 @@ export interface MatchScore {
    */
   redBelowZero?: number;
   blueBelowZero?: number;
+  /**
+   * The points each team took, on a bout fought under survivor (`survivorInForce`) and nowhere
+   * else: every other score stays the object it was (slice 3 plan, call 19). Derived at each count
+   * like the score: never stored on the bout.
+   */
+  survivor?: { red: SurvivorSide; blue: SurvivorSide };
 }

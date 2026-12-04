@@ -22,6 +22,7 @@ export type {
   PhaseType,
   ScoredMatch,
   StrikerColor,
+  SurvivorSide,
 } from './domain';
 
 // The vocabulary of ORDER, shared by every ranked table in the product. Two of
@@ -66,9 +67,14 @@ export {
   roundOutcome,
   roundWinTarget,
   seriesResult,
+  survivorInForce,
+  survivorTimeLeft,
+  teamOutOutcome,
   timeIsFinished,
   winnerColorFrom,
 } from './match-format';
+export { pointsTaken, survivorRefusal, teamIsOut } from './survivor';
+export type { SurvivorFormat, SurvivorRefusal, TakenRow } from './survivor';
 export type {
   BoutOutcome,
   ByPhase,
@@ -82,6 +88,7 @@ export type {
   RoundScorer,
   ScoringDirection,
   ScoringUnit,
+  SurvivorBout,
   TimerMode,
 } from './match-format';
 

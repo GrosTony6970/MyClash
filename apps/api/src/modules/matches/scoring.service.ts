@@ -29,6 +29,7 @@ import type {
   RoundEvaluation,
   Ruleset,
 } from '@myclash/rulesets';
+import { teamOutOutcome } from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { unreadable } from '../../common/log-reason';
@@ -112,11 +113,12 @@ interface SingleFightScore {
  * The bout the scorer decides, with its copy (`BOUT_RULES`: its engine and settings).
  * `back_in_play_at`: a recompute that puts the bout back in play keeps a later mark
  * (`backInPlayColumns`); not asked for, the mark moved back all the same. With `started_at`, the
- * end of a bout decided late is never before either (`endedAtOf`). Exported: built from a
- * constant, the schema gate cannot read it, so `bout-columns.schema.test.ts` does.
+ * end of a bout decided late is never before either (`endedAtOf`). Each team's `size`: survivor
+ * counts against it (`rulesetMatch`). Exported: built from a constant, the schema gate cannot read
+ * it, so `bout-columns.schema.test.ts` does.
  */
 export const MATCH_ROW_SELECT =
-  'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status, winner_registration_id, winner_team_id, end_reason, red_score, blue_score, match_number_label, current_round, rounds_json, red_round_wins, blue_round_wins, awaiting_round_advance, back_in_play_at, started_at, phases(type), ' +
+  'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status, winner_registration_id, winner_team_id, end_reason, red_score, blue_score, match_number_label, current_round, rounds_json, red_round_wins, blue_round_wins, awaiting_round_advance, back_in_play_at, started_at, phases(type), red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size), ' +
   BOUT_RULES;
 
 /** The bout a round end or a round advance decides, with its copy. Exported as the one above. */
@@ -147,6 +149,10 @@ type FailedScoreWrite = 'report' | 'throw';
 /** Whether a recompute judges a finished bout's result again (`judge`) or keeps it (`keep`, 1206). */
 type ResultCheck = 'judge' | 'keep';
 
+/** A team side's `size`, from its embed in `MATCH_ROW_SELECT`; null when there is no team. */
+const teamSizeOf = (team: unknown): number | null =>
+  (team as { size?: number } | null | undefined)?.size ?? null;
+
 /** Map a `matches` row, its copy embedded (`BOUT_RULES`), to the ruleset's own type. */
 function rulesetMatch(
   m: Record<string, unknown>,
@@ -166,6 +172,10 @@ function rulesetMatch(
     status: (m['status'] as RulesetMatch['status']) ?? 'running',
     phaseType,
     matchNumberLabel: (m['match_number_label'] as string | null) ?? null,
+    // Survivor is in force only with both sizes (`survivorInForce`): an individual side has none,
+    // and a read without the embed (`ROUND_CONTEXT_SELECT`: a best-of bout) reads none.
+    redTeamSize: teamSizeOf(m['red_team']),
+    blueTeamSize: teamSizeOf(m['blue_team']),
   };
 }
 
@@ -313,8 +323,8 @@ export class ScoringService {
       // ran has no End to stop at that time, and the row kept the queue's arrival.
       matchUpdates['ended_at'] = endedAtOf(causedAt, m);
       Object.assign(matchUpdates, winnerColumns(m as SideColumns, scored.winnerSideId));
-      // 'first_to_points' | 'time_limit' | 'max_doubles' | 'venue_limit' — lets the
-      // pad + TV distinguish a 0-0 double loss from a genuine tie.
+      // 'first_to_points' | 'time_limit' | 'venue_limit' | 'team_out' | a max-doubles reason —
+      // lets the pad + TV tell a 0-0 double loss from a genuine tie.
       matchUpdates['end_reason'] = decision.reason;
     }
 
@@ -767,6 +777,8 @@ export class ScoringService {
    * a level board is a genuine draw and stays winner-less.
    * `max_doubles` and `max_doubles_draw` both wipe the board, so neither has a
    * winner to name; a plain `max_doubles` is a loss for both.
+   * `team_out` names the side not out, never null with one side out (a bracket
+   * would stall); both out on one hit, the board's leader (ruling 1232).
    */
   private endWinnerSideId(
     reason: MatchEndDecision['reason'],
@@ -777,6 +789,10 @@ export class ScoringService {
   ): string | null {
     if (reason === 'first_to_points') {
       return getPointCapWinnerSideId(match, score, matchFormat, edition);
+    }
+    if (reason === 'team_out') {
+      const winner = teamOutOutcome(match, score, matchFormat)?.winnerColor ?? null;
+      return winner === null ? null : winner === 'red' ? match.redSideId : match.blueSideId;
     }
     // A venues bout ends on the venues won: the leader wins, as under a stood max-doubles.
     if (reason === 'max_doubles_result_stands' || reason === 'venue_limit') {
@@ -866,6 +882,9 @@ export class ScoringService {
       afterblowValue: (e['afterblow_value'] as number | null) ?? null,
       noExchangeReason: (e['no_exchange_reason'] as string | null) ?? null,
       voided: false,
+      // The Slot number each team side had on the piste (0297): survivor counts on it.
+      redPosition: (e['red_position'] as number | null) ?? null,
+      bluePosition: (e['blue_position'] as number | null) ?? null,
     };
   }
 

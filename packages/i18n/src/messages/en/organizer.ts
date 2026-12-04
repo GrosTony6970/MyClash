@@ -905,11 +905,14 @@ export const organizer = {
         none: 'No swap rule',
         together: 'Both teams together',
         alternating: 'One team at a time',
+        own: 'Each team on its own',
         count: 'Counted in',
         seconds: 'Seconds',
         exchanges: 'Exchanges',
         points: 'Points',
         every: 'Every',
+        // Survivor: N is what each fighter may take, not a swap cadence (HIERARCHY, Survivor).
+        everyOwn: 'Each fighter may take',
         unitSeconds: 'seconds',
         unitExchanges: 'exchanges',
         unitPoints: 'points',
@@ -917,9 +920,18 @@ export const organizer = {
         ruleSeconds: '{who}, every {every} seconds',
         ruleExchanges: '{who}, every {every} exchanges',
         rulePoints: '{who}, every {every} points',
+        // Survivor: N is what each fighter may take, not a swap cadence (HIERARCHY, Survivor).
+        ruleOwn: '{who}, {every} points',
         unplayable: 'This rule cannot be played: {rule}',
         pointsWithVenues:
           'A swap every N points cannot be played on a bout scored in venues. Choose exchanges or seconds, or no swap rule.',
+        // Survivor (slice 3b, rulings 1231, 1286): why "each team on its own" cannot be chosen.
+        survivorWithBestOf:
+          'Each team on its own plays one round per bout. Set every phase to a single round, or choose another swap rule.',
+        survivorWithVenues:
+          'Each team on its own counts the points each fighter takes, so it cannot be played on a bout scored in venues. Score by points, or choose another swap rule.',
+        survivorCountingDown:
+          'Each team on its own cannot be played on a score that counts down. Use the normal scoring direction, or choose another swap rule.',
       },
       softClock: 'Soft clock',
       maxDoubleHits: 'Max double hits',

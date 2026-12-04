@@ -266,7 +266,7 @@ export { computeAfterblowDeltas } from '@myclash/rules/pad';
  * shape — two numbers rather than the score object every caller already holds.
  * A comment was the only thing pairing them.
  */
-export { applyScoringDirection, pointCapWinnerColor } from '@myclash/rules/pad';
+export { applyScoringDirection, pointCapWinnerColor, survivorInForce } from '@myclash/rules/pad';
 
 /**
  * The remedy a level bout is waiting on. Re-exported here rather than imported

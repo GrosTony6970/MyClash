@@ -29,6 +29,7 @@
 import {
   applyScoringDirection,
   getEffectiveMaxDoubles,
+  survivorInForce,
   type MatchFormatConfig,
   type PhaseType,
 } from '@myclash/types';
@@ -340,7 +341,17 @@ export function buildBoutFlow({
     doubles,
     maxDoubles: maxDoubles === null || maxDoubles <= 0 ? null : maxDoubles,
     doubleLoss,
-    pointCap: matchFormat.scoringUnit === 'venues' ? null : cap,
+    pointCap: capHidden(matchFormat) ? null : cap,
     reverse,
   };
 }
+
+/**
+ * No cap line under venues, nor under survivor (ruling 1231): a team out ends the bout, not the
+ * cap. A rule the format refuses is no rule (`survivorInForce`), and its cap line stays. Both sides
+ * are read as teams: the TV's payload carries no team flag, and the public match page and the pad's
+ * result screen, which could tell, do not pass theirs. So an individual bout under a club's
+ * survivor rule draws no cap line either, on all three: display only.
+ */
+const capHidden = (format: MatchFormatConfig): boolean =>
+  format.scoringUnit === 'venues' || survivorInForce(format, { bothTeams: true });

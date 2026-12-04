@@ -12,6 +12,7 @@ describe('the swap rule in a match format', () => {
       { count: 'seconds', every: 30, who: 'together' },
       { count: 'exchanges', every: 3, who: 'alternating' },
       { count: 'seconds', every: 30, who: 'alternating' },
+      { count: 'points', every: 5, who: 'own' },
     ]) {
       expect(parse(rule).data?.teamSwap).toEqual(rule);
     }
@@ -21,8 +22,15 @@ describe('the swap rule in a match format', () => {
     expect(parse({ count: 'points', every: 5, who: 'alternating' }).success).toBe(false);
   });
 
+  it('refuses survivor on anything but points, in its own words', () => {
+    const answer = parse({ count: 'seconds', every: 30, who: 'own' });
+    expect(answer.error?.issues.map((issue) => issue.message)).toEqual([
+      'each team on its own counts points, not seconds',
+    ]);
+  });
+
   it('takes exactly the pairs of `COUNTS_OF_WHO`, the list the screens offer', () => {
-    for (const who of ['together', 'alternating'] as const) {
+    for (const who of ['together', 'alternating', 'own'] as const) {
       for (const count of ['exchanges', 'points', 'seconds'] as const) {
         const offered = (COUNTS_OF_WHO[who] as readonly string[]).includes(count);
         expect(parse({ count, every: 5, who }).success, `${who} × ${count}`).toBe(offered);
@@ -34,7 +42,7 @@ describe('the swap rule in a match format', () => {
     for (const rule of [
       { count: 'seconds', every: 30, who: 'together', extra: 1 },
       { count: 'seconds', every: 30 },
-      { count: 'seconds', every: 30, who: 'own' },
+      { count: 'seconds', every: 30, who: 'survivor' },
       { count: 'minutes', every: 1, who: 'together' },
     ]) {
       expect(parse(rule).success).toBe(false);

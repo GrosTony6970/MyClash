@@ -46,6 +46,8 @@ export {
   extraTimeAdjustmentMs,
   timeIsFinished,
 };
+/** Must survivor's End wait for a team out (rulings 1289, 1290): the server's own test. */
+export { survivorTimeLeft } from '@myclash/rules/pad';
 export type { ClockFold, ClockPress, ClockStatus, PhaseType };
 
 /**

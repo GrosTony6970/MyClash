@@ -21,8 +21,12 @@ export function venuesCounterOnPad(
 
 /**
  * The point cap the scoring columns print beside a score (`12 / 15`). A venues bout has no cap to
- * reach, so it prints none.
+ * reach, so it prints none. Nor does a survivor bout (`survivorEnd`, as the End reads it): its cap
+ * is hidden and never used (ruling 1231).
  */
-export function padPointCap(matchFormat: MatchFormatConfig): number | undefined {
-  return matchFormat.scoringUnit === 'venues' ? undefined : matchFormat.pointCap;
+export function padPointCap(
+  matchFormat: MatchFormatConfig,
+  survivorEnd: boolean,
+): number | undefined {
+  return matchFormat.scoringUnit === 'venues' || survivorEnd ? undefined : matchFormat.pointCap;
 }

@@ -107,13 +107,18 @@ export interface SyncState {
 export type SyncStateListener = (state: SyncState) => void;
 
 /**
- * The saved row a sheet write is answered with (`select('*')`). A hit's names its round and
- * whether it stands: `markSynced` keeps it for the swap counter by them (`keptHitOf`).
+ * The saved row a sheet write is answered with (`select('*')`). A hit's names its round, whether
+ * it stands, what each side gained and the number on each side: `markSynced` keeps it for the
+ * swap cue by them (`keptHitOf`).
  */
 interface ExchangeResponse {
   id: string;
   round_number?: number;
   voided?: boolean;
+  red_score_delta?: number;
+  blue_score_delta?: number;
+  red_position?: number | null;
+  blue_position?: number | null;
 }
 
 /**

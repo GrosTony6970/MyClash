@@ -112,6 +112,35 @@ export type { DecisionEdition } from './match-format';
  * knows? An unknown one falls back to `EDITION_2026_10`, said in the console.
  */
 export { isDecisionEdition } from './match-format';
+
+/**
+ * Why a format's survivor rule cannot be played (best-of above 1, venues, a score counting down).
+ * The server refuses it on save; `swapRuleRefusal` asks it, so the pad plays a refused rule as none.
+ */
+export { survivorRefusal } from './survivor';
+export type { SurvivorFormat, SurvivorRefusal } from './survivor';
+
+/**
+ * Survivor's tally on the pad: is the bout fought under survivor (the scorer's own test), and the
+ * points each Slot took, its queued hits included, by the scorer's own count. The server ends the
+ * bout `team_out` on the same two; the pad's tally is a prediction.
+ */
+export { pointsTaken } from './survivor';
+export { survivorInForce } from './match-format';
+
+/**
+ * Must survivor's End wait for a team out: time is left, or the phase has no time limit (rulings
+ * 1289, 1290). The server refuses the End on it; the pad refuses it before it sends.
+ */
+export { survivorTimeLeft } from './match-format';
+
+/**
+ * Is a team side out under survivor: the scorer's own test, which `roundOutcome` cannot name (it
+ * answers "not over" for nobody out and for both out level in a bracket alike). The pad's End and
+ * its swap cue ask it on the pad's own count; the server ends the bout `team_out` on it.
+ */
+export { teamIsOut } from './survivor';
+export type { SurvivorSide } from './domain';
 export type {
   LevelStep,
   MatchFormatConfig,

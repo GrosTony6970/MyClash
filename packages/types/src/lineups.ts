@@ -102,7 +102,24 @@ export function proposedNext(
 ): SlotStamp | null {
   const on = onPisteOf(rows, teamId);
   if (on === null) return null;
-  const position = on.position >= team.size ? 1 : on.position + 1;
+  return holderOf(team, rows, teamId, numberAfter(team, on.position));
+}
+
+/** The number after `position`: back to 1 after the last Slot (slice 2b, design call 3). */
+export const numberAfter = (team: BoutTeam, position: number): number =>
+  position >= team.size ? 1 : position + 1;
+
+/**
+ * Who holds `position` for this team in this Match (`proposedNext`'s rule): its last holder who is
+ * still a live member of `team`, else that number's Slot holder, or no member (`teamSlotId` null)
+ * for an empty Slot.
+ */
+export function holderOf(
+  team: BoutTeam,
+  rows: readonly OnPisteRow[],
+  teamId: string,
+  position: number,
+): SlotStamp {
   let last: OnPisteRow | null = null;
   for (const row of rows) {
     if (row.teamId !== teamId || row.voided || row.position !== position) continue;

@@ -1043,17 +1043,9 @@
       "count": 1,
       "why": "the manual completion's wire field: the client sends the winner's side key (`winnerSideId`, `:42`, call 8); `status-winner.ts` judges it against the bout's sides through `winnerColumns`"
     },
-    "apps/api/src/modules/matches/match-summaries.ts": {
-      "count": 2,
-      "why": "`bestOfFor` asks the engine only how many rounds a bout has and passes `''` for both sides; that call reads no side (`:156`-`:157`)"
-    },
     "apps/api/src/modules/matches/named-side.ts": {
       "count": 2,
       "why": "`sides.red` / `sides.blue` come from `sidesOf` (bout-sides.ts), which builds each with `sideKey` (`:49`-`:50`)"
-    },
-    "apps/api/src/modules/staff/staff.service.ts": {
-      "count": 2,
-      "why": "the round-count call asks the engine only how many rounds a bout has and passes `''` for both sides; that call reads no side (`:1979`-`:1980`)"
     }
   }
 }

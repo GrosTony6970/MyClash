@@ -329,6 +329,7 @@ const ENUM_VALUE_KEYS: Partial<Record<RulesChangePath, Readonly<Record<string, s
   'matchFormat.teamSwap.who': {
     together: 'common.rulesChange.value.swapTogether',
     alternating: 'common.rulesChange.value.swapAlternating',
+    own: 'common.rulesChange.value.swapOwn',
   },
   ...FORFEIT_ENUM_VALUE_KEYS,
 };

@@ -39,6 +39,7 @@ import {
 import { isSheetEntry, kindOf, type OutboxEntry } from './db';
 import { clockOnWire } from './clock-on-wire';
 import { createCardPricer, type PricedCard, type QueuedCardPricing } from './price-queued-cards';
+import { roundOfQueuedRow } from './queued-context';
 
 /**
  * Deltas an exchange contributes, priced by the server's own pricer
@@ -74,21 +75,6 @@ function localDeltas(
   const [own, other] = striker === 'blue' ? [d.blue, d.red] : [d.red, d.blue];
   // A clean hit gives the other side no delta at all, not a zero one.
   return { scoreDelta: own, defenderDelta: entry.type === 'clean' ? null : other };
-}
-
-/**
- * The round a queued hit or card is of on the tablet, or null when the tablet
- * does not know (a row queued before rows kept their round): `padSeries` reads
- * that as the server's open round.
- *
- * The row's own round (`OutboxEntry.round`), and never under the round a
- * "Start round" queued BEFORE it opens: the queue goes out in order, so the
- * server counts the row in that round at least. That covers a hit queued while
- * its "Start round" was held in the inbox, and put behind it again by a Retry.
- */
-function queuedRound(entry: OutboxEntry, opened: number): number | null {
-  const round = Math.max(entry.round ?? 0, opened);
-  return round > 0 ? round : null;
 }
 
 /**
@@ -206,7 +192,7 @@ export function pendingRowsForMatch(args: {
       if (entry.roundAction === 'advance') opened = Math.max(opened, entry.round ?? 0);
       continue;
     }
-    const round = queuedRound(entry, opened);
+    const round = roundOfQueuedRow(entry, opened);
     // A protest is a line of the history and no hit: it falls through to none of the rows below.
     if (kindOf(entry) === 'protest') {
       protests.push(pendingProtestRow(entry, round));
@@ -241,6 +227,12 @@ export function pendingRowsForMatch(args: {
       defenderDelta,
       no_exchange_reason: entry.noExchangeReason ?? null,
       round_number: round,
+      // As the server will list it: the buttons as pressed and who was on (survivor's tally).
+      first_striker_color: entry.firstStrikerColor ?? null,
+      first_strike_value: entry.firstStrikeValue ?? null,
+      afterblow_value: entry.afterblowValue ?? null,
+      red_position: entry.redStamp?.position ?? null,
+      blue_position: entry.blueStamp?.position ?? null,
       pending: true,
     });
   }
