@@ -22,8 +22,8 @@ export interface ScorerRound {
 /**
  * One person who was on the piste for the team (rulings 1180, 1282: a Reserve on a number and the
  * member who held it first are two rows; one person on two numbers is one), one number with no
- * named member ("Fighter 3"), or the
- * hits with no Fighter recorded (rulings 1183, 1188: `name` and `position` both null).
+ * named member ("Fighter 3"), or the hits with no Fighter recorded (rulings 1183, 1188: `name`
+ * and `position` both null).
  */
 export interface TeamScorerRow {
   /** The member's name; null for a number with no name, a removed member, and no Fighter recorded. */
@@ -58,8 +58,9 @@ export interface TeamScorers {
 /**
  * One round's board, as shown; `zeroed` when the doubles limit wiped it. On a round that counts up
  * and ended by its sheet, the round's column plus its cards is this board. Two exceptions: a bout
- * ended by forfeit or black card after hits holds the forfeit's score (ruling 1302), and a closed
- * round whose correction was refused keeps its old snapshot.
+ * ended by forfeit or black card after hits holds the forfeit's score (ruling 1302: the bout page
+ * says so when the two differ), and a closed round whose correction was refused keeps its old
+ * snapshot.
  */
 export interface BoutRoundBoard {
   round: number;

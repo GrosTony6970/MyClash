@@ -673,10 +673,13 @@ What is **not** derivable from the DDL, and so belongs here:
     1249). So on a round that counts up and is not zeroed, the round's column plus its cards is
     the round's board, with two exceptions. A bout ended by forfeit or black card after hits were
     scored: its board holds the score the forfeit's policy wrote, not the hits' (only
-    `keep_current` keeps them); the bout page then shows the tables and one muted line that says
-    so (ruling 1302). And a closed round whose correction was refused (a late hit from the pad's
-    queue, a colour swap: `ScoringService.correctedSnapshots`) keeps its old snapshot beside a
-    sheet that no longer gives it. `top` reads the totals of the rows that name a person:
+    `keep_current` keeps them). The bout page then shows the tables, and one muted line that says
+    so only when some round's board, not wiped, differs from its column plus its cards
+    (`endedOnTheForfeitsBoard`, ruling 1302): under `keep_current` the line would be untrue. A
+    corrected result (`override`) also writes a board that is not the hits': no line. And a
+    closed round whose correction was refused (a late hit from the pad's queue, a colour swap:
+    `ScoringService.correctedSnapshots`) keeps its old snapshot beside a sheet that no longer
+    gives it. `top` reads the totals of the rows that name a person:
     `{ scored, names }` for one or two, `{ scored, tied }` for three or more, null when the best
     total is 0. Names (`matches/team-scorer-names.ts`): a live member's from the live roster
     (`teamRostersOf`); a member who left, or was force-deleted, from her member row, read by the
@@ -733,10 +736,12 @@ What is **not** derivable from the DDL, and so belongs here:
     page shows one table per team under the result of a completed bout between two teams
     (`match/[matchId]/who-scored.tsx`, ruling 1250). On a bout of rounds: a column per round, the
     total, one Taken column (a total), "Rounds won {own}–{other}" above it, and "From cards" as a
-    footer row, per round. A bout of one round keeps the totals layout. A round the doubles limit
-    wiped (`zeroed`) gets one muted line under the table: its hits are still in the rows. A team
-    with no rows (no hit, as after a forfeit before the first hit) has no table. A failed read
-    shows no table and logs it; a 404 (an API older than the route) logs a warning. The
+    footer row, per round, when a card gave a point in any round. A round's header reads "R1" on
+    screen and "Round 1" to a screen reader. A bout of one round keeps the totals layout. A round
+    the doubles limit wiped (`zeroed`) gets one muted line under the table: its hits are still in
+    the rows. A team with no rows (no hit, as after a forfeit before the first hit) has no table.
+    A bout ended by forfeit after hits may add the forfeit's muted line (ruling 1302, above). A
+    failed read shows no table and logs it; a 404 (an API older than the route) logs a warning. The
     Tournament page reads the teams list on a team Tournament only, with the login header, and
     builds the team links by `sideId` (`team-link.tsx`,
     `teamPagePath` encodes the two slugs). Its Participants tab then shows the teams
@@ -2002,10 +2007,11 @@ still see a draft season's standings.
   `match/[matchId]/who-scored-read.ts`): when the bout turns completed, and after a void on a
   completed bout. That key holds the two scores, the round wins and each closed round's score: a
   void in an earlier round of a best-of bout rewrites only that round's snapshot in `rounds_json`
-  and keeps the round's winner (ruling 247). Any other change of the bout reads nothing. A bout
-  reopened into play shows no table until it is completed again. With two reads in flight, only the
-  answer for the board on screen is kept. The server render reads it once when the bout is already
-  completed.
+  and keeps the round's winner (ruling 247). It also holds the count of live Exchanges and live
+  cards (`liveSheet`): a void in a round the doubles limit wiped leaves it 0-0. Any other change
+  of the bout reads nothing. A bout reopened into play shows no table until it is completed again.
+  With two reads in flight, only the answer for the board on screen is kept. The server render
+  reads it once when the bout is already completed.
 - **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`) and deletes a phase or a Registration (migrations `0238`, `0276` and `0296`: no write policy and no write grant for anon or authenticated on the seven, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid

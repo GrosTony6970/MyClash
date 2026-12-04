@@ -6,18 +6,25 @@ import type { BoutScorers, TeamScorers } from '@myclash/types/public-team';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { WhoScoredTable } from '../../_components/WhoScoredTable';
 import type { MatchRow } from './match-row';
-import { readTeamScorers, scorersBoard } from './who-scored-read';
+import {
+  endedOnTheForfeitsBoard,
+  readTeamScorers,
+  scorersBoard,
+  type LiveSheet,
+} from './who-scored-read';
 
 /**
  * "Who scored" under the result of a team bout: one table per team (rulings 1250, 1299; slice 4
- * plan, A8). Drawn only on a completed bout between two teams.
+ * plan, A8). Drawn only on a completed bout between two teams. A bout ended by forfeit after hits
+ * adds one muted line when its board is the forfeit's, not the hits' (ruling 1302).
  *
  * The server page hands down its read of a bout completed when the page was drawn. Then the part
  * reads `team-scorers` once each time the board of a completed bout changes (`scorersBoard`): when
  * the bout turns completed, and after a void on a completed bout, in its last round or in an
- * earlier closed one (its snapshot moves; review pass 2, MINOR 9; review A8, I1). Any other
- * change of the bout reads nothing. A bout reopened into play shows no table until it is completed
- * again, and then it is read again.
+ * earlier closed one (its snapshot moves; review pass 2, MINOR 9; review A8, I1), or in a round
+ * the doubles limit wiped (the live sheet's counts move). Any other change of the bout reads
+ * nothing. A bout reopened into play shows no table until it is completed again, and then it is
+ * read again.
  *
  * The race: two reads in flight (a void lands while the completion's read is out) — only the
  * answer for the board the page shows now is kept, so the server's latest answer wins. A bout
@@ -27,19 +34,22 @@ import { readTeamScorers, scorersBoard } from './who-scored-read';
 export function WhoScored({
   matchId,
   match,
+  live,
   initial,
   redName,
   blueName,
 }: {
   matchId: string;
   match: MatchRow;
+  /** What the sheet holds now (`liveSheet`): part of the board's key. */
+  live: LiveSheet;
   /** The server page's read; null when the bout was not completed then, or the read failed. */
   initial: BoutScorers | null;
   redName: string;
   blueName: string;
 }) {
   const { t } = useI18n();
-  const answer = useScorersOf(matchId, scorersBoard(match), initial);
+  const answer = useScorersOf(matchId, scorersBoard(match, live), initial);
   const tables = answer ? sideTables(answer, redName, blueName) : [];
   if (!answer || tables.length === 0) return null;
 
@@ -61,6 +71,9 @@ export function WhoScored({
           />
         ))}
       </div>
+      {endedOnTheForfeitsBoard(match.endReason, answer) && (
+        <p className="mt-4 text-sm text-muted">{t('publicApp.team.whoScored.forfeitBoard')}</p>
+      )}
     </section>
   );
 }

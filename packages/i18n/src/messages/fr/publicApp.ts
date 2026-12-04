@@ -2039,12 +2039,15 @@ export const publicApp = {
       topScorer: 'Meilleur marqueur : {names}',
       topTied: '{n} à égalité pour le meilleur score',
       round: 'M{n}',
+      roundName: 'Manche {n}',
       total: 'Total',
       roundsWon: 'Manches gagnées {own}–{other}',
       cards: 'Cartons',
       zeroed: 'Score remis à zéro par la limite de doubles ; les touches restent listées.',
       roundZeroed:
         'M{n} : score remis à zéro par la limite de doubles ; ses touches restent listées.',
+      forfeitBoard:
+        'Fin par forfait : le score affiché est celui du forfait, pas celui des touches.',
     },
   },
 } as const satisfies DeepString<typeof enPublicApp>;

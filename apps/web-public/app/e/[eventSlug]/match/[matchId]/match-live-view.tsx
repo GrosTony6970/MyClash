@@ -17,6 +17,7 @@ import { useMatchLiveChannel } from './use-match-live-channel';
 import { MatchEventFeed } from './match-event-feed';
 import { SideLabel, teamHref } from './side-label';
 import { WhoScored } from './who-scored';
+import { liveSheet } from './who-scored-read';
 import {
   mapMatchRow,
   type ExchangeRow,
@@ -336,6 +337,7 @@ export function MatchLiveView({
       <WhoScored
         matchId={matchId}
         match={match}
+        live={liveSheet(exchanges, penalties)}
         initial={initialScorers}
         redName={summary.redName || t('scoring.liveMatch.red')}
         blueName={summary.blueName || t('scoring.liveMatch.blue')}

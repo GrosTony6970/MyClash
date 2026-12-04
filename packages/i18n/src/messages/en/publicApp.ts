@@ -2031,6 +2031,8 @@ export const publicApp = {
       topTied: '{n} tied for top scorer',
       // A bout of more than one round (ruling 1299): a column per round, then the total.
       round: 'R{n}',
+      // What a screen reader says for `round`.
+      roundName: 'Round {n}',
       total: 'Total',
       // The team's own rounds first.
       roundsWon: 'Rounds won {own}–{other}',
@@ -2038,6 +2040,8 @@ export const publicApp = {
       // The doubles limit wiped the board; the table still lists the hits.
       zeroed: 'The score was wiped by the doubles limit; the hits stay listed.',
       roundZeroed: 'R{n}: the score was wiped by the doubles limit; its hits stay listed.',
+      // A bout ended by forfeit after hits, whose board is the forfeit's (ruling 1302).
+      forfeitBoard: 'Ended by forfeit: the board is the forfeit score, not the hits.',
     },
   },
 } as const satisfies MessageTree;

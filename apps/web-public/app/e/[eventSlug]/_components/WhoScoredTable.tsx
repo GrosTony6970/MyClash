@@ -100,7 +100,9 @@ function HeadRow({ columns, t }: { columns: readonly number[] | null; t: Transla
       </th>
       {columns?.map((round) => (
         <th key={round} scope="col" className="py-2 pr-4 text-right font-semibold">
-          {t('publicApp.team.whoScored.round', { n: round })}
+          {/* "R1" on screen; "Round 1" for a screen reader, which reads "R1" as "R 1". */}
+          <span aria-hidden="true">{t('publicApp.team.whoScored.round', { n: round })}</span>
+          <span className="sr-only">{t('publicApp.team.whoScored.roundName', { n: round })}</span>
         </th>
       ))}
       <th scope="col" className="py-2 text-right font-semibold">
@@ -115,7 +117,8 @@ function HeadRow({ columns, t }: { columns: readonly number[] | null; t: Transla
 
 /**
  * What the cards added in each round, under the rows (ruling 1249): each round's column and its
- * cards add up to that round's board. Drawn only when a card gave a point.
+ * cards add up to that round's board. Drawn when a card gave a point in any round, even when the
+ * rounds' cards add up to 0 (+1 in R1, -1 in R2).
  */
 function CardsRow({
   columns,
@@ -213,7 +216,7 @@ export function WhoScoredTable({
             <ScorerRow key={index} row={row} columns={columns} t={t} />
           ))}
         </tbody>
-        {columns && rounds && fromCards !== 0 && (
+        {columns && rounds && rounds.cards.some((entry) => entry.points !== 0) && (
           <CardsRow columns={columns} rounds={rounds} total={fromCards} t={t} />
         )}
       </table>

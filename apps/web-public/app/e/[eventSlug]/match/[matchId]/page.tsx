@@ -19,7 +19,7 @@ import {
   type MatchRow,
   type MatchSummary,
 } from './match-row';
-import { readTeamScorers, scorersBoard } from './who-scored-read';
+import { hasScorers, readTeamScorers } from './who-scored-read';
 
 const API_URL = getServerApiUrl();
 
@@ -119,7 +119,7 @@ async function fetchScorers(
   match: MatchRow | null,
   login: LoginHeaders,
 ): Promise<BoutScorers | null> {
-  if (!match || scorersBoard(match) === null) return null;
+  if (!match || !hasScorers(match)) return null;
   return readTeamScorers(API_URL, matchId, { next: { revalidate: 0 }, headers: login });
 }
 

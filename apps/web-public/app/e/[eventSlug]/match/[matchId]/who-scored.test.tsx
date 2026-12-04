@@ -126,13 +126,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function show(match: MatchRow, initial: BoutScorers | null = null) {
+/** The sheet the page holds: 27 live Exchanges and 1 card, unless a test changes it. */
+const SHEET = { exchanges: 27, cards: 1 };
+
+async function show(match: MatchRow, initial: BoutScorers | null = null, live = SHEET) {
   await act(async () =>
     root.render(
       <I18nProvider locale="en">
         <WhoScored
           matchId="m-1"
           match={match}
+          live={live}
           initial={initial}
           redName="Lyon Blades"
           blueName="Paris Rapiers"
@@ -237,6 +241,15 @@ describe('who scored, on the bout page', () => {
     expect(cells('tbody tr')).toContainEqual(['Xavier Roux', '1', '3', '2', '6', '6']);
   });
 
+  it('a void in a round the doubles limit wiped moves no score: the sheet`s count reads again (closing review 2, M1)', async () => {
+    answers = [{ ok: true, data: ONE_ROUND }];
+    const zeroed = bout({ red_score: 0, blue_score: 0, end_reason: 'max_doubles' });
+    await show(zeroed, ONE_ROUND, { exchanges: 9, cards: 0 });
+    await show(zeroed, null, { exchanges: 8, cards: 0 });
+
+    expect(reads()).toHaveLength(1);
+  });
+
   it('a reopened bout hides the tables, and its next completion reads again', async () => {
     answers = [{ ok: true, data: ONE_ROUND }];
     await show(bout(), ONE_ROUND);
@@ -276,16 +289,38 @@ describe('who scored, on the bout page', () => {
     expect(captions()).toEqual(['Lyon Blades']);
   });
 
-  it('a bout won by forfeit has no hit, so no table at all (call 15)', async () => {
+  it('a bout won by forfeit before the first hit: no table at all, and no line (call 15)', async () => {
     const forfeit = { rows: [], fromCards: [{ round: 1, points: 0 }], top: null };
-    await show(bout({ red_score: 0, blue_score: 0 }), {
+    await show(bout({ red_score: 5, blue_score: 0, end_reason: 'forfeit' }), {
       ...ONE_ROUND,
+      rounds: [{ round: 1, red: 5, blue: 0, zeroed: false }],
       red: forfeit,
       blue: forfeit,
     });
 
     expect(container.innerHTML).toBe('');
   });
+
+  const FORFEIT_LINE = 'Ended by forfeit: the board is the forfeit score, not the hits.';
+
+  it.each(['forfeit', 'black_card'])(
+    'ended by %s after hits, the board the forfeit`s: the tables, and one muted line (ruling 1302)',
+    async (endReason) => {
+      // Paris withdraws at 15-12: the forfeit's policy writes 10-0 on the board.
+      await show(bout({ red_score: 10, blue_score: 0, end_reason: endReason }), {
+        ...ONE_ROUND,
+        rounds: [{ round: 1, red: 10, blue: 0, zeroed: false }],
+      });
+
+      expect(captions()).toEqual(['Lyon Blades', 'Paris Rapiers']);
+      expect(cells('tbody tr')).toContainEqual(['Xavier Roux', '12', '14']);
+      const line = [...container.querySelectorAll('p')].filter(
+        (p) => p.textContent === FORFEIT_LINE,
+      );
+      expect(line).toHaveLength(1);
+      expect(line[0]!.className).toContain('text-muted');
+    },
+  );
 
   it('a failed read draws no table, and says why in the log', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -342,7 +377,10 @@ describe('who scored, on the bout page', () => {
       BEST_OF_3,
     );
 
-    expect(cells('thead tr')[0]).toEqual(['Fighter', 'R1', 'R2', 'R3', 'Total', 'Taken']);
+    // A round's header: "R1" shown, "Round 1" read (`WhoScoredTable.test.tsx`).
+    expect(cells('thead tr')[0]!.join('|')).toBe(
+      'Fighter|R1Round 1|R2Round 2|R3Round 3|Total|Taken',
+    );
     expect(cells('tbody tr')[0]).toEqual(['Anna Martin', '3', '1', '2', '6', '4']);
     expect(captions()).toEqual(['Lyon BladesRounds won 2–1', 'Paris RapiersRounds won 1–2']);
     // Each round's column and its cards add up to that round's board: R2 is 1 + 0 + 1 = 2.

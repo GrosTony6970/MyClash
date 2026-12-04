@@ -169,8 +169,59 @@ describe('WhoScoredTable, a round wiped by the doubles limit', () => {
     expect(host.querySelector('tbody tr')?.textContent).toContain('Anna Martin');
   });
 
+  it('a round`s header reads "R1" on screen and "Round 1" to a screen reader (closing review 2, M5)', () => {
+    const head = draw([board(1, false), board(2, false)]).querySelector('thead')!;
+
+    const shown = [...head.querySelectorAll('[aria-hidden="true"]')];
+    expect(shown.map((span) => span.textContent)).toEqual(['R1', 'R2']);
+    const read = [...head.querySelectorAll('.sr-only')];
+    expect(read.map((span) => span.textContent)).toEqual(['Round 1', 'Round 2']);
+  });
+
   it('draws no such line for a round that was not wiped', () => {
     expect(draw([board(1, false), board(2, false)]).textContent).not.toContain('doubles limit');
     expect(draw([board(1, false)]).textContent).not.toContain('doubles limit');
+  });
+});
+
+// Closing review 2, M2: card points are the penalty ruleset's, any sign. A yellow worth +1 in R1
+// and a red worth -1 in R2 add up to 0, yet each round's column needs its cards to make its board.
+describe('WhoScoredTable, cards that add up to 0 over the rounds', () => {
+  it('still draws the cards row, round by round', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <WhoScoredTable
+        caption="Lyon Blades"
+        rows={[
+          {
+            ...ROWS[0]!,
+            byRound: [
+              { round: 1, scored: 3, taken: 1 },
+              { round: 2, scored: 3, taken: 1 },
+            ],
+          },
+        ]}
+        fromCards={0}
+        top={null}
+        rounds={{
+          boards: [
+            { round: 1, red: 4, blue: 2, zeroed: false },
+            { round: 2, red: 2, blue: 3, zeroed: false },
+          ],
+          cards: [
+            { round: 1, points: 1 },
+            { round: 2, points: -1 },
+          ],
+          won: { own: 1, other: 1 },
+        }}
+        t={createTranslator(getMessages('en'))}
+      />,
+    );
+
+    expect(
+      [...host.querySelectorAll('tfoot tr')].map((tr) =>
+        [...tr.children].map((cell) => cell.textContent),
+      ),
+    ).toEqual([['From cards', '1', '-1', '0', '']]);
   });
 });
