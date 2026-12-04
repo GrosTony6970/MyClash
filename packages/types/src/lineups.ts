@@ -54,8 +54,9 @@ export interface BoutTeam {
 
 /**
  * A team side of a bout, as the summary and the TV payload say it. Null: the side is no team, or
- * its team cannot be sent. 'unknown': the roster could not be read, so a screen keeps the members
- * it holds.
+ * its team cannot be sent. 'unknown': the roster could not be read, so the pad keeps the members it
+ * holds (`withHeldMembers`); the TV holds nothing, and shows that side no "next" and, under
+ * survivor, no count.
  */
 export type BoutTeamAnswer = BoutTeam | 'unknown' | null;
 
@@ -64,8 +65,8 @@ export type OnPiste = Pick<LineupRow, 'position' | 'teamSlotId' | 'name' | 'remo
 
 /**
  * Who is on for one side, as the TV payload says it. Null: the side is no team, or its team has no
- * line-up yet. 'unknown': the line-ups could not be read, so a screen keeps the last name it knew
- * (slice 2b's TV; no screen reads it yet).
+ * line-up yet. 'unknown': the line-ups could not be read, so the TV keeps the last name it knew
+ * (`on-piste-memory.ts`, slice 2b).
  */
 export type OnPisteAnswer = OnPiste | 'unknown' | null;
 
