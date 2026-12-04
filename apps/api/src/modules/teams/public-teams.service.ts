@@ -1,11 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { PublicTeam, PublicTeamPage } from '@myclash/types/public-team';
 import {
   hiddenFromReader,
   type CompetitionEvent,
   type PublicReader,
 } from '../../common/auth/competition-visibility';
-import { assertCanReadEventRow, eventNotFound } from '../../common/auth/event-read-gate';
+import {
+  assertCanReadEventRow,
+  eventNotFound,
+  tournamentNotFound,
+} from '../../common/auth/event-read-gate';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { storedKind } from '../events/tournament-kind';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
@@ -180,6 +184,3 @@ export class PublicTeamsService {
     return matchIds.flatMap((id) => byId.get(id) ?? []);
   }
 }
-
-/** The Tournament's 404: an unknown or hidden Tournament, and an unknown team (call 20). */
-const tournamentNotFound = (slug: string) => new NotFoundException(`Tournament ${slug} not found`);

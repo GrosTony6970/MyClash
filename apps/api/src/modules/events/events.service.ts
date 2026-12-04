@@ -20,7 +20,7 @@ import {
 } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
-import { assertCanReadEventRow } from '../../common/auth/event-read-gate';
+import { assertCanReadEventRow, tournamentNotFound } from '../../common/auth/event-read-gate';
 import {
   hiddenFromReader,
   PUBLIC_TOURNAMENT_STATUSES,
@@ -1546,7 +1546,7 @@ export class EventsService {
     tournamentSlug: string,
     reader: PublicReader,
   ): Promise<Row> {
-    const unknown = new NotFoundException(`Tournament ${tournamentSlug} not found`);
+    const unknown = tournamentNotFound(tournamentSlug);
     if (!tournament) throw unknown;
     const deps = { supabase: this.supabase, orgs: this.orgs };
     const row = { tournamentStatus: tournament.status, event: event as CompetitionEvent };

@@ -1,4 +1,4 @@
-import { HttpException, Logger, NotFoundException } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import type { Ruleset, TFv1Config } from '@myclash/rulesets';
 import type { EffectiveRules, EffectiveTfRules, RulesStart } from '@myclash/types';
 import { isCodedRuleset } from '@myclash/types/effective-rules';
@@ -9,6 +9,7 @@ import {
   type PublicReader,
 } from '../../common/auth/competition-visibility';
 import type { EventAuthzDeps } from '../../common/auth/event-authz';
+import { tournamentNotFound } from '../../common/auth/event-read-gate';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import {
   editedMatchFormat,
@@ -72,7 +73,7 @@ export async function readMatchConfig(
     .maybeSingle();
   if (error) throw new Error(`match-config read failed: ${error.message}`);
   const row = data as MatchConfigRow | null;
-  const unknown = new NotFoundException(`Tournament ${tournamentId} not found`);
+  const unknown = tournamentNotFound(tournamentId);
   if (!row) throw unknown;
   if (await hiddenFromReader(deps, { tournamentStatus: row.status, event: row.events }, reader)) {
     throw unknown;
