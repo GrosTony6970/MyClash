@@ -81,6 +81,10 @@ export class PublicTeamsService {
       .filter((row) => (FOUGHT_STATUSES as readonly unknown[]).includes(row['status']))
       .filter((row) => row['red_team_id'] && row['blue_team_id'])
       .map((row) => row['id'] as string);
+    // Race: the bouts are read above, then `pricedSheets` reads them again. A bout voided between
+    // the two reads is still priced, so it counts once in this answer; a bracket side cleared
+    // between them makes the scorer fault, so this answer fails (the page's load-failed state).
+    // Both are one answer wide: the next read (the page refreshes, at most once per 10 s) wins.
     const sheets = fought.length === 0 ? [] : await this.sheetsOf(fought);
     // One read of the links (call 19) for the members and the rows of who scored alike.
     const slugs = await fighterSlugsOf(this.supabase, [

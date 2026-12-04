@@ -96,8 +96,10 @@ interface KeyedTotal extends Omit<PublicTeamScorerRow, 'fighterSlug'> {
 
 /**
  * "Who scored" over the team's bouts: each bout's table (`teamScorers`), its rows summed on their
- * internal key, never on the number (a Reserve on number 2 and the member who held it elsewhere are
- * two persons); a row's number is the one it took in the first of `sheets`. Totals only: rounds of
+ * internal key: a named row on its member row, never on the number (a Reserve on number 2 and the
+ * member who held it elsewhere are two persons). A number with no named member ("Fighter 2") is
+ * keyed by its number, so it IS summed across bouts, though two people may have held it: the row
+ * names nobody (call 15). A row's number is the one it took in the first of `sheets`. Totals only: rounds of
  * two bouts are not the same round. Null when no bout has a table (ruling 723). On the wire, the key
  * gives way to the row's link (`slugs`).
  */
