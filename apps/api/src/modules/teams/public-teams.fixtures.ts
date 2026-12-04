@@ -74,7 +74,7 @@ const LYON_SIDE = embed(LYON, 'Lyon', 'red');
 const PARIS_SIDE = embed(PARIS, 'Paris', 'blue');
 
 /** A bout of the Team Open: the phase's Tournament, and the inputs of its code. */
-const bout = (id: string, at: string | null, over: Record<string, unknown> = {}) =>
+export const bout = (id: string, at: string | null, over: Record<string, unknown> = {}) =>
   teamBout({
     id,
     'phases.tournament_id': T,
@@ -149,7 +149,7 @@ export const BOUTS = [
 ];
 
 /** A hit of bout `id` with Lyon red (`onPiste`), its id unique over every bout. */
-const lyonRedHit = (id: string, ...args: Parameters<typeof onPiste>) => ({
+export const lyonRedHit = (id: string, ...args: Parameters<typeof onPiste>) => ({
   ...onPiste(...args),
   id: `${id}-e${args[0]}`,
   match_id: id,
@@ -214,11 +214,31 @@ const NICE = { ...TEAMS[1]!, id: 'team-nice', name: 'Nice', slug: 'nice', team_s
 const ALL_TEAMS = [...TEAMS, NICE].map((team) => ({ ...team, tournament_id: T }));
 const ALL_SLOTS = [...SLOTS, { ...KIM_SLOT, team_id: 'team-nice', tournament_id: T }];
 
-/** The doors and the tables; `tournamentStatus` is the Team Open's, `bouts` its bouts. */
+/** Lyon's member rows in place of `SLOTS`: on the roster read and in `team_slots` alike. */
+const withLyonSlots = (slots: Record<string, unknown>[]) => ({
+  teams: ALL_TEAMS.map((team) => (team.id === LYON ? { ...team, team_slots: slots } : team)),
+  team_slots: [
+    ...slots.map((row) => ({ ...row, team_id: LYON, tournament_id: T })),
+    ...ALL_SLOTS.filter((row) => row.team_id !== LYON),
+  ],
+});
+
+/**
+ * The doors and the tables; `tournamentStatus` is the Team Open's, `bouts` its bouts, `exchanges`
+ * their hits, `lyonSlots` Lyon's member rows (`SLOTS` by default).
+ */
 export function door({
   tournamentStatus = 'running',
   bouts = BOUTS,
-}: { tournamentStatus?: string; bouts?: Record<string, unknown>[] } = {}) {
+  exchanges = EXCHANGES,
+  lyonSlots,
+}: {
+  tournamentStatus?: string;
+  bouts?: Record<string, unknown>[];
+  exchanges?: Record<string, unknown>[];
+  lyonSlots?: Record<string, unknown>[];
+} = {}) {
+  const lyon = lyonSlots ? withLyonSlots(lyonSlots) : { teams: ALL_TEAMS, team_slots: ALL_SLOTS };
   const db = mockSupabase({
     // The link rule's tables (A5): Anna is known, Zoé is not.
     ...LINK_TABLES,
@@ -239,10 +259,10 @@ export function door({
         tournament('t-draft', 'event-1', 'draft-open', { status: 'draft' }),
       ],
     },
-    teams: { rows: ALL_TEAMS },
-    team_slots: { rows: ALL_SLOTS },
+    teams: { rows: lyon.teams },
+    team_slots: { rows: lyon.team_slots },
     matches: { rows: bouts },
-    exchanges: { rows: EXCHANGES },
+    exchanges: { rows: exchanges },
     match_penalties: { rows: CARDS },
     organization_members: {
       rows: [{ organization_id: 'org-a', user_id: MEMBER, role: 'read_only' }],

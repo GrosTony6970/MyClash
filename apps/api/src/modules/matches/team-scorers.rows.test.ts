@@ -11,6 +11,7 @@ import {
   GONE,
   LYON,
   PARIS,
+  SLOTS,
   TEAMS,
   ZOE,
   hit,
@@ -145,22 +146,54 @@ describe('the names', () => {
     expect(failed()).toBe(true);
   });
 
-  it('keeps an internal key per row, for the team page`s sums (call 15)', async () => {
+  it('keeps an internal key per row, for the team page`s sums (call 15): the Person, else the row', async () => {
     const sheet = [
       onPiste(1, 'red', 3, [ANNA, 1]),
       onPiste(2, 'red', 3, [CHLOE, 2]),
       onPiste(3, 'red', 3, [null, 3]),
-      stamped(hit(4, 'red', 3), null, null),
+      // A force-deleted member's row names no Person: it keeps its own key.
+      onPiste(4, 'red', 3, [GONE, 3]),
+      stamped(hit(5, 'red', 3), null, null),
     ];
     const t = setupSheets([teamBout()], sheet);
     const [found] = await t.service.pricedSheets([BOUT]);
     const names = await scorerNamesOf(t.db.service as never, [found!]);
 
     expect(teamScorers(found!, 'red', names)?.rows.map((row) => row.key)).toEqual([
-      ANNA,
-      CHLOE,
+      `p:person-${ANNA}`,
+      `p:person-${CHLOE}`,
       'n3',
+      GONE,
       'none',
+    ]);
+  });
+
+  it('one Person on two member rows is one row; two namesakes are two', async () => {
+    // Anna renumbered from 1 to 3 (a new row, the old one retired), and a second Anna Martin.
+    const anna = SLOTS.find((slot) => slot.id === ANNA)!;
+    const anna3 = { ...anna, id: 'slot-anna-3', position: 3, is_captain: false };
+    const namesake = {
+      ...anna,
+      id: 'slot-anna-bis',
+      position: 2,
+      person_id: 'person-bis',
+      is_captain: false,
+      persons: { ...anna.persons!, global_person_id: null, global_persons: null },
+    };
+    const retired = { ...anna, retired_at: '2026-12-05T09:30:00Z' };
+    const lyon = { ...TEAMS[0]!, team_slots: [anna3, namesake] };
+    const sheet = [
+      onPiste(1, 'red', 3, [ANNA, 1]),
+      onPiste(2, 'red', 2, ['slot-anna-3', 3]),
+      onPiste(3, 'red', 4, ['slot-anna-bis', 2]),
+    ];
+    const t = setupSheets([teamBout()], sheet, [], [lyon, TEAMS[1]!], [retired, anna3, namesake]);
+
+    const answer = await t.answer();
+
+    expect(answer.red?.rows.map((r) => [r.name, r.position, r.scored, r.fighterSlug])).toEqual([
+      ['Anna Martin', 1, 5, 'anna-martin'],
+      ['Anna Martin', 2, 4, null],
     ]);
   });
 });

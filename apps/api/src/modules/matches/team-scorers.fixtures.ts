@@ -204,19 +204,20 @@ export const LINK_TABLES = {
   event_instructors: { rows: [] },
 };
 
-/** The scorer and the tables around one or more bouts. */
+/** The scorer and the tables around one or more bouts; `slots` is `team_slots`. */
 export function setupSheets(
   bouts: Record<string, unknown>[],
   sheet: Record<string, unknown>[],
   cards: Record<string, unknown>[] = [],
   teams: Record<string, unknown>[] = TEAMS,
+  slots: Record<string, unknown>[] = SLOTS,
 ) {
   const db = mockSupabase({
     matches: { rows: bouts },
     exchanges: { rows: sheet },
     match_penalties: { rows: cards },
     teams: { rows: teams },
-    team_slots: { rows: SLOTS },
+    team_slots: { rows: slots },
     ...LINK_TABLES,
   });
   const service = new ScoringService(db as never, builtInResolver(), {} as never);

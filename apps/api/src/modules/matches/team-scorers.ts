@@ -17,6 +17,8 @@ import type { PricedSheet, Stamp } from './priced-sheets';
 export interface SlotName {
   name: string | null;
   removed: boolean;
+  /** The row's Person; null on a row whose Person was deleted, or a row the read did not find. */
+  personId: string | null;
 }
 
 export interface ScorerNames {
@@ -27,12 +29,17 @@ export interface ScorerNames {
 }
 
 /**
- * A row, with its internal key (call 15): the stamp's member row, `n<number>` for a number with no
- * named member, `none` for a hit with no Fighter recorded. A route strips it (call 18), and puts
- * the row's link in its place (`fighterSlugsOf`, keyed on the member row).
+ * A row, with its internal key (call 15): `p:<Person>` for a member row that names a Person (a
+ * person who changed number, or left and came back, has more than one row: still one person,
+ * rulings 1180, 1282), the member row itself for one with no Person (force-deleted), `n<number>`
+ * for a number with no named member, `none` for a hit with no Fighter recorded. Two namesakes are
+ * two Persons: two rows. `slotId` is the first member row the row met: its link is read on it
+ * (`fighterSlugsOf`, keyed on the member row; every row of one Person links the same page). A route
+ * strips both (call 18, `scorerRowWire`).
  */
 export interface KeyedScorerRow extends Omit<TeamScorerRow, 'fighterSlug'> {
   key: string;
+  slotId: string | null;
 }
 
 export interface KeyedTeamScorers extends Omit<TeamScorers, 'rows'> {
@@ -42,7 +49,7 @@ export interface KeyedTeamScorers extends Omit<TeamScorers, 'rows'> {
 const NONE = 'none';
 
 /**
- * The table of `side`'s team: one row per person on the piste (her member row, so a Reserve on a
+ * The table of `side`'s team: one row per person on the piste (her Person, so a Reserve on a
  * number and the member who held it first are two rows), one per number with no named member, one
  * for the hits with no Fighter recorded. `scored` is what the team gained on the row's Exchanges,
  * `taken` what the other team gained on them (`survivor.ts`' words), by round, then the totals.
@@ -64,8 +71,9 @@ export function teamScorers(
   const rows = new Map<string, KeyedScorerRow>();
   for (const hit of sheet.hits) {
     const stamp = stampOf(hit);
-    const key = keyOf(stamp);
-    const row = rows.get(key) ?? newRow(key, stamp, names, sheet);
+    const named = nameOf(stamp, names);
+    const key = keyOf(stamp, named);
+    const row = rows.get(key) ?? newRow(key, stamp, named, sheet);
     rows.set(key, row);
     const inRound = row.byRound.find((entry) => entry.round === hit.round)!;
     inRound.scored += hit[side];
@@ -81,21 +89,30 @@ export function teamScorers(
   };
 }
 
-function keyOf(stamp: Stamp): string {
+/** The stamped member row's name and Person; none for a stamp with no member row. */
+function nameOf(stamp: Stamp, names: ScorerNames): SlotName {
+  if (stamp.teamSlotId === null) return { name: null, removed: false, personId: null };
+  // A stamped member row the names' read did not return reads as removed: the stamp's key keeps
+  // the row from being deleted (0297), so only a force delete takes the name.
+  return names.bySlot.get(stamp.teamSlotId) ?? { name: null, removed: true, personId: null };
+}
+
+function keyOf(stamp: Stamp, named: SlotName): string {
+  if (named.personId !== null) return `p:${named.personId}`;
   if (stamp.teamSlotId !== null) return stamp.teamSlotId;
   return stamp.position === null ? NONE : `n${stamp.position}`;
 }
 
 /** A row with nothing yet: its number is the first one it took in the bout (ruling 1180). */
-function newRow(key: string, stamp: Stamp, names: ScorerNames, sheet: PricedSheet): KeyedScorerRow {
-  // A stamped member row the names' read did not return reads as removed: the stamp's key keeps
-  // the row from being deleted (0297), so only a force delete takes the name.
-  const named =
-    stamp.teamSlotId === null
-      ? { name: null, removed: false }
-      : (names.bySlot.get(stamp.teamSlotId) ?? { name: null, removed: true });
+function newRow(
+  key: string,
+  stamp: Stamp,
+  { name, removed }: SlotName,
+  sheet: PricedSheet,
+): KeyedScorerRow {
   const byRound: ScorerRound[] = sheet.rounds.map(({ round }) => ({ round, scored: 0, taken: 0 }));
-  return { key, ...named, position: stamp.position, byRound, scored: 0, taken: 0 };
+  const slotId = stamp.teamSlotId;
+  return { key, slotId, name, removed, position: stamp.position, byRound, scored: 0, taken: 0 };
 }
 
 /** A keyed row as the order and the top scorer read it: a bout's, or the team page's totals. */
@@ -122,19 +139,24 @@ export function topOf(rows: readonly RankedRow[]): TopScorer | null {
 }
 
 /**
- * A team's table as the wire carries it: the internal key stripped (call 18), each row's link to
- * its member's fighter page in its place (null for a number, no Fighter recorded, and no page).
+ * A row as the wire carries it, the bout's and the team page's alike: the internal key and member
+ * row stripped (call 18), the link to the member's fighter page in their place (null for a number,
+ * no Fighter recorded, and no page).
  */
+export function scorerRowWire<Row extends { key: string; slotId: string | null }>(
+  { key: _key, slotId, ...row }: Row,
+  slugs: FighterSlugs,
+): Omit<Row, 'key' | 'slotId'> & { fighterSlug: string | null } {
+  return { ...row, fighterSlug: slotId === null ? null : (slugs.get(slotId) ?? null) };
+}
+
+/** A team's table as the wire carries it (`scorerRowWire`). */
 export function teamScorersWire(
   table: KeyedTeamScorers | null,
   slugs: FighterSlugs,
 ): TeamScorers | null {
   if (table === null) return null;
-  const rows = table.rows.map(({ key, ...row }) => ({
-    ...row,
-    fighterSlug: slugs.get(key) ?? null,
-  }));
-  return { ...table, rows };
+  return { ...table, rows: table.rows.map((row) => scorerRowWire(row, slugs)) };
 }
 
 /** The answer of `GET matches/:id/team-scorers` for one bout's sheet. */

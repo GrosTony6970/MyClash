@@ -33,7 +33,11 @@ export async function scorerNamesOf(
   const namedTeams = new Set<string>();
   for (const roster of rosters) {
     for (const member of roster.members) {
-      bySlot.set(member.teamSlotId, { name: member.name, removed: false });
+      bySlot.set(member.teamSlotId, {
+        name: member.name,
+        removed: false,
+        personId: member.personId,
+      });
       namedTeams.add(roster.teamId);
     }
   }
@@ -46,7 +50,8 @@ export async function scorerNamesOf(
       return page as unknown as PromiseLike<PageAnswer<StampedSlot>>;
     }),
   );
-  for (const slot of slots) bySlot.set(slot.id, lineupNameOf(slot));
+  for (const slot of slots)
+    bySlot.set(slot.id, { ...lineupNameOf(slot), personId: slot.person_id });
   return { namedTeams, bySlot };
 }
 

@@ -11,7 +11,13 @@ import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
 import type { PricedSheet } from '../matches/priced-sheets';
 import { ROUND_CODE_EMBEDS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import type { TeamEmbed } from '../matches/side-label';
-import { byNumber, teamScorers, topOf, type ScorerNames } from '../matches/team-scorers';
+import {
+  byNumber,
+  scorerRowWire,
+  teamScorers,
+  topOf,
+  type ScorerNames,
+} from '../matches/team-scorers';
 import { matchFormatContext } from '../matches/time-limit-result';
 import { ownBoutSide } from '../persons/own-bout-side';
 import type { FighterSlugs } from './team-member-links';
@@ -89,19 +95,21 @@ export function teamBoutOf(row: Record<string, unknown>, teamId: string): Public
   };
 }
 
-/** A person's totals, still on the internal key (call 15). */
+/** A person's totals, still on the internal key and her first member row (call 15). */
 interface KeyedTotal extends Omit<PublicTeamScorerRow, 'fighterSlug'> {
   key: string;
+  slotId: string | null;
 }
 
 /**
  * "Who scored" over the team's bouts: each bout's table (`teamScorers`), its rows summed on their
- * internal key: a named row on its member row, never on the number (a Reserve on number 2 and the
- * member who held it elsewhere are two persons). A number with no named member ("Fighter 2") is
- * keyed by its number, so it IS summed across bouts, though two people may have held it: the row
- * names nobody (call 15). A row's number is the one it took in the first of `sheets`. Totals only: rounds of
- * two bouts are not the same round. Null when no bout has a table (ruling 723). On the wire, the key
- * gives way to the row's link (`slugs`).
+ * internal key: a named row on its Person, never on the number or the member row (a Reserve on
+ * number 2 and the member who held it elsewhere are two persons; one person renumbered between
+ * bouts, on two member rows, is one). A number with no named member ("Fighter 2") is keyed by its
+ * number, so it IS summed across bouts, though two people may have held it: the row names nobody
+ * (call 15). A row's number is the one it took in the first of `sheets`. Totals only: rounds of
+ * two bouts are not the same round. Null when no bout has a table (ruling 723). On the wire, the
+ * key gives way to the row's link (`scorerRowWire`).
  */
 export function teamPageScorers(
   sheets: readonly PricedSheet[],
@@ -117,8 +125,16 @@ export function teamPageScorers(
     if (table === null) continue;
     tables += 1;
     fromCards += table.fromCards.reduce((sum, card) => sum + card.points, 0);
-    for (const { key, name, position, removed, scored, taken } of table.rows) {
-      const total = totals.get(key) ?? { key, name, position, removed, scored: 0, taken: 0 };
+    for (const { key, slotId, name, position, removed, scored, taken } of table.rows) {
+      const total = totals.get(key) ?? {
+        key,
+        slotId,
+        name,
+        position,
+        removed,
+        scored: 0,
+        taken: 0,
+      };
       total.scored += scored;
       total.taken += taken;
       totals.set(key, total);
@@ -127,7 +143,7 @@ export function teamPageScorers(
   if (tables === 0) return null;
   const ordered = [...totals.values()].sort(byNumber);
   return {
-    rows: ordered.map(({ key, ...row }) => ({ ...row, fighterSlug: slugs.get(key) ?? null })),
+    rows: ordered.map((row) => scorerRowWire(row, slugs)),
     fromCards,
     top: topOf(ordered),
   };
