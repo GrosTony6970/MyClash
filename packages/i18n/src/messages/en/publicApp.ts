@@ -1191,6 +1191,8 @@ export const publicApp = {
       pools: 'Pools',
       swiss: 'Swiss',
     },
+    // An empty place on the podium.
+    podiumTbd: 'TBD',
     backToEventHome: 'Back to event home',
     recapTitle: 'Recap',
     poolMatchesSearch: 'Search matches (fighter, round, club…)',

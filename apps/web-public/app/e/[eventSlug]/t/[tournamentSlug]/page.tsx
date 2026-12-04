@@ -32,6 +32,7 @@ import { PoolsCompositionView } from './PoolsCompositionView';
 import { ParticipantsTab, type ParticipantsTabEntry } from './ParticipantsTab';
 import { TeamsPanel } from './TeamsPanel';
 import { fetchTournamentTeams } from './tournament-teams';
+import { podiumLabels } from './podium-labels';
 import { teamHrefsOf } from '../../_components/team-link';
 import { FinalRankingTab } from './FinalRankingTab';
 import { StatsTab } from './StatsTab';
@@ -439,6 +440,7 @@ export default async function TournamentPage({ params }: Props) {
                   <MedalPodium
                     podium={podium}
                     showBronze={!!podium.bronze || !!podium.fourth}
+                    labels={podiumLabels(t)}
                     hrefOf={(place) => teamHrefs[place.sideId ?? ''] ?? null}
                   />
                 </div>

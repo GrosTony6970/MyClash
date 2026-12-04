@@ -3,13 +3,17 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTranslator, getMessages } from '@myclash/i18n';
 import { MedalPodium } from '@myclash/ui';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 // Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { FinalRankingTab } from './FinalRankingTab';
 import { StandingsTable } from './StandingsTable';
+import { podiumLabels } from './podium-labels';
 import { derivePodium, toStandingRow, type BracketSlot } from './tournament-data';
+
+const LABELS = podiumLabels(createTranslator(getMessages('en')));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../../../../src/lib/supabase-browser', () => ({ useRealtimeWithFallback: () => {} }));
@@ -157,7 +161,9 @@ describe('a team`s name leads to its page', () => {
     const podium = derivePodium([TEAM_FINAL])!;
     const hrefOf = (place: { sideId?: string | null }) =>
       place.sideId === 'team-paris' ? PARIS_PAGE : null;
-    container.innerHTML = renderToStaticMarkup(<MedalPodium podium={podium} hrefOf={hrefOf} />);
+    container.innerHTML = renderToStaticMarkup(
+      <MedalPodium podium={podium} hrefOf={hrefOf} labels={LABELS} />,
+    );
 
     expect(linksOf(container)).toEqual([['Paris Rapiers', PARIS_PAGE]]);
     expect(container.textContent).toContain('Lyon Blades');
@@ -186,7 +192,7 @@ describe('an individual Tournament draws what it drew before', () => {
     const podium = derivePodium([FIGHTER_FINAL])!;
 
     expect(
-      renderToStaticMarkup(<MedalPodium podium={podium} showBronze={false} />),
+      renderToStaticMarkup(<MedalPodium podium={podium} showBronze={false} labels={LABELS} />),
     ).toMatchInlineSnapshot(
       `"<div class="w-full"><h3 class="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Podium</h3><div class="mx-auto flex w-fit items-end justify-center gap-3"><div class="flex w-[120px] flex-col items-center" role="status"><span class="mb-1 text-2xl leading-none" aria-hidden="true">🥈</span><div class="flex w-full items-end justify-center rounded-t-md bg-slate-100 border border-slate-300 border-t-2 border-t-slate-400 h-[72px]"></div><div class="mt-2 flex min-h-[2.5em] w-full items-start justify-center px-0.5 text-xs"><span class="text-center font-semibold leading-tight break-words text-slate-900">Mary Somerville</span></div></div><div class="flex w-[120px] flex-col items-center" role="status"><span class="mb-1 text-2xl leading-none" aria-hidden="true">🥇</span><div class="flex w-full items-end justify-center rounded-t-md bg-amber-50 border border-amber-300 border-t-2 border-t-amber-400 h-[96px]"></div><div class="mt-2 flex min-h-[2.5em] w-full items-start justify-center px-0.5 text-xs"><span class="text-center font-semibold leading-tight break-words text-slate-900">Ada Lovelace</span></div></div></div></div>"`,
     );

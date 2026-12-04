@@ -185,9 +185,17 @@ describe('MatchCard on a team bout', () => {
 });
 
 describe('MedalPodium on a team', () => {
+  const LABELS = {
+    title: 'Podium',
+    gold: 'Gold',
+    silver: 'Silver',
+    bronze: 'Bronze',
+    fourth: '4th',
+    tbd: 'TBD',
+  };
   it('draws the chip before a team name and none before a Fighter', () => {
     const draw = (gold: { fighterName: string; colour?: string }) =>
-      renderToStaticMarkup(<MedalPodium podium={{ gold }} />);
+      renderToStaticMarkup(<MedalPodium podium={{ gold }} labels={LABELS} />);
     expect(draw({ fighterName: 'Les Lions', colour: 'green' })).toContain('bg-green-');
     expect(draw({ fighterName: 'Marie' })).not.toContain('rounded-full ring-1');
   });

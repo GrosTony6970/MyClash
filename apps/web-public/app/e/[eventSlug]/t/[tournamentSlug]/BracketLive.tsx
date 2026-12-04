@@ -25,6 +25,7 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { refereeRoleLabel } from '@/components/me/referee-role';
+import { podiumLabels } from './podium-labels';
 import type { BracketSlot } from './page';
 
 interface Props {
@@ -258,7 +259,11 @@ export function BracketLive({
     >
       {podium && podiumDecided && (
         <div className="mb-6 rounded-xl border border-border bg-surface p-4 shadow-sm">
-          <MedalPodium podium={podium} showBronze={!!podium.bronze || !!podium.fourth} />
+          <MedalPodium
+            podium={podium}
+            showBronze={!!podium.bronze || !!podium.fourth}
+            labels={podiumLabels(t)}
+          />
         </div>
       )}
       {hasReferees && (

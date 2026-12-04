@@ -1190,6 +1190,7 @@ export const publicApp = {
       pools: 'Poules',
       swiss: 'Suisse',
     },
+    podiumTbd: 'À déterminer',
     backToEventHome: "Retour à l'accueil de l'événement",
     recapTitle: 'Récap',
     poolMatchesSearch: 'Rechercher un match (combattant, manche, club…)',

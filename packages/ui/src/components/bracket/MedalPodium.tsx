@@ -6,8 +6,11 @@ export interface MedalPodiumProps {
   podium: PodiumData;
   /** When false, bronze and 4th tiles are hidden even if their fighters are provided. */
   showBronze?: boolean;
-  /** Optional labels — sourced from i18n by the parent. */
-  labels?: {
+  /**
+   * The words, from the parent's dictionary. Required: the podium has no words of its own, so a
+   * French page never shows English (hard rule 6).
+   */
+  labels: {
     title: string;
     gold: string;
     silver: string;
@@ -19,27 +22,13 @@ export interface MedalPodiumProps {
   hrefOf?: (fighter: PodiumFighter) => string | null;
 }
 
-const DEFAULT_LABELS = {
-  title: 'Podium',
-  gold: 'Gold Medal',
-  silver: 'Silver Medal',
-  bronze: 'Bronze Medal',
-  fourth: '4th Place',
-  tbd: 'TBD',
-};
-
 /**
  * Three-step podium with gold centred (tallest), silver left, bronze right.
  * 4th place renders as a flat ribbon below the podium. When `showBronze`
  * is false (no bronze match wired up), the bronze step and 4th ribbon are
  * both hidden — matching the partial-bracket display path.
  */
-export function MedalPodium({
-  podium,
-  showBronze = true,
-  labels = DEFAULT_LABELS,
-  hrefOf,
-}: MedalPodiumProps) {
+export function MedalPodium({ podium, showBronze = true, labels, hrefOf }: MedalPodiumProps) {
   return (
     <div className="w-full">
       <h3 className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
