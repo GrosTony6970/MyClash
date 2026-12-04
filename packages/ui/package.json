@@ -17,6 +17,10 @@
     "./on-piste": {
       "types": "./dist/on-piste/index.d.ts",
       "default": "./dist/on-piste/index.js"
+    },
+    "./team-show": {
+      "types": "./dist/team-show/index.d.ts",
+      "default": "./dist/team-show/index.js"
     }
   },
   "scripts": {

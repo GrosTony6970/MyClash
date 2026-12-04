@@ -17,6 +17,7 @@ import { statusHelp as enStatusHelp } from '../messages/en/statusHelp.js';
 import { actions as enActions } from '../messages/en/actions.js';
 import { auth as enAuth } from '../messages/en/auth.js';
 import { legal as enLegal } from '../messages/en/legal.js';
+import { tv as enTv } from '../messages/en/tv.js';
 import { publicApp as enPublicApp } from '../messages/en/publicApp.js';
 import { app as frApp } from '../messages/fr/app.js';
 import { common as frCommon } from '../messages/fr/common.js';
@@ -29,6 +30,7 @@ import { statusHelp as frStatusHelp } from '../messages/fr/statusHelp.js';
 import { actions as frActions } from '../messages/fr/actions.js';
 import { auth as frAuth } from '../messages/fr/auth.js';
 import { legal as frLegal } from '../messages/fr/legal.js';
+import { tv as frTv } from '../messages/fr/tv.js';
 import { publicApp as frPublicApp } from '../messages/fr/publicApp.js';
 
 export const messages = {
@@ -44,6 +46,7 @@ export const messages = {
     actions: enActions,
     auth: enAuth,
     legal: enLegal,
+    tv: enTv,
     publicApp: enPublicApp,
   },
   fr: {
@@ -58,6 +61,7 @@ export const messages = {
     actions: frActions,
     auth: frAuth,
     legal: frLegal,
+    tv: frTv,
     publicApp: frPublicApp,
   },
 } as const;

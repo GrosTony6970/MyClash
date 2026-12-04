@@ -25,6 +25,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { TVScoreboard, useDisplayMirror, useFullscreen } from '@myclash/ui';
+import { TeamShowLines } from '@myclash/ui/team-show';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 
@@ -74,6 +75,7 @@ export default function DisplayPage({ params }: { params: Promise<{ matchId: str
         supabaseClient={getSupabaseBrowser()}
         onBoutOver={toNextBout}
         mirror={mirror}
+        teamShow={TeamShowLines}
         pollMs={1500}
       />
     </>

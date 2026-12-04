@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ClockSnapshot, ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
 import { deriveFreshness, livePollMs, type Freshness } from './realtime-freshness';
 import { readLiveMatch } from './live-match-read';
+import { NO_SIDE_ROWS, sideRowsAfter, type SideRows } from './side-rows';
 import { createCoalescer, type Coalescer } from './coalesce';
 import { keepOnPiste, type LiveDisplayMatch, type OnPisteMemory } from './on-piste-memory';
 
@@ -128,6 +129,7 @@ export function useLiveMatch(
 ): UseLiveMatchResult {
   const [match, setMatch] = useState<LiveDisplayMatch | null>(null);
   const onPiste = useRef<OnPisteMemory>({ red: null, blue: null });
+  const sideRows = useRef<SideRows>(NO_SIDE_ROWS);
   const [penalties, setPenalties] = useState<Penalty[]>([]);
   const [protests, setProtests] = useState<MatchProtest[]>([]);
   const [exchanges, setExchanges] = useState<ExchangeRow[]>([]);
@@ -161,13 +163,15 @@ export function useLiveMatch(
     const kept = keepOnPiste(read.match, onPiste.current);
     onPiste.current = kept.memory;
     setMatch(kept.match);
-    if (read.penalties) setPenalties(read.penalties);
-    if (read.protests) setProtests(read.protests);
-    if (read.exchanges) setExchanges(read.exchanges);
-    if (read.clock) {
-      setClock(read.clock);
-      setElapsedMs(computeElapsedMs(read.clock));
-    }
+    // A side read that failed keeps its rows of this bout only: the piste TV keeps this hook
+    // from bout to bout. A kept row is the same object, so its state does not change.
+    const rows = sideRowsAfter(read, matchId, sideRows.current);
+    sideRows.current = rows;
+    setPenalties(rows.penalties);
+    setProtests(rows.protests);
+    setExchanges(rows.exchanges);
+    setClock(rows.clock);
+    setElapsedMs(rows.clock ? computeElapsedMs(rows.clock) : 0);
   }, [apiBaseUrl, matchId]);
 
   // Initial fetch

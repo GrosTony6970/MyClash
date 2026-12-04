@@ -218,13 +218,23 @@ function relativeLuminance(hex: string): number {
  * 3:1, not 4.5: on dark the side colour is the stage's score, initials
  * ring and timeline dots — large or non-text. Only brown was under it,
  * 2.84:1 on the stage (D36); the default corners are returned as they are.
+ *
+ * `text: 'small'` is for small text on dark, as the TV's team lines at
+ * `text-stage-club` (large only on a 1920 px screen): it lightens the same
+ * way until 4.5:1 on the dark page, so the default red and blue move too
+ * (4.17:1 and 3.90:1 on the stage as they are, D36). On light every colour
+ * is already darkened to text's 4.5:1, so it changes nothing there.
  */
-export function legibleOn(hex: string, bg: 'dark' | 'light'): string {
+export function legibleOn(
+  hex: string,
+  bg: 'dark' | 'light',
+  text: 'large' | 'small' = 'large',
+): string {
   const lum = relativeLuminance(hex);
   if (bg === 'dark' && lum < 0.08) return '#e2e8f0'; // too dark on dark → light slate
   if (bg === 'light' && lum > 0.6) return '#1f2937'; // too light on light → dark slate
   if (bg === 'light') return darkenUntilReadable(hex);
-  return lightenUntilVisible(hex);
+  return lightenUntilVisible(hex, text === 'small' ? 4.5 : 3);
 }
 
 /** Relative luminance of #fafaf9, the light page. */
@@ -233,8 +243,8 @@ const LIGHT_PAGE_LUM = relativeLuminance('#fafaf9');
 /** Relative luminance of #0f172a, the dark page. */
 const DARK_PAGE_LUM = relativeLuminance('#0f172a');
 
-/** Mix a hex toward white in small steps until it is 3:1 on the dark page. */
-function lightenUntilVisible(hex: string): string {
+/** Mix a hex toward white in small steps until it is `ratio`:1 on the dark page. */
+function lightenUntilVisible(hex: string, ratio: number): string {
   const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex.trim());
   if (!m) return hex;
   const rgb = [m[1]!, m[2]!, m[3]!].map((h) => parseInt(h, 16));
@@ -249,7 +259,7 @@ function lightenUntilVisible(hex: string): string {
       .join('');
   for (let t = 0; t < 1; t += 0.02) {
     const candidate = toHex(t);
-    if ((relativeLuminance(candidate) + 0.05) / (DARK_PAGE_LUM + 0.05) >= 3) {
+    if ((relativeLuminance(candidate) + 0.05) / (DARK_PAGE_LUM + 0.05) >= ratio) {
       return t === 0 ? hex : candidate;
     }
   }

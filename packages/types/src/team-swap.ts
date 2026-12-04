@@ -4,21 +4,27 @@
  * to no page through the package root. The API asks the refusal after a settings merge (a team
  * Tournament only) and on every club ruleset's save; the screens before they send. The pad and
  * slice 4's TV ask `swapDue`, which takes the rule from `ruleInForce`, never `matchFormat.teamSwap`
- * raw (slice 3 plan, calls 3, 4 and 8). Four values come from `@myclash/rules`, each with its §7.3
- * row because the server calls it on the same input: survivor's refusal and `teamIsOut`, asked
- * here, and `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call
- * 18). "Is a swap due" is arithmetic over numbers the caller holds (call 4).
+ * raw (slice 3 plan, calls 3, 4 and 8); the TV's `swapCountdown` reads the same rule forward
+ * (slice 4, call 25). Six values come from `@myclash/rules`, each with its §7.3 row because the
+ * server calls it on the same input: survivor's refusal and `teamIsOut`, asked here,
+ * `effectiveTimeLimitSeconds` and `pendingLevelStep`, asked by `swapClockOf`, and `survivorInForce`
+ * and `pointsTaken`, re-exported for the pad's survivor tally (call 18). "Is a swap due" is
+ * arithmetic over numbers the caller holds (call 4); the counters the pad and the TV both read are
+ * built here (`swapPoints`, `swapClockOf`, `usedUpNumbers`; slice 4, call 26).
  */
 import {
+  effectiveTimeLimitSeconds,
+  pendingLevelStep,
   survivorRefusal,
   teamIsOut,
   type LevelStep,
   type MatchFormatConfig,
+  type PhaseType,
   type SurvivorFormat,
   type SurvivorRefusal,
   type SurvivorSide,
 } from '@myclash/rules/pad';
-import type { BoutTeam } from './lineups';
+import type { BoutTeamAnswer } from './lineups';
 
 /**
  * Survivor on the pad: the scorer's own test, count and "out" (call 18), for the tally, the End and
@@ -102,6 +108,70 @@ export interface SurvivorCue {
   named: boolean;
 }
 
+/**
+ * A board's number as a points rule reads it: itself on a board that counts up; on one that counts
+ * down from the cap, the points the other side earned, `cap − score`. Its own inverse: it turns a
+ * count of earned points back into the number such a board shows (the TV's "swap at 10").
+ */
+export const pointsRead = (
+  score: number,
+  format: Pick<MatchFormatConfig, 'scoringDirection' | 'pointCap'>,
+): number => (format.scoringDirection === 'reverse_zero_loses' ? format.pointCap - score : score);
+
+/** The points a points rule counts (call 10; ruling 1284): the board as shown, cards included. */
+export function swapPoints(
+  board: { redScore: number; blueScore: number },
+  format: Pick<MatchFormatConfig, 'scoringDirection' | 'pointCap'>,
+): number {
+  return Math.max(pointsRead(board.redScore, format), pointsRead(board.blueScore, format));
+}
+
+/** What `swapClockOf` reads of a bout: its format, where it is fought, and its clock's steps. */
+export interface SwapClockArgs {
+  matchFormat: MatchFormatConfig;
+  phaseType: PhaseType | null | undefined;
+  matchNumberLabel: string | null | undefined;
+  /** The open round, from 1. */
+  round: number;
+  /** The clock's `levelResolutionSteps`: the steps of the level chain the round has taken. */
+  levelSteps: number;
+}
+
+/**
+ * Where a bout's clock stands, all but the time. The step applied is the chain's, whatever the
+ * board (call 11): `pendingLevelStep(…, levelSteps − 1)`. Never the pad's `levelApplied`, which is
+ * null once a hit breaks the level: a hit in extra time is the ordinary case, and the period must
+ * stay extra time after it.
+ */
+export function swapClockOf(args: SwapClockArgs): Omit<SwapClock, 'elapsedMs'> {
+  const { matchFormat, round, levelSteps } = args;
+  const phase = args.phaseType ?? undefined;
+  const label = args.matchNumberLabel;
+  const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
+  const appliedStep =
+    levelSteps > 0 ? pendingLevelStep(matchFormat, phase, label, levelSteps - 1) : null;
+  return { limitMs: limit === null ? null : limit * 1000, round, levelSteps, appliedStep };
+}
+
+/** The Slot numbers survivor has used up on each side (call 22): the proposal skips them. */
+export type UsedUp = Readonly<Record<SwapCorner['color'], readonly number[]>>;
+
+/**
+ * The Slot numbers survivor has used up on each side (call 22): taken N or more, N the `every` of
+ * the rule in force. Null when none is, or when the bout is not fought under survivor.
+ */
+export function usedUpNumbers(
+  format: SwapFormat,
+  survivor: SwapCounters['survivor'],
+): UsedUp | null {
+  const every = ruleInForce(format)?.every;
+  if (!survivor || every === undefined) return null;
+  const of = ({ taken }: SurvivorCue) =>
+    Object.entries(taken.byNumber).flatMap(([n, points]) => (points >= every ? [Number(n)] : []));
+  const usedUp = { red: of(survivor.red), blue: of(survivor.blue) };
+  return usedUp.red.length + usedUp.blue.length > 0 ? usedUp : null;
+}
+
 /** The period a swap is counted in (call 11). */
 export interface SwapPeriod {
   /** `r<round>` for an exchange or point rule; `r<round>:s<step>` for a time rule. */
@@ -171,8 +241,91 @@ export function swapDue(
       : rule.who === 'alternating'
         ? passed - (passed % 2 === own ? 0 : 1)
         : 0;
-  const key = `${corner.teamId}:${period.key}`;
+  const key = answerKey(corner, period);
   return k > 0 && k > (answers[key] ?? 0) ? { key, k } : null;
+}
+
+/** When `corner`'s next swap falls, as the TV shows it (slice 4, call 25). */
+export type SwapCountdown =
+  | { kind: 'now' }
+  | { kind: 'seconds'; msLeft: number }
+  | { kind: 'exchanges'; left: number }
+  /** The `points` count it falls at: `swapPoints`'s, cards in (ruling 1284), earned when down. */
+  | { kind: 'points'; at: number }
+  /** Survivor: by `number` (the one on the piste), of N; or, `number` null, in all, of `size × N`. */
+  | { kind: 'taken'; taken: number; of: number | null; number: number | null };
+
+/**
+ * When is `corner`'s next swap (call 25): `swapDue`'s rule read forward, from the same
+ * `swapPeriod` and `swapsPassed`, so a count ends exactly where `swapDue` turns due. "Now" while
+ * `swapDue` gives a swap. Else the side's next own k past the highest swap passed or answered (an
+ * answered swap never comes back): every k together, red odd and blue even one team at a time
+ * (decision 4). Null with no rule in force, a `who` or a `count` this copy does not know, a time
+ * count's next k at or past the period's limit or in sudden death, and once a side is out under
+ * survivor. Display only: the server never acts on it.
+ */
+export function swapCountdown(
+  format: SwapFormat,
+  corner: SwapCorner,
+  counters: SwapCounters,
+  answers: SwapAnswers,
+): SwapCountdown | null {
+  const rule = ruleInForce(format);
+  if (rule === null) return null;
+  if (swapDue(format, corner, counters, answers)) return { kind: 'now' };
+  if (rule.who === 'own') return survivorLeft(rule.every, corner.color, counters.survivor);
+  if (!(rule.every > 0)) return null;
+  const period = swapPeriod({ ...counters, count: rule.count });
+  const reached = Math.max(
+    swapsPassed(rule, counters, period),
+    answers[answerKey(corner, period)] ?? 0,
+  );
+  const next = nextOwn(rule.who, corner.color, reached);
+  if (next === null) return null;
+  const at = next * rule.every;
+  if (rule.count === 'exchanges') return { kind: 'exchanges', left: at - counters.exchanges };
+  if (rule.count === 'points') return { kind: 'points', at };
+  if (rule.count !== 'seconds' || period.periodMs === null) return null;
+  const limit = period.periodLimitMs;
+  const atMs = at * 1000;
+  return limit === null || atMs < limit
+    ? { kind: 'seconds', msLeft: atMs - period.periodMs }
+    : null;
+}
+
+/** The side's first own k past `reached`: every k together; red odd, blue even one at a time. */
+function nextOwn(
+  who: TeamSwapRule['who'],
+  color: SwapCorner['color'],
+  reached: number,
+): number | null {
+  if (who === 'together') return reached + 1;
+  if (who !== 'alternating') return null;
+  const own = color === 'red' ? 1 : 0;
+  return (reached + 1) % 2 === own ? reached + 1 : reached + 2;
+}
+
+/** The key an answer to `corner`'s swap is held under, in `period`. */
+function answerKey(corner: SwapCorner, period: SwapPeriod): string {
+  return `${corner.teamId}:${period.key}`;
+}
+
+/** Survivor's count (call 25): null once a side is out, as `survivorDue`. */
+function survivorLeft(
+  every: number,
+  color: SwapCorner['color'],
+  survivor: SwapCounters['survivor'],
+): SwapCountdown | null {
+  if (survivor === null || !(every > 0)) return null;
+  if (isOut(survivor.red, every) || isOut(survivor.blue, every)) return null;
+  const { taken } = survivor[color];
+  const number = countedNumber(survivor[color]);
+  return {
+    kind: 'taken',
+    number,
+    taken: number === null ? totalTaken(taken) : (taken.byNumber[number] ?? 0),
+    of: number !== null ? every : taken.size === null ? null : taken.size * every,
+  };
 }
 
 /**
@@ -193,13 +346,26 @@ function survivorDue(
 ): SwapDue | null {
   if (survivor === null || !(every > 0)) return null;
   if (isOut(survivor.red, every) || isOut(survivor.blue, every)) return null;
-  const { taken, onPiste, named } = survivor[corner.color];
-  const number = named ? onPiste : null;
+  const { taken } = survivor[corner.color];
+  const number = countedNumber(survivor[corner.color]);
   const key = `${corner.teamId}:own:${number === null ? 'total' : `n${number}`}`;
-  const total = Object.values(taken.byNumber).reduce((sum, n) => sum + n, taken.unnumbered);
   const onNumber = number === null ? 0 : (taken.byNumber[number] ?? 0);
-  const k = number === null ? Math.floor(total / every) : onNumber >= every ? 1 : 0;
+  const k = number === null ? Math.floor(totalTaken(taken) / every) : onNumber >= every ? 1 : 0;
   return k > 0 && k > (answers[key] ?? 0) ? { key, k } : null;
+}
+
+/**
+ * The Slot number a survivor side is counted on, for the cue and the countdown alike: the number on
+ * the piste of a named side; null for a side with no names or nobody known on (ruling 1188), which
+ * is counted on its total.
+ */
+function countedNumber({ named, onPiste }: SurvivorCue): number | null {
+  return named ? onPiste : null;
+}
+
+/** The points a side took in total: every number's and those with none. */
+function totalTaken(taken: SurvivorCue['taken']): number {
+  return Object.values(taken.byNumber).reduce((sum, n) => sum + n, taken.unnumbered);
 }
 
 /** `teamIsOut` on the cue's own count; a side with no size known is not out. */
@@ -224,7 +390,7 @@ function swapsPassed(rule: TeamSwapRule, counters: SwapCounters, period: SwapPer
  * Has `team` anyone to swap to (call 15)? One Slot and no Reserve: nobody. A roster that could not
  * be read gets the cue: a cue is harmless. No team: nothing to swap.
  */
-export function canSwap(team: BoutTeam | 'unknown' | null): boolean {
+export function canSwap(team: BoutTeamAnswer): boolean {
   if (team === null) return false;
   if (team === 'unknown') return true;
   return team.size > 1 || team.members.some((member) => member.position === null);

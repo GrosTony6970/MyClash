@@ -35,6 +35,8 @@ export function liveSheet(
  * snapshot (its winner stays, ruling 247), so each closed round's score is in the key too. A void
  * in a round the doubles limit wiped moves no score (it stays 0-0), so the live sheet's counts are
  * in the key as well (closing review 2, M1). Null unless `hasScorers`: then no table, and no read.
+ * Its twin is the TV's `scorersKey` (`packages/ui/src/team-show/top-scorer.ts`): the TV's payload
+ * has no closed rounds, so it counts every Exchange row in their place; change both together.
  */
 export function scorersBoard(
   match: Pick<

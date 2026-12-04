@@ -30,7 +30,7 @@ import type {
   PhaseType,
   TournamentScoringConfig,
 } from '@myclash/types';
-import type { OnPisteAnswer } from '@myclash/types/lineups';
+import type { BoutTeamAnswer, OnPisteAnswer, OnPisteRow } from '@myclash/types/lineups';
 
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
 
@@ -108,6 +108,18 @@ export interface ExchangeRow {
   afterblow_value?: number | null;
   red_position?: number | null;
   blue_position?: number | null;
+  /**
+   * Raw columns (`listExchanges` spreads the row, `select('*')`), read by the TV's team lines
+   * (slice 4, calls 23, 17 and 24): what each side gained, priced when the row was written by the
+   * server's one pricer; the member each team had on (0297; null with no stamp); the row this one
+   * corrects (0019); and the server's time of the row. Optional: absent from a row the pad built.
+   */
+  red_score_delta?: number;
+  blue_score_delta?: number;
+  red_team_slot_id?: string | null;
+  blue_team_slot_id?: string | null;
+  corrected_exchange_id?: string | null;
+  recorded_at?: string;
 }
 
 /**
@@ -125,6 +137,14 @@ export interface ClockEvent {
   reason?: string | null;
   /** Signed correction applied by an `adjust_time` event, or by a step of extra time. */
   adjustmentMs?: number | null;
+  /**
+   * True on the `reset_clock` that puts a new round of a best-of bout to zero; absent on the
+   * referee's Reset (the `round_advance` row itself is not sent). The TV's swap answers start the
+   * open round here (slice 4, call 24). An API that sends the bout's teams (`DisplayMatch.redTeam`)
+   * always sends this mark (both slice 4b); the TV asks no answer of an older one, which sends no
+   * teams. Optional on the wire all the same.
+   */
+  opensRound?: boolean;
 }
 
 /** One row of `GET /matches/:id/penalties` (a raw `match_penalties` record). */
@@ -171,6 +191,11 @@ export interface Penalty {
   voided: boolean;
   /** ISO timestamp the penalty was applied. */
   occurred_at?: string;
+  /**
+   * The server's time of the row (raw column, NOT NULL): the TV's swap answers place a card on
+   * either side of a clock reset by it (slice 4, call 24). Absent from a row the pad built.
+   */
+  recorded_at?: string;
   /** Match-clock position (accumulated active ms) when recorded — drives
    *  the timeline's match-clock time. Null for legacy rows. */
   clock_time_ms?: number | null;
@@ -270,6 +295,19 @@ export interface DisplayMatch {
    */
   redOnPiste?: OnPisteAnswer;
   blueOnPiste?: OnPisteAnswer;
+  /**
+   * A team side's size and named members, as the bout's summary carries them (slice 4, call 27):
+   * null on a Fighter's side and for a team that cannot be sent; 'unknown' when the rosters could
+   * not be read. Absent from an API of before slice 4: not known (deploy skew).
+   */
+  redTeam?: BoutTeamAnswer;
+  blueTeam?: BoutTeamAnswer;
+  /**
+   * The bout's live line-up rows: who is next (`proposedFresh`) and since when each Fighter is on
+   * (`onPisteRow`). Null on a bout of no team; 'unknown' when they could not be read. Absent from
+   * an API of before slice 4: not known (deploy skew).
+   */
+  lineups?: OnPisteRow[] | 'unknown' | null;
   /** Fighter photos for the scoreboard avatar — resolved server-side from
    *  the global identity (global_persons.photo_url). Null when the fighter
    *  has no photo or isn't linked to a global person. */

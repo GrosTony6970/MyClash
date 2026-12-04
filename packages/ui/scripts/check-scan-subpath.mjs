@@ -1,16 +1,73 @@
 /**
- * The camera scanner stays behind `@myclash/ui/scan`.
+ * The camera scanner stays behind `@myclash/ui/scan`, and the TV's team lines behind
+ * `@myclash/ui/team-show`.
  *
  * Run by `@myclash/ui`'s own build (it lives here, not in /scripts, because the web Dockerfiles copy only packages), right after tsc, because a vitest test cannot see
  * the dist it is part of (turbo's `^build` does not build the package's own dist first).
- * Two promises, both invisible to the typechecker:
+ * Three promises, all invisible to the typechecker:
  *   1. `dist/scan/decoder.js` still loads jsQR with a dynamic `import('jsqr')`. Compiled as
  *      `require` it would put ~13KB in every page of every app that reaches the subpath.
  *   2. `dist/index.js` (the root barrel, shipped to every app) never mentions the scanner.
+ *   3. No file the root barrel reaches requires the team lines (slice 4, call 28): a walk of the
+ *      require graph from `dist/index.js` through every relative `require`, so a leak through any
+ *      root module is seen, not only through the two a text test would read. No file reached may
+ *      require a path into `dist/team-show/`, nor `@myclash/types/team-swap` or
+ *      `@myclash/types/lineups`, whose values the lines carry (`packages/ui` takes only types
+ *      from both, which compile to nothing), nor the subpath by its own name
+ *      (`@myclash/ui/team-show`).
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** Packages whose values only the team lines may load, and the lines' own subpath by name. */
+export const TEAM_SHOW_ONLY = [
+  '@myclash/types/team-swap',
+  '@myclash/types/lineups',
+  '@myclash/ui/team-show',
+];
+
+const REQUIRE = /\brequire\(\s*["']([^"']+)["']\s*\)/gu;
+
+/** The emitted file a relative `require` loads; null when none is there. */
+function resolveRequire(fromFile, specifier) {
+  const base = resolve(dirname(fromFile), specifier);
+  const found = [base, `${base}.js`, join(base, 'index.js')].find(
+    (path) => path.endsWith('.js') && existsSync(path),
+  );
+  return found ?? null;
+}
+
+/** The broken promises of the root's require graph: each names the file and what it requires. */
+export function checkRootWalk(distDir, forbidden = TEAM_SHOW_ONLY) {
+  const problems = [];
+  const teamShow = join(distDir, 'team-show') + sep;
+  const seen = new Set();
+  const queue = [join(distDir, 'index.js')];
+  while (queue.length > 0) {
+    const file = queue.shift();
+    if (seen.has(file) || !existsSync(file)) continue;
+    seen.add(file);
+    const where = relative(distDir, file).split(sep).join('/');
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(REQUIRE)) {
+      if (forbidden.some((name) => specifier === name || specifier.startsWith(`${name}/`))) {
+        problems.push(`dist/${where} requires ${specifier}: only @myclash/ui/team-show may.`);
+        continue;
+      }
+      if (!specifier.startsWith('.')) continue;
+      const target = resolveRequire(file, specifier);
+      if (target === null) continue;
+      if (target.startsWith(teamShow)) {
+        problems.push(
+          `dist/${where} requires ${specifier}: the team lines must stay off the root.`,
+        );
+        continue;
+      }
+      queue.push(target);
+    }
+  }
+  return problems;
+}
 
 /** Returns the list of broken promises; empty when the dist is as promised. */
 export function checkUiScanSubpath(distDir) {
@@ -29,7 +86,7 @@ export function checkUiScanSubpath(distDir) {
       `${indexPath} mentions the scanner: it must only be reachable from @myclash/ui/scan.`,
     );
   }
-  return problems;
+  return [...problems, ...checkRootWalk(distDir)];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -30,7 +30,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import ts from 'typescript';
 
 const APP_ROOT = join(__dirname, '..', '..');
@@ -139,12 +139,30 @@ function importsHookAsValue(source: ts.SourceFile, hook: string, moduleName: str
 }
 
 describe('the pad reads its match events once', () => {
-  const files = SCANNED.flatMap((dir) => sourceFiles(join(APP_ROOT, dir)));
+  /**
+   * Every file walked and parsed ONCE, before the cases. Parsed per case, the ~460 files cost each
+   * case 1.5 s under coverage on a desk machine, and the first case passed 5 s in CI's loaded
+   * coverage run (PR #122). The walk and the parse get their own generous timeout here.
+   */
+  let parsed: ReadonlyArray<{ repoPath: string; source: ts.SourceFile }> = [];
+  beforeAll(() => {
+    parsed = SCANNED.flatMap((dir) => sourceFiles(join(APP_ROOT, dir))).map((file) => {
+      const repoPath = relative(APP_ROOT, file).split(sep).join('/');
+      const source = ts.createSourceFile(
+        repoPath,
+        readFileSync(file, 'utf8'),
+        ts.ScriptTarget.Latest,
+        /* setParentNodes */ false,
+        repoPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      );
+      return { repoPath, source };
+    });
+  }, 60_000);
 
   it('finds the files it is meant to be scanning', () => {
     // A walk that silently returns nothing would make every assertion below
     // pass. `MatchView` is the component this whole arrangement exists for.
-    const repoPaths = files.map((f) => relative(APP_ROOT, f).split(sep).join('/'));
+    const repoPaths = parsed.map((p) => p.repoPath);
     expect(repoPaths).toContain('src/components/MatchView.tsx');
     expect(repoPaths).toContain('src/components/MatchCorrectionsDrawer.tsx');
     expect(repoPaths).toContain('app/matches/[matchId]/page.tsx');
@@ -153,16 +171,8 @@ describe('the pad reads its match events once', () => {
   for (const { hook, module, owner, testedBy } of SINGLE_READER) {
     it(`only ${owner} calls ${hook}`, () => {
       const callers: string[] = [];
-      for (const file of files) {
-        const repoPath = relative(APP_ROOT, file).split(sep).join('/');
+      for (const { repoPath, source } of parsed) {
         if (repoPath === owner || repoPath === testedBy) continue;
-        const source = ts.createSourceFile(
-          repoPath,
-          readFileSync(file, 'utf8'),
-          ts.ScriptTarget.Latest,
-          /* setParentNodes */ false,
-          repoPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-        );
         if (importsHookAsValue(source, hook, module)) callers.push(repoPath);
       }
       expect(callers, `${hook} must be read only by ${owner}`).toEqual([]);

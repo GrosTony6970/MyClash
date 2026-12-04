@@ -210,6 +210,27 @@ describe('ClockService.computeClockState', () => {
     expect(state.startedAt).toBe(T0);
   });
 
+  // The TV's swap answers (slice 4, call 24) start the open round at its zero: the events it reads
+  // must say which reset that is, since the `round_advance` row is not sent.
+  it("marks the round's reset_clock on the events it returns, and never the referee's Reset", () => {
+    const state = service.computeClockState('m1', [
+      { id: 'e1', type: 'start', reason: null, occurred_at: T0 },
+      { id: 'e2', type: 'halt', reason: null, occurred_at: T1 },
+      { id: 'e3', type: 'reset_clock', reason: null, occurred_at: T1 },
+      { id: 'e4', type: 'round_advance', reason: 'advance to round 2', occurred_at: T2 },
+      { id: 'e5', type: 'reset_clock', reason: 'next round', occurred_at: T2 },
+      { id: 'e6', type: 'resume', reason: null, occurred_at: T3 },
+    ]);
+    expect(state.events.map((e) => [e.id, e.opensRound])).toEqual([
+      ['e1', undefined],
+      ['e2', undefined],
+      ['e3', undefined],
+      ['e5', true],
+      ['e6', undefined],
+    ]);
+    expect(state.events.filter((e) => 'opensRound' in e).map((e) => e.id)).toEqual(['e5']);
+  });
+
   it('a round opened without its zero does not make a later Reset its own', () => {
     const state = service.computeClockState('m1', [
       { id: 'e1', type: 'start', reason: null, occurred_at: T0 },

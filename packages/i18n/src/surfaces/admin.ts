@@ -18,6 +18,7 @@ import { statusHelp as enStatusHelp } from '../messages/en/statusHelp.js';
 import { actions as enActions } from '../messages/en/actions.js';
 import { auth as enAuth } from '../messages/en/auth.js';
 import { legal as enLegal } from '../messages/en/legal.js';
+import { tv as enTv } from '../messages/en/tv.js';
 import { admin as enAdmin } from '../messages/en/admin.js';
 import { organizer as enOrganizer } from '../messages/en/organizer.js';
 import { leagueWorkspace as enLeagueWorkspace } from '../messages/en/leagueWorkspace.js';
@@ -32,6 +33,7 @@ import { statusHelp as frStatusHelp } from '../messages/fr/statusHelp.js';
 import { actions as frActions } from '../messages/fr/actions.js';
 import { auth as frAuth } from '../messages/fr/auth.js';
 import { legal as frLegal } from '../messages/fr/legal.js';
+import { tv as frTv } from '../messages/fr/tv.js';
 import { admin as frAdmin } from '../messages/fr/admin.js';
 import { organizer as frOrganizer } from '../messages/fr/organizer.js';
 import { leagueWorkspace as frLeagueWorkspace } from '../messages/fr/leagueWorkspace.js';
@@ -49,6 +51,7 @@ export const messages = {
     actions: enActions,
     auth: enAuth,
     legal: enLegal,
+    tv: enTv,
     admin: enAdmin,
     organizer: enOrganizer,
     leagueWorkspace: enLeagueWorkspace,
@@ -65,6 +68,7 @@ export const messages = {
     actions: frActions,
     auth: frAuth,
     legal: frLegal,
+    tv: frTv,
     admin: frAdmin,
     organizer: frOrganizer,
     leagueWorkspace: frLeagueWorkspace,

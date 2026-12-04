@@ -123,6 +123,13 @@ export interface ClockState {
     occurredAt: string;
     reason: string | null;
     adjustmentMs: number | null;
+    /**
+     * Set, and true, on the `reset_clock` that puts a new round of a best-of bout to zero
+     * (`roundZeros`); absent on the referee's Reset. The `round_advance` row itself is not
+     * sent, so this mark is how a reader of `events` (the TV's swap answers, slice 4 call 24)
+     * knows where the open round starts.
+     */
+    opensRound?: true;
   }>;
 }
 
@@ -803,13 +810,12 @@ export class ClockService {
       occurredAt: e.occurred_at,
       reason: e.reason,
       adjustmentMs: e.adjustment_ms ?? null,
+      ...(roundZeros.has(e.id) ? { opensRound: true as const } : {}),
     }));
 
     // The fold is the shared one: the pad replays the presses it still holds
-    // by the same rules.
-    const { status, activeMs, runningFrom, startedAt } = foldClock(
-      events.map((e) => (roundZeros.has(e.id) ? { ...e, opensRound: true } : e)),
-    );
+    // by the same rules. It reads the round's zero from the same mark it returns.
+    const { status, activeMs, runningFrom, startedAt } = foldClock(events);
 
     // Compute total including current running interval
     const totalActiveMs =

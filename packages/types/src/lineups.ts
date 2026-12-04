@@ -52,31 +52,49 @@ export interface BoutTeam {
   members: BoutTeamMember[];
 }
 
+/**
+ * A team side of a bout, as the summary and the TV payload say it. Null: the side is no team, or
+ * its team cannot be sent. 'unknown': the roster could not be read, so the pad keeps the members it
+ * holds (`withHeldMembers`); the TV holds nothing, and shows that side no "next" and, under
+ * survivor, no count.
+ */
+export type BoutTeamAnswer = BoutTeam | 'unknown' | null;
+
 /** Who is on for one team. */
 export type OnPiste = Pick<LineupRow, 'position' | 'teamSlotId' | 'name' | 'removed'>;
 
 /**
  * Who is on for one side, as the TV payload says it. Null: the side is no team, or its team has no
- * line-up yet. 'unknown': the line-ups could not be read, so a screen keeps the last name it knew
- * (slice 2b's TV; no screen reads it yet).
+ * line-up yet. 'unknown': the line-ups could not be read, so the TV keeps the last name it knew
+ * (`on-piste-memory.ts`, slice 2b).
  */
 export type OnPisteAnswer = OnPiste | 'unknown' | null;
 
-/** What `onPisteOf` reads of a row: a reader that holds less than a whole row can still ask. */
-type OnPisteRow = OnPiste & Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided'>;
+/**
+ * What `onPisteOf` reads of a row: a reader that holds less than a whole row can still ask. The TV
+ * payload's line-up rows have this shape (slice 4, call 27).
+ */
+export type OnPisteRow = OnPiste & Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided'>;
 
 /**
- * Who is on for this team: the row of its highest turn that is not voided. Two rows of one turn (two
- * pads, before either heard the other): the later tap wins, as in `record_match_lineup` (0296). A
- * correction that names its tap wins there whatever the times: the server keeps one row of the turn,
- * and a pad that holds both hands over the correction alone. Null when the team has no row yet.
+ * The row that says who is on for this team: of its highest turn, not voided. Two rows of one turn
+ * (two pads, before either heard the other): the later tap wins, as in `record_match_lineup` (0296).
+ * A correction that names its tap wins there whatever the times: the server keeps one row of the
+ * turn, and a pad that holds both hands over the correction alone. Null when the team has no row
+ * yet. The row itself, so its `occurredAt` says since when that Fighter is on (the TV's leg).
  */
-export function onPisteOf(rows: readonly OnPisteRow[], teamId: string): OnPiste | null {
-  let on: OnPisteRow | null = null;
+export function onPisteRow<R extends OnPisteRow>(rows: readonly R[], teamId: string): R | null {
+  let on: R | null = null;
   for (const row of rows) {
     if (row.teamId !== teamId || row.voided) continue;
     if (on === null || comesAfter(row, on)) on = row;
   }
+  return on;
+}
+
+/** Who is on for this team: the member and number of its `onPisteRow`. */
+export function onPisteOf(rows: readonly OnPisteRow[], teamId: string): OnPiste | null {
+  const on = onPisteRow(rows, teamId);
   if (on === null) return null;
   return { position: on.position, teamSlotId: on.teamSlotId, name: on.name, removed: on.removed };
 }
@@ -103,6 +121,26 @@ export function proposedNext(
   const on = onPisteOf(rows, teamId);
   if (on === null) return null;
   return holderOf(team, rows, teamId, numberAfter(team, on.position));
+}
+
+/**
+ * The next Fighter past the numbers survivor used up (slice 3b, call 22): `proposedNext`, then each
+ * number after it in turn (`numberAfter`, `holderOf`: its rule). Null when nobody is on, or when
+ * every other number is used up: nothing is proposed. Picking a used-up Fighter stays allowed
+ * (anti-goal 3). The pad's "Change fighter" and the TV's "next" ask here (slice 4, call 26).
+ */
+export function proposedFresh(
+  team: BoutTeam,
+  rows: readonly OnPisteRow[],
+  teamId: string,
+  usedUp: readonly number[],
+): SlotStamp | null {
+  let next = proposedNext(team, rows, teamId);
+  for (let left = team.size - 1; next !== null && usedUp.includes(next.position); left -= 1) {
+    if (left <= 1) return null;
+    next = holderOf(team, rows, teamId, numberAfter(team, next.position));
+  }
+  return next;
 }
 
 /** The number after `position`: back to 1 after the last Slot (slice 2b, design call 3). */

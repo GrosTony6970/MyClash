@@ -9,23 +9,23 @@
  * the rule's `every` through `ruleInForce`, never `teamSwap` raw. A rule the refusal names is no rule: no cue, no light,
  * no "Swap done". The kept hits of a send are read here only (`swapExchanges`, `survivorCueTally`).
  */
-import {
-  effectiveTimeLimitSeconds,
-  pendingLevelStep,
-  type MatchFormatConfig,
-} from '@myclash/types';
+import type { MatchFormatConfig } from '@myclash/types';
 import { onPisteOf } from '@myclash/types/lineups';
 import {
   canSwap,
   pointsTaken,
   ruleInForce,
   survivorInForce,
+  swapClockOf,
   swapDue,
+  swapPoints,
+  usedUpNumbers,
   type SurvivorCue,
   type SwapAnswers,
   type SwapCorner,
   type SwapCounters,
   type SwapDue,
+  type UsedUp,
 } from '@myclash/types/team-swap';
 import type { MatchInfo } from '../components/MatchView';
 import type { ClockState, ClockStatus } from '../components/scoreboard-clock';
@@ -38,7 +38,7 @@ import {
   type PadSeries,
 } from '../offline/pad-series';
 import { takenRowOf, teamSizeOf, type TallyBout } from '../offline/pad-tally';
-import { changeFighterLive, namedCorners, type PickerCorner, type UsedUp } from './fighter-picker';
+import { changeFighterLive, namedCorners, type PickerCorner } from './fighter-picker';
 
 /** Both sides are teams: the cue keys on it, never on the format alone (call 8). */
 export const bothTeams = (
@@ -78,19 +78,11 @@ export const swapDoneCorners = (match: MatchInfo, matchFormat: MatchFormatConfig
     .filter((color) => !namedCorners(match).includes(color));
 
 /**
- * The points a points rule counts (call 10; ruling 1284): the board as the pad shows it, cards
- * included. A board that counts up: the higher score. One that counts down from the cap: the
- * points the other side earned, the higher of `cap − score`.
+ * The points a points rule counts, on the board as the pad shows it. Its owner is team-swap (slice
+ * 4, call 26), which the TV asks too. Only its old test (`swap-cue.test.ts`) imports it here: this
+ * line goes when that test moves.
  */
-export function swapPoints(
-  series: Pick<PadSeries, 'redScore' | 'blueScore'>,
-  matchFormat: MatchFormatConfig,
-): number {
-  if (matchFormat.scoringDirection !== 'reverse_zero_loses') {
-    return Math.max(series.redScore, series.blueScore);
-  }
-  return Math.max(matchFormat.pointCap - series.redScore, matchFormat.pointCap - series.blueScore);
-}
+export { swapPoints };
 
 /** What the cue reads of a bout, all but the time on its clock. */
 export interface SwapBout {
@@ -228,40 +220,28 @@ export function survivorCueOf(args: {
 
 /**
  * The Slot numbers survivor has used up on each side (call 22): taken N or more. The picker's
- * proposal skips them; null when none is.
+ * proposal skips them; null when none is. The count is `usedUpNumbers`'s, which the TV asks too.
  */
 export function usedUpOf(matchFormat: MatchFormatConfig, counters: SwapCounters): UsedUp | null {
-  const every = ruleInForce(matchFormat)?.every;
-  const { survivor } = counters;
-  if (!survivor || every === undefined) return null;
-  const of = ({ taken }: SurvivorCue) =>
-    Object.entries(taken.byNumber).flatMap(([n, points]) => (points >= every ? [Number(n)] : []));
-  const usedUp = { red: of(survivor.red), blue: of(survivor.blue) };
-  return usedUp.red.length + usedUp.blue.length > 0 ? usedUp : null;
+  return usedUpNumbers(matchFormat, counters.survivor);
 }
 
 /**
- * The bout's counters, all but the time. The step applied is the chain's, whatever the board (call
- * 11): `pendingLevelStep(…, levelSteps − 1)`. Never MatchView's `levelApplied`, which is null once a
- * hit breaks the level: a hit in extra time is the ordinary case, and the period must stay extra
- * time after it. The Exchanges are `swapExchanges`'s; survivor's sides, `survivorCueOf`'s.
+ * The bout's counters, all but the time. The clock's, the step applied included, are
+ * `swapClockOf`'s (call 11); the points, `swapPoints`'s. The Exchanges are `swapExchanges`'s;
+ * survivor's sides, `survivorCueOf`'s.
  */
 export function swapCountsOf(args: Omit<SwapBoutArgs, 'answers'>): SwapBout['counts'] {
   const { match, matchFormat, series, exchanges, survivor, levelSteps } = args;
-  const phase = match.phaseType ?? undefined;
-  const label = match.matchNumberLabel;
-  const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
-  const appliedStep =
-    levelSteps > 0 ? pendingLevelStep(matchFormat, phase, label, levelSteps - 1) : null;
-  return {
-    exchanges,
-    points: swapPoints(series, matchFormat),
-    limitMs: limit === null ? null : limit * 1000,
+  const { phaseType, matchNumberLabel } = match;
+  const clock = swapClockOf({
+    matchFormat,
+    phaseType,
+    matchNumberLabel,
     round: series.round,
     levelSteps,
-    appliedStep,
-    survivor,
-  };
+  });
+  return { exchanges, points: swapPoints(series, matchFormat), ...clock, survivor };
 }
 
 /**

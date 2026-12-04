@@ -46,6 +46,11 @@ export interface MatchTimelineProps {
    *               back to the top every time a live event lands.
    */
   scale?: MatchTimelineScale;
+  /**
+   * The TV box's height cap (scale 'tv' only): 'short' on a team bout, whose team lines take room
+   * under the clock, so the board fits a 1080p screen (ruling 1304). Default 'tall'.
+   */
+  tvHeight?: 'tall' | 'short';
   /** Shown when there are no events. Defaults to an em dash. */
   emptyLabel?: string;
   /**
@@ -117,6 +122,11 @@ const COMPACT: ScaleStyles = {
   rowActive: 'bg-surface rounded-md -mx-1 px-1',
 };
 
+/** The TV box, under its height cap. */
+const TV_BOX = 'overflow-y-auto rounded-lg border border-gray-800 bg-gray-900/50 p-3 space-y-1.5';
+/** The TV box on a team bout (ruling 1304): about four rows at 1080p, so the board with two short team names fits it. */
+const TV_SHORT_BOX = `max-h-[18vh] ${TV_BOX}`;
+
 const STYLES: Record<MatchTimelineScale, ScaleStyles> = {
   compact: COMPACT,
   // Same dense row, but in normal page flow with room to name the card.
@@ -131,7 +141,7 @@ const STYLES: Record<MatchTimelineScale, ScaleStyles> = {
   // hardcoded bg-gray-950 inside light-themed apps, so text-foreground and
   // friends would render dark-on-dark.
   tv: {
-    box: 'max-h-[42vh] overflow-y-auto rounded-lg border border-gray-800 bg-gray-900/50 p-3 space-y-1.5',
+    box: `max-h-[42vh] ${TV_BOX}`,
     // Fluid: rows that keep an 18px cap on a projector but shrink with the
     // stage in a window, so they stop pushing into the score numerals.
     row: 'flex items-center gap-2 text-stage-row py-0.5',
@@ -153,6 +163,7 @@ const STYLES: Record<MatchTimelineScale, ScaleStyles> = {
 export function MatchTimeline({
   events,
   scale = 'compact',
+  tvHeight = 'tall',
   emptyLabel,
   highlightNumber = null,
   onHighlightChange,
@@ -209,7 +220,7 @@ export function MatchTimeline({
       // never reach the rows below the fold.
       {...(scrolls ? { tabIndex: 0, role: 'region' } : {})}
       aria-label={ariaLabel}
-      className={`w-full ${s.box} ${className ?? ''}`}
+      className={`w-full ${scale === 'tv' && tvHeight === 'short' ? TV_SHORT_BOX : s.box} ${className ?? ''}`}
     >
       {events.length === 0 && <li className={s.empty}>{emptyLabel ?? '—'}</li>}
       {events.map((ev) => {

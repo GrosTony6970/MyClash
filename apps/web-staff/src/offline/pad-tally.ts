@@ -11,7 +11,7 @@ import {
   type CapScore,
   type MatchFormatConfig,
 } from '@myclash/types';
-import type { BoutTeam } from '@myclash/types/lineups';
+import type { BoutTeamAnswer } from '@myclash/types/lineups';
 import { pointsTaken, survivorInForce } from '@myclash/types/team-swap';
 import { isWonVenue, type ExchangeRow } from '@myclash/ui';
 
@@ -91,5 +91,5 @@ export const takenRowOf =
   };
 
 /** A team's size; null for a side that is no team, or whose roster was not read. */
-export const teamSizeOf = (team: BoutTeam | 'unknown' | null | undefined): number | null =>
+export const teamSizeOf = (team: BoutTeamAnswer | undefined): number | null =>
   team && team !== 'unknown' ? team.size : null;

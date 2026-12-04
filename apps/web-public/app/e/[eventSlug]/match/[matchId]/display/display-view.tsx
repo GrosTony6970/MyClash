@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { TVScoreboard } from '@myclash/ui';
+import { TeamShowLines } from '@myclash/ui/team-show';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { supabase } from '@/lib/supabase';
@@ -51,6 +52,7 @@ export function DisplayView({ matchId, eventSlug, onBoutOver, rereadSignal, mirr
         onBoutOver={onBoutOver ?? toNextBout}
         rereadSignal={rereadSignal}
         mirror={mirror}
+        teamShow={TeamShowLines}
         // This screen runs unattended on a projector for a whole day, so it
         // cannot depend on the websocket alone: when the channel failed to
         // join, the board silently froze mid-bout and someone had to walk over

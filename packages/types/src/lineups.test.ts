@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextTurnOf, onPisteOf, type LineupRow, type OnPiste } from './lineups';
+import { nextTurnOf, onPisteOf, onPisteRow, type LineupRow, type OnPiste } from './lineups';
 
 const LYON = 'team-lyon';
 const PARIS = 'team-paris';
@@ -92,5 +92,28 @@ describe('onPisteOf', () => {
 describe('nextTurnOf', () => {
   it.each(CASES)('$name', ({ rows, nextTurn }) => {
     expect(nextTurnOf(rows, LYON)).toBe(nextTurn);
+  });
+});
+
+// The row `onPisteOf` reads, given back whole: its tap time says since when that Fighter is on.
+describe('onPisteRow', () => {
+  const onOf = (chosen: LineupRow | null) =>
+    chosen && {
+      position: chosen.position,
+      teamSlotId: chosen.teamSlotId,
+      name: chosen.name,
+      removed: chosen.removed,
+    };
+
+  it.each(CASES)('$name', ({ rows, on }) => {
+    const chosen = onPisteRow(rows, LYON);
+    expect(onOf(chosen)).toEqual(on);
+    if (chosen !== null) expect(rows).toContain(chosen);
+  });
+
+  it('gives the later tap of a tie, with its own time', () => {
+    const later = { ...ben, turn: 1, occurredAt: '2026-12-01T10:00:00.001Z' };
+    expect(onPisteRow([anna, later], LYON)).toBe(later);
+    expect(onPisteRow([later, anna], LYON)).toBe(later);
   });
 });

@@ -11,7 +11,7 @@ import type {
  *
  * The bout decides: a refused bout is an error, reported in the API's own
  * words. A side read that fails is left out, so the scoreboard keeps what it
- * last had for it. Every read sends the login: a club member's screen shows the
+ * last had for it, of the same bout (`side-rows.ts`). Every read sends the login: a club member's screen shows the
  * bouts the public cannot see (rulings 81-83, 89).
  *
  * NOT `apiRequest` on purpose: this package ships CJS with no tree-shaking, so
