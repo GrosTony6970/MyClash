@@ -5,7 +5,8 @@
 // The test files that share it: staff.service.test.ts (the payload and the pad's
 // prev/next tiles), staff.service.display-next.test.ts (which NEXT bout a
 // projector may be shown, rulings 82 and 89), staff.service.team-sides.test.ts
-// (a team side) and staff.service.display-on-piste.test.ts (who is on).
+// (a team side), staff.service.display-on-piste.test.ts (who is on) and
+// staff.service.display-teams.test.ts (the teams and the line-up rows).
 
 import { StaffService } from './staff.service';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
@@ -20,12 +21,30 @@ export const at = (hour: number) => `2026-05-05T${String(hour).padStart(2, '0')}
 /** The hall projector: no login, no staff cookie. */
 export const ANON = { userId: 'anonymous', staff: null };
 
+/**
+ * The roster of each team the bouts name, with no member, in the bout's Tournament: what the
+ * display payload reads (`summaryTeams`) when a test seeds no roster of its own.
+ */
+function emptyRostersOf(rows: readonly SupabaseRow[]): SupabaseRow[] {
+  return rows.flatMap((row) => {
+    const tournament_id = (row['phases'] as { tournaments: { id: string } }).tournaments.id;
+    return [row['red_team_id'], row['blue_team_id']]
+      .filter((id): id is string => typeof id === 'string')
+      .map((id) => ({ id, tournament_id, size: 3, team_slots: [] }));
+  });
+}
+
 export function serviceOn(
   rows: readonly SupabaseRow[],
   rulesets?: RulesetResolver,
   lineups: readonly SupabaseRow[] = [],
+  teams: readonly SupabaseRow[] = emptyRostersOf(rows),
 ) {
-  const supabase = mockSupabase({ matches: { rows }, match_lineups: { rows: lineups } });
+  const supabase = mockSupabase({
+    matches: { rows },
+    match_lineups: { rows: lineups },
+    teams: { rows: teams },
+  });
   const service = new StaffService(
     supabase as never,
     {} as never,

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { BoutTeam } from '@myclash/types/lineups';
+import type { BoutTeam, BoutTeamAnswer } from '@myclash/types/lineups';
 import { databaseReason, logReason } from '../../common/log-reason';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
@@ -12,7 +12,7 @@ import { asRow } from './bout-rules';
  * read, so a pad keeps the members it holds (as the TV payload's `OnPisteAnswer` does), where a null
  * would drop them on one failed read.
  */
-export type SummaryTeam = BoutTeam | 'unknown' | null;
+export type SummaryTeam = BoutTeamAnswer;
 
 /**
  * The teams of a bout, as its summary carries them on request (`matchSummaries`, `withTeams`): what

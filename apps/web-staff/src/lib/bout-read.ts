@@ -17,7 +17,7 @@
  * Pure but for the fetch it is given.
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
-import type { BoutTeam, BoutTeamMember } from '@myclash/types/lineups';
+import type { BoutTeamAnswer, BoutTeamMember } from '@myclash/types/lineups';
 import type { MatchInfo } from '../components/MatchView';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
 
@@ -83,7 +83,7 @@ export interface BoutRow {
  * A team side of the bout with its members (2a call 17). Null: the side is no team. 'unknown': the
  * members could not be read, so the pad keeps the ones it holds (`withHeldMembers`).
  */
-export type SummaryTeam = BoutTeam | 'unknown' | null;
+export type SummaryTeam = BoutTeamAnswer;
 
 export interface BoutSummary {
   roundCode: string;

@@ -24,7 +24,7 @@ import {
   type SurvivorRefusal,
   type SurvivorSide,
 } from '@myclash/rules/pad';
-import type { BoutTeam } from './lineups';
+import type { BoutTeamAnswer } from './lineups';
 
 /**
  * Survivor on the pad: the scorer's own test, count and "out" (call 18), for the tally, the End and
@@ -387,7 +387,7 @@ function swapsPassed(rule: TeamSwapRule, counters: SwapCounters, period: SwapPer
  * Has `team` anyone to swap to (call 15)? One Slot and no Reserve: nobody. A roster that could not
  * be read gets the cue: a cue is harmless. No team: nothing to swap.
  */
-export function canSwap(team: BoutTeam | 'unknown' | null): boolean {
+export function canSwap(team: BoutTeamAnswer): boolean {
   if (team === null) return false;
   if (team === 'unknown') return true;
   return team.size > 1 || team.members.some((member) => member.position === null);

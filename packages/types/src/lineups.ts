@@ -52,6 +52,13 @@ export interface BoutTeam {
   members: BoutTeamMember[];
 }
 
+/**
+ * A team side of a bout, as the summary and the TV payload say it. Null: the side is no team, or
+ * its team cannot be sent. 'unknown': the roster could not be read, so a screen keeps the members
+ * it holds.
+ */
+export type BoutTeamAnswer = BoutTeam | 'unknown' | null;
+
 /** Who is on for one team. */
 export type OnPiste = Pick<LineupRow, 'position' | 'teamSlotId' | 'name' | 'removed'>;
 
@@ -62,21 +69,31 @@ export type OnPiste = Pick<LineupRow, 'position' | 'teamSlotId' | 'name' | 'remo
  */
 export type OnPisteAnswer = OnPiste | 'unknown' | null;
 
-/** What `onPisteOf` reads of a row: a reader that holds less than a whole row can still ask. */
-type OnPisteRow = OnPiste & Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided'>;
+/**
+ * What `onPisteOf` reads of a row: a reader that holds less than a whole row can still ask. The TV
+ * payload's line-up rows have this shape (slice 4, call 27).
+ */
+export type OnPisteRow = OnPiste & Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided'>;
 
 /**
- * Who is on for this team: the row of its highest turn that is not voided. Two rows of one turn (two
- * pads, before either heard the other): the later tap wins, as in `record_match_lineup` (0296). A
- * correction that names its tap wins there whatever the times: the server keeps one row of the turn,
- * and a pad that holds both hands over the correction alone. Null when the team has no row yet.
+ * The row that says who is on for this team: of its highest turn, not voided. Two rows of one turn
+ * (two pads, before either heard the other): the later tap wins, as in `record_match_lineup` (0296).
+ * A correction that names its tap wins there whatever the times: the server keeps one row of the
+ * turn, and a pad that holds both hands over the correction alone. Null when the team has no row
+ * yet. The row itself, so its `occurredAt` says since when that Fighter is on (the TV's leg).
  */
-export function onPisteOf(rows: readonly OnPisteRow[], teamId: string): OnPiste | null {
-  let on: OnPisteRow | null = null;
+export function onPisteRow<R extends OnPisteRow>(rows: readonly R[], teamId: string): R | null {
+  let on: R | null = null;
   for (const row of rows) {
     if (row.teamId !== teamId || row.voided) continue;
     if (on === null || comesAfter(row, on)) on = row;
   }
+  return on;
+}
+
+/** Who is on for this team: the member and number of its `onPisteRow`. */
+export function onPisteOf(rows: readonly OnPisteRow[], teamId: string): OnPiste | null {
+  const on = onPisteRow(rows, teamId);
   if (on === null) return null;
   return { position: on.position, teamSlotId: on.teamSlotId, name: on.name, removed: on.removed };
 }

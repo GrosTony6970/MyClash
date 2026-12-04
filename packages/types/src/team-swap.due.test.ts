@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoutTeam } from './lineups';
+import type { BoutTeamAnswer } from './lineups';
 import {
   canSwap,
   swapDue,
@@ -281,7 +281,7 @@ describe('canSwap (call 15)', () => {
     position,
     name: teamSlotId,
   });
-  const cases: [string, boolean, BoutTeam | 'unknown' | null][] = [
+  const cases: [string, boolean, BoutTeamAnswer][] = [
     ['one Slot, no Reserve', false, { size: 1, members: [member('a', 1)] }],
     ['one Slot and a Reserve', true, { size: 1, members: [member('a', 1), member('r', null)] }],
     ['three Slots with no names', true, { size: 3, members: [] }],
