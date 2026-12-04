@@ -64,6 +64,14 @@ export function eventNotFound(ref: string): NotFoundException {
 }
 
 /**
+ * The 404 of the public Tournament gates (`hiddenFromReader`'s callers): an unknown Tournament and
+ * a hidden one alike, in the same words, by id or by slug.
+ */
+export function tournamentNotFound(ref: string): NotFoundException {
+  return new NotFoundException(`Tournament ${ref} not found`);
+}
+
+/**
  * Gate a row the caller had to read anyway, so the check costs no extra
  * round-trip there.
  *

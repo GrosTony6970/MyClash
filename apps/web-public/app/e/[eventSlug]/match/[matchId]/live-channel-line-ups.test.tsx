@@ -164,7 +164,9 @@ async function mount(raw: Record<string, unknown>, initialLineups: LineupRow[]) 
       <I18nProvider locale="en">
         <MatchLiveView
           matchId="m-1"
+          eventSlug="test-event"
           initialMatch={mapMatchRow(raw)}
+          initialScorers={null}
           initialSummary={SUMMARY}
           initialExchanges={[]}
           initialPenalties={[]}

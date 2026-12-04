@@ -114,6 +114,10 @@
       "types": "./dist/profile-not-live.d.ts",
       "default": "./dist/profile-not-live.js"
     },
+    "./public-team": {
+      "types": "./dist/public-team.d.ts",
+      "default": "./dist/public-team.js"
+    },
     "./sentry-data-collection": {
       "types": "./dist/sentry-data-collection.d.ts",
       "default": "./dist/sentry-data-collection.js"

@@ -17,6 +17,7 @@ import { MedalPodium, type PodiumData } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { SwissStandingsWireRow } from '@myclash/types/pool-standings';
+import { podiumLabels } from './podium-labels';
 
 export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
   const { t } = useI18n();
@@ -53,7 +54,7 @@ export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
 
   return (
     <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-      <MedalPodium podium={podium} showBronze={Boolean(podium.bronze)} />
+      <MedalPodium podium={podium} showBronze={Boolean(podium.bronze)} labels={podiumLabels(t)} />
     </div>
   );
 }

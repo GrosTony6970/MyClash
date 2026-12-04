@@ -30,6 +30,7 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { StandingsTable } from './StandingsTable';
 import { SelfRowFocus } from './SelfRowFocus';
+import type { TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import type { Pool } from './page';
 
@@ -81,6 +82,11 @@ interface Props {
   teams: boolean;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
   highlightSideId?: string | null;
+  /**
+   * Each team's page by its side key, for the Pools' tables (A7). The overall table names a side
+   * inside the button that opens its line: a link there would sit in a button.
+   */
+  teamHrefs?: TeamHrefs;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -111,6 +117,7 @@ export function StandingsView({
   colorToken,
   teams,
   highlightSideId,
+  teamHrefs,
 }: Props) {
   const { t } = useI18n();
 
@@ -222,6 +229,7 @@ export function StandingsView({
               tournamentId={tournamentId}
               teams={teams}
               highlightSideId={highlightSideId}
+              teamHrefs={teamHrefs}
             />
           ))}
         </div>

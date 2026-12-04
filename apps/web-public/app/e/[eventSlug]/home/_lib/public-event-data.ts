@@ -170,8 +170,9 @@ export async function fetchParticipantsCounts(
     );
     if (!res.ok) return { active: 0, waitlist: 0 };
     const rows = (await res.json()) as ParticipantRow[];
-    // Distinct people: `active` if they have at least one active registration,
-    // else `waitlist`. Avoids double-counting multi-tournament registrants.
+    // Distinct people: `active` if they have at least one active entry (a team
+    // seat is always one, ruling 1246), else `waitlist`. Avoids double-counting
+    // multi-tournament registrants.
     let active = 0;
     let waitlist = 0;
     for (const row of rows) {

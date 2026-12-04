@@ -2,11 +2,11 @@ import {
   BadRequestException,
   ForbiddenException,
   Logger,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import { canReadTournament } from '../../common/auth/competition-visibility';
+import { tournamentNotFound } from '../../common/auth/event-read-gate';
 import { storedKind } from '../events/tournament-kind';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -36,11 +36,6 @@ export function mapQuerySettings(row: QuerySettingsRow | null) {
     accessPolicy: row?.access_policy ?? 'organizers_only',
     rateLimitPerHour: row?.rate_limit_per_hour ?? DEFAULT_RATE_LIMIT,
   };
-}
-
-/** The 404 of an unknown Tournament and of a hidden (draft) one alike, in the same words. */
-export function tournamentNotFound(tournamentId: string): NotFoundException {
-  return new NotFoundException(`Tournament ${tournamentId} not found`);
 }
 
 /**

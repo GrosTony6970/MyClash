@@ -85,6 +85,11 @@
       "hits": 10,
       "why": "the sides of a bracket slot for both bracket reads: `SLOT_TEAM_EMBEDS` reads the team of each side beside its Registration column; `slotSideKeys` keys each side once with `sideKey`, and `bracketSlotSides` shares that key between the typed side and the top-level side id, keys the recorded winner with `sideKey` and names each side through `sideLabel` (a name not known is null, never empty)"
     },
+    "apps/api/src/modules/matches/card-points.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "a card is placed by `sideKey` of its Registration or team column (`cardPoints`), never by its Registration alone; the one owner of what the cards give each side, for the score and for \"who scored\""
+    },
     "apps/api/src/modules/matches/clock.service.ts": {
       "verdict": "side-key",
       "hits": 2,
@@ -171,6 +176,11 @@
       "hits": 5,
       "why": "the one owner of the side a forfeit, a card or a protest names: from exactly one of its two fields, a Registration or a team (`:27`-`:35`), judged a side of the bout by its key (`sidesOf`) and its kind (`:46`-`:65`)"
     },
+    "apps/api/src/modules/matches/priced-sheets.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "the batch card read of \"who scored\" selects `team_id` beside `registration_id`, and a card is placed through `cardPoints` (`card-points.ts`), by `sideKey` of its Registration or team column; a bout's sides are its two team columns"
+    },
     "apps/api/src/modules/matches/reopen-match-columns.ts": {
       "verdict": "no-side-read",
       "hits": 2,
@@ -183,8 +193,8 @@
     },
     "apps/api/src/modules/matches/scoring.service.ts": {
       "verdict": "side-key",
-      "hits": 13,
-      "why": "a card is placed by `sideKey` of its Registration or team column; both card reads select `team_id`; the mapper and the winner writes read sides by `sideKey`; a live record is asked whether its Fighter left the bout (`hasLeftItsBout`) and whether the bout holds its result, by the side key of both winners (`holdsResultOf`)"
+      "hits": 12,
+      "why": "a card is placed through `cardPoints` (`card-points.ts`), by `sideKey` of its Registration or team column; both card reads select `team_id`; the mapper and the winner writes read sides by `sideKey`; a live record is asked whether its Fighter left the bout (`hasLeftItsBout`) and whether the bout holds its result, by the side key of both winners (`holdsResultOf`)"
     },
     "apps/api/src/modules/matches/time-limit-result.ts": {
       "verdict": "side-key",

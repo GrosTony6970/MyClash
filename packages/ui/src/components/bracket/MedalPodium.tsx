@@ -6,8 +6,11 @@ export interface MedalPodiumProps {
   podium: PodiumData;
   /** When false, bronze and 4th tiles are hidden even if their fighters are provided. */
   showBronze?: boolean;
-  /** Optional labels — sourced from i18n by the parent. */
-  labels?: {
+  /**
+   * The words, from the parent's dictionary. Required: the podium has no words of its own, so a
+   * French page never shows English (hard rule 6).
+   */
+  labels: {
     title: string;
     gold: string;
     silver: string;
@@ -15,16 +18,9 @@ export interface MedalPodiumProps {
     fourth: string;
     tbd: string;
   };
+  /** The page a place's name leads to (a team's), or null: then the name is plain text. */
+  hrefOf?: (fighter: PodiumFighter) => string | null;
 }
-
-const DEFAULT_LABELS = {
-  title: 'Podium',
-  gold: 'Gold Medal',
-  silver: 'Silver Medal',
-  bronze: 'Bronze Medal',
-  fourth: '4th Place',
-  tbd: 'TBD',
-};
 
 /**
  * Three-step podium with gold centred (tallest), silver left, bronze right.
@@ -32,11 +28,7 @@ const DEFAULT_LABELS = {
  * is false (no bronze match wired up), the bronze step and 4th ribbon are
  * both hidden — matching the partial-bracket display path.
  */
-export function MedalPodium({
-  podium,
-  showBronze = true,
-  labels = DEFAULT_LABELS,
-}: MedalPodiumProps) {
+export function MedalPodium({ podium, showBronze = true, labels, hrefOf }: MedalPodiumProps) {
   return (
     <div className="w-full">
       <h3 className="mb-3 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
@@ -46,14 +38,14 @@ export function MedalPodium({
         <Step
           icon="🥈"
           fighter={podium.silver ?? null}
-          tbdLabel={labels.tbd}
+          name={placeName(podium.silver ?? null, labels.tbd, hrefOf)}
           variant="silver"
           heightClass="h-[72px]"
         />
         <Step
           icon="🥇"
           fighter={podium.gold ?? null}
-          tbdLabel={labels.tbd}
+          name={placeName(podium.gold ?? null, labels.tbd, hrefOf)}
           variant="gold"
           heightClass="h-[96px]"
         />
@@ -61,7 +53,7 @@ export function MedalPodium({
           <Step
             icon="🥉"
             fighter={podium.bronze ?? null}
-            tbdLabel={labels.tbd}
+            name={placeName(podium.bronze ?? null, labels.tbd, hrefOf)}
             variant="bronze"
             heightClass="h-[56px]"
           />
@@ -73,12 +65,29 @@ export function MedalPodium({
             icon=""
             title={labels.fourth}
             fighter={podium.fourth ?? null}
-            tbdLabel={labels.tbd}
+            name={placeName(podium.fourth ?? null, labels.tbd, hrefOf)}
             variant="fourth"
           />
         </div>
       )}
     </div>
+  );
+}
+
+/** A place's name: a link where `hrefOf` gives the place a page; "TBD" while it is empty. */
+function placeName(
+  fighter: PodiumFighter | null,
+  tbdLabel: string,
+  hrefOf: MedalPodiumProps['hrefOf'],
+): React.ReactNode {
+  if (!fighter) return tbdLabel;
+  const href = hrefOf?.(fighter);
+  return href ? (
+    <a href={href} className="hover:underline">
+      {fighter.fighterName}
+    </a>
+  ) : (
+    fighter.fighterName
   );
 }
 
@@ -116,19 +125,18 @@ const STEP_TOP_BORDER: Record<Exclude<RibbonVariant, 'fourth'>, string> = {
 function Step({
   icon,
   fighter,
-  tbdLabel,
+  name,
   variant,
   heightClass,
 }: {
   icon: string;
   fighter: PodiumFighter | null;
-  tbdLabel: string;
+  name: React.ReactNode;
   variant: Exclude<RibbonVariant, 'fourth'>;
   heightClass: string;
 }) {
   const { bg, border } = VARIANT_CLASSES[variant];
   const topBorder = STEP_TOP_BORDER[variant];
-  const fighterName = fighter?.fighterName ?? tbdLabel;
   const isTbd = fighter === null;
 
   return (
@@ -149,7 +157,7 @@ function Step({
           ].join(' ')}
         >
           <TeamChip colour={fighter?.colour ?? null} />
-          {fighterName}
+          {name}
         </span>
       </div>
       {fighter?.clubAbbrev && (
@@ -165,17 +173,16 @@ function Ribbon({
   icon,
   title,
   fighter,
-  tbdLabel,
+  name,
   variant,
 }: {
   icon: string;
   title: string;
   fighter: PodiumFighter | null;
-  tbdLabel: string;
+  name: React.ReactNode;
   variant: RibbonVariant;
 }) {
   const { bg, text, border } = VARIANT_CLASSES[variant];
-  const fighterName = fighter?.fighterName ?? tbdLabel;
   const isTbd = fighter === null;
 
   return (
@@ -201,7 +208,7 @@ function Ribbon({
         ].join(' ')}
       >
         <TeamChip colour={fighter?.colour ?? null} />
-        {fighterName}
+        {name}
       </span>
       {fighter?.clubAbbrev && (
         <span className="shrink-0 rounded bg-white/80 px-1 py-px text-[10px] text-slate-500">

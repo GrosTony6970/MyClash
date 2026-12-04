@@ -6,6 +6,8 @@ import {
 import type { EventAuthzDeps } from '../../common/auth/event-authz';
 // The entries the public roster lists (`listPublicParticipants`): withdrawn ones are not.
 import { ENTERED_STATUSES } from '../../common/auth/hidden-entrants';
+import { pagedReadOrFault } from '../../common/database-failed';
+import { liveSeatsOf } from '../teams/team-roster-read';
 
 export type PublicPersonRole = 'competitor' | 'referee' | 'instructor';
 
@@ -22,9 +24,10 @@ export interface RolePerson {
  * ruling 127a), a referee of the Event, an instructor of the Event. In that order, for each
  * person; a person with none has an empty list. A failed read throws, never "no role".
  *
- * Four reads for any number of people: the Tournaments, the entries, the referees, the
- * instructors. A person with no global profile is no referee and no instructor, and if nobody has
- * one, the two staff tables are not read.
+ * Five reads for any number of people: the Tournaments, the entries, the live team seats (a seat
+ * in a team Tournament the caller may see competes too, ruling 1246; not read when the caller sees
+ * no team Tournament), the referees, the instructors. A person with no global profile is no
+ * referee and no instructor, and if nobody has one, the two staff tables are not read.
  */
 export async function publicRolesOf(
   deps: EventAuthzDeps,
@@ -60,10 +63,10 @@ async function competingIds(
   if (persons.length === 0) return new Set();
   const { data, error } = await deps.supabase.service
     .from('tournaments')
-    .select('id, status')
+    .select('id, status, entrant_kind')
     .eq('event_id', event.id);
   if (error) throw new Error(`tournaments read failed: ${error.message}`);
-  const rows = (data ?? []) as Array<{ id: string; status: string }>;
+  const rows = (data ?? []) as Array<{ id: string; status: string; entrant_kind: string | null }>;
   const visible = await visibleTournaments(deps, event, rows, reader);
   if (visible.length === 0) return new Set();
   const { data: entries, error: entryError } = await deps.supabase.service
@@ -79,7 +82,20 @@ async function competingIds(
     )
     .in('status', ENTERED_STATUSES);
   if (entryError) throw new Error(`registrations read failed: ${entryError.message}`);
-  return new Set(((entries ?? []) as Array<{ person_id: string }>).map((e) => e.person_id));
+  const competing = new Set(
+    ((entries ?? []) as Array<{ person_id: string }>).map((e) => e.person_id),
+  );
+  // A live team seat competes too (ruling 1246): no Registration holds a team member.
+  const teamIds = new Set(visible.filter((t) => t.entrant_kind === 'team').map((t) => t.id));
+  if (teamIds.size === 0) return competing;
+  const seats = await pagedReadOrFault('the read of team_slots', () =>
+    liveSeatsOf(
+      deps.supabase.service,
+      persons.map((p) => p.id),
+    ),
+  );
+  for (const seat of seats) if (teamIds.has(seat.tournamentId)) competing.add(seat.personId);
+  return competing;
 }
 
 /** The global persons among `globalIds` on one of the Event's staff tables. */

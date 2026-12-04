@@ -4,6 +4,7 @@ import type { BoutTeam } from '@myclash/types/lineups';
 import { databaseReason, logReason } from '../../common/log-reason';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
+import { asRow } from './bout-rules';
 
 /**
  * One side of a bout, as the summary carries it. Null: the side is no team, or its team cannot be
@@ -33,6 +34,25 @@ export interface SummaryBout {
 
 const teamIdOf = ({ row }: SummaryBout, side: 'red' | 'blue') =>
   (row?.[`${side}_team_id`] as string | null | undefined) ?? null;
+
+const slugOf = (row: Record<string, unknown> | null | undefined) =>
+  (row?.['slug'] as string | null | undefined) ?? null;
+
+/**
+ * What the public bout page needs to link each team's name to the team's page (slice 4 plan, A8):
+ * the team's slug, from the bout's team embed, and its Tournament's. A Fighter's side has no team,
+ * so no slug, and its name stays text.
+ */
+export function teamLinksOf(
+  bout: Record<string, unknown> | undefined,
+  tournament: Record<string, unknown> | undefined,
+) {
+  return {
+    redTeamSlug: slugOf(asRow(bout?.['red_team'])),
+    blueTeamSlug: slugOf(asRow(bout?.['blue_team'])),
+    tournamentSlug: slugOf(tournament),
+  };
+}
 
 /** The wire holds no person's id and no rating: the summary of a bout is public. */
 function boutTeamOf({ size, members }: TeamRoster): BoutTeam {

@@ -55,6 +55,14 @@ describe('backLabelKey', () => {
   it('is a plain "Back" for another Event\'s Tournament page', () => {
     expect(backLabelKey('/e/other/t/longsword', 'open-2027')).toBe('actions.back');
   });
+
+  it("is a plain \"Back\" for a team's page: it lists the team's bouts, not the Tournament's", () => {
+    expect(backLabelKey('/e/open-2027/t/team-open/team/lyon', 'open-2027')).toBe('actions.back');
+    // A Tournament page's own sections are still its list of bouts.
+    expect(backLabelKey('/e/open-2027/t/team-open#teams', 'open-2027')).toBe(
+      'scoring.lice.backToMatchList',
+    );
+  });
 });
 
 /**
@@ -88,6 +96,7 @@ describe('one builder and one wording', () => {
     ["a person's page", join(app, 'people', '[personId]', 'page.tsx')],
     ['the pool list', join(app, 't', '[tournamentSlug]', 'PoolMatchesView.tsx')],
     ['the signed-in schedule', join(__dirname, '..', 'components', 'me', 'ScheduleView.tsx')],
+    ["a team's page", join(app, 't', '[tournamentSlug]', 'team', '[teamSlug]', 'page.tsx')],
   ])('%s builds the address with boutPageHref', (_name, path) => {
     const source = read(path);
     expect(source).toContain('boutPageHref(');

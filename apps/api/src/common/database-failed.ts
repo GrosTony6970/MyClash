@@ -3,6 +3,7 @@ import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import { databaseReason, unreadable } from './log-reason';
 import { captureApiException } from './observability/sentry';
+import { PageReadFailed } from './read-every-row-by-id';
 
 /**
  * What a failed database call answers (rulings 1145, 1147). The database's own text never reaches
@@ -48,6 +49,19 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
   }
   logger.error(`${what} failed: ${reason}`);
   return unreadable(what, { code });
+}
+
+/**
+ * A paged read (`readEveryRowById`, `readEveryRowInChunks`) whose refused page is answered as
+ * `databaseFailed` in `what`'s words, never as fewer rows. Any other error passes through.
+ */
+export async function pagedReadOrFault<T>(what: string, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    if (err instanceof PageReadFailed) throw databaseFailed(what, err);
+    throw err;
+  }
 }
 
 /**

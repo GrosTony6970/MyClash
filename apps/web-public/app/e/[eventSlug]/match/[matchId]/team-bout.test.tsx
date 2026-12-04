@@ -92,7 +92,9 @@ function render(row: Record<string, unknown>, summary: MatchSummary, penalties: 
     <I18nProvider locale="en">
       <MatchLiveView
         matchId={row['id'] as string}
+        eventSlug="test-event"
         initialMatch={mapMatchRow(row)}
+        initialScorers={null}
         initialSummary={summary}
         initialExchanges={[]}
         initialPenalties={penalties}
@@ -178,7 +180,10 @@ describe('the public bout page of a team bout', () => {
 
 describe("the public bout page's chip", () => {
   it('is the shared TeamChip, not a copy of its own', () => {
-    const source = readFileSync(join(__dirname, 'match-live-view.tsx'), 'utf8');
+    // The side's label moved to its own file (slice 4 plan, A8): one chip there, the verdict's here.
+    const source = ['match-live-view.tsx', 'side-label.tsx']
+      .map((file) => readFileSync(join(__dirname, file), 'utf8'))
+      .join('\n');
     expect(source.match(/<TeamChip colour=/g)).toHaveLength(2);
     expect(source).not.toContain('TournamentColorDot');
   });
@@ -191,5 +196,41 @@ describe('the public bout page of a Fighter bout', () => {
     expect(html).not.toContain('<img');
     expect(html).toContain('text-sm font-semibold text-foreground">Ada Lovelace</span>');
     expect(verdict(html)).toContain('🏆 Ada Lovelace');
+  });
+});
+
+// Slice 4 plan, A8: a team's name under its score leads to the team's page; a Fighter's does not.
+describe("the side label's link", () => {
+  const LINKED: MatchSummary = {
+    ...SUMMARY,
+    redTeamSlug: 'lyon-blades',
+    blueTeamSlug: 'paris-rapiers',
+    tournamentSlug: 'team-open',
+  };
+  const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
+
+  it("links each team's name to its page", () => {
+    const html = render(TEAM_BOUT, LINKED);
+
+    expect(hrefs(html)).toEqual(
+      expect.arrayContaining([
+        '/e/test-event/t/team-open/team/lyon-blades',
+        '/e/test-event/t/team-open/team/paris-rapiers',
+      ]),
+    );
+    expect(html).toMatch(
+      /href="\/e\/test-event\/t\/team-open\/team\/lyon-blades"[^>]*>Lyon Blades</,
+    );
+  });
+
+  it("links no Fighter's name, and no team when the summary names no slug (an older API)", () => {
+    // A Fighter's side has no team slug: a Tournament slug alone links nothing.
+    const fighter = render(FIGHTER_BOUT, { ...FIGHTER_SUMMARY, tournamentSlug: 'team-open' });
+    const older = render(TEAM_BOUT, SUMMARY);
+
+    for (const html of [fighter, older]) {
+      expect(hrefs(html).filter((href) => href?.includes('/team/'))).toEqual([]);
+    }
+    expect(fighter).toContain('text-sm font-semibold text-foreground">Ada Lovelace</span>');
   });
 });

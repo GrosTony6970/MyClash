@@ -144,11 +144,15 @@ function winnerSide(s: BracketSlot | null): 'red' | 'blue' | null {
   });
 }
 
-/** A podium place: the name, and a team's colour (a Fighter's is null, so no chip is drawn). */
+/**
+ * A podium place: the name, a team's colour (a Fighter's is null, so no chip is drawn), and its
+ * side key, by which a team's name finds its page.
+ */
 function podiumPlace(s: BracketSlot, side: 'red' | 'blue') {
   const name = side === 'red' ? s.redFighterName : s.blueFighterName;
   const colour = (side === 'red' ? s.red : s.blue)?.colour ?? null;
-  return name ? { fighterName: name, colour } : null;
+  const sideId = side === 'red' ? s.redSideId : s.blueSideId;
+  return name ? { fighterName: name, colour, sideId } : null;
 }
 
 function winnerName(s: BracketSlot | null) {

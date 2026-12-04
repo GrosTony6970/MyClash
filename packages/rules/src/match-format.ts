@@ -21,7 +21,7 @@
  * type later.
  */
 import { exchangeDeltas, type AfterblowMode } from './afterblow';
-import type { Exchange, Match, MatchScore, PhaseType } from './domain';
+import type { Exchange, Match, MatchScore, PhaseType, PricedExchange } from './domain';
 import { isSurvivorRule, pointsTaken, survivorRefusal, teamIsOut, type TakenRow } from './survivor';
 
 export type ScoringDirection = 'normal' | 'reverse_zero_loses';
@@ -767,6 +767,8 @@ export function computeMatchFormatScore(
   const active = exchanges.filter((e) => !e.voided);
   const sizes = survivorSizes(match, config);
   const taken: TakenRow[] = [];
+  // "Who scored" reads these, on a team bout only (slice 4 plan, call 14).
+  const priced: PricedExchange[] | null = teamBout(match) ? [] : null;
 
   let redEarned = 0;
   let blueEarned = 0;
@@ -793,6 +795,7 @@ export function computeMatchFormatScore(
     if (sizes) {
       taken.push({ red, blue, redPosition: ex.redPosition, bluePosition: ex.bluePosition });
     }
+    priced?.push({ id: ex.id, red, blue });
 
     // Who was hit, whatever the unit: a clean hit lands on the other side, and
     // an afterblow lands on the first striker.
@@ -825,6 +828,7 @@ export function computeMatchFormatScore(
   const effectiveMaxDoubles = getEffectiveMaxDoubles(match, config);
   // Survivor's tally rides on the score only while survivor is in force (call 19).
   const survivor = sizes ? { survivor: pointsTaken(taken, sizes) } : {};
+  const withPriced = priced ? { priced } : {};
   if (
     effectiveMaxDoubles !== null &&
     doubles >= effectiveMaxDoubles &&
@@ -843,6 +847,7 @@ export function computeMatchFormatScore(
       redVenuesWon,
       blueVenuesWon,
       ...survivor,
+      ...withPriced,
     };
   }
 
@@ -862,21 +867,35 @@ export function computeMatchFormatScore(
     blueVenuesWon,
     ...belowZero(config, redEarned, blueEarned),
     ...survivor,
+    ...withPriced,
   };
+}
+
+type TeamSizes = Pick<Match, 'redTeamSize' | 'blueTeamSize'>;
+
+/**
+ * Both team sizes given: the scorer's reading of "both sides are teams". The one test of it, for
+ * the `survivor` key and the `priced` key alike.
+ */
+function teamBout<M extends TeamSizes>(
+  match: M,
+): match is M & { redTeamSize: number; blueTeamSize: number } {
+  return typeof match.redTeamSize === 'number' && typeof match.blueTeamSize === 'number';
 }
 
 /**
  * The two team sizes when the bout is fought under survivor, else null: the scorer then adds no
  * `survivor` key, so an individual bout, a team bout without survivor and a best-of bout keep the
- * score they had (call 19). Both sizes given is the scorer's reading of "both sides are teams".
+ * score they had (call 19).
  */
 function survivorSizes(
-  match: Pick<Match, 'redTeamSize' | 'blueTeamSize'>,
+  match: TeamSizes,
   config: MatchFormatConfig,
 ): { red: number; blue: number } | null {
-  const { redTeamSize: red, blueTeamSize: blue } = match;
-  if (typeof red !== 'number' || typeof blue !== 'number') return null;
-  return survivorInForce(config, { bothTeams: true }) ? { red, blue } : null;
+  if (!teamBout(match)) return null;
+  return survivorInForce(config, { bothTeams: true })
+    ? { red: match.redTeamSize, blue: match.blueTeamSize }
+    : null;
 }
 
 /** What {@link survivorInForce} reads of a bout. */

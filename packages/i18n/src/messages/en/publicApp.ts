@@ -1191,6 +1191,8 @@ export const publicApp = {
       pools: 'Pools',
       swiss: 'Swiss',
     },
+    // An empty place on the podium.
+    podiumTbd: 'TBD',
     backToEventHome: 'Back to event home',
     recapTitle: 'Recap',
     poolMatchesSearch: 'Search matches (fighter, round, club…)',
@@ -1995,5 +1997,53 @@ export const publicApp = {
     deepTargetsTitle: 'Deep-target hunters',
     deepTargetsCaption: 'Deepest target ({points} pts)',
     pointDistributionTitle: 'Target zones',
+  },
+  // A team's public page (team Tournaments, slice 4). "Fighter 3" and "Seat 2 (removed)" are
+  // `scoring.onPiste`'s words, through `onPisteLabel`.
+  team: {
+    metaDescription: 'The team {team} at {tournament}: members, bouts and who scored.',
+    backToTournament: 'Back to {tournament}',
+    membersTitle: 'Members',
+    captain: 'Captain',
+    reserve: 'Reserve',
+    boutsTitle: 'Bouts',
+    noBouts: 'No bout yet.',
+    versus: 'vs {opponent}',
+    opponentUnknown: 'vs opponent to be decided',
+    // `{own}–{opponent}`: the points, or the rounds won on a bout of more than one round.
+    won: 'Won {own}–{opponent}',
+    lost: 'Lost {own}–{opponent}',
+    draw: 'Draw {own}–{opponent}',
+    live: 'Live {own}–{opponent}',
+    upcoming: 'Upcoming',
+    standingsLink: 'See the standings',
+    // The Tournament page's tab that lists a team Tournament's teams.
+    teamsTab: 'Teams',
+    // A team member's Tournament on the Event's Participants page (ruling 1246).
+    pill: '{tournament} · {team}',
+    whoScored: {
+      title: 'Who scored',
+      fighter: 'Fighter',
+      scored: 'Scored',
+      taken: 'Taken',
+      noFighter: 'No Fighter recorded',
+      // What the cards added to the team's score: in no Fighter's row (ruling 1249).
+      fromCards: 'From cards: {n}',
+      topScorer: 'Top scorer: {names}',
+      topTied: '{n} tied for top scorer',
+      // A bout of more than one round (ruling 1299): a column per round, then the total.
+      round: 'R{n}',
+      // What a screen reader says for `round`.
+      roundName: 'Round {n}',
+      total: 'Total',
+      // The team's own rounds first.
+      roundsWon: 'Rounds won {own}–{other}',
+      cards: 'From cards',
+      // The doubles limit wiped the board; the table still lists the hits.
+      zeroed: 'The score was wiped by the doubles limit; the hits stay listed.',
+      roundZeroed: 'R{n}: the score was wiped by the doubles limit; its hits stay listed.',
+      // A bout ended by forfeit after hits, whose board is the forfeit's (ruling 1302).
+      forfeitBoard: 'Ended by forfeit: the board is the forfeit score, not the hits.',
+    },
   },
 } as const satisfies MessageTree;

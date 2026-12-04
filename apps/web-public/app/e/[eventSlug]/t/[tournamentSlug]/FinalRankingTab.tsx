@@ -29,6 +29,7 @@ import {
 } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SelfRowFocus } from './SelfRowFocus';
+import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow, SwissStandingsWireRow } from '@myclash/types/pool-standings';
 import type { BracketSlot } from './page';
 import type { TournamentPhaseType } from './tournament-data';
@@ -55,6 +56,8 @@ interface Props {
   repechageEntryRound?: number | null;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
   highlightSideId?: string | null;
+  /** Each team's page by its side key: its name is a link (A7). None in the personal space. */
+  teamHrefs?: TeamHrefs;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -77,6 +80,7 @@ export function FinalRankingTab({
   bronzeMatch,
   repechageEntryRound,
   highlightSideId,
+  teamHrefs,
 }: Props) {
   const { t } = useI18n();
 
@@ -205,7 +209,7 @@ export function FinalRankingTab({
                 <td className="px-4 py-2">
                   <span className={isYou ? 'font-bold text-accent' : 'font-medium text-foreground'}>
                     <TeamChip colour={entry.colour} />
-                    {entry.fighterName}
+                    {sideName(entry.fighterName, teamHrefs?.[entry.entrantId])}
                   </span>
                   {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                   {entry.clubAbbrev && (

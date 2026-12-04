@@ -15,6 +15,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { TournamentColorDot, isOwnSide } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
+import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './page';
 
 interface Props {
@@ -29,6 +30,8 @@ interface Props {
   teams: boolean;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
   highlightSideId?: string | null;
+  /** Each team's page by its side key: its name is a link (A7). None in the personal space. */
+  teamHrefs?: TeamHrefs;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -47,6 +50,7 @@ export function StandingsTable({
   tournamentId,
   teams,
   highlightSideId,
+  teamHrefs,
 }: Props) {
   const { t } = useI18n();
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
@@ -191,7 +195,7 @@ export function StandingsTable({
                     >
                       {/* A team's colour chip by its name (call 6); a Fighter has none. */}
                       <TournamentColorDot color={row.colour} size="em" />
-                      {row.fighterName}
+                      {sideName(row.fighterName, teamHrefs?.[row.entrantId])}
                       {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                     </p>
                     {row.clubName && <p className="text-xs text-muted">{row.clubName}</p>}

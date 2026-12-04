@@ -259,7 +259,9 @@ test.describe('who is on the piste', () => {
     await drained(page);
 
     // A viewer with no login, in its own context: the pad's network never touches it.
-    const viewer = await browser.newContext({ ignoreHTTPSErrors: true });
+    // `storageState: undefined` is not redundant: the config gives every context the organiser's
+    // session, which a key left out would load (as `55` does).
+    const viewer = await browser.newContext({ ignoreHTTPSErrors: true, storageState: undefined });
     try {
       const publicPage = await viewer.newPage();
       // The page's reads of this bout, in order: the poll asks every list together, the

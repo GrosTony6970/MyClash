@@ -342,7 +342,10 @@ describe('GET /events/:eventSlug/participants (the public roster)', () => {
 
   it("reads each Tournament's status", async () => {
     await roster();
-    expect(selectsFor(db.from, 'tournaments')).toEqual(['id, slug, name, color, weapon, status']);
+    // `entrant_kind`: only a team Tournament's teams are read (ruling 1246).
+    expect(selectsFor(db.from, 'tournaments')).toEqual([
+      'id, slug, name, color, weapon, status, entrant_kind',
+    ]);
   });
 
   it.each([

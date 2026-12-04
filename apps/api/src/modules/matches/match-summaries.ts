@@ -21,7 +21,7 @@ import { isOver } from '../../common/live-status';
 import { asRow, boutEngineOf } from './bout-rules';
 import type { RulesetResolver } from './ruleset-resolver.service';
 import { scoredMatchFormat } from './scored-match-format';
-import { summaryTeams, type SummaryTeams } from './summary-teams';
+import { summaryTeams, teamLinksOf, type SummaryTeams } from './summary-teams';
 import { buildRoundCode, bracketCodeConfig } from './round-code.helper';
 import { fetchRefereeAssignmentIndex } from './referee-assignment-index';
 import {
@@ -44,7 +44,7 @@ const ROUND_SELECT =
   'id, lice_id, red_team_id, blue_team_id, current_round, ' +
   'red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, ' +
   'match_rules(ruleset_code, ruleset_version, ruleset_config), ' +
-  'red_team:teams!matches_red_team_id_fkey(logo_url), blue_team:teams!matches_blue_team_id_fkey(logo_url)';
+  'red_team:teams!matches_red_team_id_fkey(logo_url, slug), blue_team:teams!matches_blue_team_id_fkey(logo_url, slug)';
 
 /** Ids per read: a longer `in.(…)` list makes an address some proxies refuse. */
 const IDS_PER_READ = 100;
@@ -139,7 +139,7 @@ async function contextOf(
     referees,
     tournaments: await rowsById(
       db,
-      byId('tournaments', 'id, weapon, name, scoring_config_json'),
+      byId('tournaments', 'id, weapon, name, slug, scoring_config_json'),
       views.map((row) => row.tournament_id),
     ),
     // Only a bracket bout needs its phase: the size turns a round number into
@@ -228,7 +228,7 @@ function summaryOf(row: ViewRow, context: SummaryContext) {
     redClub: row.red_club ?? null,
     blueName: row.blue_name ?? '',
     blueClub: row.blue_club ?? null,
-    ...teamLooksOf(row, bout),
+    ...teamLooksOf(row, bout, tournament),
     // The venue's wall clock, for the public match view's times.
     eventTimezone: (event?.['timezone'] as string | null | undefined) ?? 'Europe/Paris',
     // The Event's results are frozen: the pad's protest button goes off (the server refuses too).
@@ -285,14 +285,15 @@ export function boutMatchFormat(
 
 /**
  * A team side's colour chip and logo (call 6): the colour from the view, the logo from the bout's
- * team embed. A Fighter's side has neither.
+ * team embed. A Fighter's side has neither. And the slugs of a team's page (`teamLinksOf`).
  */
-function teamLooksOf(row: ViewRow, bout: Row | undefined) {
+function teamLooksOf(row: ViewRow, bout: Row | undefined, tournament: Row | undefined) {
   return {
     redColour: row.red_team_color ?? null,
     blueColour: row.blue_team_color ?? null,
     redLogoUrl: teamLogoOf(bout, 'red_team'),
     blueLogoUrl: teamLogoOf(bout, 'blue_team'),
+    ...teamLinksOf(bout, tournament),
   };
 }
 

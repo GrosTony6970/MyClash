@@ -71,6 +71,9 @@ import {
 } from './correction-preflight';
 import { winnerColumns, type SideColumns } from './winner-columns';
 import { sidesOf } from './bout-sides';
+import { cardPoints } from './card-points';
+import { readPricedSheets, type PriceBout, type PricedSheet } from './priced-sheets';
+import { rowRound } from './sheet-round';
 
 export type { ClosedRound };
 
@@ -501,9 +504,7 @@ export class ScoringService {
       const ev = this.evaluateOpenRound(
         bout.ruleset,
         bout.match,
-        rows.rawRows
-          .filter((r) => ((r['round_number'] as number | null) ?? 1) === snapshot.round)
-          .map((r) => this.mapExchange(r)),
+        rows.rawRows.filter((r) => rowRound(r) === snapshot.round).map((r) => this.mapExchange(r)),
         bout.afterblowMode,
         bout.config,
         bout.matchFormat,
@@ -614,7 +615,23 @@ export class ScoringService {
     // score, and on a finished bout a wrong result with it.
     const unread = exchangesError ?? penaltiesError;
     if (unread) throw new Error(`Could not read the sheet of match ${matchId}: ${unread.message}`);
+    return this.boutOf(
+      m,
+      (exchangeRows ?? []) as Record<string, unknown>[],
+      (penaltyRows ?? []) as Record<string, unknown>[],
+    );
+  }
 
+  /**
+   * One bout from its row and the sheet rows read for it: its live exchanges and live cards. The
+   * row is read with `MATCH_ROW_SELECT` (the team sizes, the bout's copy of its rules) and the
+   * exchanges come in `sequence` order, as `loadBout` reads them: the scorer counts in that order.
+   */
+  private async boutOf(
+    m: Record<string, unknown>,
+    rawRows: Record<string, unknown>[],
+    penaltyRows: Record<string, unknown>[],
+  ): Promise<LoadedBout> {
     const match = rulesetMatch(m, this.phaseType(m['phases']));
 
     // Resolve the ruleset (registry first, then DB-driven FormulaRuleset).
@@ -635,9 +652,23 @@ export class ScoringService {
       afterblowMode: afterblowModeOf(rules),
       matchFormat: scoredMatchFormat(config, ruleset),
       stored: storedBout(m),
-      rawRows: (exchangeRows ?? []) as Record<string, unknown>[],
-      penaltyRows: (penaltyRows ?? []) as Record<string, unknown>[],
+      rawRows,
+      penaltyRows,
     };
+  }
+
+  /**
+   * The priced sheets of these team bouts, for "who scored" (slice 4 plan, call 15): read by
+   * `readPricedSheets`, each bout scored by its own ruleset as `scoreSingleFight` scores it.
+   */
+  async pricedSheets(matchIds: readonly string[]): Promise<PricedSheet[]> {
+    const price: PriceBout = async (m, rawRows, penaltyRows) => {
+      const { match, ruleset, config, afterblowMode } = await this.boutOf(m, rawRows, penaltyRows);
+      const exchanges = rawRows.map((e) => this.mapExchange(e));
+      const { priced } = ruleset.computeMatchScore(match, exchanges, afterblowMode, config);
+      return { match, priced, closedRounds: this.parseRoundsJson(m['rounds_json']) };
+    };
+    return readPricedSheets(this.supabase.service, matchIds, MATCH_ROW_SELECT, price);
   }
 
   /**
@@ -747,7 +778,8 @@ export class ScoringService {
 
   /**
    * Add a set of cards to a score. The one owner, used by the single-fight path
-   * and — through the round scorer — by both best-of round-closing paths.
+   * and — through the round scorer — by both best-of round-closing paths. What the
+   * cards give each side is `cardPoints`'s.
    *
    * `doubles` is untouched on purpose: a card is not an exchange, so it can
    * never move a bout toward the doubles ceiling.
@@ -757,15 +789,12 @@ export class ScoringService {
     match: RulesetMatch,
     penaltyRows: Record<string, unknown>[],
   ): MatchScore {
-    let { redScore, blueScore } = score;
-    for (const row of penaltyRows) {
-      const delta = (row['score_delta'] as number | null) ?? 0;
-      // A card names a Fighter or a team (ADR-022): placed by its side key, never by Registration.
-      const side = sideKey(row['registration_id'] as Id, row['team_id'] as Id);
-      if (side === match.redSideId) redScore += delta;
-      if (side === match.blueSideId) blueScore += delta;
-    }
-    return { ...score, redScore, blueScore };
+    const cards = cardPoints(match, penaltyRows);
+    return {
+      ...score,
+      redScore: score.redScore + cards.red,
+      blueScore: score.blueScore + cards.blue,
+    };
   }
 
   /**
@@ -1039,15 +1068,15 @@ export class ScoringService {
    * kept subtracting in rounds 2 and 3 — while round 1's snapshot in
    * `rounds_json` had already banked it.
    *
-   * `?? 1` for the same reason the exchange filter has it: a row written before
-   * the column existed reads as round 1, which is where a single-round match's
-   * cards belong anyway.
+   * A card's round is read as an Exchange's is: `rowRound` (`sheet-round.ts`),
+   * the one owner of the rule, which "who scored" reads too. A row written
+   * before the column existed reads as round 1.
    */
   private penaltiesInRound(
     penaltyRows: Record<string, unknown>[],
     round: number,
   ): Record<string, unknown>[] {
-    return penaltyRows.filter((r) => ((r['round_number'] as number | null) ?? 1) === round);
+    return penaltyRows.filter((r) => rowRound(r) === round);
   }
 
   /**
@@ -1079,7 +1108,7 @@ export class ScoringService {
     const matchRow = { ...args.matchRow, rounds_json: closedRounds };
 
     const openExchanges = rawRows
-      .filter((r) => ((r['round_number'] as number | null) ?? 1) === currentRound)
+      .filter((r) => rowRound(r) === currentRound)
       .map((r) => this.mapExchange(r));
     const ev = this.evaluateOpenRound(
       ruleset,
@@ -1381,7 +1410,7 @@ export class ScoringService {
     currentRound: number,
   ): { redScore: number; blueScore: number } {
     const openExchanges = ctx.rawRows
-      .filter((r) => ((r['round_number'] as number | null) ?? 1) === currentRound)
+      .filter((r) => rowRound(r) === currentRound)
       .map((r) => this.mapExchange(r));
     return this.evaluateOpenRound(
       ctx.ruleset,

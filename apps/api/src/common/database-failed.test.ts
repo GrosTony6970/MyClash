@@ -7,9 +7,11 @@ import {
   SEQUENCE_TAKEN_MESSAGE,
   databaseFailed,
   logUniqueRefusal,
+  pagedReadOrFault,
   sequenceTaken,
 } from './database-failed';
 import { OwnWordsError } from './log-reason';
+import { PageReadFailed } from './read-every-row-by-id';
 
 // A database message that repeats a value it was given: it must reach neither the caller nor a log.
 const DB_TEXT = 'duplicate key value violates unique constraint "x" (anna@example.org)';
@@ -169,5 +171,39 @@ describe('sequenceTaken: a pad entry whose number is taken (ruling 1148, call 6)
     expect(warn).toHaveBeenCalledWith(
       'the write of exchanges refused: the sequence is taken (23505)',
     );
+  });
+});
+
+describe('pagedReadOrFault: a paged read whose page was refused', () => {
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('answers the rows of a read that went through', async () => {
+    await expect(pagedReadOrFault('the read of teams', async () => [1, 2])).resolves.toEqual([
+      1, 2,
+    ]);
+  });
+
+  it('answers a refused page as databaseFailed in its own words, never fewer rows', async () => {
+    const read = async () => {
+      throw new PageReadFailed(DB_TEXT, '08006');
+    };
+    await expect(pagedReadOrFault('the read of teams', read)).rejects.toEqual(
+      new OwnWordsError('the read of teams: connection_failure (08006)'),
+    );
+  });
+
+  it('lets any other error through as it is', async () => {
+    const other = new Error('A paged read got a row without an id');
+    await expect(
+      pagedReadOrFault('the read of teams', async () => {
+        throw other;
+      }),
+    ).rejects.toBe(other);
   });
 });

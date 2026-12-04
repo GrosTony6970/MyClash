@@ -59,8 +59,16 @@ describe('the podium of a team bracket', () => {
   it('crowns the forfeit winner by side and carries each team colour', () => {
     const podium = derivePodium([FINAL]);
 
-    expect(podium?.gold).toEqual({ fighterName: 'Paris Rapiers', colour: 'amber' });
-    expect(podium?.silver).toEqual({ fighterName: 'Lyon Blades', colour: 'teal' });
+    expect(podium?.gold).toEqual({
+      fighterName: 'Paris Rapiers',
+      colour: 'amber',
+      sideId: 'team-paris',
+    });
+    expect(podium?.silver).toEqual({
+      fighterName: 'Lyon Blades',
+      colour: 'teal',
+      sideId: 'team-lyon',
+    });
   });
 });
 

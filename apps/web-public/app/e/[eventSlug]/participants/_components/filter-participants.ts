@@ -24,6 +24,8 @@ export interface ParticipantLike {
     color: string | null;
     registrationState: 'active' | 'waitlist';
     waitlistPosition?: number | null;
+    /** The team a member fights in (ruling 1246); null on a Registration's entry. */
+    team: { name: string; slug: string } | null;
   }>;
 }
 
