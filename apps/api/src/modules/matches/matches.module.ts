@@ -17,6 +17,7 @@ import { MatchesController } from './matches.controller';
 import { MatchesService } from './matches.service';
 import { RulesetResolverModule } from './ruleset-resolver.module';
 import { ScoringService } from './scoring.service';
+import { TeamScorersController } from './team-scorers.controller';
 
 @Module({
   // RulesetResolver now arrives via RulesetResolverModule rather than being a
@@ -38,7 +39,7 @@ import { ScoringService } from './scoring.service';
     // graph: WorkersModule above already imports LeaguesModule.
     LeaguesModule,
   ],
-  controllers: [MatchesController],
+  controllers: [MatchesController, TeamScorersController],
   providers: [
     MatchesService,
     MatchAuditService,

@@ -176,6 +176,11 @@
       "hits": 5,
       "why": "the one owner of the side a forfeit, a card or a protest names: from exactly one of its two fields, a Registration or a team (`:27`-`:35`), judged a side of the bout by its key (`sidesOf`) and its kind (`:46`-`:65`)"
     },
+    "apps/api/src/modules/matches/priced-sheets.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "the batch card read of \"who scored\" selects `team_id` beside `registration_id`, and a card is placed through `cardPoints` (`card-points.ts`), by `sideKey` of its Registration or team column; a bout's sides are its two team columns"
+    },
     "apps/api/src/modules/matches/reopen-match-columns.ts": {
       "verdict": "no-side-read",
       "hits": 2,

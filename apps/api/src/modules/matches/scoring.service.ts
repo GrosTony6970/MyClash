@@ -72,6 +72,8 @@ import {
 import { winnerColumns, type SideColumns } from './winner-columns';
 import { sidesOf } from './bout-sides';
 import { cardPoints } from './card-points';
+import { readPricedSheets, type PriceBout, type PricedSheet } from './priced-sheets';
+import { roundOf } from './sheet-round';
 
 export type { ClosedRound };
 
@@ -502,9 +504,7 @@ export class ScoringService {
       const ev = this.evaluateOpenRound(
         bout.ruleset,
         bout.match,
-        rows.rawRows
-          .filter((r) => ((r['round_number'] as number | null) ?? 1) === snapshot.round)
-          .map((r) => this.mapExchange(r)),
+        rows.rawRows.filter((r) => roundOf(r) === snapshot.round).map((r) => this.mapExchange(r)),
         bout.afterblowMode,
         bout.config,
         bout.matchFormat,
@@ -655,6 +655,20 @@ export class ScoringService {
       rawRows,
       penaltyRows,
     };
+  }
+
+  /**
+   * The priced sheets of these team bouts, for "who scored" (slice 4 plan, call 15): read by
+   * `readPricedSheets`, each bout scored by its own ruleset as `scoreSingleFight` scores it.
+   */
+  async pricedSheets(matchIds: readonly string[]): Promise<PricedSheet[]> {
+    const price: PriceBout = async (m, rawRows, penaltyRows) => {
+      const { match, ruleset, config, afterblowMode } = await this.boutOf(m, rawRows, penaltyRows);
+      const exchanges = rawRows.map((e) => this.mapExchange(e));
+      const { priced } = ruleset.computeMatchScore(match, exchanges, afterblowMode, config);
+      return { match, priced, closedRounds: this.parseRoundsJson(m['rounds_json']) };
+    };
+    return readPricedSheets(this.supabase.service, matchIds, MATCH_ROW_SELECT, price);
   }
 
   /**
@@ -1054,15 +1068,15 @@ export class ScoringService {
    * kept subtracting in rounds 2 and 3 — while round 1's snapshot in
    * `rounds_json` had already banked it.
    *
-   * `?? 1` for the same reason the exchange filter has it: a row written before
-   * the column existed reads as round 1, which is where a single-round match's
-   * cards belong anyway.
+   * A card's round is read as an Exchange's is: `roundOf` (`sheet-round.ts`),
+   * the one owner of the rule, which "who scored" reads too. A row written
+   * before the column existed reads as round 1.
    */
   private penaltiesInRound(
     penaltyRows: Record<string, unknown>[],
     round: number,
   ): Record<string, unknown>[] {
-    return penaltyRows.filter((r) => ((r['round_number'] as number | null) ?? 1) === round);
+    return penaltyRows.filter((r) => roundOf(r) === round);
   }
 
   /**
@@ -1094,7 +1108,7 @@ export class ScoringService {
     const matchRow = { ...args.matchRow, rounds_json: closedRounds };
 
     const openExchanges = rawRows
-      .filter((r) => ((r['round_number'] as number | null) ?? 1) === currentRound)
+      .filter((r) => roundOf(r) === currentRound)
       .map((r) => this.mapExchange(r));
     const ev = this.evaluateOpenRound(
       ruleset,
@@ -1396,7 +1410,7 @@ export class ScoringService {
     currentRound: number,
   ): { redScore: number; blueScore: number } {
     const openExchanges = ctx.rawRows
-      .filter((r) => ((r['round_number'] as number | null) ?? 1) === currentRound)
+      .filter((r) => roundOf(r) === currentRound)
       .map((r) => this.mapExchange(r));
     return this.evaluateOpenRound(
       ctx.ruleset,

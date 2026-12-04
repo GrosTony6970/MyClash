@@ -183,6 +183,9 @@ const EXPECTED_PUBLIC = [
   // A bout's protests, read as its cards are: a hidden bout answers [] (0276).
   'GET /matches/:id/protests',
   'GET /matches/:id/summary',
+  // Who scored for each team, asked once at the end of a team bout (slice 4, call 15): a hidden
+  // bout, an unknown one and one that is not two teams answer 404; no Person and no id on the wire.
+  'GET /matches/:id/team-scorers',
   // The People hub's search cards, which never need a login (ruling 84): no
   // draft or test Event, no hidden Tournament, the country as the fighter allows.
   'GET /me/people/context',

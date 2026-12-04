@@ -1,0 +1,59 @@
+import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Req } from '@nestjs/common';
+import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import type { BoutScorers } from '@myclash/types/public-team';
+import type { FastifyRequest } from 'fastify';
+import { matchVisibility, publicReader } from '../../common/auth/competition-visibility';
+import { Public } from '../../common/auth/public.decorator';
+import { databaseFailed } from '../../common/database-failed';
+import { PUBLIC_LIVE_READ_THROTTLE } from '../../common/throttling/throttle-profiles';
+import { OrganizationsService } from '../organizations/organizations.service';
+import { SupabaseService } from '../supabase/supabase.service';
+// Value import, not `import type`: Nest needs the runtime class for DI metadata.
+import { ScoringService } from './scoring.service';
+import { scorerNamesOf } from './team-scorer-names';
+import { boutScorersOf } from './team-scorers';
+
+/**
+ * "Who scored" for a team bout (slice 4 plan, call 15): asked once at the end of a bout, by the bout
+ * page and the TV, never in a live loop. Worked out from the Exchanges at each ask; nothing stored.
+ */
+@ApiTags('matches')
+@Controller()
+export class TeamScorersController {
+  constructor(
+    private readonly scoring: ScoringService,
+    private readonly supabase: SupabaseService,
+    private readonly orgs: OrganizationsService,
+  ) {}
+
+  @Public()
+  @Throttle(PUBLIC_LIVE_READ_THROTTLE)
+  @Get('matches/:id/team-scorers')
+  @ApiOperation({ summary: 'Public who scored for each team of a team bout' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  async teamScorers(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<BoutScorers> {
+    // A hidden bout answers as an unknown one, as the TV's (rulings 81-83, 89).
+    const deps = { supabase: this.supabase, orgs: this.orgs };
+    const visibility = await matchVisibility(deps, id, publicReader(req));
+    if (visibility === 'refused') throw new NotFoundException('Match not found');
+    // An unknown bout, an individual one, or one with a side not known yet has no answer, and no
+    // scorer runs for it (`matchVisibility` answers an unknown bout `public`).
+    const db = this.supabase.service;
+    const { data, error } = await db
+      .from('matches')
+      .select('red_team_id, blue_team_id')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of matches', error);
+    const bout = data as { red_team_id: string | null; blue_team_id: string | null } | null;
+    if (!bout?.red_team_id || !bout.blue_team_id) throw new NotFoundException('Match not found');
+    // Gone between the two reads: never an empty answer that looks true.
+    const [sheet] = await this.scoring.pricedSheets([id]);
+    if (!sheet) throw new NotFoundException('Match not found');
+    return boutScorersOf(sheet, await scorerNamesOf(db, [sheet]));
+  }
+}
