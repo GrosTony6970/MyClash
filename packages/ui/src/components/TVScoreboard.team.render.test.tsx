@@ -91,6 +91,7 @@ function render(translate: typeof t = t): string {
       apiBaseUrl="http://api.test"
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
+      teamShow={null}
       t={translate}
     />,
   );

@@ -26,6 +26,7 @@ import { notices } from './notices.js';
 import { queryAnswers } from './queryAnswers.js';
 import { chatNotes } from './chatNotes.js';
 import { test } from './test.js';
+import { tv } from './tv.js';
 
 export const en = {
   app,
@@ -47,4 +48,5 @@ export const en = {
   queryAnswers,
   chatNotes,
   test,
+  tv,
 } as const;

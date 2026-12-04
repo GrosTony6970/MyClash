@@ -40,6 +40,7 @@ import { isFreshnessAlarming } from '../hooks/realtime-freshness';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { FreshnessChip } from './FreshnessChip';
 import type { ClockEvent, ExchangeRow, MatchProtest } from '../types/match-events';
+import type { TeamShow, TeamShowBoard } from '../types/team-show-slot';
 import { sideStyle, legibleOn } from '../utils/side-color';
 import { buildUnifiedTimeline, isRowOfSide } from '../utils/exchange-timeline';
 import { roundLabel } from '../utils/round-label';
@@ -93,6 +94,13 @@ export interface TVScoreboardProps {
    * display defaults it on.
    */
   mirror?: boolean;
+  /**
+   * The team lines (`TeamShowLines` from `@myclash/ui/team-show`): "next" in each corner, the leg
+   * and the swap countdown under the clock (slice 4b). A component, so the root barrel carries
+   * none of their code (call 28). Required: an optional slot would be a silent opt-out on the
+   * next screen someone adds. Null draws none (a test).
+   */
+  teamShow: TeamShow | null;
   className?: string;
 }
 
@@ -124,6 +132,9 @@ function useRereadOn(signal: number | undefined, refresh: () => Promise<void>) {
   }, [signal, refresh]);
 }
 
+/** A team bout: a side carries its team (or 'unknown', its roster not read). */
+const isTeamBout = (match: DisplayMatch) => match.redTeam != null || match.blueTeam != null;
+
 export function TVScoreboard({
   matchId,
   apiBaseUrl,
@@ -133,6 +144,7 @@ export function TVScoreboard({
   rereadSignal,
   pollMs,
   mirror = false,
+  teamShow: TeamLines,
   className,
   t,
 }: TVScoreboardProps): React.ReactElement | null {
@@ -267,6 +279,19 @@ export function TVScoreboard({
   // end card of the day's last bout names no one (closing D Minor 1).
   const redOnPiste = isFinalMatch ? null : match.redOnPiste;
   const blueOnPiste = isFinalMatch ? null : match.blueOnPiste;
+  // The team lines read what the board read; each draws nothing on an individual bout.
+  const board: TeamShowBoard = {
+    match,
+    exchanges,
+    penalties,
+    clockEvents: clock?.events,
+    clockStatus,
+    elapsedMs,
+    mirror,
+    t,
+  };
+  const corner = (color: 'red' | 'blue') =>
+    TeamLines && <TeamLines slot="corner" color={color} board={board} />;
 
   const redColumn = (
     <FighterColumn
@@ -279,6 +304,7 @@ export function TVScoreboard({
       score={match.redScore}
       sideId={match.redSideId}
       onPiste={redOnPiste}
+      teamLines={corner('red')}
       penalties={penalties}
       protests={protests}
       protestLimit={protestLimit}
@@ -297,6 +323,7 @@ export function TVScoreboard({
       score={match.blueScore}
       sideId={match.blueSideId}
       onPiste={blueOnPiste}
+      teamLines={corner('blue')}
       penalties={penalties}
       protests={protests}
       protestLimit={protestLimit}
@@ -340,6 +367,8 @@ export function TVScoreboard({
           clockEvents={clock?.events}
           redName={redName}
           blueName={blueName}
+          teamLines={TeamLines && <TeamLines slot="centre" board={board} />}
+          shortHistory={isTeamBout(match)}
           t={t}
         />
         {rightColumn}
@@ -521,6 +550,7 @@ function FighterColumn({
   score,
   sideId,
   onPiste,
+  teamLines,
   penalties,
   protests,
   protestLimit,
@@ -539,6 +569,8 @@ function FighterColumn({
   sideId: string | null;
   /** Who is on the piste for a team (slice 2b, call 9); null shows no line. */
   onPiste: OnPiste | null;
+  /** The team lines under it ("next", survivor's "1 of 3 out"); drawn with the on-piste line. */
+  teamLines: React.ReactNode;
   penalties: Penalty[];
   protests: MatchProtest[];
   protestLimit: number | null;
@@ -560,13 +592,18 @@ function FighterColumn({
       <p data-theme="dark" className="text-stage-name text-center font-bold leading-tight">
         <SideName name={name} colour={colour} />
       </p>
+      {/* One line each, cut with "…" (ruling 1304): a long name wrapped and pushed the corner
+          off a 1080p screen. */}
       {onPiste && (
-        <p
-          data-testid="tv-on-piste"
-          className="text-stage-subtitle text-center text-stage-foreground"
-        >
-          {t('scoring.onPiste.line', { who: onPisteLabel(onPiste, t) })}
-        </p>
+        <div className="flex min-w-0 max-w-full flex-col items-center gap-1">
+          <p
+            data-testid="tv-on-piste"
+            className="text-stage-subtitle max-w-full truncate text-center text-stage-foreground"
+          >
+            {t('scoring.onPiste.line', { who: onPisteLabel(onPiste, t) })}
+          </p>
+          {teamLines}
+        </div>
       )}
       {club && (
         <div className="text-stage-club flex items-center justify-center gap-3 text-gray-300">
@@ -688,6 +725,8 @@ function CenterColumn({
   clockEvents,
   redName,
   blueName,
+  teamLines,
+  shortHistory,
   t,
 }: {
   match: DisplayMatch;
@@ -700,6 +739,10 @@ function CenterColumn({
   clockEvents: ClockEvent[] | undefined;
   redName: string;
   blueName: string;
+  /** The team lines under the clock (the leg, the swap countdown). */
+  teamLines: React.ReactNode;
+  /** A team bout: the Match history is shorter, so the board fits the screen (ruling 1304). */
+  shortHistory: boolean;
   t: (k: string, p?: Record<string, string>) => string;
 }) {
   const isEnded = clockStatus === 'ended';
@@ -882,6 +925,7 @@ function CenterColumn({
               </span>
             </p>
           )}
+          {teamLines}
         </>
       )}
 
@@ -910,6 +954,7 @@ function CenterColumn({
         <MatchTimeline
           events={events}
           scale="tv"
+          tvHeight={shortHistory ? 'short' : 'tall'}
           ariaLabel={t('scoring.lice.eventsHeader')}
           redColour={match.redColour}
           blueColour={match.blueColour}

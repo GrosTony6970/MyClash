@@ -7,6 +7,7 @@ import {
   negotiateLocale,
   type Locale,
 } from './index';
+import { messages as adminSurface } from './surfaces/admin';
 import { messages as publicSurface } from './surfaces/public';
 import { messages as staffSurface } from './surfaces/staff';
 
@@ -40,6 +41,18 @@ assert.deepEqual(staffSurface.en.pad, messages.en.pad);
 assert.deepEqual(staffSurface.fr.pad, messages.fr.pad);
 assert.equal('pad' in publicSurface.en, false);
 assert.equal('pad' in publicSurface.fr, false);
+
+// --- the hall TV's team lines (slice 4b, call 29) ---
+// The TV runs on the public site and in the organiser's popup, so both surfaces carry `tv`. The key
+// sweep resolves keys against the full dictionary only: a surface left without `tv` would print
+// `[tv.next]` with every other gate green. The pad shows nothing new (ruling 1250), so its surface
+// does not ship the words.
+for (const surface of [publicSurface, adminSurface]) {
+  assert.deepEqual(surface.en.tv, messages.en.tv);
+  assert.deepEqual(surface.fr.tv, messages.fr.tv);
+}
+assert.equal('tv' in staffSurface.en, false);
+assert.equal('tv' in staffSurface.fr, false);
 
 // --- negotiateLocale ---
 // Cookie is an explicit choice and wins over the header.

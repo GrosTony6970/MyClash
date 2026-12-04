@@ -12,5 +12,6 @@
 export { tvAnswers, tvCorners, tvCounters } from './answers';
 export type { TvBout, TvColor, TvRows } from './bout';
 export { legOf, type Leg } from './leg';
+export { TeamShowLines } from './lines';
 export { positionAt } from './places';
 export { nextOnTv, survivorOnTv } from './survivor';
