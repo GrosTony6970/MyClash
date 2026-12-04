@@ -904,8 +904,33 @@ Each slice is usable alone and lands as several single-concern commits.
    - FX1-FX4, then the closing fix wave: the review waves (rulings 1292-1294, the swap
      counter's kept hits, the clock floor, the version move).
 
-   **3b, survivor,** starts once 3a is merged or reviewed clean, after its own review rounds
-   (ruling 1291). Its tasks, in order:
+   **3b, survivor, is BUILT** (rulings 1231, 1232, 1234, 1236, 1289, 1290, 1294, 1295, 1297,
+   1298), built 2026-12-04, branch `feat/team-tournaments`, after 3a merged and after its own
+   three review rounds (ruling 1291). Under "each team on its own, N points" a Fighter is used up
+   after N points taken, a team is out when every Fighter is, and the server ends the bout at once
+   (`team_out`); the pad predicts. No migration. `docs/ARCHITECTURE.md` §7.3 (the `/pad` rows),
+   §7.4 ("The swap rule"), the clock and correction paragraph of the scoring section, and §10.2
+   ("Survivor's cue", "Survivor's End on the tablet") say what the code does. What shipped differs
+   from the plan in these places:
+   - `survivorInForce` takes the format and `{ bothTeams }`, not the phase: "one round per bout"
+     is `survivorRefusal`'s check, which refuses best-of above 1 in any phase at once.
+   - The tablet's survivor tally has a hook of its own, `useTallyBout`, beside the series.
+   - "Who holds number p" and "the number after p" are split out of `proposedNext` (`holderOf`,
+     `numberAfter`, `@myclash/types/lineups`), so the proposal can skip the numbers used up. The
+     price of one row and the size of a side have one owner each, `offline/pad-tally.ts`
+     (`takenRowOf`, `teamSizeOf`), for the tally and the cue.
+   - `endRefusalMessage` moved to `lib/end-refusal-copy.ts` (size).
+   - `endIsEarly` answers false for every survivor End: the End the pad lets through there (a team
+     out, the doubles limit, or time run out) is one the server decides at once.
+   - The End's refusal under survivor reads "No team is out yet. Keep fighting." (FR draft), with
+     no word about time: it also answers a bout with no time limit (ruling 1290).
+   - The result chart hides its cap line by `survivorInForce` from the `@myclash/types` root:
+     `packages/ui` imports no `team-swap` subpath (it is bundled whole by every app).
+   - The bout screen's End handlers read the time through `clockAtTap`, and `endMatch` sits above
+     the prop that calls it, so the React Compiler analyses `MatchView` again.
+   - Spec 54 holds the end-to-end cases; its helpers live in `tests/e2e/_survivor.ts`.
+
+   Its tasks, in order:
    - S0: the word "Survivor".
    - S1: the scorer counts the points each Slot took.
    - S2: the scorer reads the stamps and the team sizes.
