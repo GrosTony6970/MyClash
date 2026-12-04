@@ -4,12 +4,13 @@
  * to no page through the package root. The API asks the refusal after a settings merge (a team
  * Tournament only) and on every club ruleset's save; the screens before they send. The pad and
  * slice 4's TV ask `swapDue`, which takes the rule from `ruleInForce`, never `matchFormat.teamSwap`
- * raw (slice 3 plan, calls 3, 4 and 8). Six values come from `@myclash/rules`, each with its §7.3
- * row because the server calls it on the same input: survivor's refusal and `teamIsOut`, asked
- * here, `effectiveTimeLimitSeconds` and `pendingLevelStep`, asked by `swapClockOf`, and
- * `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call 18). "Is a
- * swap due" is arithmetic over numbers the caller holds (call 4); the counters the pad and the TV
- * both read are built here (`swapPoints`, `swapClockOf`, `usedUpNumbers`; slice 4, call 26).
+ * raw (slice 3 plan, calls 3, 4 and 8); the TV's `swapCountdown` reads the same rule forward
+ * (slice 4, call 25). Six values come from `@myclash/rules`, each with its §7.3 row because the
+ * server calls it on the same input: survivor's refusal and `teamIsOut`, asked here,
+ * `effectiveTimeLimitSeconds` and `pendingLevelStep`, asked by `swapClockOf`, and `survivorInForce`
+ * and `pointsTaken`, re-exported for the pad's survivor tally (call 18). "Is a swap due" is
+ * arithmetic over numbers the caller holds (call 4); the counters the pad and the TV both read are
+ * built here (`swapPoints`, `swapClockOf`, `usedUpNumbers`; slice 4, call 26).
  */
 import {
   effectiveTimeLimitSeconds,
@@ -237,8 +238,91 @@ export function swapDue(
       : rule.who === 'alternating'
         ? passed - (passed % 2 === own ? 0 : 1)
         : 0;
-  const key = `${corner.teamId}:${period.key}`;
+  const key = answerKey(corner, period);
   return k > 0 && k > (answers[key] ?? 0) ? { key, k } : null;
+}
+
+/** When `corner`'s next swap falls, as the TV shows it (slice 4, call 25). */
+export type SwapCountdown =
+  | { kind: 'now' }
+  | { kind: 'seconds'; msLeft: number }
+  | { kind: 'exchanges'; left: number }
+  /** The `points` count it falls at: `swapPoints`'s, cards in (ruling 1284), earned when down. */
+  | { kind: 'points'; at: number }
+  /** Survivor: taken by the number on the piste, of N; or in all, of `size × N` (null: no size). */
+  | { kind: 'taken'; taken: number; of: number | null };
+
+/**
+ * When is `corner`'s next swap (call 25): `swapDue`'s rule read forward, from the same
+ * `swapPeriod` and `swapsPassed`, so a count ends exactly where `swapDue` turns due. "Now" while
+ * `swapDue` gives a swap. Else the side's next own k past the highest swap passed or answered (an
+ * answered swap never comes back): every k together, red odd and blue even one team at a time
+ * (decision 4). Null with no rule in force, a `who` or a `count` this copy does not know, a time
+ * count's next k at or past the period's limit or in sudden death, and once a side is out under
+ * survivor. Display only: the server never acts on it.
+ */
+export function swapCountdown(
+  format: SwapFormat,
+  corner: SwapCorner,
+  counters: SwapCounters,
+  answers: SwapAnswers,
+): SwapCountdown | null {
+  const rule = ruleInForce(format);
+  if (rule === null) return null;
+  if (swapDue(format, corner, counters, answers)) return { kind: 'now' };
+  if (rule.who === 'own') return survivorLeft(rule.every, corner.color, counters.survivor);
+  if (!(rule.every > 0)) return null;
+  const period = swapPeriod({ ...counters, count: rule.count });
+  const reached = Math.max(
+    swapsPassed(rule, counters, period),
+    answers[answerKey(corner, period)] ?? 0,
+  );
+  const next = nextOwn(rule.who, corner.color, reached);
+  if (next === null) return null;
+  const at = next * rule.every;
+  if (rule.count === 'exchanges') return { kind: 'exchanges', left: at - counters.exchanges };
+  if (rule.count === 'points') return { kind: 'points', at };
+  if (rule.count !== 'seconds' || period.periodMs === null) return null;
+  const limit = period.periodLimitMs;
+  const atMs = at * 1000;
+  return limit === null || atMs < limit
+    ? { kind: 'seconds', msLeft: atMs - period.periodMs }
+    : null;
+}
+
+/** The side's first own k past `reached`: every k together; red odd, blue even one at a time. */
+function nextOwn(
+  who: TeamSwapRule['who'],
+  color: SwapCorner['color'],
+  reached: number,
+): number | null {
+  if (who === 'together') return reached + 1;
+  if (who !== 'alternating') return null;
+  const own = color === 'red' ? 1 : 0;
+  return (reached + 1) % 2 === own ? reached + 1 : reached + 2;
+}
+
+/** The key an answer to `corner`'s swap is held under, in `period`. */
+function answerKey(corner: SwapCorner, period: SwapPeriod): string {
+  return `${corner.teamId}:${period.key}`;
+}
+
+/** Survivor's count (call 25): null once a side is out, as `survivorDue`. */
+function survivorLeft(
+  every: number,
+  color: SwapCorner['color'],
+  survivor: SwapCounters['survivor'],
+): SwapCountdown | null {
+  if (survivor === null || !(every > 0)) return null;
+  if (isOut(survivor.red, every) || isOut(survivor.blue, every)) return null;
+  const { taken } = survivor[color];
+  const number = countedNumber(survivor[color]);
+  if (number !== null) return { kind: 'taken', taken: taken.byNumber[number] ?? 0, of: every };
+  return {
+    kind: 'taken',
+    taken: totalTaken(taken),
+    of: taken.size === null ? null : taken.size * every,
+  };
 }
 
 /**
@@ -259,13 +343,26 @@ function survivorDue(
 ): SwapDue | null {
   if (survivor === null || !(every > 0)) return null;
   if (isOut(survivor.red, every) || isOut(survivor.blue, every)) return null;
-  const { taken, onPiste, named } = survivor[corner.color];
-  const number = named ? onPiste : null;
+  const { taken } = survivor[corner.color];
+  const number = countedNumber(survivor[corner.color]);
   const key = `${corner.teamId}:own:${number === null ? 'total' : `n${number}`}`;
-  const total = Object.values(taken.byNumber).reduce((sum, n) => sum + n, taken.unnumbered);
   const onNumber = number === null ? 0 : (taken.byNumber[number] ?? 0);
-  const k = number === null ? Math.floor(total / every) : onNumber >= every ? 1 : 0;
+  const k = number === null ? Math.floor(totalTaken(taken) / every) : onNumber >= every ? 1 : 0;
   return k > 0 && k > (answers[key] ?? 0) ? { key, k } : null;
+}
+
+/**
+ * The Slot number a survivor side is counted on, for the cue and the countdown alike: the number on
+ * the piste of a named side; null for a side with no names or nobody known on (ruling 1188), which
+ * is counted on its total.
+ */
+function countedNumber({ named, onPiste }: SurvivorCue): number | null {
+  return named ? onPiste : null;
+}
+
+/** The points a side took in total: every number's and those with none. */
+function totalTaken(taken: SurvivorCue['taken']): number {
+  return Object.values(taken.byNumber).reduce((sum, n) => sum + n, taken.unnumbered);
 }
 
 /** `teamIsOut` on the cue's own count; a side with no size known is not out. */
