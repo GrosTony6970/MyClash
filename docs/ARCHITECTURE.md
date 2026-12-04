@@ -1324,7 +1324,10 @@ lives in the subpath `@myclash/types/team-swap`, beside `swapRuleRefusal`,
 `ruleInForce`, `swapPeriod` and `canSwap` (§7.4, "The swap rule"). The pad asks
 `swapDue`, and slice 4's TV will too. The server acts on no cue, so a
 `@myclash/rules` export of it would fail the first test above. The subpath
-takes four values from `@myclash/rules`, each with its row above.
+takes six values from `@myclash/rules`, each with its row above, and no other.
+`swapClockOf`, the clock's counters the pad and the TV both read (slice 4,
+call 26), asks `effectiveTimeLimitSeconds` and `pendingLevelStep`, as the pad's
+clock already does.
 `swapRuleRefusal` asks `survivorRefusal`, and the server refuses a survivor
 format on save by the same call. The bout-flow chart hides its cap line by
 `survivorInForce` from the package root (`scoring-config.ts`), not this subpath:

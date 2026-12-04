@@ -27,16 +27,8 @@
  * previews), and whether it is written at all (who is on already: nothing), are decided by the
  * queue in the transaction that writes it (`queueLineup`, call 5), never here.
  */
-import {
-  holderOf,
-  numberAfter,
-  onPisteOf,
-  proposedNext,
-  type BoutTeam,
-  type OnPiste,
-  type SlotStamp,
-} from '@myclash/types/lineups';
-import type { SwapDue } from '@myclash/types/team-swap';
+import { onPisteOf, proposedFresh, type BoutTeam, type OnPiste } from '@myclash/types/lineups';
+import type { SwapDue, UsedUp } from '@myclash/types/team-swap';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
 import type { ClockStatus } from '../components/scoreboard-clock';
@@ -75,9 +67,6 @@ export interface SideQuestion {
   /** The first number each Reserve took in this Match, by her entry's key (ruling 1282). */
   taken: Record<string, number>;
 }
-
-/** The Slot numbers survivor has used up on each side (call 22): the proposal skips them. */
-export type UsedUp = Readonly<Record<PickerCorner, readonly number[]>>;
 
 /** "Swap due" at Resume (slice 3a, call 17): each side a swap is due on, with the swap it answers. */
 export interface SwapOccasion {
@@ -185,7 +174,7 @@ function preChosen(entries: PickerEntry[], on: OnPiste | null, occasion: WhoStar
  * takes the leaving Fighter's number. With nobody on, nothing is pre-chosen and a Reserve takes
  * number 1 (ruling 1204). `union` holds the rows the change stands on (`readStandingRows`): when
  * the pick rewrites a mistaken change, the leaving Fighter is the one on before it (ruling 1187).
- * Under survivor the proposal skips the numbers used up (`usedUp`, call 22).
+ * Under survivor the proposal skips the numbers used up (`usedUp`, call 22; `proposedFresh`).
  */
 function proposal(
   team: BoutTeam,
@@ -203,25 +192,6 @@ function proposal(
       : one.teamSlotId === next.teamSlotId,
   );
   return { chosen: entry?.key ?? null, number: on.position };
-}
-
-/**
- * The next Fighter past the numbers survivor used up (call 22): `proposedNext`, then each number
- * after it in turn (`numberAfter`, `holderOf`: its rule). Null when every other number is used up:
- * nothing is pre-chosen. Picking a used-up Fighter stays allowed (anti-goal 3).
- */
-function proposedFresh(
-  team: BoutTeam,
-  union: readonly UnionRow[],
-  teamId: string,
-  usedUp: readonly number[],
-): SlotStamp | null {
-  let next = proposedNext(team, union, teamId);
-  for (let left = team.size - 1; next !== null && usedUp.includes(next.position); left -= 1) {
-    if (left <= 1) return null;
-    next = holderOf(team, union, teamId, numberAfter(team, next.position));
-  }
-  return next;
 }
 
 /** The sides that may be asked: a team with a named member known. */

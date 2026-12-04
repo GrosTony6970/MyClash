@@ -4,16 +4,21 @@
  * to no page through the package root. The API asks the refusal after a settings merge (a team
  * Tournament only) and on every club ruleset's save; the screens before they send. The pad and
  * slice 4's TV ask `swapDue`, which takes the rule from `ruleInForce`, never `matchFormat.teamSwap`
- * raw (slice 3 plan, calls 3, 4 and 8). Four values come from `@myclash/rules`, each with its §7.3
+ * raw (slice 3 plan, calls 3, 4 and 8). Six values come from `@myclash/rules`, each with its §7.3
  * row because the server calls it on the same input: survivor's refusal and `teamIsOut`, asked
- * here, and `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call
- * 18). "Is a swap due" is arithmetic over numbers the caller holds (call 4).
+ * here, `effectiveTimeLimitSeconds` and `pendingLevelStep`, asked by `swapClockOf`, and
+ * `survivorInForce` and `pointsTaken`, re-exported for the pad's survivor tally (call 18). "Is a
+ * swap due" is arithmetic over numbers the caller holds (call 4); the counters the pad and the TV
+ * both read are built here (`swapPoints`, `swapClockOf`, `usedUpNumbers`; slice 4, call 26).
  */
 import {
+  effectiveTimeLimitSeconds,
+  pendingLevelStep,
   survivorRefusal,
   teamIsOut,
   type LevelStep,
   type MatchFormatConfig,
+  type PhaseType,
   type SurvivorFormat,
   type SurvivorRefusal,
   type SurvivorSide,
@@ -100,6 +105,67 @@ export interface SurvivorCue {
   onPiste: number | null;
   /** The team has a named member: its cue is per number. Else it is on the total. */
   named: boolean;
+}
+
+/**
+ * The points a points rule counts (call 10; ruling 1284): the board as it is shown, cards
+ * included. A board that counts up: the higher score. One that counts down from the cap: the
+ * points the other side earned, the higher of `cap − score`.
+ */
+export function swapPoints(
+  board: { redScore: number; blueScore: number },
+  format: Pick<MatchFormatConfig, 'scoringDirection' | 'pointCap'>,
+): number {
+  if (format.scoringDirection !== 'reverse_zero_loses') {
+    return Math.max(board.redScore, board.blueScore);
+  }
+  return Math.max(format.pointCap - board.redScore, format.pointCap - board.blueScore);
+}
+
+/** What `swapClockOf` reads of a bout: its format, where it is fought, and its clock's steps. */
+export interface SwapClockArgs {
+  matchFormat: MatchFormatConfig;
+  phaseType: PhaseType | null | undefined;
+  matchNumberLabel: string | null | undefined;
+  /** The open round, from 1. */
+  round: number;
+  /** The clock's `levelResolutionSteps`: the steps of the level chain the round has taken. */
+  levelSteps: number;
+}
+
+/**
+ * Where a bout's clock stands, all but the time. The step applied is the chain's, whatever the
+ * board (call 11): `pendingLevelStep(…, levelSteps − 1)`. Never the pad's `levelApplied`, which is
+ * null once a hit breaks the level: a hit in extra time is the ordinary case, and the period must
+ * stay extra time after it.
+ */
+export function swapClockOf(args: SwapClockArgs): Omit<SwapClock, 'elapsedMs'> {
+  const { matchFormat, round, levelSteps } = args;
+  const phase = args.phaseType ?? undefined;
+  const label = args.matchNumberLabel;
+  const limit = effectiveTimeLimitSeconds(matchFormat, phase, label);
+  const appliedStep =
+    levelSteps > 0 ? pendingLevelStep(matchFormat, phase, label, levelSteps - 1) : null;
+  return { limitMs: limit === null ? null : limit * 1000, round, levelSteps, appliedStep };
+}
+
+/** The Slot numbers survivor has used up on each side (call 22): the proposal skips them. */
+export type UsedUp = Readonly<Record<SwapCorner['color'], readonly number[]>>;
+
+/**
+ * The Slot numbers survivor has used up on each side (call 22): taken N or more, N the `every` of
+ * the rule in force. Null when none is, or when the bout is not fought under survivor.
+ */
+export function usedUpNumbers(
+  format: SwapFormat,
+  survivor: SwapCounters['survivor'],
+): UsedUp | null {
+  const every = ruleInForce(format)?.every;
+  if (!survivor || every === undefined) return null;
+  const of = ({ taken }: SurvivorCue) =>
+    Object.entries(taken.byNumber).flatMap(([n, points]) => (points >= every ? [Number(n)] : []));
+  const usedUp = { red: of(survivor.red), blue: of(survivor.blue) };
+  return usedUp.red.length + usedUp.blue.length > 0 ? usedUp : null;
 }
 
 /** The period a swap is counted in (call 11). */

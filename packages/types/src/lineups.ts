@@ -105,6 +105,26 @@ export function proposedNext(
   return holderOf(team, rows, teamId, numberAfter(team, on.position));
 }
 
+/**
+ * The next Fighter past the numbers survivor used up (slice 3b, call 22): `proposedNext`, then each
+ * number after it in turn (`numberAfter`, `holderOf`: its rule). Null when nobody is on, or when
+ * every other number is used up: nothing is proposed. Picking a used-up Fighter stays allowed
+ * (anti-goal 3). The pad's "Change fighter" and the TV's "next" ask here (slice 4, call 26).
+ */
+export function proposedFresh(
+  team: BoutTeam,
+  rows: readonly OnPisteRow[],
+  teamId: string,
+  usedUp: readonly number[],
+): SlotStamp | null {
+  let next = proposedNext(team, rows, teamId);
+  for (let left = team.size - 1; next !== null && usedUp.includes(next.position); left -= 1) {
+    if (left <= 1) return null;
+    next = holderOf(team, rows, teamId, numberAfter(team, next.position));
+  }
+  return next;
+}
+
 /** The number after `position`: back to 1 after the last Slot (slice 2b, design call 3). */
 export const numberAfter = (team: BoutTeam, position: number): number =>
   position >= team.size ? 1 : position + 1;
