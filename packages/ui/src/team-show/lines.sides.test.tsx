@@ -10,7 +10,7 @@ import { legibleOn } from '../utils/side-color';
 import { TeamShowLines } from './lines';
 
 /**
- * The countdown's sides under the clock (closing review 4b, I1). Lyon (red: Anna 1, Ben 2,
+ * The countdown's sides under the clock (closing review 4b: I1, I2). Lyon (red: Anna 1, Ben 2,
  * Cara 3) meets Paris (blue: Xavier 1, Yann 2, Zoé 3), bouts of 3:00, the default corners. The
  * centre's lines are drawn alone, on a board as `TVScoreboard` hands it.
  */
@@ -158,5 +158,32 @@ describe('the small lines read at 4.5:1 in the side tint (I1)', () => {
     );
     expect(swapLine(html)).toBe('Lyontv.afterSidetv.swapIn(0:12)');
     expect(html).toContain(`<span class="min-w-0 truncate" style="color:${RED}">Lyon</span>`);
+  });
+});
+
+// The rule is "one team at a time, every 30 s"; nobody halts at 0:30 nor at 1:00. At 1:05 red owes
+// swap 1 and blue swap 2, neither answered: both are due, and the hall is told both.
+describe('one team at a time, both swaps due (I2)', () => {
+  const ALTERNATING = bout({
+    status: 'running',
+    matchFormat: format({ who: 'alternating', count: 'seconds', every: 30 }),
+  });
+  const RUNNING_AT_65: Centre = { status: 'running', elapsed: 65, events: [ev('start', 0)] };
+
+  it('names both teams, "Swap now" each, in the columns order', () => {
+    expect(swapLine(centre(ALTERNATING, RUNNING_AT_65))).toBe(
+      'Lyontv.afterSidetv.swapNowParistv.afterSidetv.swapNow',
+    );
+    expect(swapLine(centre(ALTERNATING, { ...RUNNING_AT_65, mirror: true }))).toBe(
+      'Paristv.afterSidetv.swapNowLyontv.afterSidetv.swapNow',
+    );
+  });
+
+  it('still shows one "Swap now" when both teams swap together', () => {
+    const together = bout({
+      status: 'running',
+      matchFormat: format({ who: 'together', count: 'seconds', every: 30 }),
+    });
+    expect(swapLine(centre(together, RUNNING_AT_65))).toBe('tv.swapNow');
   });
 });

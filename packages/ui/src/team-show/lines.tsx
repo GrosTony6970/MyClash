@@ -233,7 +233,8 @@ interface LineProps {
 
 /**
  * The countdown. Both teams together: one count. One team at a time: the side whose swap comes
- * first, named by its team (the corners' colours are the organiser's, not always red and blue).
+ * first, named by its team (the corners' colours are the organiser's, not always red and blue);
+ * when both sides' swaps are due (nobody halted at two thresholds), both, in the columns' order.
  * Each team on its own (survivor): each side's count, in the columns' order and its tint.
  */
 function SwapLine({
@@ -244,10 +245,15 @@ function SwapLine({
   t,
 }: LineProps & { counts: Count[]; names: TeamShowBoard['names'] }) {
   const who = ruleInForce(match.matchFormat!)?.who;
+  const inOrder = (shown: Count[]) =>
+    order.flatMap((color) => shown.filter((count) => count.color === color));
+  const due = counts.filter((count) => count.countdown.kind === 'now');
   const shown =
     who === 'own'
-      ? order.flatMap((color) => counts.filter((count) => count.color === color))
-      : [soonest(counts)];
+      ? inOrder(counts)
+      : who === 'alternating' && due.length > 1
+        ? inOrder(due)
+        : [soonest(counts)];
   return (
     <p
       data-testid="tv-swap"
