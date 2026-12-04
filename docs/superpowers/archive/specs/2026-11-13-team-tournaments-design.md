@@ -16,8 +16,9 @@ probe's lists and delete cases in files of their own" to the commit that closes 
 is on: the pad, the screens and the E2E) is built on the same branch, from "refactor(pad): a sheet
 entry and a row that holds its bout are named apart from a tap" to the commit that closes it, so
 slice 2 is built. Slice 3 is split in two (ruling 1237). Slice 3a (the swap rule and the cue) is
-built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) and slices 4 to 8 are not
-built; this design keeps their reasoning, and what 1a to 3a left them is listed under "Slices".
+built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) is built, 2026-12-04, on
+the same branch. Slices 4 to 8 are not built; this design keeps their reasoning, and what 1a to 3b
+left them is listed under "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -182,6 +183,12 @@ as a general option, used rarely.
 | 107 | **A hit the server took counts until the server's list brings it back** (ruling 1292): the tablet keeps it, so the count does not dip for one round trip. Lyon's 3rd Exchange is sent; "Change fighter" at once answers the swap. Narrowed by ruling 1294. Slice 3a.                                                                                                                                                                  |
 | 108 | **A clock reading below 0 is sent as 0:00** (ruling 1293), on every bout, individual ones included. A Pause inside the Start's round trip reads a few ms below 0; the server refuses that time, and the hit was held. No upper bound: overtime is kept. Slice 3a.                                                                                                                                                                     |
 | 109 | **Exact counts, the board as today** (ruling 1294, narrows 1292). The board and its total may read one hit low for a moment, never high; a board with no dip is a later slice. The controller's call within it, told to the operator: a kept hit feeds only the swap cue's counter of Exchanges. Slice 3a.                                                                                                                            |
+| 110 | **Slice 3b gets its own fresh review rounds before it is built** (ruling 1291). The slice 3 plan's fourth cold pass found one major fault, in 3b only: the survivor cue lit, but Resume opened no window (two owners of "is a swap due"). It was folded, 3a was built first, and 3b's plan had cold passes of its own. Slice 3b.                                                                                                      |
+| 111 | **The survivor cue is exact, as 3a's is** (ruling 1295). Survivor, 5 points each: online, Paris's hit gives Anna her 5th point, and for one round trip the tablet reads 4. The kept copy of a sent hit also holds who took the point and how many; only the survivor swap cue reads it. The gold, "End match", the board and `team_out` stay as they were (ruling 1294). Slice 3b.                                                    |
+| 112 | **The controller merges 3b's pull request once CI is green** (ruling 1296), with a merge commit, as it merged 3a's on the operator's leave. Slice 3b.                                                                                                                                                                                                                                                                                 |
+| 113 | **A void after `team_out` that leaves no team out, once nobody can end the bout again: the board decides** (ruling 1297). Lyon is out and Paris wins on `team_out`; the Event finishes; the organiser voids the hit that put Lyon's last Fighter out. The bout goes to the board's leader as a time-limit result, as when the clock runs out (ruling 1236); a level board follows the phase's level rule. Slice 3b.                   |
+| 114 | **Under survivor the tablet always shows the sudden-death words when it refuses an End on a level board while a team is out** (ruling 1298). A survivor bracket with no time limit: both teams are out on one afterblow, the board is level, and "End match" is refused; the level-board words spoke of time and extra time. The tablet says "Scores are level. Play on until one fighter leads." Slice 3b.                           |
+| 115 | **The team Tournaments track takes rulings 1301 to 1399 next** (ruling 1301), with no ruling 1300, as there is no 1200: its blocks 1101-1199 and 1201-1299 ran out. Every other track numbers below 1100, or above 1399. The register row is in `docs/notes/quick-wins-2026-10-08.md`. The track.                                                                                                                                     |
 
 ```text
 Decision 4, drawn:
@@ -302,7 +309,8 @@ Each is a proposal with its reason. Correct any of them.
     gets a row there when it joins the `/pad` door. `survivorRefusal` is the one owner of
     survivor's legality: survivor is refused with best-of-N rounds, with venues and with a score
     that counts down. `survivorInForce` is the one test of call 30: the rule is "each on its own",
-    both sides are teams, the phase plays one round, and `survivorRefusal` refuses nothing.
+    both sides are teams, and `survivorRefusal` refuses nothing (which refuses best-of above 1 in
+    any phase, so every phase plays one round).
 30. **Survivor is on the score, not the config** (slice 3 plan, call 19). The scorer adds a
     `survivor` part to a Match's score only when survivor is in force. An individual Match, a team
     Match without survivor and a best-of-N Match get no such part, so their score stays the object
@@ -445,8 +453,9 @@ key, and why.
   calls yet would be a fifteenth.
 - **"Is a swap due?"** One pure function, `swapDue`, in the subpath `@myclash/types/team-swap`
   (call 24 above; slice 3 plan, call 4), not in `@myclash/rules`. It runs offline. Its subpath
-  imports one value from `@myclash/rules`, survivor's refusal (`survivorRefusal`, slice 3b), which
-  has its own row in `docs/ARCHITECTURE.md` §7.3; `swapDue` itself needs none. The thresholds
+  takes four values from `@myclash/rules` (slice 3b): `survivorRefusal` and `teamIsOut`, which
+  `swapRuleRefusal` and `swapDue` ask, and `survivorInForce` and `pointsTaken`, re-exported for the
+  pad's tally. Each value has its own row in `docs/ARCHITECTURE.md` §7.3. The thresholds
   are multiples of the rule's number on a counter of the period (its active time, its Exchanges,
   the board), so the answer needs no line-up row. Which swaps were already answered is the
   tablet's own memory (`swap-answers/<matchId>`), not the line-up rows. The light, the beep and

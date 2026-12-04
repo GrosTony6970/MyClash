@@ -1347,10 +1347,22 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   "team Tournaments only". All three draw one owner of the fields
   (`src/components/TeamSwapControl.tsx`) and ask one check before a send
   (`swapHeld`: the refusal, a pair its "who" does not allow, an `every` out of
-  bounds). The check reads the unit, best-of and direction the screen holds. A
-  count the refusal names is not offered, and its reason is shown.
+  bounds). The check reads the unit, best-of and direction the screen holds,
+  and the stored Swiss best-of, which no screen shows (`scoringOf`,
+  `TeamSwapFields.tsx`; the club box reads it too). A count the refusal names is
+  not offered, and its reason is shown; "Who swaps" names a refusal, and the
+  reasons are a live region, since a best-of, unit or direction change elsewhere
+  on the page can refuse the rule. A team Tournament that stores a Swiss best-of
+  above 1 and survivor keeps Save disabled, and the words "Set every phase to a
+  single round" point to a phase no screen offers: the way out is another swap
+  rule, or the API. Named, not fixed. The two server checks read the stored unit,
+  not the engine: a format of an engine with no venues (Points cap) that stores
+  `scoringUnit: 'venues'` (the API only; no screen writes it) is judged in points
+  on the screens and refused by the server (`swap_points_with_venues`, ruling
+  1288, and `survivor_with_venues`). Named, not fixed.
   An `every` out of bounds says its bounds in words ("From 5 to 3600 seconds"),
-  which the field names to a screen reader with its unit. On a team Tournament
+  which the field names to a screen reader with its unit. Under survivor the
+  field reads "Each fighter may take", not "Every": N is not a cadence. On a team Tournament
   whose rule in force (`ruleInForce`) is survivor, the wizard and the tab hide
   the point cap (`survivorHidesCap`, ruling 1231); a cap still in force is never
   hidden (an individual Tournament, a refused rule). The club box keeps its cap.
@@ -2492,9 +2504,14 @@ bouts is where an official sees that entries still wait.
 >   the tally, which a bout copy kept before its members were read cannot count. The gold is the
 >   team not out (`decidedSide`), never the hidden cap, and no "/ cap" is printed (`padPointCap`).
 >   "End match" asks no "End early?". With nobody out, before time is up or with no time limit,
->   it is refused with survivor's own words (`survivor_not_over`, `pad.swap.survivorNotOver`).
->   Both out and level is a draw in a Pool, and the End is taken; in a phase where a level bout
->   may not end (a bracket) it plays on with the sudden-death words. A held End the server answers
+>   it is refused with survivor's own words (`survivor_not_over`, `pad.swap.survivorNotOver`), by
+>   the server's own test (`survivorTimeLeft`). Both out and level ends as a draw where the phase's
+>   level chain allows a level end (a Pool's, by default), and the End is taken; elsewhere (a
+>   bracket) it plays on with the sudden-death words. A bout copy kept before its members were read
+>   (no team sizes: a tablet not reloaded after 3b's deploy) has no tally, so it reads nobody out:
+>   with no network its End is refused with the same words, though the tablet cannot count who is
+>   out, until the server, online, ends the bout `team_out`. Accepted: reload every scoring tablet
+>   after deploying 3b. A held End the server answers
 >   `time_not_finished` gets survivor's words when its row says it was pressed under survivor
 >   (`PressedOn.survivor`, kept on the tablet). The gold, the End and the board read no kept hit.
 >
@@ -4656,8 +4673,12 @@ no winner; a clock End on a best-of bout still in play is refused (`series_not_d
 its rounds end it. Under survivor (`survivorInForce`, both sides teams) a team out ends the bout
 `team_out` for the side not out; both out on one hit, the board's leader wins, and a level board
 follows the phase's level rule (ruling 1232). A clock End there is refused `time_not_finished`
-while no team is out and time is left, and always in a phase with no time limit (rulings 1289,
-1290, `survivorEndRefused`). A correction after `team_out` that leaves no team out follows the
+while the bout is in play and time is left (nobody out, or both out on a level board in a phase
+that may not end level), and always in a phase with no time limit (rulings 1289, 1290,
+`survivorEndRefused`, which asks `survivorTimeLeft`, the pad's own test). It does not read who is
+out. So a held End from a tablet whose count differs from the server's (a cleared stamp) gets
+survivor's words, "No team is out yet", even where both teams are out and level; "keep fighting"
+is still the right act. Named, not fixed. A correction after `team_out` that leaves no team out follows the
 rule above. While the bout can still be ended again, it goes back to its referee. Once nobody can
 end it again (the Event is over, or a later Swiss round is drawn), the board decides: its leader
 wins a `time_limit` result, even the team that was out, and a level board follows the phase's
