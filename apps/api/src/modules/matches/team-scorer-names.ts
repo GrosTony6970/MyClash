@@ -3,7 +3,7 @@ import { pagedReadOrFault } from '../../common/database-failed';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import type { PageAnswer } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
-import { teamRostersOf } from '../teams/team-roster-read';
+import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { lineupNameOf, type LineupSlotEmbed } from './on-piste-read';
 import type { PricedSheet } from './priced-sheets';
 import type { ScorerNames, SlotName } from './team-scorers';
@@ -29,6 +29,18 @@ export async function scorerNamesOf(
 ): Promise<ScorerNames> {
   const teamIds = [...new Set(sheets.flatMap((sheet) => [sheet.redTeamId, sheet.blueTeamId]))];
   const rosters = await pagedReadOrFault('the read of teams', () => teamRostersOf(db, { teamIds }));
+  return scorerNamesFrom(db, rosters, stampedSlotIds(sheets));
+}
+
+/**
+ * The names of the live members of `rosters` (already read), and of the member rows among
+ * `stamped` that no roster holds. The team page passes its own roster and its own team's stamps.
+ */
+export async function scorerNamesFrom(
+  db: SupabaseClient,
+  rosters: readonly TeamRoster[],
+  stamped: readonly string[],
+): Promise<ScorerNames> {
   const bySlot = new Map<string, SlotName>();
   const namedTeams = new Set<string>();
   for (const roster of rosters) {
@@ -41,7 +53,7 @@ export async function scorerNamesOf(
       namedTeams.add(roster.teamId);
     }
   }
-  const others = stampedSlotIds(sheets).filter((id) => !bySlot.has(id));
+  const others = stamped.filter((id) => !bySlot.has(id));
   const slots = await pagedReadOrFault('the read of team_slots', () =>
     readEveryRowInChunks<string, StampedSlot>(others, (piece, after) => {
       const query = db.from('team_slots').select(STAMPED_SLOT_SELECT).in('id', piece).order('id');
