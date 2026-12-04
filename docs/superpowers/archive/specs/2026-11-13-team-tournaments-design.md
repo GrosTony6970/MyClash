@@ -196,6 +196,7 @@ as a general option, used rarely.
 | 120 | **At the end of a Match, the public bout page shows the two tables, the TV one line per team, the pad nothing new** (ruling 1250). Lyon beats Paris 15-12: the page under the result shows each team's table, the TV shows the top scorer of each team in one line, and the tablet stays as it is. Slice 4.                                                                                                                                                                      |
 | 121 | **The TV after 0:30 with no halt reads "Swap now" until the clock next resumes** (ruling 1251). The rule is "every 30 seconds" and nobody halts at 0:30. The TV reads "Swap now" from 0:30; the referee halts at 0:41, the official swaps, the clock runs again; only then the TV counts down to 1:00. The tablet's "Not now" is known to that tablet only (ruling 1235), so the TV does the same for every team. Slice 4b.                                                      |
 | 122 | **"Who scored" on a best-of Match counts the whole Match, by round** (ruling 1299). Lyon beats Paris 2 rounds to 1, 5-3, 2-5, 5-4, and no board shows a Match total. One table per team, each Fighter's points over all rounds with a column per round (R1, R2, R3, then the total), and "Rounds won 2-1" above it. Each round's column, with that round's "from cards", adds up to that round's board. A bout of one round shows one column and no "Rounds won" line. Slice 4a. |
+| 123 | **A team bout ended by forfeit after hits shows its tables, and says the board is the forfeit's** (ruling 1302). Paris withdraws at 6-4 and the board reads the forfeit's score. The bout page still shows each team's table, and one muted line: "Ended by forfeit: the board is the forfeit score, not the hits". A black card's forfeit is the same. A forfeit before the first hit keeps no table. Slice 4a.                                                                 |
 
 ```text
 Decision 4, drawn:
@@ -958,10 +959,45 @@ Each slice is usable alone and lands as several single-concern commits.
    - S7: the end-to-end cases and close 3b.
 
 4. **The team on show.** The public team page, who scored for the team, the leg score, the swap
-   countdown and "next" on TV. Needs slices 1 to 3. Rulings 1246-1251 and 1299 (rows 116-122).
+   countdown and "next" on TV. Needs slices 1 to 3. Rulings 1246-1251, 1299 and 1302 (rows
+   116-123).
    Split in two: 4b starts only when 4a is merged, as it reads 4a's "who scored".
 
-   **4a, the team page and who scored.** Its tasks, in order:
+   **4a, the team page and who scored, is BUILT** (rulings 1246-1249, 1250 for the bout page,
+   1299, 1302), built 2026-12-04, branch `feat/team-tournaments`. Nothing new is stored, and no
+   migration. `docs/ARCHITECTURE.md` §5.2 ("A team on show"), §7.1 ("A team bout's score says what
+   each Exchange gave"), §9.2 and §14.3 say what the code does. What shipped differs from the plan
+   in these places:
+   - A Pool card of the Pool list and the "Overall" standings draw a team's name as text: the card
+     is one link, and an Overall row's name sits inside the button that opens its line, so a team
+     link there would nest (call 6's reason). The "Per pool" standings, the final ranking, the
+     Podium tab, the Teams tab, the bout page and the Event's Participants page link the team page.
+   - On a bout of rounds, the bout page's table has a column per round, the total, and one Taken
+     column, a total; ruling 1299 names the scored columns only. A bout of one round keeps the
+     totals layout. "From cards" is a footer row, per round.
+   - The line above each team's table reads "Rounds won {own}–{other}": the team's own rounds
+     first, as the table is the team's.
+   - The team page's bouts list shows the rounds each side won on a best-of bout
+     (`ownRoundsWon`, `opponentRoundsWon`), not the board of its last round.
+   - The team page's wire carries the Tournament's name and status (`PublicTeamPage.tournament`):
+     the page's way back and its Share rule.
+   - The Event's Participants page and `publicRolesOf` read teams for team Tournaments only
+     (`entrant_kind`): the same answer, and no extra read on an Event with no team Tournament.
+   - The team page has no `loading.tsx`: the Event's covers it. So a draft's team page answers
+     "Page not found" with HTTP 200, streamed under the Event's loading boundary. That is true of
+     every page under `/e/` (pre-existing); the API answers 404, and the page still tells search
+     engines not to list it.
+   - Spec 55 holds the end-to-end cases (`tests/e2e/55-team-page.spec.ts`).
+   - The A7 falsifier "TeamsPanel on an individual Tournament" ran at the page level: it turned the
+     page's individual case red, not the standings snapshot the plan named, which renders
+     `StandingsTable` and `MedalPodium` alone and cannot see the panel.
+   - The Podium tab's team link is a plain `<a>` (`packages/ui` cannot import `next/link`): a click
+     reloads the whole page.
+   - "Who scored" is keyed on the Person behind a stamp's member row, not on the member row (the
+     plan's call 15): since 0298 a person renumbered between bouts holds two member rows, and the
+     team page counts her once (closing review, 1a I1).
+
+   Its tasks, in order, all done, each with its review fixups:
    - A0: slice 4's rulings in the design, and the 4a/4b split.
    - A1: the scorer prices each Exchange of a team bout.
    - A2: the sheet's reads and its cards, split from the scorer (no behaviour change).

@@ -5,7 +5,9 @@
  *
  * Nothing here names a Person or a member's row of the team: a row is keyed on the wire by its
  * number or by its place in the list, never by an id (call 18). A team's own id travels only as
- * `PublicTeam.sideId`, and a bout's as `PublicTeamBout.matchId`, never shown.
+ * `PublicTeam.sideId`: in the teams list, to join the standings' side key, and on the team page
+ * (`PublicTeamOnPage.sideId`), for its live refresh. A bout's travels as `PublicTeamBout.matchId`.
+ * Neither is shown.
  */
 
 /** What one row scored and took in one round of the bout. */
@@ -19,7 +21,8 @@ export interface ScorerRound {
 
 /**
  * One person who was on the piste for the team (rulings 1180, 1282: a Reserve on a number and the
- * member who held it first are two rows), one number with no named member ("Fighter 3"), or the
+ * member who held it first are two rows; one person on two numbers is one), one number with no
+ * named member ("Fighter 3"), or the
  * hits with no Fighter recorded (rulings 1183, 1188: `name` and `position` both null).
  */
 export interface TeamScorerRow {
@@ -52,7 +55,12 @@ export interface TeamScorers {
   top: TopScorer | null;
 }
 
-/** One round's board, as shown; `zeroed` when the doubles limit wiped it. */
+/**
+ * One round's board, as shown; `zeroed` when the doubles limit wiped it. On a round that counts up
+ * and ended by its sheet, the round's column plus its cards is this board. Two exceptions: a bout
+ * ended by forfeit or black card after hits holds the forfeit's score (ruling 1302), and a closed
+ * round whose correction was refused keeps its old snapshot.
+ */
 export interface BoutRoundBoard {
   round: number;
   red: number;

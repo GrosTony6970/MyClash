@@ -651,6 +651,116 @@ What is **not** derivable from the DDL, and so belongs here:
     panel is online-only and renders nothing offline.
   - A failed read fails each of these answers, never an empty day (ruling 1138), and each read
     PostgREST could cut at 1,000 rows is paged by id (`readEveryRowById`, `readEveryRowInChunks`).
+- **A team on show** (slice 4a; rulings 1246-1249, 1250 for the bout page, 1299). The public reads
+  a team's members, its bouts and who scored. Nothing new is stored, and no migration: "who
+  scored" is worked out from the Exchanges at each read, by the scorer (§7.1, "A team bout's score
+  says what each Exchange gave").
+  - **Who scored** (`GET matches/:id/team-scorers`, `@Public()`,
+    `apps/api/src/modules/matches/team-scorers.controller.ts`). It is asked when a bout is
+    completed, never in a live loop. The id goes through `ParseUUIDPipe`. A bout hidden from the
+    reader (`matchVisibility`), an unknown one, an individual one and one with a side not known yet
+    answer 404 "Match not found"; for the last three no scorer runs. The answer is each round's
+    board (`rounds: [{ round, red, blue, zeroed }]`), `roundsWon`, and one table per team (`red`,
+    `blue`). A team with no named member and no hit stamped with a member has none (null, ruling
+    723). A table (`teamScorers`, `matches/team-scorers.ts`, pure) has one row per person on the
+    piste, keyed by the Person behind the stamp's member row, so a Reserve on number 2 and the
+    member who held it first are two rows, and one person on two member rows (a roster save gives
+    a person who changes number a new row, 0298) is one (rulings 1180, 1282); two namesakes are
+    two Persons, two rows. One row per number with no named member ("Fighter 3"); and one "No
+    Fighter recorded" row for the hits with no stamp (rulings 1183, 1188). Each row has, per round
+    (`byRound`) and in total, `scored` (what its team gained on the row's Exchanges) and `taken`
+    (what the other team gained on them). Cards are in no row: `fromCards`, per round (ruling
+    1249). So on a round that counts up and is not zeroed, the round's column plus its cards is
+    the round's board, with two exceptions. A bout ended by forfeit or black card after hits were
+    scored: its board holds the score the forfeit's policy wrote, not the hits' (only
+    `keep_current` keeps them); the bout page then shows the tables and one muted line that says
+    so (ruling 1302). And a closed round whose correction was refused (a late hit from the pad's
+    queue, a colour swap: `ScoringService.correctedSnapshots`) keeps its old snapshot beside a
+    sheet that no longer gives it. `top` reads the totals of the rows that name a person:
+    `{ scored, names }` for one or two, `{ scored, tied }` for three or more, null when the best
+    total is 0. Names (`matches/team-scorer-names.ts`): a live member's from the live roster
+    (`teamRostersOf`); a member who left, or was force-deleted, from her member row, read by the
+    ids the hits stamped, with its Person; a row that read does not return is "removed" (ruling
+    1181).
+  - **The person key stays in the server** (calls 15, 18). A row's key (`p:<Person>`, the member
+    row's id for a row with no Person, `n<number>`, or `none`) is internal: one helper
+    (`scorerRowWire`), for the bout page and the team page, strips it and puts the row's
+    `fighterSlug` in its place, read on the first member row the row met (every row of one Person
+    links the same page). 4a's wires (`@myclash/types/public-team`, types only) carry no Person id,
+    no member row id, no Global Person id, no birth date, no `checked` and no seed; the tests
+    assert each wire's keys exactly. A team's id travels only as `sideId`: in the teams list, to
+    join the side key the standings and the podium already carry, and on the team page
+    (`team.sideId`), for its live refresh's `matches` bindings. A bout's id travels only as
+    `matchId`, to build the bout page's address. Neither is shown. A `fighterSlug` is set only
+    where the person's public fighter page answers, by `withFighterSlugs`' rule (`fighterSlugsOf`,
+    `apps/api/src/modules/teams/team-member-links.ts`; call 19). Only a member row with a Global
+    Person goes to that rule: a member with none, and a force-deleted one, has no link.
+  - **The teams of a Tournament and a team's page** (`teams/public-teams.controller.ts`,
+    `teams/public-teams.service.ts`, `teams/team-page.ts`, both `@Public()`).
+    `GET events/:eventSlug/tournaments/:tournamentSlug/teams` lists the teams by name
+    (`PublicTeam`: name, slug, colour, logo, size, the captain's name, the live members by number
+    with the captain mark, the Reserves last), `[]` for an individual Tournament.
+    `GET …/teams/:teamSlug` is a team's page: the Tournament's name and status (the page's way back
+    and its Share rule), the team with each member's link, its bouts with voided ones out, and who
+    scored. A bout's result comes from the stored winner (`ownBoutSide`), never from the scores; a
+    bout of more than one round (`getEffectiveBestOf`) carries the rounds each side won
+    (`ownRoundsWon`, `opponentRoundsWon`), else null. Who scored covers its running, paused and
+    completed bouts with both teams known, `pricedSheets` once for all of them: each bout's table
+    summed on the internal key (the Person), totals only (rounds of two bouts are not one round),
+    and null when no bout has a table. A number with no named member is keyed by its number, so
+    "Fighter 2" is summed across bouts. A bracket bout whose other side is not known yet is
+    listed, never priced. The names come from the roster the page already read, and the team's
+    own stamped member rows no roster holds (`scorerNamesFrom`): the opponents' are not read.
+    One gate, one 404 per level (call 20): the Event by its slug through `assertCanReadEventRow`
+    (its read selects `event_kind`; the gate returns on a missing row, so the service throws
+    `eventNotFound` itself), then the Tournament through `hiddenFromReader`, as
+    `events/match-config.ts` does. An unknown or hidden Tournament and an unknown team answer the
+    Tournament's words (`tournamentNotFound`, beside `eventNotFound` in
+    `common/auth/event-read-gate.ts`, the one owner of the public Tournament gates' 404); a club
+    member reads a draft's. A rename keeps the slug, so the address. The page has the public live
+    reads' throttle (§14.3); the list keeps the default. Two races, named in the service. The page
+    reads the bouts, then the scorer reads them again: a bout voided between the two still counts
+    once; a bracket side cleared between them fails that one answer. A roster saved while the page
+    reads: a member row the save retired, or one stamped after it, is read by its id with its
+    Person, so her hits still sum on her. The next read wins.
+  - **The pages** (web-public). `/e/<event>/t/<tournament>/team/<slug>` is drawn on the server. It
+    tells search engines not to list it (`robots: { index: false }`, ruling 1248) and is in no
+    sitemap. It has no `loading.tsx` of its own: the Event's covers it, so the status is sent
+    before `notFound()`, and a draft's team page answers "Page not found" with HTTP 200, as every
+    page under `/e/` does. One component draws who scored, `WhoScoredTable`
+    (`app/e/[eventSlug]/_components/`): the team page's totals and the bout page's tables. It takes
+    the translator as a prop, so a server render and a client part draw the same markup. The bout
+    page shows one table per team under the result of a completed bout between two teams
+    (`match/[matchId]/who-scored.tsx`, ruling 1250). On a bout of rounds: a column per round, the
+    total, one Taken column (a total), "Rounds won {own}–{other}" above it, and "From cards" as a
+    footer row, per round. A bout of one round keeps the totals layout. A round the doubles limit
+    wiped (`zeroed`) gets one muted line under the table: its hits are still in the rows. A team
+    with no rows (no hit, as after a forfeit before the first hit) has no table. A failed read
+    shows no table and logs it; a 404 (an API older than the route) logs a warning. The
+    Tournament page reads the teams list on a team Tournament only, with the login header, and
+    builds the team links by `sideId` (`team-link.tsx`,
+    `teamPagePath` encodes the two slugs). Its Participants tab then shows the teams
+    (`TeamsPanel.tsx`) and follows that list alone: the participants route is not asked. A failed
+    list read shows no team link and no tab, and logs it. A team's name links to its page in the
+    standings by Pool, the final ranking, the Podium tab and the Teams tab. It stays text in a Pool
+    card (the card is one link), in the Overall standings (the name is inside a button), in a
+    bracket card and a Pool bout row (buttons that open the bout, call 6), and on the bracket tab's
+    podium. The bout page links both teams: the summary carries `redTeamSlug`, `blueTeamSlug` and
+    `tournamentSlug` (`teamLinksOf`, `matches/summary-teams.ts`).
+  - **The Event's Participants page lists a team's members** (ruling 1246, call 22).
+    `listPublicParticipants` reads the live seats of the team Tournaments the reader may see
+    (`readTeamSeats`, `apps/api/src/modules/events/participant-team-seats.ts`, over
+    `teamRostersOf`: an individual Tournament is not read, a retired member is left out) and adds
+    each as a Tournament entry of her Person's row (`addTeamSeats`): `registrationState: 'active'`,
+    so the Event home counts her as a participant, and `team: { name, slug }` (null on a
+    Registration's entry). A seat is keyed by Person, as an entry is, and added before the staff,
+    so a referee who fights only in a team is one row. An Event whose only Tournament is a team one
+    lists its members. The pill reads "Team Open · Lyon" and links the team page
+    (`participants/_components/ParticipantsList.tsx`). `publicRolesOf`
+    (`apps/api/src/modules/persons/public-person-roles.ts`, the one owner of a person's public
+    roles) counts a live seat in a team Tournament the reader may see as competing (`liveSeatsOf`),
+    so the person page and the People search show a team member as a competitor. A failed seat read
+    fails the answer, never "no member".
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -1053,6 +1163,42 @@ Three things the contract used to declare and no longer does, because nothing ca
 `isMatchOver` also takes the SCORE rather than the exchanges. It used to re-derive the score for
 itself, so every bout was scored twice — and the caller adds penalties to its own copy afterwards,
 so the decision was made from a number nobody would ever see.
+
+**A team bout's score says what each Exchange gave** (slice 4a, call 14). When both team sizes
+are given (`teamBout`, `packages/rules/src/match-format.ts`: the one test of "both sides are
+teams", which the `survivor` key reads too), `computeMatchFormatScore` adds `priced` to the score:
+each live Exchange in order, with its id and what each side gained on it (`PricedExchange`,
+`packages/rules/src/domain.ts`). An individual bout's score has no such key, so it is the object
+it was, and the TF_v1 goldens do not move. The price is the scorer's own (`exchangeDeltas`), after
+any reprice its ruleset made first: Points cap reprices every hit before it calls the scorer, so
+its `priced` adds up to its board too. The ruleset contract does not change: the key rides on
+`MatchScore`. Like the score, it is never stored. "Who scored" (§5.2, "A team on show") is its
+only reader.
+
+The server prices many team bouts at once with `ScoringService.pricedSheets(matchIds)`.
+`readPricedSheets` (`apps/api/src/modules/matches/priced-sheets.ts`) reads the bouts
+(`MATCH_ROW_SELECT`), their live Exchanges (`select('*')`, so the slot stamps come with them) and
+their live cards, each once for all the ids and paged by id, then sorts each bout's Exchanges by
+`sequence`. Each bout goes to its own ruleset through `boutOf`, the assembly `loadBout` uses, so it
+is scored as `scoreSingleFight` scores it. A hit takes its price by its Exchange's id, never by its
+place in the list. A failed read is a fault (`pagedReadOrFault`, `common/database-failed.ts`),
+never an empty sheet. So is a team bout with no `priced` (its team sizes did not come back) and a
+live Exchange with no price. Each round's board on the sheet (ruling 1299) is the closed round's
+snapshot in `rounds_json`, else the bout's `red_score` / `blue_score` (the open round); `zeroed`
+says the doubles limit wiped it (`max_doubles`, `max_doubles_draw`: the snapshot's end reason, or
+the bout's for its last round). The rounds won are `red_round_wins` / `blue_round_wins`. Nothing is
+cached: each read prices the Exchanges again. The three reads are not one moment: a void or a late
+hit landing between the bouts' read and the Exchanges' gives one answer whose hits are new and
+whose boards are old. It heals, as the score is written after the Exchange and the pages read
+again (named at the reads).
+
+Two rules have one owner each, read by the score and by "who scored" alike. `cardPoints`
+(`matches/card-points.ts`) says what a set of cards gives each side, placed by the side key of the
+card's Registration or team column: `applyPenaltyDeltas` adds it to the score, and a sheet's "from
+cards" is it, round by round. `rowRound` (`matches/sheet-round.ts`) says which round a hit or a card
+belongs to (`round_number`, or 1 for a row written before the column existed): `penaltiesInRound`,
+the round filters of `ScoringService`, the sheets and an edited hit's replacement
+(`replacementExchange`, `matches.service.ts`) read it.
 
 ### 7.2 Built-in rulesets shipped at v1.0
 
@@ -1844,6 +1990,22 @@ still see a draft season's standings.
   screens, the TV and the public page, the line under a team shows only while the bout is not
   completed and not voided. `pnpm db:realtime-bindings` checks that every bound table is in the
   publication.
+- **Who listens for a team's page and for "who scored"** (slice 4a). The team page's client part
+  (`TeamPageRefresh.tsx`, beside the page) binds `matches` twice: the team's bouts as red
+  (`red_team_id=eq.<id>`) and as blue (`blue_team_id=eq.<id>`), and polls while the socket is down
+  (`useRealtimeWithFallback`). A change draws the page again on the server (`router.refresh()`).
+  Every Exchange of a bout updates its `matches` row, and each draw prices all the team's bouts for
+  that viewer, so the two bindings share ONE throttle (`refresh-throttle.ts`): at most one draw per
+  10 s per open page. A change in a quiet stretch draws at once; a change inside the gap is drawn
+  at its end, and the gap counts from the page's own draw. The bout page reads "who scored" once
+  each time the board of a completed bout between two teams changes (`scorersBoard`,
+  `match/[matchId]/who-scored-read.ts`): when the bout turns completed, and after a void on a
+  completed bout. That key holds the two scores, the round wins and each closed round's score: a
+  void in an earlier round of a best-of bout rewrites only that round's snapshot in `rounds_json`
+  and keeps the round's winner (ruling 247). Any other change of the bout reads nothing. A bout
+  reopened into play shows no table until it is completed again. With two reads in flight, only the
+  answer for the board on screen is kept. The server render reads it once when the bout is already
+  completed.
 - **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`) and deletes a phase or a Registration (migrations `0238`, `0276` and `0296`: no write policy and no write grant for anon or authenticated on the seven, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid
@@ -5054,23 +5216,23 @@ live in `apps/api/src/common/throttling/throttle-profiles.ts`. Limits are per
 client IP unless stated otherwise, and IPs listed in `THROTTLE_IP_WHITELIST` skip
 all of them.
 
-| Scope                                                                                                                                      | Limit                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Default — every route, reads and writes alike                                                                                              | 120 req/min/IP                                       |
-| Venue doors — `magic-link`, `password-login`, `public-login`, `public-signup`, `public-choose-password`                                    | 60 req/hour/IP                                       |
-| `public-password-reset-confirm`, `signup-choose-password`                                                                                  | 10 req/hour/IP                                       |
-| Login **per email** — `password-login` + `public-login` share a bucket                                                                     | 10 req/hour                                          |
-| Mails **per email** — `public-signup` + `magic-link` share a bucket                                                                        | 10 req/hour                                          |
-| Current password **per account** — password change + account deletion                                                                      | 10 req/hour                                          |
-| Wrong staff PINs **per (Event, username)** — a good PIN does not count                                                                     | 10 req/hour                                          |
-| Club sign-up, password-reset request                                                                                                       | 5 req/hour/IP                                        |
-| FightBook **per account** — spar requests, open calls, QR scans: a bucket each                                                             | 20 req/hour                                          |
-| FightBook QR codes minted **per account**                                                                                                  | 60 req/hour                                          |
-| Admin reads — `/admin/users`, fighter merge audit-log, the staff live board                                                                | 600 req/min/IP                                       |
-| Public live reads — a Match and its exchanges, penalties and protests, the Event live state, a piste's current bout, the public photo list | 600 req/min/IP                                       |
-| Catalog reads — `/clubs`, `/global-persons`                                                                                                | 300 req/min/IP                                       |
-| Event persons lookup                                                                                                                       | 30 req/min/IP                                        |
-| AI natural-language query                                                                                                                  | 60/hour per (tournament, user); admin-settable 1–500 |
+| Scope                                                                                                                                                                                          | Limit                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Default — every route, reads and writes alike                                                                                                                                                  | 120 req/min/IP                                       |
+| Venue doors — `magic-link`, `password-login`, `public-login`, `public-signup`, `public-choose-password`                                                                                        | 60 req/hour/IP                                       |
+| `public-password-reset-confirm`, `signup-choose-password`                                                                                                                                      | 10 req/hour/IP                                       |
+| Login **per email** — `password-login` + `public-login` share a bucket                                                                                                                         | 10 req/hour                                          |
+| Mails **per email** — `public-signup` + `magic-link` share a bucket                                                                                                                            | 10 req/hour                                          |
+| Current password **per account** — password change + account deletion                                                                                                                          | 10 req/hour                                          |
+| Wrong staff PINs **per (Event, username)** — a good PIN does not count                                                                                                                         | 10 req/hour                                          |
+| Club sign-up, password-reset request                                                                                                                                                           | 5 req/hour/IP                                        |
+| FightBook **per account** — spar requests, open calls, QR scans: a bucket each                                                                                                                 | 20 req/hour                                          |
+| FightBook QR codes minted **per account**                                                                                                                                                      | 60 req/hour                                          |
+| Admin reads — `/admin/users`, fighter merge audit-log, the staff live board                                                                                                                    | 600 req/min/IP                                       |
+| Public live reads — a Match and its exchanges, penalties, protests and line-ups, who scored on a team bout, a team's page, the Event live state, a piste's current bout, the public photo list | 600 req/min/IP                                       |
+| Catalog reads — `/clubs`, `/global-persons`                                                                                                                                                    | 300 req/min/IP                                       |
+| Event persons lookup                                                                                                                                                                           | 30 req/min/IP                                        |
+| AI natural-language query                                                                                                                                                                      | 60/hour per (tournament, user); admin-settable 1–500 |
 
 `req.ip` is resolved through `trustProxy` on the Fastify adapter
 (`apps/api/src/common/trust-proxy.ts`): one hop, believed only when the direct caller is
