@@ -20,13 +20,17 @@ import { setSurvivor, tapHit } from './_survivor';
  *     on: the TV counts down to 1:00 and the leg starts again, "Ben 0 – 0 Yann". The hit that
  *     reaches the cap completes the bout: only then does the TV read "who scored", and it shows
  *     "top scorer Ben, 4" under the verdict (ruling 1250). The read has two guards: the line is
- *     drawn under the verdict only (the clock ended), and asks only for a completed bout. Here no
- *     screen shows a clock ended on a bout not completed (at the cap the server completes the
- *     bout, then ends its clock: `endClockBestEffort`), so the second guard is proved by
- *     `top-scorer.test.tsx` alone;
- *   - survivor, "each team on its own, 5 points": Anna has taken 3, "Anna 3/5"; Xavier has taken
- *     5, so the Paris corner reads "1 of 3 out";
- *   - each new line passes axe (review B5).
+ *     drawn under the verdict only (the clock ended), and asks only for a completed bout. No run
+ *     here can show a clock ended on a bout not completed: on a cap the server completes the bout
+ *     first, then ends its clock (`endClockBestEffort`); on the referee's End it writes the clock
+ *     row first and completes the bout just after, a window milliseconds wide that cannot be hit
+ *     on purpose. So the second guard is proved by `top-scorer.test.tsx` alone;
+ *   - survivor, "each team on its own, 5 points": Anna has taken 3, "Anna 3/5", and Xavier 2,
+ *     "Xavier 2/5"; then Xavier has taken 5, so the Paris corner reads "1 of 3 out";
+ *   - "one team at a time, every 30 seconds": the countdown names the team whose swap comes first;
+ *   - each new line passes axe (review B5), at 1920×1080 and at 1280×720 where `text-stage-club`
+ *     is small text: the top scorer, a blue survivor count and the team's name in the countdown
+ *     are drawn in the side's tint, which must read at 4.5:1 there (closing review 4b, I1).
  *
  * The words are matched in EN and FR, as `52` does: the viewer's language is its browser's.
  */
@@ -46,6 +50,8 @@ const LIVE = { timeout: 20_000 };
 
 /** "together, every 30 seconds" (the pool's bouts are 1:30, `DEFAULT_MATCH_FORMAT_CONFIG`). */
 const EVERY_30S = { who: 'together', count: 'seconds', every: 30 } as const;
+/** "one team at a time, every 30 seconds": red's swap 1 at 0:30, blue's swap 2 at 1:00. */
+const ONE_AT_A_TIME_30S = { who: 'alternating', count: 'seconds', every: 30 } as const;
 
 /** A `club` Event of the test's own, as `52` builds one; kept at once for the clean-up. */
 async function anOwnEvent(api: Api, key: string): Promise<{ id: string; slug: string }> {
@@ -73,7 +79,11 @@ async function anOwnEvent(api: Api, key: string): Promise<{ id: string; slug: st
  * under `teamSwap` (`null`: survivor, set by its own helper). The rule is set before any bout
  * starts, so the bout takes it.
  */
-async function aTvBout(api: Api, key: string, teamSwap: typeof EVERY_30S | null) {
+async function aTvBout(
+  api: Api,
+  key: string,
+  teamSwap: typeof EVERY_30S | typeof ONE_AT_A_TIME_30S | null,
+) {
   const event = await anOwnEvent(api, key);
   const { tournament, bout } = await aScheduledTeamBout(api, event.id, key);
   const where = { eventId: event.id, tournamentId: tournament.id };
@@ -151,6 +161,8 @@ async function openTv(browser: Browser, eventSlug: string, matchId: string) {
 const NEXT = (who: string) => new RegExp(`^(next|ensuite)\\s?: ${who}\\b`);
 const SWAP_NOW = /^(Swap now|Changement maintenant)$/;
 const COUNTDOWN = /^(?:swap in|changement dans) 0:(\d\d)$/;
+/** "Lyon: swap in 0:25": a team's name, then its countdown. */
+const TEAM_COUNTDOWN = /\S\s?:\s?(?:swap in|changement dans) 0:\d\d$/;
 const PAUSED = /^(Paused|En pause)$/;
 
 /** The TV's clock word: its status chip. */
@@ -175,6 +187,8 @@ async function countdownSeconds(tv: Page): Promise<number | null> {
 /**
  * Every team line the TV draws now passes axe, in full (the on-piste line, 2b's, with them). The
  * contrast rule must have read some text: a selector that matched nothing would pass in silence.
+ * A line whose contrast axe could not decide (an alpha ink it cannot place, clipped text) lands in
+ * `incomplete`, not in `violations`: none may (closing review 4b, M5).
  */
 async function expectAxeClean(tv: Page): Promise<void> {
   const results = await new AxeBuilder({ page: tv })
@@ -186,6 +200,21 @@ async function expectAxeClean(tv: Page): Promise<void> {
   expect(
     results.violations.map((violation) => [violation.id, violation.nodes.map((n) => n.target)]),
   ).toEqual([]);
+  const undecided = results.incomplete.find((rule) => rule.id === 'color-contrast');
+  expect(undecided?.nodes.map((n) => n.target) ?? [], 'axe decided every line').toEqual([]);
+}
+
+/**
+ * The same at 1280×720, where `text-stage-club` (1.25vw) is 16 px: small text, which needs 4.5:1.
+ * At 1920 px it is 24 px, large text, which needs 3:1 only (closing review 4b, I1).
+ */
+async function expectAxeCleanAt720(tv: Page): Promise<void> {
+  await tv.setViewportSize({ width: 1280, height: 720 });
+  try {
+    await expectAxeClean(tv);
+  } finally {
+    await tv.setViewportSize({ width: 1920, height: 1080 });
+  }
 }
 
 test.describe('the team lines on the hall TV', () => {
@@ -259,7 +288,9 @@ test.describe('the team lines on the hall TV', () => {
       await expect(lineUp.onPisteLine(page, 'red')).toContainText('Ben');
       await expect(lineUp.onPisteLine(page, 'blue')).toContainText('Yann');
 
-      await expectLeg(tv, ['Ben', 'Yann'], '0 – 0', 'a fresh leg after the swap');
+      // The new pair's stamps alone give this leg, whatever its start rule; `leg.test.ts` holds
+      // the start rule ("Anna, Ben with no hit, Anna again", and the reset at the halt).
+      await expectLeg(tv, ['Ben', 'Yann'], '0 – 0', 'the leg names the new pair');
       await expect(tv.getByTestId('tv-next')).toHaveText([NEXT('Cara'), NEXT('Zoe')], LIVE);
       // Past 0:30 a countdown to 1:00 reads 0:30 at most; "Swap now" reads none.
       await expect
@@ -284,6 +315,8 @@ test.describe('the team lines on the hall TV', () => {
       );
       expect(scorerReads.length, 'read at the completion').toBeGreaterThan(0);
       await expectAxeClean(tv);
+      // "top scorer Ben, 4" is bold `text-stage-club`: large text only from about 1494 px wide.
+      await expectAxeCleanAt720(tv);
     } finally {
       await context.close();
     }
@@ -297,16 +330,45 @@ test.describe('the team lines on the hall TV', () => {
     try {
       await startOnPad(page, bout.id);
       await halt(page);
-      // Paris takes 3 from Anna; Lyon takes 5 from Xavier, whose number is used up.
+      // Paris takes 3 from Anna; Lyon takes 2 from Xavier: both counts, each in its side's tint.
       for (const value of [2, 1] as const) await tapHit(page, 'blue', value);
-      for (const value of [2, 2, 1] as const) await tapHit(page, 'red', value);
+      await tapHit(page, 'red', 2);
+      await expect(tv.getByTestId('tv-swap'), 'each side its count').toContainText(
+        /Anna\b.*3\/5.*Xavier\b.*2\/5/,
+        LIVE,
+      );
+      await expectAxeCleanAt720(tv);
 
+      // Lyon takes 3 more from Xavier, whose number is used up.
+      for (const value of [2, 1] as const) await tapHit(page, 'red', value);
       await expect(tv.getByTestId('tv-swap'), "Anna's number").toContainText(/Anna\b.*3\/5/, LIVE);
       await expect(tv.getByTestId('tv-out'), 'the Paris corner alone').toHaveText(
         [/^(1 of 3 out|1 sur 3 éliminés)$/],
         LIVE,
       );
       await expectAxeClean(tv);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('one team at a time: the countdown names the team, in its tint', async ({
+    page,
+    browser,
+    request,
+  }) => {
+    test.setTimeout(180_000);
+    const api = apiFor(request);
+    const { event, bout } = await aTvBout(api, 'team-tv-one-at-a-time', ONE_AT_A_TIME_30S);
+    const { context, tv } = await openTv(browser, event.slug, bout.id);
+    try {
+      await startOnPad(page, bout.id);
+      await halt(page);
+      // Red's swap 1 comes first: "<red team>: swap in 0:2x", the name cut on its own.
+      await expect(tv.getByTestId('tv-swap'), 'one team, named').toHaveText(TEAM_COUNTDOWN, LIVE);
+      await expect(tv.getByTestId('tv-swap').locator('.truncate')).toHaveCount(1);
+      await expectAxeClean(tv);
+      await expectAxeCleanAt720(tv);
     } finally {
       await context.close();
     }
