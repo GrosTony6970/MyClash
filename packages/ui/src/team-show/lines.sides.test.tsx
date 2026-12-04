@@ -10,7 +10,7 @@ import { legibleOn } from '../utils/side-color';
 import { TeamShowLines } from './lines';
 
 /**
- * The countdown's sides under the clock (closing review 4b: I1, I2). Lyon (red: Anna 1, Ben 2,
+ * The countdown's sides under the clock (closing review 4b: I1, I2, M1). Lyon (red: Anna 1, Ben 2,
  * Cara 3) meets Paris (blue: Xavier 1, Yann 2, Zoé 3), bouts of 3:00, the default corners. The
  * centre's lines are drawn alone, on a board as `TVScoreboard` hands it.
  */
@@ -185,5 +185,29 @@ describe('one team at a time, both swaps due (I2)', () => {
       matchFormat: format({ who: 'together', count: 'seconds', every: 30 }),
     });
     expect(swapLine(centre(together, RUNNING_AT_65))).toBe('tv.swapNow');
+  });
+});
+
+// The 2b rule: a lost read is never "no names" or "nobody on". Survivor, every 5: Anna took 3,
+// then Ben came on and took 2. No number has taken 5; Lyon's total has.
+describe('survivor on a read the server lost (M1)', () => {
+  const BEN = on('lyon', 'Ben', 2, 2, 6);
+  const rows = [hit(0, 3, 3), hit(0, 2, 8, { red: 2, blue: 1 })];
+
+  it('reads "Ben 2/5" while every read answers', () => {
+    expect(swapLine(centre(bout({ lineups: [ANNA, XAVIER, BEN] }), { exchanges: rows }))).toBe(
+      'Ben2/5Xavier0/5',
+    );
+  });
+
+  it('no count for a side whose roster was not read, never its total\'s "Swap now"', () => {
+    const html = centre(bout({ redTeam: 'unknown', lineups: [ANNA, XAVIER, BEN] }), {
+      exchanges: rows,
+    });
+    expect(swapLine(html)).toBe('Xavier0/5');
+  });
+
+  it('no count on either side when the line-ups were not read', () => {
+    expect(centre(bout({ lineups: 'unknown' }), { exchanges: rows })).not.toContain('tv-swap');
   });
 });

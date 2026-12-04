@@ -56,14 +56,23 @@ import {
 } from './places';
 import { lineupRowsOf, survivorCuesOnTv } from './survivor';
 
-/** The sides a swap can be due for, as on the pad: both teams, a rule in force, someone to swap to. */
+/**
+ * The sides a swap can be due for, as on the pad: both teams, a rule in force, someone to swap to.
+ * Under survivor, not a side whose roster, or the bout's line-ups, the server could not read
+ * (`'unknown'`): survivor counts a side on its names and on who is on, and a lost read is never "no
+ * names" or "nobody on" (2b). The pad counts on what it holds; the TV holds nothing, so that side
+ * shows no count and answers nothing until a read comes back, as its leg and "next" do.
+ */
 export function tvCorners(bout: TvBout): SwapCorner[] {
   const format = bout.matchFormat;
-  if (!format || !bothTeams(bout) || ruleInForce(format) === null) return [];
+  const rule = format && bothTeams(bout) ? ruleInForce(format) : null;
+  if (rule === null) return [];
+  const lost = (team: TvBout['redTeam']) =>
+    rule.who === 'own' && (team === 'unknown' || !Array.isArray(bout.lineups));
   return (['red', 'blue'] as const).flatMap((color) => {
     const team = color === 'red' ? bout.redTeam : bout.blueTeam;
     const teamId = teamIdOf(bout, color);
-    return teamId && canSwap(team ?? 'unknown') ? [{ color, teamId }] : [];
+    return teamId && canSwap(team ?? 'unknown') && !lost(team) ? [{ color, teamId }] : [];
   });
 }
 
