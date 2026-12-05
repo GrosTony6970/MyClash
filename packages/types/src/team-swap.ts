@@ -42,16 +42,17 @@ export type SwapFormat = SurvivorFormat;
 
 /** Why a format's swap rule cannot be played. */
 export interface SwapRuleRefusal {
-  /** A points rule on a bout scored in venues (ruling 1288), or survivor's (rulings 1231, 1286). */
-  code: 'swap_points_with_venues' | SurvivorRefusal['code'];
+  /** Any rule beside duels (slice 6, call 20), points on venues (1288), survivor's (1231, 1286). */
+  code: 'swap_points_with_venues' | 'swap_with_duels' | SurvivorRefusal['code'];
 }
 
 /**
  * Why `format`'s swap rule cannot be played with the rest of it; null when it can, or has none.
- * Survivor's check runs first: survivor counts points, so ruling 1288's would answer its venues
- * case, and the screen could never say why survivor cannot be chosen.
+ * The duels check runs first, then survivor's: survivor counts points, so ruling 1288's would
+ * answer its venues case, and the screen could never say why survivor cannot be chosen.
  */
 export function swapRuleRefusal(format: SwapFormat): SwapRuleRefusal | null {
+  if (format.teamDuels && format.teamSwap) return { code: 'swap_with_duels' };
   const survivor = survivorRefusal(format);
   if (survivor) return survivor;
   if (format.teamSwap?.count === 'points' && format.scoringUnit === 'venues') {

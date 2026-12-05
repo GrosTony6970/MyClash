@@ -49,6 +49,7 @@ const FORFEIT_INVALID_KEY = {
  */
 const SWAP_REFUSAL_KEY: Record<SwapRuleRefusal['code'], string> = {
   swap_points_with_venues: 'organizer.tournaments.settings.teamSwap.pointsWithVenues',
+  swap_with_duels: 'organizer.tournaments.settings.teamSwap.swapWithDuels',
   survivor_with_best_of: 'organizer.tournaments.settings.teamSwap.survivorWithBestOf',
   survivor_with_venues: 'organizer.tournaments.settings.teamSwap.survivorWithVenues',
   survivor_counting_down: 'organizer.tournaments.settings.teamSwap.survivorCountingDown',

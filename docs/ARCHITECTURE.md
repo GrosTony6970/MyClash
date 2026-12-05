@@ -1549,9 +1549,10 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   `teamSwap: null` removes the key (`formatAfterPatch`, `ruleset-move-config.ts`);
   null is never stored. A partial rule sent onto no stored rule is a 400.
 - **The refusal of the whole format.** One check reads the rest of the format:
-  `swapRuleRefusal` (`@myclash/types/team-swap`). Survivor's check runs first:
-  `survivorRefusal` (`@myclash/rules`) refuses "each team on its own" with
-  best-of above 1 in any phase (`survivor_with_best_of`), with venues
+  `swapRuleRefusal` (`@myclash/types/team-swap`). The duels check runs first:
+  `swap_with_duels` refuses any swap rule beside a series of duels (slice 6,
+  call 20). Then survivor's: `survivorRefusal` (`@myclash/rules`) refuses
+  "each team on its own" with best-of above 1 in any phase (`survivor_with_best_of`), with venues
   (`survivor_with_venues`) and with a score that counts down from the cap
   (`survivor_counting_down`; rulings 1231, 1286). Then
   `swap_points_with_venues` refuses any other points rule on a bout scored in

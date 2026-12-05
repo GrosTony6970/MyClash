@@ -37,6 +37,7 @@ import {
   normalizeTournamentScoringConfig,
   validateTournamentRulesetConfig,
 } from './tournament-config';
+import { assertDuelsPlayable } from './duels-rule';
 import { assertSwapRulePlayable, objectOr } from './swap-rule';
 import type { EntrantKind } from './tournament-kind';
 
@@ -79,8 +80,9 @@ function formatAfterPatch(own: unknown, sent: unknown): unknown {
  * new value; it is written parsed (`parseMatchFormatConfig`), every key as the organiser set it.
  * The direction a venues bout counts in is resolved at read, never stored: a countdown Tournament
  * that tries venues and goes back to points counts down again. Throws the engine's ZodError on a
- * refused format: run it under `inEngineWords`. On a team Tournament, the merged format's swap rule
- * is judged too (rulings 1231, 1286, 1288); never on an individual one, whose screens hide it.
+ * refused format: run it under `inEngineWords`. Its series of duels is judged for every kind (slice
+ * 6, call 20). On a team Tournament, the merged format's swap rule is judged too (rulings 1231,
+ * 1286, 1288); never on an individual one, whose screens hide it.
  */
 function mergedSettings(
   base: unknown,
@@ -93,6 +95,7 @@ function mergedSettings(
   if (sent['matchFormat'] !== undefined) {
     const own = engineFormatOr(stored['matchFormat'] ?? {});
     const format = parseMatchFormatConfig(formatAfterPatch(own, sent['matchFormat']));
+    assertDuelsPlayable(format, entrant);
     if (entrant === 'team') assertSwapRulePlayable(format);
     settings = { ...settings, matchFormat: format };
   }

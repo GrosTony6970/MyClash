@@ -104,6 +104,7 @@ import {
 } from './ruleset-move-config';
 import { cardChangeLocked, tournamentClockOf } from './tournament-clock';
 import { forkSettingsOf } from './swap-rule';
+import { assertKindSwitchPlayable } from './duels-rule';
 import {
   assertAuditedSaveShape,
   changesRulesColumn,
@@ -3470,6 +3471,8 @@ export class EventsService {
         entrant,
       });
     }
+    const settingsLeft = updates['ruleset_config'] ?? currentJson['ruleset_config'];
+    assertKindSwitchPlayable(currentJson['entrant_kind'], dto, settingsLeft);
 
     // Penalty re-pin guard: the same posture as the scoring swap above. Recorded
     // penalties are denormalised (past cards keep their effect), but swapping the

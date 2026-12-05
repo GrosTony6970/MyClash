@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import { createTranslator, en, fr } from '@myclash/i18n';
 import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
-import { rulesChangeRefusal, swapRefusalMessage } from './rules-change-refusal';
+import { rulesChangeRefusal, swapRefusalKey, swapRefusalMessage } from './rules-change-refusal';
 
 const english = createTranslator(en);
 const french = createTranslator(fr);
@@ -127,6 +127,18 @@ describe('rulesChangeRefusal', () => {
       expect(rulesChangeRefusal(refused(400, code), english)).toBe(inEnglish);
     },
   );
+
+  it('words the 400 swap_with_duels (slice 6, call 20) in English and in French', () => {
+    expect(swapRefusalKey('swap_with_duels')).toBe(
+      'organizer.tournaments.settings.teamSwap.swapWithDuels',
+    );
+    expect(swapRefusalMessage(refused(400, 'swap_with_duels'), english)).toBe(
+      'A swap rule cannot be used with a series of duels. Choose no swap rule, or turn duels off.',
+    );
+    expect(swapRefusalMessage(refused(400, 'swap_with_duels'), french)).toMatch(
+      /^Une règle de changement .* duels\.$/,
+    );
+  });
 
   it('has nothing to say of a failure that carries no rules-change code', () => {
     expect(rulesChangeRefusal(refused(403, 'FORBIDDEN'), english)).toBeNull();

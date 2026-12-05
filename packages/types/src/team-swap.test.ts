@@ -58,6 +58,31 @@ describe("swapRuleRefusal of survivor: survivor's own check, asked first", () =>
   });
 });
 
+/** A series of duels (slice 6, call 20): four in the Pools, three in the bracket and the finals. */
+const DUELS = {
+  pool: { count: 4, fightAll: true },
+  bracket: { count: 3, fightAll: false },
+  finals: { count: 3, fightAll: false },
+};
+
+describe('swapRuleRefusal beside a series of duels: the duels check, asked first', () => {
+  it("refuses survivor with best-of 3 with the duels code, never survivor's own", () => {
+    const format = { teamDuels: DUELS, teamSwap: OWN, bestOf: { pool: 3 } };
+    expect(swapRuleRefusal(format)).toEqual({ code: 'swap_with_duels' });
+  });
+
+  it('refuses a points rule, legal on its own, beside duels', () => {
+    expect(swapRuleRefusal({ teamSwap: POINTS, scoringUnit: 'points' })).toBeNull();
+    const format = { teamDuels: DUELS, teamSwap: POINTS, scoringUnit: 'points' } as const;
+    expect(swapRuleRefusal(format)).toEqual({ code: 'swap_with_duels' });
+  });
+
+  it('plays no swap on a duel bout, and has nothing to refuse in duels with no rule', () => {
+    expect(ruleInForce({ teamDuels: DUELS, teamSwap: SECONDS })).toBeNull();
+    expect(swapRuleRefusal({ teamDuels: DUELS })).toBeNull();
+  });
+});
+
 describe('ruleInForce', () => {
   it('answers null for a rule the refusal names', () => {
     expect(ruleInForce({ teamSwap: POINTS, scoringUnit: 'venues' })).toBeNull();

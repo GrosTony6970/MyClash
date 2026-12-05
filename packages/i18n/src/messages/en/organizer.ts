@@ -928,6 +928,9 @@ export const organizer = {
         unplayable: 'This rule cannot be played: {rule}',
         pointsWithVenues:
           'A swap every N points cannot be played on a bout scored in venues. Choose exchanges or seconds, or no swap rule.',
+        // A series of duels plays no swap rule (slice 6, call 20).
+        swapWithDuels:
+          'A swap rule cannot be used with a series of duels. Choose no swap rule, or turn duels off.',
         // Survivor (slice 3b, rulings 1231, 1286): why "each team on its own" cannot be chosen.
         survivorWithBestOf:
           'Each team on its own plays one round per bout. Set every phase to a single round, or choose another swap rule.',

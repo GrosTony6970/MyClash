@@ -12,6 +12,7 @@ import { swapRuleRefusal, type SwapFormat, type SwapRuleRefusal } from '@myclash
 
 const REFUSED: Record<SwapRuleRefusal['code'], string> = {
   swap_points_with_venues: 'A swap rule that counts points cannot be used with venues scoring.',
+  swap_with_duels: 'A swap rule cannot be used with a series of duels.',
   survivor_with_best_of: 'Each team on its own cannot be used with best-of above 1 in any phase.',
   survivor_with_venues: 'Each team on its own cannot be used with venues scoring.',
   survivor_counting_down: 'Each team on its own cannot be used with a score that counts down.',
