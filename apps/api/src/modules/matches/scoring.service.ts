@@ -10,7 +10,6 @@ import { MatchCompletionService } from '../phases/match-completion.service';
 import { LeagueRescoreService } from './league-rescore.service';
 import {
   evaluateRound,
-  getEffectiveBestOf,
   getPointCapWinnerSideId,
   isDoubleLossBout,
   leadingColor,
@@ -29,7 +28,7 @@ import type {
   RoundEvaluation,
   Ruleset,
 } from '@myclash/rulesets';
-import { teamOutOutcome } from '@myclash/rules';
+import { runsRounds, seriesPlan, teamOutOutcome, type SeriesPlan } from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { unreadable } from '../../common/log-reason';
@@ -288,9 +287,9 @@ export class ScoringService {
     const bout = await this.loadBout(m);
     const { match, matchFormat } = bout;
 
-    // Best-of-N (bestOf > 1) runs the round lifecycle instead of the single-fight
-    // path below. bestOf = 1 falls through to the exact existing behaviour.
-    if (getEffectiveBestOf(match, matchFormat) > 1) {
+    // A series (a best-of above 1, or any series of duels, even one) runs the round
+    // lifecycle instead of the single-fight path below, which a best-of of 1 keeps.
+    if (runsRounds(seriesPlan(match, matchFormat))) {
       return this.recomputeBestOfRounds({ matchId, ...bout, matchRow: m, causedAt, failed });
     }
     return this.recomputeSingleFight(matchId, m, bout, causedAt, failed, result);
@@ -467,7 +466,7 @@ export class ScoringService {
     const restored = await this.voidedExchanges(change.restoreExchangeIds ?? []);
     const after = applyScoreChange(bout, change, restored);
 
-    if (getEffectiveBestOf(bout.match, bout.matchFormat) > 1) {
+    if (runsRounds(seriesPlan(bout.match, bout.matchFormat))) {
       const reopenable = await this.reopenableRound(m);
       const before = this.closedRoundsCorrected(bout, bout, closed, reopenable).refused;
       const taken = this.closedRoundsCorrected(bout, after, closed, reopenable).refused;
@@ -991,14 +990,14 @@ export class ScoringService {
     openBlue: number,
     winnerColor: 'red' | 'blue' | null,
     endReason: ClosedRound['endReason'],
-    bestOf: number,
+    plan: SeriesPlan,
     currentStatus: string,
   ): { updates: Record<string, unknown>; justCompleted: boolean } {
     const newClosed: ClosedRound[] = [
       ...closedRounds,
       { round: currentRound, redScore: openRed, blueScore: openBlue, winnerColor, endReason },
     ];
-    const series = seriesResult(newClosed, bestOf);
+    const series = seriesResult(newClosed, plan);
     const updates: Record<string, unknown> = {
       rounds_json: newClosed,
       red_round_wins: newClosed.filter((r) => r.winnerColor === 'red').length,
@@ -1021,7 +1020,7 @@ export class ScoringService {
               ? match.blueSideId
               : null;
         Object.assign(updates, winnerColumns(row, winner));
-        updates['end_reason'] = this.seriesEndReason(newClosed, series.roundsSpent, endReason);
+        updates['end_reason'] = this.seriesEndReason(newClosed, series.roundsSpent);
       }
     } else {
       // Round over but the series is not — wait for the operator to start the next.
@@ -1033,9 +1032,12 @@ export class ScoringService {
   /**
    * Why the SERIES ended, which is not always why its last round did.
    *
-   * A clinched series takes the clinching round's reason, as it always has. A
-   * clinching round is one somebody WON, so `'max_doubles'` — a drawn round —
-   * can never arrive on that path and contradict the winner beside it.
+   * A clinched series takes the reason of the last round somebody WON. In a
+   * best-of that is the clinching round, as it always was: only a win reaches
+   * the win target. A series of duels can clinch on a DRAWN duel too (the lead
+   * rule: 2–0 after a drawn duel 3 of 4 is decided), and that duel's
+   * `'max_doubles'` would contradict the winner beside it. A clinched series
+   * always holds a won round: its leader leads by at least one.
    *
    * A series that merely ran out of rounds cannot borrow that reason, and this
    * is the whole point of the branch: `isDoubleLossBout` reads `'max_doubles'`
@@ -1049,12 +1051,10 @@ export class ScoringService {
    * every round a double loss, which forces the tally to 0-0 and the winner to
    * nobody. Everything else says what actually happened — the rounds ran out.
    */
-  private seriesEndReason(
-    closed: ClosedRound[],
-    roundsSpent: boolean,
-    lastEndReason: ClosedRound['endReason'],
-  ): string | null {
-    if (!roundsSpent) return lastEndReason;
+  private seriesEndReason(closed: ClosedRound[], roundsSpent: boolean): string | null {
+    if (!roundsSpent) {
+      return [...closed].reverse().find((r) => r.winnerColor !== null)?.endReason ?? null;
+    }
     if (closed.every((r) => isDoubleLossBout(r.endReason))) return 'max_doubles';
     return 'rounds_spent';
   }
@@ -1082,7 +1082,7 @@ export class ScoringService {
   /**
    * Round-aware recompute for best-of matches: scores the OPEN round, and when
    * that round auto-closes (cap / pool max-doubles) records the closure and
-   * either completes the series (⌈bestOf/2⌉ round wins) or flags
+   * either completes the series (`seriesResult` over the bout's plan) or flags
    * `awaiting_round_advance`. A closed round keeps its winner; its score follows
    * its own sheet (`correctedSnapshots`, rulings 247, 247a).
    */
@@ -1101,7 +1101,7 @@ export class ScoringService {
   }): Promise<{ redScore: number; blueScore: number }> {
     const { matchId, match, ruleset, config, afterblowMode, matchFormat, rawRows, penaltyRows } =
       args;
-    const bestOf = getEffectiveBestOf(match, matchFormat);
+    const plan = seriesPlan(match, matchFormat);
     const currentRound = (args.matchRow['current_round'] as number) ?? 1;
     const snapshots = await this.correctedSnapshots(args, currentRound);
     const { rounds: closedRounds, changed } = snapshots;
@@ -1147,7 +1147,7 @@ export class ScoringService {
         openBlue,
         ev.winnerColor,
         ev.endReason,
-        bestOf,
+        plan,
         match.status,
       );
       Object.assign(updates, closure.updates);
@@ -1158,7 +1158,7 @@ export class ScoringService {
       // Round in progress, or already closed (awaiting advance / completed).
       // The same `seriesResult` the closure used, so a repeated recompute of a
       // series whose rounds are spent cannot put it back to awaiting advance.
-      const series = seriesResult(closedRounds, bestOf);
+      const series = seriesResult(closedRounds, plan);
       updates['red_round_wins'] = closedRounds.filter((r) => r.winnerColor === 'red').length;
       updates['blue_round_wins'] = closedRounds.filter((r) => r.winnerColor === 'blue').length;
       updates['awaiting_round_advance'] =
@@ -1297,8 +1297,8 @@ export class ScoringService {
           )
         : null;
     if (placed && 'done' in placed) return placed.done;
-    const bestOf = getEffectiveBestOf(ctx.match, ctx.matchFormat);
-    if (bestOf <= 1) {
+    const plan = seriesPlan(ctx.match, ctx.matchFormat);
+    if (!runsRounds(plan)) {
       throw new BadRequestException('Not a best-of match — end the match via the clock');
     }
     this.assertRoundCanEndNow(ctx, currentRound, closedRounds);
@@ -1316,7 +1316,7 @@ export class ScoringService {
       blueScore,
       winnerColor,
       'time_limit',
-      bestOf,
+      plan,
       ctx.match.status,
     );
     const press = late && placed ? { clientUuid: late.clientUuid, ...placed } : null;
@@ -1698,7 +1698,7 @@ export class ScoringService {
     const m = await this.loadMatchRow(matchId);
     if (!m || m['status'] === 'completed') return 'unchanged';
     const bout = await this.loadBout(m);
-    if (getEffectiveBestOf(bout.match, bout.matchFormat) > 1) return 'unchanged';
+    if (runsRounds(seriesPlan(bout.match, bout.matchFormat))) return 'unchanged';
     const { score, decision } = this.scoreSingleFight(bout, bout);
     const stale =
       score.redScore !== bout.stored.redScore || score.blueScore !== bout.stored.blueScore;

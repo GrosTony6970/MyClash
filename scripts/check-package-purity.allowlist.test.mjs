@@ -63,10 +63,14 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // `survivorTimeLeft` joined when the closing review of 3b found survivor's End wait written
   // twice, once in the API and once on the pad: one comparison against the phase limit, where
   // "no limit" is time left (rulings 1289, 1290). The server refuses the End on it.
+  // `bestOfPlan` joined when `seriesResult` began to take a plan (slice 6, series of duels): the
+  // pad asks it of the best-of count it already holds, as the server does. It reads; it derives
+  // no score.
   assert.deepEqual([...allowed].sort(), [
     'EDITION_2026_10',
     'applyScoringDirection',
     'belowZero',
+    'bestOfPlan',
     'clockAfterPress',
     'computeAfterblowDeltas',
     'computePenaltySanction',

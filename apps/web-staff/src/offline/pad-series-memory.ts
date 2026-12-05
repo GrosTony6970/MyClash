@@ -11,7 +11,7 @@
  *
  * Pure: no store, no React. The hook `usePadRounds` keeps the state.
  */
-import { seriesResult } from '@myclash/types';
+import { bestOfPlan, seriesResult } from '@myclash/types';
 import { roundsWon, type PadSeries } from './pad-series';
 
 /** How far a view has gone: its round, then "that round is closed". */
@@ -55,7 +55,7 @@ export function rememberSeries(
     ...now.closed.filter((row) => !kept.some((keep) => keep.round === row.round)),
     ...kept,
   ].sort((a, b) => a.round - b.round);
-  const series = seriesResult(closed, bestOf);
+  const series = seriesResult(closed, bestOfPlan(bestOf));
   const stoodOn = closed.find((row) => row.round === now.round);
   return {
     ...now,

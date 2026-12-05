@@ -25,6 +25,7 @@
 import {
   applyScoringDirection,
   belowZero,
+  bestOfPlan,
   getEffectiveMaxDoubles,
   roundOutcome,
   seriesResult,
@@ -171,7 +172,7 @@ function standing(
   closed: PadRound[],
   by: 'server' | 'tablet',
 ): PadSeries {
-  const series = seriesResult(closed, args.bestOf);
+  const series = seriesResult(closed, bestOfPlan(args.bestOf));
   // The server's own word for "a round waits" on its view: a row of
   // `rounds_json` can lack (an old row), and a bout ended another way (a
   // forfeit at a round break) waits for no round.

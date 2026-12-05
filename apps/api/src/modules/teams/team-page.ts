@@ -1,4 +1,4 @@
-import { getEffectiveBestOf } from '@myclash/rulesets';
+import { runsRounds, seriesPlan } from '@myclash/rules';
 import type {
   PublicTeam,
   PublicTeamBout,
@@ -70,7 +70,7 @@ export const TEAM_BOUT_SELECT =
 
 /**
  * One bout from the team's side: its result from the stored winner, never from the scores. A bout
- * of more than one round, as the scorer decides it (`getEffectiveBestOf` over the bout's copy of
+ * that runs rounds, as the scorer decides it (`runsRounds(seriesPlan(…))` over the bout's copy of
  * its rules), carries the rounds each side won: its board is only its last round's.
  */
 export function teamBoutOf(row: Record<string, unknown>, teamId: string): PublicTeamBout {
@@ -78,7 +78,7 @@ export function teamBoutOf(row: Record<string, unknown>, teamId: string): Public
   const [own, other] = side.isRed ? (['red', 'blue'] as const) : (['blue', 'red'] as const);
   const opponent = row[`${other}_team`] as TeamEmbed | null | undefined;
   const { matchFormat, phaseType, matchNumberLabel } = matchFormatContext(row);
-  const series = getEffectiveBestOf({ phaseType, matchNumberLabel }, matchFormat) > 1;
+  const series = runsRounds(seriesPlan({ phaseType, matchNumberLabel }, matchFormat));
   const roundsWon = (color: 'red' | 'blue') =>
     series ? Number(row[`${color}_round_wins`] ?? 0) : null;
   return {

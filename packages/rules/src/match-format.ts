@@ -261,13 +261,55 @@ export function getEffectiveMatchTimeLimitSeconds(
  * pool → bestOf.pool, swiss → bestOf.swiss ?? bestOf.pool, medal match →
  * bestOf.finals, else (bracket) → bestOf.bracket.
  * Returns 1 (single round) when bestOf is absent (legacy configs).
+ *
+ * A series of duels answers its phase's duel count (D12), so the summary and the TV carry it.
+ * Whether a bout runs rounds is {@link runsRounds}'s, not `> 1`: one duel is a series too.
  */
 export function getEffectiveBestOf(
   match: Pick<Match, 'phaseType' | 'matchNumberLabel'>,
   config: MatchFormatConfig,
 ): number {
+  if (config.teamDuels) {
+    return forPhase(config.teamDuels, match.phaseType, match.matchNumberLabel).count;
+  }
   const bestOf = config.bestOf ?? { pool: 1, bracket: 1, finals: 1 };
   return forPhase(bestOf, match.phaseType, match.matchNumberLabel);
+}
+
+/**
+ * How a bout's series is fought: its regular rounds, whether every one is fought, whether a level
+ * series earns one extra round, and whether its rounds are duels. {@link seriesResult} reads it.
+ */
+export interface SeriesPlan {
+  rounds: number;
+  fightAll: boolean;
+  extra: boolean;
+  duels: boolean;
+}
+
+/** A best-of of `rounds`: stops when clinched, no extra round (a single fight is `bestOfPlan(1)`). */
+export function bestOfPlan(rounds: number): SeriesPlan {
+  return { rounds, fightAll: false, extra: false, duels: false };
+}
+
+/**
+ * The one owner of a bout's series plan. With no duels key it is the best-of of the phase. With
+ * it, the phase's count and `fightAll` (rulings 1239, 1240), and an extra duel in the bracket and
+ * the finals only (ruling 1241: a level Pool series is drawn, whatever its chain says).
+ */
+export function seriesPlan(
+  match: Pick<Match, 'phaseType' | 'matchNumberLabel'>,
+  config: MatchFormatConfig,
+): SeriesPlan {
+  if (!config.teamDuels) return bestOfPlan(getEffectiveBestOf(match, config));
+  const { count, fightAll } = forPhase(config.teamDuels, match.phaseType, match.matchNumberLabel);
+  const phase = formatPhaseOf(match.phaseType, match.matchNumberLabel);
+  return { rounds: count, fightAll, extra: phase === 'bracket' || phase === 'finals', duels: true };
+}
+
+/** Does this bout run the round lifecycle? A best-of above 1, or any series of duels, even one. */
+export function runsRounds(plan: SeriesPlan): boolean {
+  return plan.duels || plan.rounds > 1;
 }
 
 /**
@@ -360,16 +402,33 @@ export interface SeriesResult {
  * rule — it is {@link leadingColor} over the two tallies, the same owner the
  * board uses. Level on round wins is a drawn series, exactly as a single bout
  * at the ceiling is a drawn bout.
+ *
+ * The plan is REQUIRED: every caller says which series it runs. Three ways out:
+ * - **clinched**, never in a "fight all" plan: a best-of side reached
+ *   {@link roundWinTarget}; a duel side leads by more than the regular duels left
+ *   (ruling 1240's "stops when decided": 2–0 after a drawn duel 3 of 4 is decided).
+ * - **spent**: every regular round fought, and no extra round due.
+ * - **an extra round due** holds it open: an `extra` plan level after its regular
+ *   rounds, with none fought yet (ruling 1241).
+ * The duels left are never below 0, so after the extra duel a level series is spent
+ * (drawn), and a won one is clinched in a "stop" plan, spent in a "fight all" one.
  */
 export function seriesResult(
   closedRounds: ReadonlyArray<{ winnerColor: 'red' | 'blue' | null }>,
-  bestOf: number,
+  plan: SeriesPlan,
 ): SeriesResult {
   const redScore = closedRounds.filter((r) => r.winnerColor === 'red').length;
   const blueScore = closedRounds.filter((r) => r.winnerColor === 'blue').length;
-  const target = roundWinTarget(bestOf);
-  const clinched = redScore >= target || blueScore >= target;
-  const roundsSpent = !clinched && closedRounds.length >= Math.max(1, bestOf);
+  const fought = closedRounds.length;
+  const target = roundWinTarget(plan.rounds);
+  const duelsLeft = Math.max(0, plan.rounds - fought);
+  const clinched =
+    !plan.fightAll &&
+    (plan.duels
+      ? Math.abs(redScore - blueScore) > duelsLeft
+      : redScore >= target || blueScore >= target);
+  const extraDue = plan.extra && fought === plan.rounds && redScore === blueScore;
+  const roundsSpent = !clinched && fought >= Math.max(1, plan.rounds) && !extraDue;
   return {
     over: clinched || roundsSpent,
     winnerColor: leadingColor({ redScore, blueScore }),

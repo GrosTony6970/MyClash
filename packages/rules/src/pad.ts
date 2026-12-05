@@ -86,10 +86,11 @@ export { getEffectiveMaxDoubles } from './match-format';
  * itself on this score (and for whom), and is the series over on these closed
  * rounds. The server closes a round and a series by the same two functions;
  * only the round's SCORE differs (the server's is the ruleset's own scorer's),
- * and the server decides when the two disagree.
+ * and the server decides when the two disagree. The series is asked with its plan
+ * (`bestOfPlan`; the duel plan, `seriesPlan`, from slice 6).
  */
-export { roundOutcome, seriesResult } from './match-format';
-export type { SeriesResult } from './match-format';
+export { bestOfPlan, roundOutcome, runsRounds, seriesPlan, seriesResult } from './match-format';
+export type { SeriesPlan, SeriesResult } from './match-format';
 
 /**
  * How far under zero each side went, in a bout that counts down. The board

@@ -67,6 +67,9 @@ export {
   pointCapWinnerColor,
   roundOutcome,
   roundWinTarget,
+  bestOfPlan,
+  runsRounds,
+  seriesPlan,
   seriesResult,
   survivorInForce,
   survivorTimeLeft,
@@ -89,6 +92,7 @@ export type {
   RoundScorer,
   ScoringDirection,
   ScoringUnit,
+  SeriesPlan,
   SurvivorBout,
   TimerMode,
 } from './match-format';
