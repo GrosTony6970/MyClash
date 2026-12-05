@@ -101,6 +101,28 @@ holds no queue consumer while the worker service, started from its compose comma
 containers with production's fixed names (`myclash-db`, volume `myclash-postgres-data`); never run
 it on a host that runs the stack.
 
+## Between commits: only what the diff can break
+
+The chain above is the pre-push check. Between commits of a slice, run only the gates your diff can
+break (operator, 2026-12-05):
+
+```bash
+bash .claude/skills/myclash-gates/gates-select.sh          # before committing (BASE = HEAD)
+bash .claude/skills/myclash-gates/gates-select.sh HEAD~1   # after a commit
+DRY=1 bash .claude/skills/myclash-gates/gates-select.sh    # list what it would run
+```
+
+It builds the shared packages, type-checks the changed workspaces **and every workspace that depends
+on them** (a widened union breaks an exhaustive map in another app), lints the changed ones, runs the
+API through `nest build`, and runs each changed package's tests directly. The API's whole suite runs
+only when `packages/rules`, `rulesets`, `types` or `db` moved; otherwise only the API tests related to
+the changed files. The scoring pad's suite runs whenever the pad or a shared package it runs on moved
+(hard rule 3). The other gates run when their area moved; prettier checks the changed files only. It
+always exits 0: read the `summary.txt` path it prints (`skip` lines are expected).
+
+It never replaces the chain: **before every push, run the whole chain**, and a migration still needs
+the replay and the probes above.
+
 ## Traps
 
 **A red gate is not necessarily yours.** Before debugging, re-run the gate on a clean HEAD
