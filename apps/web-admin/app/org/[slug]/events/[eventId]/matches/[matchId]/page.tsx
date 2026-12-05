@@ -96,6 +96,8 @@ interface Match extends BoutSideColumns {
   red_score?: number;
   blue_score?: number;
   locked_at?: string | null;
+  /** "Start without orders" pressed (ruling 1257); kept after a later pair and a reset. */
+  orders_skipped_at?: string | null;
 }
 
 /**
@@ -567,6 +569,11 @@ export default function MatchDetailPage() {
             {lockedAt && (
               <p className="mt-1 text-sm font-medium text-warning">
                 {t('organizer.matchDetail.lockedBanner')}
+              </p>
+            )}
+            {match?.orders_skipped_at && (
+              <p className="mt-1 text-sm text-muted">
+                {t('organizer.matchDetail.startedWithoutOrders')}
               </p>
             )}
           </div>

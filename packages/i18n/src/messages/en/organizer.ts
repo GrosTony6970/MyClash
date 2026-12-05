@@ -2676,6 +2676,8 @@ export const organizer = {
     crumbSwiss: 'Swiss rounds · {tournament}',
     crumbBracket: 'Bracket · {tournament}',
     lockedBanner: 'Locked for staff scoring',
+    // A tablet pressed "Start without orders" (slice 5, ruling 1257): kept after a later pair.
+    startedWithoutOrders: 'Started without declared orders',
     bestOfLine: 'Best of {bestOf} · Round {round} · Rounds',
     unlockMatch: 'Unlock match',
     reopenMatch: '↻ Re-open match',

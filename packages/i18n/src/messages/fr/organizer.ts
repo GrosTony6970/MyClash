@@ -2645,6 +2645,7 @@ export const organizer = {
     crumbSwiss: 'Rondes suisses · {tournament}',
     crumbBracket: 'Tableau · {tournament}',
     lockedBanner: 'Verrouillé pour la saisie par le staff',
+    startedWithoutOrders: 'Commencé sans ordres déclarés',
     bestOfLine: 'Best of {bestOf} · Manche {round} · Manches',
     unlockMatch: 'Déverrouiller le match',
     reopenMatch: '↻ Rouvrir le match',
