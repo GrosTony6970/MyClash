@@ -13,6 +13,8 @@ export interface TournamentBasics {
   entrantKind: EntrantKind;
   /** A team Tournament's default team size; null for none. */
   teamDefaultSize: number | null;
+  /** A team Tournament's blind line-up: each team's Order entered blind at the Start. */
+  blindLineUp: boolean;
   name: string;
   slug: string;
   weapon: string | null;
@@ -54,8 +56,9 @@ export function saveBody(
     maxWaitlist: data.maxWaitlist,
     ...(forfeitRules ? { forfeitRules } : {}),
   };
+  const team = { teamDefaultSize: data.teamDefaultSize, blindLineUp: data.blindLineUp };
   return {
-    body: bodyForKind(fields, data.entrantKind, data.teamDefaultSize, storedKind),
+    body: bodyForKind(fields, data.entrantKind, team, storedKind),
     stored: {
       pin: data.penaltyRulesetId,
       forfeit: forfeitRules

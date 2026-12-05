@@ -119,11 +119,12 @@ export function syncBarPulses(phase: SyncPhase, rejected: number): boolean {
  * What the inbox holds, in the bar's words: a refused clock press is said first. The
  * held rows are counted by `heldBouts`, the ones that hold their bout: "the rest of
  * the match waits" is said of those only. With none, the inbox holds changes of
- * fighter only (said while something is held): no hit waits, and no match does.
+ * fighter or declared orders only (said while something is held): no hit waits, and
+ * no match does. One sentence names both kinds, so it is true of either.
  */
 function refusedWords(heldBouts: number, heldPresses: number, t: Translate): string {
   if (heldPresses > 0) return t('scoring.lice.pressRefused');
-  if (heldBouts === 0) return t('pad.lice.lineupRefused');
+  if (heldBouts === 0) return t('pad.lice.entryRefused');
   return t('scoring.lice.hitsRefused', {
     count: String(heldBouts),
     plural: heldBouts === 1 ? '' : 'S',

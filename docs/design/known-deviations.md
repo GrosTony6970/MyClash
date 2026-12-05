@@ -1129,6 +1129,31 @@ segment), then move each caller to it.
 
 ---
 
+## D43 — the idle hall-TV board fails contrast at 720p
+
+**Rule broken:** Colours — every colour pair clears WCAG AA for text.
+
+Found on 2026-12-05 (team Tournaments slice 5), older than that slice: no browser check had run
+axe on a TV board that waits for its Start. At 1280×720, three of its inks fail on the stage
+(`packages/ui/src/components/TVScoreboard.tsx`):
+
+| Where                          | Ink                                        | Ratio  |
+| ------------------------------ | ------------------------------------------ | ------ |
+| The clock's "Not started" chip | `text-gray-500` on `bg-gray-800`           | 3.03:1 |
+| The idle clock                 | `text-gray-600`, large                     | 2.66:1 |
+| The "Exchange history" heading | `text-gray-500`, `text-stage-meta` at 720p | 4.16:1 |
+
+The idle clock is large text and still under 3:1. The heading is small text at 720p and under
+4.5:1. The 4b team lines and the slice 5 declared pair under the clock pass; so
+`tests/a11y/tv-declared-orders.spec.ts` scans the pair's lines only, and says why in its header.
+
+**Why not fixed with the slice:** these are the board's own quiet inks, raw greys outside the
+team lines the slice touched, and a change to them reaches every bout on every TV. **Fix when
+someone owns the display:** quiet stage inks that clear AA at the smallest stage size, then an axe
+pass on the whole idle board in the TV's a11y spec.
+
+---
+
 ## Fixed
 
 - ~~D9: `/lices` was dark while `/lices/[liceId]` was light~~ — tapping between the two piste screens flashed white. Fixed 2026-08-03: `/lices` had no `data-theme` at all, so it inherited the pad scope from `<body>`; both piste screens are now chrome and take `chromeScope`. The underlying decision — which regions are chrome — is now explicit in `apps/web-staff/src/theme/theme.ts` rather than implied by which screen was written when.

@@ -222,8 +222,13 @@ export interface ArchiveTableSpec {
   /** Columns overwritten with a literal on restore, whatever the source held. */
   readonly set?: Readonly<Record<string, unknown>>;
 
-  /** Mint a new `client_uuid` — the offline pad's idempotency key, never shared. */
-  readonly freshClientUuid?: boolean;
+  /**
+   * A new `client_uuid` on restore, the offline pad's idempotency key. `'fresh'`: one per row,
+   * never shared. `'pair'`: one per source value, shared by every row that carried it: the key of
+   * a declared pair (0301), on each of its rows (`'fresh'` would make each row a pair of its own).
+   * Omitted, the column is copied as it is. One field, so a table cannot ask for both.
+   */
+  readonly clientUuid?: 'fresh' | 'pair';
 
   /**
    * What to do when the copy lands in a DIFFERENT organization from the source.

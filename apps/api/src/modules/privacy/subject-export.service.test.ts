@@ -321,6 +321,7 @@ describe('subject table census', () => {
       match_penalties: { rows: [] },
       match_forfeits: { rows: [] },
       match_lineups: { rows: [] },
+      match_orders: { rows: [] },
       match_protests: {
         rows: [
           { id: 'protest-mine', match_id: 'm-mine', registration_id: 'r-1' },

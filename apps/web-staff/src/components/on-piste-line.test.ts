@@ -96,6 +96,7 @@ describe('the line follows the tablet', () => {
     await queueLineup({
       matchId: 'm1',
       bout: BOUT,
+      teamIds: ['team-lyon', 'team-paris'],
       pick: {
         teamId: 'team-lyon',
         teamName: 'Lyon',
@@ -118,7 +119,12 @@ describe('the line follows the tablet', () => {
       teamSlotId: 'slot-chloe',
       name: 'Chloé',
     };
-    await queueLineup({ matchId: 'm1', bout: BOUT, pick: chloe });
+    await queueLineup({
+      matchId: 'm1',
+      bout: BOUT,
+      teamIds: ['team-lyon', 'team-paris'],
+      pick: chloe,
+    });
     const { calls } = mockServer();
 
     await new SyncEngine(API_URL).drain();

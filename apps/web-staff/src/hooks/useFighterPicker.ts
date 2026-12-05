@@ -14,7 +14,9 @@
  * question read as a rewrite is then a new change. So the pick carries WHO was picked, never a
  * Reserve's number: the turn, the rewrite and the number are decided together in the one
  * transaction that writes the change (`queueLineup` → `turnFor`, call 5). A new change takes the
- * number of who is on at Confirm; the dialog's preview may then differ from what is written.
+ * number of who is on at Confirm; the dialog's preview may then differ from what is written. So
+ * with a declared pair kept or queued between them (slice 5): the write follows the pair the store
+ * holds at Confirm (`ordersIn`, read in that transaction).
  *
  * Confirm writes the changes, then runs what was asked for (the Start, or the round press; nothing
  * for "Change fighter"), so the queue holds the line-up before the press. Cancel writes nothing.
@@ -41,13 +43,14 @@ import type { SyncEngine } from '../offline/sync';
 import {
   answerThen,
   askSwapThen,
-  askThen,
   changeOccasion,
   notNowThen,
+  startFromOrders,
   type AskOccasion,
   type PickerQuestion,
   type Proceed,
 } from './fighter-picker-taps';
+import { useAsk, type OrdersAsk } from './use-ask';
 
 // The taps, with no React, live in `fighter-picker-taps.ts`; they are the picker's, so the picker
 // gives them out too.
@@ -108,6 +111,8 @@ interface PickerArgs {
   onAnswered: () => void;
   /** The cue's numbers at the screen's last draw (`useSwapCue` keeps them), read at a tap. */
   swapTap: { readonly current: SwapTap | null };
+  /** A blind Start's entry of both Orders (`useBlindOrders`' `open`; slice 5, Call 35). */
+  openOrders: (ask: OrdersAsk) => void;
 }
 
 /**
@@ -124,7 +129,10 @@ function useConfirm(asked: Asked | null, setAsked: (next: null) => void, args: P
       setError(null);
       setPressing(true);
       try {
-        if ((await write()) === 'not_saved') setError(t(failed));
+        const written = await write();
+        // A Start from the pair that finds none at the tap pressed nothing (`startFromOrders`'
+        // 'none'): the same words, as the next tap asks again (FW1 M1; closing review 2, M-5).
+        if (written === 'not_saved' || written === 'none') setError(t(failed));
       } finally {
         setPressing(false);
         onAnswered();
@@ -147,7 +155,15 @@ function useConfirm(asked: Asked | null, setAsked: (next: null) => void, args: P
     if (!asked || !swap || !isSwapQuestion(swap)) return;
     await settle(() => notNowThen(match, swap, asked.proceed), 'pad.swap.notSaved');
   }, [asked, settle, match]);
-  return { confirm, notNow, pressing };
+  // A Start from the declared pair (slice 5, Call 27): place 1 and the press, busy as Confirm is.
+  // The pair is the one the tablet follows as it writes (`startFromOrders` reads it), for the bout
+  // the tap names (the reveal's "Start" names the bout as the screen reads it then).
+  const startPair = useCallback(
+    (proceed: Proceed, now: MatchInfo) =>
+      settle(() => startFromOrders(now, proceed, syncEngine), 'scoring.lice.hitNotSaved'),
+    [settle, syncEngine],
+  );
+  return { confirm, notNow, startPair, pressing };
 }
 
 /**
@@ -196,26 +212,18 @@ function useSwapAsks(
 
 /** The dialogs' state, owned by `MatchView`, shown by `WhoStartsDialog` and `SwapDueDialog`. */
 export function useFighterPicker(args: PickerArgs): SwapPicker {
-  const { match, setError, t } = args;
   const [asked, setAsked] = useState<Asked | null>(null);
-  const { confirm, notNow, pressing } = useConfirm(asked, setAsked, args);
+  const { confirm, notNow, startPair, pressing } = useConfirm(asked, setAsked, args);
 
   const open = useCallback((question: PickerQuestion, proceed: Proceed) => {
     const picks = Object.fromEntries(question.sides.map((side) => [side.corner, side.chosen]));
     setAsked({ question, picks, proceed });
   }, []);
 
-  // The tap's own alert when the tablet cannot read who is on: the same as a hit it cannot write.
   // While a Confirm writes, a second Start (the Space key) would read the line-ups just written,
   // ask nothing and write a second Start the server refuses (closing C Minor 3): it does nothing.
-  const ask = useCallback(
-    async (occasion: AskOccasion, proceed: Proceed) => {
-      if (pressing) return;
-      const read = await askThen(match, occasion, proceed, (question) => open(question, proceed));
-      if (read === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
-    },
-    [match, pressing, open, setError, t],
-  );
+  // The tap itself is busy from its first line (`useAsk`, slice 5).
+  const ask = useAsk(args, pressing, { open, startPair });
   const { askSwap, askChange } = useSwapAsks(args, { ask, open }, pressing);
 
   const pick = useCallback((corner: PickerCorner, key: string) => {

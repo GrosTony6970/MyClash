@@ -17,7 +17,7 @@
  * Pure but for the fetch it is given.
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
-import type { BoutTeamAnswer, BoutTeamMember } from '@myclash/types/lineups';
+import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import type { MatchInfo } from '../components/MatchView';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
 
@@ -108,6 +108,9 @@ export interface BoutSummary {
   /** Both teams' members. Absent from a server before slice 2a. */
   redTeam?: SummaryTeam;
   blueTeam?: SummaryTeam;
+  /** The Tournament's "Blind line-up" switch, and the bout's declared pair. Absent before slice 5. */
+  blindLineUp?: boolean;
+  orders?: DeclaredOrdersAnswer;
 }
 
 export async function readBout(
@@ -156,8 +159,7 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
     blueRegistrationId: raw.blue_registration_id,
     redTeamId: raw.red_team_id,
     blueTeamId: raw.blue_team_id,
-    redTeam: summary ? summary.redTeam : raw.red_team_id ? 'unknown' : null,
-    blueTeam: summary ? summary.blueTeam : raw.blue_team_id ? 'unknown' : null,
+    ...teamPartOf(raw, summary),
     redScore: raw.red_score ?? 0,
     blueScore: raw.blue_score ?? 0,
     // GET /matches/:id is a select('*'), so this has always been on the wire:
@@ -193,6 +195,23 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
     eventOver: summary?.eventOver ?? false,
     decisionEdition: raw.decision_edition,
     rules: raw.rules,
+  };
+}
+
+/**
+ * The team part of the bout. With no summary the switch is not known (`undefined`, and
+ * `withHeldMembers` keeps the held one, Call 24); a summary of a server before slice 5 says it is
+ * off. `orders` only carries the pair to the tablet's keep (`keepBoutsAskedAt`, Call 25).
+ */
+function teamPartOf(
+  raw: BoutRow,
+  summary: BoutSummary | null,
+): Pick<MatchInfo, 'redTeam' | 'blueTeam' | 'blindLineUp' | 'orders'> {
+  return {
+    redTeam: summary ? summary.redTeam : raw.red_team_id ? 'unknown' : null,
+    blueTeam: summary ? summary.blueTeam : raw.blue_team_id ? 'unknown' : null,
+    blindLineUp: summary ? summary.blindLineUp === true : undefined,
+    orders: summary?.orders,
   };
 }
 
@@ -239,15 +258,18 @@ function heldSide(
 /**
  * The bout of a new answer, keeping the members held for a side the answer could not read
  * ('unknown'), when `held` is the same bout and that side is the same team. Null alone says "this
- * side is no team"; another team keeps nothing. The screen's bout and the kept copy both go through
- * it (`withHeldRules`).
+ * side is no team"; another team keeps nothing. The "Blind line-up" switch of an answer with no
+ * summary (`undefined`) is the held one (Call 24). The screen's bout and the kept copy both go
+ * through it (`withHeldRules`).
  */
 export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefined): MatchInfo {
   if (!held || held.id !== next.id) return next;
   const redTeam = heldSide(next.redTeam, next.redTeamId, held.redTeam, held.redTeamId);
   const blueTeam = heldSide(next.blueTeam, next.blueTeamId, held.blueTeam, held.blueTeamId);
-  if (redTeam === next.redTeam && blueTeam === next.blueTeam) return next;
-  return { ...next, redTeam, blueTeam };
+  const blindLineUp = next.blindLineUp ?? held.blindLineUp;
+  const same = redTeam === next.redTeam && blueTeam === next.blueTeam;
+  if (same && blindLineUp === next.blindLineUp) return next;
+  return { ...next, redTeam, blueTeam, blindLineUp };
 }
 
 /**

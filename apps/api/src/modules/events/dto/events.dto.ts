@@ -394,6 +394,11 @@ export const createTournamentSchema = z
     /** Individual Fighters or teams; individual when omitted (`tournament-kind.ts`). */
     entrantKind: entrantKindSchema.optional(),
     teamDefaultSize: teamDefaultSizeSchema,
+    /**
+     * A team Tournament's blind line-up, off when omitted; `true` is refused on an individual one
+     * (`tournament-kind.ts`).
+     */
+    blindLineUp: z.boolean().optional(),
   })
   .strict();
 export class CreateTournamentDto extends createZodDto(createTournamentSchema) {}
@@ -439,6 +444,11 @@ const updateTournamentSchema = z
     /** A change of kind: refused 409 once the Tournament holds an entrant (`tournament-kind.ts`). */
     entrantKind: entrantKindSchema.optional(),
     teamDefaultSize: teamDefaultSizeSchema,
+    /**
+     * A team Tournament's blind line-up; `true` is refused on an individual one, and a switch to
+     * individual turns it off (`tournament-kind.ts`).
+     */
+    blindLineUp: z.boolean().optional(),
     /** The audited form of a rules save: sent again by the dialog the lock opened. */
     audit: settingsAuditSchema.optional(),
   })

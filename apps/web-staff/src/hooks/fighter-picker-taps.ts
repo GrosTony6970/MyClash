@@ -5,8 +5,10 @@
  * these read and write the tablet's store (Dexie), so they work with no network.
  */
 import type { MatchFormatConfig } from '@myclash/types';
+import { orderOf, placeOneOf, type DeclaredOrders } from '@myclash/types/lineups';
 import type { SwapCounters } from '@myclash/types/team-swap';
 import type { MatchInfo } from '../components/MatchView';
+import { blindApplies } from '../lib/blind-orders';
 import {
   isAnswered,
   namedCorners,
@@ -22,8 +24,11 @@ import {
 } from '../lib/fighter-picker';
 import { boutNames } from '../lib/held-hit';
 import { dueSides, swapCorners, usedUpOf, type SwapDueSide, type SwapTap } from '../lib/swap-cue';
+import { readLineupUnion, type UnionRow } from '../offline/kept-lineups';
 import { queueLineup } from '../offline/lineup-queue';
-import { readStandingRows } from '../offline/lineup-turn';
+import { readStandingRows, type LineupPick } from '../offline/lineup-turn';
+import { dropDraft } from '../offline/orders-draft';
+import { ordersIn } from '../offline/orders-store';
 import { answerSwap, swapAnswersOf } from '../offline/swap-answers';
 import type { SyncEngine } from '../offline/sync';
 import { writeHit } from './useScoringSubmit';
@@ -35,31 +40,36 @@ export type AskOccasion = Exclude<WhoStartsOccasion, SwapOccasion>;
 export type PickerQuestion = WhoStartsQuestion | SwapQuestion;
 
 /**
+ * The bout's two team ids now: the declared pair is used only when its two teams are these (slice
+ * 5, Call 32), by the question and by the write alike. Never `match.orders` (Call 25).
+ */
+export const boutTeamIds = (match: MatchInfo): string[] =>
+  [match.redTeamId, match.blueTeamId].filter((teamId): teamId is string => !!teamId);
+
+/**
  * The question, read from the tablet at the tap. A bout with no named side reads nothing. Each
- * named side's rows are read without the change a pick now rewrites (`readStandingRows`), so a
+ * side's rows are read without the change a pick now rewrites (`readStandingRows`), so a
  * correction's leaving Fighter is the one on before the mistaken pick (ruling 1187), at "Change
- * fighter" and at "Who starts?" alike.
+ * fighter" and at "Who starts?" alike; with them, in the same read, the declared pair of the
+ * bout's two teams (`ordersIn`), which "next" and a Reserve's number follow.
  */
 export function questionFor(
   match: MatchInfo,
   occasion: WhoStartsOccasion,
 ): Promise<WhoStartsQuestion | null> {
-  const corners = namedCorners(match);
-  if (corners.length === 0) return Promise.resolve(null);
-  const teamIds = corners.flatMap((corner) => {
-    const teamId = corner === 'red' ? match.redTeamId : match.blueTeamId;
-    return teamId ? [teamId] : [];
-  });
-  return readStandingRows(match.id, teamIds).then(({ union, standing }) =>
-    questionOf(match, union, occasion, standing),
+  if (namedCorners(match).length === 0) return Promise.resolve(null);
+  return readStandingRows(match.id, boutTeamIds(match)).then(({ union, standing, orders }) =>
+    questionOf(match, union, occasion, standing, orders),
   );
 }
 
 /**
- * The tap: opens the question, or runs `proceed` at once when nothing is asked. A tablet that
- * cannot read who is on opens nothing and runs nothing: 'not_saved', as a hit it cannot write.
+ * The ordinary tap (Call 35): opens the question, or runs `proceed` at once when nothing is asked.
+ * A tablet that cannot read who is on opens nothing and runs nothing: 'not_saved', as a hit it
+ * cannot write. "Start without orders" reaches it straight, never through `askThen`, which would
+ * open the blind entry again.
  */
-export async function askThen(
+export async function askOpenly(
   match: MatchInfo,
   occasion: WhoStartsOccasion,
   proceed: Proceed,
@@ -75,6 +85,118 @@ export async function askThen(
   if (question) open(question);
   else await proceed();
   return undefined;
+}
+
+/**
+ * What a tap may open (Call 21): today's question; the blind entry of both Orders, handed the
+ * press; or the Start from the pair this tablet holds, which the tap awaits (the press included).
+ * That Start reads the pair again as it writes (`startFromOrders`): the write decides.
+ */
+export interface AskOpens {
+  question: (question: WhoStartsQuestion) => void;
+  orders: (proceed: Proceed) => void;
+  pair: () => Promise<unknown>;
+}
+
+/**
+ * The tap (slice 5, Calls 9, 21, 27). The Start of a bout, or of a round, whose two sides are named
+ * reads the pair this tablet follows (`ordersIn`): with one, place 1 comes on, nobody is asked
+ * (rulings 1256, 1306). With none, a blind Start asks both Orders (the round's asks as today: a
+ * bout started without orders, rulings 1186, 1257). The pair is read whatever the switch says (a
+ * pair can live with the switch off): with the switch off, or an old API with none, a Start finds
+ * the pair or asks as today. Every other tap, an individual bout and one named side ask as today
+ * (`askOpenly`), with no read of the pair.
+ */
+export async function askThen(
+  match: MatchInfo,
+  occasion: WhoStartsOccasion,
+  proceed: Proceed,
+  opens: AskOpens,
+): Promise<'not_saved' | undefined> {
+  const starts = occasion.kind === 'start' || occasion.kind === 'round';
+  if (starts && namedCorners(match).length === 2) {
+    let pair: DeclaredOrders | null;
+    try {
+      pair = await ordersIn(match.id, boutTeamIds(match));
+    } catch (err) {
+      console.error(`[orders] the declared orders of bout ${match.id} could not be read`, err);
+      return 'not_saved';
+    }
+    if (pair) {
+      await opens.pair();
+      return undefined;
+    }
+    if (occasion.kind === 'start' && blindApplies(match)) {
+      opens.orders(proceed);
+      return undefined;
+    }
+  }
+  return askOpenly(match, occasion, proceed, opens.question);
+}
+
+/** Each side's pick at place 1 of its Order (`placeOneOf`), red then blue; a side not listed none. */
+function placeOnePicks(
+  match: MatchInfo,
+  union: readonly UnionRow[],
+  pair: DeclaredOrders,
+): LineupPick[] {
+  const bout = boutNames(match);
+  const sides = [
+    { teamId: match.redTeamId, team: match.redTeam, teamName: bout.red },
+    { teamId: match.blueTeamId, team: match.blueTeam, teamName: bout.blue },
+  ];
+  return sides.flatMap(({ teamId, team, teamName }) => {
+    const order = teamId ? orderOf(pair, teamId) : null;
+    if (!teamId || !order || !team || team === 'unknown') return [];
+    const { position, teamSlotId } = placeOneOf(team, union, teamId, order);
+    const name = team.members.find((member) => member.teamSlotId === teamSlotId)?.name ?? null;
+    return [{ teamId, teamName, position, teamSlotId, name }];
+  });
+}
+
+/**
+ * The Start, or a round's Start, from the pair (Call 27): the draft goes (a pair clears "Start
+ * without orders", Call 9), each side's place 1 is written as Confirm writes a pick (nothing when
+ * that Fighter is on already), then `proceed`, so the queue holds the line-ups before the press. A
+ * store that refuses presses nothing: 'not_saved'. The one writer of place 1: the hook runs it
+ * under `pressing`, from the tap and from the reveal's "Start" alike.
+ *
+ * The pair is the one this tablet follows as it writes (`ordersIn`, read here), never one a
+ * screen showed earlier (T11 review I-1): a pair the server refused since, with another tablet's
+ * kept in its place, never puts Fighters on (ruling 1255). With no pair left (a re-fill voided it,
+ * or another tab's "Enter again"), nothing is written or pressed: 'none', and the line names the
+ * bout only; the next Start asks again.
+ */
+export async function startFromOrders(
+  match: MatchInfo,
+  proceed: Proceed,
+  syncEngine: Pick<SyncEngine, 'sendBehind'> | null | undefined,
+): Promise<'saved' | 'not_saved' | 'none'> {
+  const bout = boutNames(match);
+  const teamIds = boutTeamIds(match);
+  let found = true;
+  const written = await writeHit(
+    async () => {
+      const pair = await ordersIn(match.id, teamIds);
+      if (!pair) {
+        found = false;
+        return;
+      }
+      await dropDraft(match.id);
+      const union = await readLineupUnion(match.id);
+      for (const pick of placeOnePicks(match, union, pair)) {
+        await queueLineup({ matchId: match.id, bout, teamIds, pick });
+      }
+    },
+    syncEngine,
+    undefined,
+  );
+  if (written === 'saved' && !found) {
+    console.error(`[orders] bout ${match.id} holds no declared pair at its Start: nothing pressed`);
+    return 'none';
+  }
+  if (written === 'saved') await proceed();
+  return written;
 }
 
 /** The swaps due at the tap: the tablet's answers, read now. A Fighter's bout reads nothing. */
@@ -164,10 +286,11 @@ export async function answerThen(
   if (!isAnswered(question, picks)) return 'unanswered';
   const bout = boutNames(match);
   const { changes, answers } = writesOf(question, picks);
+  const teamIds = boutTeamIds(match);
   const written = await writeHit(
     async () => {
       for (const change of changes) {
-        await queueLineup({ matchId: match.id, bout, ...change });
+        await queueLineup({ matchId: match.id, bout, teamIds, ...change });
       }
       if (answers.length > 0) await answerSwap(match.id, answers);
     },

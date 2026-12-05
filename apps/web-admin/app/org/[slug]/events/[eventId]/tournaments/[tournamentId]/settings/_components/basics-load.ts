@@ -55,12 +55,13 @@ export function basicsOf(row: Record<string, unknown>): {
 } {
   // As stored: a restored archive's `{}` is no change, as the server reads it.
   const forfeit = applyForfeitPatch((row['forfeit_rules'] as ForfeitChanges | null) ?? null, {});
-  const { kind, teamDefaultSize, entrantCount } = kindOfRow(row);
+  const { kind, teamDefaultSize, blindLineUp, entrantCount } = kindOfRow(row);
   return {
     entrantCount,
     form: {
       entrantKind: kind,
       teamDefaultSize,
+      blindLineUp,
       name: row['name'] as string,
       slug: row['slug'] as string,
       weapon: row['weapon'] as string,

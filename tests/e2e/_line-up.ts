@@ -149,6 +149,40 @@ export function watchLineupPosts(page: Page, matchId: string) {
   };
 }
 
+/** One POST of a bout's declared orders (slice 5): a pair, or "Start without orders". */
+export interface OrdersPost {
+  clientUuid: string;
+  skip: boolean;
+  /** The pair's two teams, in the body's order; none for a skip. */
+  teamIds: string[];
+  status: number;
+}
+
+/**
+ * The page's own POSTs of the bout's declared orders, with their answers, as `watchLineupPosts`
+ * watches the line-ups (and for the same reason page-level: one POST shows here once).
+ */
+export function watchOrdersPosts(page: Page, matchId: string): OrdersPost[] {
+  const posts: OrdersPost[] = [];
+  page.on('response', (response) => {
+    const request = response.request();
+    if (request.method() !== 'POST') return;
+    if (!new URL(request.url()).pathname.endsWith(`/matches/${matchId}/orders`)) return;
+    const body = request.postDataJSON() as {
+      clientUuid?: unknown;
+      skip?: unknown;
+      teams?: Array<{ teamId?: unknown }> | null;
+    };
+    posts.push({
+      clientUuid: String(body.clientUuid),
+      skip: body.skip === true,
+      teamIds: (body.teams ?? []).map((team) => String(team.teamId)),
+      status: response.status(),
+    });
+  });
+  return posts;
+}
+
 /**
  * The bout's line-ups the server holds, voided ones left out, in the API's order: by turn, then
  * by `occurred_at` (`lineups.service.ts`), not by team.

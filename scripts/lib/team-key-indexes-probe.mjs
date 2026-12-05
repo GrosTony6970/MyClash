@@ -1,7 +1,7 @@
 /**
  * Part of check 25 of the RLS probe (`team-tables-probe.mjs` runs it): the index on each key that
- * names a team (migration 0283, and 0296 for a line-up) or a Slot of one (0296 for a line-up, 0297
- * for a stamp), by its table, its name and its whole definition, the partial condition included, as
+ * names a team (migration 0283, 0296 for a line-up, 0301 for a declared order) or a Slot of one
+ * (0296 for a line-up, 0297 for a stamp, 0301 for a declared order), by its table, its name and its whole definition, the partial condition included, as
  * their DO blocks read it. A delete of a team or a Slot reads every one of these tables, to take,
  * clear or refuse the rows that name it.
  */
@@ -23,6 +23,8 @@ const TEAM_KEY_INDEXES = [
   ['team_slots', 'team_slots_team_id_tournament_id_idx', '(team_id, tournament_id)'],
   ['match_lineups', 'match_lineups_team_id_idx', '(team_id)'],
   ['match_lineups', 'match_lineups_team_slot_id_idx', partial('team_slot_id')],
+  ['match_orders', 'match_orders_team_id_idx', '(team_id)'],
+  ['match_orders', 'match_orders_team_slot_id_idx', partial('team_slot_id')],
   ['exchanges', 'exchanges_red_team_slot_id_idx', partial('red_team_slot_id')],
   ['exchanges', 'exchanges_blue_team_slot_id_idx', partial('blue_team_slot_id')],
   ['match_penalties', 'match_penalties_team_slot_id_idx', partial('team_slot_id')],

@@ -6,6 +6,8 @@ import type { MessageTree } from '../../message-tree.js';
  */
 export const tv = {
   next: 'next: {name}',
+  /** Under the clock before the Start (slice 5, ruling 1252), over one line per team. */
+  orders: 'Declared orders',
   /** After a team's name: "Lyon: swap in 0:12". */
   afterSide: ':',
   swapIn: 'swap in {time}',

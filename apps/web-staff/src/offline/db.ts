@@ -53,9 +53,13 @@ export type PenaltyCardColor = PenaltyCard;
  * A `lineup` is a change of who is on the piste for one team of a team bout ("Who starts?",
  * "Change fighter"; slice 2b). It is neither a tap nor an entry of the sheet, and it does not hold
  * its bout ({@link holdsItsBout}): refused, it holds only itself (ruling 1192).
+ *
+ * An `orders` row is a team bout's declared pair, both teams' Orders, or the skip ("Start without
+ * orders"; slice 5). It is a `lineup` row's like: no tap, no entry of the sheet, and refused, it
+ * holds only itself, Discard only (Call 17).
  */
 export type OutboxKind =
-  'exchange' | 'penalty' | 'press' | 'round' | 'level' | 'protest' | 'lineup';
+  'exchange' | 'penalty' | 'press' | 'round' | 'level' | 'protest' | 'lineup' | 'orders';
 
 /**
  * What kind of row this is. The one reader of `kind`: a caller switches on the
@@ -82,6 +86,7 @@ export function isTap(entry: { kind?: OutboxKind }): boolean {
     case 'exchange':
     case 'protest':
     case 'lineup':
+    case 'orders':
       return false;
   }
 }
@@ -102,12 +107,13 @@ export function isSheetEntry(entry: { kind?: OutboxKind }): boolean {
     case 'round':
     case 'level':
     case 'lineup':
+    case 'orders':
       return false;
   }
 }
 
 /** The kinds of the rows that hold their bout (`holdsItsBout`). */
-export type HoldsBoutKind = Exclude<OutboxKind, 'lineup'>;
+export type HoldsBoutKind = Exclude<OutboxKind, 'lineup' | 'orders'>;
 
 /**
  * Does this row take part in its bout's order? A held one holds the bout (the
@@ -130,6 +136,7 @@ export function holdsItsBout<T extends { kind?: OutboxKind }>(
     case 'level':
       return true;
     case 'lineup':
+    case 'orders':
       return false;
   }
 }
@@ -209,6 +216,37 @@ export interface LineupChange {
   teamSlotId: string | null;
   name: string | null;
   rewrites: string | null;
+}
+
+/**
+ * One team's Order in an `orders` row: place n is `places[n - 1]`. `teamName` and each place's
+ * `name` are the tablet's words, never posted (`ordersBody`) and never said in the inbox.
+ */
+export interface OrderTeamEntry {
+  teamId: string;
+  teamName: string;
+  places: { position: number; teamSlotId: string | null; name: string | null }[];
+}
+
+/** A pair of declared orders: both teams', and the pair it replaces ("Enter again") or null. */
+export interface OrdersPair {
+  teams: OrderTeamEntry[];
+  replaces: string | null;
+}
+
+/** What an `orders` row says: the pair, or the skip ("Start without orders"). */
+export type OrdersChange = OrdersPair | { skip: true };
+
+/**
+ * What a stored `orders` row holds: a pair, the skip, or neither (a row the store holds damaged:
+ * a string, a number, null, no key). Total on any shape, where `in` throws on a primitive: the
+ * ONE test of every reader of the row (closing review 2, I-1), so none of them can throw in a
+ * send pass, a "Change fighter" or an "Enter again".
+ */
+export function ordersKindOf(orders: unknown): 'pair' | 'skip' | 'neither' {
+  if (typeof orders !== 'object' || orders === null) return 'neither';
+  if ('skip' in orders) return 'skip';
+  return 'teams' in orders ? 'pair' : 'neither';
 }
 
 export interface OutboxEntry {
@@ -298,6 +336,8 @@ export interface OutboxEntry {
   level?: LevelPress;
   /** Change of fighter only (`kind: 'lineup'`). Not indexed: no new version of the store. */
   lineup?: LineupChange;
+  /** Declared orders only (`kind: 'orders'`). Not indexed: no new version of the store. */
+  orders?: OrdersChange;
   /**
    * Who was on at the tap, in a team bout (`stampsFor`, slice 2b call 6): a hit names both
    * corners, a card and a protest their own side. Absent with no stamp, and then never posted.

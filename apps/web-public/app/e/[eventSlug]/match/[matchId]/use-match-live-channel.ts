@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -10,6 +10,7 @@ import {
   type Freshness,
 } from '@myclash/ui';
 import { boutPoll } from './bout-poll';
+import { useDocumentVisible } from './use-document-visible';
 import {
   mapMatchRow,
   type ExchangeRow,
@@ -86,24 +87,6 @@ function toExchangeRow(raw: ExchangeChangeRaw): ExchangeRow {
 /** Who stands on each side, as one key: a Registration's or a team's id. */
 const sidesOf = (match: Pick<MatchRow, 'redSideId' | 'blueSideId'>) =>
   `${match.redSideId ?? ''}|${match.blueSideId ?? ''}`;
-
-/** Visibility as an external store, so the interval is DERIVED in render rather
- *  than pushed through an effect (`react-hooks/set-state-in-effect` is an error
- *  here, and a subscription is what useSyncExternalStore is for). */
-function subscribeVisibility(onChange: () => void): () => void {
-  document.addEventListener('visibilitychange', onChange);
-  return () => document.removeEventListener('visibilitychange', onChange);
-}
-
-function useDocumentVisible(): boolean {
-  return useSyncExternalStore(
-    subscribeVisibility,
-    () => document.visibilityState === 'visible',
-    // Server render: assume visible, so the first client paint agrees with the
-    // markup and the interval only ever narrows after hydration.
-    () => true,
-  );
-}
 
 export interface MatchLiveChannelOptions {
   matchId: string;

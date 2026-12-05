@@ -3223,6 +3223,7 @@ export class EventsService {
         max_waitlist: dto.maxWaitlist ?? null,
         entrant_kind: entrantKind,
         team_default_size: dto.teamDefaultSize ?? null,
+        blind_line_up: dto.blindLineUp ?? false,
         status: 'draft',
         ruleset_config: rulesetConfig,
         scoring_config_json: scoringConfig,

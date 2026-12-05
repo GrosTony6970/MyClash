@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { offlineResponse } from '../offline/failure-kind';
 import type { MatchInfo } from '../components/MatchView';
-import { nextShown, readBout, withHeldRules, type ShownBout } from './bout-read';
+import { nextShown, readBout, withHeldMembers, withHeldRules, type ShownBout } from './bout-read';
 
 const ROW = {
   id: 'bout-1',
@@ -114,6 +114,8 @@ describe('readBout', () => {
         decisionEdition: '2026-04',
         // The bout's own rules (ruling K), as the server sent them.
         rules: ROW.rules,
+        // A summary with no switch (a server before slice 5) says it is off (Call 24).
+        blindLineUp: false,
       },
     });
   });
@@ -215,6 +217,57 @@ describe('readBout', () => {
     const { fetchFn } = answering(() => new Response('<html>Sign in to the wifi</html>'));
 
     expect(await readBout('https://api.test', 'bout-1', fetchFn)).toEqual({ kind: 'unreachable' });
+  });
+});
+
+/**
+ * The Tournament's "Blind line-up" switch rides on the summary (slice 5, Call 24), and so does the
+ * bout's declared pair, carried to the tablet's keep only (Call 25).
+ */
+describe('the blind line-up switch and the declared pair', () => {
+  const readWith = async (summary: () => Response) => {
+    const read = await readBout(
+      'https://api.test',
+      'bout-1',
+      answering(() => json(ROW), summary).fetchFn,
+    );
+    if (read.kind !== 'bout') throw new Error('no bout');
+    return read.match;
+  };
+  const PAIR = { clientUuid: 'pair-1', recordedAt: '2026-12-01T10:00:00.000Z', teams: [] };
+
+  it('is on when the summary says so, and the pair is carried', async () => {
+    const match = await readWith(() => json({ ...SUMMARY, blindLineUp: true, orders: PAIR }));
+
+    expect(match.blindLineUp).toBe(true);
+    expect(match.orders).toEqual(PAIR);
+  });
+
+  it('is off for a summary of a server before slice 5 (no key), which carries no pair', async () => {
+    const match = await readWith(() => json(SUMMARY));
+
+    expect(match.blindLineUp).toBe(false);
+    expect(match.orders).toBeUndefined();
+  });
+
+  it('is not known when the summary failed', async () => {
+    const match = await readWith(() => json({ detail: 'fault' }, 500));
+
+    expect(match.blindLineUp).toBeUndefined();
+  });
+
+  // The summary fails mid-session: the bout read before it said "on"; the Start still asks blind.
+  it('a held `true` stays across an answer with no summary, and a later `false` wins', async () => {
+    const held = await readWith(() => json({ ...SUMMARY, blindLineUp: true }));
+    const failed = await readWith(() => json({ detail: 'fault' }, 500));
+    const off = await readWith(() => json({ ...SUMMARY, blindLineUp: false }));
+
+    expect(withHeldMembers(failed, held).blindLineUp).toBe(true);
+    expect(
+      nextShown({ match: held, readAt: null, rulesChanged: false }, failed, undefined).match,
+    ).toMatchObject({ blindLineUp: true });
+    expect(withHeldMembers(off, held).blindLineUp).toBe(false);
+    expect(withHeldMembers(failed, { ...held, id: 'bout-2' }).blindLineUp).toBeUndefined();
   });
 });
 

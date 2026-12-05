@@ -41,7 +41,7 @@ function chloeNumber(question: WhoStartsQuestion, union: readonly UnionRow[]) {
   const chloe = side.entries.find((entry) => entry.key === 'reserve-slot-chloe')!;
   return {
     shown: numberFor(side, chloe),
-    written: reserveNumberOf(union, 'team-lyon', 'slot-chloe'),
+    written: reserveNumberOf(union, 'team-lyon', 'slot-chloe', null),
   };
 }
 
@@ -72,45 +72,53 @@ describe('who is asked at Start', () => {
   it('the named side only: a team with no named member is not asked', () => {
     const match = { ...TEAM_BOUT, blueTeam: { size: 3, members: [] } };
 
-    expect(questionOf(match, [], START)?.sides.map((side) => side.corner)).toEqual(['red']);
+    expect(questionOf(match, [], START, {}, null)?.sides.map((side) => side.corner)).toEqual([
+      'red',
+    ]);
   });
 
   it('a side whose members are unknown (a first open whose summary failed) is not asked', () => {
     const redUnknown = { ...TEAM_BOUT, redTeam: 'unknown' as const };
     const bothUnknown = { ...redUnknown, blueTeam: 'unknown' as const };
 
-    expect(questionOf(redUnknown, [], START)?.sides.map((side) => side.corner)).toEqual(['blue']);
-    expect(questionOf(bothUnknown, [], START)).toBeNull();
+    expect(questionOf(redUnknown, [], START, {}, null)?.sides.map((side) => side.corner)).toEqual([
+      'blue',
+    ]);
+    expect(questionOf(bothUnknown, [], START, {}, null)).toBeNull();
   });
 
   it('an individual bout asks nothing', () => {
     const individual = { ...TEAM_BOUT, redTeamId: null, blueTeamId: null };
 
-    expect(questionOf({ ...individual, redTeam: null, blueTeam: null }, [], START)).toBeNull();
+    expect(
+      questionOf({ ...individual, redTeam: null, blueTeam: null }, [], START, {}, null),
+    ).toBeNull();
   });
 
   it('seat 1 is pre-chosen, and a Reserve takes number 1', () => {
-    const red = redOf(questionOf(TEAM_BOUT, [], START));
+    const red = redOf(questionOf(TEAM_BOUT, [], START, {}, null));
 
     expect(red).toMatchObject({ teamId: 'team-lyon', teamName: 'Lyon', chosen: 'seat-1' });
     expect(red?.number).toBe(1);
   });
 
   it('a side that already has a line-up is not asked', () => {
-    expect(questionOf(TEAM_BOUT, [kept()], START)?.sides.map((side) => side.corner)).toEqual([
-      'blue',
-    ]);
+    expect(
+      questionOf(TEAM_BOUT, [kept()], START, {}, null)?.sides.map((side) => side.corner),
+    ).toEqual(['blue']);
     const both = [kept(), kept({ id: 'lu-2', teamId: 'team-paris', teamSlotId: 'slot-marc' })];
-    expect(questionOf(TEAM_BOUT, both, START)).toBeNull();
+    expect(questionOf(TEAM_BOUT, both, START, {}, null)).toBeNull();
   });
 
   it('a voided line-up is no line-up: the side is asked again', () => {
-    expect(redOf(questionOf(TEAM_BOUT, [kept({ voided: true })], START))?.chosen).toBe('seat-1');
+    expect(redOf(questionOf(TEAM_BOUT, [kept({ voided: true })], START, {}, null))?.chosen).toBe(
+      'seat-1',
+    );
   });
 });
 
 describe('the change a pick writes', () => {
-  const question = questionOf(TEAM_BOUT, [], START)!;
+  const question = questionOf(TEAM_BOUT, [], START, {}, null)!;
 
   it('waits until each asked side has a pick', () => {
     expect(isAnswered(question, { red: 'seat-1' })).toBe(false);
@@ -151,7 +159,7 @@ describe('the change a pick writes', () => {
 describe('"Start round N" (ruling 1186)', () => {
   it('asks every named side, pre-filled with who is on now', () => {
     const benOnAsTwo = kept({ position: 2, teamSlotId: 'slot-ben', name: 'Ben' });
-    const red = redOf(questionOf(TEAM_BOUT, [benOnAsTwo], ROUND_2));
+    const red = redOf(questionOf(TEAM_BOUT, [benOnAsTwo], ROUND_2, {}, null));
 
     expect(red).toMatchObject({ chosen: 'seat-2', number: 2 });
   });
@@ -159,7 +167,7 @@ describe('"Start round N" (ruling 1186)', () => {
   it('a Reserve on is pre-chosen as herself, with her number', () => {
     const chloeAsTwo = kept({ position: 2, teamSlotId: 'slot-chloe', name: 'Chloé' });
 
-    expect(redOf(questionOf(TEAM_BOUT, [chloeAsTwo], ROUND_2))).toMatchObject({
+    expect(redOf(questionOf(TEAM_BOUT, [chloeAsTwo], ROUND_2, {}, null))).toMatchObject({
       chosen: 'reserve-slot-chloe',
       number: 2,
     });
@@ -168,7 +176,7 @@ describe('"Start round N" (ruling 1186)', () => {
   // T6: "the same Fighter writes nothing" is the queue's (`who-starts.test.ts`, round 2).
   it('another Fighter takes his seat; a Reserve takes the number of who is on', () => {
     const union = [kept()];
-    const question = questionOf(TEAM_BOUT, union, ROUND_2)!;
+    const question = questionOf(TEAM_BOUT, union, ROUND_2, {}, null)!;
 
     const [ben] = changesOf(question, { red: 'seat-2', blue: 'seat-1' });
     expect(ben).toMatchObject({ teamId: 'team-lyon', position: 2, teamSlotId: 'slot-ben' });
@@ -184,7 +192,7 @@ describe('"Start round N" (ruling 1186)', () => {
       kept({ id: 'lu-2', turn: 2, teamSlotId: 'slot-chloe', name: 'Chloé' }),
       kept({ id: 'lu-3', turn: 3, position: 2, teamSlotId: 'slot-ben', name: 'Ben' }),
     ];
-    const question = questionOf(TEAM_BOUT, union, ROUND_2)!;
+    const question = questionOf(TEAM_BOUT, union, ROUND_2, {}, null)!;
 
     expect(redOf(question)?.number, 'the number of who is on').toBe(2);
     expect(chloeNumber(question, union)).toEqual({ shown: 1, written: 1 });
@@ -192,7 +200,7 @@ describe('"Start round N" (ruling 1186)', () => {
 
   // Ruling 1202: a relay started on a pad of before 2b reaches round 2 with no line-up.
   it('a side with no line-up opens empty: nothing pre-chosen; a Reserve takes number 1', () => {
-    const question = questionOf(TEAM_BOUT, [], ROUND_2)!;
+    const question = questionOf(TEAM_BOUT, [], ROUND_2, {}, null)!;
 
     expect(question.sides.map((side) => [side.corner, side.chosen, side.number])).toEqual([
       ['red', null, 1],

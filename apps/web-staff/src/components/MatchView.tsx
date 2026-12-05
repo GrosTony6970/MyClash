@@ -10,6 +10,7 @@ import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { SwapDueDialog } from './SwapDueDialog';
+import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
 import { ChangeFighterButton } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
@@ -21,6 +22,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
 import { useFighterPicker } from '../hooks/useFighterPicker';
+import { useBlindOrders } from '../hooks/useBlindOrders';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
 import { useUndoLast } from '../hooks/useUndoLast';
@@ -52,6 +54,7 @@ import type { ClockState } from './MatchClock';
 import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import { protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
+import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { editionOf } from '../lib/bout-edition';
 import type { PadBoutRules, SummaryTeam } from '../lib/bout-read';
 import {
@@ -85,6 +88,10 @@ export interface MatchInfo {
   /** Each team side's members (`boutOf`). None on a copy kept before the bout read carried them. */
   redTeam?: SummaryTeam;
   blueTeam?: SummaryTeam;
+  /** The Tournament's "Blind line-up" switch; undefined while no summary said it (Call 24). */
+  blindLineUp?: boolean;
+  /** The summary's pair, carried to `keepBoutsAskedAt` only: no screen reads it (Call 25). */
+  orders?: DeclaredOrdersAnswer;
   redScore: number;
   blueScore: number;
   /** The RECORDED winner. Authoritative over the two scores — a forfeit or a
@@ -328,6 +335,8 @@ export function MatchView({
   // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186); "Swap due"
   // at Resume, from the cue's numbers `useSwapCue` keeps at each draw (slice 3a).
   const swapTap = useRef<SwapTap | null>(null);
+  // A blind line-up (slice 5): the Start asks both Orders, the first one hidden, then shows both.
+  const blind = useBlindOrders({ match, syncEngine, setError: setClockError, t });
   const whoStarts = useFighterPicker({
     match,
     syncEngine,
@@ -335,6 +344,7 @@ export function MatchView({
     t,
     onAnswered: swapAnswers.reread,
     swapTap,
+    openOrders: blind.open,
   });
   const askWhoStarts = whoStarts.ask;
   const askSwap = whoStarts.askSwap;
@@ -986,6 +996,12 @@ export function MatchView({
         </div>
       )}
 
+      <BlindOrdersButton
+        blind={blind}
+        match={match}
+        scheduled={boutStatus === 'scheduled' && !match.lockedAt}
+      />
+
       {/* Three-column scoring layout — RED | centre | BLUE */}
       <div className="grid flex-1 grid-cols-1 gap-2 p-3 md:grid-cols-[minmax(260px,1fr)_minmax(280px,360px)_minmax(260px,1fr)]">
         <ScoringColumn
@@ -1177,6 +1193,7 @@ export function MatchView({
       {/* "Who starts?": after the round break, so it opens over it. */}
       <WhoStartsDialog picker={whoStarts} />
       <SwapDueDialog picker={whoStarts} />
+      <BlindOrderDialog blind={blind} />
 
       {/* End-of-match review: winner, score, and how the bout got there. */}
       {boutClock?.status === 'ended' && !resultDismissed && (

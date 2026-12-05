@@ -45,10 +45,32 @@ export const pad = {
     // Any other refusal of a change of fighter: never the server's English.
     lineupRefused:
       'Held here, not lost: the server did not accept this change of fighter. Retry, or discard it and make the change again.',
+    // Declared orders the server refused (slice 5): Discard only, and the line names nobody.
+    typeOrders: 'Declared orders',
+    // The API's `orders_already_declared`: another tablet's pair reached the server first (1255).
+    ordersAlreadyDeclared:
+      'The orders of this bout were already entered on another tablet. Discard these: the bout follows the orders the server holds.',
+    // The API's `orders_bout_started`: "Enter again" after the Start; the pair it names stays.
+    ordersBoutStarted:
+      'These orders reached the server after the bout started, so it kept the orders it had. Discard these.',
+    ordersNotASide:
+      'A team of these orders is not on this bout any more. Discard them, then enter the orders again before the Start.',
+    ordersIncomplete:
+      'These orders do not give each number once, or name someone who is not of the team. Discard them, then enter the orders again before the Start.',
+    // A locked bout, an Event over, a tablet not allowed: a new pair is refused the same way.
+    ordersAskAnOrganiser:
+      'The server did not accept these orders. Discard them, then ask an organiser.',
+    // Any other refusal of declared orders: never the server's English.
+    ordersRefused:
+      'The server did not accept these orders. Discard them, then enter the orders again before the Start.',
+    discardOrdersTitle: 'Discard these orders?',
+    discardOrdersBody:
+      'The orders stay as the server holds them. Enter them again before the Start if they are wrong.',
   },
   lice: {
-    // The sync bar while the inbox holds changes of fighter only: no hit and no match waits.
-    lineupRefused: 'A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW',
+    // The sync bar while the inbox holds changes of fighter or declared orders only: no hit and no
+    // match waits. One sentence true of both kinds (slice 5).
+    entryRefused: 'A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW',
   },
   // "Who starts?" at the Start of a team bout and at each "Start round N" (slice 2b, ruling 1186).
   whoStarts: {
@@ -59,6 +81,33 @@ export const pad = {
     // Shown while a team has no pick (a relay that reached round 2 with no line-up, ruling 1202).
     pickEach: 'Pick who starts for each team.',
     confirm: 'Confirm',
+  },
+  // A blind line-up (slice 5, rulings 1252-1257): each team's Order entered at the Start, the
+  // first one hidden until the second is entered, then both shown. `{team}`: a team's name;
+  // `{position}`: a Slot number; `{name}`: a Fighter's name, or "Fighter 2" for an empty seat.
+  blind: {
+    // The button on a bout not started: before any Order, then once a draft or a pair exists.
+    enterOrders: 'Enter the orders',
+    orders: 'Orders',
+    firstTitle: "Red: {team}'s order",
+    secondTitle: "Blue: {team}'s order",
+    number: 'Number {position}',
+    who: 'Who fights as number {position}',
+    moveUp: 'Move {name} up',
+    moveDown: 'Move {name} down',
+    confirm: 'Confirm',
+    // The only words between the two entries: the first Order is nowhere on the screen.
+    hidden: "The first order is entered. Give the tablet to {team}'s captain.",
+    next: 'Next',
+    revealTitle: 'Declared orders',
+    enterAgain: 'Enter again',
+    startWithout: 'Start without orders',
+    start: 'Start',
+    close: 'Close',
+    // A pair the server holds reached this tablet while an Order was being entered here, or in
+    // place of the pair on the reveal: another tablet's, or this tablet's own pair sent before
+    // "Enter again". So the words name no tablet.
+    elsewhere: 'These orders were already entered. The tablet now shows them.',
   },
   // "Change fighter" at a halt of a team bout (slice 2b, call 8): the same list as "Who starts?".
   changeFighter: {

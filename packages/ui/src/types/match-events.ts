@@ -30,7 +30,12 @@ import type {
   PhaseType,
   TournamentScoringConfig,
 } from '@myclash/types';
-import type { BoutTeamAnswer, OnPisteAnswer, OnPisteRow } from '@myclash/types/lineups';
+import type {
+  BoutTeamAnswer,
+  DeclaredOrdersAnswer,
+  OnPisteAnswer,
+  OnPisteRow,
+} from '@myclash/types/lineups';
 
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
 
@@ -308,6 +313,8 @@ export interface DisplayMatch {
    * an API of before slice 4: not known (deploy skew).
    */
   lineups?: OnPisteRow[] | 'unknown' | null;
+  /** The declared pair (slice 5): as the summary carries it. Absent from an older API: not known. */
+  orders?: DeclaredOrdersAnswer;
   /** Fighter photos for the scoreboard avatar — resolved server-side from
    *  the global identity (global_persons.photo_url). Null when the fighter
    *  has no photo or isn't linked to a global person. */

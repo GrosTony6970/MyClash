@@ -4,6 +4,7 @@ import type { tv as enTv } from '../en/tv.js';
 // Locked to EN's exact shape: a missing or extra key is a tsc error here.
 export const tv = {
   next: 'ensuite : {name}',
+  orders: 'Ordres déclarés',
   // A no-break space: French sets one before a colon, and a plain one at a line's start collapses.
   afterSide: ' :',
   swapIn: 'changement dans {time}',

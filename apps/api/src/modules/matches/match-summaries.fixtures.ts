@@ -88,6 +88,8 @@ const SEED: Record<string, TableSeed> = {
     ],
   },
   lices: { rows: [{ id: 'lice-1', name: 'Lice 4' }] },
+  // No bout holds a declared pair (slice 5): a summary with the teams reads them.
+  match_orders: { rows: [] },
   referee_assignments: {
     rows: [
       {

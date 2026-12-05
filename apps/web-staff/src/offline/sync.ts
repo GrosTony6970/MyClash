@@ -66,6 +66,7 @@ import { clockOnWire } from './clock-on-wire';
 import { isQueuedLineup } from './kept-lineups';
 import { keepSentLineup } from './lineup-queue';
 import { postLineup } from './lineup-send';
+import { keepSentOrders, postOrders, type OrdersAnswer } from './orders-send';
 import { takeBack, type TakenBack } from './take-back';
 import { keepTabletStorageOnce } from './keep-storage';
 
@@ -316,10 +317,12 @@ export class SyncEngine {
     // any of that would be teaching the crew a screen they will never see.
     if (isDrillActive()) return Promise.resolve(offlineResponse());
 
-    // Seven kinds of row, seven doors. No `default`: an eighth kind does not compile.
+    // Eight kinds of row, eight doors. No `default`: a ninth kind does not compile.
     switch (kindOf(entry)) {
       case 'lineup':
         return postLineup(this.apiUrl, entry);
+      case 'orders':
+        return postOrders(this.apiUrl, entry);
       case 'press':
         return postPress(this.apiUrl, entry);
       case 'round':
@@ -786,9 +789,11 @@ export class SyncEngine {
       const res = await this.postExchange(entry, entry.sequence);
       await this.judgeByAnswer(entry, res);
 
-      const lineup = kindOf(entry) === 'lineup';
-      if (res.ok && lineup) return await this.fileLineupSent(entry, res);
-      if (res.status === 404 && lineup) return await this.answerLineupGone(entry, res);
+      const kind = kindOf(entry);
+      if (res.ok && kind === 'lineup') return await this.fileLineupSent(entry, res);
+      if (res.ok && kind === 'orders') return await this.fileOrdersSent(entry, res);
+      const ownDoor = kind === 'lineup' || kind === 'orders';
+      if (res.status === 404 && ownDoor) return await this.answerBoutGone(entry, res);
       if (res.ok && isTap(entry)) return await this.filePressSent(entry, res);
       if (res.ok || res.status === 201) {
         // Success or idempotent duplicate — remove from outbox
@@ -894,6 +899,26 @@ export class SyncEngine {
   }
 
   /**
+   * The server took declared orders, or had them (a resend is answered with the bout's live pair):
+   * `keepSentOrders` keeps the answer, stamped with the time it arrived (Call 23: read as its filing
+   * starts, never at the send's start), and drops the row, in one transaction. A throw is the
+   * tablet's store: `failed`, as `fileLineupSent`, and the next send is answered by the replay.
+   */
+  private async fileOrdersSent(entry: OutboxEntry, res: Response): Promise<Filed> {
+    const arrivedAt = Date.now();
+    try {
+      await keepSentOrders(entry, (await res.json()) as OrdersAnswer | null, arrivedAt);
+    } catch (err) {
+      console.error('[sync] declared orders the server took could not be kept', err);
+      await markFailed(entry.id!, 'the tablet could not keep the answer');
+      return 'failed';
+    }
+    this.pressRefused = null;
+    await this.emit('syncing');
+    return 'sent';
+  }
+
+  /**
    * A change of fighter with no change in it: only a damaged store writes one (`queueLineup`
    * always writes the change). Sent, it would throw, and a throw reads as no network: three such
    * rows would end every pass. Held at once, never sent, with words and a code of our own (the
@@ -911,11 +936,12 @@ export class SyncEngine {
   }
 
   /**
-   * A 404 on a change of fighter (refresh 2): coded `match_not_found`, the bout is gone, and the
-   * row is held with its code. Retry and Discard are offered; it holds nothing of its bout. Any
-   * other 404 (the edge, an API of before 2a) is no verdict, as for every row.
+   * A 404 on a change of fighter (refresh 2) or on declared orders (slice 5): coded
+   * `match_not_found`, the bout is gone, and the row is held with its code. It holds nothing of its
+   * bout. Any other 404 (the edge, an API of before 2a, or of before slice 5 for orders) is no
+   * verdict, as for every row.
    */
-  private async answerLineupGone(entry: OutboxEntry, res: Response): Promise<Filed> {
+  private async answerBoutGone(entry: OutboxEntry, res: Response): Promise<Filed> {
     const body = (await res
       .clone()
       .json()

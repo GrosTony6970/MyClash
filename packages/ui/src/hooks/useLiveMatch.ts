@@ -79,8 +79,9 @@ function computeElapsedMs(state: ClockSnapshot): number {
  * set is pinned in apps/api/src/common/auth/public-routes.test.ts.
  *
  * Subscribes to Supabase realtime postgres_changes on the `matches`,
- * `exchanges`, `match_penalties`, `match_protests`, `match_events` and `match_lineups`
- * tables filtered to this matchId (who is on rides on `/display`). Any change
+ * `exchanges`, `match_penalties`, `match_protests`, `match_events`, `match_lineups` and
+ * `match_orders` tables filtered to this matchId (who is on and the declared pair ride on
+ * `/display`). Any change
  * triggers a refetch. `pollMs` is the fallback for when that channel cannot
  * carry the bout — see the parameter docs.
  *
@@ -183,7 +184,7 @@ export function useLiveMatch(
   /**
    * Realtime signals go through a coalescer; nothing else does.
    *
-   * The channel binds six tables with `event: '*'`, and each handler used to
+   * The channel binds seven tables with `event: '*'`, and each handler used to
    * call `refresh` — five HTTP requests today — directly. A bulk write like resetting
    * a 16-exchange match therefore fired ~64 requests at EVERY subscribed
    * display. See `coalesce.ts` for why the leading edge is kept.
@@ -248,6 +249,11 @@ export function useLiveMatch(
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'match_lineups', filter: `match_id=eq.${matchId}` },
+        () => scheduleRefresh(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'match_orders', filter: `match_id=eq.${matchId}` },
         () => scheduleRefresh(),
       )
       .subscribe((status) => {

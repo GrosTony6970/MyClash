@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`56` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`57` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -132,6 +132,7 @@ the pass/fail record.
 | `54` | team survivor            | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
 | `55` | team page                | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `56` | team tv                  | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
+| `57` | team blind lineup        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 
 </div>
 
@@ -1600,6 +1601,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 54  | Survivor: a team out ends the bout      | `54-team-survivor.spec.ts`          | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 55  | A team's public page and who scored     | `55-team-page.spec.ts`              | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 56  | The team lines on the hall TV           | `56-team-tv.spec.ts`                | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 57  | A blind line-up, entered and revealed   | `57-team-blind-lineup.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow

@@ -3,7 +3,12 @@ import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOST, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { mockSupabase, scopedTo, type TableSeed } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  queriedTables,
+  scopedTo,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { voidResetEntries } from './void-reset-entries';
 
 /**
@@ -13,7 +18,7 @@ import { voidResetEntries } from './void-reset-entries';
 const TABLES = ['match_penalties', 'match_protests', 'match_lineups'] as const;
 type Table = (typeof TABLES)[number];
 
-function resetting(over: Partial<Record<Table, TableSeed>> = {}) {
+function resetting(over: Partial<Record<Table | 'match_orders', TableSeed>> = {}) {
   const db = mockSupabase({
     ...Object.fromEntries(TABLES.map((table) => [table, { rows: [] }])),
     ...over,
@@ -38,6 +43,17 @@ describe('voidResetEntries', () => {
       expect(scopedTo(write, 'match_id')).toBe('match-1');
       expect(scopedTo(write, 'voided')).toBe(false);
     }
+  });
+
+  // Ruling 1306: the declared orders stay. A bout reset after the reveal starts again from place 1.
+  it('keeps the declared orders of the bout', async () => {
+    const { db, run } = resetting({
+      match_orders: { rows: [{ id: 'order-1', match_id: 'match-1', voided: false }] },
+    });
+    await run();
+
+    expect(queriedTables(db.from)).toEqual(TABLES);
+    expect(written(db)).not.toContain('match_orders');
   });
 
   describe.each(TABLES)('a void of %s that failed stops the reset there', (table) => {

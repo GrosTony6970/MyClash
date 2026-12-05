@@ -128,6 +128,10 @@ A person registers once per **event**, then holds a registration per **tournamen
 | **Leg**              | A stretch of a relay Match between two line-up changes.                                                                                                   | "Leg 2: 0:30 to 1:00"                    |
 | **Swap rule**        | When teams change their Fighter on the piste: together or one team at a time, every N exchanges, points or seconds; or each on its own (Survivor).        | "Together, every 30 seconds"             |
 | **Survivor**         | A swap rule where each Fighter may take N points; a team whose every Fighter has taken N has lost the Match.                                              | "Each team on its own, 5 points"         |
+| **Order**            | The sequence in which a Team's numbers come on, declared before the Match. Its first number comes on at place 1.                                          | "Lyon: 3, 1, 2"                          |
+
+A **place** is a position in the Order (place 1 comes on first); a number stays the Slot number, so
+in "Lyon: 3, 1, 2" the Fighter at place 1 fights as number 3.
 
 **The UI says "bout" and "piste".** On screen, in English, a Match is a "bout" and a Lice is a
 "piste". They are the same two things. Code, tables and docs say Match and Lice.

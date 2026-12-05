@@ -178,7 +178,8 @@ test('the real repo still resolves the bindings it is known to have', () => {
   // scanned counts files READ, so it cannot see a collapsed rule: break one
   // character in the anchor and the count stays at ~1050 while the binding set
   // empties. These five are useLiveMatch's, the ones whose publication gap
-  // caused the outage 0167 fixed; match_lineups is how the TV follows who is on (slice 2b).
+  // caused the outage 0167 fixed; match_lineups is how the TV follows who is on (slice 2b), and
+  // match_orders how it shows the declared pair (slice 5).
   //
   // Containment, not equality: the walk reads disk rather than git, so an
   // untracked scratch component could legitimately add a fifth binding on a
@@ -190,6 +191,7 @@ test('the real repo still resolves the bindings it is known to have', () => {
     'exchanges',
     'match_events',
     'match_lineups',
+    'match_orders',
     'match_penalties',
     'matches',
   ]) {

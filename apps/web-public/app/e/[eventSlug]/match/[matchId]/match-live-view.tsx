@@ -14,6 +14,8 @@ import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { BoutScorers } from '@myclash/types/public-team';
 import { useMatchLiveChannel } from './use-match-live-channel';
+import { useMatchOrders } from './use-match-orders';
+import { OrdersReveal } from './orders-reveal';
 import { MatchEventFeed } from './match-event-feed';
 import { SideLabel, teamHref } from './side-label';
 import { WhoScored } from './who-scored';
@@ -236,6 +238,8 @@ export function MatchLiveView({
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
   const [lineups, setLineups] = useState<LineupRow[]>(initialLineups);
   const teamBout = !!(match.redTeamId || match.blueTeamId);
+  const live = match.status !== 'completed' && match.status !== 'voided';
+  const orders = useMatchOrders(matchId, initialSummary.orders, teamBout && live, match);
   // disable_realtime kill-switch — when on, the channel hook degrades to polling.
   const realtimeDisabled = useRealtimeDisabled();
 
@@ -334,6 +338,7 @@ export function MatchLiveView({
       {!isFinal && <FreshnessChip freshness={freshness} t={t} className="mb-4" quietWhenLive />}
 
       <ScoreBoard match={match} summary={summary} lineups={lineups} eventSlug={eventSlug} />
+      <OrdersReveal orders={orders} match={match} summary={summary} />
       <WhoScored
         matchId={matchId}
         match={match}

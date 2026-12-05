@@ -4,7 +4,7 @@ import { READ_PAGE } from '../../common/postgrest-in-list';
 import type { PageAnswer } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
-import { lineupNameOf, type LineupSlotEmbed } from './on-piste-read';
+import { lineupNameOf, type LineupSlotEmbed } from './lineup-name';
 import type { PricedSheet } from './priced-sheets';
 import type { ScorerNames, SlotName } from './team-scorers';
 

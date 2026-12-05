@@ -29,6 +29,12 @@ vi.mock('react', () => ({
     return [state.values[at], set];
   },
   useCallback: (fn: unknown) => fn,
+  // The tap's busy ref (`useAsk`, slice 5): kept between draws, as React keeps it.
+  useRef: (first: unknown) => {
+    const at = state.at++;
+    if (!(at in state.values)) state.values[at] = { current: first };
+    return state.values[at];
+  },
 }));
 
 const setError = vi.fn();
@@ -49,6 +55,9 @@ const usePickerNow = () => {
     t: (key) => key,
     onAnswered,
     swapTap,
+    openOrders: () => {
+      throw new Error('the blind entry opened');
+    },
   });
 };
 const pressStart = vi.fn(() =>

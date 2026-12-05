@@ -131,7 +131,7 @@ export async function aScheduledTeamBout(
 }
 
 /** The side of a bout whose team holds the lower seed: in these specs the lower seed wins. */
-function lowerSeedColour(
+export function lowerSeedColour(
   tournament: TeamTournament,
   redTeamId: string,
   blueTeamId: string,

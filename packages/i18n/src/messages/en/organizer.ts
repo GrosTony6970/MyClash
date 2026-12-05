@@ -785,6 +785,9 @@ export const organizer = {
       settled: 'This tournament has entrants now, so its kind cannot change.',
       teamDefaultSize: 'Default team size',
       forfeitNotForTeams: 'The automatic forfeit rules do not act on teams.',
+      blindLineUp: 'Blind line-up',
+      blindLineUpHelp:
+        "At the Start of each bout, each team's order is entered on the tablet without the other team seeing it, then both are shown.",
       maxTeams: 'Max teams',
       badge: 'Team',
       teamNotSupported: 'Double elimination and Swiss do not take teams yet.',
@@ -2673,6 +2676,8 @@ export const organizer = {
     crumbSwiss: 'Swiss rounds · {tournament}',
     crumbBracket: 'Bracket · {tournament}',
     lockedBanner: 'Locked for staff scoring',
+    // A tablet pressed "Start without orders" (slice 5, ruling 1257): kept after a later pair.
+    startedWithoutOrders: 'Started without declared orders',
     bestOfLine: 'Best of {bestOf} · Round {round} · Rounds',
     unlockMatch: 'Unlock match',
     reopenMatch: '↻ Re-open match',
@@ -3474,6 +3479,7 @@ export const organizer = {
       matchPenalties: 'Penalties',
       matchProtests: 'Protests',
       matchLineups: 'Line-ups',
+      matchOrders: 'Declared orders',
       matchForfeits: 'Forfeits',
       tournamentPenaltyReviews: 'Penalty reviews',
       workshops: 'Workshops',

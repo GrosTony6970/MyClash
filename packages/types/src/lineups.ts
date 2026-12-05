@@ -111,52 +111,72 @@ function comesAfter(a: OnPisteRow, b: OnPisteRow): boolean {
  * holds it again: a Reserve who took number 2 keeps it for the rest of the Match. A last holder who
  * is no longer a live member of `team` (her row was removed since), or a number nobody held yet,
  * gives that number's Slot holder, or no member (`teamSlotId` null) for an empty Slot. Null when
- * nobody is on: there is no number to go on from (ruling 1204).
+ * nobody is on: there is no number to go on from (ruling 1204). With the team's declared Order
+ * (`order`, slice 5 call 11), the number and its holder follow it (`numberAfter`, `holderOf`).
  */
 export function proposedNext(
   team: BoutTeam,
   rows: readonly OnPisteRow[],
   teamId: string,
+  order: TeamOrder | null = null,
 ): SlotStamp | null {
   const on = onPisteOf(rows, teamId);
   if (on === null) return null;
-  return holderOf(team, rows, teamId, numberAfter(team, on.position));
+  return holderOf(team, rows, teamId, numberAfter(team, on.position, order), order);
 }
 
 /**
  * The next Fighter past the numbers survivor used up (slice 3b, call 22): `proposedNext`, then each
- * number after it in turn (`numberAfter`, `holderOf`: its rule). Null when nobody is on, or when
- * every other number is used up: nothing is proposed. Picking a used-up Fighter stays allowed
- * (anti-goal 3). The pad's "Change fighter" and the TV's "next" ask here (slice 4, call 26).
+ * number after it in turn (`numberAfter`, `holderOf`: its rule), in the Order's sequence when the
+ * team declared one. Null when nobody is on, or when every other number is used up: nothing is
+ * proposed. Picking a used-up Fighter stays allowed (anti-goal 3). The pad's "Change fighter" and
+ * the TV's "next" ask here (slice 4, call 26). `order` is required (slice 5, call 20): each caller
+ * says whether it holds one, so neither can follow the Slot order while the other follows an Order.
  */
 export function proposedFresh(
   team: BoutTeam,
   rows: readonly OnPisteRow[],
   teamId: string,
   usedUp: readonly number[],
+  order: TeamOrder | null,
 ): SlotStamp | null {
-  let next = proposedNext(team, rows, teamId);
+  let next = proposedNext(team, rows, teamId, order);
   for (let left = team.size - 1; next !== null && usedUp.includes(next.position); left -= 1) {
     if (left <= 1) return null;
-    next = holderOf(team, rows, teamId, numberAfter(team, next.position));
+    next = holderOf(team, rows, teamId, numberAfter(team, next.position, order), order);
   }
   return next;
 }
 
-/** The number after `position`: back to 1 after the last Slot (slice 2b, design call 3). */
-export const numberAfter = (team: BoutTeam, position: number): number =>
-  position >= team.size ? 1 : position + 1;
+/**
+ * The number after `position`. With an Order that holds `position`: the number at the next place,
+ * back to place 1 after the last (slice 5, call 11). Otherwise the next Slot number, back to 1 after
+ * the last Slot (slice 2b, design call 3).
+ */
+export function numberAfter(
+  team: BoutTeam,
+  position: number,
+  order: TeamOrder | null = null,
+): number {
+  const places = order?.places ?? [];
+  const place = places.findIndex((one) => one.position === position);
+  const after = place >= 0 ? places[(place + 1) % places.length] : undefined;
+  return after?.position ?? (position >= team.size ? 1 : position + 1);
+}
 
 /**
  * Who holds `position` for this team in this Match (`proposedNext`'s rule): its last holder who is
- * still a live member of `team`, else that number's Slot holder, or no member (`teamSlotId` null)
- * for an empty Slot.
+ * still a live member of `team` (ruling 1282); else the member the Order names at that number, when
+ * she is a live member who took no other number this Match (slice 5, call 11: a Reserve who already
+ * holds 1 is never proposed for 2 as well); else that number's Slot holder, or no member
+ * (`teamSlotId` null) for an empty Slot.
  */
 export function holderOf(
   team: BoutTeam,
   rows: readonly OnPisteRow[],
   teamId: string,
   position: number,
+  order: TeamOrder | null = null,
 ): SlotStamp {
   let last: OnPisteRow | null = null;
   for (const row of rows) {
@@ -165,8 +185,92 @@ export function holderOf(
   }
   const live = (id: string | null) => team.members.some((member) => member.teamSlotId === id);
   if (last !== null && live(last.teamSlotId)) return { position, teamSlotId: last.teamSlotId };
+  const declared = order?.places.find((place) => place.position === position)?.teamSlotId ?? null;
+  const first = declared === null ? null : firstNumberOf(rows, teamId, declared);
+  if (declared !== null && live(declared) && (first === null || first === position)) {
+    return { position, teamSlotId: declared };
+  }
   const holder = team.members.find((member) => member.position === position);
   return { position, teamSlotId: holder?.teamSlotId ?? null };
+}
+
+/**
+ * Who comes on at place 1 of the team's Order (rulings 1256, 1282): at the Start, and again at each
+ * round's Start. `holderOf` place 1's number, so a Reserve who held that number this Match comes on
+ * again. An Order with no place (the server stores none) gives number 1.
+ */
+export function placeOneOf(
+  team: BoutTeam,
+  rows: readonly OnPisteRow[],
+  teamId: string,
+  order: TeamOrder,
+): SlotStamp {
+  return holderOf(team, rows, teamId, order.places[0]?.position ?? 1, order);
+}
+
+/**
+ * The first number a member took in this Match (ruling 1282): the number of her row of the lowest
+ * turn that is not voided (a reset or a re-fill voids the rows: she then starts fresh). Null when
+ * she has taken none. Moved from the pad's `reserve-number.ts` (slice 5, call 11), which re-exports
+ * it.
+ */
+export function firstNumberOf(
+  rows: readonly OnPisteRow[],
+  teamId: string,
+  teamSlotId: string,
+): number | null {
+  let first: OnPisteRow | null = null;
+  for (const row of rows) {
+    if (row.teamId !== teamId || row.voided || row.teamSlotId !== teamSlotId) continue;
+    if (first === null || row.turn < first.turn) first = row;
+  }
+  return first?.position ?? null;
+}
+
+/**
+ * One place of a team's Order (docs/HIERARCHY.md, Order): the number that comes on there, and the
+ * member's row that holds it, or null when nobody is named (a Reserve's row at a number).
+ */
+export interface OrderPlace {
+  /** The Slot number, from 1. */
+  position: number;
+  teamSlotId: string | null;
+}
+
+/** A team's Order: place n is `places[n - 1]`. */
+export interface TeamOrder {
+  teamId: string;
+  places: OrderPlace[];
+}
+
+/** A place as the server answers it, with the member's name (`LineupRow`'s two fields). */
+export type DeclaredPlace = OrderPlace & Pick<LineupRow, 'name' | 'removed'>;
+
+/** The pair: both teams' Orders of one Match, stored together (0301). Find a team by its id. */
+export interface DeclaredOrders {
+  /** The pad's id of the pair. */
+  clientUuid: string;
+  recordedAt: string;
+  teams: { teamId: string; places: DeclaredPlace[] }[];
+}
+
+/**
+ * A bout's pair, as the summary and the TV payload say it. Null: no pair, or a bout of no team.
+ * 'unknown': the pair could not be read, so a reader keeps what it holds.
+ */
+export type DeclaredOrdersAnswer = DeclaredOrders | 'unknown' | null;
+
+/**
+ * A team's Order in a bout's pair. Null for no pair, a pair not read ('unknown'), an API of before
+ * slice 5 (no key), or a team the pair does not hold (a re-fill since): "next" then follows the Slot
+ * order.
+ */
+export function orderOf(
+  orders: DeclaredOrdersAnswer | undefined,
+  teamId: string,
+): TeamOrder | null {
+  if (!orders || orders === 'unknown') return null;
+  return orders.teams.find((team) => team.teamId === teamId) ?? null;
 }
 
 /** The turn of the team's next change: one after its highest turn that is not voided, or 1. */

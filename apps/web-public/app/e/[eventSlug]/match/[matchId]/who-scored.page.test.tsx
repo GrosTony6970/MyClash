@@ -34,7 +34,11 @@ vi.mock('../../../../../src/lib/supabase', () => {
   };
   return { supabase: { channel: () => channel, removeChannel: async () => undefined } };
 });
-vi.mock('../../../../../src/lib/supabase-browser', () => ({ useRealtimeDisabled: () => false }));
+// The declared pair's channel (slice 5, `use-match-orders.ts`) says nothing here.
+vi.mock('../../../../../src/lib/supabase-browser', () => ({
+  useRealtimeDisabled: () => false,
+  useRealtimeWithFallback: () => null,
+}));
 vi.mock('../../../../../src/lib/api-url', () => ({
   getPublicApiUrl: () => 'https://api.test',
   getServerApiUrl: () => 'http://api.internal',

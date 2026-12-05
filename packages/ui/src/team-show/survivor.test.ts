@@ -126,3 +126,59 @@ describe("nextOnTv: the pad's own proposal, on the server's rows", () => {
     expect(nextOnTv(bout({ lineups: 'unknown' }), [], 'red')).toBeNull();
   });
 });
+
+describe('nextOnTv with a declared Order (slice 5, call 11)', () => {
+  const lyon = (...numbers: number[]) => ({
+    teamId: 'lyon',
+    places: numbers.map((position) => ({ position, teamSlotId: null, name: null, removed: false })),
+  });
+  const PAIR = {
+    clientUuid: 'pair-1',
+    recordedAt: '2026-12-05T09:58:00.000Z',
+    teams: [lyon(1, 3, 2)],
+  };
+
+  it('follows the Order: Lyon declares 1, 3, 2, Anna on → Dora (3), not Ben', () => {
+    expect(nextOnTv(bout({ orders: PAIR }), [], 'red')).toMatchObject({
+      position: 3,
+      name: 'Dora',
+    });
+  });
+
+  it('a payload with no `orders` key (an API of before slice 5): the Slot order', () => {
+    expect(nextOnTv(bout(), [], 'red')).toMatchObject({ position: 2, name: 'Ben' });
+    expect(nextOnTv(bout({ orders: null }), [], 'red')).toMatchObject({ position: 2, name: 'Ben' });
+  });
+
+  it("a pair not read ('unknown'): no next, as with line-ups not read", () => {
+    expect(nextOnTv(bout({ orders: 'unknown' }), [], 'red')).toBeNull();
+  });
+
+  // Closing review 3, I-1: "Start round 2" puts place 1 on (ruling 1256), nobody is asked.
+  describe('at a round break of a best of 3, Lyon declaring 3, 1, 2', () => {
+    const BREAK = { bestOf: 3, awaitingRoundAdvance: true } as const;
+    const ORDER_312 = { ...PAIR, teams: [lyon(3, 1, 2)] };
+
+    it('round 1 ends with Anna (1) on: next is place 1, Dora (3), not Ben', () => {
+      expect(nextOnTv(bout({ ...BREAK, orders: ORDER_312 }), [], 'red')).toMatchObject({
+        position: 3,
+        name: 'Dora',
+      });
+    });
+
+    it('place 1 already on (its rows landed before the press): the next change, as today', () => {
+      const lineups = [on('dora', 3)];
+      expect(nextOnTv(bout({ ...BREAK, orders: ORDER_312, lineups }), [], 'red')).toMatchObject({
+        position: 1,
+        name: 'Anna',
+      });
+    });
+
+    it('no pair: the Slot order, as today', () => {
+      expect(nextOnTv(bout({ ...BREAK, orders: null }), [], 'red')).toMatchObject({
+        position: 2,
+        name: 'Ben',
+      });
+    });
+  });
+});

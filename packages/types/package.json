@@ -98,6 +98,10 @@
       "types": "./dist/not-a-side.d.ts",
       "default": "./dist/not-a-side.js"
     },
+    "./orders-refusals": {
+      "types": "./dist/orders-refusals.d.ts",
+      "default": "./dist/orders-refusals.js"
+    },
     "./organiser-only": {
       "types": "./dist/organiser-only.d.ts",
       "default": "./dist/organiser-only.js"

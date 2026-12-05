@@ -32,6 +32,10 @@ import {
 
 type Row = Record<string, unknown>;
 
+/** The bout's Tournament: its name, weapon and page, and the blind line-up switch (slice 5). */
+export const SUMMARY_TOURNAMENT_SELECT =
+  'id, weapon, name, slug, scoring_config_json, blind_line_up';
+
 /** The view names a team side by its team, with its colour and no club (0284). */
 const VIEW_SELECT =
   'match_id, match_number_label, status, pool_id, pool_name, bracket_round, swiss_round, red_name, blue_name, red_club, blue_club, tournament_id, event_id, phase_id, phase_type, red_team_color, blue_team_color';
@@ -139,7 +143,7 @@ async function contextOf(
     referees,
     tournaments: await rowsById(
       db,
-      byId('tournaments', 'id, weapon, name, slug, scoring_config_json'),
+      byId('tournaments', SUMMARY_TOURNAMENT_SELECT),
       views.map((row) => row.tournament_id),
     ),
     // Only a bracket bout needs its phase: the size turns a round number into
@@ -285,7 +289,8 @@ export function boutMatchFormat(
 
 /**
  * A team side's colour chip and logo (call 6): the colour from the view, the logo from the bout's
- * team embed. A Fighter's side has neither. And the slugs of a team's page (`teamLinksOf`).
+ * team embed. A Fighter's side has neither. And the slugs of a team's page (`teamLinksOf`), and
+ * the Tournament's blind line-up switch (slice 5): off when the Tournament says nothing.
  */
 function teamLooksOf(row: ViewRow, bout: Row | undefined, tournament: Row | undefined) {
   return {
@@ -294,6 +299,7 @@ function teamLooksOf(row: ViewRow, bout: Row | undefined, tournament: Row | unde
     redLogoUrl: teamLogoOf(bout, 'red_team'),
     blueLogoUrl: teamLogoOf(bout, 'blue_team'),
     ...teamLinksOf(bout, tournament),
+    blindLineUp: tournament?.['blind_line_up'] === true,
   };
 }
 

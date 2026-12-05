@@ -158,9 +158,16 @@ INSERT INTO match_lineups (id, client_uuid, match_id, team_id, turn, position, t
   ('11e00000-0000-4000-8000-00000000000c', '11e00000-0000-4000-8000-0000000000c2',
    'dddddddd-0000-4000-8000-00000000007c', '7ea00000-0000-4000-8000-00000000000c', 1, 1,
    NULL, '2026-10-01 10:00:00+00');
+-- And place 1 of that team's declared order, the same seat (0301).
+INSERT INTO match_orders (id, client_uuid, match_id, team_id, place, position, team_slot_id) VALUES
+  ('0de00000-0000-4000-8000-00000000000a', '0de00000-0000-4000-8000-0000000000c1',
+   'dddddddd-0000-4000-8000-00000000007a', '7ea00000-0000-4000-8000-00000000000a', 1, 1,
+   '75100000-0000-4000-8000-00000000000a'),
+  ('0de00000-0000-4000-8000-00000000000c', '0de00000-0000-4000-8000-0000000000c2',
+   'dddddddd-0000-4000-8000-00000000007c', '7ea00000-0000-4000-8000-00000000000c', 1, 1, NULL);
 -- Their deferred keys, as the forfeit's above: a mistyped id fails the seed with the key's message.
-SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey IMMEDIATE;
-SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey DEFERRED;
+SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey, match_orders_team_slot_id_fkey IMMEDIATE;
+SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey, match_orders_team_slot_id_fkey DEFERRED;
 INSERT INTO pools (id, phase_id, name) VALUES
   ('90010000-0000-4000-8000-00000000000a', '99999999-0000-4000-8000-00000000000a', 'A'),
   ('90010000-0000-4000-8000-00000000000c', '99999999-0000-4000-8000-00000000000c', 'A');

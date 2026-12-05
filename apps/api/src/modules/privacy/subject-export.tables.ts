@@ -177,6 +177,11 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     file: 'exchanges.csv',
     note: 'by_user_id is who RECORDED the change; the line-ups of the subject’s own matches are reached via matches.',
   },
+  match_orders: {
+    reaches: [{ column: 'by_user_id', reach: 'uid' }],
+    file: 'exchanges.csv',
+    note: 'by_user_id is who RECORDED the orders; the declared orders of the subject’s own matches are reached via matches.',
+  },
   match_forfeits: {
     reaches: [
       { column: 'by_user_id', reach: 'uid' },
@@ -360,6 +365,7 @@ export const FILE_OF_MATCH_TABLE: Readonly<Record<string, string>> = {
   match_penalties: 'penalties.csv',
   match_protests: 'protests.csv',
   match_lineups: 'exchanges.csv',
+  match_orders: 'exchanges.csv',
   match_forfeits: 'matches.csv',
 };
 

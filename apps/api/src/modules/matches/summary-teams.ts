@@ -1,8 +1,14 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { BoutTeam, BoutTeamAnswer } from '@myclash/types/lineups';
+import type {
+  BoutTeam,
+  BoutTeamAnswer,
+  DeclaredOrders,
+  DeclaredOrdersAnswer,
+} from '@myclash/types/lineups';
 import { databaseReason, logReason } from '../../common/log-reason';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { declaredOrdersOf } from '../orders/orders-read';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { asRow } from './bout-rules';
 
@@ -16,11 +22,13 @@ export type SummaryTeam = BoutTeamAnswer;
 
 /**
  * The teams of a bout, as its summary carries them on request (`matchSummaries`, `withTeams`): what
- * the pad needs to say who is on.
+ * the pad needs to say who is on and who comes next.
  */
 export interface SummaryTeams {
   redTeam: SummaryTeam;
   blueTeam: SummaryTeam;
+  /** The declared pair (0301): null on a bout of no team or with no pair; 'unknown' unread. */
+  orders: DeclaredOrdersAnswer;
 }
 
 const logger = new Logger('SummaryTeams');
@@ -78,21 +86,47 @@ async function rostersById(
   }
 }
 
+/** The declared pairs of these bouts, one read for all of them; null when they were not read. */
+async function pairsById(
+  db: SupabaseClient,
+  matchIds: string[],
+): Promise<Map<string, DeclaredOrders> | null> {
+  try {
+    return await declaredOrdersOf(db, matchIds);
+  } catch (err) {
+    const why = err instanceof PageReadFailed ? databaseReason(err) : logReason(err);
+    logger.warn(`the declared orders of the bouts ${matchIds.join(', ')} were not read: ${why}`);
+    return null;
+  }
+}
+
 /**
- * The teams of each of `bouts`, by bout id. A failed read never costs the summary, which is what the
- * pad opens a bout with: its team sides are 'unknown' (a side that is no team stays null), and the
- * log says why, once for all the bouts. A team the read did not return, or of another Tournament, is
- * null on its side, and the log names both.
+ * The teams of each of `bouts`, by bout id, and the declared pair of each bout with a team. A failed
+ * read never costs the summary, which is what the pad opens a bout with: its team sides, or its pair,
+ * are 'unknown' (a side that is no team, and a bout of no team, stay null), and the log says why,
+ * once for all the bouts. A team the read did not return, or of another Tournament, is null on its
+ * side, and the log names both.
  */
 export async function summaryTeams(
   db: SupabaseClient,
   bouts: SummaryBout[],
 ): Promise<Map<string, SummaryTeams>> {
   const sides = (bout: SummaryBout) => [teamIdOf(bout, 'red'), teamIdOf(bout, 'blue')] as const;
-  const rosters = await rostersById(
-    db,
-    bouts.flatMap(sides).filter((id) => id !== null),
-  );
+  const teamed = bouts.filter((bout) => sides(bout).some((id) => id !== null));
+  const [rosters, pairs] = await Promise.all([
+    rostersById(
+      db,
+      bouts.flatMap(sides).filter((id) => id !== null),
+    ),
+    pairsById(
+      db,
+      teamed.map((bout) => bout.matchId),
+    ),
+  ]);
+  const ordersOf = (bout: SummaryBout): DeclaredOrdersAnswer => {
+    if (!teamed.includes(bout)) return null;
+    return pairs === null ? 'unknown' : (pairs.get(bout.matchId) ?? null);
+  };
   const teamOf = (bout: SummaryBout, teamId: string | null): SummaryTeam => {
     if (teamId === null) return null;
     if (rosters === null) return 'unknown';
@@ -108,7 +142,10 @@ export async function summaryTeams(
   return new Map(
     bouts.map((bout) => {
       const [red, blue] = sides(bout);
-      return [bout.matchId, { redTeam: teamOf(bout, red), blueTeam: teamOf(bout, blue) }];
+      return [
+        bout.matchId,
+        { redTeam: teamOf(bout, red), blueTeam: teamOf(bout, blue), orders: ordersOf(bout) },
+      ];
     }),
   );
 }

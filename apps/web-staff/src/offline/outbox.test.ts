@@ -239,6 +239,27 @@ describe('requeueRejectedEntry', () => {
     expect(await requeueRejectedEntry(held.id as number)).toBe(false);
     expect(await pendingCount('match-gone')).toBe(0);
   });
+
+  // Discard only is the store's rule, not the inbox's alone (ruling 291; slice 5, Call 17).
+  it.each([
+    ['a hit scored before the bout’s reset', undefined, 'scored_before_reset'],
+    ['declared orders, whatever the code', 'orders' as const, 'match_locked'],
+  ])('returns false for %s, and the row stays held', async (_what, kind, code) => {
+    const id = await enqueue({
+      clientUuid: 'uuid-never',
+      matchId: 'match-never',
+      sequence: 1,
+      type: 'clean',
+      occurredAt: new Date().toISOString(),
+    });
+    if (kind) await db.outbox.update(id, { kind });
+    await quarantine(id, 'refused', code);
+
+    const [held] = await getRejected();
+    expect(await requeueRejectedEntry(held!.id as number)).toBe(false);
+    expect(await pendingCount('match-never')).toBe(0);
+    expect(await getRejected()).toHaveLength(1);
+  });
 });
 
 describe('requeueRejected', () => {

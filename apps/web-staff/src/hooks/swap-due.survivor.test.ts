@@ -18,7 +18,7 @@ import { queuePress } from '../offline/press-queue';
 import { sentHitsOnScreen, spentOf, type SentRow } from '../offline/sent-rows';
 import { swapAnswersOf } from '../offline/swap-answers';
 import { askSwapThen, askThen, changeOccasion, notNowThen } from './useFighterPicker';
-import { TEAM_BOUT, lineupRow } from './who-starts.fixtures';
+import { TEAM_BOUT, lineupRow, questionOnly } from './who-starts.fixtures';
 
 const BOUT = { label: 'P1', red: 'Lyon', blue: 'Paris' };
 const seat = (n: number, name: string) => ({ teamSlotId: `slot-${n}`, position: n, name });
@@ -73,9 +73,9 @@ async function changeFor(counters: SwapCounters) {
     MATCH,
     occasion,
     () => undefined,
-    (question) => {
+    questionOnly((question) => {
       asked = question;
-    },
+    }),
   );
   return { occasion, question: asked as WhoStartsQuestion | null };
 }

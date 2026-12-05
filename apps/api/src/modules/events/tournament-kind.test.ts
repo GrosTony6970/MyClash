@@ -2,8 +2,8 @@
  * A Tournament's kind of entrant, checked against the kind in force (`tournament-kind.ts`).
  *
  * The story: Lyon opens "Team Longsword". A team Tournament has no waitlist and takes no forfeit
- * rules (ruling 972 governs a team's cards); an individual one has no team size. A switch of kind
- * clears the column the other kind owns.
+ * rules (ruling 972 governs a team's cards); an individual one has no team size and no blind line-up.
+ * A switch of kind clears the columns the other kind owns.
  */
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
@@ -58,6 +58,16 @@ describe('assertFitsKind', () => {
     expect(refusalOf('individual', { teamDefaultSize: null })).toBeNull();
   });
 
+  it('refuses the blind line-up on an individual Tournament, and accepts it off', () => {
+    expect(refusalOf('individual', { blindLineUp: true })).toEqual({
+      code: 'entrant_kind_field',
+      field: 'blindLineUp',
+      message: 'An individual Tournament has no line-up.',
+    });
+    expect(refusalOf('individual', { blindLineUp: false })).toBeNull();
+    expect(refusalOf('team', { blindLineUp: true })).toBeNull();
+  });
+
   it("accepts an individual Tournament's waitlist and forfeit rules, and a team's size", () => {
     expect(refusalOf('individual', { maxWaitlist: 4, forfeitRules: {} })).toBeNull();
     expect(refusalOf('team', { teamDefaultSize: 3 })).toBeNull();
@@ -82,11 +92,18 @@ describe('kindColumnsOfSave', () => {
     });
   });
 
-  it('clears the team size on a switch to individual', () => {
+  it('clears the team size and the blind line-up on a switch to individual', () => {
     expect(kindColumnsOfSave('team', { entrantKind: 'individual' })).toEqual({
       entrant_kind: 'individual',
       team_default_size: null,
+      blind_line_up: false,
     });
+  });
+
+  it('writes the blind line-up when sent, and nothing of it when not', () => {
+    expect(kindColumnsOfSave('team', { blindLineUp: true })).toEqual({ blind_line_up: true });
+    expect(kindColumnsOfSave('team', { blindLineUp: false })).toEqual({ blind_line_up: false });
+    expect(kindColumnsOfSave('team', { teamDefaultSize: 3 })).not.toHaveProperty('blind_line_up');
   });
 
   it('clears nothing when the kind sent is the stored one', () => {

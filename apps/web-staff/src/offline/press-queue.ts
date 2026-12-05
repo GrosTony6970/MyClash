@@ -23,6 +23,7 @@ import {
   type StartNetwork,
 } from './db';
 import { isDrillActive } from './drill';
+import { startIn } from './orders-draft';
 import { tabletTime, type TabletTime } from './press-age';
 import { swapAnswersKey } from './swap-answers';
 
@@ -68,6 +69,7 @@ export async function queuePress(
     attempts: 0,
   };
   return db.transaction('rw', db.outbox, db.reads, async () => {
+    if (start) await startIn(press, at); // "Start without orders": its skip first; the draft goes
     const id = await db.outbox.add(row);
     if (press.action === 'start' || press.action === 'resume') {
       await db.reads.put({
@@ -132,6 +134,21 @@ export function unsentStarts(): Promise<Map<string, string>> {
       (row) => row.pressAction === 'start' && row.startedUnder && row.startNetwork !== 'seen',
     );
     return new Map(keeps.map((row) => [row.matchId, row.startedUnder!.rulesId]));
+  });
+}
+
+/**
+ * Whether a Start of the bout is on this tablet and not taken by the server: queued, or held in
+ * the inbox. "Enter again" is offered only before the Start (ruling 1253); this tells the Start
+ * tapped here before any read of the bout says so.
+ */
+export function startWaitsFor(matchId: string): Promise<boolean> {
+  return db.transaction('r', db.outbox, db.rejected, async () => {
+    const rows = [
+      ...(await db.outbox.where('matchId').equals(matchId).toArray()),
+      ...(await db.rejected.where('matchId').equals(matchId).toArray()),
+    ];
+    return rows.some((row) => row.pressAction === 'start');
   });
 }
 

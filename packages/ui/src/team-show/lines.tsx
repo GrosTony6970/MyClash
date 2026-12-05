@@ -5,13 +5,15 @@
  * mounts them: in a side's corner under its on-piste line, "next: Ben" and survivor's "1 of 3
  * out"; in the centre under the clock, the leg ("Anna 3 – 1 Xavier") and the swap countdown
  * ("swap in 0:12", "Lyon: swap in 0:12", "swap in 2 exchanges", "swap at 10", "Swap now",
- * survivor's "Anna 3/5" and "4/15 taken"); under the verdict, the top scorer of each team (B6).
+ * survivor's "Anna 3/5" and "4/15 taken"), and before the Start the declared pair (slice 5,
+ * `declared-orders.tsx`); under the verdict, the top scorer of each team (B6).
  * An individual bout draws nothing. No hover, no tooltip: the stage has no pointer.
  *
  * Every line is worked out from what the board read at this render (B4's pure functions): the TV
  * keeps nothing between two reads. The verdict's line alone reads more: "who scored", once per
- * board of a completed bout (`top-scorer.ts`). Names are cut on one line, each on its own, so a score or a
- * count is never cut away (ruling 1304).
+ * board of a completed bout (`top-scorer.ts`). The running board's lines cut their names on one
+ * line, each on its own, so a score or a count is never cut away (ruling 1304); the declared pair
+ * (slice 5) and the top scorer's line (ruling 1302) wrap, every name whole.
  */
 import * as React from 'react';
 import { useMemo } from 'react';
@@ -30,15 +32,13 @@ import { onPisteLabel } from '../on-piste';
 import type { DisplayMatch } from '../types/match-events';
 import type { TeamShowBoard, TeamShowProps } from '../types/team-show-slot';
 import type { Translator } from '../types/translator';
-import { legibleOn, sideStyle } from '../utils/side-color';
 import { tvAnswers, tvCorners, tvCounters } from './answers';
 import { teamIdOf, teamOf, type TvColor, type TvRows } from './bout';
+import { DeclaredOrdersLines, declaredOrdersOn } from './declared-orders';
+import { QUIET, smallTintOf, tintOf } from './ink';
 import { legOf, type Leg } from './leg';
 import { lineupRowsOf, nextOnTv, survivorCuesOnTv } from './survivor';
 import { useTopScorers } from './top-scorer';
-
-/** The quiet stage ink (`docs/design/display-kiosk.md`): never the page's `text-muted`. */
-const QUIET = 'text-stage-foreground/60';
 
 /** The team lines of one slot of the board. */
 export function TeamShowLines(props: TeamShowProps): React.ReactElement | null {
@@ -121,7 +121,7 @@ function outOf(match: DisplayMatch, exchanges: TeamShowBoard['exchanges'], color
   return n > 0 ? { n, total: size } : null;
 }
 
-/** Under the clock: the leg, then the swap countdown. */
+/** Under the clock: the leg, then the swap countdown; before the Start, the declared pair. */
 function CentreLines({ board }: { board: TeamShowBoard }) {
   const { match, exchanges, penalties, clockEvents, clockStatus, elapsedMs, mirror, t } = board;
   const rows = useMemo<TvRows>(
@@ -135,7 +135,8 @@ function CentreLines({ board }: { board: TeamShowBoard }) {
   const counts = swapHours(match, clockStatus)
     ? countdowns(match, corners, rows, elapsedMs, answers)
     : [];
-  if (!leg && counts.length === 0) return null;
+  const declared = declaredOrdersOn(match);
+  if (!leg && counts.length === 0 && !declared) return null;
   const order: Order = mirror ? ['blue', 'red'] : ['red', 'blue'];
   return (
     <div className="flex w-full min-w-0 flex-col items-center gap-1">
@@ -143,6 +144,7 @@ function CentreLines({ board }: { board: TeamShowBoard }) {
       {counts.length > 0 && (
         <SwapLine counts={counts} names={board.names} match={match} order={order} t={t} />
       )}
+      {declared && <DeclaredOrdersLines board={board} orders={declared} />}
     </div>
   );
 }
@@ -177,18 +179,6 @@ function countdowns(
     return countdown ? [{ color: corner.color, countdown }] : [];
   });
 }
-
-/** The side's tint on the stage, as its score's (`legibleOn(…, 'dark')`): large text only. */
-const tintOf = (match: DisplayMatch, color: TvColor) =>
-  legibleOn(sideStyle(match.scoringConfig, color).border, 'dark');
-
-/**
- * The side's tint for the small lines (`text-stage-club`, large only on a 1920 px screen):
- * lightened to 4.5:1, not the score's 3:1 (D36). The leg's names are `text-stage-subtitle` bold,
- * large from 1196 px, and keep `tintOf`.
- */
-const smallTintOf = (match: DisplayMatch, color: TvColor) =>
-  legibleOn(sideStyle(match.scoringConfig, color).border, 'dark', 'small');
 
 /** Who is on for a side, from the line-up rows the leg and the cue read. */
 function onOf(match: DisplayMatch, color: TvColor): OnPiste | null {

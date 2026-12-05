@@ -499,15 +499,15 @@ What is **not** derivable from the DDL, and so belongs here:
   function `replace_team_members` (migration 0291, again in 0298). In one transaction it keeps the
   row of a member who does not change (the same Person on the same Slot, or the same Reserve), takes
   the other live rows off, sets `size` and inserts the new rows. A row taken off is **retired**
-  (`retired_at`) when a hit, a card, a protest or a line-up names it, or when the team has a Match
-  that is completed, in play, started or past its planned time (ruling 1194; ruling 1277 widens
-  ruling 1197's "finished a bout" to these); if not, it is deleted. It refuses in named 409s: `team_member_gone`, `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
+  (`retired_at`) when a hit, a card, a protest, a line-up or an Order names it, or when the team
+  has a Match that is completed, in play, started or past its planned time (ruling 1194; ruling
+  1277 widens ruling 1197's "finished a bout" to these); if not, it is deleted. It refuses in named 409s: `team_member_gone`, `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
   `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
   on another team of the Tournament). The API adds `team_bout_running`
   (`apps/api/src/modules/teams/team-bout-running.ts`). `release_person_team_rows` (0298) is the
-  force delete's: a row that a hit, a card, a protest or a line-up names stays, retired, with no
-  Person (ruling 1181), and the Person's other rows go. A Person on two teams of one Tournament at
-  once is caught by a unique index, so two saves that race cannot both win. The index is per
+  force delete's: a row that a hit, a card, a protest, a line-up or an Order names stays,
+  retired, with no Person (ruling 1181), and the Person's other rows go. A Person on two teams of
+  one Tournament at once is caught by a unique index, so two saves that race cannot both win. The index is per
   Tournament: a Person may hold a place in two team Tournaments (ruling 1112). The Team wire is
   the type in `@myclash/types/team-view`. One reader builds every roster, `teamRostersOf`, and one
   function, `uncheckedTeam`, says that rule 8 cannot see a team: a Slot has no name, or a named
@@ -529,8 +529,8 @@ What is **not** derivable from the DDL, and so belongs here:
   were on, it is refused in words of its own (`person_fought_for_team`, ruling 1195): "This Person
   was on a team when one of its bouts was played or due" (ruling 1277). A force delete
   empties the seat, which stays, and refuses only while a bout of that team runs (ruling 1107); a
-  row that a hit, a card, a protest or a line-up names stays with no name (ruling 1181). A person's
-  data export includes the bouts of their teams
+  row that a hit, a card, a protest, a line-up or an Order names stays with no name (ruling
+  1181). A person's data export includes the bouts of their teams
   (`apps/api/src/modules/privacy/subject-export.service.ts`). A Tournament
   archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
   dialog names the members, the Reserves and the Captain
@@ -550,6 +550,74 @@ What is **not** derivable from the DDL, and so belongs here:
     (published, running or completed Event and Tournament); only the API writes it. It is in the
     `supabase_realtime` publication with `REPLICA IDENTITY FULL`. A Match reset voids its rows with
     the reset's reason, as it voids hits, cards and protests.
+  - **`match_orders`** (migration 0301, slice 5 "blind line-up", rulings 1252-1257, 1306): a team
+    Match's declared **pair**, the two teams' Orders (`docs/HIERARCHY.md`, Order). One row per
+    place of a team's Order: `place` (1 comes on first), `position` (the number that comes on
+    there) and `team_slot_id` (the member who fights as that number; null for a number with no
+    named member). The side is keyed by team, not by colour: the colour swap moves the teams, and
+    an Order follows its team. `client_uuid` is the pad's id of the pair, on each of its rows: an
+    index, not a unique key. `recorded_at` is the server's time; no tap time is stored, because
+    the first pair the server receives counts (ruling 1255). Two partial unique keys on the rows
+    not voided, `match_orders_place_key (match_id, team_id, place)` and
+    `match_orders_position_key (match_id, team_id, position)`. The read rule, the publication and
+    `REPLICA IDENTITY FULL` are those of `match_lineups`; no web role writes it.
+    - **One write**, `record_match_orders`, the pair in one call or the skip mark. It reads the
+      bout's teams, `started_at` and `status` `FOR SHARE` (`FOR NO KEY UPDATE` for a skip, which
+      writes the bout row). A resend of this bout's own pair (`client_uuid`) answers the live
+      pair and writes nothing. Else it refuses `orders_not_a_side` (the teams are not the bout's
+      two) and `orders_incomplete` (a team's places are not 1 to its size, a number twice, a row
+      twice, or a row that is neither that team's holder of that number nor a Reserve of that
+      team; a retired row passes the same test, ruling 1277). With a live pair: `replaces` names
+      it and the bout has not started → it is voided (`entered_again`, ruling 1253) and the new
+      pair goes in; `replaces` names it after the Start → `orders_bout_started`; otherwise
+      `orders_already_declared`. "Started" is `started_at is not null or status <> 'scheduled'`,
+      so a reset bout takes a `replaces` again (ruling 1306), and a bout ended by a forfeit with
+      no Start does not. With no live pair, a pair is stored whatever the bout's state: a pair
+      entered offline before the Start and received after it is shown. Every read and void by
+      `client_uuid` also filters `match_id`.
+    - **The skip mark**, `matches.orders_skipped_at` ("Start without orders", ruling 1257): set
+      once (only when null), whatever the bout's status; nothing clears it, a reset and a later
+      pair included. The organiser's bout page reads "Started without declared orders"
+      (`organizer.matchDetail.startedWithoutOrders`).
+    - **The switch**, `tournaments.blind_line_up` (off by default): a Tournament column, not a
+      setting of `ruleset_config`, so it moves no fingerprint and locks no rule. The API refuses it
+      on an individual Tournament (`entrant_kind_field`) and turns it off on a switch to
+      individual (`apps/api/src/modules/events/tournament-kind.ts`); the settings screen draws it
+      under the team size, team only. The bout summary carries it (`blindLineUp`).
+    - **Kept with the history.** `team_slot_is_referenced` asks six keys, the sixth
+      `match_orders_team_slot_id_fkey`, so a roster save or a force delete keeps (retires) a row
+      an Order names. The re-fill trigger function voids the bout's live Orders too
+      (`voided_reason = 'refill'`, ruling 1199); the colour swap does not. A Match reset keeps
+      them (ruling 1306): `match_orders` is not in `RESET_ENTRY_TABLES`.
+    - **The doors** (`apps/api/src/modules/orders/`). `POST matches/:id/orders`: who may write is
+      who may score the Match, and it is open on an archived Event (a resend is answered). The
+      body is `clientUuid`, then exactly one of `teams` (two) and `skip`, and `replaces`; the
+      pad sends an absent one as null, which the door takes. The replay comes first (this bout's `client_uuid` answers the bout's live pair now; another
+      bout's is `entry_id_taken`), then the frozen Event, the bout gone or locked, and a team not
+      a side. A named row of another team is cleared, its number kept, and logged by ids. There
+      is no reset check: a pair queued before a reset is taken after it. A member's row that goes
+      between the check and the commit fails the call (23503 on the slot key, or
+      `orders_incomplete` when a second check clears a row the first one kept): the door checks
+      the rows again and calls once more, never more than twice. A second 23503 is a 500
+      (`unreadable`), on purpose: `databaseFailed` would answer 400 for every `23…` code, and the
+      pad would hold a pair that a later send could store; on a 500 it sends the pair again. A
+      23505 is another pair that committed first, or this one sent twice at once (then
+      answered). `orders_already_declared`
+      and `orders_bout_started` are 409; `orders_not_a_side` and `orders_incomplete` are 400. A
+      failed read on the write's path is a 500, never a 400 the pad would hold. The answer is
+      `{ orders: DeclaredOrders | null }`. `GET matches/:id/orders` is public, under the public
+      live read's throttle; a bout the reader may not see answers `{ orders: null }`.
+    - **Readers.** One read for all the bouts of a summary or a piste read
+      (`apps/api/src/modules/orders/orders-read.ts`, live rows, the ids cut into pieces of 200,
+      each paged by id). `summaryTeams` adds `orders` (`DeclaredOrdersAnswer`: the pair, null for
+      none or a bout of no team, `'unknown'` when the read failed, logged once) to the pad's
+      summary, the piste read, the public summary and the TV payload. A pair lists its teams by
+      team id: a reader finds a team by its id (`orderOf`, `@myclash/types/lineups`), never by its
+      index.
+    - **Copies.** The archive carries the rows, voided ones too, with one new `client_uuid` per
+      source pair (`clientUuid: 'pair'`; `'fresh'` would give each row its own; "The archive"
+      below). A person's data export names the pairs she recorded (`by_user_id`) and the pairs
+      of her own bouts, whoever recorded them (`match_id`), in `exchanges.csv`.
   - **Slot stamps** (0297): a hit, a card and a protest carry, per side, the row and the number of
     the member on the piste (`red_team_slot_id` and `red_position`, the same for blue; one stamp,
     `team_slot_id` and `position`, on a card or a protest). A stamp is a row and a number (ruling
@@ -558,10 +626,10 @@ What is **not** derivable from the DDL, and so belongs here:
     2b and is saved as before. An edit of a hit keeps its stamps (ruling 1178). The colour swap
     swaps the stamps with the colour and the deltas (ruling 1193).
   - **Retired rows** (0298): the roster write keeps a member's row when nothing changes, and
-    retires a row it takes off (`retired_at`) for one of two reasons: a hit, a card, a protest or a
-    line-up names it, or the team has a Match that is completed, in play, started or past its
-    planned time ("the roster at the time", ruling 1194: a result typed later for a bout with no
-    start is told by the roster of its planned time). Any other row is deleted. Rule 8 and the
+    retires a row it takes off (`retired_at`) for one of two reasons: a hit, a card, a protest, a
+    line-up or an Order names it (0301 adds the Order), or the team has a Match that is
+    completed, in play, started or past its planned time ("the roster at the time", ruling 1194:
+    a result typed later for a bout with no start is told by the roster of its planned time). Any other row is deleted. Rule 8 and the
     roster reads read live rows only. The hidden-entrant read takes any row in a hidden Tournament
     as a draft entry, a retired one too (the safe side: she stays hidden), and only a live row as
     a public one.
@@ -594,10 +662,10 @@ What is **not** derivable from the DDL, and so belongs here:
     piste, on the tablet"). The pad, the TV and the public live page name the Fighter on the
     piste under each team (the live screens: §9.2), and the pad's gear panel marks
     the two on the piste.
-  - **The archive** carries `match_lineups` and the stamps, with the ids mapped on a restore. A
-    restore empties the PIN tablet (`staff_account_id`) on clock presses, hits, cards, protests and
-    line-ups (ruling 1274): the tablet is the source Event's and is deleted with it, so a kept id
-    would make the restore fail once the source Event is gone.
+  - **The archive** carries `match_lineups`, `match_orders` and the stamps, with the ids mapped on
+    a restore. A restore empties the PIN tablet (`staff_account_id`) on clock presses, hits, cards,
+    protests, line-ups and Orders (ruling 1274): the tablet is the source Event's and is deleted
+    with it, so a kept id would make the restore fail once the source Event is gone.
 - **A member's own pages show her team** (slice 1c-2b). A team Tournament has no Registration: a
   member's seat is her entry there: her live seats, Slot holders and Reserves alike. A Reserve
   fights every team Match like a Slot holder (ruling 1106). A Match not finished is today's
@@ -1343,6 +1411,17 @@ numbers the caller already holds, so it gives the pad no new power over a score.
 Keep it so. Any other value imported from `@myclash/rules` into it would reach
 the pad through `@myclash/types`, and the gate below refuses that without a row.
 
+**"Next" with a declared Order is not on the list either, and needs no row** (slice 5,
+calls 11 and 20). It lives in `@myclash/types/lineups`, which imports nothing. `proposedFresh`
+takes the team's Order as a required parameter (`TeamOrder | null`), so the pad's "Change fighter"
+and the TV's "next" each say whether they hold one. `proposedNext`, `numberAfter` and `holderOf`
+take it last, null by default: with no Order "next" is the Slot order, as before. With one, the
+number after is the number at the next place, back to place 1 after the last, and the holder is
+the number's last live holder this Match (ruling 1282), else the member the Order names when she
+took no other number this Match, else the Slot holder. `placeOneOf` is who comes on at place 1, at
+the Start and at each round's Start (ruling 1256). `firstNumberOf` moved here from the pad. The
+server acts on none of it, and no value from `@myclash/rules` is added.
+
 **The table above is the gate, not a description of one.** `pnpm
 quality:package-purity` parses these rows and refuses any value that reaches the
 pad from `@myclash/rules` without one — whether imported directly or re-exported
@@ -1530,6 +1609,12 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   paths: `matchFormat.teamSwap.count`, `.every` and `.who`
   (`packages/types/src/rules-change.ts`). A rule added or removed reads "None" on
   its absent side.
+
+**A declared Order changes no score** (slice 5). The blind line-up switch is a
+Tournament column, not a key of the match format, so it moves no fingerprint
+and no rules lock reads it (§5.2, `match_orders`). No ruleset reads an Order: it
+changes who is proposed to come on, and the line-ups stay the record of who was
+on.
 
 ---
 
@@ -1987,7 +2072,7 @@ still see a draft season's standings.
 
 ### 9.2 Mechanism
 
-- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_protests`, `match_lineups`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
+- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_protests`, `match_lineups`, `match_orders`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
 - **Who listens to `match_lineups`** (slice 2b). A line-up row reaches no screen as it is: it
   carries no name. So each binding reads again. The TV and the admin live board share
   `useLiveMatch` (`@myclash/ui`): a change re-reads `/display`, coalesced, and the payload says who
@@ -2004,6 +2089,28 @@ still see a draft season's standings.
   screens, the TV and the public page, the line under a team shows only while the bout is not
   completed and not voided. `pnpm db:realtime-bindings` checks that every bound table is in the
   publication.
+- **Who listens to `match_orders`** (slice 5; ruling 1252, calls 18 and 28). A row carries no
+  name either, so each binding reads again; the server's commit of the pair is the reveal. The TV
+  and the admin live board: `useLiveMatch` binds `match_orders` beside `match_lineups` and re-reads
+  `/display`, coalesced; the payload's `orders` is the pair (§5.2). The key is optional on the
+  wire: with none (an API of before slice 5) the TV shows no pair and "next" follows the Slot
+  order; with `'unknown'` (the read failed) it shows no "next" at all, since a pair can live with
+  the switch off and the Slot order could name another Fighter than the pad. The TV draws the
+  pair under the clock while the bout is `scheduled`: before its Start, and again after a reset
+  until the new Start (ruling 1306). From the Start on the corners' "next" carries it (§10.2,
+  "The declared pair before the Start"). The public bout page has its own channel,
+  `match-orders:<id>` (`use-match-orders.ts` beside the page, through `useRealtimeWithFallback`),
+  on a team bout not ended: each change re-reads `GET matches/:id/orders`, coalesced, and so do
+  the hook's backfill on a reconnect and its poll while the socket is down. The channel's first
+  `SUBSCRIBED` reads once more, so a page drawn just before the reveal and subscribed just after
+  it gets the pair; a later `SUBSCRIBED` is a reconnect and reads only through the backfill. A
+  bout hidden from the public (ruling 92) gets nothing on the anonymous channel, so a club
+  member's page polls the door at the page's fallback cadence while the bout is watched. The
+  page's other live parts (`use-match-live-channel.ts`) read nothing at the first `SUBSCRIBED`:
+  the read there is the reveal's own. The page draws the pair from the reveal until the
+  bout ends, one list per team under its own side, found by team id; the lines carry no place
+  numeral ("2. Fighter 3" would mix a place and a number), and the list keeps `role="list"` for
+  screen readers.
 - **What the TV reads of a team bout** (slice 4b; calls 24, 27). The display payload
   (`GET matches/:id/display`, `onPisteOfBout` in `apps/api/src/modules/matches/on-piste-read.ts`)
   also carries each team side as the pad's bout summary carries it (`redTeam`, `blueTeam`: the
@@ -2063,7 +2170,7 @@ still see a draft season's standings.
   of the bout reads nothing. A bout reopened into play shows no table until it is completed again.
   With two reads in flight, only the answer for the board on screen is kept. The server render
   reads it once when the bout is already completed.
-- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`) and deletes a phase or a Registration (migrations `0238`, `0276` and `0296`: no write policy and no write grant for anon or authenticated on the seven, no DELETE grant on `phases` and `registrations`).
+- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`, `match_orders`) and deletes a phase or a Registration (migrations `0238`, `0276`, `0296` and `0301`: no write policy and no write grant for anon or authenticated on the eight, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid
 sequenceDiagram
@@ -2110,19 +2217,21 @@ shows, `reads` the copies of setup data and of bouts, `undone` and `undoNotices`
 `outbox.ts`, `sync.ts` (`SyncEngine`), `press-queue.ts` and `press-send.ts` (the presses, and the
 order of a bout's rows), `pad-clock.ts` and `pad-series.ts` (the clock and the rounds on the
 tablet), `kept-bout.ts`, `kept-lineups.ts`, `lineup-queue.ts`, `lineup-send.ts` and
-`lineup-turn.ts` (who is on the piste), `drill.ts`.
+`lineup-turn.ts` (who is on the piste), `kept-orders.ts`, `orders-store.ts`, `orders-draft.ts`
+and `orders-send.ts` (the declared Orders), `drill.ts`.
 
-A row of the queue is one of seven kinds (`OutboxKind` in `db.ts`): a hit (`exchange`), a card
+A row of the queue is one of eight kinds (`OutboxKind` in `db.ts`): a hit (`exchange`), a card
 (`penalty`), a protest (`protest`), a clock press (`press`), a round press (`round`), a step of
-a level bout (`level`) and a change of fighter (`lineup`). Each kind has its door on the server
-and its paragraph below. The diagram shows a hit. Three questions sort the kinds, each an
-exhaustive switch with no `default`, so a new kind is a compile error at each: `isTap` (a press,
-a round, a level), `isSheetEntry` (a hit, a card, a protest: it takes a number of the bout's
-sequence, a fresh sequence can cure its 400, it is a line of the bout's list, and the undo can
-take it back) and `holdsItsBout` (every kind but `lineup`: a held row holds its bout, below). A
-protest is an entry of the bout's sheet, as a card is, and a refused one is held in the inbox
-(`POST /matches/:id/protests`, `queueProtest` in `protest-queue.ts`). A change of fighter is
-neither a tap nor an entry of the sheet ("Who is on the piste, on the tablet", below).
+a level bout (`level`), a change of fighter (`lineup`) and declared Orders (`orders`). Each kind
+has its door on the server and its paragraph below. The diagram shows a hit. Three questions sort
+the kinds, each an exhaustive switch with no `default`, so a new kind is a compile error at each:
+`isTap` (a press, a round, a level), `isSheetEntry` (a hit, a card, a protest: it takes a number
+of the bout's sequence, a fresh sequence can cure its 400, it is a line of the bout's list, and
+the undo can take it back) and `holdsItsBout` (every kind but `lineup` and `orders`: a held row
+holds its bout, below). A protest is an entry of the bout's sheet, as a card is, and a refused one
+is held in the inbox (`POST /matches/:id/protests`, `queueProtest` in `protest-queue.ts`). A
+change of fighter and declared Orders are neither a tap nor an entry of the sheet ("Who is on the
+piste, on the tablet" and "Blind line-up", below).
 
 The write is **durable-first**: the exchange lands in the IndexedDB outbox before any network call, so
 closing the tab or losing wifi mid-bout cannot lose it. A card rides the same queue, a card of the
@@ -2545,7 +2654,8 @@ bouts is where an official sees that entries still wait.
 >   (`changeFighterLive`). It proposes the next number after who is on, back to 1 after the team's
 >   size. The proposed entry is the Fighter who last held that number in this Match, while still a
 >   live member; else that number's Slot holder or its empty seat (`proposedNext`,
->   `@myclash/types/lineups`). The list offers live members only. Picking who is on writes nothing.
+>   `@myclash/types/lineups`). With a declared Order it follows the Order ("Blind line-up",
+>   below). The list offers live members only. Picking who is on writes nothing.
 > - **The queue row.** Each pick is a row of kind `lineup` (`queueLineup`,
 >   `offline/lineup-queue.ts`): sequence 0, the bout in words (`bout`), and the team, turn, number
 >   and row. `postLineup` (`offline/lineup-send.ts`) sends it to `POST /matches/:id/lineups`; the
@@ -2564,9 +2674,10 @@ bouts is where an official sees that entries still wait.
 >   failures moved: no request was made). A held change holds only itself
 >   (ruling 1192): the bout's clock notice, its round view, the inbox's count of rows that wait,
 >   and "Discard all of this match" with its count all leave it out. When only such rows are held,
->   the bar says "A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW" (`pad.lice.lineupRefused`),
->   never "the rest of the match waits" (`SyncState.heldBoutCount`). The inbox names the change
->   ("Lyon: Chloé as number 2") and words every code in the pad's words (`lib/lineup-refusals.ts`), never
+>   the bar says "A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW"
+>   (`pad.lice.entryRefused`, true of held declared orders too), never "the rest of the match
+>   waits" (`SyncState.heldBoutCount`). The inbox names the change ("Lyon: Chloé as number 2")
+>   and words every code in the pad's words (`lib/lineup-refusals.ts`), never
 >   the server's English. `lineup_not_a_side` keeps Retry beside Discard: the team can be put back.
 >   The undo never takes a change back, and the bout's list does not draw it.
 > - **The kept list** (`offline/kept-lineups.ts`, key `lineups/<matchId>`). Every list read and
@@ -2798,8 +2909,11 @@ bouts is where an official sees that entries still wait.
 >   0:30, the referee halts at 0:41, the official swaps or taps "Not now", the clock runs again,
 >   and only then the TV counts down to 1:00. It does so for every team, whatever was tapped.
 > - **The lines** (`lines.tsx`). In each corner, under "On piste: Anna": "next: Ben" (`nextOnTv`:
->   the pad's own `proposedFresh` on the server's line-up rows, skipping survivor's used-up
->   numbers; a Reserve keeps her number, ruling 1282; none for a team with no named member), and
+>   the pad's own `proposedFresh` on the server's line-up rows and declared pair, skipping
+>   survivor's used-up numbers; a Reserve keeps her number, ruling 1282; none for a team with no
+>   named member, and none while the pair could not be read; at a round break, for a team with an
+>   Order, place 1 of it, whom "Start round N" puts on with nobody asked, ruling 1256, unless she
+>   is on already), and
 >   under survivor "1 of 3 out". Under the clock, the leg, then the countdown. The leg (`legOf`,
 >   call 30) is "Anna 3 – 1 Xavier": the points each side scored since the last change of either
 >   side, on the hits stamped with the pair on the piste now, from the later of the two line-up
@@ -2828,6 +2942,18 @@ bouts is where an official sees that entries still wait.
 >   countdown's team name and survivor's name are each cut on one line with "…", each on its own,
 >   so a score or a count is never cut away; and on a team bout the Match history is shorter
 >   (`MatchTimeline`). The design: `docs/design/display-kiosk.md`.
+> - **The declared pair before the Start** (slice 5;
+>   `packages/ui/src/team-show/declared-orders.tsx`). While the bout is `scheduled` (before its
+>   Start, and again after a reset until the new Start, ruling 1306) and the payload holds a pair
+>   of both sides' teams (`declaredOrdersOn`, read once per render
+>   by `CentreLines`), the board draws a quiet "Declared orders" under the clock, then one line per team in the columns' order (blue first on a
+>   mirrored screen), the team's name in its small tint: "Lyon: Chloé · Anna · Dan". Each team is
+>   found by its id, never by its index in the pair. Unlike the running board's lines (ruling
+>   1304), these lines keep each name whole and wrap at the separators; a single name longer than
+>   the line is cut with "…", and a team's name takes at most 90% of it. A 1080p board holds six
+>   lines per team with the Match history below; on a screen under 1000 px high each team keeps
+>   four lines, the last cut with "…". Once the bout starts, the corners' "next" carries the
+>   Order (call 18); a pair that lands after the Start shows only there.
 > - **Named, display only.** A void after a resume: an Exchange keeps no time of its void
 >   (`voided` only, `packages/db/migrations/0001_init.sql`), so R is counted again without the
 >   voided hit, and a swap the TV had answered can read "Swap now" again until the next resume,
@@ -2842,6 +2968,128 @@ bouts is where an official sees that entries still wait.
 >   A Fighter swapped out and straight back in at one halt keeps a hit of before the swap in her
 >   new leg. A TV opened before its live channel listens stays stale until the next change: it
 >   polls only while the channel is down (older than 4b).
+>
+> **Blind line-up (slice 5; rulings 1252-1257, 1306).** With the Tournament's switch on, the Start
+> of a team bout asks both teams' Orders blind: Lyon's (red) first, hidden, then Paris's, then
+> both side by side, the reveal. Nothing of the first Order leaves the tablet before the second is
+> entered. The server's commit of the pair is the reveal on the TV and the public page (§9.2,
+> "Who listens to `match_orders`"). An Order changes only who is proposed: the line-ups stay the
+> record of who was on, and every stamp follows them (hard rule 1).
+>
+> - **When the tablet asks** (`askThen`, `hooks/fighter-picker-taps.ts`). A Start or a "Start
+>   round N" of a bout whose two sides name a member reads the pair this tablet follows
+>   (`ordersIn`, below). With a pair, each team's place 1 comes on and nobody is asked (ruling
+>   1256), after a reset too (ruling 1306). With none, a Start asks blind when the switch is on
+>   and both sides name a member (`blindApplies`, `lib/blind-orders.ts`; ruling 723), and a round
+>   asks "Who starts?" as before (a bout started without orders; rulings 1186, 1257). The pair is
+>   read whatever the switch says, since a pair can live with the switch off: with the switch off,
+>   or an API with no switch, a Start finds the pair or asks as before. Every other tap, a bout of
+>   Fighters and one named side ask as before, with no read of the pair. A read that fails
+>   presses nothing and says the hit was not saved. The bout read carries the switch (`blindLineUp`); a failed summary keeps the value the tablet holds
+>   (`withHeldMembers`), and an API of before slice 5 reads as off.
+> - **Place 1 has one writer** (`startFromOrders`, same file). It reads the pair again inside its
+>   write: each side's place-1 Fighter (`placeOneOf`) is queued as Confirm queues a pick (nothing
+>   when she is on already), then the press, so the queue holds the line-ups before the Start.
+>   With no pair left at that moment (a re-fill voided it, another tab's "Enter again"), it writes
+>   nothing, presses nothing and says "Not saved on this tablet. Tap it again.", from the
+>   reveal's "Start" and from the clock's Start alike (`settle`, `hooks/useFighterPicker.ts`). A
+>   pair that a screen showed earlier never decides: a pair the server refused since never puts
+>   Fighters on. The tap is busy from its first line
+>   (`hooks/use-ask.ts`): a second tap or Space press during the reads and the writes presses
+>   nothing.
+> - **The draft** (`offline/orders-draft.ts`; ruling 1254). Red's Confirm keeps the first Order in
+>   one `reads` row, `orders-draft/<matchId>`, never in `outbox`: no request, no count, no bar and
+>   no inbox line moves. The bout's other requests still go (the heartbeat, the bout's reads, rows
+>   queued before); none carries a team id, a Slot row id or a name of that Order. Blue's Confirm
+>   reads the draft back inside its own transaction, queues the pair as ONE `orders` row and
+>   deletes the draft. A reload keeps the draft, and the dialog opens on the hidden step. The row
+>   also holds `replaces` ("Enter again") and `skipAtStart` ("Start without orders"). Each step
+>   reads before it writes, so two tabs of one tablet cannot keep two first Orders (`'taken'`) or
+>   queue one team twice (`'same_team'`). A draft begun in a drill is none once that drill ends.
+>   `forgetBout` deletes the draft and the kept pair.
+> - **The dialog** (`components/BlindOrderDialog.tsx`, `hooks/useBlindOrders.ts`,
+>   `hooks/blind-steps.ts`; the look: `docs/design/web-staff.md`). Four steps: red's Order, the
+>   hidden step ("The first order is entered. Give the tablet to Paris's captain."), Paris's
+>   Order, the reveal. An entry step lists one team: its numbers in the Order, each with a member
+>   choice (the number's Slot holder or a Reserve, each Reserve on one line at most) and up and
+>   down buttons. After the first Confirm nothing of that Order is rendered: no name and no Slot
+>   row id in the text, an attribute or a React key, and no name of it in React state. The
+>   dialog knows the hidden team by its id only (`draftState`), so a colour swap between the two
+>   entries lists the other team. It reads the tablet only (`draftState`, `ordersIn`), never
+>   `match.orders`. Each read of the bout can change the step (`afterRead`, `hooks/blind-steps.ts`):
+>   a pair found while an Order is entered closes the dialog with `pad.blind.elsewhere` and drops
+>   the draft; a side cleared closes an entry; the reveal shows the pair the tablet follows now,
+>   or closes with none. A step's own read after its Confirm goes the same way (`useReshow`): red's
+>   Confirm that finds a pair closes with the words and drops the draft; after blue's, a kept pair
+>   found in place of the pair just queued is shown with the words, and a queued pair whose teams
+>   are no longer the bout's closes the dialog. Both sides cleared at once (a bout with no team
+>   now): nothing is read, the "Orders" button goes, and an open dialog closes. Every button of a
+>   step but Close ignores a tap for 500 ms after the step appears (`STEP_ARMS_MS`,
+>   `hooks/use-step-guard.ts`), measured on the page's clock (`performance.now()`, which a clock
+>   correction does not move), and a held key's repeats are ignored: a second tap or Enter within
+>   500 ms, say on "Enter again", does not act on the next step's button ("Start without
+>   orders"). "Enter the orders" ("Orders" once a draft or a pair is held) on a bout not started
+>   opens the dialog with no Start: the reveal then offers "Close" only.
+> - **"Enter again"** (`enterAgain`; ruling 1253). On the reveal, while the bout is `scheduled`
+>   and no Start of it is queued or held here (`startWaitsFor`). It deletes this tablet's queued
+>   pairs of the bout and starts again at red. The next pair names the pair the server holds
+>   (`replaces`): a kept pair is named itself; a pair still queued here was never live on the
+>   server, so the next pair names what that one named. The kept pair named is set aside on this
+>   tablet until the draft goes.
+> - **"Start without orders"** (`markSkip`; ruling 1257). It marks the draft and opens the
+>   ordinary "Who starts?" through the picker, never through `askThen` (which would open the
+>   blind entry again). Its Confirm presses the Start, and `queuePress` queues the skip row before
+>   the Start row in the same transaction (`startIn`). Closing "Who starts?" queues nothing, and
+>   an Order entered later or a Start from a pair clears the mark. So the organiser's line
+>   ("Started without declared orders") means a bout that started without orders, but for one
+>   case named below (a skip taken while its Start is refused).
+> - **The pair the tablet follows** (`ordersIn`, `offline/orders-store.ts`), in one transaction
+>   over `outbox` and `reads`, the caller's when there is one. This tablet's newest queued pair of
+>   the bout counts when no pair is kept or when it replaces the kept one; else the kept pair,
+>   unless "Enter again" set it aside. Each counts only when its two teams are the bout's two
+>   teams now (a re-fill since). A held pair is none; a damaged stored pair is none, never a
+>   throw. "Change fighter" (`questionOf`) proposes from it, and a Reserve's number is decided
+>   from it in `queueLineup`'s transaction (`turnFor`), which passes the bout's two team ids as
+>   the preview does: the first number she took this Match (ruling 1282), else the number the
+>   Order gives her, else the number of who leaves.
+> - **The kept pair** (`offline/kept-orders.ts`, key `orders/<matchId>`), the one copy on the
+>   tablet: `keepBoutsAskedAt` moves the summary's pair there, and the bout's copy holds none. A
+>   read asked at T writes its answer, a pair or an explicit `null`, over a value kept from an ask
+>   at or before T, never over a later one; `'unknown'` and a missing key write nothing. So a
+>   re-fill that voids the pair reaches the tablet at its next read. The send's answer is kept
+>   with the time it arrived: the server committed before it.
+> - **The queue row** (kind `orders`, `offline/orders-send.ts`). `postOrders` sends `clientUuid`,
+>   the two teams' places (no name, no tap time) or `skip`, and `replaces`. A 2xx keeps the
+>   answer and deletes the row in one transaction (`keepSentOrders`). The row holds nothing of its
+>   bout, and held it holds back nothing. Unsent, only a pair that names `replaces` makes a later
+>   press of its bout wait in that pass (`BoutOrder`): the server refuses that pair after the
+>   Start. A first pair and a skip make nothing wait, because the server takes them after the
+>   Start too. A 5xx keeps the row queued and moves no count of failures; a 404 coded
+>   `match_not_found` is held, any other 404 is no verdict (an API of before slice 5).
+> - **Review** (ruling 1255). Every refused `orders` row is Discard only: `canSendAgain` answers
+>   false, so the bar's Retry and the inbox's leave it held. A Retry would put a refused pair back
+>   in the queue, and "next" would follow it again. Its line is "Declared orders · L1-P1-M01" (the
+>   bout) and names nobody. The words are per code (`lib/orders-refusals.ts`):
+>   `orders_already_declared`, `orders_bout_started`, `orders_not_a_side` and
+>   `orders_incomplete` say to discard and, where it helps, enter the orders again before the
+>   Start; `match_locked`, `event_results_frozen`,
+>   `FORBIDDEN` and `match_not_found` say to ask an organiser; any other code says
+>   `pad.quarantine.ordersRefused`, never the server's English. Discard asks its own question
+>   ("Discard these orders?"). When only such rows and changes of fighter are held, the bar says
+>   `pad.lice.entryRefused`. The tablet then follows the server's pair from its next read.
+> - **Named, not fixed.** An old pad on a blind bout asks "Who starts?" openly. A TV of before
+>   slice 5 shows "next" in the Slot order until it reloads. After "Enter again" the TV and the
+>   public page keep the old pair until the new one lands. A second tablet's open dialog closes at
+>   its next bout read, not live. The skip mark stays after a reset and after a later pair. A half
+>   Order entered in a drill is entered again after it. A server that keeps answering 5xx holds a
+>   Start only behind an "Enter again" pair. A draft that cannot be read at the Start loses its
+>   skip mark (the Start goes, logged). "Enter again" while a queued pair's answer is in flight
+>   ends on the pair the server holds. Both sides cleared on a bout keep the draft until a read
+>   with teams or `forgetBout` (the button and the dialog go). The skip row and its Start are
+>   judged apart: a skip taken while its Start is refused (`clock_press_too_old`, discarded)
+>   leaves the mark, so a bout later started with orders shows the organiser's line. Every bout
+>   of Fighters keeps an `orders/<id>` row that holds `null`. The archived design lists the rest, under slice 5
+>   (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-design.md`).
 >
 > **The server's own End or Halt.** The server stops the clock by itself, with no press of the
 > pad, in three places: a hit or a card that takes a bout to its cap (`endClockBestEffort`), a

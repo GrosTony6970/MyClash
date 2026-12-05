@@ -116,6 +116,7 @@ describe('the archived-Event lock, API-wide', () => {
       'POST matches/:id/exchanges',
       'POST matches/:id/level-resolution/advance',
       'POST matches/:id/lineups',
+      'POST matches/:id/orders',
       'POST matches/:id/penalties',
       'POST matches/:id/protests',
       'POST matches/:id/rounds/advance',
@@ -182,7 +183,9 @@ describe('the archived-Event lock, API-wide', () => {
     // 208: a team's members `PUT …/teams/:teamId/members` (1c-2a), placed by its Tournament.
     // 209: a line-up's `POST matches/:id/lineups` (0296), placed by its bout and opted out as a
     // protest's is.
-    expect(placed).toHaveLength(209);
+    // 210: a team bout's declared orders `POST matches/:id/orders` (0301), placed by its bout and
+    // opted out as a line-up's is.
+    expect(placed).toHaveLength(210);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

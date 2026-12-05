@@ -293,12 +293,17 @@ const protest = (tx, slot) =>
   tx`INSERT INTO match_protests (client_uuid, match_id, tournament_id, team_id, sequence,
                                  occurred_at, team_slot_id, position)
      VALUES (gen_random_uuid(), ${BOUT}, ${TOURNAMENT}, ${LYON}, 1, now(), ${slot}, 2)`;
+/** Place 1 of Lyon's declared order in its bout: `slot` fights as number 2 (0301). */
+const order = (tx, slot) =>
+  tx`INSERT INTO match_orders (client_uuid, match_id, team_id, place, position, team_slot_id)
+     VALUES (gen_random_uuid(), ${BOUT}, ${LYON}, 1, 2, ${slot})`;
 
 /** Each key on `team_slots`, and an entry that names a row through it alone. */
 const KEYS = [
   ['exchanges_blue_team_slot_id_fkey', "a hit's blue stamp", (tx, blue) => hit(tx, { blue })],
   ['exchanges_red_team_slot_id_fkey', "a hit's red stamp", (tx, red) => hit(tx, { red })],
   ['match_lineups_team_slot_id_fkey', 'a line-up', (tx, slot) => lineUp(tx, { slot })],
+  ['match_orders_team_slot_id_fkey', 'an order', order],
   ['match_penalties_team_slot_id_fkey', "a card's stamp", card],
   ['match_protests_team_slot_id_fkey', "a protest's stamp", protest],
 ];
@@ -368,7 +373,7 @@ async function whoRunsThem({ watch }, check) {
   }
 }
 
-/** Every case; 42 checks. */
+/** Every case; 43 checks. */
 export async function teamRosterHistoryCases({ databaseUrl, watch, check, event }) {
   const options = { max: 1, onnotice: () => {}, connection: { statement_timeout: 30_000 } };
   const conns = {

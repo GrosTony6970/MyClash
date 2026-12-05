@@ -51,6 +51,9 @@ export function canSendAgain(held: {
   kind?: string;
 }): boolean {
   const code = held.rejectedCode ?? '';
+  // Declared orders, whatever the code (slice 5, Call 17): a Retry would put the refused pair back
+  // in the queue, and the tablet's "next" would follow it again. The cure is to enter them again.
+  if (held.kind === 'orders') return false;
   if (held.kind === 'level' && NEVER_AGAIN_FOR_A_STEP.has(code)) return false;
   return !NEVER_AGAIN.has(code);
 }

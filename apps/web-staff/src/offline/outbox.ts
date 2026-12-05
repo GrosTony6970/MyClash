@@ -316,12 +316,12 @@ export async function requeueRejected(): Promise<number> {
  * entry was rejected with is the single most likely reason it would be rejected
  * again, so a retry must never replay the old one.
  *
- * Returns false when the id is gone (another tab already dealt with it), so a
- * stale list in the inbox cannot silently double-queue a hit.
+ * False when the id is gone (another tab dealt with it: a stale inbox cannot double-queue a hit),
+ * and, the row left held, when no new send can save it (`canSendAgain`; ruling 291, Call 17).
  */
 export async function requeueRejectedEntry(id: number): Promise<boolean> {
   const entry = await db.rejected.get(id);
-  if (!entry) return false;
+  if (!entry || !canSendAgain(entry)) return false;
 
   // Read the next sequence BEFORE opening the transaction: nextSequence reads
   // outbox + synced, and Dexie would have to join those tables into this

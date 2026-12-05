@@ -15,7 +15,7 @@ import { keepSentLineup, queueLineup } from './lineup-queue';
 import { rewritesChange } from './lineup-turn';
 import { enqueue, markSynced, quarantine } from './outbox';
 import { queueProtest } from './protest-queue';
-import { ANNA, BEN, CHLOE, LYON, clearAll } from './sync.lineup.fixtures';
+import { ANNA, BEN, CHLOE, LYON, PARIS, clearAll } from './sync.lineup.fixtures';
 import { SyncEngine } from './sync';
 import { API_URL, AT_TEN, BOUT, addPress, addRound, mockServer } from './sync.press.fixtures';
 
@@ -30,7 +30,12 @@ const DAN = { position: 2, teamSlotId: 'slot-dan', name: 'Dan' };
 function change(who: Who, seconds: number): Promise<OutboxEntry | null> {
   const ms = seconds * 1000;
   return queueLineup(
-    { matchId: 'm1', bout: BOUT, pick: { teamId: LYON, teamName: 'Lyon', ...who } },
+    {
+      matchId: 'm1',
+      bout: BOUT,
+      teamIds: [LYON, PARIS],
+      pick: { teamId: LYON, teamName: 'Lyon', ...who },
+    },
     { wall: AT_TEN.wall + ms, page: AT_TEN.page + ms, origin: AT_TEN.origin },
   );
 }

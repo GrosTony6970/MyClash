@@ -1,32 +1,13 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  onPisteOf,
-  type LineupRow,
-  type OnPisteAnswer,
-  type OnPisteRow,
-} from '@myclash/types/lineups';
+import { onPisteOf, type OnPisteAnswer, type OnPisteRow } from '@myclash/types/lineups';
 import { reportDatabaseFault } from '../../common/database-failed';
-import { personName } from '../referees/referee-match-assignments';
 import { asRow } from './bout-rules';
+import { lineupNameOf, type LineupSlotEmbed } from './lineup-name';
 import { sideKindsOf } from './named-side';
 import { summaryTeams, type SummaryTeams } from './summary-teams';
 
 const logger = new Logger('OnPisteRead');
-
-/** The embed of a line-up's member row: null for a number with no named member. */
-export type LineupSlotEmbed = {
-  person_id: string | null;
-  persons: { given_name: string | null; family_name: string | null } | null;
-} | null;
-
-/** The member a line-up names. A force delete keeps the row and drops its Person (ruling 1181). */
-export function lineupNameOf(slot: LineupSlotEmbed): Pick<LineupRow, 'name' | 'removed'> {
-  return {
-    name: slot?.persons ? personName(slot.persons) : null,
-    removed: slot?.person_id === null,
-  };
-}
 
 interface LiveLineup {
   team_id: string;
@@ -56,6 +37,7 @@ const NO_TEAM: BoutOnPiste = {
   redTeam: null,
   blueTeam: null,
   lineups: null,
+  orders: null,
 };
 
 /** The live line-ups of a bout; 'unknown' when the read failed, reported. */
@@ -98,7 +80,7 @@ async function teamsOf(db: SupabaseClient, bout: Record<string, unknown>): Promi
     logger.warn(
       `bout ${matchId} came without its Tournament, so the members of its teams are not sent`,
     );
-    return { redTeam: null, blueTeam: null };
+    return { redTeam: null, blueTeam: null, orders: null };
   }
   const teams = await summaryTeams(db, [{ matchId, tournamentId, row: bout }]);
   // `summaryTeams` answers every bout it is asked.

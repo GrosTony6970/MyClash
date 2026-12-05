@@ -7,7 +7,7 @@ import { assertScoredAfterLastReset } from '../matches/hit-before-reset';
 import { OLDEST_PRESS_MS, pressedAtServer, pressTooOld } from '../matches/late-press';
 import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
-import { lineupNameOf, type LineupSlotEmbed } from '../matches/on-piste-read';
+import { lineupNameOf, type LineupSlotEmbed } from '../matches/lineup-name';
 import { entryIdTaken, lineupNotASide, matchGone } from '../matches/pad-refusals';
 import { checkedEntryStamp, insertKeepingWho } from '../matches/slot-stamps';
 import type { ScoringActor } from '../staff/staff.service';

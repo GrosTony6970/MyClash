@@ -56,6 +56,7 @@ import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import { tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
 import { kindOf, type RejectedEntry } from '../offline/db';
 import { HELD_LINEUP, LINEUP_REFUSED } from './lineup-refusals';
+import { HELD_ORDERS, ORDERS_REFUSED } from './orders-refusals';
 
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -254,6 +255,7 @@ const HELD_BY_KIND = new Map([
   ['round', HELD_ROUND],
   ['level', HELD_LEVEL],
   ['lineup', HELD_LINEUP],
+  ['orders', HELD_ORDERS],
 ]);
 
 /**
@@ -269,6 +271,8 @@ export function heldReason(
 ): string {
   const own = HELD_BY_KIND.get(held.kind ?? '')?.get(held.rejectedCode ?? '');
   if (own) return t(own);
+  // Discard only (Call 17): no shared sentence, which may say "retry".
+  if (kindOf(held) === 'orders') return t(ORDERS_REFUSED);
   if (held.rejectedCode === 'event_results_frozen') return t(HELD_EVENT_OVER);
   // Ruling 286: the bout was put back to unplayed after this hit was scored.
   if (held.rejectedCode === 'bout_not_started') return t(HELD_NOT_STARTED);
