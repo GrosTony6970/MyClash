@@ -1,4 +1,5 @@
 import type {
+  BoutDuel,
   BoutScorers,
   ScorerRound,
   TeamScorerRow,
@@ -159,16 +160,18 @@ export function teamScorersWire(
   return { ...table, rows: table.rows.map((row) => scorerRowWire(row, slugs)) };
 }
 
-/** The answer of `GET matches/:id/team-scorers` for one bout's sheet. */
+/** The answer of `GET matches/:id/team-scorers` for one bout's sheet, and its duels if any. */
 export function boutScorersOf(
   sheet: PricedSheet,
   names: ScorerNames,
   slugs: FighterSlugs,
+  duels: BoutDuel[] | null,
 ): BoutScorers {
   return {
     rounds: sheet.rounds,
     roundsWon: sheet.roundsWon,
     red: teamScorersWire(teamScorers(sheet, 'red', names), slugs),
     blue: teamScorersWire(teamScorers(sheet, 'blue', names), slugs),
+    duels,
   };
 }

@@ -29,6 +29,7 @@ const answer = (red: number, blue: number, zeroed = false): BoutScorers => ({
   roundsWon: { red: 0, blue: 0 },
   red: team(14, 1),
   blue: team(12, 0),
+  duels: null,
 });
 
 describe('the board`s key (closing review 2, M1)', () => {

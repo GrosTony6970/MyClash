@@ -55,6 +55,7 @@ const row = (
 const ONE_ROUND: BoutScorers = {
   rounds: [{ round: 1, red: 15, blue: 12, zeroed: false }],
   roundsWon: { red: 0, blue: 0 },
+  duels: null,
   red: {
     rows: [row('Anna Martin', 1, [8], 5), row('Ben Martin', 2, [6], 7)],
     fromCards: [{ round: 1, points: 1 }],
@@ -75,6 +76,7 @@ const BEST_OF_3: BoutScorers = {
     { round: 3, red: 5, blue: 4, zeroed: false },
   ],
   roundsWon: { red: 2, blue: 1 },
+  duels: null,
   red: {
     rows: [row('Anna Martin', 1, [3, 1, 2], 4), row('Ben Martin', 2, [2, 0, 3], 8)],
     fromCards: [

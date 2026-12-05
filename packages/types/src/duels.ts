@@ -2,10 +2,13 @@
  * A team Match fought as a series of duels (docs/HIERARCHY.md, Duel): who fights each duel, and the
  * key a team's card counts under (ruling 1244: the count follows the Fighter inside the series).
  * Types and pure functions, on a subpath: it ships to no page through the package root. The API
- * prices a card here; the pad will (B6).
+ * prices a card here, and lists the duels "who scored" sends; the pad will price (B6), the TV list
+ * (B8).
  */
+import type { SeriesPlan } from '@myclash/rules/pad';
 import { onPisteOf, type OnPiste, type OnPisteRow, type SlotStamp } from './lineups';
 import type { ExistingPenaltyForSanction } from './penalties';
+import type { BoutDuel, DuelSide } from './public-team';
 
 /**
  * Who fights duel `duel` for this team: its live rows of that duel, by `onPisteOf`'s rule (the
@@ -55,4 +58,56 @@ export function duelLadder(
   return priors
     .filter((prior) => prior.fighterKey === key)
     .map((prior) => ({ ...prior, sideId: key }));
+}
+
+/** A closed duel, as `matches.rounds_json` holds it (the snapshot taken when it closed). */
+export interface ClosedRoundLike {
+  round: number;
+  redScore: number;
+  blueScore: number;
+  winnerColor: 'red' | 'blue' | null;
+  endReason?: string | null;
+}
+
+/** A team side of the bout: its id and its seats (`teams.size`). Null: no team the reader knows. */
+export type DuelTeam = { id: string; size: number } | null;
+
+/**
+ * The closed duels of a series of duels, in order (slice 6 plan, call 23): the running one is the
+ * board, not the list. Each side's Fighter is the pair of the duel (`duelPairOf`); a side with no
+ * pair is seat N while N is one of its seats (rulings 723, 1239), and has no number past them and
+ * in the extra duel (call 17). Never an id (call 18). The board and the winner are the snapshot's;
+ * a duel ended by "Duel lost" (ruling 1243) is lost by the side that did not win it, by both when
+ * neither did.
+ */
+export function duelListOf(
+  closed: readonly ClosedRoundLike[],
+  rows: readonly OnPisteRow[],
+  teams: { red: DuelTeam; blue: DuelTeam },
+  plan: SeriesPlan,
+): BoutDuel[] {
+  return [...closed]
+    .sort((a, b) => a.round - b.round)
+    .map(({ round: duel, redScore, blueScore, winnerColor, endReason }) => {
+      const extra = duel > plan.rounds;
+      const sideOf = (team: DuelTeam): DuelSide | null => {
+        if (team === null) return null;
+        const pair = duelPairOf(rows, team.id, duel);
+        if (pair !== null)
+          return { name: pair.name, position: pair.position, removed: pair.removed };
+        const seat = !extra && duel <= team.size ? duel : null;
+        return { name: null, position: seat, removed: false };
+      };
+      const lostBy = winnerColor === null ? 'both' : winnerColor === 'red' ? 'blue' : 'red';
+      return {
+        duel,
+        red: sideOf(teams.red),
+        blue: sideOf(teams.blue),
+        redScore,
+        blueScore,
+        winner: winnerColor,
+        lost: endReason === 'duel_lost' ? lostBy : null,
+        extra,
+      };
+    });
 }

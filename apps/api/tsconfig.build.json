@@ -94,6 +94,9 @@
     "src/modules/matches/scoring.service.duels.fixtures.ts",
     // A bout of 3 duels, read by the Pool standings and the team page (slice 6, T8).
     "src/modules/pool-standings/duel-points.fixtures.ts",
+    // A series of duels, listed by "who scored" and the TV payload (slice 6, T9). It imports the
+    // duels fixtures (vitest).
+    "src/modules/matches/duel-list.fixtures.ts",
     // "Who scored"'s bouts and teams, shared by its four test files (slice 4, A3).
     "src/modules/matches/team-scorers.fixtures.ts",
     // The team page's Event, Tournament, teams and bouts (slice 4, A4). It imports vitest.

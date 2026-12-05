@@ -338,6 +338,8 @@ export interface DisplayMatch {
   redRoundWins?: number;
   blueRoundWins?: number;
   awaitingRoundAdvance?: boolean;
+  /** The closed rounds, as `rounds_json` holds them: a series of duels' list. Absent: an older API. */
+  roundsJson?: unknown[] | null;
   sideOrder?: 'red_left' | 'blue_left';
   poolName?: string | null;
   /** Round token naming this match's phase — `SF`, `R16`, `PI`, `GF`, `LB2`,

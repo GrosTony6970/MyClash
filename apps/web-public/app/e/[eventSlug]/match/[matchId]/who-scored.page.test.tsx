@@ -61,6 +61,7 @@ const SCORERS = '/api/v1/matches/m-1/team-scorers';
 const ANSWER: BoutScorers = {
   rounds: [{ round: 1, red: 15, blue: 12, zeroed: false }],
   roundsWon: { red: 0, blue: 0 },
+  duels: null,
   red: {
     rows: [
       {

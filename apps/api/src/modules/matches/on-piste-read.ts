@@ -9,6 +9,10 @@ import { summaryTeams, type SummaryTeams } from './summary-teams';
 
 const logger = new Logger('OnPisteRead');
 
+/** A bout's line-up rows with their members' names: the TV's read and "who scored"'s duels. */
+export const NAMED_LINEUP_SELECT =
+  'team_id, turn, position, team_slot_id, occurred_at, voided, duel, team_slots(person_id, persons(given_name, family_name))';
+
 interface LiveLineup {
   team_id: string;
   turn: number;
@@ -18,6 +22,21 @@ interface LiveLineup {
   voided: boolean;
   duel: number | null;
   team_slots: LineupSlotEmbed;
+}
+
+/** A row of `NAMED_LINEUP_SELECT`, as `onPisteOf` and `duelPairOf` read it. */
+export function namedLineupRowOf(row: Record<string, unknown>): OnPisteRow {
+  const lineup = row as unknown as LiveLineup;
+  return {
+    teamId: lineup.team_id,
+    turn: lineup.turn,
+    position: lineup.position,
+    teamSlotId: lineup.team_slot_id,
+    ...lineupNameOf(lineup.team_slots),
+    occurredAt: lineup.occurred_at,
+    voided: lineup.voided,
+    duel: lineup.duel,
+  };
 }
 
 /**
@@ -48,25 +67,14 @@ async function liveLineupsOf(
 ): Promise<OnPisteRow[] | 'unknown'> {
   const { data, error } = await db
     .from('match_lineups')
-    .select(
-      'team_id, turn, position, team_slot_id, occurred_at, voided, duel, team_slots(person_id, persons(given_name, family_name))',
-    )
+    .select(NAMED_LINEUP_SELECT)
     .eq('match_id', matchId)
     .eq('voided', false);
   if (error) {
     reportDatabaseFault('the read of match_lineups', error, 'staff/display');
     return 'unknown';
   }
-  return ((data ?? []) as unknown as LiveLineup[]).map((row): OnPisteRow => ({
-    teamId: row.team_id,
-    turn: row.turn,
-    position: row.position,
-    teamSlotId: row.team_slot_id,
-    ...lineupNameOf(row.team_slots),
-    occurredAt: row.occurred_at,
-    voided: row.voided,
-    duel: row.duel,
-  }));
+  return ((data ?? []) as Record<string, unknown>[]).map(namedLineupRowOf);
 }
 
 /**
