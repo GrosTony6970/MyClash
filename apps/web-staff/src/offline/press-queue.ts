@@ -138,6 +138,21 @@ export function unsentStarts(): Promise<Map<string, string>> {
 }
 
 /**
+ * Whether a Start of the bout is on this tablet and not taken by the server: queued, or held in
+ * the inbox. "Enter again" is offered only before the Start (ruling 1253); this tells the Start
+ * tapped here before any read of the bout says so.
+ */
+export function startWaitsFor(matchId: string): Promise<boolean> {
+  return db.transaction('r', db.outbox, db.rejected, async () => {
+    const rows = [
+      ...(await db.outbox.where('matchId').equals(matchId).toArray()),
+      ...(await db.rejected.where('matchId').equals(matchId).toArray()),
+    ];
+    return rows.some((row) => row.pressAction === 'start');
+  });
+}
+
+/**
  * Writes one tap on "Start round N" or "End round" on the tablet. `round` is
  * the round an advance OPENS, or the round an end ENDS. Returns its row.
  */

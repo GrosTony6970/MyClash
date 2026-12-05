@@ -10,6 +10,7 @@ import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { SwapDueDialog } from './SwapDueDialog';
+import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
 import { ChangeFighterButton } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
@@ -21,6 +22,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
 import { useFighterPicker } from '../hooks/useFighterPicker';
+import { useBlindOrders } from '../hooks/useBlindOrders';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
 import { useUndoLast } from '../hooks/useUndoLast';
@@ -333,6 +335,8 @@ export function MatchView({
   // "Who starts?" at the Start of a team bout and at each "Start round N" (ruling 1186); "Swap due"
   // at Resume, from the cue's numbers `useSwapCue` keeps at each draw (slice 3a).
   const swapTap = useRef<SwapTap | null>(null);
+  // A blind line-up (slice 5): the Start asks both Orders, the first one hidden, then shows both.
+  const blind = useBlindOrders({ match, syncEngine, setError: setClockError, t });
   const whoStarts = useFighterPicker({
     match,
     syncEngine,
@@ -340,6 +344,7 @@ export function MatchView({
     t,
     onAnswered: swapAnswers.reread,
     swapTap,
+    openOrders: blind.open,
   });
   const askWhoStarts = whoStarts.ask;
   const askSwap = whoStarts.askSwap;
@@ -991,6 +996,12 @@ export function MatchView({
         </div>
       )}
 
+      <BlindOrdersButton
+        blind={blind}
+        match={match}
+        scheduled={boutStatus === 'scheduled' && !match.lockedAt}
+      />
+
       {/* Three-column scoring layout — RED | centre | BLUE */}
       <div className="grid flex-1 grid-cols-1 gap-2 p-3 md:grid-cols-[minmax(260px,1fr)_minmax(280px,360px)_minmax(260px,1fr)]">
         <ScoringColumn
@@ -1182,6 +1193,7 @@ export function MatchView({
       {/* "Who starts?": after the round break, so it opens over it. */}
       <WhoStartsDialog picker={whoStarts} />
       <SwapDueDialog picker={whoStarts} />
+      <BlindOrderDialog blind={blind} />
 
       {/* End-of-match review: winner, score, and how the bout got there. */}
       {boutClock?.status === 'ended' && !resultDismissed && (

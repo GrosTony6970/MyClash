@@ -4,6 +4,7 @@
  */
 import type { BoutTeam, LineupRow } from '@myclash/types/lineups';
 import type { MatchInfo } from '../components/MatchView';
+import type { AskOpens } from './fighter-picker-taps';
 
 export const LYON_TEAM: BoutTeam = {
   size: 3,
@@ -35,6 +36,18 @@ export const TEAM_BOUT: MatchInfo = {
   blueFighterName: 'Paris',
   eventOver: false,
 };
+
+/**
+ * `askThen`'s openers for a tap whose bout is not blind and holds no pair (slice 5, Call 21): the
+ * question only; the blind entry and a Start from a pair fail the test if they open.
+ */
+export const questionOnly = (question: AskOpens['question']): AskOpens => ({
+  question,
+  orders: () => {
+    throw new Error('the blind entry opened');
+  },
+  pair: () => Promise.reject(new Error('a Start from a declared pair')),
+});
 
 export const START = { kind: 'start' } as const;
 export const ROUND_2 = { kind: 'round', round: 2 } as const;

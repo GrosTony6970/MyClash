@@ -19,7 +19,7 @@ import { queuePress, queueRoundPress } from '../offline/press-queue';
 import type { WhoStartsOccasion, WhoStartsQuestion } from '../lib/fighter-picker';
 import { answerThen, askThen } from './useFighterPicker';
 import { usePadRounds } from './usePadRounds';
-import { ROUND_2, START, TEAM_BOUT, lineupRow } from './who-starts.fixtures';
+import { ROUND_2, START, TEAM_BOUT, lineupRow, questionOnly } from './who-starts.fixtures';
 
 const BOUT = { label: 'P1', red: 'Lyon', blue: 'Paris' };
 const pressStart = () =>
@@ -44,9 +44,14 @@ async function ask(
   match = TEAM_BOUT,
 ): Promise<WhoStartsQuestion | null> {
   let opened: WhoStartsQuestion | null = null;
-  await askThen(match, occasion, proceed, (question) => {
-    opened = question;
-  });
+  await askThen(
+    match,
+    occasion,
+    proceed,
+    questionOnly((question) => {
+      opened = question;
+    }),
+  );
   return opened;
 }
 

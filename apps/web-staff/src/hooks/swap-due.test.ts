@@ -21,7 +21,7 @@ import { keepList } from '../offline/kept-bout';
 import { queuePress } from '../offline/press-queue';
 import { swapAnswersOf } from '../offline/swap-answers';
 import { answerThen, askSwapThen, askThen, changeOccasion, notNowThen } from './useFighterPicker';
-import { TEAM_BOUT, lineupRow } from './who-starts.fixtures';
+import { TEAM_BOUT, lineupRow, questionOnly } from './who-starts.fixtures';
 
 const BOUT = { label: 'P1', red: 'Lyon', blue: 'Paris' };
 const LYON_DUE = { key: 'team-lyon:r1:s0', k: 1 };
@@ -283,9 +283,9 @@ describe('"Change fighter" at a halt', () => {
       TEAM_BOUT,
       occasion,
       () => undefined,
-      (question) => {
+      questionOnly((question) => {
         opened = question;
-      },
+      }),
     );
     await answerThen(TEAM_BOUT, opened!, { red: 'seat-2' }, () => undefined, null);
     return occasion;

@@ -82,6 +82,33 @@ export const pad = {
     pickEach: 'Pick who starts for each team.',
     confirm: 'Confirm',
   },
+  // A blind line-up (slice 5, rulings 1252-1257): each team's Order entered at the Start, the
+  // first one hidden until the second is entered, then both shown. `{team}`: a team's name;
+  // `{position}`: a Slot number; `{name}`: a Fighter's name, or "Fighter 2" for an empty seat.
+  blind: {
+    // The button on a bout not started: before any Order, then once a draft or a pair exists.
+    enterOrders: 'Enter the orders',
+    orders: 'Orders',
+    firstTitle: "Red: {team}'s order",
+    secondTitle: "Blue: {team}'s order",
+    number: 'Number {position}',
+    who: 'Who fights as number {position}',
+    moveUp: 'Move {name} up',
+    moveDown: 'Move {name} down',
+    confirm: 'Confirm',
+    // The only words between the two entries: the first Order is nowhere on the screen.
+    hidden: "The first order is entered. Give the tablet to {team}'s captain.",
+    next: 'Next',
+    revealTitle: 'Declared orders',
+    enterAgain: 'Enter again',
+    startWithout: 'Start without orders',
+    start: 'Start',
+    close: 'Close',
+    // A pair the server holds reached this tablet while an Order was being entered here, or in
+    // place of the pair on the reveal: another tablet's, or this tablet's own pair sent before
+    // "Enter again". So the words name no tablet.
+    elsewhere: 'These orders were already entered. The tablet now shows them.',
+  },
   // "Change fighter" at a halt of a team bout (slice 2b, call 8): the same list as "Who starts?".
   changeFighter: {
     button: 'Change fighter',

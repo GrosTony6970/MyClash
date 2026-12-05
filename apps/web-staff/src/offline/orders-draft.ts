@@ -148,9 +148,10 @@ export function queuePair(
  * named itself. A pair still QUEUED here was never live on the server, so the next pair takes over
  * what that one named (`replaces`, or its own id when it named none): kept K, "Enter again", Q1
  * queued with no network, "Enter again" on Q1, then Q2 names K, never Q1. Named, not fixed: Q1
- * already sent and its answer not back when "Enter again" is tapped. The server holds Q1 live, Q2
- * names K, and the server refuses Q2 (`orders_already_declared`, held in Review, Discard only); the
- * tablet then shows the server's pair (Q1), and the official can enter again from there.
+ * already sent and its answer not back when "Enter again" is tapped. The draft names K. Q1's
+ * answer lands and is kept, and the read after the send gives Q1 (kept, not set aside). The entry
+ * is open, so it closes with `pad.blind.elsewhere` and the draft goes: Q2 is never entered. The
+ * tablet follows Q1, which the server holds, and the official can enter again from there.
  */
 export function enterAgain(
   matchId: string,
@@ -190,6 +191,16 @@ export function markSkip(matchId: string): Promise<void> {
       drillEndsAt: null,
     });
   });
+}
+
+/**
+ * The draft goes, unread, with its first Order, its skip mark and the pair it set aside: a pair
+ * the server holds reached this tablet while an Order was being entered here
+ * (`pad.blind.elsewhere`), or the Start follows a pair (`startFromOrders`; Call 9: a pair clears
+ * the mark).
+ */
+export function dropDraft(matchId: string): Promise<void> {
+  return db.transaction('rw', db.reads, () => db.reads.delete(ordersDraftKey(matchId)));
 }
 
 /**

@@ -22,7 +22,7 @@ import { enqueue, markSynced } from '../offline/outbox';
 import { queueRoundPress } from '../offline/press-queue';
 import { BOUT } from '../offline/sync.press.fixtures';
 import { answerThen, askThen } from './useFighterPicker';
-import { LYON_TEAM, TEAM_BOUT, lineupRow } from './who-starts.fixtures';
+import { LYON_TEAM, TEAM_BOUT, lineupRow, questionOnly } from './who-starts.fixtures';
 
 const CHANGE_RED = { kind: 'change', corner: 'red' } as const;
 const en = createTranslator(messages.en);
@@ -57,9 +57,9 @@ async function changeTo(pick: string | null): Promise<WhoStartsQuestion> {
     TEAM_BOUT,
     CHANGE_RED,
     () => undefined,
-    (question) => {
+    questionOnly((question) => {
       opened = question;
-    },
+    }),
   );
   await answerThen(TEAM_BOUT, opened!, { red: pick }, () => undefined, null);
   return opened!;
@@ -226,9 +226,14 @@ describe('a correction of a mistaken pick', () => {
     const pressRound2 = () =>
       queueRoundPress({ matchId: 'm1', action: 'advance', round: 2, bout: BOUT });
     let opened: WhoStartsQuestion | null = null;
-    await askThen(TEAM_BOUT, { kind: 'round', round: 2 }, pressRound2, (question) => {
-      opened = question;
-    });
+    await askThen(
+      TEAM_BOUT,
+      { kind: 'round', round: 2 },
+      pressRound2,
+      questionOnly((question) => {
+        opened = question;
+      }),
+    );
     await answerThen(TEAM_BOUT, opened!, { red: 'seat-2', blue: 'seat-1' }, pressRound2, null);
     const question = await changeTo('reserve-slot-chloe');
 
@@ -263,9 +268,9 @@ describe('a correction of a mistaken pick', () => {
       TEAM_BOUT,
       CHANGE_RED,
       () => undefined,
-      (question) => {
+      questionOnly((question) => {
         opened = question;
-      },
+      }),
     );
     expect(opened!.sides[0], 'the dialog read a rewrite').toMatchObject({ number: 1 });
 

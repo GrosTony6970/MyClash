@@ -18,7 +18,7 @@ import { keepList } from '../offline/kept-bout';
 import { keepOrdersIn } from '../offline/kept-orders';
 import { addOrders } from '../offline/sync.orders.fixtures';
 import { answerThen, askThen } from './useFighterPicker';
-import { TEAM_BOUT, lineupRow } from './who-starts.fixtures';
+import { TEAM_BOUT, lineupRow, questionOnly } from './who-starts.fixtures';
 
 const LYON = 'team-lyon';
 const PARIS = 'team-paris';
@@ -91,9 +91,9 @@ async function ask(match = BOUT): Promise<WhoStartsQuestion> {
     match,
     CHANGE_RED,
     () => undefined,
-    (question) => {
+    questionOnly((question) => {
       opened = question;
-    },
+    }),
   );
   return opened!;
 }

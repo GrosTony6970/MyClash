@@ -221,6 +221,12 @@ export default function MatchScoringPage() {
       // Kept for the next read that finds no network. A store that refuses the
       // write costs that convenience only. A bout read without its names (the
       // summary did not land) does not replace a copy that has them.
+      // The race (slice 5): the blind entry's re-read of this bout (`useBlindOrders`, an effect on
+      // the bout `setShown` hands over) sees the pair this answer brings only because this write's
+      // transaction on `reads` opens first, in this same tick: Dexie opens it in a microtask, React
+      // runs the effect in a later task, and IndexedDB runs two `rw` transactions on one store in
+      // the order they opened. An `await` between `setShown` and here lets the re-read see the old
+      // pair: the "already entered" close and the reveal's refresh then lag one read.
       if (answer.labelled)
         void keepBout(answer.match, askedAt, startedUnder).catch(() => undefined);
     })();
