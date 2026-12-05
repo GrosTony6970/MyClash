@@ -25,9 +25,11 @@ async function queuedPairOf(matchId: string, teamIds: readonly string[]) {
   let newest: { pair: DeclaredOrders; replaces: string | null } | null = null;
   for (const row of [...rows].sort((a, b) => a.id! - b.id!)) {
     const orders = row.kind === 'orders' ? row.orders : undefined;
-    // A skip, or a row the store holds damaged (it meets its 400 when sent): no pair, never a throw
-    // that would stop every "Change fighter" of the bout.
-    if (!orders || !('teams' in orders) || !isPairShape(orders)) continue;
+    // A skip, or a row the store holds damaged (it meets its 400 when sent), a string or a number
+    // included (`in` throws on one): no pair, never a throw that would stop every "Change fighter".
+    if (typeof orders !== 'object' || !orders || !('teams' in orders) || !isPairShape(orders)) {
+      continue;
+    }
     const teams = orders.teams.map((team) => team.teamId);
     if (isPairOf(teams, teamIds)) {
       newest = { pair: declaredOf(row, orders), replaces: orders.replaces ?? null };

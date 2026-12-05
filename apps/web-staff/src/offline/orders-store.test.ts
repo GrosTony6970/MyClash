@@ -93,6 +93,19 @@ describe('ordersIn', () => {
     expect((await ordersIn('m1', TEAMS))?.clientUuid).toBe('kept');
   });
 
+  // T10 review M-3: `in` throws on a primitive, before any shape guard.
+  it.each([
+    ['a string', 'teams'],
+    ['a number', 7],
+  ])(
+    'a queued row whose orders are %s is no pair, and no throw: the kept one stands',
+    async (_, orders) => {
+      await keep(pairAnswer('kept'));
+      await addOrders(orders as unknown as OrdersChange);
+      expect((await ordersIn('m1', TEAMS))?.clientUuid).toBe('kept');
+    },
+  );
+
   // T9 review P2-3: these reads run at every Start, round Start, "Change fighter" and swap due of a
   // team bout; a throw there makes the press 'not_saved'. A damaged shape is no pair.
   const lyonWith = (places: unknown) => ({ ...LYON_ORDER, places });
