@@ -64,6 +64,15 @@ describe('ordersIn', () => {
     expect(orders?.teams[0]?.places.map((place) => place.position)).toEqual([1, 2, 3]);
   });
 
+  // T9 review P2-1: the server keeps the first pair it receives (ruling 1255). A queued pair that
+  // replaces no kept pair meets `orders_already_declared`: it never decides a written number.
+  it('a kept pair wins over a queued pair that does not replace it', async () => {
+    await keep(pairAnswer('kept'));
+    await addOrders({ teams: [SLOT_ORDER, PARIS_ORDER], replaces: null });
+    await addOrders({ teams: [SLOT_ORDER, PARIS_ORDER], replaces: 'an-older-pair' });
+    expect((await ordersIn('m1', TEAMS))?.clientUuid).toBe('kept');
+  });
+
   it('the newest queued pair of the bout; a pair of another bout is not read', async () => {
     await addOrders();
     const newest = await addOrders({ teams: [SLOT_ORDER, PARIS_ORDER], replaces: null });

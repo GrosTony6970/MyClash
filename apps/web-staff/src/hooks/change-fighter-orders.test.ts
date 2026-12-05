@@ -66,9 +66,9 @@ const teamsOf = (lyon: Place[], other: string) => [
   { teamId: other, teamName: 'Paris', places: PARIS_PLACES },
 ];
 
-/** The pair queued on this tablet (both entered here, not sent yet). */
-const queuePair = (lyon: Place[], other = PARIS) =>
-  addOrders({ teams: teamsOf(lyon, other), replaces: null });
+/** The pair queued on this tablet (both entered here, not sent yet), and the pair it replaces. */
+const queuePair = (lyon: Place[], other = PARIS, replaces: string | null = null) =>
+  addOrders({ teams: teamsOf(lyon, other), replaces });
 
 /** The pair as the server answered it. */
 const declared = (lyon: Place[], other = PARIS): DeclaredOrders => ({
@@ -144,10 +144,23 @@ describe('"next" on "Change fighter" follows the declared pair', () => {
     expect(shown(await ask())).toEqual({ chosen: 'seat-3', dan: 2 });
   });
 
-  it('a queued pair wins over a kept one on this tablet', async () => {
+  it('an "Enter again" pair queued here wins over the kept pair it replaces', async () => {
     await keepPair(BEN_NEXT);
-    await queuePair(CHLOE_NEXT);
+    await queuePair(CHLOE_NEXT, PARIS, 'kept-pair');
     expect(shown(await ask())).toEqual({ chosen: 'seat-3', dan: 2 });
+  });
+
+  // T9 review P2-1: another tablet's pair reached the server first; this tablet's own first pair
+  // will be refused (ruling 1255). The written number follows the server's (ruling 1178).
+  it('a first pair queued here loses to the kept one: Dan is written as the server’s pair says', async () => {
+    await keepPair(CHLOE_NEXT);
+    await queuePair(BEN_NEXT);
+    const question = await ask();
+    expect(shown(question)).toEqual({ chosen: 'seat-3', dan: 2 });
+
+    const written = await confirm(question, 'reserve-slot-dan');
+
+    expect(written).toMatchObject({ teamSlotId: 'slot-dan', position: 2, turn: 2 });
   });
 
   it('a kept pair erased by a later read’s null (a re-fill that put the team back): the Slot order', async () => {
