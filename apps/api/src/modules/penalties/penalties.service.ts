@@ -8,6 +8,7 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { duelLadder } from '@myclash/types/duels';
 import { NO_PENALTY_RULESET_CODE } from '@myclash/types/no-penalty-ruleset';
 import {
   computeDirectPenaltySanction,
@@ -36,14 +37,14 @@ import { restampUnstartedMatches } from '../phases/match-ruleset';
 import { ScoringService } from '../matches/scoring.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
-import { BOUT_CARD_PIN, cardPinOf } from '../matches/bout-rules';
+import { BOUT_CARD_RULES, boutHasDuels, cardPinOf } from '../matches/bout-rules';
 import { scoredAtServer } from '../matches/late-press';
 import { scoringAwaitsRoundAdvance } from '../matches/round-awaits-advance';
 import { FighterStatusService } from '../matches/fighter-status.service';
 import { MatchForfeitsService } from '../matches/match-forfeits.service';
 import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
-import { checkedEntryStamp, insertKeepingWho } from '../matches/slot-stamps';
+import { checkedEntryStamp, insertKeepingWho, type EntryStamp } from '../matches/slot-stamps';
 import { rescoreAfterSave } from '../matches/rescore-after-save';
 import { cardChangeLocked, tournamentClockOf } from '../events/tournament-clock';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -63,6 +64,13 @@ import {
   savedCardSide,
   type CardSide,
 } from './card-side';
+import {
+  cardKeysOf,
+  seatsOf,
+  stampOfCard,
+  type CardKeyOf,
+  type DuelCardBout,
+} from './duel-ladder-read';
 import { cardAndForfeitRules, teamForfeitRules } from './forfeit-rules-in-force';
 import {
   alreadyVoided,
@@ -980,10 +988,13 @@ export class PenaltiesService {
       );
     }
 
+    // Checked before the sanction: on a series of duels the stamp names the Fighter it counts for.
+    const db = this.supabase.service;
+    const stamp = await checkedEntryStamp(db, match, side, dto.stamp);
     const sanction =
       dto.directCard !== undefined
         ? computeDirectPenaltySanction(dto.directCard)
-        : await this.computeRulesetPenalty(match, dto, side);
+        : await this.computeRulesetPenalty(match, dto, side, stamp);
 
     // Load the active penalty ruleset row once so we can read its card-cost
     // columns and forfeit-scope settings. computePenaltySanction returns a
@@ -1046,15 +1057,14 @@ export class PenaltiesService {
       insertPayload.short_name = entry.shortName;
     }
 
-    const db = this.supabase.service;
     const { data, error } = await insertKeepingWho(
-      (stamp) =>
+      (kept) =>
         db
           .from('match_penalties')
-          .insert({ ...insertPayload, ...stamp })
+          .insert({ ...insertPayload, ...kept })
           .select('*')
           .single(),
-      await checkedEntryStamp(db, match, side, dto.stamp),
+      stamp,
       `Match ${matchId}`,
     );
     // By the database's code, never its text (the plan's call 7).
@@ -1401,7 +1411,12 @@ export class PenaltiesService {
     await syncSecondBlackCardReview(this.supabase.service, tournamentId, registrationId, cardId);
   }
 
-  private async computeRulesetPenalty(match: MatchContext, dto: CreatePenaltyDto, side: CardSide) {
+  private async computeRulesetPenalty(
+    match: MatchContext,
+    dto: CreatePenaltyDto,
+    side: CardSide,
+    stamp: EntryStamp,
+  ) {
     if (!match.penaltyRulesetId) {
       throw new BadRequestException({
         message: 'No penalty ruleset is attached to this tournament or event',
@@ -1409,8 +1424,12 @@ export class PenaltiesService {
       });
     }
     const entry = await this.getRulesetEntry(dto.rulesetEntryId!);
-    const previous = await this.getExistingPenaltiesForScope(match, side);
-    return computePenaltySanction(entry, previous, side.id);
+    const [keyOf = null] = await cardKeysOf(this.supabase.service, match, [side]);
+    const previous = await this.getExistingPenaltiesForScope(match, side, keyOf);
+    if (!keyOf) return computePenaltySanction(entry, previous, side.id);
+    // A series of duels: the count follows the Fighter of this card (ruling 1244).
+    const key = keyOf(stamp, match.currentRound);
+    return computePenaltySanction(entry, duelLadder(previous, key), key);
   }
 
   /**
@@ -1441,19 +1460,26 @@ export class PenaltiesService {
     // Match whatever the list says (ruling 976). A bout with no side known yet answers the list's.
     const accumulationScope = sides.reduce((scope, side) => ladderScopeOf(scope, side), listScope);
 
-    // Keyed by side: a team's priors under its team id (ruling 976).
+    // Keyed by side: a team's priors under its team id (ruling 976). On a series of duels each
+    // carries its Fighter's key too (ruling 1244, call 18), the line-ups read once for both
+    // teams; the pad reads it from B6.
     const priors: Record<string, ExistingPenaltyForSanction[]> = {};
-    for (const side of sides) {
+    const keys = match.penaltyRulesetId
+      ? await cardKeysOf(this.supabase.service, match, sides)
+      : [];
+    for (const [i, side] of sides.entries()) {
       priors[side.id] = match.penaltyRulesetId
-        ? await this.getExistingPenaltiesForScope(match, side)
+        ? await this.getExistingPenaltiesForScope(match, side, keys[i] ?? null)
         : [];
     }
     return { accumulationScope, priors };
   }
 
+  /** `keyOf`: on a series of duels, each prior's Fighter (`cardKeysOf`); null elsewhere. */
   private async getExistingPenaltiesForScope(
     match: MatchContext,
     side: CardSide,
+    keyOf: CardKeyOf | null,
   ): Promise<ExistingPenaltyForSanction[]> {
     const ruleset = await this.getRuleset(match.penaltyRulesetId!);
     // A team's count starts fresh every Match, whatever the list says (ruling 976).
@@ -1482,6 +1508,10 @@ export class PenaltiesService {
         card: penalty['card'] as PenaltyCard,
         source: penalty['source'] as 'ruleset' | 'direct',
         voided: Boolean(penalty['voided']),
+        // Its stamp from the `*` read, else the pair of its duel (the round it was given in).
+        ...(keyOf && {
+          fighterKey: keyOf(stampOfCard(penalty), penalty['round_number'] as number),
+        }),
       };
     });
   }
@@ -1509,7 +1539,9 @@ export class PenaltiesService {
       .from('matches')
       .select(
         'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, ' +
-          BOUT_CARD_PIN,
+          BOUT_CARD_RULES +
+          // Each side's seats: past them a duel has no number (`fighterKeyOf`).
+          ', red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size)',
       )
       .eq('id', matchId)
       .maybeSingle();
@@ -1570,6 +1602,8 @@ export class PenaltiesService {
       backInPlayAt: (match['back_in_play_at'] as string | null) ?? null,
       currentRound: (match['current_round'] as number | null) ?? 1,
       awaitingRoundAdvance: (match['awaiting_round_advance'] as boolean | null) ?? false,
+      duels: boutHasDuels(match),
+      sizes: seatsOf(match),
     };
   }
 
@@ -2091,7 +2125,7 @@ export function bumpPenaltyVersion(version: string): string {
  * The bout a card is taken on. Its sides (`BoutSideKinds`): each side's one key (`sideKey`), null
  * while the side waits for a Fighter, and its team (0282), null on a bout of individuals.
  */
-interface MatchContext extends BoutSideKinds {
+interface MatchContext extends BoutSideKinds, DuelCardBout {
   id: string;
   /** Null on a row read with no status: `assertBoutTakes` judges `scheduled` only. */
   status: string | null;

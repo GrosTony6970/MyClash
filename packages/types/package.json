@@ -34,6 +34,10 @@
       "types": "./dist/database-refused.d.ts",
       "default": "./dist/database-refused.js"
     },
+    "./duels": {
+      "types": "./dist/duels.d.ts",
+      "default": "./dist/duels.js"
+    },
     "./effective-rules": {
       "types": "./dist/effective-rules.d.ts",
       "default": "./dist/effective-rules.js"

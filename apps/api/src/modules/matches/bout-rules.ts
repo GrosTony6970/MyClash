@@ -12,6 +12,7 @@
  * with its Tournament's rules of now.
  */
 
+import { normalizeMatchFormatConfig } from '@myclash/rulesets';
 import { afterblowModeInForce } from '@myclash/types';
 import { normalizeRulesetVersion } from '../events/ruleset-row-projection';
 
@@ -59,11 +60,20 @@ export function boutEngineOf(match: Record<string, unknown>): { code: string; ve
   return { code, version: normalizeRulesetVersion(String(copy['ruleset_version'])) };
 }
 
-/** The embed of a `matches` read that carries the card rules the bout's copy pins. */
-export const BOUT_CARD_PIN = 'match_rules(penalty_ruleset_id)';
+/**
+ * The embed of a `matches` read that carries the card rules the bout's copy pins, and its settings:
+ * a series of duels counts a team's cards per Fighter (`boutHasDuels`).
+ */
+export const BOUT_CARD_RULES = 'match_rules(penalty_ruleset_id, ruleset_config)';
+
+/** Whether the bout's copy plays a series of duels (its match format holds `teamDuels`). */
+export function boutHasDuels(match: Record<string, unknown>): boolean {
+  const format = boutRulesOf(match).rulesetConfig['matchFormat'] ?? {};
+  return normalizeMatchFormatConfig(format).teamDuels !== undefined;
+}
 
 /**
- * The card ruleset the bout's copy pins (`BOUT_CARD_PIN`), resolved Tournament → Event → built-in
+ * The card ruleset the bout's copy pins (`BOUT_CARD_RULES`), resolved Tournament → Event → built-in
  * when the copy was made. Null reads as the built-in: the copy names none, or a delete set its
  * pin NULL. Its `penalty_ruleset_version` is not read: it is stale once the pin is gone.
  */
