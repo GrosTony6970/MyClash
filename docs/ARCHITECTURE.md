@@ -550,6 +550,16 @@ What is **not** derivable from the DDL, and so belongs here:
     (published, running or completed Event and Tournament); only the API writes it. It is in the
     `supabase_realtime` publication with `REPLICA IDENTITY FULL`. A Match reset voids its rows with
     the reset's reason, as it voids hits, cards and protests.
+    - **`duel`** (migration 0302, slice 6 "series of duels"): which duel of a series of duels the
+      pick is for, a `smallint`, null or 1 to 11 (ten duels and the extra one; the check
+      `match_lineups_duel_check`). Null is a relay row, or a pad of before slice 6. The pair of duel
+      N is each team's live rows with `duel = N`, the last turn (`duelPairOf`,
+      `@myclash/types/duels`). 0302 drops the ten-argument `record_match_lineup` and re-creates it
+      with `p_duel` last (a second overload would answer a call of ten names). Its body is 0296's,
+      and the overwrite takes the duel with it: a pick corrected from duel 2 to duel 3 is duel 3's.
+      The posture is 0296's: SECURITY INVOKER, a pinned `search_path`, `service_role` only. The
+      server does not refuse a pick of a member who already fought: "nobody fights twice" is the
+      tablet's.
   - **`match_orders`** (migration 0301, slice 5 "blind line-up", rulings 1252-1257, 1306): a team
     Match's declared **pair**, the two teams' Orders (`docs/HIERARCHY.md`, Order). One row per
     place of a team's Order: `place` (1 comes on first), `position` (the number that comes on
@@ -1362,7 +1372,7 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `extraTimeAdjustmentMs` (`@myclash/rules`)           | put the extra time on the clock for a step of a level bout the tablet still holds, by the correction the server writes on the step's row               |
 | `getEffectiveMaxDoubles` (`@myclash/rules`)          | show the doubles limit the server applies to this bout: the format's in a pool and a Swiss round, none in a bracket                                    |
 | `roundOutcome` (`@myclash/rules`)                    | close a round of a best-of bout with no network, on the score the pad shows: at the cap or the doubles limit, by the server's own function             |
-| `seriesResult` (`@myclash/rules`)                    | say a best-of series is decided, and for whom, from the rounds closed on the server and on the tablet                                                  |
+| `seriesResult` (`@myclash/rules`)                    | say a series is decided, and for whom, from the rounds closed on the server and on the tablet, under the plan it is asked with (`bestOfPlan`)          |
 | `bestOfPlan` (`@myclash/rules`)                      | say a bout is a best-of of N rounds with no extra round, the plan `seriesResult` is asked with: a lookup, it derives no score                          |
 | `closedByTheOfficial` (`@myclash/rules`)             | say a closed round was ended by the official, so it never reopens: the server's own test                                                               |
 | `belowZero` (`@myclash/rules`)                       | say how far under zero each side went in a bout that counts down, its unsent hits included, so both at zero names the same winner                      |
@@ -1613,6 +1623,91 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   paths: `matchFormat.teamSwap.count`, `.every` and `.who`
   (`packages/types/src/rules-change.ts`). A rule added or removed reads "None" on
   its absent side.
+
+**A series of duels** (`teamDuels`; slice 6, built in 6a: the engine, the database and the API;
+`docs/HIERARCHY.md`, Duel; rulings 1238-1245, 1308-1310). A team Match fought as N duels: duel N
+is seat N against seat N (or place N of the declared Order), one round each, on the best-of round
+lifecycle. Duels won decide the Match. The archived design's slice 6 entry lists the calls made
+while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-design.md`,
+"Slices").
+
+- **The key.** `teamDuels: { pool, bracket, finals }`, each `{ count, fightAll }`: `count` 1 to
+  10, `fightAll` (a Pool fights every duel, a bracket stops when decided, by default). No Swiss
+  value: no team bout is Swiss. Optional and absent when unused, in `@myclash/rules`
+  `MatchFormatConfig` and `@myclash/rulesets` `MatchFormatConfigSchema`. **Not offered yet**: the
+  Tournament DTO (`matchFormatSchema`) does not hold the key, so no screen and no ordinary door
+  stores it; the switch is 6b's last code task (B11), once the tablets are deployed. A club ruleset
+  does not hold duels: its door answers "Unknown match format setting: teamDuels", and the fork
+  leaves the key out. The rules lock has three paths,
+  `matchFormat.teamDuels.pool|bracket|finals`, each locking by its phase.
+- **The refusals.** `swapRuleRefusal` answers `swap_with_duels` first (above). `duelsRefusal`
+  (`@myclash/types/team-duels`) answers `duels_on_individual` and `duels_with_best_of` (a best-of
+  above 1 in the Pool, bracket or finals; the Swiss best-of is not read, no team bout being Swiss).
+  The API asks it after every settings merge, whatever the kind (`assertDuelsPlayable`,
+  `events/duels-rule.ts`, a 400 named by the code). A change of kind writes no format, so the API
+  also asks it when a save changes the kind (`assertKindSwitchPlayable`). A team Tournament whose
+  format holds duels is refused the change to individual (`duels_on_individual`). The organiser
+  removes the duels first.
+- **The plan.** One owner, `seriesPlan(match, format)`, answers
+  `{ rounds, fightAll, extra, duels }`.
+  - Without the key, the plan is `bestOfPlan(getEffectiveBestOf(…))`: no extra round, and `duels`
+    is false.
+  - With the key, `rounds` and `fightAll` are the phase's `count` and `fightAll`. `extra` is true
+    for a bracket or finals bout. `duels` is true.
+  - `runsRounds(plan)` is true for a series of duels, even of one duel, and for a best-of above 1.
+    Every round gate of the server asks it. The pad and the screens still read `bestOf > 1` until
+    6b (the pad at B5). `getEffectiveBestOf` answers the duel count.
+  - `seriesResult(closed, plan)` requires the plan. A series of duels that does not fight all is
+    clinched when the lead is larger than the regular duels left (ruling 1240). So a drawn duel can
+    decide it.
+  - In a bracket or finals bout, a level series after the last regular duel fights one extra duel.
+    Any member may fight it (ruling 1308). A drawn extra duel ends `rounds_spent`, with no winner.
+    A Pool draws a level series.
+  - A clinch on a round with no winner takes the end reason of the last round won.
+  - In 6a the pad asks `seriesResult` with `bestOfPlan(n)`, so it gives every answer of today. A
+    test pins `seriesResult(…, bestOfPlan(n))` to the old answer for every odd n.
+- **"Duel lost"** (rulings 1243, 1310). `POST /matches/:id/rounds/end` takes
+  `lost: 'red' | 'blue' | 'both'`. The open duel closes now, whatever the clock and the board: its
+  score is its own sheet (a duel never fought is 0–0), the other team wins it (nobody when both
+  lost), its reason is `duel_lost`. A bout clinched by it ends `duel_lost`. The refusals, in order:
+  `duel_lost_not_duels` (400, not a duel bout), the bout's state (`bout_completed`,
+  `round_awaits_advance`, `round_not_open`), `bout_not_started` (409), then `duel_lost_both_extra`
+  (400): "nobody" in the extra duel, unless the phase's chain holds a `draw` (the controller's call,
+  from rulings 1241 and 1308; a team with nobody forfeits the Match). A lost duel is closed by the
+  official (`closedByTheOfficial`, the one test the server and the pad ask): a recompute never
+  reopens it, and a correction moves its score, never its winner. The bout write of an "End round"
+  is filtered on the state it read (the round, no break, not completed): of two presses the first
+  wins, and the second is asked every rule again. Its timeline line names the team by id. Race,
+  named: `lost` names a colour, not a team. A colour swap can land before a late press, for
+  example one a pad queued offline. The press then closes the duel against the team that now
+  holds that colour, so the duel goes to the team the official named as lost. Queued hits carry a
+  colour too. 6b's pad may send the team instead (B4).
+- **Cards per Fighter** (ruling 1244). On a duel bout a team's card counts for its Fighter:
+  `fighterKeyOf` keys it by its stamp's row, else its number; with no stamp, by the pair of its duel
+  (`duelPairOf`, the line-up rows of that duel); else duel N is seat N while N is within the team's
+  seats and the regular duels; past them, and in the extra duel, `duel:<n>`, no number made up.
+  `duelLadder` counts the priors of that key. The pad's scope answer carries each prior's
+  `fighterKey` (read from 6b's B6). Any other team bout counts per team (ruling 976).
+- **Points** (hard rule 1). A duel bout's points are the sum of its duels, at read: `seriesPoints`
+  and `boutPoints` (`@myclash/types/series-board`) add the closed duels of `rounds_json`, and the
+  row's score when it is no closed duel's (the open duel, or a forfeit at a break, unless its policy
+  is `keep_current`). An override is not a forfeit and never enters the points, even while a duel
+  is open: a row an override wrote (`end_reason` `override`) adds nothing, so the open duel's own
+  hits do not count either. The Pool standings read a duel Tournament from the Tournament's format
+  of now, the team page from the bout's copy; a points-cap Pool ranks on the summed Differential.
+  Any other bout keeps its row: an individual best-of reads its last round's points, as before.
+  Race, named: the advance writes the new round before the recompute puts the row at the new
+  duel's score. A team page read in that moment counts the last duel twice; the next read is right.
+  The moment can also be stored. A failed recompute reports and does not throw, so the row keeps
+  the last duel's score until the next hit. A whole-Match forfeit under `keep_current` that lands
+  then copies that score into the completed bout. While the forfeit holds the bout, no recompute
+  changes it. The Pool standings and the team page then count the last duel twice.
+- **The TV and "who scored".** The display payload carries `roundsJson`, and its line-up rows their
+  `duel`. "Who scored" carries `duels` (null on any other bout): each closed duel with each side's
+  Fighter (name, number, removed; never an id), the board, the winner and who lost it, from one
+  owner, `duelListOf` (`@myclash/types/duels`), which the TV will use (B8).
+- **Not in 6a**: the switch (B11), the pad's duels (B1-B7), the TV's and the public page's duel
+  screens (B8, B9), and the lists that print duels won (B10).
 
 **A declared Order changes no score** (slice 5). The blind line-up switch is a
 Tournament column, not a key of the match format, so it moves no fingerprint
