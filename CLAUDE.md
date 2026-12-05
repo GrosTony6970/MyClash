@@ -159,7 +159,8 @@ Use the **`myclash-gates` skill** — it holds the Lint job's ordered chain from
 the E2E suite are separate CI jobs and go red on their own; the skill does not cover them.
 
 **Between commits, run only what your diff can break**: `bash .claude/skills/myclash-gates/gates-select.sh`
-(the skill's "Between commits" section). It saves the full suites for the push, never replaces them.
+(the skill's "Between commits" section). It runs the gates and tests of the changed workspaces and
+of every workspace that depends on them. It never replaces the full chain before a push.
 
 A task is done when its acceptance criteria pass (hard rule 10) and the gate chain is green.
 

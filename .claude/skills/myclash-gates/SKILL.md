@@ -112,13 +112,39 @@ bash .claude/skills/myclash-gates/gates-select.sh HEAD~1   # after a commit
 DRY=1 bash .claude/skills/myclash-gates/gates-select.sh    # list what it would run
 ```
 
-It builds the shared packages, type-checks the changed workspaces **and every workspace that depends
-on them** (a widened union breaks an exhaustive map in another app), lints the changed ones, runs the
-API through `nest build`, and runs each changed package's tests directly. The API's whole suite runs
-only when `packages/rules`, `rulesets`, `types` or `db` moved; otherwise only the API tests related to
-the changed files. The scoring pad's suite runs whenever the pad or a shared package it runs on moved
-(hard rule 3). The other gates run when their area moved; prettier checks the changed files only. It
-always exits 0: read the `summary.txt` path it prints (`skip` lines are expected).
+The workspace graph decides what runs, not a hand-kept list. Turbo finds the workspaces the changed
+files belong to (`--filter="[BASE]"`, uncommitted and untracked files included), and every workspace
+that depends on them (`--filter="...[BASE]"`).
+
+- It type-checks the changed workspaces **and every workspace that depends on them** (a widened union
+  breaks an exhaustive map in another app). It lints the changed ones. A change to `eslint-rules/`,
+  `eslint.config.mjs` or a root `tsconfig*.json` type-checks and lints every workspace.
+- It builds the shared packages first, only when a file under `packages/` or one of those root
+  configs changed.
+- It runs `nest build` only when the API changed, or depends on a workspace that changed.
+- It runs the tests of the changed workspaces and of every workspace that depends on them
+  (`turbo run test --force`: turbo caches a green, and `--force` runs it again). The scoring pad's
+  suite is in whenever the pad, or a package it runs on, changed (hard rule 3). One cheaper path:
+  when the API is the only changed workspace, only the API tests related to the changed files run
+  (`vitest run --changed`).
+- Some tests read another workspace's files with no dependency for the graph to follow. For
+  example, `packages/types`' rules-change test reads the i18n dictionary. The script keeps a list of
+  these readers, each with its reason in a comment, and adds their tests when the files they read
+  change. `scripts/gates-select-readers.test.mjs` checks the list. It fails and names each test in
+  `apps/*` or `packages/*` that reads another workspace's files with no dependency on it and no
+  line in the list. It cannot see every path (a path built from a variable, for example); its
+  header names its limits. It does not check a read of a file outside every workspace (`tests/`,
+  `scripts/`, `infra/`, `.github/`).
+- It runs the repo's script tests (`pnpm test:scripts`) when `scripts/`, `infra/ops-runner/`,
+  `eslint-rules/` or any `package.json` changed. Otherwise, when a test in `apps/*` or
+  `packages/*`, or the script itself, changed, it runs the readers check alone.
+- It always runs `quality:complexity`. The other gates run when their area changed: `docs-drift`
+  also on a deleted or renamed file. Prettier checks the changed files only.
+
+A docs-only change takes seconds. A change to a shared package runs the tests of every workspace that
+uses it, which takes minutes. The logs go to `gates-select/` inside `GATES_OUT`, or inside the git
+directory by default; the script clears only that folder. It always exits 0: read the `summary.txt`
+path it prints (`skip` lines are expected).
 
 It never replaces the chain: **before every push, run the whole chain**, and a migration still needs
 the replay and the probes above.
