@@ -21,6 +21,8 @@ const wire = vi.hoisted(() => ({
   realtimeDisabled: false,
   bindings: [] as Array<{ spec: Record<string, string>; handler: (payload: unknown) => void }>,
   status: null as ((status: string) => void) | null,
+  /** Each render's ask of the declared pair's channel: its table, and whether it is on. */
+  watched: [] as Array<[string, boolean | undefined]>,
 }));
 
 vi.mock('../../../../../src/lib/supabase', () => {
@@ -38,6 +40,11 @@ vi.mock('../../../../../src/lib/supabase', () => {
 });
 vi.mock('../../../../../src/lib/supabase-browser', () => ({
   useRealtimeDisabled: () => wire.realtimeDisabled,
+  // The declared pair's channel (slice 5, `use-match-orders.ts`): written down; it says nothing.
+  useRealtimeWithFallback: (opts: { table: string; enabled?: boolean }) => {
+    wire.watched.push([opts.table, opts.enabled]);
+    return null;
+  },
 }));
 vi.mock('../../../../../src/lib/api-url', () => ({
   getPublicApiUrl: () => 'https://api.test',
@@ -141,6 +148,7 @@ beforeEach(() => {
   wire.realtimeDisabled = false;
   wire.bindings = [];
   wire.status = null;
+  wire.watched = [];
   bout = TEAM_BOUT;
   summary = SUMMARY;
   lineups = [];
@@ -296,6 +304,25 @@ describe('the live channel', () => {
 
     expect(lineupReads()).toEqual([['https://api.test', LINEUPS]]);
     expect(onPisteLines()).toEqual([]);
+  });
+});
+
+describe("the declared pair's channel (slice 5)", () => {
+  it('is on for a team bout not over, and off for a bout of Fighters or an ended team bout', async () => {
+    const watchedFor = async (raw: Record<string, unknown>) => {
+      wire.watched = [];
+      act(() => root.unmount());
+      root = createRoot(container);
+      await mount(raw, []);
+      return wire.watched.at(-1);
+    };
+
+    expect(await watchedFor(TEAM_BOUT)).toEqual(['match_orders', true]);
+    expect(await watchedFor(FIGHTER_BOUT)).toEqual(['match_orders', false]);
+    expect(await watchedFor({ ...TEAM_BOUT, status: 'completed' })).toEqual([
+      'match_orders',
+      false,
+    ]);
   });
 });
 

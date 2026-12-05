@@ -8,6 +8,7 @@
  */
 
 import type { MatchFormatConfig, PhaseType, TournamentScoringConfig } from '@myclash/types';
+import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
 // The subpath, in this route's own chunk: the root barrel and `@myclash/ui` ship on every page.
 import { sideKey } from '@myclash/types/side-key';
 import type { ExchangeRow, ExchangeType, MatchProtest, Penalty } from '@myclash/ui';
@@ -97,6 +98,11 @@ export interface MatchSummary {
   redTeamSlug?: string | null;
   blueTeamSlug?: string | null;
   tournamentSlug?: string | null;
+  /**
+   * A team bout's declared pair (slice 5): the reveal's start (`useMatchOrders`). Null for none,
+   * 'unknown' when the server could not read it; an older API sends no key.
+   */
+  orders?: DeclaredOrdersAnswer;
 }
 
 /** Map a raw `matches` row (snake_case, from REST or realtime) to MatchRow. */

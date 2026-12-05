@@ -9,8 +9,13 @@ import { MatchLiveView } from './match-live-view';
 import { mapMatchRow, type MatchSummary } from './match-row';
 
 // The live channel and the realtime switch need a browser; this page is drawn once, on the server.
-vi.mock('./use-match-live-channel', () => ({ useMatchLiveChannel: () => undefined }));
-vi.mock('../../../../../src/lib/supabase-browser', () => ({ useRealtimeDisabled: () => false }));
+// Live, for the one bout here that is not over (the declared pair's case).
+vi.mock('./use-match-live-channel', () => ({ useMatchLiveChannel: () => ({ kind: 'live' }) }));
+// The declared pair's channel (slice 5, `use-match-orders.ts`) says nothing here.
+vi.mock('../../../../../src/lib/supabase-browser', () => ({
+  useRealtimeDisabled: () => false,
+  useRealtimeWithFallback: () => null,
+}));
 
 /**
  * Lyon Blades (red) against Paris Rapiers (blue), a team Pool bout. Lyon leads 5 to 2 when it
@@ -168,6 +173,30 @@ describe('the public bout page of a team bout', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain('Paris Rapiers');
     expect(rows[0]).not.toContain('Lyon Blades');
+  });
+
+  it("reveals the summary's declared pair while the bout waits for its Start (slice 5)", () => {
+    const name = (teamSlotId: string, position: number) => ({
+      position,
+      teamSlotId,
+      name: teamSlotId,
+      removed: false,
+    });
+    const orders = {
+      clientUuid: 'pair-1',
+      recordedAt: '2027-06-21T10:00:00.000Z',
+      teams: [
+        { teamId: 'team-lyon', places: [name('Ben', 2), name('Anna', 1)] },
+        { teamId: 'team-paris', places: [name('Yann', 2), name('Xavier', 1)] },
+      ],
+    };
+    const waiting = { ...TEAM_BOUT, status: 'scheduled', winner_team_id: null };
+
+    const html = render(waiting, { ...SUMMARY, orders });
+
+    expect(html).toContain('Declared orders');
+    expect(html).toMatch(/data-testid="orders-red".*Ben.*Anna.*data-testid="orders-blue".*Yann/s);
+    expect(render(waiting, SUMMARY)).not.toContain('Declared orders');
   });
 
   it("puts the team's chip before its name on the history row", () => {
