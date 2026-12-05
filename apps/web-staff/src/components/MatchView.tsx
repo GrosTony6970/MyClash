@@ -52,6 +52,7 @@ import type { ClockState } from './MatchClock';
 import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import { protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
+import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { editionOf } from '../lib/bout-edition';
 import type { PadBoutRules, SummaryTeam } from '../lib/bout-read';
 import {
@@ -85,6 +86,10 @@ export interface MatchInfo {
   /** Each team side's members (`boutOf`). None on a copy kept before the bout read carried them. */
   redTeam?: SummaryTeam;
   blueTeam?: SummaryTeam;
+  /** The Tournament's "Blind line-up" switch; undefined while no summary said it (Call 24). */
+  blindLineUp?: boolean;
+  /** The summary's pair, carried to `keepBoutsAskedAt` only: no screen reads it (Call 25). */
+  orders?: DeclaredOrdersAnswer;
   redScore: number;
   blueScore: number;
   /** The RECORDED winner. Authoritative over the two scores — a forfeit or a

@@ -20,6 +20,7 @@ import type { ClockState } from '../components/scoreboard-clock';
 import { withHeldRules } from '../lib/bout-read';
 import { db } from './db';
 import { keepLineups, keptLineupsKey, type KeptLineupRow } from './kept-lineups';
+import { keepOrdersIn, keptOrdersKey } from './kept-orders';
 import { lastRunKey } from './press-queue';
 import { swapAnswersKey } from './swap-answers';
 
@@ -76,8 +77,10 @@ export async function keepBoutsAskedAt(
   return db.transaction('rw', db.reads, async () => {
     const paths = matches.map((match) => keyOf(match.id));
     const held = await db.reads.bulkGet(paths);
+    // The pair in a row of its own, by its own time (Call 23); the copy holds none (Call 25).
+    for (const match of matches) await keepOrdersIn(match.id, match.orders, askedAt);
     const rows = matches
-      .map((match, i) => ({
+      .map(({ orders: _pair, ...match }, i) => ({
         path: paths[i]!,
         body: withHeldRules(match, held[i]?.body as MatchInfo | undefined, waiting.get(match.id)),
         fetchedAt: askedAt,
@@ -103,6 +106,7 @@ export async function forgetBout(matchId: string): Promise<void> {
     listKeyOf(matchId, 'penalties'),
     listKeyOf(matchId, 'protests'),
     listKeyOf(matchId, 'lineups'),
+    keptOrdersKey(matchId),
     lastRunKey(matchId),
     swapAnswersKey(matchId),
   ]);
