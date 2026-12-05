@@ -200,6 +200,13 @@ as a general option, used rarely.
 | 123 | **A team bout ended by forfeit after hits shows its tables, and says the board is the forfeit's** (ruling 1302). Paris withdraws at 6-4 and the board reads the forfeit's score. The bout page still shows each team's table, and one muted line: "Ended by forfeit: the board is the forfeit score, not the hits". A black card's forfeit is the same. A forfeit before the first hit keeps no table. Slice 4a.                                                                 |
 | 124 | **The controller merges 4a's pull request once CI is green** (ruling 1303), with a merge commit, as it merged 3b's (ruling 1296). Slice 4a.                                                                                                                                                                                                                                                                                                                                      |
 | 125 | **On a team bout the TV cuts long names on one line and shortens the Match history, so the board fits 1080p** (ruling 1304). Lyon's Fighter has a long name: it wraps to two lines and pushes "next" off a 1080p screen, and the board is already taller than the screen on every team bout. Her name stays on one line, cut with "…", "next" under it; the leg cuts each name and keeps its score whole; the Match history is shorter on a team bout. Slice 4b.                 |
+| 126 | **The two Orders show at once on the tablet, the TV and the public bout page, as soon as both are entered** (ruling 1252). Lyon's captain enters Chloé, Anna, Dan; Paris's captain enters Zoé, Xavier, Yann. The tablet shows both side by side, and the hall TV and the public bout page show them as soon as the server has the pair: the server's commit is the reveal. Nothing of Lyon's Order leaves the tablet before Paris's is entered. Slice 5.                         |
+| 127 | **"Enter again" clears both Orders and asks them blind again, before the Start only** (ruling 1253). The official taps the wrong line for Lyon and sees it at the reveal. "Enter again" clears both Orders and asks red's first, hidden; the new pair replaces the old one. After the Start the button is gone, and the server refuses a replacement. Slice 5.                                                                                                                   |
+| 128 | **A reload between the two Orders keeps the first one on the tablet, hidden** (ruling 1254). The tablet is reloaded after Lyon's Order is entered. The screen says only "The first order is entered"; Lyon's Order stays on the tablet and is nowhere on the screen. Slice 5.                                                                                                                                                                                                    |
+| 129 | **Two offline tablets: the first pair the server receives counts, the second waits in Review** (ruling 1255). Two officials enter a pair each on two tablets with no network. The first pair the server receives counts; the second waits in Review. Slice 5.                                                                                                                                                                                                                    |
+| 130 | **One Order for the whole Match; each round starts again at place 1** (ruling 1256). A best-of-3: round 2 starts again with Chloé and Zoé, the two Fighters at place 1, and nobody is asked "Who starts?". Slice 5.                                                                                                                                                                                                                                                              |
+| 131 | **"Start without orders" asks the ordinary "Who starts?", and the organiser sees a mark** (ruling 1257). Paris's captain is late. The official taps "Start without orders", picks Anna and Xavier, and the bout starts. The organiser's bout page reads "Started without declared orders". Slice 5.                                                                                                                                                                              |
+| 132 | **A reset keeps the Orders** (ruling 1306). After the reveal the bout started on the wrong piste, and the official resets it. The Orders stay: at the new Start, Chloé and Zoé go on again, and "Enter again" is offered until that Start. Slice 5.                                                                                                                                                                                                                              |
 
 ```text
 Decision 4, drawn:
@@ -1105,6 +1112,32 @@ Each slice is usable alone and lands as several single-concern commits.
 
 5. **Blind line-up.** The Tournament switch, the hidden entry of the two orders on the scorekeeper
    screen, the picker following the declared order. Needs slice 2. Works with no network.
+
+   Its tasks, in order:
+   - T0: the rulings (1252-1257, 1306), the word "Order" and this list.
+   - T1: a team Match's declared orders, the skip mark and the blind line-up switch (migration
+     0301).
+   - T2: the declared orders join the archive; a reset keeps them (ruling 1306).
+   - T3: the blind line-up switch of a team Tournament.
+   - T4: the orders door, POST and GET `matches/:id/orders`.
+   - T5: the summary and the TV payload carry the switch and the declared pair.
+   - T6: "next" and a Reserve's number follow the declared order.
+   - T7: the pad reads the switch and keeps the declared pair.
+   - T8: the eighth kind of queued row, the declared orders, sent and held in Review (ruling 1255).
+   - T9: the tablet's "next" and a Reserve's number read the declared order.
+   - T10: the half order stays on the tablet, hidden (ruling 1254).
+   - T11: the blind entry at the Start, the reveal, "Enter again" and "Start without orders"
+     (rulings 1252, 1253, 1256, 1257).
+   - T12: the TV shows the declared pair before the Start.
+   - T13: the public bout page reveals the declared pair.
+   - T14: "Started without declared orders" on the organiser's bout page.
+   - T15: the end-to-end cases, on the isolated stack.
+   - T16: close.
+
+   Two decisions of the plan, not rulings: the second pair, held in Review, offers Discard only and
+   holds nothing of the bout (its cure is to enter the Orders again); and an official who closes
+   "Who starts?" after "Start without orders" records nothing, so the captain may still come.
+
 6. **Series of duels.** Own short design first. Expected to reuse best-of-N rounds: one duel is one
    round with a fixed slot per side.
 7. **Composition rules.** Own design first; each rule needs a ruling.
