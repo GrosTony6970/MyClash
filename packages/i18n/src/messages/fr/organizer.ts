@@ -3453,6 +3453,7 @@ export const organizer = {
       matchPenalties: 'Pénalités',
       matchProtests: 'Réclamations',
       matchLineups: 'Compositions sur la piste',
+      matchOrders: 'Ordres déclarés',
       matchForfeits: 'Forfaits',
       tournamentPenaltyReviews: 'Revues de pénalité',
       workshops: 'Ateliers',

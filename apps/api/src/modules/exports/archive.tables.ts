@@ -412,7 +412,7 @@ const TABLES = {
   exchanges: {
     key: 'exchanges',
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
-    freshClientUuid: true,
+    clientUuid: 'fresh',
     set: { staff_account_id: null },
     // A correction points at the exchange it replaced (0019). Never remapped,
     // so a restored copy's corrections referenced the SOURCE event's exchanges
@@ -424,7 +424,7 @@ const TABLES = {
   match_penalties: {
     key: 'matchPenalties',
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
-    freshClientUuid: true,
+    clientUuid: 'fresh',
     // ruleset_id / ruleset_entry_id point at org-level penalty rulesets that
     // aren't copied — they resolve on same-org restore, not across orgs.
     crossOrg: { null: ['ruleset_id', 'ruleset_entry_id'] },
@@ -435,7 +435,7 @@ const TABLES = {
   match_protests: {
     key: 'matchProtests',
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
-    freshClientUuid: true,
+    clientUuid: 'fresh',
     set: { staff_account_id: null },
   },
   // Who was on the piste (0296), the voided ones too; nothing points at one. The coverage test does
@@ -443,7 +443,15 @@ const TABLES = {
   match_lineups: {
     key: 'matchLineups',
     collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
-    freshClientUuid: true,
+    clientUuid: 'fresh',
+    set: { staff_account_id: null },
+  },
+  // The declared orders of a bout (0301), the voided ones too; nothing points at one. A pair's rows
+  // share one `client_uuid`, so the copy's share one new one. Held by the same round trip.
+  match_orders: {
+    key: 'matchOrders',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    clientUuid: 'pair',
     set: { staff_account_id: null },
   },
 

@@ -4,10 +4,10 @@ import { makeService } from './archive.fixtures';
 import { TABLE_TO_ARCHIVE_KEY } from './archive.tables';
 
 /**
- * A team bout whose hit, card and protest say who was on the piste (0297), and its line-ups (0296),
- * exported and restored: each names the copy's own Slot. In both scopes, since `team_slots` is carried
- * in both. No guard asks for the line-ups (their table names no Event, Tournament or phase): this test
- * is what holds them in the archive.
+ * A team bout whose hit, card and protest say who was on the piste (0297), its line-ups (0296) and its
+ * declared orders (0301), exported and restored: each names the copy's own Slot. In both scopes, since
+ * `team_slots` is carried in both. No guard asks for the line-ups or the orders (their tables name no
+ * Event, Tournament or phase): this test is what holds them in the archive.
  *
  * Anna holds Lyon's Slot 1 (`ts-anna`), Paul holds Paris's Slot 2 (`ts-paul`). Lyon is in red. The
  * second hit carries a number and no Slot (ruling 1179).
@@ -112,7 +112,37 @@ const ROWS = {
     lineup('li-3', 'tm-lyon', null, 3, { turn: 2 }),
     lineup('li-9', 'tm-lyon', 'ts-anna', 1, { match_id: 'm-of-another-event' }),
   ],
+  match_orders: pair('cu-pair-1', 'm-1'),
 };
+
+/**
+ * A declared pair (0301) of one bout: Lyon's order 3, 1, 2 and Paris's 2, 3, 1. Every row of a pair
+ * carries the pair's one `client_uuid`. Anna (Lyon's number 1) and Paul (Paris's number 2) are named;
+ * the other numbers name no row.
+ */
+function pair(client_uuid: string, match_id: string) {
+  const named: Record<string, string> = { 'tm-lyon/1': 'ts-anna', 'tm-paris/2': 'ts-paul' };
+  const orders = [
+    ['tm-lyon', [3, 1, 2]],
+    ['tm-paris', [2, 3, 1]],
+  ] as const;
+  return orders.flatMap(([team_id, numbers]) =>
+    numbers.map((position, index) => ({
+      id: `mo-${client_uuid}-${team_id}-${index + 1}`,
+      client_uuid,
+      match_id,
+      team_id,
+      place: index + 1,
+      position,
+      team_slot_id: named[`${team_id}/${position}`] ?? null,
+      recorded_at: '2026-12-01T09:58:00+00:00',
+      by_user_id: 'user-claire',
+      staff_account_id: 'staff-1',
+      voided: false,
+      voided_reason: null,
+    })),
+  );
+}
 
 function lineup(
   id: string,
@@ -202,7 +232,7 @@ describe.each(SCOPES)('the slot stamps of an archive ($scope scope)', ({ generat
     archive.data.teamSlots = archive.data.teamSlots?.filter((slot) => slot['id'] !== 'ts-paul');
 
     await expect(restore(service, archive, target)).rejects.toThrow(
-      'This archive refers to 4 record(s) it does not contain, so it cannot be restored: exchanges.blue_team_slot_id ts-paul, exchanges.blue_team_slot_id ts-paul, match_protests.team_slot_id ts-paul, match_lineups.team_slot_id ts-paul.',
+      'This archive refers to 5 record(s) it does not contain, so it cannot be restored: exchanges.blue_team_slot_id ts-paul, exchanges.blue_team_slot_id ts-paul, match_protests.team_slot_id ts-paul, match_lineups.team_slot_id ts-paul, match_orders.team_slot_id ts-paul.',
     );
     expect(inserted).toEqual({});
   });
@@ -265,23 +295,104 @@ describe.each(SCOPES)('the line-ups of an archive ($scope scope)', ({ generate, 
 });
 
 /**
+ * A pair is one `client_uuid` on all its rows (0301), so the copy's pair gets one new value. One value
+ * per row would make six pairs of one pair; the source's value would name the source's pair.
+ */
+describe.each(SCOPES)(
+  'the declared orders of an archive ($scope scope)',
+  ({ generate, target }) => {
+    it("are the copy's own: its bout, its teams, its Slots, one new id for the pair", async () => {
+      const { service, inserted } = makeService(structuredClone(ROWS));
+      await restore(service, await generate(service), target);
+
+      const idOf = (table: string, column: string, value: unknown) =>
+        inserted[table]?.find((row) => row[column] === value)?.['id'];
+      const bout = inserted.matches?.[0]?.['id'];
+      const [lyon, paris] = [idOf('teams', 'slug', 'lyon'), idOf('teams', 'slug', 'paris')];
+      const [anna, paul] = [idOf('team_slots', 'position', 1), idOf('team_slots', 'position', 2)];
+      const kept = {
+        match_id: bout,
+        recorded_at: '2026-12-01T09:58:00+00:00',
+        by_user_id: 'user-claire',
+        staff_account_id: null,
+        voided: false,
+        voided_reason: null,
+      };
+      expect(inserted.match_orders).toEqual(
+        [
+          { team_id: lyon, place: 1, position: 3, team_slot_id: null },
+          { team_id: lyon, place: 2, position: 1, team_slot_id: anna },
+          { team_id: lyon, place: 3, position: 2, team_slot_id: null },
+          { team_id: paris, place: 1, position: 2, team_slot_id: paul },
+          { team_id: paris, place: 2, position: 3, team_slot_id: null },
+          { team_id: paris, place: 3, position: 1, team_slot_id: null },
+        ].map((row) => expect.objectContaining({ ...kept, ...row })),
+      );
+
+      const pairIds = [...new Set(inserted.match_orders!.map((row) => row['client_uuid']))];
+      expect(pairIds).toHaveLength(1);
+      expect(typeof pairIds[0]).toBe('string');
+      expect(pairIds[0]).not.toBe('cu-pair-1');
+    });
+
+    it('keep one id per pair: the pairs of two bouts restore with two', async () => {
+      const rows = structuredClone(ROWS);
+      rows.matches.push({ ...rows.matches[0]!, id: 'm-2' });
+      rows.match_orders.push(...pair('cu-pair-2', 'm-2'));
+      const { service, inserted } = makeService(rows);
+      await restore(service, await generate(service), target);
+
+      const byBout = new Map<unknown, Set<unknown>>();
+      for (const row of inserted.match_orders ?? []) {
+        const ids = byBout.get(row['match_id']) ?? new Set();
+        byBout.set(row['match_id'], ids.add(row['client_uuid']));
+      }
+      expect([...byBout.values()].map((ids) => ids.size)).toEqual([1, 1]);
+      const pairIds = [...byBout.values()].flatMap((ids) => [...ids]);
+      expect(new Set(pairIds).size).toBe(2);
+      expect(pairIds.filter((id) => ['cu-pair-1', 'cu-pair-2'].includes(id as string))).toEqual([]);
+    });
+
+    it('get a new id at each restore: one archive restored twice gives two pairs', async () => {
+      const { service, inserted } = makeService(structuredClone(ROWS));
+      const archive = await generate(service);
+      await restore(service, archive, target);
+      await restore(service, archive, target);
+      expect(new Set(inserted.match_orders!.map((row) => row['client_uuid'])).size).toBe(2);
+    });
+
+    it('are not in a structure-only archive', async () => {
+      const { service, inserted } = makeService(structuredClone(ROWS));
+      const archive = await generate(service, 'structure');
+      expect(archive.data.matchOrders).toEqual([]);
+      await restore(service, archive, target);
+      expect(inserted).not.toHaveProperty('match_orders');
+    });
+  },
+);
+
+/**
  * Ruling 1274. The PIN tablets of an Event go with it. A copy that named one would be refused on
  * another server, or once its source Event is deleted (23503). The file keeps the tablet, so a file
  * downloaded before the ruling restores too: the restore empties it.
  */
 describe.each(SCOPES)('the PIN tablet of an archive ($scope scope)', ({ generate, target }) => {
-  it.each(['match_events', 'exchanges', 'match_penalties', 'match_protests', 'match_lineups'])(
-    'is in the file and not in the copy: %s',
-    async (table) => {
-      const { service, inserted } = makeService(structuredClone(ROWS));
-      const archive = await generate(service);
-      const key = TABLE_TO_ARCHIVE_KEY[table as keyof typeof TABLE_TO_ARCHIVE_KEY];
-      expect(archive.data[key]?.[0]?.['staff_account_id']).toBe('staff-1');
+  it.each([
+    'match_events',
+    'exchanges',
+    'match_penalties',
+    'match_protests',
+    'match_lineups',
+    'match_orders',
+  ])('is in the file and not in the copy: %s', async (table) => {
+    const { service, inserted } = makeService(structuredClone(ROWS));
+    const archive = await generate(service);
+    const key = TABLE_TO_ARCHIVE_KEY[table as keyof typeof TABLE_TO_ARCHIVE_KEY];
+    expect(archive.data[key]?.[0]?.['staff_account_id']).toBe('staff-1');
 
-      await restore(service, archive, target);
-      const copy = inserted[table] ?? [];
-      expect(copy.length).toBeGreaterThan(0);
-      expect(copy.map((row) => row['staff_account_id'])).toEqual(copy.map(() => null));
-    },
-  );
+    await restore(service, archive, target);
+    const copy = inserted[table] ?? [];
+    expect(copy.length).toBeGreaterThan(0);
+    expect(copy.map((row) => row['staff_account_id'])).toEqual(copy.map(() => null));
+  });
 });

@@ -72,6 +72,7 @@ export const FK_COLUMNS_NOT_REMAPPED = new Set<string>([
   'match_penalties.by_user_id',
   'match_protests.by_user_id',
   'match_lineups.by_user_id',
+  'match_orders.by_user_id',
   'matches.locked_by_user_id',
   'matches.locked_by_staff_account_id',
   'matches.scorekeeper_user_id',

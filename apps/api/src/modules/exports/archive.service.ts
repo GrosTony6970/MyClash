@@ -566,7 +566,8 @@ export class ArchiveService {
     for (const [column, value] of Object.entries(spec.set ?? {})) {
       next[column] = value;
     }
-    if (spec.freshClientUuid) next['client_uuid'] = randomUUID();
+    if (spec.clientUuid === 'fresh') next['client_uuid'] = randomUUID();
+    if (spec.clientUuid === 'pair') next['client_uuid'] = pairUuidOf(next['client_uuid'], maps);
     for (const column of spec.skillIdColumns ?? []) {
       next[column] = this.remapSkillId(next[column], maps);
     }
@@ -871,9 +872,11 @@ export class ArchiveService {
  * The per-restore id maps. Every named member is declared in `ID_MAP_NAMES`;
  * `generic` holds the fallback per-table maps for ids nothing else references,
  * which must still be regenerated to avoid PK collisions on a same-DB restore.
+ * `pairClientUuids` maps a source pair's `client_uuid` to the copy's (`clientUuid: 'pair'`).
  */
 type IdMaps = Record<IdMapName, Map<string, string>> & {
   generic: Map<string, Map<string, string>>;
+  pairClientUuids: Map<string, string>;
 };
 
 function createIdMaps(): IdMaps {
@@ -883,7 +886,15 @@ function createIdMaps(): IdMaps {
       Map<string, string>
     >),
     generic: new Map(),
+    pairClientUuids: new Map(),
   };
+}
+
+/** The copy's `client_uuid` of a source pair: one new value per source value, for all its rows. */
+function pairUuidOf(source: unknown, maps: IdMaps): unknown {
+  if (typeof source !== 'string') return source;
+  if (!maps.pairClientUuids.has(source)) maps.pairClientUuids.set(source, randomUUID());
+  return maps.pairClientUuids.get(source);
 }
 
 function jsonIdMap(name: IdMapName, maps: IdMaps): Map<string, string> {

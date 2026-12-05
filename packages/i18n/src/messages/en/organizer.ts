@@ -3474,6 +3474,7 @@ export const organizer = {
       matchPenalties: 'Penalties',
       matchProtests: 'Protests',
       matchLineups: 'Line-ups',
+      matchOrders: 'Declared orders',
       matchForfeits: 'Forfeits',
       tournamentPenaltyReviews: 'Penalty reviews',
       workshops: 'Workshops',
