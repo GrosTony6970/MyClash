@@ -15,6 +15,9 @@
  *      `@myclash/types/lineups`, whose values the lines carry (`packages/ui` takes only types
  *      from both, which compile to nothing), nor the subpath by its own name
  *      (`@myclash/ui/team-show`).
+ * `packages/types/scripts/check-root-barrel.mjs` holds a second copy of this require walk, for the
+ * types root: the Docker builds copy packages only, so the walk cannot live in /scripts, and no
+ * package imports another's script. A fix to the walk here is owed there too.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';

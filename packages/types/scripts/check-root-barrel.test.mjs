@@ -60,6 +60,12 @@ describe('check-root-barrel', () => {
     expect(result.stderr).toContain('dist/index.js requires ./rules-change');
   });
 
+  it('names a relative require that is no file, since the walk cannot see past it', () => {
+    const result = run(dist('require("./gone");'));
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('dist/bracket.js requires ./gone, which is no file');
+  });
+
   it('names a dist with no root barrel', () => {
     const result = run({ 'legal.js': 'exports.x = 1;' });
     expect(result.status).toBe(1);

@@ -8,8 +8,8 @@
  * canonical that is not on that list still yields an `unknown` entry: a new canonical field is
  * never a change the lock cannot see.
  *
- * Pure. `content-hash.ts` stays dependency-free; this module reads the path list and the default
- * buttons from `@myclash/types`.
+ * Pure. `content-hash.ts` stays dependency-free; this module reads the path list from
+ * `@myclash/types/rules-change` and the default buttons from `@myclash/types`.
  */
 import { scoringButtonsOf, type FormatPhase, type RulesChange } from '@myclash/types';
 import { SCORING_CHANGE_PATHS, formatPhaseOfPath } from '@myclash/types/rules-change';

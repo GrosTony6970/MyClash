@@ -3,14 +3,14 @@
  *
  * Run by `@myclash/types`' own build, right after tsc, as
  * `packages/ui/scripts/check-scan-subpath.mjs` is by ui's: a vitest test cannot see the dist it is
- * part of. The package compiles to CommonJS,
- * so the root cannot be tree-shaken: a page that touches `@myclash/types` ships every module the
- * root's require graph reaches. The rules-lock modules (`rules-change`, `forfeit-rules-change`:
- * the change paths, the refusal codes, the change lines) are for the API and the ruleset screens,
- * which load them through their own subpaths; the root re-exports their types only, which compile
- * to nothing. The walk follows every relative `require` from `dist/index.js`, so a value import
- * from any root module is seen, not only one in the barrel. No file reached may require either
- * module, by path or by its subpath name.
+ * part of. The package compiles to CommonJS, so the root cannot be tree-shaken: a page that
+ * touches `@myclash/types` ships every module the root's require graph reaches. The rules-lock
+ * modules (`rules-change`, `forfeit-rules-change`: the change paths, the refusal codes, the change
+ * lines) are for the API and the ruleset screens, which load them through their own subpaths; the
+ * root re-exports their types only, which compile to nothing. The walk follows every relative
+ * `require` from `dist/index.js`, so a value import from any root module is seen, not only one in
+ * the barrel. No file reached may require either module, by path or by its subpath name, and every
+ * relative `require` must resolve to a file: one that does not would hide what lies past it.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -49,6 +49,10 @@ export function checkRootBarrel(distDir) {
       if (offNames.includes(specifier) || offFiles.has(target)) {
         problems.push(
           `dist/${where} requires ${specifier}: the rules-lock code must stay off the root.`,
+        );
+      } else if (specifier.startsWith('.') && target === null) {
+        problems.push(
+          `dist/${where} requires ${specifier}, which is no file: the walk stops there.`,
         );
       } else if (target !== null) {
         queue.push(target);
