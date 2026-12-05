@@ -92,6 +92,8 @@
     // A team bout fought as a series of duels (slice 6), shared by its two test files. It imports
     // vitest.
     "src/modules/matches/scoring.service.duels.fixtures.ts",
+    // A bout of 3 duels, read by the Pool standings and the team page (slice 6, T8).
+    "src/modules/pool-standings/duel-points.fixtures.ts",
     // "Who scored"'s bouts and teams, shared by its four test files (slice 4, A3).
     "src/modules/matches/team-scorers.fixtures.ts",
     // The team page's Event, Tournament, teams and bouts (slice 4, A4). It imports vitest.

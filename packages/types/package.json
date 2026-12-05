@@ -146,6 +146,10 @@
       "types": "./dist/sequence-taken.d.ts",
       "default": "./dist/sequence-taken.js"
     },
+    "./series-board": {
+      "types": "./dist/series-board.d.ts",
+      "default": "./dist/series-board.js"
+    },
     "./side-key": {
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"

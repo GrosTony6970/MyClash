@@ -114,6 +114,7 @@ function input(over: Partial<ComputeRowsInput> = {}): ComputeRowsInput {
     ruleset: stubRuleset().ruleset,
     runtimeConfig: {},
     afterblowMode: 'full',
+    duels: false,
     ...over,
   };
 }

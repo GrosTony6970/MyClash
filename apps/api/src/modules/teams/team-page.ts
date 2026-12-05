@@ -1,4 +1,6 @@
 import { runsRounds, seriesPlan } from '@myclash/rules';
+import { FORFEIT_REASONS } from '@myclash/rulesets';
+import { boutPoints } from '@myclash/types/series-board';
 import type {
   PublicTeam,
   PublicTeamBout,
@@ -60,27 +62,55 @@ export function teamOnPageOf(roster: TeamRoster, slugs: FighterSlugs): PublicTea
  * A team's bouts in its Tournament. No Registration column: a team Tournament's sides are teams
  * (0282), so `ownBoutSide` reads its winner from `winner_team_id`. The phase's type and the bout's
  * copy of its rules (`BOUT_RULES`) say how many rounds it is fought over (`matchFormatContext`).
+ * A duel bout's points read its duels and its forfeit records (`seriesPoints`, calls 19, 24).
  */
 export const TEAM_BOUT_SELECT =
   'id, status, red_team_id, blue_team_id, winner_team_id, end_reason, red_score, blue_score, ' +
-  'match_number_label, scheduled_at, red_round_wins, blue_round_wins, ' +
+  'match_number_label, scheduled_at, red_round_wins, blue_round_wins, rounds_json, current_round, ' +
   `${TEAM_SIDE_EMBEDS}, ` +
   `phases!inner(type,tournament_id,config_json,tournaments(weapon)),${ROUND_CODE_EMBEDS}, ` +
-  BOUT_RULES;
+  `${BOUT_RULES}, ` +
+  'match_forfeits(score_policy, reason, voided_at, replaced_at)';
+
+/**
+ * The `score_policy` of the bout's live forfeit (call 24), null when it has none. A forfeit only:
+ * the table holds result overrides too, and an override never enters the points (call 25, the
+ * standings' own filter, `FORFEIT_REASONS`).
+ */
+function liveForfeitPolicy(row: Record<string, unknown>): string | null {
+  const records = (row['match_forfeits'] ?? []) as Array<Record<string, unknown>>;
+  const live = records.find(
+    (record) =>
+      record['voided_at'] == null &&
+      record['replaced_at'] == null &&
+      (FORFEIT_REASONS as readonly unknown[]).includes(record['reason']),
+  );
+  return (live?.['score_policy'] as string | undefined) ?? null;
+}
 
 /**
  * One bout from the team's side: its result from the stored winner, never from the scores. A bout
  * that runs rounds, as the scorer decides it (`runsRounds(seriesPlan(…))` over the bout's copy of
- * its rules), carries the rounds each side won: its board is only its last round's.
+ * its rules), carries the rounds each side won. Its points: a duel bout's, the sum of its duels
+ * (`boutPoints`); a best-of bout's, its last round's.
  */
 export function teamBoutOf(row: Record<string, unknown>, teamId: string): PublicTeamBout {
   const side = ownBoutSide(row, new Set([teamId]));
   const [own, other] = side.isRed ? (['red', 'blue'] as const) : (['blue', 'red'] as const);
   const opponent = row[`${other}_team`] as TeamEmbed | null | undefined;
   const { matchFormat, phaseType, matchNumberLabel } = matchFormatContext(row);
-  const series = runsRounds(seriesPlan({ phaseType, matchNumberLabel }, matchFormat));
+  const plan = seriesPlan({ phaseType, matchNumberLabel }, matchFormat);
+  const series = runsRounds(plan);
   const roundsWon = (color: 'red' | 'blue') =>
     series ? Number(row[`${color}_round_wins`] ?? 0) : null;
+  const board = {
+    red_score: Number(row['red_score'] ?? 0),
+    blue_score: Number(row['blue_score'] ?? 0),
+    current_round: (row['current_round'] as number | null | undefined) ?? null,
+    rounds_json: row['rounds_json'],
+    end_reason: (row['end_reason'] as string | null | undefined) ?? null,
+  };
+  const points = boutPoints(board, plan.duels, liveForfeitPolicy(row));
   return {
     matchId: row['id'] as string,
     roundCode: roundCodeFromMatchRow(row),
@@ -88,8 +118,8 @@ export function teamBoutOf(row: Record<string, unknown>, teamId: string): Public
     opponentColour: opponent?.color ?? null,
     status: row['status'] as string,
     outcome: side.outcome,
-    ownScore: Number(row[`${own}_score`] ?? 0),
-    opponentScore: Number(row[`${other}_score`] ?? 0),
+    ownScore: points[own],
+    opponentScore: points[other],
     ownRoundsWon: roundsWon(own),
     opponentRoundsWon: roundsWon(other),
   };

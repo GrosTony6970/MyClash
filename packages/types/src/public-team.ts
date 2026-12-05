@@ -117,7 +117,7 @@ export interface PublicTeamBout {
   status: string;
   /** The team's result from the stored winner, never from the scores; null until completed. */
   outcome: 'win' | 'loss' | 'draw' | null;
-  /** The board; on a bout of more than one round, its last round's. */
+  /** The board; on a best-of bout, its last round's; a duel bout's: the sum of its duels. */
   ownScore: number;
   opponentScore: number;
   /** The rounds each side won, on a bout of more than one round; null on a bout of one round. */

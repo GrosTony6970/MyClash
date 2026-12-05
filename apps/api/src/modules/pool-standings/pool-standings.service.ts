@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { FORFEIT_REASONS } from '@myclash/rulesets';
+import { FORFEIT_REASONS, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import type { StandingsColumn, RankingRule, Exchange, Ruleset } from '@myclash/rulesets';
 import { afterblowModeInForce } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
@@ -91,6 +91,9 @@ export class PoolStandingsService {
     const rulesetConfig =
       (tournament as { ruleset_config?: Record<string, unknown> | null }).ruleset_config ?? {};
     const runtimeConfig = { ...rulesetConfig, afterblowMode };
+    // The tables follow the Tournament's format of now (`bout-rules.ts`; call 26).
+    const duels =
+      normalizeMatchFormatConfig(rulesetConfig['matchFormat'] ?? {}).teamDuels !== undefined;
 
     // Resolve through RulesetResolver rather than the in-memory registry. The
     // registry only ever holds the built-ins (TF_v1, Generic_PointsCap), so an
@@ -159,7 +162,7 @@ export class PoolStandingsService {
     const { data: matches, error: matchesError } = await this.supabase.service
       .from('matches')
       .select(
-        'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason',
+        'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason, rounds_json, current_round',
       )
       .eq('phase_id', phaseId);
     if (matchesError) throw databaseFailed('the read of matches', matchesError);
@@ -173,6 +176,8 @@ export class PoolStandingsService {
     const completedMatchIds = matchRows.filter((m) => m.status === 'completed').map((m) => m.id);
     const exchangesByMatch = new Map<string, Exchange[]>();
     const forfeitCountByReg = new Map<string, number>();
+    // The live forfeit's policy, per bout: what a duel bout's points read (call 24).
+    const forfeitPolicyByMatch = new Map<string, string>();
     if (completedMatchIds.length > 0) {
       const { data: exRows, error: exErr } = await this.supabase.service
         .from('exchanges')
@@ -204,7 +209,7 @@ export class PoolStandingsService {
 
       const { data: ffRows, error: ffErr } = await this.supabase.service
         .from('match_forfeits')
-        .select('forfeiting_registration_id, forfeiting_team_id')
+        .select('match_id, forfeiting_registration_id, forfeiting_team_id, score_policy')
         .in('match_id', completedMatchIds)
         // match_forfeits also holds result OVERRIDES, which are not forfeits:
         // counting one would deduct an F from a fighter whose result was
@@ -215,9 +220,12 @@ export class PoolStandingsService {
         .is('replaced_at', null);
       if (ffErr) throw databaseFailed('the read of match_forfeits', ffErr);
       for (const r of (ffRows ?? []) as Array<{
+        match_id: string;
         forfeiting_registration_id: string | null;
         forfeiting_team_id: string | null;
+        score_policy: string;
       }>) {
+        forfeitPolicyByMatch.set(r.match_id, r.score_policy);
         // The side that forfeited: a Registration or a team, exactly one
         // (`match_forfeits_forfeiting_one_kind`, 0282).
         const side = sideKey(r.forfeiting_registration_id, r.forfeiting_team_id);
@@ -229,7 +237,9 @@ export class PoolStandingsService {
     // 5. Per-pool standings.
     const perPool = poolRows.map((pool) => {
       const poolMatches = matchRows.filter((m) => m.pool_id === pool.id);
-      const completed = poolMatches.filter((m) => m.status === 'completed');
+      const completed = poolMatches
+        .filter((m) => m.status === 'completed')
+        .map((m) => ({ ...m, forfeit_policy: forfeitPolicyByMatch.get(m.id) ?? null }));
       const poolStatus: 'in_progress' | 'completed' =
         poolMatches.length > 0 && completed.length === poolMatches.length
           ? 'completed'
@@ -245,6 +255,7 @@ export class PoolStandingsService {
         ruleset,
         runtimeConfig,
         afterblowMode,
+        duels,
       ).map(withSide);
       return { poolId: pool.id, poolName: pool.name, status: poolStatus, rows };
     });
@@ -269,7 +280,8 @@ export class PoolStandingsService {
     forfeitCountByReg: Map<string, number>,
     ruleset: Ruleset,
     runtimeConfig: unknown,
-    afterblowMode: 'full' | 'deductive' = 'full',
+    afterblowMode: 'full' | 'deductive',
+    duels: boolean,
   ): StandingsRow[] {
     // The body lives in compute-rows.ts so the Swiss standings can reuse it.
     // `forceScore` is deliberately NOT set: the pool path calls the ruleset for
@@ -286,6 +298,7 @@ export class PoolStandingsService {
       ruleset,
       runtimeConfig,
       afterblowMode,
+      duels,
     });
   }
 }
