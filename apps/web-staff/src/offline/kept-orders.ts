@@ -46,16 +46,34 @@ export function isPairOf(pairTeamIds: readonly string[], teamIds: readonly strin
 }
 
 /**
+ * Does a stored pair hold teams whose places each carry a number? The one guard of a kept pair and
+ * a queued one (T9 review P2-3): the store or a server this pad does not know can hold another
+ * shape, and a throw here would stop the bout's Start, "Change fighter" and swap due.
+ */
+export function isPairShape(value: unknown): value is { teams: { places: unknown[] }[] } {
+  const teams = (value as { teams?: unknown } | null | undefined)?.teams;
+  const isPlace = (place: unknown) =>
+    typeof (place as { position?: unknown } | null)?.position === 'number';
+  return (
+    Array.isArray(teams) &&
+    teams.every((team: { places?: unknown } | null) => {
+      const places = team?.places;
+      return Array.isArray(places) && places.every(isPlace);
+    })
+  );
+}
+
+/**
  * The pair the tablet keeps for the bout, when its two teams are `teamIds`, the bout's two teams
- * now (`isPairOf`); else null: none kept, no pair, or a pair of other teams (a re-fill since,
- * until the next read says so).
+ * now (`isPairOf`); else null: none kept, no pair, a damaged one, or a pair of other teams (a
+ * re-fill since, until the next read says so).
  */
 export async function keptPairOf(
   matchId: string,
   teamIds: readonly string[],
 ): Promise<DeclaredOrders | null> {
   const pair = (await db.reads.get(keptOrdersKey(matchId)))?.body as DeclaredOrders | null;
-  if (!pair) return null;
+  if (!isPairShape(pair)) return null;
   const teams = pair.teams.map((team) => team.teamId);
   return isPairOf(teams, teamIds) ? pair : null;
 }

@@ -93,6 +93,32 @@ describe('ordersIn', () => {
     expect((await ordersIn('m1', TEAMS))?.clientUuid).toBe('kept');
   });
 
+  // T9 review P2-3: these reads run at every Start, round Start, "Change fighter" and swap due of a
+  // team bout; a throw there makes the press 'not_saved'. A damaged shape is no pair.
+  const lyonWith = (places: unknown) => ({ ...LYON_ORDER, places });
+  const NO_POSITION = [{ teamSlotId: 'slot-anna', name: 'Anna' }];
+  it.each([
+    ['a null team', [null, PARIS_ORDER]],
+    ['places that are no array', [lyonWith('slot-anna'), PARIS_ORDER]],
+    ['a place with no number', [lyonWith(NO_POSITION), PARIS_ORDER]],
+  ])('a queued pair with %s is no pair, and no throw', async (_shape, teams) => {
+    await addOrders({ teams, replaces: null } as unknown as OrdersChange);
+    expect(await ordersIn('m1', TEAMS)).toBeNull();
+  });
+
+  it.each([
+    ['no teams', { clientUuid: 'kept' }],
+    ['a null team', { ...pairAnswer('kept'), teams: [null, pairAnswer('kept').teams[1]] }],
+    ['places that are no array', { ...pairAnswer('kept'), teams: [lyonWith(null), PARIS_ORDER] }],
+    [
+      'a place with no number',
+      { ...pairAnswer('kept'), teams: [lyonWith(NO_POSITION), PARIS_ORDER] },
+    ],
+  ])('a kept pair with %s is none, and no throw', async (_shape, body) => {
+    await keep(body as unknown as DeclaredOrders);
+    expect(await ordersIn('m1', TEAMS)).toBeNull();
+  });
+
   it('a held pair is none: refused, it never comes back (Call 17)', async () => {
     await keep(pairAnswer('kept'));
     const row = await addOrders();
