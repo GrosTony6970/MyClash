@@ -14,7 +14,7 @@ import { buttonValuesOf, clockLocks, lockedChanges, scoringDiff } from './scorin
  * alone is one entry, and a leaf nobody listed is still one `unknown` entry.
  */
 
-// A FULL match format: every per-phase key carries a Swiss value, so the Swiss paths are leaves.
+// A FULL match format: every Swiss phase is set (teamDuels has none), so Swiss paths are leaves.
 const matchFormat = {
   pointCap: 7,
   scoringDirection: 'normal',
@@ -34,6 +34,7 @@ const matchFormat = {
   venuesPerRound: { pool: 5, swiss: 5, bracket: 5, finals: 7 },
   stopWhenDecided: true,
   teamSwap: { count: 'seconds', every: 30, who: 'together' },
+  teamDuels: { pool: { count: 4 }, bracket: { count: 3 }, finals: { count: 5 } },
 };
 const grammar = {
   targets: [

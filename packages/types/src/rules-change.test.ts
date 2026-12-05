@@ -92,13 +92,16 @@ describe('formatPhaseOfPath', () => {
     ['matchFormat.venuesPerRound.swiss', 'swiss'],
     ['matchFormat.venuesPerRound.bracket', 'bracket'],
     ['matchFormat.venuesPerRound.finals', 'finals'],
+    ['matchFormat.teamDuels.pool', 'pool'],
+    ['matchFormat.teamDuels.bracket', 'bracket'],
+    ['matchFormat.teamDuels.finals', 'finals'],
   ] as const)('reads %s as the %s phase', (path, phase) => {
     expect(formatPhaseOfPath(path)).toBe(phase);
   });
 
   it('gives every other path no phase', () => {
     const phased = RULES_CHANGE_PATHS.filter((path) => formatPhaseOfPath(path) !== null);
-    expect(phased).toHaveLength(16);
+    expect(phased).toHaveLength(19);
     expect(formatPhaseOfPath('matchFormat.pointCap')).toBeNull();
     expect(formatPhaseOfPath('matchFormat.scoringUnit')).toBeNull();
     expect(formatPhaseOfPath('matchFormat.stopWhenDecided')).toBeNull();
@@ -221,6 +224,25 @@ describe('rulesChangeLines', () => {
         'Swap rule, every: 3 → 5',
       ]);
     });
+  });
+
+  it('words a duels phase as changed: its value is an object (call 22)', () => {
+    const duels = { count: 4, fightAll: true };
+    const changes = [
+      change('matchFormat.teamDuels.pool', undefined, duels),
+      change('matchFormat.teamDuels.bracket', { ...duels, count: 3 }, duels),
+      change('matchFormat.teamDuels.finals', duels, undefined),
+    ];
+    expect(rulesChangeLines(changes, en)).toEqual([
+      'Duels (pools) changed',
+      'Duels (bracket) changed',
+      'Duels (finals) changed',
+    ]);
+    expect(rulesChangeLines(changes, fr)).toEqual([
+      'Modification : Duels (poules)',
+      'Modification : Duels (tableau)',
+      'Modification : Duels (finales)',
+    ]);
   });
 
   it('never shows a raw code: a value it cannot word reads as changed', () => {

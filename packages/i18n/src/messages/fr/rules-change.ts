@@ -45,6 +45,10 @@ export const rulesChange = {
     teamSwapCount: 'Règle de changement, comptée en',
     teamSwapEvery: 'Règle de changement, intervalle',
     teamSwapWho: 'Règle de changement, qui change',
+    // Brouillon (slice 6) : la série de duels d'un tournoi par équipes.
+    teamDuelsPool: 'Duels (poules)',
+    teamDuelsBracket: 'Duels (tableau)',
+    teamDuelsFinals: 'Duels (finales)',
     winBonus: 'Bonus de victoire',
     doublePenaltyFormula: 'Pénalité de double touche',
     scoreFormula: 'Formule de score',
