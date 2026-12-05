@@ -242,15 +242,16 @@ export const namedCorners = (match: MatchInfo): PickerCorner[] =>
  * numbers and "Change fighter"'s proposal come from them, so a pick that rewrites a mistaken
  * change takes the number of the Fighter on before it (ruling 1187), in both dialogs. "Who
  * starts?" still pre-fills with who is on now, from the union. `orders` is the bout's declared pair
- * this tablet holds (slice 5, call 11; null: none): each side's proposal and its Reserves' numbers
- * follow its team's Order.
+ * this tablet holds (slice 5, call 11; `ordersIn`; null: none): each side's proposal and its
+ * Reserves' numbers follow its team's Order. Both REQUIRED, with no default: every caller says
+ * which rows and which pair, so the compiler finds one that forgets the pair.
  */
 export function questionOf(
   match: MatchInfo,
   union: readonly UnionRow[],
   occasion: WhoStartsOccasion,
-  standing: Readonly<Record<string, readonly UnionRow[]>> = {},
-  orders: DeclaredOrders | null = null,
+  standing: Readonly<Record<string, readonly UnionRow[]>>,
+  orders: DeclaredOrders | null,
 ): WhoStartsQuestion | null {
   const sides = namedSides(match).flatMap(({ corner, teamId, team, teamName }) => {
     const entries = pickerEntries(team);

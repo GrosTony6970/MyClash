@@ -23,13 +23,22 @@ import { answerSwap } from './swap-answers';
  *
  * `answer`: the swap due on the side at the ask (call 12), answered in this transaction: the change
  * and its answer land together or not at all. A pick of who is on writes no row, and still answers.
+ *
+ * `teamIds`: the bout's two team ids now (slice 5, Call 32). A Reserve's number follows the declared
+ * pair only when its two teams are these, the same test as the preview's (`readStandingRows`).
  */
 export function queueLineup(
-  change: { matchId: string; bout: BoutNames; pick: LineupPick; answer?: SwapDue },
+  change: {
+    matchId: string;
+    bout: BoutNames;
+    teamIds: readonly string[];
+    pick: LineupPick;
+    answer?: SwapDue;
+  },
   at: TabletTime = tabletTime(),
 ): Promise<OutboxEntry | null> {
   return db.transaction('rw', [db.outbox, db.reads, db.rejected, db.synced], async () => {
-    const decided = await turnFor(change.matchId, change.pick);
+    const decided = await turnFor(change.matchId, change.pick, change.teamIds);
     if (change.answer) await answerSwap(change.matchId, [change.answer]);
     if (decided === null) return null;
     const row = lineupRow({ ...change, lineup: { ...change.pick, ...decided } }, at);

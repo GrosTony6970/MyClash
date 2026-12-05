@@ -67,7 +67,7 @@ describe('a Reserve’s number with an Order', () => {
     const rows = [on(1, 1, 'slot-anna')];
     expect(dansNumber(rows)).toEqual({ shown: 2, written: 2 });
     // Without the Order he takes the leaving Fighter's number.
-    expect(reserveNumberOf(rows, LYON, 'slot-dan')).toBe(1);
+    expect(reserveNumberOf(rows, LYON, 'slot-dan', null)).toBe(1);
   });
 
   it('Dan who took 1 earlier in this Match keeps 1 (ruling 1282 before the Order)', () => {

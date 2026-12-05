@@ -22,7 +22,13 @@ const PARIS_R1 = 'team-paris:r1:s0';
 /** The official picks Anna for Lyon, answering `answer`. */
 const pickAnna = (answer?: { key: string; k: number }) =>
   queueLineup(
-    { matchId: 'm1', bout: BOUT, pick: { teamId: LYON, teamName: 'Lyon', ...ANNA }, answer },
+    {
+      matchId: 'm1',
+      bout: BOUT,
+      teamIds: [LYON, 'team-paris'],
+      pick: { teamId: LYON, teamName: 'Lyon', ...ANNA },
+      answer,
+    },
     AT_TEN,
   );
 

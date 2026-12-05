@@ -23,13 +23,14 @@ export function declaredNumberOf(
  * it rewrites): the first number she took in this Match (ruling 1282), else the number the team's
  * declared Order gives her (slice 5, call 11), else the number of the Fighter who leaves (rulings
  * 1191, 1204: 1 with nobody on). On a rewrite the Fighter who leaves is the one on before the
- * corrected change (ruling 1187).
+ * corrected change (ruling 1187). `order` is REQUIRED (null: none): a number written with no order
+ * by a caller that forgot it would be permanent (ruling 1178).
  */
 export function reserveNumberOf(
   standing: readonly UnionRow[],
   teamId: string,
   teamSlotId: string | null,
-  order: TeamOrder | null = null,
+  order: TeamOrder | null,
 ): number {
   const taken = teamSlotId === null ? null : firstNumberOf(standing, teamId, teamSlotId);
   return taken ?? declaredNumberOf(order, teamSlotId) ?? onPisteOf(standing, teamId)?.position ?? 1;

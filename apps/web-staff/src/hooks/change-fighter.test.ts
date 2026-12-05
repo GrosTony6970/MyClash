@@ -42,7 +42,7 @@ const turns = (...on: Array<[number, string | null]>) =>
   );
 
 const lyonOf = (union: ReturnType<typeof turns>, match = TEAM_BOUT) =>
-  questionOf(match, union, CHANGE_RED)?.sides[0];
+  questionOf(match, union, CHANGE_RED, {}, null)?.sides[0];
 
 /** The changes in the queue, as `turn position teamSlotId`. */
 async function queue(): Promise<string[]> {
@@ -86,11 +86,11 @@ describe('when "Change fighter" is live', () => {
   });
 
   it('asks its one side only, and only a team with a named member', () => {
-    expect(questionOf(TEAM_BOUT, [], CHANGE_RED)?.sides.map((side) => side.corner)).toEqual([
-      'red',
-    ]);
+    expect(
+      questionOf(TEAM_BOUT, [], CHANGE_RED, {}, null)?.sides.map((side) => side.corner),
+    ).toEqual(['red']);
     const noNames = { ...TEAM_BOUT, redTeam: { size: 3, members: [] } };
-    expect(questionOf(noNames, [], CHANGE_RED)).toBeNull();
+    expect(questionOf(noNames, [], CHANGE_RED, {}, null)).toBeNull();
   });
 });
 

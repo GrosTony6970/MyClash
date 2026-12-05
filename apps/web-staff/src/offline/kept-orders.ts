@@ -36,9 +36,19 @@ export async function keepOrdersIn(
 }
 
 /**
+ * Are a pair's teams (`pairTeamIds`) the bout's two teams now (`teamIds`)? Compared as a set: a
+ * pair lists its teams by team id, not by colour. The one test of a kept pair and a queued one.
+ */
+export function isPairOf(pairTeamIds: readonly string[], teamIds: readonly string[]): boolean {
+  const sides = new Set(teamIds);
+  const held = new Set(pairTeamIds);
+  return sides.size === 2 && held.size === 2 && [...sides].every((id) => held.has(id));
+}
+
+/**
  * The pair the tablet keeps for the bout, when its two teams are `teamIds`, the bout's two teams
- * now; else null: none kept, no pair, or a pair of other teams (a re-fill since, until the next
- * read says so). Compared as a set: a pair lists its teams by team id, not by colour.
+ * now (`isPairOf`); else null: none kept, no pair, or a pair of other teams (a re-fill since,
+ * until the next read says so).
  */
 export async function keptPairOf(
   matchId: string,
@@ -46,8 +56,6 @@ export async function keptPairOf(
 ): Promise<DeclaredOrders | null> {
   const pair = (await db.reads.get(keptOrdersKey(matchId)))?.body as DeclaredOrders | null;
   if (!pair) return null;
-  const sides = new Set(teamIds);
-  const held = new Set(pair.teams.map((team) => team.teamId));
-  const same = sides.size === 2 && held.size === 2 && [...sides].every((id) => held.has(id));
-  return same ? pair : null;
+  const teams = pair.teams.map((team) => team.teamId);
+  return isPairOf(teams, teamIds) ? pair : null;
 }

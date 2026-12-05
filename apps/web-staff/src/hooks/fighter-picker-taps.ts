@@ -35,23 +35,26 @@ export type AskOccasion = Exclude<WhoStartsOccasion, SwapOccasion>;
 export type PickerQuestion = WhoStartsQuestion | SwapQuestion;
 
 /**
+ * The bout's two team ids now: the declared pair is used only when its two teams are these (slice
+ * 5, Call 32), by the question and by the write alike. Never `match.orders` (Call 25).
+ */
+export const boutTeamIds = (match: MatchInfo): string[] =>
+  [match.redTeamId, match.blueTeamId].filter((teamId): teamId is string => !!teamId);
+
+/**
  * The question, read from the tablet at the tap. A bout with no named side reads nothing. Each
- * named side's rows are read without the change a pick now rewrites (`readStandingRows`), so a
+ * side's rows are read without the change a pick now rewrites (`readStandingRows`), so a
  * correction's leaving Fighter is the one on before the mistaken pick (ruling 1187), at "Change
- * fighter" and at "Who starts?" alike.
+ * fighter" and at "Who starts?" alike; with them, in the same read, the declared pair of the
+ * bout's two teams (`ordersIn`), which "next" and a Reserve's number follow.
  */
 export function questionFor(
   match: MatchInfo,
   occasion: WhoStartsOccasion,
 ): Promise<WhoStartsQuestion | null> {
-  const corners = namedCorners(match);
-  if (corners.length === 0) return Promise.resolve(null);
-  const teamIds = corners.flatMap((corner) => {
-    const teamId = corner === 'red' ? match.redTeamId : match.blueTeamId;
-    return teamId ? [teamId] : [];
-  });
-  return readStandingRows(match.id, teamIds).then(({ union, standing }) =>
-    questionOf(match, union, occasion, standing),
+  if (namedCorners(match).length === 0) return Promise.resolve(null);
+  return readStandingRows(match.id, boutTeamIds(match)).then(({ union, standing, orders }) =>
+    questionOf(match, union, occasion, standing, orders),
   );
 }
 
@@ -164,10 +167,11 @@ export async function answerThen(
   if (!isAnswered(question, picks)) return 'unanswered';
   const bout = boutNames(match);
   const { changes, answers } = writesOf(question, picks);
+  const teamIds = boutTeamIds(match);
   const written = await writeHit(
     async () => {
       for (const change of changes) {
-        await queueLineup({ matchId: match.id, bout, ...change });
+        await queueLineup({ matchId: match.id, bout, teamIds, ...change });
       }
       if (answers.length > 0) await answerSwap(match.id, answers);
     },

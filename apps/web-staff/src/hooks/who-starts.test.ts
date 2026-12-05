@@ -100,6 +100,7 @@ describe('the Start of a team bout', () => {
     await queueLineup({
       matchId: 'm1',
       bout: BOUT,
+      teamIds: ['team-lyon', 'team-paris'],
       pick: {
         teamId: 'team-paris',
         teamName: 'Paris',
@@ -222,6 +223,7 @@ describe('"Start round 2" after a change of fighter at the halt', () => {
     queueLineup({
       matchId: 'm1',
       bout: BOUT,
+      teamIds: ['team-lyon', 'team-paris'],
       pick: {
         teamId: 'team-lyon',
         teamName: 'Lyon',

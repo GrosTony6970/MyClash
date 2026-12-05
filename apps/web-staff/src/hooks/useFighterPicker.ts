@@ -14,7 +14,9 @@
  * question read as a rewrite is then a new change. So the pick carries WHO was picked, never a
  * Reserve's number: the turn, the rewrite and the number are decided together in the one
  * transaction that writes the change (`queueLineup` → `turnFor`, call 5). A new change takes the
- * number of who is on at Confirm; the dialog's preview may then differ from what is written.
+ * number of who is on at Confirm; the dialog's preview may then differ from what is written. So
+ * with a declared pair kept or queued between them (slice 5): the write follows the pair the store
+ * holds at Confirm (`ordersIn`, read in that transaction).
  *
  * Confirm writes the changes, then runs what was asked for (the Start, or the round press; nothing
  * for "Change fighter"), so the queue holds the line-up before the press. Cancel writes nothing.
