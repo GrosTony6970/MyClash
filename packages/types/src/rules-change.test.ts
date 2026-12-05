@@ -50,10 +50,12 @@ function translator(tree: Tree): Translate {
 
 let en: Translate;
 let fr: Translate;
+// Vite transforms the whole i18n dictionary here: well under a second alone, past the default
+// 10 s under the full chain's load. 60 s, so a loaded machine is not a red.
 beforeAll(async () => {
   en = translator(await commonOf('en'));
   fr = translator(await commonOf('fr'));
-});
+}, 60_000);
 
 const change = (path: RulesChangePath, before: unknown, after: unknown): RulesChange => ({
   path,

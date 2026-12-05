@@ -34,7 +34,9 @@ const dist = (body) => ({
   'forfeit-rules-change.js': 'exports.RULES_SAVE_KEYS = [];',
 });
 
-describe('check-root-barrel', () => {
+// Each case starts a Node process: under 130 ms alone, 6 s once under the full chain's load, past
+// the default 5 s. 30 s a case, so a loaded machine is not a red.
+describe('check-root-barrel', { timeout: 30_000 }, () => {
   it('passes a root that reaches its modules and other packages, never the rules-lock code', () => {
     expect(run(dist('')).status).toBe(0);
   });
