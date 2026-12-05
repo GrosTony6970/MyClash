@@ -9,6 +9,7 @@ import { saveBody, type TournamentBasics } from './basics-save';
 const FORM: TournamentBasics = {
   entrantKind: 'team',
   teamDefaultSize: 3,
+  blindLineUp: true,
   name: 'Team Longsword',
   slug: 'team-longsword',
   weapon: null,
@@ -36,6 +37,12 @@ describe('the Basics Save of a team Tournament', () => {
     const individual = { ...FORM, entrantKind: 'individual' as const };
     expect(saveBody(individual, STORED, 'individual').body).not.toHaveProperty('entrantKind');
     expect(saveBody(individual, STORED, 'team').body).toHaveProperty('entrantKind', 'individual');
+  });
+
+  it('sends the blind line-up on a team body only: a hidden field is not sent', () => {
+    expect(saveBody(FORM, STORED, 'team').body).toHaveProperty('blindLineUp', true);
+    const individual = { ...FORM, entrantKind: 'individual' as const };
+    expect(saveBody(individual, STORED, 'team').body).not.toHaveProperty('blindLineUp');
   });
 
   it('an individual Tournament sends the change, and stores it', () => {

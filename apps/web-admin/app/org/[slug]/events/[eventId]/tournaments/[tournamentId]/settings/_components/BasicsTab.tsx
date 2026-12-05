@@ -243,6 +243,8 @@ export function BasicsTab({
         onKind={(entrantKind) => setData({ ...data, entrantKind })}
         teamDefaultSize={textOf(data.teamDefaultSize)}
         onTeamDefaultSize={(text) => setData({ ...data, teamDefaultSize: numberOrNull(text) })}
+        blindLineUp={data.blindLineUp}
+        onBlindLineUp={(blindLineUp) => setData({ ...data, blindLineUp })}
         fixed={entrantCount > 0}
         disabled={readOnly}
       />

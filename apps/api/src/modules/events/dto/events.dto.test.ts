@@ -167,3 +167,16 @@ describe('the forfeit rules are no Tournament setting any more (rulings 63-76)',
     expect(CreateTournamentDto.schema.safeParse(withPolicy).success).toBe(false);
   });
 });
+
+// A team Tournament's blind line-up (0301): a create and a save take it, as a boolean only.
+describe('the blind line-up switch', () => {
+  it.each([
+    ['a create', CreateTournamentDto.schema, { name: 'Team Sabre', slug: 'team-sabre' }],
+    ['a save', schema, {}],
+  ])('%s takes it on or off, and refuses anything else', (_door, door, body) => {
+    expect(door.safeParse({ ...body, blindLineUp: true }).success).toBe(true);
+    expect(door.safeParse({ ...body, blindLineUp: false }).success).toBe(true);
+    expect(door.safeParse({ ...body, blindLineUp: null }).success).toBe(false);
+    expect(door.safeParse({ ...body, blindLineUp: 'on' }).success).toBe(false);
+  });
+});

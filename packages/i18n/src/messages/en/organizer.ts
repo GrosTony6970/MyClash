@@ -785,6 +785,9 @@ export const organizer = {
       settled: 'This tournament has entrants now, so its kind cannot change.',
       teamDefaultSize: 'Default team size',
       forfeitNotForTeams: 'The automatic forfeit rules do not act on teams.',
+      blindLineUp: 'Blind line-up',
+      blindLineUpHelp:
+        "At the Start of each bout, each team's order is entered on the tablet without the other team seeing it, then both are shown.",
       maxTeams: 'Max teams',
       badge: 'Team',
       teamNotSupported: 'Double elimination and Swiss do not take teams yet.',

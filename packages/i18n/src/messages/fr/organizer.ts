@@ -783,6 +783,9 @@ export const organizer = {
       settled: 'Ce tournoi a maintenant des participants : son type ne peut plus changer.',
       teamDefaultSize: "Taille d'équipe par défaut",
       forfeitNotForTeams: "Les règles de forfait automatiques ne s'appliquent pas aux équipes.",
+      blindLineUp: "Ordre de passage à l'aveugle",
+      blindLineUpHelp:
+        "Au début de chaque assaut, l'ordre de chaque équipe est saisi sur la tablette sans que l'autre équipe le voie, puis les deux sont montrés.",
       maxTeams: 'Équipes max.',
       badge: 'Équipe',
       teamNotSupported:

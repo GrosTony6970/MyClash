@@ -131,6 +131,7 @@ const q = <T extends Element>(selector: string) => container.querySelector<T>(se
 const radio = (kind: string) => q<HTMLInputElement>(`input[name="entrant-kind"][value="${kind}"]`)!;
 const input = (label: string) => q<HTMLInputElement>(`input[aria-label="${label}"]`);
 const forfeitBlock = () => q('[data-testid="forfeit-injury-score"]');
+const blindLineUp = () => q<HTMLInputElement>('[data-testid="blind-line-up"]');
 
 async function pick(kind: string) {
   await act(async () => radio(kind).click());
@@ -170,6 +171,7 @@ describe('the kind of entrant in Step 1 of the wizard', () => {
       maxParticipants: 8,
       entrantKind: 'team',
       teamDefaultSize: 3,
+      blindLineUp: false,
     });
     expect(context.refetchEvents).toHaveBeenCalledTimes(1);
   });
@@ -223,8 +225,43 @@ describe('the kind of entrant in Step 1 of the wizard', () => {
       color: null,
       maxParticipants: 8,
       teamDefaultSize: 4,
+      blindLineUp: false,
     });
     expect(context.refetchEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('the blind line-up shows on a team Tournament only, and a team create sends it', async () => {
+    await openStep(null);
+    expect(blindLineUp()).toBeNull();
+    await fill('[data-testid="tournament-name"]', 'Team Longsword');
+    await pick('team');
+    expect(blindLineUp()!.checked).toBe(false);
+    expect(container.textContent).toContain('Blind line-up');
+    await act(async () => blindLineUp()!.click());
+    await next();
+
+    expect(sent[0]!.body).toMatchObject({ entrantKind: 'team', blindLineUp: true });
+  });
+
+  it('an individual create sends no blind line-up, even one ticked before the switch back', async () => {
+    await openStep(null);
+    await fill('[data-testid="tournament-name"]', 'Sabre');
+    await pick('team');
+    await act(async () => blindLineUp()!.click());
+    await pick('individual');
+    expect(blindLineUp()).toBeNull();
+    await next();
+
+    expect(sent[0]!.body).not.toHaveProperty('blindLineUp');
+    expect(sent[0]!.body).not.toHaveProperty('entrantKind');
+  });
+
+  it('a resumed draft keeps its blind line-up, and saves it', async () => {
+    draft = { ...TEAM_DRAFT, blind_line_up: true };
+    await openStep('t1');
+    expect(blindLineUp()!.checked).toBe(true);
+    await next();
+    expect(sent[0]!.body).toHaveProperty('blindLineUp', true);
   });
 
   it('a resumed draft that holds entrants closes the choice, says why, and sends no kind', async () => {

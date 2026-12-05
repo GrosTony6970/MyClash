@@ -86,6 +86,38 @@ describe('the create', () => {
     expect(error.getResponse()).toMatchObject({ code: 'entrant_kind_field', field });
     expect(inserted()).toBeNull();
   });
+
+  it('writes a team Tournament with the blind line-up on, and an individual one with it off', async () => {
+    const team = seedHarness();
+    await team.svc.createTournament(
+      'e1',
+      { ...BODY, entrantKind: 'team', teamDefaultSize: 3, blindLineUp: true } as never,
+      'u1',
+    );
+    expect(team.inserted()).toMatchObject({ entrant_kind: 'team', blind_line_up: true });
+
+    const individual = seedHarness();
+    await individual.svc.createTournament('e1', BODY as never, 'u1');
+    expect(individual.inserted()).toMatchObject({
+      entrant_kind: 'individual',
+      blind_line_up: false,
+    });
+  });
+
+  it('refuses an individual Tournament with the blind line-up on, and writes nothing', async () => {
+    const { svc, inserted } = seedHarness();
+
+    const error = await refusalOf(
+      svc.createTournament('e1', { ...BODY, blindLineUp: true } as never, 'u1'),
+    );
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.getResponse()).toMatchObject({
+      code: 'entrant_kind_field',
+      field: 'blindLineUp',
+    });
+    expect(inserted()).toBeNull();
+  });
 });
 
 describe('the save', () => {
@@ -99,14 +131,44 @@ describe('the save', () => {
     ]);
   });
 
-  it('switches a team Tournament to individual, clearing its team size', async () => {
-    const h = harness(TEAM);
+  it('switches a team Tournament to individual, clearing its team size and its blind line-up', async () => {
+    const h = harness({ ...TEAM, blind_line_up: true });
 
     await h.svc.updateTournament('t1', { entrantKind: 'individual' } as never, 'u1');
 
     const [write] = writesTo(h.db, 'tournaments');
-    expect(write?.row).toMatchObject({ entrant_kind: 'individual', team_default_size: null });
+    expect(write?.row).toMatchObject({
+      entrant_kind: 'individual',
+      team_default_size: null,
+      blind_line_up: false,
+    });
     expect(write?.row).not.toHaveProperty('max_waitlist');
+  });
+
+  it('turns the blind line-up on and off, and a save that does not send it leaves it', async () => {
+    const on = harness(TEAM);
+    await on.svc.updateTournament('t1', { blindLineUp: true } as never, 'u1');
+    expect(writesTo(on.db, 'tournaments')[0]?.row).toMatchObject({ blind_line_up: true });
+
+    const off = harness({ ...TEAM, blind_line_up: true });
+    await off.svc.updateTournament('t1', { blindLineUp: false } as never, 'u1');
+    expect(writesTo(off.db, 'tournaments')[0]?.row).toMatchObject({ blind_line_up: false });
+
+    const named = harness({ ...TEAM, blind_line_up: true });
+    await named.svc.updateTournament('t1', { name: 'Team Sabre' } as never, 'u1');
+    expect(writesTo(named.db, 'tournaments')[0]?.row).not.toHaveProperty('blind_line_up');
+  });
+
+  it('refuses the blind line-up on a STORED individual Tournament, and writes nothing', async () => {
+    const h = harness(INDIVIDUAL);
+
+    const error = await refusalOf(
+      h.svc.updateTournament('t1', { blindLineUp: true } as never, 'u1'),
+    );
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.getResponse()).toMatchObject({ code: 'entrant_kind_field', field: 'blindLineUp' });
+    expect(writesTo(h.db, 'tournaments')).toEqual([]);
   });
 
   it.each([

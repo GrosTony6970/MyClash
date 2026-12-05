@@ -92,8 +92,24 @@ describe('the kind of entrant in the settings Basics tab', () => {
         penaltyRulesetId: 'pr-1',
         maxParticipants: 8,
         teamDefaultSize: 4,
+        blindLineUp: false,
       },
     ]);
+  });
+
+  it('a team Tournament reads its blind line-up and saves the change', async () => {
+    opened = await openTab('basics', { row: { ...TEAM, blind_line_up: true } });
+    const blind = () => q<HTMLInputElement>('[data-testid="blind-line-up"]')!;
+    expect(blind().checked).toBe(true);
+    await act(async () => blind().click());
+    await save();
+
+    expect(opened.saved).toEqual([expect.objectContaining({ blindLineUp: false })]);
+  });
+
+  it('an individual Tournament shows no blind line-up', async () => {
+    opened = await openTab('basics');
+    expect(q('[data-testid="blind-line-up"]')).toBeNull();
   });
 
   it('a switch to team sends the team body, and the menu reads the Event list again', async () => {
@@ -110,6 +126,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
         maxParticipants: null,
         entrantKind: 'team',
         teamDefaultSize: null,
+        blindLineUp: false,
       },
     ]);
     expect(eventListReads()).toBe(before + 1);
@@ -185,6 +202,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
         penaltyRulesetId: 'pr-1',
         maxParticipants: 8,
         teamDefaultSize: 3,
+        blindLineUp: false,
       },
     ]);
   });

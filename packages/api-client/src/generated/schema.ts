@@ -12537,6 +12537,7 @@ export interface components {
       /** @enum {string} */
       entrantKind?: 'individual' | 'team';
       teamDefaultSize?: number | null;
+      blindLineUp?: boolean;
     };
     UpdateTournamentDto: {
       name?: string;
@@ -12691,6 +12692,7 @@ export interface components {
       /** @enum {string} */
       entrantKind?: 'individual' | 'team';
       teamDefaultSize?: number | null;
+      blindLineUp?: boolean;
       audit?: {
         justification: string;
         confirm: string;
