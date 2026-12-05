@@ -22,12 +22,22 @@
  *     rule even when it leaves one number held by two persons' rows across the Match: Chloé took 1
  *     for Anna, Anna came back; Chloé, picked while Ben (2) is on, goes on as 1 again, not as
  *     Ben's 2.
+ *   - With the team's declared Order (slice 5, call 11), "next" follows the Order's places, and a
+ *     Reserve with no number yet takes the number the Order gives her before the leaving one's.
  *
  * The turn of each pick, a Reserve's number (`lib/reserve-number.ts`, the same rule this file
  * previews), and whether it is written at all (who is on already: nothing), are decided by the
  * queue in the transaction that writes it (`queueLineup`, call 5), never here.
  */
-import { onPisteOf, proposedFresh, type BoutTeam, type OnPiste } from '@myclash/types/lineups';
+import {
+  onPisteOf,
+  orderOf,
+  proposedFresh,
+  type BoutTeam,
+  type DeclaredOrders,
+  type OnPiste,
+  type TeamOrder,
+} from '@myclash/types/lineups';
 import type { SwapDue, UsedUp } from '@myclash/types/team-swap';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
@@ -36,7 +46,7 @@ import type { UnionRow } from '../offline/kept-lineups';
 import type { LineupPick } from '../offline/lineup-turn';
 import { namedMembers } from './bout-read';
 import { boutNames } from './held-hit';
-import { firstNumberOf } from './reserve-number';
+import { declaredNumberOf, firstNumberOf } from './reserve-number';
 import type { SwapDueSide } from './swap-cue';
 
 type Translate = Parameters<typeof onPisteLabel>[1];
@@ -64,7 +74,10 @@ export interface SideQuestion {
   number: number;
   /** The entry chosen when the dialog opens; null on a side that opens empty (rulings 1202, 1204). */
   chosen: string | null;
-  /** The first number each Reserve took in this Match, by her entry's key (ruling 1282). */
+  /**
+   * The number each Reserve goes on as whoever leaves, by her entry's key: the first she took in
+   * this Match (ruling 1282), else the one the team's declared Order gives her (slice 5, call 11).
+   */
   taken: Record<string, number>;
 }
 
@@ -135,7 +148,8 @@ export function reserveMark(number: number, t: Translate): string {
 
 /**
  * The number this entry goes on as, as the dialog shows it: its seat; for a Reserve, the first
- * number she took in this Match (ruling 1282), else the number a Reserve takes on this side. A
+ * number she took in this Match (ruling 1282), else the number the team's declared Order gives her
+ * (slice 5, call 11), else the number a Reserve takes on this side. A
  * preview: the queue decides a Reserve's number as it writes (`turnFor`, the same rule).
  */
 export function numberFor(side: SideQuestion, entry: PickerEntry): number {
@@ -143,16 +157,20 @@ export function numberFor(side: SideQuestion, entry: PickerEntry): number {
   return side.taken[entry.key] ?? side.number;
 }
 
-/** The first number each Reserve of this team took in this Match (`firstNumberOf`), by key. */
+/**
+ * The number each Reserve of this team goes on as whoever leaves, by key: the first she took in this
+ * Match (`firstNumberOf`, ruling 1282), else the one the team's Order gives her (slice 5, call 11).
+ */
 function takenBy(
   entries: readonly PickerEntry[],
   union: readonly UnionRow[],
   teamId: string,
+  order: TeamOrder | null,
 ): Record<string, number> {
   const taken: Record<string, number> = {};
   for (const { key, seat, teamSlotId } of entries) {
     if (seat !== null || teamSlotId === null) continue;
-    const number = firstNumberOf(union, teamId, teamSlotId);
+    const number = firstNumberOf(union, teamId, teamSlotId) ?? declaredNumberOf(order, teamSlotId);
     if (number !== null) taken[key] = number;
   }
   return taken;
@@ -174,7 +192,8 @@ function preChosen(entries: PickerEntry[], on: OnPiste | null, occasion: WhoStar
  * takes the leaving Fighter's number. With nobody on, nothing is pre-chosen and a Reserve takes
  * number 1 (ruling 1204). `union` holds the rows the change stands on (`readStandingRows`): when
  * the pick rewrites a mistaken change, the leaving Fighter is the one on before it (ruling 1187).
- * Under survivor the proposal skips the numbers used up (`usedUp`, call 22; `proposedFresh`).
+ * Under survivor the proposal skips the numbers used up (`usedUp`, call 22; `proposedFresh`). With
+ * the team's declared Order, the proposal follows it (slice 5, call 11).
  */
 function proposal(
   team: BoutTeam,
@@ -182,9 +201,10 @@ function proposal(
   union: readonly UnionRow[],
   teamId: string,
   usedUp: readonly number[],
+  order: TeamOrder | null,
 ) {
   const on = onPisteOf(union, teamId);
-  const next = proposedFresh(team, union, teamId, usedUp);
+  const next = proposedFresh(team, union, teamId, usedUp, order);
   if (on === null || next === null) return { chosen: null, number: on?.position ?? 1 };
   const entry = entries.find((one) =>
     next.teamSlotId === null
@@ -221,25 +241,30 @@ export const namedCorners = (match: MatchInfo): PickerCorner[] =>
  * by team, the rows a pick made now stands on (`readStandingRows`; the union where absent): the
  * numbers and "Change fighter"'s proposal come from them, so a pick that rewrites a mistaken
  * change takes the number of the Fighter on before it (ruling 1187), in both dialogs. "Who
- * starts?" still pre-fills with who is on now, from the union.
+ * starts?" still pre-fills with who is on now, from the union. `orders` is the bout's declared pair
+ * this tablet holds (slice 5, call 11; null: none): each side's proposal and its Reserves' numbers
+ * follow its team's Order.
  */
 export function questionOf(
   match: MatchInfo,
   union: readonly UnionRow[],
   occasion: WhoStartsOccasion,
   standing: Readonly<Record<string, readonly UnionRow[]>> = {},
+  orders: DeclaredOrders | null = null,
 ): WhoStartsQuestion | null {
   const sides = namedSides(match).flatMap(({ corner, teamId, team, teamName }) => {
     const entries = pickerEntries(team);
     const before = standing[teamId] ?? union;
-    const side = { corner, teamId, teamName, entries, taken: takenBy(entries, before, teamId) };
+    const order = orderOf(orders, teamId);
+    const taken = takenBy(entries, before, teamId, order);
+    const side = { corner, teamId, teamName, entries, taken };
     // "Swap due" asks each due side as "Change fighter" asks its one: on the next Fighter.
     if (occasion.kind === 'change' || occasion.kind === 'swap') {
       const asked =
         occasion.kind === 'change' ? [occasion.corner] : occasion.corners.map((due) => due.color);
       const usedUp = occasion.usedUp?.[corner] ?? [];
       return asked.includes(corner)
-        ? [{ ...side, ...proposal(team, entries, before, teamId, usedUp) }]
+        ? [{ ...side, ...proposal(team, entries, before, teamId, usedUp, order) }]
         : [];
     }
     const on = onPisteOf(union, teamId);

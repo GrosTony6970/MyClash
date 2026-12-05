@@ -18,6 +18,8 @@ export type TvBout = Pick<
   | 'redTeam'
   | 'blueTeam'
   | 'lineups'
+  | 'orders'
+  | 'awaitingRoundAdvance'
 >;
 
 export type TvColor = 'red' | 'blue';

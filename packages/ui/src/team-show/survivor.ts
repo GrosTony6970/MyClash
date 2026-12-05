@@ -4,10 +4,18 @@
  * The TV counts each hit by the points the server stored on it (`red_score_delta`,
  * `blue_score_delta`), which the scorer's one pricer wrote; the pad prices the same row from its
  * buttons with that pricer (`takenRowOf`), so the two agree (call 23). "Next" is the pad's own
- * proposal (`proposedFresh`) on the server's line-up rows.
+ * proposal (`proposedFresh`) on the server's line-up rows and declared pair.
  */
 import type { MatchFormatConfig } from '@myclash/types';
-import { onPisteOf, proposedFresh, type OnPiste, type OnPisteRow } from '@myclash/types/lineups';
+import {
+  onPisteOf,
+  orderOf,
+  placeOneOf,
+  proposedFresh,
+  type OnPiste,
+  type OnPisteRow,
+  type SlotStamp,
+} from '@myclash/types/lineups';
 import {
   pointsTaken,
   survivorInForce,
@@ -66,8 +74,14 @@ export function survivorCuesOnTv(
 
 /**
  * Who the tablet will propose at `color`'s next change, as the TV names it: `proposedFresh` past
- * the numbers survivor used up. Null for a side that is no team, a team with no named member
- * (ruling 723), line-ups not read, or nobody on yet. A Reserve keeps her number (ruling 1282).
+ * the numbers survivor used up, in the team's declared Order when the pair holds one (slice 5, call
+ * 11). Null for a side that is no team, a team with no named member (ruling 723), line-ups or the
+ * pair not read, or nobody on yet. A Reserve keeps her number (ruling 1282). A payload with no
+ * `orders` key (an API of before slice 5) follows the Slot order.
+ *
+ * At a round break (`awaitingRoundAdvance`) of a team with an Order, "Start round N" puts place 1
+ * on, nobody asked (ruling 1256; the pad's `placeOneOf`): the TV names place 1, unless it is on
+ * already (its rows landed before the round's press), when the next change is named as above.
  */
 export function nextOnTv(
   bout: TvBout,
@@ -77,13 +91,21 @@ export function nextOnTv(
   const team = teamOf(bout, color);
   const teamId = teamIdOf(bout, color);
   if (!team || team.members.length === 0 || !teamId || !Array.isArray(bout.lineups)) return null;
+  if (bout.orders === 'unknown') return null;
+  const named = (stamp: SlotStamp): OnPiste => {
+    const member = team.members.find(
+      (m) => m.teamSlotId !== null && m.teamSlotId === stamp.teamSlotId,
+    );
+    return { ...stamp, name: member?.name ?? null, removed: false };
+  };
+  const order = orderOf(bout.orders, teamId);
+  if (bout.awaitingRoundAdvance && order) {
+    const first = placeOneOf(team, bout.lineups, teamId, order);
+    if (onPisteOf(bout.lineups, teamId)?.position !== first.position) return named(first);
+  }
   const format: MatchFormatConfig | null | undefined = bout.matchFormat;
   const cues = format ? survivorCuesOnTv(bout, exchanges, bout.lineups) : null;
   const usedUp = format ? (usedUpNumbers(format, cues)?.[color] ?? []) : [];
-  const next = proposedFresh(team, bout.lineups, teamId, usedUp);
-  if (next === null) return null;
-  const member = team.members.find(
-    (m) => m.teamSlotId !== null && m.teamSlotId === next.teamSlotId,
-  );
-  return { ...next, name: member?.name ?? null, removed: false };
+  const next = proposedFresh(team, bout.lineups, teamId, usedUp, order);
+  return next === null ? null : named(next);
 }

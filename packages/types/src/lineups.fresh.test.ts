@@ -36,21 +36,24 @@ const ANNA_ON = [on(1, 1, 'slot-anna')];
 
 describe('proposedFresh', () => {
   it('nothing used up: the next number, as proposedNext', () => {
-    expect(proposedFresh(TEAM, ANNA_ON, LYON, [])).toEqual({ position: 2, teamSlotId: 'slot-ben' });
+    expect(proposedFresh(TEAM, ANNA_ON, LYON, [], null)).toEqual({
+      position: 2,
+      teamSlotId: 'slot-ben',
+    });
   });
 
   it('skips two used-up numbers in turn', () => {
-    expect(proposedFresh(TEAM, ANNA_ON, LYON, [2, 3])).toEqual({
+    expect(proposedFresh(TEAM, ANNA_ON, LYON, [2, 3], null)).toEqual({
       position: 4,
       teamSlotId: 'slot-dan',
     });
   });
 
   it('every other number used up: null, nothing is proposed', () => {
-    expect(proposedFresh(TEAM, ANNA_ON, LYON, [2, 3, 4])).toBeNull();
+    expect(proposedFresh(TEAM, ANNA_ON, LYON, [2, 3, 4], null)).toBeNull();
   });
 
   it('nobody on: null (ruling 1204)', () => {
-    expect(proposedFresh(TEAM, [], LYON, [2])).toBeNull();
+    expect(proposedFresh(TEAM, [], LYON, [2], null)).toBeNull();
   });
 });
