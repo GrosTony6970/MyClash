@@ -18,8 +18,9 @@ entry and a row that holds its bout are named apart from a tap" to the commit th
 slice 2 is built. Slice 3 is split in two (ruling 1237). Slice 3a (the swap rule and the cue) is
 built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) is built, 2026-12-04, on
 the same branch. Slice 4 is split in two: 4a (the team page and who scored) and 4b (the TV lines)
-are built, 2026-12-04, on the same branch. Slices 5 to 8 are not built; this design keeps their
-reasoning, and what 1a to 4b left them is listed under "Slices".
+are built, 2026-12-04, on the same branch. Slice 5 (blind line-up) is built, 2026-12-05, on the
+same branch. Slices 6 to 8 are not built; this design keeps their reasoning, and what 1a to 5 left
+them is listed under "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -1113,7 +1114,134 @@ Each slice is usable alone and lands as several single-concern commits.
 5. **Blind line-up.** The Tournament switch, the hidden entry of the two orders on the scorekeeper
    screen, the picker following the declared order. Needs slice 2. Works with no network.
 
-   Its tasks, in order:
+   **Slice 5 is BUILT** (rulings 1252-1257, 1306), 2026-12-05, branch `feat/team-tournaments`,
+   one pull request (no 5a/5b split), migration 0301. `docs/ARCHITECTURE.md` §5.2
+   (`match_orders`), §7.3, §7.4, §9.2 ("Who listens to `match_orders`") and §10.2 ("Blind
+   line-up", and "The declared pair before the Start" under "The team lines on the TV") say what
+   the code does; `docs/design/web-staff.md` and `docs/design/display-kiosk.md` say how it looks.
+   What shipped differs from the plan in these places:
+   - **The Start waits behind fewer unsent pairs** (plan call 31, amended by the controller after
+     the T8 review). The plan made a Start wait behind any unsent pair of its bout. Built, it
+     waits only behind an unsent pair that names `replaces` ("Enter again"), the only pair the
+     server refuses after a Start. A first pair and a skip make nothing wait: the server stores a
+     first pair after the Start, and writes the skip's mark whatever the bout's status. So a door
+     that keeps answering 5xx holds a Start only behind an "Enter again" pair.
+   - **Every refused pair is Discard only** (call 17, after review pass 2; the T0 text said this
+     of the second pair only). A Retry would put a refused pair back in the queue, and the
+     tablet's "next" would follow it again while the TV follows the server's. The inbox's Retry
+     and the bar's are refused for every `orders` row (`canSendAgain`), and so is a Retry through
+     the store (`requeueRejectedEntry`), which also closes an older gap: a single-row Retry of a
+     row `canSendAgain` refuses. `match_locked`, `event_results_frozen`, `FORBIDDEN` and
+     `match_not_found` on a pair say "ask an organiser", not "enter them again".
+   - **The bar's words** are one sentence true of both kinds of held row: "A change of fighter or
+     the orders were not recorded. Open Review" (`pad.lice.entryRefused`), with no new count.
+   - **"Enter again" on a pair still queued** (T10 review, the controller's option b). The plan
+     named the pair the screen showed. Built, a kept pair (the server's) is named itself, and a
+     pair still queued on this tablet passes on what it named: kept K, "Enter again", Q1 queued
+     offline, "Enter again" on Q1, then Q2 names K, never Q1, which the server never held.
+   - **The pair the tablet follows** prefers the kept pair, unless the queued one replaces it (T9
+     review): a queued pair the server will refuse never decides a Reserve's written number
+     (ruling 1178). A stored pair of another shape is none, never a throw.
+   - **Call 8 covers both windows.** A member's row that goes between the door's check and the
+     function's own read fails the call `orders_incomplete`; one that goes before the commit
+     fails it 23503. In both, the door checks the rows again and calls once more when the check
+     now clears a row; never more than two calls. The door takes `teams` and `skip` as null, as
+     the pad sends them.
+   - **The reveal's "Start" reads the pair at its tap** (T11 review I-1): place 1 comes from the
+     pair the tablet follows then, never from the pair the screen showed, so a refused pair never
+     puts Fighters on; with no pair left, nothing is pressed and the tablet says "Not saved on
+     this tablet. Tap it again." (the reveal's "Start" and the clock's Start alike; closing
+     review). A later read refreshes or closes the reveal, and a step's own read after its
+     Confirm goes the same way (closing review): after blue's Confirm, a kept pair found in place
+     of the pair just queued is shown with the "already entered" words, and a queued pair whose
+     teams no longer match the bout closes the dialog.
+   - **Every button of a step but Close ignores a tap for 500 ms** after its step appears (the
+     controller's call after the T11 review, widened in the closing fix wave): the main button
+     sits last, so a double tap or a second Enter acted on the next step, and a double tap on
+     "Enter again" landed on "Start without orders". The time is the page's clock
+     (`performance.now()`), which a clock correction does not move, and a held key's repeats are
+     ignored. The browser spec also found that one Enter on "Next" confirmed the second Order
+     unseen (React reused the button node); the footer is keyed by step.
+   - **At a round break the TV names place 1** (the controller's call after closing review 3).
+     The plan's "next" was the next change's proposal. At a round break of a team with an Order,
+     "Start round N" puts place 1 on with nobody asked (ruling 1256), so the TV's "next" names
+     place 1 (`placeOneOf`), unless she is on already.
+   - **The TV's pair wraps** (the controller's call after the T12 screenshots). The plan cut each
+     team's line on one line, as ruling 1304 cuts the running board's: ordinary full names then
+     showed 3 of 5. On the idle board each name stays whole and the lines wrap at the
+     separators: six lines per team at 1080p; four, the last cut with "…", on a screen under
+     1000 px high. The running board keeps the one-line cut.
+   - **The public page polls a hidden bout** (T12-T14 review I-1): the anonymous channel carries
+     no row of a bout hidden from the public, so a club member's page polls the orders door at the
+     page's fallback cadence, as `bout-poll.ts` does (ruling 92).
+   - **No place numerals on the public list** (the controller's call): "2. Fighter 3" mixed a
+     place and a number. The lines' order is the sequence; the list keeps `role="list"`.
+   - **The archive's uuid choice is one field** (`clientUuid: 'fresh' | 'pair'`), not a second
+     option beside `freshClientUuid`, so a table cannot ask for both.
+   - **The organiser's line** is under `organizer.matchDetail`: no `organizer.matches` namespace
+     exists. The archive's table label is two more words (`organizer.archive.tables.matchOrders`).
+   - **A pair lists its teams by team id**, not red first: the door reads by bout id and knows no
+     colour. Every reader finds a team by its id (`orderOf`); the TV and the public page place
+     each list by the bout's colours.
+   - **A side cleared while an Order is entered closes the dialog** (no team to list). Both
+     sides cleared at once hide the "Orders" button and close an open dialog (closing fix wave);
+     the draft stays (named below).
+   - **The probe** of the write is four files (`orders-write-probe.mjs`, `-kit`, `-race`,
+     `-bounds`), and the both-or-none case uses a probe-only CHECK inside the rolled-back
+     transaction, so a valid pair fails on its second team. Spec 57 has two helper files; its
+     step 7 uses a semi-final and a final (a bracket of four has no quarter-final).
+
+   **Named, not fixed** (each display only or a skew of a deploy; no score and no stamp follows
+   from any):
+   - An old pad on a blind bout asks "Who starts?" openly, and can start a bout whose Orders
+     another tablet declared; its line-ups are the truth. A TV of before slice 5 shows "next" in
+     the Slot order until it reloads.
+   - After "Enter again" the TV and the public page keep the old pair until the new one lands. A
+     second tablet's open dialog closes at its next bout read, not live.
+   - The skip mark stays after a reset and after a later pair: it records that a Start happened
+     without orders. A skip that lands on a locked bout is held `match_locked`, Discard only, and
+     its mark is lost. A skip that lands on a completed bout is taken: it writes the bout row
+     once, which restarts that bout's auto-lock wait once and moves the League's "last changed"
+     time of its Tournament once.
+   - A half Order entered during a drill is entered again after the drill. With two tabs open
+     during a drill, the tab that did not start the drill reads the other's draft as dead (each
+     tab keeps its own drill end, older than this slice): it deletes or overwrites that draft.
+   - A re-fill that clears a side and fills the same team back reaches a tablet at its next bout
+     read; a Start tapped before that read writes place 1 from the voided pair. The line-ups stay
+     the truth.
+   - "Enter again" on a pair the server holds, then "Start without orders": the server's pair
+     stays live, and the tablet follows it again once its draft is gone. "Enter again" while a
+     queued pair's answer is in flight ends on the pair the server holds: the draft names the
+     older pair, the answer lands, the entry closes with "already entered", and the official
+     enters again from there.
+   - A read that lands after another tablet's commit but before this tablet's send answer writes
+     nothing: this tablet keeps its own pair, voided on the server, until its next read. A
+     proposal or a Reserve's number may follow it until then.
+   - A server that keeps answering 5xx on the orders door holds a Start only behind an "Enter
+     again" pair. With such a door, a first pair can land after the bout is locked: it is held
+     `match_locked`, and the TV never shows that bout's pair.
+   - A draft that cannot be read at the Start loses its skip mark: the Start goes, and the line
+     names the bout only.
+   - Both sides of a bout cleared: the button and the dialog go, but the draft stays until a
+     later read with teams or `forgetBout`.
+   - A skip taken while its Start is refused (closing review 2): the skip row and the Start row
+     are judged apart, so a Start refused `clock_press_too_old` and discarded leaves the mark,
+     and a bout later started with orders shows "Started without declared orders".
+   - Every bout of Fighters keeps an `orders/<id>` row on the tablet that holds `null`.
+   - One Person on two numbers through two rows (a retired row and a live one, from a stale
+     roster): the function checks named rows distinct, not Persons. The pad lists live members
+     only, so only a stale tablet can send it.
+   - The public page's hidden-bout poll also runs with a dead socket beside the fallback poll,
+     and keeps going while the bout runs (club members on hidden bouts only).
+   - For the operator, older than the track: `anon` can read `by_user_id` and `staff_account_id`
+     on `match_lineups`, `match_protests` and `match_orders` (internal ids, no names); a column
+     projection would be its own slice. The read rules of these tables do not read `event_kind`,
+     so a test Event's published rows answer `anon` through PostgREST where the API's pages hide
+     them.
+   - The idle hall-TV board fails axe contrast at 720p, older than slice 5 (known deviation D43);
+     `tests/a11y/tv-declared-orders.spec.ts` scans the pair's lines only.
+
+   Its tasks, in order, all done, each with its review fixups:
    - T0: the rulings (1252-1257, 1306), the word "Order" and this list.
    - T1: a team Match's declared orders, the skip mark and the blind line-up switch (migration
      0301).
@@ -1134,9 +1262,10 @@ Each slice is usable alone and lands as several single-concern commits.
    - T15: the end-to-end cases, on the isolated stack.
    - T16: close.
 
-   Two decisions of the plan, not rulings: the second pair, held in Review, offers Discard only and
-   holds nothing of the bout (its cure is to enter the Orders again); and an official who closes
-   "Who starts?" after "Start without orders" records nothing, so the captain may still come.
+   Two decisions of the plan, not rulings: a refused pair, held in Review, offers Discard only and
+   holds nothing of the bout (its cure is to enter the Orders again; built, every refused pair,
+   above); and an official who closes "Who starts?" after "Start without orders" records nothing,
+   so the captain may still come.
 
 6. **Series of duels.** Own short design first. Expected to reuse best-of-N rounds: one duel is one
    round with a fixed slot per side.
@@ -1317,10 +1446,11 @@ It answers "has every place that reads a Match side been visited?".
 6. Slice 3 is built in two parts (ruling 1237): 3a, the swap rule and the cue, merged in PR #119;
    3b, survivor, in PR #120.
 7. Slice 4 is built in two parts: 4a, the team page and who scored, merged in PR #121; 4b, the TV
-   lines, is built on the same branch and is not merged yet.
-8. Slices 5 to 8 keep their reasoning here; each gets its own plan and its own review before it is
+   lines, merged in PR #122.
+8. Slice 5, blind line-up, is built on the same branch in one part and is not merged yet.
+9. Slices 6 to 8 keep their reasoning here; each gets its own plan and its own review before it is
    built.
-9. No code before the operator says so.
+10. No code before the operator says so.
 
 ## Review record
 
