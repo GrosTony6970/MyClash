@@ -48,7 +48,18 @@ describe('the body of a line-up', () => {
     expect(createLineupSchema.parse(plain)).toEqual(plain);
   });
 
+  // Slice 6, Call 15: duels 1 to 10, and the extra one after a level series. An old pad says none.
+  it('takes a duel from 1 to 11, null and none, through the API’s own pipe', async () => {
+    for (const body of [dto({ duel: 1 }), dto({ duel: 11 }), dto({ duel: null }), dto()]) {
+      expect(await answerOf(body)).toBe('taken');
+      expect(createLineupSchema.parse(body)).toEqual(body);
+    }
+  });
+
   it.each([
+    ['duel 0', { duel: 0 }],
+    ['duel 12', { duel: 12 }],
+    ['half a duel', { duel: 1.5 }],
     ['turn 0', { turn: 0 }],
     ['half a turn', { turn: 1.5 }],
     ['number 0', { position: 0 }],

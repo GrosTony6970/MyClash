@@ -77,6 +77,18 @@ describe('match_lineups', () => {
       else expect(key).toMatch(/on delete (cascade|set null)/);
   });
 
+  // 0302 (slice 6, Call 15): the duel a pick is for, 1 to 10 and the extra one; null for a relay
+  // row and an old pad.
+  it('holds the duel of a row, null or 1 to 11, with no default', () => {
+    const added = matches(
+      sql,
+      String.raw`alter\s+table\s+(?:public\.)?match_lineups\s+add\s+column[^;]*;`,
+    );
+    expect(added.map((statement) => statement.text)).toEqual([
+      'alter table public.match_lineups add column if not exists duel smallint, add constraint match_lineups_duel_check check (duel between 1 and 11);',
+    ]);
+  });
+
   it('holds one row per pad id, and one live row per turn of a team in a Match', () => {
     expect(tableStatement()).toContain('client_uuid uuid not null unique');
     expect(text).toContain(

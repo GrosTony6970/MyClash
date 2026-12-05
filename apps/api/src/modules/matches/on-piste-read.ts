@@ -16,6 +16,7 @@ interface LiveLineup {
   team_slot_id: string | null;
   occurred_at: string;
   voided: boolean;
+  duel: number | null;
   team_slots: LineupSlotEmbed;
 }
 
@@ -48,7 +49,7 @@ async function liveLineupsOf(
   const { data, error } = await db
     .from('match_lineups')
     .select(
-      'team_id, turn, position, team_slot_id, occurred_at, voided, team_slots(person_id, persons(given_name, family_name))',
+      'team_id, turn, position, team_slot_id, occurred_at, voided, duel, team_slots(person_id, persons(given_name, family_name))',
     )
     .eq('match_id', matchId)
     .eq('voided', false);
@@ -64,6 +65,7 @@ async function liveLineupsOf(
     ...lineupNameOf(row.team_slots),
     occurredAt: row.occurred_at,
     voided: row.voided,
+    duel: row.duel,
   }));
 }
 

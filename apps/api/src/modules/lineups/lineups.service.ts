@@ -25,6 +25,7 @@ interface StoredLineup {
   occurred_at: string;
   recorded_at: string;
   voided: boolean;
+  duel: number | null;
   team_slots: LineupSlotEmbed;
 }
 
@@ -123,6 +124,7 @@ export class LineupsService {
           p_by_user_id: tap.actor.userId ?? null,
           p_staff_account_id: tap.actor.staffAccountId ?? null,
           p_rewrites: dto.rewrites ?? null,
+          p_duel: dto.duel ?? null,
         }),
       { team_slot_id: tap.teamSlotId },
       `Match ${matchId}`,
@@ -179,7 +181,7 @@ export class LineupsService {
     return this.supabase.service
       .from('match_lineups')
       .select(
-        'id, match_id, team_id, turn, position, team_slot_id, occurred_at, recorded_at, voided, team_slots(person_id, persons(given_name, family_name))',
+        'id, match_id, team_id, turn, position, team_slot_id, occurred_at, recorded_at, voided, duel, team_slots(person_id, persons(given_name, family_name))',
       );
   }
 }
@@ -214,5 +216,6 @@ function wireOf(row: StoredLineup): LineupRow {
     occurredAt: new Date(row.occurred_at).toISOString(),
     recordedAt: new Date(row.recorded_at).toISOString(),
     voided: row.voided,
+    duel: row.duel,
   };
 }

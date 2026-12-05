@@ -34,6 +34,11 @@ export interface LineupRow {
   recordedAt: string;
   /** A reset or a bracket re-fill voids rows; neither deletes them. */
   voided: boolean;
+  /**
+   * The duel of a series of duels this pick is for, 1 to 11 (the extra one after ten). Null: a
+   * relay row, or a pad of before slice 6. Absent: an API of before slice 6.
+   */
+  duel?: number | null;
 }
 
 /** One named member of a team side of a bout. */
@@ -74,7 +79,8 @@ export type OnPisteAnswer = OnPiste | 'unknown' | null;
  * What `onPisteOf` reads of a row: a reader that holds less than a whole row can still ask. The TV
  * payload's line-up rows have this shape (slice 4, call 27).
  */
-export type OnPisteRow = OnPiste & Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided'>;
+export type OnPisteRow = OnPiste &
+  Pick<LineupRow, 'teamId' | 'turn' | 'occurredAt' | 'voided' | 'duel'>;
 
 /**
  * The row that says who is on for this team: of its highest turn, not voided. Two rows of one turn

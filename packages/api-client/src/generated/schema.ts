@@ -13357,6 +13357,7 @@ export interface components {
       sentAt: string;
       /** Format: uuid */
       rewrites?: string | null;
+      duel?: number | null;
     };
     CreateOrdersDto: {
       /** Format: uuid */

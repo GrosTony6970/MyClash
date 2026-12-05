@@ -69,7 +69,7 @@ const HALF_BOUT = 'ca5c0000-0000-4000-8000-000000002032';
 // No bout has this id.
 const NO_BOUT = 'ca5c0000-0000-4000-8000-0000000020ff';
 const SIGNATURE =
-  'public.record_match_lineup(uuid, uuid, uuid, integer, integer, uuid, timestamptz, uuid, uuid, uuid)';
+  'public.record_match_lineup(uuid, uuid, uuid, integer, integer, uuid, timestamptz, uuid, uuid, uuid, smallint)';
 
 /** The rows every case reads, committed. */
 async function seed(watch, event) {
