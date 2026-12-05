@@ -45,10 +45,32 @@ export const pad = {
     // Any other refusal of a change of fighter: never the server's English.
     lineupRefused:
       'Held here, not lost: the server did not accept this change of fighter. Retry, or discard it and make the change again.',
+    // Declared orders the server refused (slice 5): Discard only, and the line names nobody.
+    typeOrders: 'Declared orders',
+    // The API's `orders_already_declared`: another tablet's pair reached the server first (1255).
+    ordersAlreadyDeclared:
+      'The orders of this bout were already entered on another tablet. Discard these: the bout follows the orders the server holds.',
+    // The API's `orders_bout_started`: "Enter again" after the Start; the pair it names stays.
+    ordersBoutStarted:
+      'These orders reached the server after the bout started, so it kept the orders it had. Discard these.',
+    ordersNotASide:
+      'A team of these orders is not on this bout any more. Discard them, then enter the orders again before the Start.',
+    ordersIncomplete:
+      'These orders do not give each number once, or name someone who is not of the team. Discard them, then enter the orders again before the Start.',
+    // A locked bout, an Event over, a tablet not allowed: a new pair is refused the same way.
+    ordersAskAnOrganiser:
+      'The server did not accept these orders. Discard them, then ask an organiser.',
+    // Any other refusal of declared orders: never the server's English.
+    ordersRefused:
+      'The server did not accept these orders. Discard them, then enter the orders again before the Start.',
+    discardOrdersTitle: 'Discard these orders?',
+    discardOrdersBody:
+      'The orders stay as the server holds them. Enter them again before the Start if they are wrong.',
   },
   lice: {
-    // The sync bar while the inbox holds changes of fighter only: no hit and no match waits.
-    lineupRefused: 'A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW',
+    // The sync bar while the inbox holds changes of fighter or declared orders only: no hit and no
+    // match waits. One sentence true of both kinds (slice 5).
+    entryRefused: 'A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW',
   },
   // "Who starts?" at the Start of a team bout and at each "Start round N" (slice 2b, ruling 1186).
   whoStarts: {

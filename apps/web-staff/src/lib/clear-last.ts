@@ -126,10 +126,16 @@ async function undoLanded(
 ): Promise<ClearLastOutcome> {
   const { apiUrl, t } = deps;
   const kind = kindOf(entry);
-  // `undoLastEntry` lists hits, cards and protests only: a press or a change of fighter here is a
-  // bug of this file.
-  if (kind === 'press' || kind === 'round' || kind === 'level' || kind === 'lineup') {
-    throw new Error('A press or a change of fighter is never undone');
+  // `undoLastEntry` lists hits, cards and protests only: a press, a change of fighter or declared
+  // orders here is a bug of this file.
+  if (
+    kind === 'press' ||
+    kind === 'round' ||
+    kind === 'level' ||
+    kind === 'lineup' ||
+    kind === 'orders'
+  ) {
+    throw new Error('Only a hit, a card or a protest is ever undone');
   }
   // No id (the store kept none, or the entry's own uuid after a second try).
   if (serverId && serverId !== entry.clientUuid) {

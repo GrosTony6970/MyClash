@@ -35,9 +35,26 @@ export const pad = {
       "Ce changement de combattant n'a pas pu être lu sur cette tablette. Supprimez-le, puis choisissez à nouveau.",
     lineupRefused:
       "Conservé ici, pas perdu : le serveur n'a pas accepté ce changement de combattant. Réessayez, ou supprimez-le et refaites le changement.",
+    typeOrders: 'Ordres déclarés',
+    ordersAlreadyDeclared:
+      "Les ordres de cet assaut ont déjà été saisis sur une autre tablette. Supprimez ceux-ci : l'assaut suit les ordres du serveur.",
+    ordersBoutStarted:
+      "Ces ordres sont arrivés au serveur après le début de l'assaut : il a gardé les ordres qu'il avait. Supprimez ceux-ci.",
+    ordersNotASide:
+      "Une équipe de ces ordres n'est plus sur cet assaut. Supprimez-les, puis saisissez de nouveau les ordres avant le début.",
+    ordersIncomplete:
+      "Ces ordres ne donnent pas chaque numéro une fois, ou nomment une personne hors de l'équipe. Supprimez-les, puis saisissez de nouveau les ordres avant le début.",
+    ordersAskAnOrganiser:
+      "Le serveur n'a pas accepté ces ordres. Supprimez-les, puis demandez à un organisateur.",
+    ordersRefused:
+      "Le serveur n'a pas accepté ces ordres. Supprimez-les, puis saisissez de nouveau les ordres avant le début.",
+    discardOrdersTitle: 'Supprimer ces ordres ?',
+    discardOrdersBody:
+      "Les ordres restent tels que le serveur les garde. Saisissez-les de nouveau avant le début s'ils sont faux.",
   },
   lice: {
-    lineupRefused: "UN CHANGEMENT DE COMBATTANT N'A PAS ÉTÉ ENREGISTRÉ. OUVREZ EXAMINER",
+    entryRefused:
+      "UN CHANGEMENT DE COMBATTANT OU LES ORDRES N'ONT PAS ÉTÉ ENREGISTRÉS. OUVREZ EXAMINER",
   },
   whoStarts: {
     title: 'Qui commence ?',

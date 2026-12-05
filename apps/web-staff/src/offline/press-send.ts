@@ -8,7 +8,7 @@
  * and answers a press that is already true as done.
  */
 import { fetchRenewingLogin, type components } from '@myclash/api-client';
-import { holdsItsBout, isTap, type OutboxEntry } from './db';
+import { holdsItsBout, isTap, kindOf, ordersKindOf, type OrdersPair, type OutboxEntry } from './db';
 import { pressTimes, tabletTime, type TabletTime } from './press-age';
 
 /** The server's word for "another press was saved in the same moment": send it again later. */
@@ -142,6 +142,10 @@ export type Waits =
   | 'failed'
   | 'offline';
 
+/** Does this row of declared orders name the pair it replaces ("Enter again")? A skip names none. */
+const replacesAPair = ({ orders }: OutboxEntry): boolean =>
+  ordersKindOf(orders) === 'pair' && !!(orders as OrdersPair).replaces;
+
 /**
  * The order of each bout's rows within one pass of the queue.
  *
@@ -169,6 +173,13 @@ export type Waits =
  * 1192). Only a later change of its own bout, team and turn waits behind it
  * (`behind-own-turn`): the server takes no correction before the tap it
  * corrects is answered (0296), whatever that tap met in this pass.
+ *
+ * Declared orders (slice 5) do not hold their bout either: held, they hold back nothing, and they
+ * wait for nothing. Unsent, a pair that names `replaces` ("Enter again") is never passed by a press
+ * (Call 31): the server refuses it after the Start, so the Start reaches the server after it. A
+ * first pair and a skip make nothing wait: the server stores a first pair after the Start too, and
+ * writes the skip's mark whatever the bout's status (0301). The hits pass them all, as a hit passes
+ * a hit.
  */
 export class BoutOrder {
   private readonly unsent = new Map<string, { press: boolean; outcome: 'failed' | 'offline' }>();
@@ -179,7 +190,11 @@ export class BoutOrder {
   constructor(private readonly held: Set<string>) {}
 
   waits(entry: OutboxEntry): Waits | null {
-    if (!holdsItsBout(entry)) return this.unsentTurns.has(turnOf(entry)) ? 'behind-own-turn' : null;
+    if (kindOf(entry) === 'lineup') {
+      return this.unsentTurns.has(turnOf(entry)) ? 'behind-own-turn' : null;
+    }
+    // Declared orders wait for nothing (slice 5): they have no turn.
+    if (!holdsItsBout(entry)) return null;
     if (this.held.has(entry.matchId)) return 'behind-held';
     const before = this.unsent.get(entry.matchId);
     if (!before) return null;
@@ -188,13 +203,16 @@ export class BoutOrder {
 
   /** What became of a row this pass sent. */
   note(entry: OutboxEntry, outcome: 'sent' | 'held' | 'failed' | 'offline'): void {
-    if (!holdsItsBout(entry)) {
+    if (kindOf(entry) === 'lineup') {
       if (outcome === 'failed' || outcome === 'offline') this.unsentTurns.add(turnOf(entry));
       return;
     }
     const press = isTap(entry);
-    if (outcome === 'held') this.held.add(entry.matchId);
+    // Held declared orders hold nothing of their bout (Call 17). An unsent "Enter again" pair is
+    // noted as a hit is (no press), so a later tap of its bout, the Start, waits this pass (Call 31).
+    if (outcome === 'held' && holdsItsBout(entry)) this.held.add(entry.matchId);
     if (outcome !== 'failed' && outcome !== 'offline') return;
+    if (kindOf(entry) === 'orders' && !replacesAPair(entry)) return;
     const before = this.unsent.get(entry.matchId);
     this.unsent.set(entry.matchId, { press: press || before?.press === true, outcome });
   }

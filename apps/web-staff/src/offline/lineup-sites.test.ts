@@ -201,13 +201,15 @@ describe('the sync bar', () => {
     syncBarLabel('error', rejected, t, 0, presses, bouts);
 
   it('only a held change: its own words, never "the rest of the match waits"', () => {
-    expect(label(1, 0, 0)).toBe('⚠ A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW');
+    expect(label(1, 0, 0)).toBe(
+      '⚠ A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW',
+    );
     expect(label(1, 0, 0, fr)).toBe(
-      "⚠ UN CHANGEMENT DE COMBATTANT N'A PAS ÉTÉ ENREGISTRÉ. OUVREZ EXAMINER",
+      "⚠ UN CHANGEMENT DE COMBATTANT OU LES ORDRES N'ONT PAS ÉTÉ ENREGISTRÉS. OUVREZ EXAMINER",
     );
     expect(label(1, 0, 0)).not.toContain('WAITS');
     expect(syncBarLabel('offline', 1, en, 0, 0, 0)).toBe(
-      `⚠ A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW · ${en('scoring.lice.noConnectionToo')}`,
+      `⚠ A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW · ${en('scoring.lice.noConnectionToo')}`,
     );
   });
 
@@ -236,7 +238,7 @@ describe('the sync bar', () => {
     const phase = syncPhaseOf('online', state.status);
     expect(
       syncBarLabel(phase, 1, en, state.pendingCount, state.heldPressCount, state.heldBoutCount),
-    ).toBe('⚠ A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW');
+    ).toBe('⚠ A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW');
   });
 
   // The bar's Retry and the automatic retry read it (`SyncBar.tsx`, `retry-after-error.ts`).

@@ -2564,9 +2564,10 @@ bouts is where an official sees that entries still wait.
 >   failures moved: no request was made). A held change holds only itself
 >   (ruling 1192): the bout's clock notice, its round view, the inbox's count of rows that wait,
 >   and "Discard all of this match" with its count all leave it out. When only such rows are held,
->   the bar says "A CHANGE OF FIGHTER WAS NOT RECORDED. OPEN REVIEW" (`pad.lice.lineupRefused`),
->   never "the rest of the match waits" (`SyncState.heldBoutCount`). The inbox names the change
->   ("Lyon: Chloé as number 2") and words every code in the pad's words (`lib/lineup-refusals.ts`), never
+>   the bar says "A CHANGE OF FIGHTER OR THE ORDERS WERE NOT RECORDED. OPEN REVIEW"
+>   (`pad.lice.entryRefused`, true of held declared orders too), never "the rest of the match
+>   waits" (`SyncState.heldBoutCount`). The inbox names the change ("Lyon: Chloé as number 2")
+>   and words every code in the pad's words (`lib/lineup-refusals.ts`), never
 >   the server's English. `lineup_not_a_side` keeps Retry beside Discard: the team can be put back.
 >   The undo never takes a change back, and the bout's list does not draw it.
 > - **The kept list** (`offline/kept-lineups.ts`, key `lineups/<matchId>`). Every list read and

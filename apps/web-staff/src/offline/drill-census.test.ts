@@ -112,6 +112,8 @@ const EXPECTED: Record<string, string> = {
   'src/offline/press-send.ts': 'fetchRenewingLogin 3',
   // queue: a change of fighter (slice 2b).
   'src/offline/lineup-send.ts': 'fetchRenewingLogin 1',
+  // queue: the declared orders of a team bout, or the skip (slice 5).
+  'src/offline/orders-send.ts': 'fetchRenewingLogin 1',
   // queue: a card, a hit and a protest. open: the three reads before a second try.
   'src/offline/sync.ts': 'fetch 3, fetchRenewingLogin 3',
   // open: who is signed in, and the pistes of this tablet.
@@ -128,7 +130,7 @@ describe('the requests of the pad, and the offline drill', () => {
     expect(census()).toEqual(EXPECTED);
   });
 
-  it('the queue meets the drill before any of its seven doors', () => {
+  it('the queue meets the drill before any of its eight doors', () => {
     const engine = readFileSync(join(APP, 'src', 'offline', 'sync.ts'), 'utf8');
     const drill = engine.indexOf('if (isDrillActive()) return Promise.resolve(offlineResponse());');
     expect(drill).toBeGreaterThan(0);
@@ -136,6 +138,7 @@ describe('the requests of the pad, and the offline drill', () => {
     // One caller of each door: `postExchange`.
     for (const door of [
       'postLineup(',
+      'postOrders(',
       'postPress(',
       'postRoundPress(',
       'postLevelPress(',

@@ -139,6 +139,8 @@ export function entryLabel(entry: RejectedEntry, t: Translate): string {
       return t('scoring.quarantine.typeProtest');
     case 'lineup':
       return t('pad.quarantine.typeLineup');
+    case 'orders':
+      return t('pad.quarantine.typeOrders');
     case 'exchange':
       return entry.type ? exchangeTypeLabel(entry.type, t) : t('scoring.quarantine.typeUnknown');
   }
@@ -231,6 +233,10 @@ const DISCARD_WORDS: Record<OutboxKind, { title: string; body: string }> = {
   lineup: {
     title: 'pad.quarantine.discardLineupTitle',
     body: 'pad.quarantine.discardLineupBody',
+  },
+  orders: {
+    title: 'pad.quarantine.discardOrdersTitle',
+    body: 'pad.quarantine.discardOrdersBody',
   },
 };
 
@@ -327,10 +333,11 @@ function lineupWho({ teamName, name, position }: LineupChange, t: Translate): st
  * before that names only the Fighter). Null for a double, a no-exchange and a
  * card or a protest queued before the row knew its corner: there is nobody to name. Null
  * for a clock press too: it holds no striker, and its label says which button. A change of
- * fighter names its team and who goes on.
+ * fighter names its team and who goes on. Declared orders name nobody (recon Call 10): null.
  */
 export function heldWhoLine(held: Held, t: Translate): string | null {
   if (kindOf(held) === 'lineup') return held.lineup ? lineupWho(held.lineup, t) : null;
+  if (kindOf(held) === 'orders') return null;
   // A protest names who protested, from its Fighter's corner.
   if (kindOf(held) === 'protest') {
     return held.cardedColor
