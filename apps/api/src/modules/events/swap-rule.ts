@@ -37,17 +37,22 @@ export const objectOr = (value: unknown): Record<string, unknown> =>
  * The `tf_config` a fork of a Tournament's built-in pair stores: the Tournament's settings, raw,
  * minus a swap rule a club ruleset may not hold. An individual Tournament may legally hold one
  * (call 8), so the fork leaves it out rather than refuse "Customise this format" for good; the
- * refusal's code goes to the fork's audit.
+ * refusal's code goes to the fork's audit. Duels too: a club ruleset never holds them (slice 6
+ * plan, call 21), so the fork leaves them out and says so.
  */
 export function forkSettingsOf(stored: unknown): {
   tfConfig: Record<string, unknown>;
   swapRuleLeftOut: SwapRuleRefusal['code'] | null;
+  duelsLeftOut: boolean;
 } {
   const settings = objectOr(stored);
   const format = objectOr(settings['matchFormat']);
   const refusal = swapRuleRefusal(format as SwapFormat);
-  if (!refusal) return { tfConfig: settings, swapRuleLeftOut: null };
+  const duelsLeftOut = 'teamDuels' in format;
+  if (!refusal && !duelsLeftOut) return { tfConfig: settings, swapRuleLeftOut: null, duelsLeftOut };
   const kept = { ...format };
-  delete kept['teamSwap'];
-  return { tfConfig: { ...settings, matchFormat: kept }, swapRuleLeftOut: refusal.code };
+  if (refusal) delete kept['teamSwap'];
+  delete kept['teamDuels'];
+  const tfConfig = { ...settings, matchFormat: kept };
+  return { tfConfig, swapRuleLeftOut: refusal?.code ?? null, duelsLeftOut };
 }

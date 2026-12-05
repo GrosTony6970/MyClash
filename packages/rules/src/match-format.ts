@@ -194,6 +194,17 @@ export interface MatchFormatConfig {
   stopWhenDecided: boolean;
   /** Absent when unused, never null: a present key would move every ruleset's fingerprint. */
   teamSwap?: TeamSwapRule;
+  /**
+   * A team Tournament's series of duels (slice 6), per phase. No Swiss phase: no team bout is
+   * Swiss. Absent when unused, never null, for the same reason as `teamSwap`.
+   */
+  teamDuels?: { pool: TeamDuelsPhase; bracket: TeamDuelsPhase; finals: TeamDuelsPhase };
+}
+
+/** One phase's duels: 1 to 10 (ruling 1239), and whether every one is fought (ruling 1240). */
+export interface TeamDuelsPhase {
+  count: number;
+  fightAll: boolean;
 }
 
 /** Every `every` of `count`: both teams, one at a time from red, or each on its own (survivor). */

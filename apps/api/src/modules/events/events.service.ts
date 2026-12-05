@@ -3735,7 +3735,7 @@ export class EventsService {
     }
     refuseNonTfBase(code);
 
-    const { tfConfig, swapRuleLeftOut } = forkSettingsOf(row['ruleset_config']);
+    const { tfConfig, swapRuleLeftOut, duelsLeftOut } = forkSettingsOf(row['ruleset_config']);
     const fork = await this.createCodedFork(tfConfig, code, version, orgId, userId);
     // Re-point only the pointer. Scoring is byte-identical (same engine, same
     // config), so ruleset_config and scoring_config_json are left untouched. A
@@ -3752,6 +3752,7 @@ export class EventsService {
       toCode: fork['code'],
       forkId: fork['id'],
       ...(swapRuleLeftOut ? { swapRuleLeftOut } : {}),
+      ...(duelsLeftOut ? { duelsLeftOut } : {}),
     });
     // The bouts not yet started point at the fork too: the organisation edits
     // the fork from here on, and a bout left on the built-in would not follow.

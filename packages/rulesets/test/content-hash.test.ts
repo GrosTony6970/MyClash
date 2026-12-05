@@ -142,6 +142,22 @@ describe('the swap rule and the fingerprint', () => {
   });
 });
 
+describe('the duels key and the fingerprint (slice 6)', () => {
+  it('a format with no duels hashes as it did before the key existed', () => {
+    // Captured at 2448dc42c, before the match format knew `teamDuels`: a TF_v1 Tournament's
+    // canonical scoring, the string the API's stored sha256 is taken over.
+    expect(hashOf(codedBase)).toBe(
+      '{"afterblowMode":"deductive","doublePenaltyFormula":"n_times_n_minus_1_over_3","engine":"TF_v1@1.0.0","grammar":{"afterblowFixedValue":1,"afterblowValuation":"fixed","hasAfterblow":true,"targets":[{"name":"deep","value":2},{"name":"shallow","value":1}]},"kind":"coded","matchFormat":{"bestOf":{"bracket":1,"finals":1,"pool":1},"levelAtTime":{"bracket":[{"kind":"extra_time","seconds":60},{"kind":"sudden_death"}],"finals":[{"kind":"extra_time","seconds":60},{"kind":"sudden_death"}],"pool":[{"kind":"draw"}]},"maxDoubleHitOutcome":"double_loss_zero_scores","maxDoubleHits":4,"pointCap":10,"scoringDirection":"normal","scoringUnit":"points","softClockLimitSeconds":5,"stopWhenDecided":true,"timeLimitsSeconds":{"bracket":90,"finals":90,"pool":90},"timerMode":"countdown","venuesPerRound":{"bracket":5,"finals":5,"pool":5}},"winBonus":3}',
+    );
+  });
+
+  it('a format with duels hashes differently', () => {
+    const teamDuels = { pool: { count: 3 }, bracket: { count: 3 }, finals: { count: 3 } };
+    const withDuels = { ...codedBase, matchFormat: { pointCap: 10, teamDuels } };
+    expect(hashOf(withDuels)).not.toBe(hashOf(codedBase));
+  });
+});
+
 describe('canonicalizeScoringBehaviour — formula', () => {
   it('changes when the score formula AST changes', () => {
     const changed: FormulaScoringBehaviour = {

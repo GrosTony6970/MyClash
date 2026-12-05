@@ -15,6 +15,7 @@ import { BadRequestException, ForbiddenException, Logger } from '@nestjs/common'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventsService } from './events.service';
 import { buildCodedForkRow } from './ruleset-defaults';
+import { forkSettingsOf } from './swap-rule';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { restampUnstartedMatches } from '../phases/match-ruleset';
 import type * as MatchRuleset from '../phases/match-ruleset';
@@ -298,6 +299,58 @@ describe('a fork of a Tournament holding a swap rule', () => {
     expect(line).toContain('"swapRuleLeftOut":"swap_points_with_venues"');
     expect(line).not.toContain('permission denied');
     warn.mockRestore();
+  });
+});
+
+/**
+ * Duels are the Tournament's, never a club ruleset's (slice 6 plan, call 21). The fork stores a club
+ * ruleset, so it leaves them out, never refuses "Customise this format", and the audit says so.
+ */
+describe('a fork of a Tournament holding duels', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    assertOrgRole.mockResolvedValue(undefined);
+  });
+
+  const teamDuels = { pool: { count: 3 }, bracket: { count: 3 }, finals: { count: 3 } };
+  const holding = (format: Record<string, unknown>) => ({
+    ...TF_TOURNAMENT,
+    entrant_kind: 'team',
+    ruleset_config: { ...TF_TOURNAMENT.ruleset_config, matchFormat: { pointCap: 7, ...format } },
+  });
+
+  it('leaves the duels out, keeps the rest, and the audit names it', async () => {
+    const { svc, captured } = forkHarness(holding({ teamDuels }));
+    await expect(svc.forkCodedRulesetForTournament('t1', 'u1')).resolves.toBeDefined();
+
+    expect(captured.forkInsert!['tf_config']).toEqual({
+      winBonus: 5,
+      doublePenaltyFormula: 'n*(n-1)/3',
+      matchFormat: { pointCap: 7 },
+    });
+    const payload = captured.audit!['payload_json'] as Record<string, unknown>;
+    expect(payload['duelsLeftOut']).toBe(true);
+    expect(payload).not.toHaveProperty('swapRuleLeftOut');
+  });
+
+  it('without duels, copies the format as it is, and the audit names nothing left out', async () => {
+    const { svc, captured } = forkHarness(holding({ bestOf: { finals: 3 } }));
+    await svc.forkCodedRulesetForTournament('t1', 'u1');
+
+    const tfConfig = captured.forkInsert!['tf_config'] as { matchFormat: unknown };
+    expect(tfConfig.matchFormat).toEqual({ pointCap: 7, bestOf: { finals: 3 } });
+    expect(captured.audit!['payload_json']).not.toHaveProperty('duelsLeftOut');
+  });
+
+  it('answers whether it left duels out (forkSettingsOf, pure)', () => {
+    const without = holding({ bestOf: { finals: 3 } }).ruleset_config;
+    expect(forkSettingsOf(without)).toEqual({
+      tfConfig: without,
+      swapRuleLeftOut: null,
+      duelsLeftOut: false,
+    });
+    const withDuels = holding({ teamDuels }).ruleset_config;
+    expect(forkSettingsOf(withDuels).duelsLeftOut).toBe(true);
   });
 });
 

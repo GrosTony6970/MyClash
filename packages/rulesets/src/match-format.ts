@@ -47,6 +47,7 @@ import type { MatchEndDecision } from './types';
 // which match-format.test.ts asserts by parsing an empty config.
 import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
 import { TeamSwapRuleSchema } from './team-swap-schema';
+import { BestOfConfigSchema, TeamDuelsSchema } from './series-schema';
 
 // The arithmetic moved to @myclash/rules, which has no dependencies and is
 // therefore reachable from the scoring pad. Re-exported so nothing importing
@@ -111,12 +112,6 @@ export const MaxDoubleHitOutcomeSchema = z.enum([
   'result_stands',
 ]);
 
-/** Best-of value: an odd integer ≥ 1 (1 = single round). */
-const BestOfValueSchema = z
-  .number()
-  .int()
-  .refine((n) => n >= 1 && n % 2 === 1, { message: 'bestOf must be an odd number ≥ 1' });
-
 /**
  * One remedy for a level bout. `extra_time` is the only one that is not
  * terminal — see {@link LevelStep}.
@@ -165,16 +160,6 @@ export const LevelAtTimeConfigSchema = z
     bracket: [{ kind: 'extra_time' as const, seconds: 60 }, { kind: 'sudden_death' as const }],
     finals: [{ kind: 'extra_time' as const, seconds: 60 }, { kind: 'sudden_death' as const }],
   }));
-
-export const BestOfConfigSchema = z
-  .object({
-    pool: BestOfValueSchema.default(1),
-    /** Optional, falling back to `pool` — see `timeLimitsSeconds.swiss`. */
-    swiss: BestOfValueSchema.optional(),
-    bracket: BestOfValueSchema.default(1),
-    finals: BestOfValueSchema.default(1),
-  })
-  .default({ pool: 1, bracket: 1, finals: 1 });
 
 const ScoringUnitSchema = z.enum(['points', 'venues']);
 
@@ -230,6 +215,7 @@ export const MatchFormatConfigSchema = z.object({
   venuesPerRound: VenuesPerRoundConfigSchema,
   stopWhenDecided: z.boolean().default(true),
   teamSwap: TeamSwapRuleSchema.optional(), // never a default: absent when unused (the fingerprint)
+  teamDuels: TeamDuelsSchema.optional(), // the same: absent when unused
 });
 
 /**
@@ -313,7 +299,9 @@ export function parseMatchFormatConfig(input: unknown): MatchFormatConfig {
     'venuesPerRound' in raw ||
     'stopWhenDecided' in raw ||
     // The swap rule, the same trap a fifth time: alone, it would be dropped.
-    'teamSwap' in raw;
+    'teamSwap' in raw ||
+    // The duels, the same trap a sixth time.
+    'teamDuels' in raw;
 
   if (hasSharedShape) {
     const parsed = MatchFormatConfigSchema.parse(raw);
