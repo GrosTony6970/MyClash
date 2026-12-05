@@ -109,8 +109,10 @@ describe('matchSummaries, with the teams', () => {
   });
 
   it('lays the teams over the summary, and changes nothing else of it', async () => {
-    const { redTeam, blueTeam, ...rest } = (await over().read({ withTeams: true })).get('pool')!;
-    expect([redTeam, blueTeam]).not.toContain(undefined);
+    const { redTeam, blueTeam, orders, ...rest } = (await over().read({ withTeams: true })).get(
+      'pool',
+    )!;
+    expect([redTeam, blueTeam, orders]).not.toContain(undefined);
     expect(rest).toEqual((await over().read()).get('pool'));
   });
 

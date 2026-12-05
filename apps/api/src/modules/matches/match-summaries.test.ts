@@ -47,6 +47,7 @@ describe('matchSummaries', () => {
       redTeamSlug: null,
       blueTeamSlug: null,
       tournamentSlug: 'open-longsword',
+      blindLineUp: false,
       eventTimezone: 'Europe/Lisbon',
       referees: ['Rita Ref'],
       weapon: 'longsword',
@@ -220,7 +221,7 @@ describe('matchSummaries', () => {
     ]);
     // The format is the bout's copy's: the Tournament's of now is not read.
     expect(selectsFor(from, 'tournaments')).toEqual([
-      'id, weapon, name, slug, scoring_config_json',
+      'id, weapon, name, slug, scoring_config_json, blind_line_up',
     ]);
     expect(selectsFor(from, 'phases')).toEqual(['id, config_json']);
     expect(selectsFor(from, 'pools')).toEqual(['id, sort_order']);

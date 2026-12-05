@@ -39,10 +39,12 @@ export function serviceOn(
   rulesets?: RulesetResolver,
   lineups: readonly SupabaseRow[] = [],
   teams: readonly SupabaseRow[] = emptyRostersOf(rows),
+  orders: readonly SupabaseRow[] = [],
 ) {
   const supabase = mockSupabase({
     matches: { rows },
     match_lineups: { rows: lineups },
+    match_orders: { rows: orders },
     teams: { rows: teams },
   });
   const service = new StaffService(

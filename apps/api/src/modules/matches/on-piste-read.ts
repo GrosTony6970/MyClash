@@ -37,6 +37,7 @@ const NO_TEAM: BoutOnPiste = {
   redTeam: null,
   blueTeam: null,
   lineups: null,
+  orders: null,
 };
 
 /** The live line-ups of a bout; 'unknown' when the read failed, reported. */
@@ -79,7 +80,7 @@ async function teamsOf(db: SupabaseClient, bout: Record<string, unknown>): Promi
     logger.warn(
       `bout ${matchId} came without its Tournament, so the members of its teams are not sent`,
     );
-    return { redTeam: null, blueTeam: null };
+    return { redTeam: null, blueTeam: null, orders: null };
   }
   const teams = await summaryTeams(db, [{ matchId, tournamentId, row: bout }]);
   // `summaryTeams` answers every bout it is asked.

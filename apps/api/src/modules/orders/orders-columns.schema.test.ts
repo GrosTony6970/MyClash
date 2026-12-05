@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildMigrationSchema } from '../../common/testing/migration-schema';
 import { columnsFromSelect, embedsFromSelect } from '../../common/testing/supabase-select-parse';
+import { SUMMARY_TOURNAMENT_SELECT } from '../matches/match-summaries';
 import { ORDERS_SELECT } from './orders-read';
 
 /**
- * Does every column the read of a pair names still EXIST? `ORDERS_SELECT` is a constant, which
+ * Does every column the read of a pair names still EXIST? `ORDERS_SELECT` is a constant (and so is
+ * `SUMMARY_TOURNAMENT_SELECT`), which
  * `db-schema-conformance.test.ts` does not scan, so this reads it through the same parser, against
  * the same replay of the migrations, as `matches/bout-columns.schema.test.ts` does.
  */
@@ -39,5 +41,13 @@ describe('the columns of the read of a pair', () => {
     const [persons] = slots!.embeds;
     expect(persons?.target).toBe('persons');
     expect(missingColumns('persons', persons!.columns)).toEqual([]);
+  });
+
+  // The summary's Tournament read carries the blind line-up switch beside it (slice 5, T5).
+  it("asks the summary's Tournament only for columns it has", () => {
+    expect(schema.columns.get('tournaments')).toContain('blind_line_up');
+    expect(missingColumns('tournaments', columnsFromSelect(SUMMARY_TOURNAMENT_SELECT, {}))).toEqual(
+      [],
+    );
   });
 });
