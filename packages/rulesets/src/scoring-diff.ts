@@ -4,20 +4,15 @@
  *
  * The diff walks the scoring canonical (`canonicalizeScoringBehaviour`), the same object the
  * content hash fingerprints, so a change the hash sees is a change the diff names. It names it by
- * the fixed path list of `@myclash/types` (`SCORING_CHANGE_PATHS`), and a leaf of the canonical that
- * is not on that list still yields an `unknown` entry: a new canonical field is never a change the
- * lock cannot see.
+ * the fixed path list of `@myclash/types/rules-change` (`SCORING_CHANGE_PATHS`), and a leaf of the
+ * canonical that is not on that list still yields an `unknown` entry: a new canonical field is
+ * never a change the lock cannot see.
  *
  * Pure. `content-hash.ts` stays dependency-free; this module reads the path list and the default
  * buttons from `@myclash/types`.
  */
-import {
-  SCORING_CHANGE_PATHS,
-  formatPhaseOfPath,
-  scoringButtonsOf,
-  type FormatPhase,
-  type RulesChange,
-} from '@myclash/types';
+import { scoringButtonsOf, type FormatPhase, type RulesChange } from '@myclash/types';
+import { SCORING_CHANGE_PATHS, formatPhaseOfPath } from '@myclash/types/rules-change';
 import { stableStringify } from './content-hash';
 
 /** The scoring part of a Tournament's buttons: the points each one gives, nothing else. */

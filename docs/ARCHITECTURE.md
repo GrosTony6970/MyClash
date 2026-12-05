@@ -1770,6 +1770,12 @@ lists every change, newest first: its kind, the rules before and after, the date
 (no lamps, no ranking sentence) and the reason. A club formula's values are never shown, and no
 Fighter is named (rulings 41, 42, 145).
 
+The change paths, the refusal codes and the change lines (`rulesChangeLines`) live behind the
+subpaths `@myclash/types/rules-change` and `@myclash/types/forfeit-rules-change`. The root barrel
+ships to every page of every app and re-exports their types only; the types build ends with
+`packages/types/scripts/check-root-barrel.mjs`, which fails when any file the root's `require`
+graph reaches requires either module.
+
 ### 7bis.4 Immutability and delisting
 
 These rules keep a pinned definition from shifting under a tournament, or from leaving its club:

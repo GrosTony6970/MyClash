@@ -12,7 +12,8 @@ export default defineConfig({
     fsModuleCachePath: 'node_modules/.vitest-cache',
     globals: false,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    // And the root-barrel build check's own test (`scripts/`, beside the script it runs).
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     passWithNoTests: true,
   },
 });

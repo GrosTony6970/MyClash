@@ -2,7 +2,7 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { Modal } from '@myclash/ui';
-import { rulesChangeLines } from '@myclash/types';
+import { rulesChangeLines } from '@myclash/types/rules-change';
 import { LineageLamps } from '@/components/rulesets/LineageLamps';
 import { ConfirmFields, ConfirmFooter, useConfirmWords, type ConfirmWords } from './RulesConfirm';
 import type { RepinPreview } from './useRepinDialog';

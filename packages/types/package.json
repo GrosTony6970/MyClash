@@ -50,6 +50,10 @@
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
     },
+    "./forfeit-rules-change": {
+      "types": "./dist/forfeit-rules-change.d.ts",
+      "default": "./dist/forfeit-rules-change.js"
+    },
     "./hema-ratings-id-taken": {
       "types": "./dist/hema-ratings-id-taken.d.ts",
       "default": "./dist/hema-ratings-id-taken.js"
@@ -122,6 +126,10 @@
       "types": "./dist/public-team.d.ts",
       "default": "./dist/public-team.js"
     },
+    "./rules-change": {
+      "types": "./dist/rules-change.d.ts",
+      "default": "./dist/rules-change.js"
+    },
     "./sentry-data-collection": {
       "types": "./dist/sentry-data-collection.d.ts",
       "default": "./dist/sentry-data-collection.js"
@@ -160,7 +168,7 @@
     }
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json && node scripts/check-root-barrel.mjs",
     "lint": "echo 'lint: no sources yet'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"

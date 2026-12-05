@@ -15,9 +15,8 @@ import {
   asEventKind,
   countsTowardStats,
   DEFAULT_EVENT_KIND,
-  RULES_CHANGE_CODES,
-  type RulesChange,
 } from '@myclash/types';
+import { RULES_CHANGE_CODES, type RulesChange } from '@myclash/types/rules-change';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { assertCanReadEventRow, tournamentNotFound } from '../../common/auth/event-read-gate';

@@ -3,11 +3,12 @@
  * `rulesetRepins` the page read, so it unit-tests without rendering. `RulesChangesNotice` draws it.
  *
  * Every change is shown, newest first (operator ruling "Public notice"). The changed settings are
- * worded by `rulesChangeLines` (`@myclash/types`), the one value formatter web-admin uses too; a
- * club formula's own values were stripped by the API and read as one line here (`privateFormula`).
+ * worded by `rulesChangeLines` (`@myclash/types/rules-change`), the one value formatter web-admin
+ * uses too; a club formula's own values were stripped by the API and read as one line here
+ * (`privateFormula`).
  */
 
-import { rulesChangeLines, type RulesChangeNotice } from '@myclash/types';
+import { rulesChangeLines, type RulesChangeNotice } from '@myclash/types/rules-change';
 import { formatInZone, localeToBcp47, type AppLocale } from '@myclash/time';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;

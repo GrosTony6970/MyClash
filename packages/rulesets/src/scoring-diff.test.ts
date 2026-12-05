@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_SCORING_CONFIG,
-  RULES_CHANGE_PATHS,
-  SCORING_CHANGE_PATHS,
-  type FormatPhase,
-} from '@myclash/types';
+import { DEFAULT_SCORING_CONFIG, type FormatPhase } from '@myclash/types';
+import { RULES_CHANGE_PATHS, SCORING_CHANGE_PATHS } from '@myclash/types/rules-change';
 import { canonicalizeScoringBehaviour, stableStringify } from './content-hash';
 import { buttonValuesOf, clockLocks, lockedChanges, scoringDiff } from './scoring-diff';
 

@@ -26,13 +26,13 @@ import {
   type Logger,
 } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sameTournamentName } from '@myclash/types';
 import {
   RULES_CHANGE_CODES,
-  sameTournamentName,
   type RulesChange,
   type RulesClosedBy,
   type RulesExpected,
-} from '@myclash/types';
+} from '@myclash/types/rules-change';
 import type { ForfeitChanges } from '@myclash/types/forfeit-rules';
 import { buttonValuesOf, scoringDiff, stableStringify, type BucketDiff } from '@myclash/rulesets';
 import { insertAuditLog } from '../../common/audit-log';

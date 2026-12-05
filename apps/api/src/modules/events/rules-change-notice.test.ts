@@ -8,7 +8,7 @@
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { createTranslator, en, fr } from '@myclash/i18n';
-import { rulesChangeLines, type RulesChangeNotice } from '@myclash/types';
+import { rulesChangeLines, type RulesChangeNotice } from '@myclash/types/rules-change';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';

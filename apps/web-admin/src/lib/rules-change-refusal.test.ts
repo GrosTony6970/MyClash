@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import { createTranslator, en, fr } from '@myclash/i18n';
-import { RULES_CHANGE_CODES } from '@myclash/types';
+import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
 import { rulesChangeRefusal, swapRefusalMessage } from './rules-change-refusal';
 
 const english = createTranslator(en);
