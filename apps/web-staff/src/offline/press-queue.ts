@@ -23,6 +23,7 @@ import {
   type StartNetwork,
 } from './db';
 import { isDrillActive } from './drill';
+import { startIn } from './orders-draft';
 import { tabletTime, type TabletTime } from './press-age';
 import { swapAnswersKey } from './swap-answers';
 
@@ -68,6 +69,7 @@ export async function queuePress(
     attempts: 0,
   };
   return db.transaction('rw', db.outbox, db.reads, async () => {
+    if (start) await startIn(press, at); // "Start without orders": its skip first; the draft goes
     const id = await db.outbox.add(row);
     if (press.action === 'start' || press.action === 'resume') {
       await db.reads.put({

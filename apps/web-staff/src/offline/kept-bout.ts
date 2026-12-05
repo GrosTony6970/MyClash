@@ -21,6 +21,7 @@ import { withHeldRules } from '../lib/bout-read';
 import { db } from './db';
 import { keepLineups, keptLineupsKey, type KeptLineupRow } from './kept-lineups';
 import { keepOrdersIn, keptOrdersKey } from './kept-orders';
+import { ordersDraftKey } from './orders-draft';
 import { lastRunKey } from './press-queue';
 import { swapAnswersKey } from './swap-answers';
 
@@ -107,6 +108,7 @@ export async function forgetBout(matchId: string): Promise<void> {
     listKeyOf(matchId, 'protests'),
     listKeyOf(matchId, 'lineups'),
     keptOrdersKey(matchId),
+    ordersDraftKey(matchId),
     lastRunKey(matchId),
     swapAnswersKey(matchId),
   ]);

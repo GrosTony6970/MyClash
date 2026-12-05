@@ -3,7 +3,8 @@
  * Reserve's number read it, never `match.orders`. This tablet's newest queued pair of the bout
  * (not a skip), else the pair it keeps from the server (`keptPairOf`), each only when its two
  * teams are the bout's two teams now (`teamIds`): a pair of another team (a re-fill since) is
- * none, kept or queued. A held pair is none: refused, it never comes back (Call 17).
+ * none, kept or queued. A held pair is none: refused, it never comes back (Call 17). A kept pair
+ * "Enter again" set aside (the draft's `replaces`, `orders-draft.ts`) is none until the draft goes.
  *
  * Read in ONE transaction over `outbox` and `reads`: the caller's when there is one (it must hold
  * both tables), its own otherwise. The send moves a pair from the queue to the kept row in one
@@ -13,25 +14,9 @@
  */
 import type { DeclaredOrders } from '@myclash/types/lineups';
 import Dexie from 'dexie';
-import { db, type OrdersPair, type OutboxEntry } from './db';
+import { db } from './db';
 import { isPairOf, keptPairOf } from './kept-orders';
-
-/** A queued pair as the server will answer it: its id is the row's, its time the tap's. */
-function declaredOf(row: OutboxEntry, pair: OrdersPair): DeclaredOrders {
-  return {
-    clientUuid: row.clientUuid,
-    recordedAt: row.occurredAt,
-    teams: pair.teams.map(({ teamId, places }) => ({
-      teamId,
-      places: places.map(({ position, teamSlotId, name }) => ({
-        position,
-        teamSlotId,
-        name,
-        removed: false,
-      })),
-    })),
-  };
-}
+import { declaredOf, setAsideIn } from './orders-draft';
 
 /** The bout's newest queued pair whose two teams are `teamIds`; null with none. */
 async function queuedPairOf(
@@ -51,13 +36,19 @@ async function queuedPairOf(
   return newest;
 }
 
+/** The kept pair, unless "Enter again" set it aside on this tablet (the draft's `replaces`). */
+async function keptNotAside(matchId: string, teamIds: readonly string[]) {
+  const kept = await keptPairOf(matchId, teamIds);
+  return kept && kept.clientUuid !== (await setAsideIn(matchId)) ? kept : null;
+}
+
 /** The pair "next" and a Reserve's number follow for the bout; null: the Slot order. */
 export function ordersIn(
   matchId: string,
   teamIds: readonly string[],
 ): Promise<DeclaredOrders | null> {
   const read = async () =>
-    (await queuedPairOf(matchId, teamIds)) ?? (await keptPairOf(matchId, teamIds));
+    (await queuedPairOf(matchId, teamIds)) ?? (await keptNotAside(matchId, teamIds));
   // No second `db.transaction` inside the caller's: the decision and its rows share one.
   return Dexie.currentTransaction ? read() : db.transaction('r', db.outbox, db.reads, read);
 }
