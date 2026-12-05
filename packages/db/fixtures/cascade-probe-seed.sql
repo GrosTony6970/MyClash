@@ -133,6 +133,11 @@ INSERT INTO match_lineups (id, client_uuid, match_id, team_id, turn, position, t
   ('ca5c0000-0000-4000-8000-000000000c61', 'ca5c0000-0000-4000-8000-000000000c62',
    'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-000000000c11', 1, 1,
    'ca5c0000-0000-4000-8000-000000000c21', '2026-10-01T10:59:00Z');
+-- Place 1 of the red team's declared order: the seat its slot names (0301).
+INSERT INTO match_orders (id, client_uuid, match_id, team_id, place, position, team_slot_id) VALUES
+  ('ca5c0000-0000-4000-8000-000000000c81', 'ca5c0000-0000-4000-8000-000000000c82',
+   'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-000000000c11', 1, 1,
+   'ca5c0000-0000-4000-8000-000000000c21');
 -- A hit of that bout stamped with the slot on both colours, so each of its two keys has a row, and
 -- a card and a protest of its red team stamped with it (0297).
 INSERT INTO exchanges (id, client_uuid, match_id, sequence, type, occurred_at, red_team_slot_id,

@@ -16,6 +16,7 @@ async function bundle(matchIds: string[]) {
     match_penalties: { rows: [] },
     match_protests: { rows: [] },
     match_forfeits: { rows: [] },
+    match_orders: { rows: [] },
     match_lineups: {
       rows: [
         { id: 'line-up-recorded', match_id: 'm-other', by_user_id: 'u-1' },

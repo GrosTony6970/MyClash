@@ -9,6 +9,7 @@ import {
   DEFERRED_KEYS,
   EVENT,
   LINEUP,
+  ORDER,
   PHASE,
   REFUSALS,
   STAMPED_CARD,
@@ -86,11 +87,12 @@ export async function tryAndRollBack({ sql }, statement, after = async () => {})
 
 // What a delete that takes the individual Tournament's bout, and the team Tournament's own, must
 // leave nothing of (the team bout, its line-up and the slot the line-up names, 0296; its hit, card
-// and protest stamped with that slot, 0297).
+// and protest stamped with that slot, 0297; the place of its declared order naming it, 0301).
 const BOUT_ROWS = [['matches', 'id', BOUT]];
 const TEAM_ROWS = [
   ['matches', 'id', TEAM_BOUT],
   ['match_lineups', 'id', LINEUP],
+  ['match_orders', 'id', ORDER],
   ['team_slots', 'id', TEAM_SLOT],
   ['exchanges', 'id', STAMPED_HIT],
   ['match_penalties', 'id', STAMPED_CARD],

@@ -18,6 +18,8 @@ export const TEAM_BOUT = 'ca5c0000-0000-4000-8000-000000000c31';
 export const TEAM_SLOT = 'ca5c0000-0000-4000-8000-000000000c21';
 // Who is on the piste for the team bout's red side (0296).
 export const LINEUP = 'ca5c0000-0000-4000-8000-000000000c61';
+// A place of the red team's declared order, naming the slot (0301).
+export const ORDER = 'ca5c0000-0000-4000-8000-000000000c81';
 // A hit, a card and a protest of the team bout, stamped with its slot (0297).
 export const STAMPED_HIT = 'ca5c0000-0000-4000-8000-000000000c71';
 export const STAMPED_CARD = 'ca5c0000-0000-4000-8000-000000000c73';
@@ -31,7 +33,7 @@ export const PLAN = 'ca5c0000-0000-4000-8000-000000000a01';
 /**
  * The keys checked at commit, sorted: the nine 0237 made deferred, the team slot's Person (0281),
  * the Team sides of a Match and of a forfeit (0282), the slot of a line-up (0296), the slot of a
- * stamp: a hit's two, a card's and a protest's (0297).
+ * stamp: a hit's two, a card's and a protest's (0297), the slot of a declared order (0301).
  */
 export const DEFERRED_KEYS = [
   'event_slot_config_default_skills_skill_id_fkey',
@@ -42,6 +44,7 @@ export const DEFERRED_KEYS = [
   'match_forfeits_winner_registration_id_fkey',
   'match_forfeits_winner_team_id_fkey',
   'match_lineups_team_slot_id_fkey',
+  'match_orders_team_slot_id_fkey',
   'match_penalties_team_slot_id_fkey',
   'match_protests_team_slot_id_fkey',
   'matches_blue_registration_id_fkey',
@@ -97,6 +100,8 @@ export const SEEDED = [
   ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000c51'],
   // Who is on the piste for its red team (0296).
   ['match_lineups', 'id', LINEUP],
+  // A place of its red team's declared order, naming the slot (0301).
+  ['match_orders', 'id', ORDER],
   // A hit, a card and a protest stamped with its slot (0297).
   ['exchanges', 'id', STAMPED_HIT],
   ['match_penalties', 'id', STAMPED_CARD],
@@ -133,10 +138,11 @@ export const REFUSALS = [
     ],
   ],
   [
-    'a Slot a line-up and a stamp name',
+    'a Slot a line-up, a declared order and a stamp name',
     (tx) => tx`DELETE FROM team_slots WHERE id = ${TEAM_SLOT}`,
     [
       'match_lineups_team_slot_id_fkey',
+      'match_orders_team_slot_id_fkey',
       'exchanges_red_team_slot_id_fkey',
       'exchanges_blue_team_slot_id_fkey',
       'match_penalties_team_slot_id_fkey',

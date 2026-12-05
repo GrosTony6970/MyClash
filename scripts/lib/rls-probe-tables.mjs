@@ -120,6 +120,13 @@ export const VERDICTS = [
     visible: ['11e00000-0000-4000-8000-00000000000a'],
     hidden: ['11e00000-0000-4000-8000-00000000000c'],
   },
+  // A declared order is read with its bout, as a line-up: the draft team Tournament's is hidden (0301).
+  {
+    table: 'match_orders',
+    key: 'id',
+    visible: ['0de00000-0000-4000-8000-00000000000a'],
+    hidden: ['0de00000-0000-4000-8000-00000000000c'],
+  },
   {
     // A bout's copy of its rules is read with its Tournament (0229).
     table: 'match_rules',
@@ -289,6 +296,8 @@ export const API_ONLY_WRITES = [
   { table: 'match_protests', key: 'id', row: 'b7000000-0000-4000-8000-00000000000a' },
   // A change of who is on, past the lock, the frozen results, the reset rule and "later tap wins" (0296).
   { table: 'match_lineups', key: 'id', row: '11e00000-0000-4000-8000-00000000000a' },
+  // A team bout's declared orders, past the lock, the frozen results and the first pair (0301).
+  { table: 'match_orders', key: 'id', row: '0de00000-0000-4000-8000-00000000000a' },
   // A phase and a Registration, whose delete takes Match rows by cascade (0238, rulings 99 and
   // 100; their inserts and updates, 0247).
   { table: 'phases', key: 'id', row: '99999999-0000-4000-8000-00000000000a' },
