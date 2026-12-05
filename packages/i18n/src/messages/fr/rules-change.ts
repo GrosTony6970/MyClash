@@ -1,7 +1,7 @@
 import type { DeepString } from '../../message-tree.js';
 import type { rulesChange as enRulesChange } from '../en/rules-change.js';
 
-// Locked to EN's exact shape (`common.rulesChange`).
+// Locked to EN's exact shape (`common.rulesChange`; composed as en/rules-change.ts says).
 export const rulesChange = {
   line: '{label} : {before} → {after}',
   changed: 'Modification : {label}',

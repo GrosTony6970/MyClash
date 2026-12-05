@@ -1,5 +1,4 @@
 import type { MessageTree } from '../../message-tree.js';
-import { rulesChange } from './rules-change.js';
 
 export const common = {
   // The structured failures `apiRequest` returns, mapped to a sentence by
@@ -344,5 +343,4 @@ export const common = {
   pointDistribution: {
     segment: '{points} pt',
   },
-  rulesChange,
 } as const satisfies MessageTree;

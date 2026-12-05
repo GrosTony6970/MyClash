@@ -1,6 +1,5 @@
 import type { DeepString } from '../../message-tree.js';
 import type { common as enCommon } from '../en/common.js';
-import { rulesChange } from './rules-change.js';
 
 // Locked to EN's exact shape: a missing or extra key is a tsc error here,
 // which is the guarantee the single-file `satisfies Messages` used to give.
@@ -282,5 +281,4 @@ export const common = {
   pointDistribution: {
     segment: '{points} pt',
   },
-  rulesChange,
 } as const satisfies DeepString<typeof enCommon>;

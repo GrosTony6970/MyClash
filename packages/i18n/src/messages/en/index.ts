@@ -12,6 +12,7 @@ import { publicApp } from './publicApp.js';
 import { metadata } from './metadata.js';
 import { actions } from './actions.js';
 import { common } from './common.js';
+import { rulesChange } from './rules-change.js';
 import { navigation } from './navigation.js';
 import { offline } from './offline.js';
 import { scoring } from './scoring.js';
@@ -33,7 +34,9 @@ export const en = {
   publicApp,
   metadata,
   actions,
-  common,
+  // `rulesChange` is composed here and in the admin surface, not in common.ts: the public and staff
+  // surfaces import common.ts, and no browser of theirs reads these lines (see rules-change.ts).
+  common: { ...common, rulesChange },
   navigation,
   offline,
   scoring,

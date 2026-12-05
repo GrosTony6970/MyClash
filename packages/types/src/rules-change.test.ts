@@ -17,13 +17,16 @@ type Tree = { readonly [key: string]: string | Tree };
  * only `t('…')` calls, not a key held in a map: this is the check that each key resolves. The path
  * is built at run time so tsc does not pull the other package's files into this one's program; it
  * starts from this file's folder because Vite resolves a computed import from the project root.
+ * The whole dictionary (`index.ts`), not `common.ts`: `rulesChange` is composed into `common`
+ * there, and common.ts leaves it out (`en/rules-change.ts` says why).
  */
 // Vitest gives every module its folder; this package compiles without Node's types.
 declare const __dirname: string;
 
 async function commonOf(locale: 'en' | 'fr'): Promise<Tree> {
-  const source = `${__dirname}/../../i18n/src/messages/${locale}/common.ts`;
-  return ((await import(source)) as { common: Tree }).common;
+  const source = `${__dirname}/../../i18n/src/messages/${locale}/index.ts`;
+  const dictionary = (await import(source)) as Record<typeof locale, { common: Tree }>;
+  return dictionary[locale].common;
 }
 
 function resolve(tree: Tree, key: string): unknown {
