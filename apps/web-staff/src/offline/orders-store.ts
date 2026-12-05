@@ -15,7 +15,7 @@
  */
 import type { DeclaredOrders } from '@myclash/types/lineups';
 import Dexie from 'dexie';
-import { db } from './db';
+import { db, ordersKindOf } from './db';
 import { isPairOf, isPairShape, keptPairOf } from './kept-orders';
 import { declaredOf, setAsideIn } from './orders-draft';
 
@@ -26,10 +26,8 @@ async function queuedPairOf(matchId: string, teamIds: readonly string[]) {
   for (const row of [...rows].sort((a, b) => a.id! - b.id!)) {
     const orders = row.kind === 'orders' ? row.orders : undefined;
     // A skip, or a row the store holds damaged (it meets its 400 when sent), a string or a number
-    // included (`in` throws on one): no pair, never a throw that would stop every "Change fighter".
-    if (typeof orders !== 'object' || !orders || !('teams' in orders) || !isPairShape(orders)) {
-      continue;
-    }
+    // included (`ordersKindOf`): no pair, never a throw that would stop every "Change fighter".
+    if (ordersKindOf(orders) !== 'pair' || !isPairShape(orders)) continue;
     const teams = orders.teams.map((team) => team.teamId);
     if (isPairOf(teams, teamIds)) {
       newest = { pair: declaredOf(row, orders), replaces: orders.replaces ?? null };
