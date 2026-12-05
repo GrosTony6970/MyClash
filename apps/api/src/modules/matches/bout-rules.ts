@@ -12,7 +12,6 @@
  * with its Tournament's rules of now.
  */
 
-import { normalizeMatchFormatConfig } from '@myclash/rulesets';
 import { afterblowModeInForce } from '@myclash/types';
 import { normalizeRulesetVersion } from '../events/ruleset-row-projection';
 
@@ -62,15 +61,9 @@ export function boutEngineOf(match: Record<string, unknown>): { code: string; ve
 
 /**
  * The embed of a `matches` read that carries the card rules the bout's copy pins, and its settings:
- * a series of duels counts a team's cards per Fighter (`boutHasDuels`).
+ * a series of duels counts a team's cards per Fighter (`duelCardSeriesOf`, `penalties/`).
  */
 export const BOUT_CARD_RULES = 'match_rules(penalty_ruleset_id, ruleset_config)';
-
-/** Whether the bout's copy plays a series of duels (its match format holds `teamDuels`). */
-export function boutHasDuels(match: Record<string, unknown>): boolean {
-  const format = boutRulesOf(match).rulesetConfig['matchFormat'] ?? {};
-  return normalizeMatchFormatConfig(format).teamDuels !== undefined;
-}
 
 /**
  * The card ruleset the bout's copy pins (`BOUT_CARD_RULES`), resolved Tournament → Event → built-in

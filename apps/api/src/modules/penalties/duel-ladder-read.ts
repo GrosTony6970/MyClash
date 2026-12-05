@@ -1,8 +1,10 @@
+import { seriesPlan } from '@myclash/rules';
 import { duelPairOf, fighterKeyOf } from '@myclash/types/duels';
 import type { OnPisteRow, SlotStamp } from '@myclash/types/lineups';
 import { databaseFailed } from '../../common/database-failed';
 import { asRow } from '../matches/bout-rules';
 import type { EntryStamp } from '../matches/slot-stamps';
+import { matchFormatContext } from '../matches/time-limit-result';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { CardSide } from './card-side';
 
@@ -41,12 +43,26 @@ export async function duelLineupsOf(db: Client, matchId: string): Promise<OnPist
   }));
 }
 
-/** A bout as the card door reads it: whether it plays duels, its red team, each side's seats. */
+/**
+ * A bout as the card door reads it: whether it plays duels, its regular duels (`rounds`, its
+ * phase's count; past them, the extra duel), its red team, each side's seats.
+ */
 export interface DuelCardBout {
   id: string;
   duels: boolean;
+  rounds: number;
   redTeamId: string | null;
   sizes: { red: number | null; blue: number | null };
+}
+
+/**
+ * Of a bout read with its copy's format (`BOUT_CARD_RULES`), its phase (`phases(type)`), its
+ * `match_number_label` and each side's seats: what the card door reads of its series.
+ */
+export function duelCardSeriesOf(match: Row): Pick<DuelCardBout, 'duels' | 'rounds' | 'sizes'> {
+  const { matchFormat, phaseType, matchNumberLabel } = matchFormatContext(match);
+  const plan = seriesPlan({ phaseType, matchNumberLabel }, matchFormat);
+  return { duels: plan.duels, rounds: plan.rounds, sizes: seatsOf(match) };
 }
 
 /** The key of a card of one team, by its stored stamp and its duel (its round). */
@@ -72,7 +88,10 @@ export async function cardKeysOf(
     size === null
       ? null
       : (stamp, duel) =>
-          fighterKeyOf(slotStampOf(stamp), duelPairOf(rows, side.id, duel), duel, size),
+          fighterKeyOf(slotStampOf(stamp), duelPairOf(rows, side.id, duel), duel, {
+            size,
+            rounds: bout.rounds,
+          }),
   );
 }
 

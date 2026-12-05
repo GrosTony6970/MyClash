@@ -171,7 +171,7 @@ describe('on a series of duels a card counts for its Fighter (ruling 1244)', () 
 
     // A mock ignores the projection: the copy's format and the seats are read only if asked for.
     expect(selectsFor(db.from, 'matches')[0]).toBe(
-      'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, match_rules(penalty_ruleset_id, ruleset_config), red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size)',
+      'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, match_number_label, phases(type), match_rules(penalty_ruleset_id, ruleset_config), red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size)',
     );
     expect(selectsFor(db.from, 'match_lineups')).toEqual([
       'team_id, turn, position, team_slot_id, occurred_at, voided, duel',
@@ -227,13 +227,16 @@ describe('Lille has three seats and no names: a card counts for its number', () 
     expect(cardWritten(db)).toMatchObject({ card: 'red', position: 2 });
   });
 
-  // 4 duels, 2–2 after them, the extra duel: duels 4 and 5 have no number (no seat 4 or 5).
+  // A bracket bout of 4 duels, 2–2 after them, the extra duel: duels 4 and 5 have no number (no
+  // seat 4 or 5).
   const lille = (duel: number, size = 3) =>
     duelBout(duel, {
       match_rules: {
         penalty_ruleset_id: 'cards',
         ruleset_config: { matchFormat: { teamDuels: DUELS(4) } },
       },
+      match_number_label: 'SF1',
+      phases: { type: 'single_elim' },
       red_team: { size },
     });
 
@@ -272,6 +275,9 @@ describe('Lille has three seats and no names: a card counts for its number', () 
     await expect(keysOf(3)).resolves.toEqual(['seat:2', 'duel:4', 'duel:5']);
     // The seat count is the embed's `teams.size`: a team of 4 seats has a number 4.
     await expect(keysOf(4)).resolves.toEqual(['seat:2', 'seat:4', 'duel:5']);
+    // The extra duel has no number whatever the seats (call 17): a team of 5 has a seat 5, and
+    // its card in the extra duel is still `duel:5`, as "who scored" shows no number there.
+    await expect(keysOf(5)).resolves.toEqual(['seat:2', 'seat:4', 'duel:5']);
   });
 });
 

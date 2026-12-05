@@ -30,20 +30,21 @@ export function duelPairOf(
  * The key a team's card counts under on a duel bout (slice 6 plan, call 17): the member's row when
  * its stamp names one, else the number it names; with no stamp (an old pad), the Fighter of its
  * duel (`pair`), by row, else by number; with no pair, duel N is seat N (ruling 1239) while N is
- * one of the team's `size` seats; past them (a nameless team with fewer seats than duels, the
- * extra duel) the duel itself: no number is made up.
+ * one of the team's `size` seats and one of the plan's `rounds` regular duels; past the seats (a
+ * nameless team with fewer seats than duels) and in the extra duel, whatever the seats, the duel
+ * itself: no number is made up (`duelListOf` shows none there).
  */
 export function fighterKeyOf(
   stamp: SlotStamp | null,
   pair: OnPiste | null,
   duel: number,
-  size: number,
+  seats: { size: number; rounds: number },
 ): string {
   for (const who of [stamp, pair]) {
     if (who === null) continue;
     return who.teamSlotId === null ? `seat:${who.position}` : `slot:${who.teamSlotId}`;
   }
-  return duel <= size ? `seat:${duel}` : `duel:${duel}`;
+  return duel <= seats.size && duel <= seats.rounds ? `seat:${duel}` : `duel:${duel}`;
 }
 
 /**

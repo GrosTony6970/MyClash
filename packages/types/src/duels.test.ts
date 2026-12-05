@@ -55,32 +55,40 @@ describe('duelPairOf: who fights duel N for one team', () => {
 
 describe('fighterKeyOf: the key a card counts under (ruling 1244)', () => {
   const BEN_ON = { position: 2, teamSlotId: 'slot-ben', name: 'Ben', removed: false };
+  /** A team of 3 seats in a bout of 3 duels. */
+  const THREE = { size: 3, rounds: 3 };
 
   it('the stamp names a row: that row', () => {
-    expect(fighterKeyOf({ teamSlotId: 'slot-david', position: 3 }, BEN_ON, 2, 3)).toBe(
+    expect(fighterKeyOf({ teamSlotId: 'slot-david', position: 3 }, BEN_ON, 2, THREE)).toBe(
       'slot:slot-david',
     );
   });
 
   it('the stamp names a number only: that number', () => {
-    expect(fighterKeyOf({ teamSlotId: null, position: 2 }, BEN_ON, 2, 3)).toBe('seat:2');
+    expect(fighterKeyOf({ teamSlotId: null, position: 2 }, BEN_ON, 2, THREE)).toBe('seat:2');
   });
 
   it('no stamp: the pair of its duel, its row', () => {
-    expect(fighterKeyOf(null, BEN_ON, 2, 3)).toBe('slot:slot-ben');
+    expect(fighterKeyOf(null, BEN_ON, 2, THREE)).toBe('slot:slot-ben');
   });
 
   it('no stamp: the pair of its duel, its number when it names no member', () => {
-    expect(fighterKeyOf(null, { ...BEN_ON, teamSlotId: null, name: null }, 2, 3)).toBe('seat:2');
+    const nameless = { ...BEN_ON, teamSlotId: null, name: null };
+    expect(fighterKeyOf(null, nameless, 2, THREE)).toBe('seat:2');
   });
 
   it('no stamp, no pair, a duel within the seats: duel N is seat N (1239)', () => {
-    expect(fighterKeyOf(null, null, 3, 3)).toBe('seat:3');
+    expect(fighterKeyOf(null, null, 3, THREE)).toBe('seat:3');
   });
 
   it('no stamp, no pair, past the seats (duel 4 of a 3-seat team, the extra duel): the duel', () => {
-    expect(fighterKeyOf(null, null, 4, 3)).toBe('duel:4');
-    expect(fighterKeyOf(null, null, 5, 3)).toBe('duel:5');
+    expect(fighterKeyOf(null, null, 4, { size: 3, rounds: 4 })).toBe('duel:4');
+    expect(fighterKeyOf(null, null, 5, { size: 3, rounds: 4 })).toBe('duel:5');
+  });
+
+  it('no stamp, no pair, the extra duel of a team with a seat 5: the duel, never seat 5 (call 17)', () => {
+    // Lille has 5 seats and fights 4 duels; the extra duel shows no number (`duelListOf`).
+    expect(fighterKeyOf(null, null, 5, { size: 5, rounds: 4 })).toBe('duel:5');
   });
 });
 

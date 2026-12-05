@@ -37,7 +37,7 @@ import { restampUnstartedMatches } from '../phases/match-ruleset';
 import { ScoringService } from '../matches/scoring.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
-import { BOUT_CARD_RULES, boutHasDuels, cardPinOf } from '../matches/bout-rules';
+import { BOUT_CARD_RULES, cardPinOf } from '../matches/bout-rules';
 import { scoredAtServer } from '../matches/late-press';
 import { scoringAwaitsRoundAdvance } from '../matches/round-awaits-advance';
 import { FighterStatusService } from '../matches/fighter-status.service';
@@ -66,7 +66,7 @@ import {
 } from './card-side';
 import {
   cardKeysOf,
-  seatsOf,
+  duelCardSeriesOf,
   stampOfCard,
   type CardKeyOf,
   type DuelCardBout,
@@ -1538,9 +1538,10 @@ export class PenaltiesService {
     const { data: matchData, error: matchError } = await this.supabase.service
       .from('matches')
       .select(
-        'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, ' +
+        'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, match_number_label, phases(type), ' +
           BOUT_CARD_RULES +
-          // Each side's seats: past them a duel has no number (`fighterKeyOf`).
+          // Its phase and label (its regular duels) and each side's seats: past either, a duel has
+          // no number (`fighterKeyOf`).
           ', red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size)',
       )
       .eq('id', matchId)
@@ -1602,8 +1603,7 @@ export class PenaltiesService {
       backInPlayAt: (match['back_in_play_at'] as string | null) ?? null,
       currentRound: (match['current_round'] as number | null) ?? 1,
       awaitingRoundAdvance: (match['awaiting_round_advance'] as boolean | null) ?? false,
-      duels: boutHasDuels(match),
-      sizes: seatsOf(match),
+      ...duelCardSeriesOf(match),
     };
   }
 
