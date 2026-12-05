@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 describe('the live channel of a bout', () => {
-  it('binds the line-ups of this bout beside the five tables it had', () => {
+  it('binds the line-ups and the declared orders of this bout beside the five tables it had', () => {
     const bound: Binding[] = [];
     useLiveMatch('http://api.test', 'm1', client(bound));
 
@@ -107,7 +107,21 @@ describe('the live channel of a bout', () => {
       ['match_protests', 'match_id=eq.m1'],
       ['match_events', 'match_id=eq.m1'],
       ['match_lineups', 'match_id=eq.m1'],
+      ['match_orders', 'match_id=eq.m1'],
     ]);
+  });
+
+  it('re-reads the bout once when its declared orders change (slice 5, ruling 1252)', async () => {
+    const bound: Binding[] = [];
+    reads.answers = [bout(null), bout(null)];
+    useLiveMatch('http://api.test', 'm1', client(bound));
+    await settle();
+    expect(reads.asked).toBe(1);
+
+    bound.find((binding) => binding.table === 'match_orders')!.handler();
+    await settle();
+
+    expect(reads.asked).toBe(2);
   });
 
   it('re-reads the bout when its line-ups change', async () => {
