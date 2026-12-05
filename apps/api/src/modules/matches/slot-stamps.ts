@@ -112,7 +112,7 @@ function onATeam(
 }
 
 /** Each named row's team. A retired row is one: a pad may hold yesterday's roster (ruling 1183). */
-async function teamsOfRows(
+export async function teamsOfRows(
   db: Client,
   stamps: Array<SlotStamp | null>,
 ): Promise<Map<string, string>> {

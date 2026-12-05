@@ -55,6 +55,7 @@ describe('the refusal of a locked bout', () => {
     'modules/matches/level-step.ts': 2,
     'modules/matches/match-forfeits.service.ts': 2,
     'modules/matches/matches.service.ts': 1,
+    'modules/orders/orders.service.ts': 1,
     'modules/penalties/penalties.service.ts': 1,
     'modules/protests/protests.service.ts': 1,
   };

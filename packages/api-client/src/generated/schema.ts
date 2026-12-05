@@ -8159,6 +8159,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/matches/{id}/orders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read the declared orders of a team match */
+    get: operations['OrdersController_readMatchOrders'];
+    put?: never;
+    /** Declare the orders of both teams of a match, or start without them */
+    post: operations['OrdersController_createMatchOrders'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/teams': {
     parameters: {
       query?: never;
@@ -13339,6 +13357,25 @@ export interface components {
       sentAt: string;
       /** Format: uuid */
       rewrites?: string | null;
+    };
+    CreateOrdersDto: {
+      /** Format: uuid */
+      clientUuid: string;
+      teams?:
+        | {
+            /** Format: uuid */
+            teamId: string;
+            places: {
+              position: number;
+              /** Format: uuid */
+              teamSlotId: string | null;
+            }[];
+          }[]
+        | null;
+      /** @constant */
+      skip?: true;
+      /** Format: uuid */
+      replaces?: string | null;
     };
     CreateTeamDto: {
       name: string;
@@ -26059,6 +26096,48 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['CreateLineupDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OrdersController_readMatchOrders: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OrdersController_createMatchOrders: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateOrdersDto'];
       };
     };
     responses: {

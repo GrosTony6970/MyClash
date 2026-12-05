@@ -52,6 +52,8 @@
     // The line-up doors' seeded tables and `record_match_lineup`, shared by their test files. It
     // imports vitest.
     "src/modules/lineups/lineups.fixtures.ts",
+    // The orders doors' seeded tables and `record_match_orders`, shared alike. It imports vitest.
+    "src/modules/orders/orders.fixtures.ts",
     "src/modules/notifications/event-handlers/notification-events.fixtures.ts",
     // The one "no raw id in a tool's output" check every MCP tool test runs. It imports vitest.
     "src/modules/mcp/tools/no-raw-ids.test-helper.ts",

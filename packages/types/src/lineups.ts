@@ -169,6 +169,39 @@ export function holderOf(
   return { position, teamSlotId: holder?.teamSlotId ?? null };
 }
 
+/**
+ * One place of a team's Order (docs/HIERARCHY.md, Order): the number that comes on there, and the
+ * member's row that holds it, or null when nobody is named (a Reserve's row at a number).
+ */
+export interface OrderPlace {
+  /** The Slot number, from 1. */
+  position: number;
+  teamSlotId: string | null;
+}
+
+/** A team's Order: place n is `places[n - 1]`. */
+export interface TeamOrder {
+  teamId: string;
+  places: OrderPlace[];
+}
+
+/** A place as the server answers it, with the member's name (`LineupRow`'s two fields). */
+export type DeclaredPlace = OrderPlace & Pick<LineupRow, 'name' | 'removed'>;
+
+/** The pair: both teams' Orders of one Match, stored together (0301). Find a team by its id. */
+export interface DeclaredOrders {
+  /** The pad's id of the pair. */
+  clientUuid: string;
+  recordedAt: string;
+  teams: { teamId: string; places: DeclaredPlace[] }[];
+}
+
+/**
+ * A bout's pair, as the summary and the TV payload say it. Null: no pair, or a bout of no team.
+ * 'unknown': the pair could not be read, so a reader keeps what it holds.
+ */
+export type DeclaredOrdersAnswer = DeclaredOrders | 'unknown' | null;
+
 /** The turn of the team's next change: one after its highest turn that is not voided, or 1. */
 export function nextTurnOf(
   rows: readonly Pick<LineupRow, 'teamId' | 'turn' | 'voided'>[],

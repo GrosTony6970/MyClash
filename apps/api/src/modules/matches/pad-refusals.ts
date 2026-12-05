@@ -45,7 +45,7 @@ export const alreadyVoided = (entry: SheetEntry) =>
   new BadRequestException({ message: `${entry} is already voided`, code: ALREADY_VOIDED_CODE });
 
 /** An entry or a press sent under an id the server holds for another one. */
-export const entryIdTaken = (entry: 'hit' | 'card' | 'protest' | 'press' | 'line-up') =>
+export const entryIdTaken = (entry: 'hit' | 'card' | 'protest' | 'press' | 'line-up' | 'orders') =>
   new BadRequestException({
     message: `This id is the id of another ${entry}`,
     code: ENTRY_ID_TAKEN_CODE,
