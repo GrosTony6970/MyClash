@@ -1,14 +1,18 @@
 import { failureCode, type ApiFailure } from '@myclash/api-client';
-import { RULES_CHANGE_CODES, type RulesChange, type RulesChangeCode } from '@myclash/types';
+import {
+  RULES_CHANGE_CODES,
+  type RulesChange,
+  type RulesChangeCode,
+} from '@myclash/types/rules-change';
 import type { SwapRuleRefusal } from '@myclash/types/team-swap';
 
 /**
  * What the API answers a change to a Tournament's scoring rules, in the reader's language.
  *
- * The API refuses a rules change with one of the codes of `RULES_CHANGE_CODES` (`@myclash/types`),
- * and its own sentence is English. Each code is worded here once, as a whole key literal (the
- * i18n reverse sweep must find every key). The record is keyed by the code type, so a code added
- * to `RULES_CHANGE_CODES` without words here does not compile.
+ * The API refuses a rules change with one of the codes of `RULES_CHANGE_CODES`
+ * (`@myclash/types/rules-change`), and its own sentence is English. Each code is worded here once,
+ * as a whole key literal (the i18n reverse sweep must find every key). The record is keyed by the
+ * code type, so a code added to `RULES_CHANGE_CODES` without words here does not compile.
  */
 const REFUSAL_KEY: Record<RulesChangeCode, string> = {
   [RULES_CHANGE_CODES.needsAudit]: 'admin.rulesChange.refusal.needsAudit',
@@ -45,6 +49,7 @@ const FORFEIT_INVALID_KEY = {
  */
 const SWAP_REFUSAL_KEY: Record<SwapRuleRefusal['code'], string> = {
   swap_points_with_venues: 'organizer.tournaments.settings.teamSwap.pointsWithVenues',
+  swap_with_duels: 'organizer.tournaments.settings.teamSwap.swapWithDuels',
   survivor_with_best_of: 'organizer.tournaments.settings.teamSwap.survivorWithBestOf',
   survivor_with_venues: 'organizer.tournaments.settings.teamSwap.survivorWithVenues',
   survivor_counting_down: 'organizer.tournaments.settings.teamSwap.survivorCountingDown',

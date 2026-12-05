@@ -926,6 +926,9 @@ export const organizer = {
         unplayable: "Cette règle ne peut pas s'appliquer : {rule}",
         pointsWithVenues:
           "Un changement tous les N points ne peut pas s'appliquer à un assaut compté en venues. Choisissez les échanges ou les secondes, ou pas de règle de changement.",
+        // Brouillon (slice 6, call 20) : une série de duels ne joue aucune règle de changement.
+        swapWithDuels:
+          'Une règle de changement ne peut pas servir avec une série de duels. Ne choisissez aucune règle de changement, ou désactivez les duels.',
         // Brouillon (slice 3b, décisions 1231, 1286) : pourquoi « chaque équipe pour soi » est refusé.
         survivorWithBestOf:
           '« Chaque équipe pour soi » se joue en une manche par assaut. Réglez chaque phase sur une manche unique, ou choisissez une autre règle de changement.',

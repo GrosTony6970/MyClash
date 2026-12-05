@@ -19,8 +19,10 @@ slice 2 is built. Slice 3 is split in two (ruling 1237). Slice 3a (the swap rule
 built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) is built, 2026-12-04, on
 the same branch. Slice 4 is split in two: 4a (the team page and who scored) and 4b (the TV lines)
 are built, 2026-12-04, on the same branch. Slice 5 (blind line-up) is built, 2026-12-05, on the
-same branch. Slices 6 to 8 are not built; this design keeps their reasoning, and what 1a to 5 left
-them is listed under "Slices".
+same branch. Slice 6 is split in two (ruling 1311): 6a (the engine, the database and the API) is
+built, 2026-12-05, on the same branch; 6b (the pad, the screens and the E2E) is not. Slices 7 and 8
+are not built; this design keeps their reasoning, and what 1a to 5 left them is listed under
+"Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -208,6 +210,17 @@ as a general option, used rarely.
 | 130 | **One Order for the whole Match; each round starts again at place 1** (ruling 1256). A best-of-3: round 2 starts again with Chloé and Zoé, the two Fighters at place 1, and nobody is asked "Who starts?". Slice 5.                                                                                                                                                                                                                                                              |
 | 131 | **"Start without orders" asks the ordinary "Who starts?", and the organiser sees a mark** (ruling 1257). Paris's captain is late. The official taps "Start without orders", picks Anna and Xavier, and the bout starts. The organiser's bout page reads "Started without declared orders". Slice 5.                                                                                                                                                                              |
 | 132 | **A reset keeps the Orders** (ruling 1306). After the reveal the bout started on the wrong piste, and the official resets it. The Orders stay: at the new Start, Chloé and Zoé go on again, and "Enter again" is offered until that Start. Slice 5.                                                                                                                                                                                                                              |
+| 133 | **Duels won decide the Match** (ruling 1238). Lyon meets Paris in a series of 3 duels. Anna wins duel 1, 5–4; Ben loses duel 2, 0–5; Chloé wins duel 3, 5–2. Lyon has 10 points to Paris's 11, and wins the Match, 2 duels to 1. Slice 6a.                                                                                                                                                                                                                                       |
+| 134 | **The organiser sets the number of duels per phase, 1 to 10, by default the team size; duel N is seat N against seat N** (ruling 1239). Marc sets 3 duels for the Pools of Team Longsword, whose teams have 3 seats. Duel 1 is Anna (seat 1) against Xavier (seat 1), duel 2 is Ben against Yann, duel 3 is Chloé against Zoé. Slice 6.                                                                                                                                          |
+| 135 | **Pools fight all duels; a bracket stops when the Match is decided; the organiser chooses per phase** (ruling 1240). Lyon leads Paris 2–0 of 3 duels. In a Pool, duel 3 is still fought. In the semi-final, the bout ends and Lyon goes through. "Fight all duels" is on for the Pools and off for the bracket at first. Slice 6.                                                                                                                                                |
+| 136 | **A level series is drawn in a Pool; in a bracket, one extra duel, one Fighter per team, under the phase's level rules** (ruling 1241). A Pool bout of 4 duels ends 2–2: it is a draw. In the bracket Lyon and Paris end 2–2 of 4 duels: the tablet offers "Start the extra duel", which goes to extra time, then to sudden death, as a single bracket bout does. Slice 6.                                                                                                       |
+| 137 | **Seat order by default; the official confirms or changes each Fighter at the start of each duel** (ruling 1242). At the Start the tablet asks "Who fights? Duel 1 of 3", with Anna and Xavier already chosen, and the official taps Confirm. With a declared Order, duel N's first choice is the Fighter at place N. Slice 6b.                                                                                                                                                  |
+| 138 | **A missing or hurt Fighter loses the duel and the Match goes on; a Reserve may take a duel not yet started; nobody fights twice** (ruling 1243). Ben is hurt in duel 2: the official taps "Duel lost" for Lyon, and the bout goes on with duel 3. Chloé is unwell before duel 3: David, a Reserve, takes it as number 3. Anna fought duel 1 and cannot fight duel 2. Slice 6.                                                                                                   |
+| 139 | **Cards count per Fighter inside the series** (ruling 1244; it narrows ruling 976 for duels). Anna takes a yellow card in duel 1. Ben takes a yellow card for the same offence in duel 2: Ben's card is a first offence. A black card still costs Lyon the whole Match (ruling 972). Slice 6.                                                                                                                                                                                    |
+| 140 | **Duels are not sent to HEMA Ratings for now, and the screen says so** (ruling 1245). Marc turns duels on, and a line reads "Duels are not sent to HEMA Ratings". The export already skips team Tournaments. To be looked at again after the first live test. Slice 6b.                                                                                                                                                                                                          |
+| 141 | **Any member may fight the extra duel, also one who fought, or a Reserve** (ruling 1308). Lyon and Paris end 2–2 of 4 duels, and every Fighter of both teams has fought. Lyon chooses Anna again for the extra duel. "Nobody fights twice" (ruling 1243) covers the series' own duels only. Slice 6b.                                                                                                                                                                            |
+| 142 | **"Wrong Fighter" at a halt in a running duel, to a member who has not fought** (ruling 1309). The official confirmed Ben for duel 2, but Chloé is on the piste; he sees it after the first hit. At a halt he taps "Wrong Fighter" and picks Chloé. Duel 2 is Chloé's, Ben can fight duel 3, and the first hit still names Ben (ruling 1178). Accepted risk: the tablet cannot tell it from a Reserve brought in mid-duel. Slice 6b.                                             |
+| 143 | **A lost duel keeps its hits; a duel never fought is 0–0 with its winner; with both Fighters missing, the duel is drawn 0–0** (ruling 1310). Ben is hurt at 3–3 in duel 2: duel 2 stays 3–3, and Paris wins it. Nantes has nobody for seat 3: the tablet offers "Duel lost: no Fighter", and Lyon wins duel 3, 0–0. A duel has no forfeit score. Slice 6. The extra duel differs: see 6a's "Calls made in review" (`duel_lost_both_extra`).                                      |
 
 ```text
 Decision 4, drawn:
@@ -1269,6 +1282,85 @@ Each slice is usable alone and lands as several single-concern commits.
 
 6. **Series of duels.** Own short design first. Expected to reuse best-of-N rounds: one duel is one
    round with a fixed slot per side.
+
+   Two pull requests (ruling 1311): 6a, the engine, the database and the API; then 6b, the pad,
+   the screens and the end-to-end cases. The controller marks each one ready and merges it, with a
+   merge commit, once CI and CodeQL are green. No screen can turn duels on before 6b's B11: the
+   tablets must be deployed first.
+
+   6a's tasks, in order:
+   - T0: the rulings (1238-1245, 1308-1310), the word "Duel" and this list.
+   - T1: the duels key in the match format, closed to every door.
+   - T2: the series plan; duels are fought all, stopped when decided, or extended by the extra
+     duel (rulings 1238, 1240, 1241).
+   - T3: the duels key in the rules lock.
+   - T4: duels refuse a swap rule, best-of and an individual Tournament.
+   - T5: the duel of a line-up row (migration 0302).
+   - T6: the "Duel lost" door; a lost duel is closed by the official (rulings 1243, 1310).
+   - T7: the pair of a duel, and the card ladder per Fighter (ruling 1244).
+   - T8: a duel bout's points, in the Pool standings and on the team page.
+   - T9: the TV payload and "who scored" carry the duels.
+   - T10: close 6a.
+
+   **6a is BUILT** (rulings 1238-1245, 1308-1310, 1312), 2026-12-05, branch
+   `feat/team-tournaments`, from "docs(team): slice 6's rulings in the design, the word duel, and
+   the slice's task list" to the commit that wrote this line, migration 0302. `docs/ARCHITECTURE.md`
+   §5.2 (`match_lineups.duel`), §7.3 and §7.4 ("A series of duels") say what the code does. No
+   screen turns duels on: the Tournament's door does not take the key until 6b's B11. What shipped
+   differs from the plan in these places:
+   - **Two size fixes, P1 and P2, between T3 and T4.** The rules-lock code left the root barrel of
+     `@myclash/types` for its own subpaths (a build check guards it), and the rules-lock words left
+     the public and pad dictionaries (a test fails on a client reader of them). Together they took
+     about 5 KB gzip off every public page and every pad page, which the slice's words needed.
+   - **Ruling 1312 replaced the plan's fixed gate set**: each commit runs only the gates its diff
+     can break (`gates-select.sh`, now in the `myclash-gates` skill); the full chain runs at the
+     checkpoints.
+   - **The controller's calls, as the plan made them**: a bracket stops once the lead cannot be
+     caught, so a drawn duel can decide (call 8); a club ruleset holds no duels (call 21); a forfeit
+     at a break adds its score as a duel, except under `keep_current` (call 24); an override never
+     enters the points, even while a duel is open (call 25; the closing review made the open duel
+     follow it); the standings follow the Tournament's format (call 26).
+   - **Calls made in review**:
+     - A clinch on a duel with no winner takes the end reason of the last duel won (T2): Lyon 2–0
+       after a drawn duel 3 at the doubles ceiling ends Lyon's, never `max_doubles`.
+     - "Nobody" in a bracket's extra duel is refused, `duel_lost_both_extra`, unless the phase's
+       chain holds a `draw` (T6). The plan had named it as a drawn bout the organiser settles. The
+       refusal is asked after the bout's state, so a second press on a closed extra duel answers
+       `bout_completed`.
+     - `duelsRefusal` does not read the Swiss best-of (T4): no team bout is Swiss.
+     - The first press wins (T6): the bout write of an "End round" or a "Duel lost" is filtered on
+       the state it read, and the second press is asked every rule again.
+     - An unstamped card in the extra duel is keyed `duel:<n>` whatever the team's seats (T10), as
+       "who scored" shows no number there.
+     - A team Tournament whose format holds duels is refused the change to individual,
+       `duels_on_individual` (closing review). The change of kind writes no format, so the duels
+       stayed stored before. The organiser removes the duels first.
+   - **Named, not fixed**:
+     - The advance writes the new round before the recompute puts the row at the new duel's score.
+       A team page read in that moment counts the last duel twice (T8 review).
+     - That moment can be stored (closing review). A whole-Match forfeit under `keep_current` that
+       lands in it copies the last duel's score into the completed bout. The Pool standings and the
+       team page then count the last duel twice. A failed recompute holds the moment open until the
+       next hit.
+     - A late "Duel lost" names a colour, not a team (closing review). A colour swap that lands
+       before it gives the duel to the team the official named as lost. 6b's pad may send the team
+       instead (B4).
+
+   6b's tasks, in order (detailed after 6a merges):
+   - B1: duel N's default Fighter, one owner for the pad and the TV (ruling 1242).
+   - B2: "Who fights?" at every duel's Start (rulings 1243, 1308).
+   - B3: "Wrong Fighter" at a halt in a running duel (ruling 1309).
+   - B4: "Duel lost" and "Duel lost: no Fighter" (ruling 1310).
+   - B5: the pad's series under the duel plan.
+   - B6: the pad's card ladder per Fighter.
+   - B7: the duel words on the tablet.
+   - B8: the TV's duel pill, strip and "next".
+   - B9: the public bout page lists every duel.
+   - B10: the lists print duels won.
+   - B11: the organiser turns duels on, the last code task (ruling 1245).
+   - B12: the end-to-end cases, on the isolated stack.
+   - B13: close slice 6.
+
 7. **Composition rules.** Own design first; each rule needs a ruling.
 8. Later, each on request: a real "team is out" status with the automatic rules, Swiss and double
    elimination, personal statistics, bout alerts for members, captain sign-up and captain powers.

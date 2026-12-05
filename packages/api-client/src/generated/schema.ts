@@ -2667,7 +2667,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** End the current round on time in a best-of-N match (scorekeeper+) */
+    /** End the current round on time in a best-of-N match or a series of duels (scorekeeper+) */
     post: operations['MatchesController_endRound'];
     delete?: never;
     options?: never;
@@ -11912,6 +11912,17 @@ export interface components {
       /** Format: date-time */
       sentAt?: string;
     };
+    RoundEndDto: {
+      /** Format: uuid */
+      clientUuid?: string;
+      round?: number;
+      /** Format: date-time */
+      pressedAt?: string;
+      /** Format: date-time */
+      sentAt?: string;
+      /** @enum {string} */
+      lost?: 'red' | 'blue' | 'both';
+    };
     LevelPressDto: {
       /** Format: uuid */
       clientUuid?: string;
@@ -13357,6 +13368,7 @@ export interface components {
       sentAt: string;
       /** Format: uuid */
       rewrites?: string | null;
+      duel?: number | null;
     };
     CreateOrdersDto: {
       /** Format: uuid */
@@ -17879,7 +17891,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['RoundPressDto'];
+        'application/json': components['schemas']['RoundEndDto'];
       };
     };
     responses: {

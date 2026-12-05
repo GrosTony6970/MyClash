@@ -57,7 +57,9 @@ const ROUND_READ =
 const CARD_READ =
   'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
   'phase_id, locked_at, current_round, awaiting_round_advance, back_in_play_at, ' +
-  'match_rules(penalty_ruleset_id)';
+  'match_number_label, phases(type), ' +
+  'match_rules(penalty_ruleset_id, ruleset_config), red_team:teams!matches_red_team_id_fkey(size), ' +
+  'blue_team:teams!matches_blue_team_id_fkey(size)';
 const LOCK_READ =
   'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, side_order, locked_at';
 const CLOCK_READ =

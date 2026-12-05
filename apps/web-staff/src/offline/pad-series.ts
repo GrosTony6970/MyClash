@@ -25,6 +25,8 @@
 import {
   applyScoringDirection,
   belowZero,
+  bestOfPlan,
+  closedByTheOfficial,
   getEffectiveMaxDoubles,
   roundOutcome,
   seriesResult,
@@ -147,7 +149,7 @@ function serverRounds(roundsJson: unknown): PadRound[] {
     >;
     if (typeof row?.round !== 'number') continue;
     // The server's own test of "closed by the official" (`roundShouldReopen`).
-    const onTime = row.endReason == null || row.endReason === 'time_limit';
+    const onTime = closedByTheOfficial(row.endReason);
     rounds.push({
       round: row.round,
       redScore: typeof row.redScore === 'number' ? row.redScore : 0,
@@ -171,7 +173,7 @@ function standing(
   closed: PadRound[],
   by: 'server' | 'tablet',
 ): PadSeries {
-  const series = seriesResult(closed, args.bestOf);
+  const series = seriesResult(closed, bestOfPlan(args.bestOf));
   // The server's own word for "a round waits" on its view: a row of
   // `rounds_json` can lack (an old row), and a bout ended another way (a
   // forfeit at a round break) waits for no round.

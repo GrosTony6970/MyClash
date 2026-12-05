@@ -76,6 +76,8 @@ export function storedBout(over: Record<string, unknown> = {}) {
     match_number_label: 'P1M1',
     current_round: 1,
     rounds_json: null,
+    // NOT NULL DEFAULT false (0111): the round end writes only a bout with no break.
+    awaiting_round_advance: false,
     phases: phase('pool'),
     match_rules: structuredClone(RULES),
     ...over,

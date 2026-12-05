@@ -1,7 +1,7 @@
 import type { DeepString } from '../../message-tree.js';
 import type { rulesChange as enRulesChange } from '../en/rules-change.js';
 
-// Locked to EN's exact shape (`common.rulesChange`).
+// Locked to EN's exact shape (`common.rulesChange`; composed as en/rules-change.ts says).
 export const rulesChange = {
   line: '{label} : {before} → {after}',
   changed: 'Modification : {label}',
@@ -45,6 +45,10 @@ export const rulesChange = {
     teamSwapCount: 'Règle de changement, comptée en',
     teamSwapEvery: 'Règle de changement, intervalle',
     teamSwapWho: 'Règle de changement, qui change',
+    // Brouillon (slice 6) : la série de duels d'un tournoi par équipes.
+    teamDuelsPool: 'Duels (poules)',
+    teamDuelsBracket: 'Duels (tableau)',
+    teamDuelsFinals: 'Duels (finales)',
     winBonus: 'Bonus de victoire',
     doublePenaltyFormula: 'Pénalité de double touche',
     scoreFormula: 'Formule de score',

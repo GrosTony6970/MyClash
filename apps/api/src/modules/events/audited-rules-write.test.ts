@@ -9,7 +9,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { BucketDiff } from '@myclash/rulesets';
-import { RULES_CHANGE_CODES, type RulesExpected } from '@myclash/types';
+import { RULES_CHANGE_CODES, type RulesExpected } from '@myclash/types/rules-change';
 import type { ForfeitChanges } from '@myclash/types/forfeit-rules';
 import { assertReadAsExpected, writeAuditedRules } from './audited-rules-write';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';

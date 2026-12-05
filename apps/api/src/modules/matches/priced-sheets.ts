@@ -52,6 +52,8 @@ export interface PricedSheet {
   hits: PricedHit[];
   /** What the live cards add to each side, one entry per round of `rounds`. */
   cards: Array<{ round: number; red: number; blue: number }>;
+  /** The closed rounds, as the scorer reads `rounds_json`: a series of duels lists them. */
+  closed: ClosedRound[];
 }
 
 /** What the scorer gives one bout (`ScoringService.pricedSheets`). */
@@ -166,6 +168,7 @@ function sheetOf(bout: Row, rawRows: Row[], penaltyRows: Row[], scored: PricedBo
         penaltyRows.filter((row) => rowRound(row) === round),
       ),
     })),
+    closed: closedRounds,
   };
 }
 

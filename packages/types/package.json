@@ -34,6 +34,10 @@
       "types": "./dist/database-refused.d.ts",
       "default": "./dist/database-refused.js"
     },
+    "./duels": {
+      "types": "./dist/duels.d.ts",
+      "default": "./dist/duels.js"
+    },
     "./effective-rules": {
       "types": "./dist/effective-rules.d.ts",
       "default": "./dist/effective-rules.js"
@@ -49,6 +53,10 @@
     "./forfeit-rules": {
       "types": "./dist/forfeit-rules.d.ts",
       "default": "./dist/forfeit-rules.js"
+    },
+    "./forfeit-rules-change": {
+      "types": "./dist/forfeit-rules-change.d.ts",
+      "default": "./dist/forfeit-rules-change.js"
     },
     "./hema-ratings-id-taken": {
       "types": "./dist/hema-ratings-id-taken.d.ts",
@@ -122,6 +130,10 @@
       "types": "./dist/public-team.d.ts",
       "default": "./dist/public-team.js"
     },
+    "./rules-change": {
+      "types": "./dist/rules-change.d.ts",
+      "default": "./dist/rules-change.js"
+    },
     "./sentry-data-collection": {
       "types": "./dist/sentry-data-collection.d.ts",
       "default": "./dist/sentry-data-collection.js"
@@ -134,6 +146,10 @@
       "types": "./dist/sequence-taken.d.ts",
       "default": "./dist/sequence-taken.js"
     },
+    "./series-board": {
+      "types": "./dist/series-board.d.ts",
+      "default": "./dist/series-board.js"
+    },
     "./side-key": {
       "types": "./dist/side-key.d.ts",
       "default": "./dist/side-key.js"
@@ -145,6 +161,10 @@
     "./tournament-query-refusals": {
       "types": "./dist/tournament-query-refusals.d.ts",
       "default": "./dist/tournament-query-refusals.js"
+    },
+    "./team-duels": {
+      "types": "./dist/team-duels.d.ts",
+      "default": "./dist/team-duels.js"
     },
     "./team-swap": {
       "types": "./dist/team-swap.d.ts",
@@ -160,7 +180,7 @@
     }
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json && node scripts/check-root-barrel.mjs",
     "lint": "echo 'lint: no sources yet'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"

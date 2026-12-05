@@ -6,7 +6,7 @@
  * its refusal, entries and Fighters are `settings-forfeit.lock.test.ts`'s.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RULES_CHANGE_CODES } from '@myclash/types';
+import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { assertOrgRole, harness, restamped, RUNNING_TF } from './repin-guard.fixtures';
 

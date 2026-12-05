@@ -12,6 +12,7 @@ import { publicApp } from './publicApp.js';
 import { metadata } from './metadata.js';
 import { actions } from './actions.js';
 import { common } from './common.js';
+import { rulesChange } from './rules-change.js';
 import { navigation } from './navigation.js';
 import { offline } from './offline.js';
 import { scoring } from './scoring.js';
@@ -33,7 +34,8 @@ export const fr = {
   publicApp,
   metadata,
   actions,
-  common,
+  // Composed here, as in en/index.ts (see rules-change.ts).
+  common: { ...common, rulesChange },
   navigation,
   offline,
   scoring,

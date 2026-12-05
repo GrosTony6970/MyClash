@@ -8,6 +8,7 @@ import type {
   StandingsColumn,
 } from '@myclash/rulesets';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
+import { boutPoints } from '@myclash/types/series-board';
 import { sideKey } from '@myclash/types/side-key';
 import { sideLabel } from '../matches/side-label';
 import { boutSideKeys, seatKey, type CompletedBout, type StandingsMember } from './pool-rows';
@@ -50,6 +51,11 @@ export interface ComputeRowsInput {
    */
   afterblowMode: 'full' | 'deductive';
   /**
+   * The bouts are series of duels (the Tournament's format of now, call 26): a bout's points are
+   * the sum of its duels (`boutPoints`). Required: false keeps every other bout's row as its points.
+   */
+  duels: boolean;
+  /**
    * Compute the ruleset's `score` even when the columns do not declare one.
    *
    * The POOL path leaves this false, which is what keeps its behaviour
@@ -74,6 +80,7 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     ruleset,
     runtimeConfig,
     afterblowMode,
+    duels,
     forceScore = false,
   } = input;
 
@@ -97,8 +104,7 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     const blue = sides && statsByReg.get(sides.blueSideId);
     if (!sides || !red || !blue) continue;
     const winnerSideId = sideKey(m.winner_registration_id, m.winner_team_id);
-    const rs = m.red_score ?? 0;
-    const bs = m.blue_score ?? 0;
+    const { red: rs, blue: bs } = boutPoints(m, duels, m.forfeit_policy ?? null);
 
     red['ptsScored'] = (red['ptsScored'] ?? 0) + rs;
     red['ptsConceded'] = (red['ptsConceded'] ?? 0) + bs;

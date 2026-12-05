@@ -87,6 +87,20 @@ describe('UpdateTournamentDto — rulesetConfig.matchFormat', () => {
     ).toBe(false);
   });
 
+  it('refuses the duels key: no ordinary door stores it before the switch ships (slice 6, D4)', () => {
+    const teamDuels = { pool: { count: 3 }, bracket: { count: 3 }, finals: { count: 3 } };
+    const parsed = schema.safeParse({ rulesetConfig: { matchFormat: { teamDuels } } });
+    // The reason, not only the refusal: the one issue names the key, so a body refused for
+    // another reason cannot keep this test green.
+    expect(parsed.error?.issues).toEqual([
+      expect.objectContaining({
+        code: 'unrecognized_keys',
+        keys: ['teamDuels'],
+        path: ['rulesetConfig', 'matchFormat'],
+      }),
+    ]);
+  });
+
   it('rejects an unknown key inside bestOf (strict)', () => {
     expect(
       schema.safeParse({ rulesetConfig: { matchFormat: { bestOf: { semis: 3 } } } }).success,

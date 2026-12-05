@@ -83,4 +83,23 @@ describe('a team Tournament created on TF_v1, a coded pair', () => {
     });
     expect(inserted()).toBeNull();
   });
+
+  it('is refused a swap rule sent with a series of duels (slice 6, call 20), and inserts nothing', async () => {
+    const { svc, inserted } = seedHarness();
+    const teamDuels = {
+      pool: { count: 4, fightAll: true },
+      bracket: { count: 3, fightAll: false },
+      finals: { count: 3, fightAll: false },
+    };
+    const matchFormat = { teamDuels, teamSwap: { count: 'seconds', every: 30, who: 'together' } };
+    const dto = create({
+      rulesetCode: 'TF_v1',
+      entrantKind: 'team',
+      rulesetConfig: { matchFormat },
+    });
+    const answer = svc.createTournament('e1', dto, 'u1');
+    await expect(answer).rejects.toBeInstanceOf(BadRequestException);
+    await expect(answer).rejects.toMatchObject({ response: { code: 'swap_with_duels' } });
+    expect(inserted()).toBeNull();
+  });
 });

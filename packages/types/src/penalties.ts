@@ -54,6 +54,11 @@ export interface ExistingPenaltyForSanction {
   card: PenaltyCard;
   source: PenaltySource;
   voided?: boolean;
+  /**
+   * On a series of duels, a team card's Fighter (`fighterKeyOf`, `./duels`): the count follows
+   * the Fighter (ruling 1244). Absent elsewhere: a team counts as one (ruling 976).
+   */
+  fighterKey?: string | null;
 }
 
 export interface PenaltySanctionResult {

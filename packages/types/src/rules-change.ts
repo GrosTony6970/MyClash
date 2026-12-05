@@ -33,6 +33,7 @@ const PHASED_KEYS: ReadonlySet<string> = new Set([
   'bestOf',
   'levelAtTime',
   'venuesPerRound',
+  'teamDuels',
 ]);
 
 const PER_PHASE = (key: 'timeLimitsSeconds' | 'bestOf' | 'levelAtTime' | 'venuesPerRound') =>
@@ -68,6 +69,10 @@ export const SCORING_CHANGE_PATHS = [
   'matchFormat.teamSwap.count',
   'matchFormat.teamSwap.every',
   'matchFormat.teamSwap.who',
+  // One object per phase (no Swiss: no team bout is): worded by the "changed" line.
+  'matchFormat.teamDuels.pool',
+  'matchFormat.teamDuels.bracket',
+  'matchFormat.teamDuels.finals',
   'winBonus',
   'doublePenaltyFormula',
   'scoreFormula',
@@ -230,6 +235,9 @@ export const rulesChangeKey: Record<RulesChangePath, string> = {
   'matchFormat.teamSwap.count': 'common.rulesChange.path.teamSwapCount',
   'matchFormat.teamSwap.every': 'common.rulesChange.path.teamSwapEvery',
   'matchFormat.teamSwap.who': 'common.rulesChange.path.teamSwapWho',
+  'matchFormat.teamDuels.pool': 'common.rulesChange.path.teamDuelsPool',
+  'matchFormat.teamDuels.bracket': 'common.rulesChange.path.teamDuelsBracket',
+  'matchFormat.teamDuels.finals': 'common.rulesChange.path.teamDuelsFinals',
   winBonus: 'common.rulesChange.path.winBonus',
   doublePenaltyFormula: 'common.rulesChange.path.doublePenaltyFormula',
   scoreFormula: 'common.rulesChange.path.scoreFormula',

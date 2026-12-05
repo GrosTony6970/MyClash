@@ -12,14 +12,14 @@
  */
 import type { Logger } from '@nestjs/common';
 import type { RulesetRegistry } from '@myclash/rulesets';
+import { FORFEIT_UNKNOWN_PATH } from '@myclash/types/forfeit-rules-change';
 import {
-  FORFEIT_UNKNOWN_PATH,
   FORMULA_STRUCTURE_PATHS,
   RULES_CHANGE_PATHS,
   type RulesChange,
   type RulesChangeNotice,
   type RulesChangePath,
-} from '@myclash/types';
+} from '@myclash/types/rules-change';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { normalizeRulesetVersion, resolveRulesetLabel } from './ruleset-defaults';
 

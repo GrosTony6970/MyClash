@@ -22,8 +22,8 @@ export type {
 
 // Registry
 export { RulesetRegistry } from './registry';
+export { BestOfConfigSchema, TeamDuelsSchema } from './series-schema';
 export {
-  BestOfConfigSchema,
   DEFAULT_MATCH_FORMAT_CONFIG,
   LevelAtTimeConfigSchema,
   LevelChainSchema,

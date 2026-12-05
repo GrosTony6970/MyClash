@@ -13,7 +13,9 @@ import { MatchFormatConfigSchema, normalizeMatchFormatConfig } from '@myclash/ru
 import { inEngineWords } from '../../events/tournament-config';
 import { assertSwapRulePlayable } from '../../events/swap-rule';
 
-const TOP_KEYS = Object.keys(MatchFormatConfigSchema.shape);
+// Duels are set on the Tournament, never held by a club ruleset (slice 6 plan, call 21; ruling
+// 1239): left out, a club format holding them answers the unknown-key 400 below.
+const TOP_KEYS = Object.keys(MatchFormatConfigSchema.shape).filter((key) => key !== 'teamDuels');
 
 /** The keys of each leaf that is itself an object. */
 const INNER_KEYS: Record<string, string[]> = {

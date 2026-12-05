@@ -15,9 +15,8 @@ import {
   asEventKind,
   countsTowardStats,
   DEFAULT_EVENT_KIND,
-  RULES_CHANGE_CODES,
-  type RulesChange,
 } from '@myclash/types';
+import { RULES_CHANGE_CODES, type RulesChange } from '@myclash/types/rules-change';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { assertCanReadEventRow, tournamentNotFound } from '../../common/auth/event-read-gate';
@@ -105,6 +104,7 @@ import {
 } from './ruleset-move-config';
 import { cardChangeLocked, tournamentClockOf } from './tournament-clock';
 import { forkSettingsOf } from './swap-rule';
+import { assertKindSwitchPlayable } from './duels-rule';
 import {
   assertAuditedSaveShape,
   changesRulesColumn,
@@ -3471,6 +3471,8 @@ export class EventsService {
         entrant,
       });
     }
+    const settingsLeft = updates['ruleset_config'] ?? currentJson['ruleset_config'];
+    assertKindSwitchPlayable(currentJson['entrant_kind'], dto, settingsLeft);
 
     // Penalty re-pin guard: the same posture as the scoring swap above. Recorded
     // penalties are denormalised (past cards keep their effect), but swapping the
@@ -3735,7 +3737,7 @@ export class EventsService {
     }
     refuseNonTfBase(code);
 
-    const { tfConfig, swapRuleLeftOut } = forkSettingsOf(row['ruleset_config']);
+    const { tfConfig, swapRuleLeftOut, duelsLeftOut } = forkSettingsOf(row['ruleset_config']);
     const fork = await this.createCodedFork(tfConfig, code, version, orgId, userId);
     // Re-point only the pointer. Scoring is byte-identical (same engine, same
     // config), so ruleset_config and scoring_config_json are left untouched. A
@@ -3752,6 +3754,7 @@ export class EventsService {
       toCode: fork['code'],
       forkId: fork['id'],
       ...(swapRuleLeftOut ? { swapRuleLeftOut } : {}),
+      ...(duelsLeftOut ? { duelsLeftOut } : {}),
     });
     // The bouts not yet started point at the fork too: the organisation edits
     // the fork from here on, and a bout left on the built-in would not follow.

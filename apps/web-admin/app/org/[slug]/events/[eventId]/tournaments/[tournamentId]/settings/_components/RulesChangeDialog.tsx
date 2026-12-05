@@ -2,7 +2,7 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { Modal, statusLabel } from '@myclash/ui';
-import { rulesChangeLines, type RulesChange } from '@myclash/types';
+import { rulesChangeLines, type RulesChange } from '@myclash/types/rules-change';
 import type { MovedFighter } from '@/lib/rules-change-refusal';
 import { ConfirmFields, ConfirmFooter, useConfirmWords } from './RulesConfirm';
 import type {

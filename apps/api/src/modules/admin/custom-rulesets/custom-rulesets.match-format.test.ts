@@ -7,6 +7,7 @@ import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomRulesetsService } from './custom-rulesets.service';
 import { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
+import { buildRulesetExport } from '../../../common/ruleset-export';
 import { supabaseRpc } from '../../../common/testing/supabase-chain';
 import { createRulesetRegistry } from '../../rulesets/ruleset-registry';
 
@@ -149,6 +150,44 @@ describe('a match format holding a swap rule', () => {
     expect((written as Record<string, unknown>)['match_format_defaults']).toEqual({
       teamSwap: POINTS,
     });
+  });
+});
+
+/**
+ * Duels are the Tournament's, never a club ruleset's (slice 6 plan, call 21): the organiser sets
+ * them on the Tournament. Every club door answers the unknown-key 400 it gives any other key.
+ */
+describe('a match format holding duels', () => {
+  const teamDuels = { pool: { count: 3 }, bracket: { count: 3 }, finals: { count: 3 } };
+  const UNKNOWN = 'Unknown match format setting: teamDuels';
+
+  it.each([
+    ['a club formula', { matchFormatDefaults: { teamDuels } }],
+    ['a TF_v1 copy', { tfConfig: { matchFormat: { teamDuels } } }],
+  ])('is refused by the update of %s', async (_name, body) => {
+    const answer = service.update('r1', body, 'actor');
+    await expect(answer).rejects.toBeInstanceOf(BadRequestException);
+    await expect(answer).rejects.toThrow(UNKNOWN);
+  });
+
+  it('is refused by an organisation’s create', async () => {
+    const answer = service.createForOrg(
+      'org-1',
+      { ...CREATE, matchFormatDefaults: { teamDuels } },
+      'actor',
+    );
+    await expect(answer).rejects.toThrow(UNKNOWN);
+  });
+
+  it('is refused by an import, which creates through the same check', async () => {
+    const envelope = buildRulesetExport('scoring', {
+      ...CREATE,
+      matchFormatDefaults: { teamDuels },
+    });
+    const answer = service.importForOrg('org-1', envelope, 'actor');
+    await expect(answer).rejects.toBeInstanceOf(BadRequestException);
+    await expect(answer).rejects.toThrow(UNKNOWN);
+    expect(rows['insert']).not.toHaveBeenCalled();
   });
 });
 

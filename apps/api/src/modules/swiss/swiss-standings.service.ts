@@ -179,6 +179,8 @@ export class SwissStandingsService {
       ruleset: ruleset.ruleset,
       runtimeConfig: ruleset.runtimeConfig,
       afterblowMode: ruleset.afterblowMode,
+      // Swiss has no team path (`swiss.service.ts`, ruling 1108), so no series of duels.
+      duels: false,
       forceScore: true,
     });
   }

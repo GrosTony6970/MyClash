@@ -16,7 +16,8 @@
  */
 import { ConflictException } from '@nestjs/common';
 import { forfeitRulesChanges, stableStringify } from '@myclash/rulesets';
-import { FORFEIT_UNKNOWN_PATH, type RulesChange } from '@myclash/types';
+import type { RulesChange } from '@myclash/types';
+import { FORFEIT_UNKNOWN_PATH } from '@myclash/types/forfeit-rules-change';
 import type { ForfeitChanges } from '@myclash/types/forfeit-rules';
 import { settleRules } from '../matches/fighter-status.service';
 import type { StatusRules } from '../matches/follow-rules-change';

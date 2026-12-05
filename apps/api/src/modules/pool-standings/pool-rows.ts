@@ -53,6 +53,11 @@ export interface CompletedBout {
   winner_team_id?: string | null;
   /** `matches.end_reason` — 'max_doubles' means BOTH fighters LOST. */
   end_reason: string | null;
+  /** A series' closed rounds and its round (`seriesPoints`); absent where no reader needs them. */
+  rounds_json?: unknown;
+  current_round?: number | null;
+  /** The `score_policy` of the bout's live forfeit (calls 24, 25); absent or null: none. */
+  forfeit_policy?: string | null;
 }
 
 /** The entrant key of a Pool seat: its side key. A seat holds one entrant (0282's check). */

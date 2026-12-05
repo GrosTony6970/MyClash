@@ -221,13 +221,16 @@ export function setupSheets(
     ...LINK_TABLES,
   });
   const service = new ScoringService(db as never, builtInResolver(), {} as never);
-  /** The answer of the route for `matchId`, built as the route builds it. */
+  /**
+   * The answer of the route for `matchId`, built as the route builds it. These bouts are no
+   * series of duels: their list is null (the route's duel list: `team-scorers.duels.test.ts`).
+   */
   const answer = async (matchId = BOUT) => {
     const [found] = await service.pricedSheets([matchId]);
     if (!found) throw new Error(`no sheet for ${matchId}`);
     const names = await scorerNamesOf(db.service as never, [found]);
     const slugs = await fighterSlugsOf(db as never, stampedSlotIds([found]));
-    return boutScorersOf(found, names, slugs);
+    return boutScorersOf(found, names, slugs, null);
   };
   return { db, service, answer };
 }

@@ -2003,6 +2003,8 @@ export class StaffService {
       redRoundWins: (match['red_round_wins'] as number | null) ?? 0,
       blueRoundWins: (match['blue_round_wins'] as number | null) ?? 0,
       awaitingRoundAdvance: (match['awaiting_round_advance'] as boolean | null) ?? false,
+      // The closed rounds as the summary carries them: the TV lists a series of duels (call 23).
+      roundsJson: Array.isArray(match['rounds_json']) ? (match['rounds_json'] as unknown[]) : null,
       poolName,
       roundToken,
       fightIndex: extras.fightIndex,

@@ -34,7 +34,7 @@ export const PAD: ScoringActor = { staffAccountId: 'staff-1', canOverrideLocked:
 
 /** Every column `match_lineups` is read by, and the name. */
 export const LINEUP_SELECT =
-  'id, match_id, team_id, turn, position, team_slot_id, occurred_at, recorded_at, voided, team_slots(person_id, persons(given_name, family_name))';
+  'id, match_id, team_id, turn, position, team_slot_id, occurred_at, recorded_at, voided, duel, team_slots(person_id, persons(given_name, family_name))';
 
 /** Anna and Ben are of Lyon, Marc is of Paris; a force delete dropped the name of Lyon's fourth. */
 const SLOTS: Record<string, SupabaseRow> = {
@@ -75,6 +75,7 @@ export const stored = (over: SupabaseRow = {}): SupabaseRow => {
     staff_account_id: 'staff-1',
     voided: false,
     voided_reason: null,
+    duel: null,
     ...over,
   };
   return { ...row, team_slots: SLOTS[String(row['team_slot_id'])] ?? null };
@@ -92,11 +93,13 @@ export const WIRE = {
   occurredAt: PLACED,
   recordedAt: '2026-12-01T10:00:00.123Z',
   voided: false,
+  duel: null,
 };
 
 /**
  * 0296's write over `rows`: the later tap of a live turn wins, or the one that names the stored tap
- * as the tap it corrects; the turn's time never goes back; the live row is the answer.
+ * as the tap it corrects, its duel with it (0302); the turn's time never goes back; the live row is
+ * the answer.
  */
 function recorded(rows: SupabaseRow[]) {
   return (args: Record<string, unknown>): ChainResult => {
@@ -110,6 +113,7 @@ function recorded(rows: SupabaseRow[]) {
       occurred_at: args['p_occurred_at'],
       by_user_id: args['p_by_user_id'],
       staff_account_id: args['p_staff_account_id'],
+      duel: args['p_duel'],
     };
     const at = rows.findIndex(
       (row) =>

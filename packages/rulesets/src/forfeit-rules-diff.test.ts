@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FORFEIT_RULE_LEAF_PATHS } from '@myclash/types';
+import { FORFEIT_RULE_LEAF_PATHS } from '@myclash/types/forfeit-rules-change';
 import {
   FFAMHE_FORFEIT_RULES,
   mergeForfeitRules,

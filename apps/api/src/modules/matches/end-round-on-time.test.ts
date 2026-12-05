@@ -20,7 +20,7 @@ import { builtInResolver } from './built-in-resolver.fixtures';
 function thenable(data: unknown) {
   const result = { data, error: null };
   const chain: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'insert', 'update']) {
+  for (const m of ['select', 'eq', 'neq', 'in', 'order', 'limit', 'insert', 'update']) {
     chain[m] = vi.fn(() => chain);
   }
   chain['maybeSingle'] = vi.fn().mockResolvedValue(result);
@@ -103,7 +103,8 @@ describe('ScoringService.endRoundOnTime', () => {
   // loadRoundContext: matches → exchanges → match_penalties, then the update.
   function wire(match: Record<string, unknown>, exchanges: unknown[]) {
     lastUpdate = null;
-    const updateChain = thenable({ id: 'm1' });
+    // The bout's write answers the row it wrote: one, the bout as read.
+    const updateChain = thenable([{ id: 'm1' }]);
     (updateChain['update'] as ReturnType<typeof vi.fn>).mockImplementation(
       (patch: Record<string, unknown>) => {
         lastUpdate = patch;

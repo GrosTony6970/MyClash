@@ -109,7 +109,7 @@ const ROWS = {
     lineup('li-0', 'tm-lyon', 'ts-anna', 1, { voided: true, voided_reason: 'reset' }),
     lineup('li-1', 'tm-lyon', 'ts-anna', 1),
     lineup('li-2', 'tm-paris', 'ts-paul', 2),
-    lineup('li-3', 'tm-lyon', null, 3, { turn: 2 }),
+    lineup('li-3', 'tm-lyon', null, 3, { turn: 2, duel: 2 }),
     lineup('li-9', 'tm-lyon', 'ts-anna', 1, { match_id: 'm-of-another-event' }),
   ],
   match_orders: pair('cu-pair-1', 'm-1'),
@@ -272,7 +272,7 @@ describe.each(SCOPES)('the line-ups of an archive ($scope scope)', ({ generate, 
         { ...kept, team_id: lyon, team_slot_id: anna, position: 1, ...voided },
         { ...kept, team_id: lyon, team_slot_id: anna, position: 1 },
         { ...kept, team_id: paris, team_slot_id: paul, position: 2 },
-        { ...kept, team_id: lyon, team_slot_id: null, position: 3, turn: 2 },
+        { ...kept, team_id: lyon, team_slot_id: null, position: 3, turn: 2, duel: 2 },
       ].map((row) => expect.objectContaining(row)),
     );
 

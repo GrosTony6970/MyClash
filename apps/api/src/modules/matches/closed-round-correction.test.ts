@@ -73,6 +73,45 @@ describe('correctedClosedRound', () => {
     expect(correctedClosedRound(drawn, reads(3, 2))).toEqual({ kind: 'refuse' });
   });
 
+  describe('a duel the official gave to the other team ("Duel lost", slice 6, call 12)', () => {
+    // Ben (red) is hurt at 3–3 in duel 2: the official gives the duel to blue.
+    const lost = closed({ redScore: 3, blueScore: 3, winnerColor: 'blue', endReason: 'duel_lost' });
+
+    it('its score follows the sheet, its winner stays: a void of a blue hit reads 3–2', () => {
+      expect(correctedClosedRound(lost, reads(3, 2))).toEqual({
+        kind: 'score',
+        round: { ...lost, redScore: 3, blueScore: 2 },
+      });
+      // The same round closed on time is refused: its sheet now names red the leader.
+      const onTime = { ...lost, endReason: 'time_limit' } as const;
+      expect(correctedClosedRound(onTime, reads(3, 2))).toEqual({ kind: 'refuse' });
+    });
+
+    it('stays as it is while its sheet reads as the snapshot', () => {
+      expect(correctedClosedRound(lost, reads(3, 3))).toEqual({ kind: 'same' });
+    });
+
+    it('keeps its winner when the sheet reaches the cap for the other side', () => {
+      const redAtCap = {
+        autoOver: true,
+        winnerColor: 'red',
+        endReason: 'first_to_points',
+      } as const;
+      expect(correctedClosedRound(lost, reads(7, 3, redAtCap))).toEqual({
+        kind: 'score',
+        round: { ...lost, redScore: 7, blueScore: 3 },
+      });
+    });
+
+    it('a duel both teams lost stays drawn, whatever its sheet', () => {
+      const both = closed({ redScore: 0, blueScore: 0, winnerColor: null, endReason: 'duel_lost' });
+      expect(correctedClosedRound(both, reads(1, 0))).toEqual({
+        kind: 'score',
+        round: { ...both, redScore: 1 },
+      });
+    });
+  });
+
   describe('a round the doubles ceiling closed', () => {
     const ceiling = closed({
       redScore: 0,

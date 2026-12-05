@@ -17,7 +17,7 @@ export const tapId = (n) => `ca5c0000-0000-4000-8000-0000000021${String(n).padSt
 
 /** The call: Lyon's turn 1 in `BOUT`, at number 1 with its Slot, but for what `sent` names. */
 export const record = async (q, sent) => {
-  const { client, bout, team, turn, position, slot, at, by, staff, rewrites } = {
+  const { client, bout, team, turn, position, slot, at, by, staff, rewrites, duel } = {
     bout: BOUT,
     team: LYON,
     turn: 1,
@@ -27,14 +27,16 @@ export const record = async (q, sent) => {
     by: null,
     staff: null,
     rewrites: null,
+    duel: null,
     ...sent,
   };
   return q`SELECT id, client_uuid, position, team_slot_id, occurred_at = ${EARLY}::timestamptz AS early,
                   occurred_at = ${TAP}::timestamptz AS tap, occurred_at = ${LATE}::timestamptz AS late,
-                  by_user_id, staff_account_id, recorded_at::text AS recorded
+                  by_user_id, staff_account_id, recorded_at::text AS recorded, duel
              FROM record_match_lineup(${client}::uuid, ${bout}::uuid, ${team}::uuid, ${turn}::int,
                                       ${position}::int, ${slot}::uuid, ${at}::timestamptz,
-                                      ${by}::uuid, ${staff}::uuid, ${rewrites}::uuid)`;
+                                      ${by}::uuid, ${staff}::uuid, ${rewrites}::uuid,
+                                      ${duel}::smallint)`;
 };
 
 /** Is time `a` after `b`? Both as Postgres wrote them: a JS Date would lose the microseconds. */

@@ -14,7 +14,7 @@
  * read in chunks. They reach the dialog only; never the record, `audit_log` or the public notice.
  */
 import type { Logger } from '@nestjs/common';
-import { RULES_CHANGE_CODES } from '@myclash/types';
+import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
 import { OperationalUnavailableException } from '../../common/operational-exception';
 import type { EntityLabelService } from '../entity-label/entity-label.service';
 import { MAX_IDS_PER_KIND } from '../entity-label/entity-label.service';

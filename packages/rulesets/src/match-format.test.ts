@@ -490,3 +490,21 @@ describe('the swap rule', () => {
     expect(parseMatchFormatConfig({ teamSwap }).teamSwap).toEqual(teamSwap);
   });
 });
+
+describe('the duels key (slice 6)', () => {
+  it('no format holds duels unless it says so: absent when unused, never null', () => {
+    // A present key would move every ruleset's fingerprint.
+    expect('teamDuels' in DEFAULT_MATCH_FORMAT_CONFIG).toBe(false);
+    expect('teamDuels' in normalizeMatchFormatConfig({})).toBe(false);
+    expect('teamDuels' in normalizeMatchFormatConfig({ pointCap: 7 })).toBe(false);
+  });
+
+  it('a format holding only teamDuels keeps it, with each phase’s default', () => {
+    const teamDuels = { pool: { count: 4 }, bracket: { count: 4 }, finals: { count: 3 } };
+    expect(parseMatchFormatConfig({ teamDuels }).teamDuels).toEqual({
+      pool: { count: 4, fightAll: true },
+      bracket: { count: 4, fightAll: false },
+      finals: { count: 3, fightAll: false },
+    });
+  });
+});

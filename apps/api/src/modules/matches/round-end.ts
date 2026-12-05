@@ -1,6 +1,13 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  chainAllowsLevelEnd,
+  type Match,
+  type MatchFormatConfig,
+  type SeriesPlan,
+} from '@myclash/rules';
 import { isOver } from '../../common/live-status';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { BOUT_NOT_STARTED } from './bout-not-started';
 import type { ClosedRound } from './closed-round-correction';
 import { eventResultsFrozen } from './event-results-frozen';
 import { assertScoredAfterLastReset } from './hit-before-reset';
@@ -36,6 +43,80 @@ export const roundNotOpen = (round: number) =>
   new ConflictException({
     message: `Round ${round} is not the open round of the bout`,
     code: ROUND_NOT_OPEN,
+  });
+
+/**
+ * "Duel lost" (slice 6, call 11): the team that loses the open duel, or both (ruling 1310). It
+ * rides on "End round", and closes the duel now, whatever the clock and the board.
+ */
+export type DuelLoss = 'red' | 'blue' | 'both';
+
+/** "Duel lost" on a bout that is not a series of duels: an old pad, or a format changed. */
+export const DUEL_LOST_NOT_DUELS = 'duel_lost_not_duels';
+
+export const duelLostNotDuels = () =>
+  new BadRequestException({
+    message: 'Only a series of duels has a lost duel',
+    code: DUEL_LOST_NOT_DUELS,
+  });
+
+/**
+ * "Nobody for either team" in the extra duel of a bracket (controller's call, from rulings 1241
+ * and 1308): drawn, it leaves the bout with nobody to advance. Refused unless the organiser put a
+ * `draw` in that phase's chain. Any member may fight the extra duel; a team with nobody forfeits
+ * the Match.
+ */
+export const DUEL_LOST_BOTH_EXTRA = 'duel_lost_both_extra';
+
+export const duelLostBothExtra = () =>
+  new BadRequestException({
+    message:
+      'The extra duel needs a winner. Any member may fight it; a team with nobody forfeits the Match.',
+    code: DUEL_LOST_BOTH_EXTRA,
+  });
+
+/** "Duel lost" on a bout that is not a series of duels: a 400, before the bout's state is asked. */
+export function assertDuelLossAllowed(lost: DuelLoss | null, plan: SeriesPlan): void {
+  if (lost && !plan.duels) throw duelLostNotDuels();
+}
+
+/**
+ * A drawn extra duel the phase's chain does not allow: a 400. Asked after the bout's state, so a
+ * second "nobody" press on an extra duel already closed meets `bout_completed`, not this.
+ */
+export function assertExtraDuelCanDraw(
+  lost: DuelLoss | null,
+  plan: SeriesPlan,
+  round: number,
+  bout: { matchFormat: MatchFormatConfig; match: Pick<Match, 'phaseType' | 'matchNumberLabel'> },
+): void {
+  if (lost !== 'both') return;
+  const { matchFormat, match } = bout;
+  const extraDuel = plan.extra && round > plan.rounds;
+  const drawAllowed = chainAllowsLevelEnd(matchFormat, match.phaseType, match.matchNumberLabel);
+  if (extraDuel && !drawAllowed) throw duelLostBothExtra();
+}
+
+/**
+ * The audit line of a round's end. A lost duel names the team that lost it, by id: a colour swap
+ * (0297) later flips the colours under the line, never the teams.
+ */
+export function roundEndLine(
+  round: number,
+  lost: DuelLoss | null,
+  sides: { redSideId: string; blueSideId: string },
+): string {
+  if (!lost) return `round ${round} ended on time`;
+  if (lost === 'both')
+    return `duel ${round} lost by teams ${sides.redSideId} and ${sides.blueSideId}`;
+  return `duel ${round} lost by team ${lost === 'red' ? sides.redSideId : sides.blueSideId}`;
+}
+
+/** "Duel lost" on a bout nobody started, or that was reset: the pad starts the duel first. */
+export const duelLostBeforeStart = () =>
+  new ConflictException({
+    message: 'This bout is not started, or it was reset. A duel is lost once it runs.',
+    code: BOUT_NOT_STARTED,
   });
 
 /** What the rules below read of the bout. */

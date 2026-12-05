@@ -240,7 +240,7 @@ describe('the wire (call 18)', () => {
     const answer = await setupSheets([teamBout()], sheet, [], TEAMS).answer();
     const keys = (value: object | null | undefined) => Object.keys(value ?? {}).sort();
 
-    expect(keys(answer)).toEqual(['blue', 'red', 'rounds', 'roundsWon']);
+    expect(keys(answer)).toEqual(['blue', 'duels', 'red', 'rounds', 'roundsWon']);
     expect(keys(answer.rounds[0])).toEqual(['blue', 'red', 'round', 'zeroed']);
     expect(keys(answer.red)).toEqual(['fromCards', 'rows', 'top']);
     expect(keys(answer.red?.rows[0])).toEqual([

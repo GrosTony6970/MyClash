@@ -44,6 +44,7 @@ const ARGUMENTS = {
   p_by_user_id: null,
   p_staff_account_id: 'staff-1',
   p_rewrites: null,
+  p_duel: null,
 };
 const NEW = { ...WIRE, id: 'lineup-new' };
 const keyGone = (key: string) => ({
@@ -110,7 +111,7 @@ describe('a new tap', () => {
     const columns = LINEUP_SELECT.slice(0, LINEUP_SELECT.indexOf(', team_slots')).split(', ');
     const known = buildMigrationSchema().columns.get('match_lineups')!;
     expect(columns.filter((column) => !known.has(column))).toEqual([]);
-    expect(columns).toHaveLength(9);
+    expect(columns).toHaveLength(10);
   });
 
   it('of an account keeps the account', async () => {

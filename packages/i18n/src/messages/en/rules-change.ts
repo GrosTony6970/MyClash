@@ -1,9 +1,12 @@
 import type { MessageTree } from '../../message-tree.js';
 
 // A change to a Tournament's rules, one line per changed setting: its scoring rules and its
-// forfeit rules. Worded by rulesChangeLines() in @myclash/types, which names every key below as a
-// whole literal: the organiser's refusal dialog (web-admin) and the public notice (web-public)
-// read the same lines. Composed into `common` as `common.rulesChange`.
+// forfeit rules. Worded by rulesChangeLines() in @myclash/types/rules-change, which names every
+// key below as a whole literal: the organiser's refusal dialog (web-admin) and the public notice
+// (web-public) read the same lines. Read as `common.rulesChange`, but composed into `common` by the server
+// dictionary (`messages/{en,fr}/index.ts`) and the admin surface only, never by common.ts: the
+// public notice renders on the server (`getServerT`), and the dist is CommonJS, so a common.ts that
+// imported this file would ship it to every public and pad page.
 export const rulesChange = {
   line: '{label}: {before} → {after}',
   changed: '{label} changed',
@@ -52,6 +55,9 @@ export const rulesChange = {
     teamSwapCount: 'Swap rule, counted in',
     teamSwapEvery: 'Swap rule, every',
     teamSwapWho: 'Swap rule, who swaps',
+    teamDuelsPool: 'Duels (pools)',
+    teamDuelsBracket: 'Duels (bracket)',
+    teamDuelsFinals: 'Duels (finals)',
     winBonus: 'Win bonus',
     doublePenaltyFormula: 'Double-hit penalty',
     scoreFormula: 'Score formula',

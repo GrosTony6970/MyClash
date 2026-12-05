@@ -124,6 +124,10 @@ function door() {
 
 const NOT_FOUND = new NotFoundException('Match not found');
 
+/** The route's read of the bout (a duel list needs its rules, phase and seats): pinned whole. */
+const BOUT_SELECT =
+  'red_team_id, blue_team_id, match_number_label, phases(type), red_team:teams!matches_red_team_id_fkey(size), blue_team:teams!matches_blue_team_id_fkey(size), match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json)';
+
 describe('GET matches/:id/team-scorers', () => {
   it('takes its id through ParseUUIDPipe: a malformed id is a 400', async () => {
     const args = Reflect.getMetadata(
@@ -144,7 +148,7 @@ describe('GET matches/:id/team-scorers', () => {
 
     expect(answer.red?.rows.map((row) => [row.name, row.scored])).toEqual([['Anna Martin', 3]]);
     expect(answer.blue).toBeNull();
-    expect(selectsFor(db.from, 'matches')).toContain('red_team_id, blue_team_id');
+    expect(selectsFor(db.from, 'matches')).toContain(BOUT_SELECT);
     expect(filtersFor(db.from, 'matches', 'eq')).toContainEqual(['id', 'team bout']);
   });
 
@@ -189,7 +193,7 @@ describe('GET matches/:id/team-scorers', () => {
   it('a failed read of the bout`s teams is a fault', async () => {
     quietFailedCalls();
     const { controller, db } = door();
-    failCall(db.from, { table: 'matches', verb: 'select', columns: 'red_team_id, blue_team_id' });
+    failCall(db.from, { table: 'matches', verb: 'select', columns: BOUT_SELECT });
 
     await expect(controller.teamScorers('team bout', req())).rejects.toEqual(
       new OwnWordsError(lostOf('the read of matches')),

@@ -9,6 +9,7 @@
  */
 import { app as enApp } from '../messages/en/app.js';
 import { common as enCommon } from '../messages/en/common.js';
+import { rulesChange as enRulesChange } from '../messages/en/rules-change.js';
 import { navigation as enNavigation } from '../messages/en/navigation.js';
 import { metadata as enMetadata } from '../messages/en/metadata.js';
 import { offline as enOffline } from '../messages/en/offline.js';
@@ -24,6 +25,7 @@ import { organizer as enOrganizer } from '../messages/en/organizer.js';
 import { leagueWorkspace as enLeagueWorkspace } from '../messages/en/leagueWorkspace.js';
 import { app as frApp } from '../messages/fr/app.js';
 import { common as frCommon } from '../messages/fr/common.js';
+import { rulesChange as frRulesChange } from '../messages/fr/rules-change.js';
 import { navigation as frNavigation } from '../messages/fr/navigation.js';
 import { metadata as frMetadata } from '../messages/fr/metadata.js';
 import { offline as frOffline } from '../messages/fr/offline.js';
@@ -41,7 +43,8 @@ import { leagueWorkspace as frLeagueWorkspace } from '../messages/fr/leagueWorks
 export const messages = {
   en: {
     app: enApp,
-    common: enCommon,
+    // The organiser's refusal dialog reads `common.rulesChange`; common.ts no longer carries it.
+    common: { ...enCommon, rulesChange: enRulesChange },
     navigation: enNavigation,
     metadata: enMetadata,
     offline: enOffline,
@@ -58,7 +61,7 @@ export const messages = {
   },
   fr: {
     app: frApp,
-    common: frCommon,
+    common: { ...frCommon, rulesChange: frRulesChange },
     navigation: frNavigation,
     metadata: frMetadata,
     offline: frOffline,

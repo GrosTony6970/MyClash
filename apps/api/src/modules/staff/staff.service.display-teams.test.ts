@@ -139,7 +139,7 @@ describe('StaffService.getPublicMatchDisplay: the teams and the line-up rows', (
     const [column, ids] = filtersFor(from, 'teams', 'in')[0] as [string, string[]];
     expect([column, [...ids].sort()]).toEqual(['id', [LYON, PARIS]]);
     expect(selectsFor(from, 'match_lineups')).toEqual([
-      'team_id, turn, position, team_slot_id, occurred_at, voided, team_slots(person_id, persons(given_name, family_name))',
+      'team_id, turn, position, team_slot_id, occurred_at, voided, duel, team_slots(person_id, persons(given_name, family_name))',
     ]);
     expect(filtersFor(from, 'match_lineups', 'eq')).toEqual([
       ['match_id', 'm1'],

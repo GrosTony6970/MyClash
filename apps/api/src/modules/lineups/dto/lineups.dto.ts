@@ -24,6 +24,11 @@ export const createLineupSchema = z
      * (`sync.ts`), and Zod's `.optional()` alone refuses one.
      */
     rewrites: z.uuid().nullable().optional(),
+    /**
+     * The duel of a series of duels the pick is for: 1 to 10, and the extra one after a level
+     * series (0302). Null or absent: a relay pick, or a pad of before slice 6.
+     */
+    duel: z.number().int().min(1).max(11).nullable().optional(),
   })
   .strict();
 

@@ -52,8 +52,18 @@ export * from './workshop-texts';
 export * from './round-code';
 // Not `./side-key`: the root barrel ships to every page of every app, and only the API and the
 // scoring pad call `sideKey` (`@myclash/types/side-key`).
-export * from './rules-change';
-export * from './forfeit-rules-change';
+// Types only: the rules-lock code (paths, refusal codes, the change lines) is for the API and the
+// ruleset screens (`@myclash/types/rules-change`, `@myclash/types/forfeit-rules-change`).
+export type {
+  FormatPhase,
+  RulesChange,
+  RulesChangeCode,
+  RulesChangeNotice,
+  RulesChangePath,
+  RulesClosedBy,
+  RulesExpected,
+} from './rules-change';
+export type { ForfeitRulesChangePath, RulesChangeStored } from './forfeit-rules-change';
 export * from './tournament-name';
 export * from './scoring-config';
 export * from './staff-role';

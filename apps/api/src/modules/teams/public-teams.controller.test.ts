@@ -32,12 +32,13 @@ const TOURNAMENT_SELECT = 'id, name, status, entrant_kind';
 const BOUT_SELECT =
   'id, status, red_team_id, blue_team_id, winner_team_id, end_reason, red_score, blue_score, ' +
   'match_number_label, scheduled_at, ' +
-  'red_round_wins, blue_round_wins, ' +
+  'red_round_wins, blue_round_wins, rounds_json, current_round, ' +
   'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
   'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
   'phases!inner(type,tournament_id,config_json,tournaments(weapon)),' +
   'pools(sort_order),bracket_slots(round),swiss_rounds(round_number), ' +
-  'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json)';
+  'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json), ' +
+  'match_forfeits(score_policy, reason, voided_at, replaced_at)';
 
 const eventUnknown = (slug: string) => new NotFoundException(`Event "${slug}" not found`);
 const tournamentUnknown = (slug: string) => new NotFoundException(`Tournament ${slug} not found`);

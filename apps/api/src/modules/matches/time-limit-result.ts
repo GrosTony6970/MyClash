@@ -7,14 +7,13 @@
  * queue `clockAction` runs.
  */
 import {
-  getEffectiveBestOf,
   leadingColor,
   normalizeMatchFormatConfig,
   pendingLevelStep,
   timeIsFinished,
 } from '@myclash/rulesets';
 import type { LevelStep, Match, MatchFormatConfig } from '@myclash/rulesets';
-import { survivorInForce, survivorTimeLeft } from '@myclash/rules';
+import { runsRounds, seriesPlan, survivorInForce, survivorTimeLeft } from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { asRow, boutRulesOf } from './bout-rules';
 import { idOf, sidesOf } from './bout-sides';
@@ -167,8 +166,9 @@ export function timeLimitResult(
 
   const context = matchFormatContext(match);
   const { matchFormat, phaseType, matchNumberLabel } = context;
-  const bestOf = getEffectiveBestOf({ phaseType, matchNumberLabel }, matchFormat);
-  if (bestOf > 1) return { refuse: { reason: 'series_not_decided' } };
+  if (runsRounds(seriesPlan({ phaseType, matchNumberLabel }, matchFormat))) {
+    return { refuse: { reason: 'series_not_decided' } };
+  }
   if (survivorEndRefused(match, context, elapsedMs)) {
     return { refuse: { reason: 'time_not_finished' } };
   }

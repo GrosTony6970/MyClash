@@ -14,7 +14,8 @@
  * `rules_check_unavailable` (503), never let through as "nothing started".
  */
 import { BadRequestException, ForbiddenException, type Logger } from '@nestjs/common';
-import { RULES_CHANGE_CODES, RULES_SAVE_KEYS, type RulesChange } from '@myclash/types';
+import { RULES_SAVE_KEYS } from '@myclash/types/forfeit-rules-change';
+import { RULES_CHANGE_CODES, type RulesChange } from '@myclash/types/rules-change';
 import { clockLocks, lockedChanges, stableStringify, type RulesClock } from '@myclash/rulesets';
 import type { ForfeitChanges } from '@myclash/types/forfeit-rules';
 import { OperationalUnavailableException } from '../../common/operational-exception';

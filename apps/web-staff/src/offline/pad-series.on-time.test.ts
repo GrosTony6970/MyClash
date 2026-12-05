@@ -29,12 +29,21 @@ describe('a round "End round" closed', () => {
     expect(closedWith(endReason)).toMatchObject({ onTime: true });
   });
 
-  it.each(['first_to_points', 'max_doubles', 'max_doubles_draw', 'max_doubles_result_stands'])(
-    'is not a round the engine closed by itself (%s)',
-    (endReason) => {
-      expect(closedWith(endReason)?.onTime).toBeUndefined();
-    },
-  );
+  // "Duel lost" closes a duel the official gave to the other team (slice 6, call 12).
+  it('is the server’s round with the reason "duel_lost"', () => {
+    expect(closedWith('duel_lost')).toMatchObject({ round: 1, by: 'server', onTime: true });
+  });
+
+  it.each([
+    'first_to_points',
+    'venue_limit',
+    'team_out',
+    'max_doubles',
+    'max_doubles_draw',
+    'max_doubles_result_stands',
+  ])('is not a round the engine closed by itself (%s)', (endReason) => {
+    expect(closedWith(endReason)?.onTime).toBeUndefined();
+  });
 
   // While its "End round" waits on the tablet the undo is refused, so nothing reads this.
   it('is not said of a round the tablet closed', () => {

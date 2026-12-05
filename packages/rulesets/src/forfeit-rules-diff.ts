@@ -13,7 +13,8 @@
  *
  * Pure.
  */
-import { FORFEIT_RULE_LEAF_PATHS, FORFEIT_UNKNOWN_PATH, type RulesChange } from '@myclash/types';
+import type { RulesChange } from '@myclash/types';
+import { FORFEIT_RULE_LEAF_PATHS, FORFEIT_UNKNOWN_PATH } from '@myclash/types/forfeit-rules-change';
 import type { ForfeitChanges, ForfeitRulesInForce } from '@myclash/types/forfeit-rules';
 import { stableStringify } from './content-hash';
 

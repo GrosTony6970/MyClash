@@ -19,6 +19,7 @@ import type { MatchFormatConfig, ScoringDirection, ScoringUnit } from './match-f
  */
 export interface SurvivorFormat {
   teamSwap?: MatchFormatConfig['teamSwap'];
+  teamDuels?: MatchFormatConfig['teamDuels'];
   bestOf?: Partial<MatchFormatConfig['bestOf']>;
   scoringUnit?: ScoringUnit;
   scoringDirection?: ScoringDirection;

@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatPhaseOf, type FormatPhase, type PhaseType } from '@myclash/rules';
 import type { RulesClock } from '@myclash/rulesets';
-import { RULES_CHANGE_CODES } from '@myclash/types';
+import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
 
 /** The card doors' one refusal text, by what the card pin belongs to. */
 export const CARD_RULES_LOCKED = {

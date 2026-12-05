@@ -95,6 +95,8 @@ interface Setup {
   forfeitRules?: Record<string, unknown>;
   /** Rows of `team_slots`. Left out: a read of them throws. */
   members?: SupabaseRow[];
+  /** Rows of `match_lineups`. Left out: a read of them throws. */
+  lineups?: SupabaseRow[];
 }
 
 const tablesOf = (setup: Setup) => ({
@@ -123,6 +125,7 @@ const tablesOf = (setup: Setup) => ({
   match_events: { rows: [] },
   tournament_penalty_reviews: { rows: [] },
   ...(setup.members && { team_slots: { rows: setup.members } }),
+  ...(setup.lineups && { match_lineups: { rows: setup.lineups } }),
 });
 
 /**

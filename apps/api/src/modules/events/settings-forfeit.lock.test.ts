@@ -7,7 +7,7 @@
  * `settings-forfeit.audited.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RULES_CHANGE_CODES } from '@myclash/types';
+import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
 import { CLUB_START_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { writesTo } from '../../common/testing/supabase-chain';

@@ -17,13 +17,16 @@ type Tree = { readonly [key: string]: string | Tree };
  * only `t('…')` calls, not a key held in a map: this is the check that each key resolves. The path
  * is built at run time so tsc does not pull the other package's files into this one's program; it
  * starts from this file's folder because Vite resolves a computed import from the project root.
+ * The whole dictionary (`index.ts`), not `common.ts`: `rulesChange` is composed into `common`
+ * there, and common.ts leaves it out (`en/rules-change.ts` says why).
  */
 // Vitest gives every module its folder; this package compiles without Node's types.
 declare const __dirname: string;
 
 async function commonOf(locale: 'en' | 'fr'): Promise<Tree> {
-  const source = `${__dirname}/../../i18n/src/messages/${locale}/common.ts`;
-  return ((await import(source)) as { common: Tree }).common;
+  const source = `${__dirname}/../../i18n/src/messages/${locale}/index.ts`;
+  const dictionary = (await import(source)) as Record<typeof locale, { common: Tree }>;
+  return dictionary[locale].common;
 }
 
 function resolve(tree: Tree, key: string): unknown {
@@ -47,10 +50,12 @@ function translator(tree: Tree): Translate {
 
 let en: Translate;
 let fr: Translate;
+// Vite transforms the whole i18n dictionary here: well under a second alone, past the default
+// 10 s under the full chain's load. 60 s, so a loaded machine is not a red.
 beforeAll(async () => {
   en = translator(await commonOf('en'));
   fr = translator(await commonOf('fr'));
-});
+}, 60_000);
 
 const change = (path: RulesChangePath, before: unknown, after: unknown): RulesChange => ({
   path,
@@ -92,13 +97,16 @@ describe('formatPhaseOfPath', () => {
     ['matchFormat.venuesPerRound.swiss', 'swiss'],
     ['matchFormat.venuesPerRound.bracket', 'bracket'],
     ['matchFormat.venuesPerRound.finals', 'finals'],
+    ['matchFormat.teamDuels.pool', 'pool'],
+    ['matchFormat.teamDuels.bracket', 'bracket'],
+    ['matchFormat.teamDuels.finals', 'finals'],
   ] as const)('reads %s as the %s phase', (path, phase) => {
     expect(formatPhaseOfPath(path)).toBe(phase);
   });
 
   it('gives every other path no phase', () => {
     const phased = RULES_CHANGE_PATHS.filter((path) => formatPhaseOfPath(path) !== null);
-    expect(phased).toHaveLength(16);
+    expect(phased).toHaveLength(19);
     expect(formatPhaseOfPath('matchFormat.pointCap')).toBeNull();
     expect(formatPhaseOfPath('matchFormat.scoringUnit')).toBeNull();
     expect(formatPhaseOfPath('matchFormat.stopWhenDecided')).toBeNull();
@@ -221,6 +229,25 @@ describe('rulesChangeLines', () => {
         'Swap rule, every: 3 → 5',
       ]);
     });
+  });
+
+  it('words a duels phase as changed: its value is an object (call 22)', () => {
+    const duels = { count: 4, fightAll: true };
+    const changes = [
+      change('matchFormat.teamDuels.pool', undefined, duels),
+      change('matchFormat.teamDuels.bracket', { ...duels, count: 3 }, duels),
+      change('matchFormat.teamDuels.finals', duels, undefined),
+    ];
+    expect(rulesChangeLines(changes, en)).toEqual([
+      'Duels (pools) changed',
+      'Duels (bracket) changed',
+      'Duels (finals) changed',
+    ]);
+    expect(rulesChangeLines(changes, fr)).toEqual([
+      'Modification : Duels (poules)',
+      'Modification : Duels (tableau)',
+      'Modification : Duels (finales)',
+    ]);
   });
 
   it('never shows a raw code: a value it cannot word reads as changed', () => {

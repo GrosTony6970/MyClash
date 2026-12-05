@@ -91,6 +91,7 @@ const answer = (red: TopScorer | null, blue: TopScorer | null = null): BoutScore
   roundsWon: { red: 0, blue: 0 },
   red: side(red),
   blue: blue === null ? null : side(blue),
+  duels: null,
 });
 const ANNA_6: TopScorer = { scored: 6, names: ['Anna'] };
 

@@ -75,11 +75,24 @@ describe('StaffService.getPublicMatchDisplay: who is on the piste', () => {
     const { from } = await shown([lineup()]);
 
     expect(selectsFor(from, 'match_lineups')).toEqual([
-      'team_id, turn, position, team_slot_id, occurred_at, voided, team_slots(person_id, persons(given_name, family_name))',
+      'team_id, turn, position, team_slot_id, occurred_at, voided, duel, team_slots(person_id, persons(given_name, family_name))',
     ]);
     expect(filtersFor(from, 'match_lineups', 'eq')).toEqual([
       ['match_id', 'm1'],
       ['voided', false],
+    ]);
+  });
+
+  // Slice 6, Call 15: the pair of duel N is the rows of duel N. A relay row says none.
+  it("sends each row's duel, and null for a row of none", async () => {
+    const { payload } = await shown([
+      lineup({ duel: 2 }),
+      lineup({ team_id: PARIS, team_slot_id: 'slot-marc', duel: null }),
+    ]);
+
+    expect(payload.lineups).toEqual([
+      expect.objectContaining({ teamId: LYON, duel: 2 }),
+      expect.objectContaining({ teamId: PARIS, duel: null }),
     ]);
   });
 

@@ -47,6 +47,8 @@ export const GENERATED_TARGETS = {
     'same as dist/index.test.js — compiled by its own test script.',
   'packages/i18n/dist/t-key-references.test.js':
     'same as dist/index.test.js — compiled by its own test script.',
+  'packages/i18n/dist/rules-change-readers.test.js':
+    'same as dist/index.test.js — compiled by its own test script.',
 };
 
 /**

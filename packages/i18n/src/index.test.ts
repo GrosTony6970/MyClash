@@ -10,6 +10,8 @@ import {
 import { messages as adminSurface } from './surfaces/admin';
 import { messages as publicSurface } from './surfaces/public';
 import { messages as staffSurface } from './surfaces/staff';
+import { rulesChange as enRulesChange } from './messages/en/rules-change';
+import { rulesChange as frRulesChange } from './messages/fr/rules-change';
 
 function collectKeys(value: unknown, prefix = ''): string[] {
   if (!value || typeof value !== 'object') return [prefix];
@@ -53,6 +55,26 @@ for (const surface of [publicSurface, adminSurface]) {
 }
 assert.equal('tv' in staffSurface.en, false);
 assert.equal('tv' in staffSurface.fr, false);
+
+// --- the rules-change lines (common.rulesChange) ---
+// Read in a browser only by web-admin (the refusal dialog). The public notice renders on the
+// server, where `getServerT` reads `getMessages`. So the server dictionary and the admin surface
+// carry them, and the public and pad surfaces ship `common` without them (the bundle budgets).
+for (const [locale, lines] of [
+  ['en', enRulesChange],
+  ['fr', frRulesChange],
+] as const) {
+  assert.deepEqual(getMessages(locale).common.rulesChange, lines);
+  assert.deepEqual(adminSurface[locale].common.rulesChange, lines);
+  for (const surface of [publicSurface, staffSurface]) {
+    assert.equal('rulesChange' in surface[locale].common, false);
+    assert.deepEqual({ ...surface[locale].common, rulesChange: lines }, messages[locale].common);
+  }
+}
+assert.deepEqual(
+  collectKeys(adminSurface.fr.common.rulesChange).sort(),
+  collectKeys(adminSurface.en.common.rulesChange).sort(),
+);
 
 // --- negotiateLocale ---
 // Cookie is an explicit choice and wins over the header.

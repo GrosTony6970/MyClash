@@ -1,5 +1,8 @@
 import { HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
+import { DATABASE_REFUSED_MESSAGE } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { supabaseChain, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import {
@@ -115,21 +118,43 @@ describe('a late "End round" the server does not hold', () => {
     wroteNothing(db);
   });
 
-  it('says so, as a fault a pad sends again, when the bout row is not updated', async () => {
-    const { db, scoring } = series();
+  /** The bout write of "End round" answers `error`. */
+  const failBoutWrite = (db: ReturnType<typeof series>['db'], error: SupabaseRow) => {
     const real = db.service.from;
     db.service.from = vi.fn((table: string) => {
       const chain = real(table);
       if (table !== 'matches') return chain;
-      chain.update = vi.fn(() =>
-        supabaseChain({ data: null, error: { message: 'timeout' } }),
-      ) as never;
+      chain.update = vi.fn(() => supabaseChain({ data: null, error: error as never })) as never;
       return chain;
     }) as never;
+  };
+
+  // `databaseFailed`: the database's own text never reaches the caller.
+  it('says so, as a fault a pad sends again, when the bout row is not updated', async () => {
+    quietFailedCalls();
+    const { db, scoring } = series();
+    failBoutWrite(db, { code: '', message: 'TypeError: fetch failed', details: '', hint: '' });
     const sent = scoring.endRoundOnTime(BOUT, STAFF, endRound('10:01:30'));
 
-    await expect(sent).rejects.toThrow('Round 1 not closed on bout m1: timeout');
+    await expect(sent).rejects.toEqual(new OwnWordsError('the write of matches: no code'));
     await expect(sent).rejects.not.toBeInstanceOf(HttpException);
+  });
+
+  it('answers a refusal of the bout write as the database refusal, in our words', async () => {
+    quietFailedCalls();
+    const { db, scoring } = series();
+    failBoutWrite(db, { code: '23514', message: 'violates check constraint "x"' });
+
+    const error = await scoring.endRoundOnTime(BOUT, STAFF, endRound('10:01:30')).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getResponse()).toEqual({
+      code: DATABASE_REFUSED_CODE,
+      message: DATABASE_REFUSED_MESSAGE,
+    });
   });
 });
 

@@ -66,6 +66,8 @@
  *   - the write of who is on the piste (0296, `lib/lineup-write-probe.mjs`): the later tap wins,
  *     or the one that corrects it, on one connection and on two, and a team that is no side of the bout is refused;
  *     no write adds a row to the bout's timeline;
+ *   - the duel of a line-up row (0302, `lib/lineup-duel-probe.mjs`): stored, 1 to 11 or none, moved
+ *     by a correction or a later tap of the turn, 0 and 12 refused, the old signature gone;
  *   - a bracket re-fill (0300, `lib/lineup-refill-probe.mjs`): a bout whose pair of teams changes
  *     voids its line-ups and the slot ids of its voided hits, a swap, the same pair or a filled empty
  *     side does not, the team moved out is then deleted, and a re-fill and a line-up write at once,
@@ -100,6 +102,7 @@ import {
   SKILL,
   TOURNAMENT,
 } from './lib/cascade-probe-tables.mjs';
+import { lineupDuelCases } from './lib/lineup-duel-probe.mjs';
 import { lineupRefillCases } from './lib/lineup-refill-probe.mjs';
 import { lineupWriteCases } from './lib/lineup-write-probe.mjs';
 import { ordersWriteCases } from './lib/orders-write-probe.mjs';
@@ -133,7 +136,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 308;
+const EXPECTED_CHECKS = 318;
 
 let checks = 0;
 const failures = [];
@@ -208,6 +211,7 @@ try {
     await swapSidesCases(probe);
     await swapStampsCases(probe);
     await lineupWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await lineupDuelCases({ watch: sql }, check);
     await lineupRefillCases({ databaseUrl, watch: sql, check, event: EVENT });
     await ordersWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {

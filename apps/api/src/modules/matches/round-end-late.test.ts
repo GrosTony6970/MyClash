@@ -99,11 +99,12 @@ describe('a late "End round" of the open round', () => {
     // The series is written completed BEFORE its clock is ended, and the clock
     // reads the bout again: an End of a best-of still in play is refused. The
     // double keeps its rows as seeded, so the bout's write lands here as the
-    // database would land it.
+    // database would land it: after its filters chose the row (the bout as read).
     const record = db.writes.push.bind(db.writes);
     db.writes.push = (...writes) => {
       for (const write of writes) {
-        if (write.table === 'matches' && write.op === 'update') Object.assign(bouts[0]!, write.row);
+        if (write.table !== 'matches' || write.op !== 'update') continue;
+        queueMicrotask(() => Object.assign(bouts[0]!, write.row));
       }
       return record(...writes);
     };

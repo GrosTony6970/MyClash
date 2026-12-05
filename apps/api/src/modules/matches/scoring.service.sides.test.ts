@@ -188,7 +188,8 @@ describe('ScoringService — the engine is handed each side by its key', () => {
 
     await service.endRoundOnTime(BOUT);
 
-    expect(selectsFor(db.from, 'matches')).toEqual([ROUND_CONTEXT_READ]);
+    // Then the round's write, which answers the one row it took (the bout as read).
+    expect(selectsFor(db.from, 'matches')).toEqual([ROUND_CONTEXT_READ, 'id']);
   });
 });
 

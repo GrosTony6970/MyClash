@@ -69,12 +69,41 @@ export interface BoutRoundBoard {
   zeroed: boolean;
 }
 
+/**
+ * Who fought one duel for a team (slice 6 plan, call 23): never an id (call 18). The pair's name
+ * and number; a side that names nobody, its seat N (ruling 723); no number past its seats, and in
+ * the extra duel (call 17).
+ */
+export interface DuelSide {
+  name: string | null;
+  position: number | null;
+  /** The member was force-deleted: the number stays, the name goes (ruling 1181). */
+  removed: boolean;
+}
+
+/** One closed duel of a series of duels: who fought it, its board, how it ended. */
+export interface BoutDuel {
+  duel: number;
+  /** Null: that side is no team the reader knows. */
+  red: DuelSide | null;
+  blue: DuelSide | null;
+  redScore: number;
+  blueScore: number;
+  winner: 'red' | 'blue' | null;
+  /** "Duel lost" (ruling 1243): which side lost it so, `both` when nobody came for either. */
+  lost: 'red' | 'blue' | 'both' | null;
+  /** The duel after a level series in a bracket (ruling 1241). */
+  extra: boolean;
+}
+
 /** The answer of `GET matches/:id/team-scorers`. A team with no names has no table (ruling 723). */
 export interface BoutScorers {
   rounds: BoutRoundBoard[];
   roundsWon: { red: number; blue: number };
   red: TeamScorers | null;
   blue: TeamScorers | null;
+  /** Each closed duel of a series of duels, in order; null on a bout that is not one. */
+  duels: BoutDuel[] | null;
 }
 
 /** A live member of a team (slice 4 plan, call 8). No Person id, no `checked` (call 18). */
@@ -117,7 +146,7 @@ export interface PublicTeamBout {
   status: string;
   /** The team's result from the stored winner, never from the scores; null until completed. */
   outcome: 'win' | 'loss' | 'draw' | null;
-  /** The board; on a bout of more than one round, its last round's. */
+  /** The board; on a best-of bout, its last round's; a duel bout's: the sum of its duels. */
   ownScore: number;
   opponentScore: number;
   /** The rounds each side won, on a bout of more than one round; null on a bout of one round. */
