@@ -377,7 +377,7 @@ export function roundWinTarget(bestOf: number): number {
   return Math.ceil(Math.max(1, bestOf) / 2);
 }
 
-/** Where a best-of series stands once a round has closed. */
+/** Where a series (a best-of, or a series of duels) stands once a round has closed. */
 export interface SeriesResult {
   /** The series is finished — clinched, or out of rounds. */
   over: boolean;
@@ -388,13 +388,14 @@ export interface SeriesResult {
 }
 
 /**
- * Has this best-of series finished, and who won it?
+ * Has this series finished under its `plan`, and who won it?
  *
  * The win target is the usual way out and used to be the ONLY one, which left a
  * series that could not reach it running forever: a round nobody won counts for
  * neither side, so `advanceRound` kept opening rounds and the pad read
- * "Round 4/3", "Round 5/3". `bestOf` is odd, so once no round can end level the
- * target is always reached by round N — the second condition here is what makes
+ * "Round 4/3", "Round 5/3". A best-of plan's `rounds` is odd (the schema refuses
+ * an even best-of), so once no round can end level the target is always reached
+ * by round N — the second condition here is what makes
  * that true rather than merely likely, and it fires wherever drawn rounds are
  * possible: the doubles ceiling in a pool, or a phase chain containing a `draw`.
  *
@@ -494,6 +495,16 @@ export function leadingColor(
  */
 export function isDoubleLossBout(endReason: string | null | undefined): boolean {
   return endReason === 'max_doubles';
+}
+
+/**
+ * Was this closed round ended by the official, so it never reopens? "End round" on time writes
+ * `time_limit`, "Duel lost" writes `duel_lost` (slice 6, call 12), and a row with no reason is
+ * read as the official's. Every other reason is the engine's own closure, which reopens when the
+ * sheet no longer ends the round. One owner: the server's `roundShouldReopen` and the offline pad.
+ */
+export function closedByTheOfficial(endReason: unknown): boolean {
+  return endReason == null || endReason === 'time_limit' || endReason === 'duel_lost';
 }
 
 /**

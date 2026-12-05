@@ -49,6 +49,7 @@ import {
   AdjustClockDto,
   ClockActionDto,
   LevelPressDto,
+  RoundEndDto,
   RoundPressDto,
   CreateExchangeDto,
   CreateMatchForfeitDto,
@@ -405,24 +406,29 @@ export class MatchesController {
 
   /**
    * POST /api/v1/matches/:id/rounds/end
-   * End the current round on time in a best-of-N match (scorekeeper+). The round
-   * winner is whoever leads; a level round follows the phase's chain.
+   * End the current round on time in a best-of-N match or a series of duels
+   * (scorekeeper+). The round winner is whoever leads; a level round follows the
+   * phase's chain.
    *
    * A body that carries `clientUuid` is the press from a pad's queue, sent late
    * (`round-end.ts`), and its door is the one of a late "Start round N+1".
+   * `lost` is "Duel lost" on a series of duels (slice 6, call 11).
    */
   @Post('matches/:id/rounds/end')
   @AllowOnArchivedEvent() // as a clock press sent late: a saved one is answered; a new one is refused
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'End the current round on time in a best-of-N match (scorekeeper+)' })
+  @ApiOperation({
+    summary:
+      'End the current round on time in a best-of-N match or a series of duels (scorekeeper+)',
+  })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async endRound(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RoundPressDto,
+    @Body() dto: RoundEndDto,
     @Req() req: FastifyRequest,
   ) {
     const { actor, late } = await this.roundPress(id, dto, req);
-    return this.matches.endRoundOnTime(id, actor, late);
+    return this.matches.endRoundOnTime(id, actor, late, dto.lost ?? null);
   }
 
   /**

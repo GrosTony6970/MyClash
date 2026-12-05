@@ -286,7 +286,7 @@ export { getEffectiveMaxDoubles } from '@myclash/rules/pad';
 export { exchangeDeltas, getEffectiveVenuesPerRound } from '@myclash/rules/pad';
 
 /** The end of a round by itself, and the end of a best-of series: the pad runs a bout offline. */
-export { bestOfPlan, roundOutcome, seriesResult } from '@myclash/rules/pad';
+export { bestOfPlan, closedByTheOfficial, roundOutcome, seriesResult } from '@myclash/rules/pad';
 export type { SeriesResult } from '@myclash/rules/pad';
 
 /** How far under zero each side went in a bout that counts down: the pad's unsent hits count. */

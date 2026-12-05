@@ -32,6 +32,7 @@ import { rowRound } from './sheet-round';
 import { scoringAwaitsRoundAdvance } from './round-awaits-advance';
 import { checkedStamps, insertKeepingWho, type HitStamps, type StampBout } from './slot-stamps';
 import type { LateRoundPress } from './round-advance';
+import type { DuelLoss } from './round-end';
 import { matchLocked } from './match-locked';
 import { assertIndividualPhase } from './manual-bout-kind';
 import { statusWinnerColumns } from './status-winner';
@@ -1183,9 +1184,14 @@ export class MatchesService {
     return this.scoring.latePress(...asked);
   }
 
-  /** End the current round on time in a best-of match (operator-driven). */
-  async endRoundOnTime(matchId: string, context?: MatchActor, late?: LateRoundPress | null) {
-    return this.scoring.endRoundOnTime(matchId, context, late);
+  /** End the current round on time in a best-of match, or as a lost duel (operator-driven). */
+  async endRoundOnTime(
+    matchId: string,
+    context?: MatchActor,
+    late?: LateRoundPress | null,
+    lost: DuelLoss | null = null,
+  ) {
+    return this.scoring.endRoundOnTime(matchId, context, late, lost);
   }
 
   /**

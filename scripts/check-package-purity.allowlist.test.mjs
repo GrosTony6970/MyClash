@@ -66,12 +66,16 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // `bestOfPlan` joined when `seriesResult` began to take a plan (slice 6, series of duels): the
   // pad asks it of the best-of count it already holds, as the server does. It reads; it derives
   // no score.
+  // `closedByTheOfficial` joined when "Duel lost" began to close a round (slice 6, call 12): the
+  // pad never reopens a round the server never reopens, by the server's own test of its end
+  // reason. It reads; it derives no score.
   assert.deepEqual([...allowed].sort(), [
     'EDITION_2026_10',
     'applyScoringDirection',
     'belowZero',
     'bestOfPlan',
     'clockAfterPress',
+    'closedByTheOfficial',
     'computeAfterblowDeltas',
     'computePenaltySanction',
     'displayClockMs',

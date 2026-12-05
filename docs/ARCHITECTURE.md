@@ -1364,6 +1364,7 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `roundOutcome` (`@myclash/rules`)                    | close a round of a best-of bout with no network, on the score the pad shows: at the cap or the doubles limit, by the server's own function             |
 | `seriesResult` (`@myclash/rules`)                    | say a best-of series is decided, and for whom, from the rounds closed on the server and on the tablet                                                  |
 | `bestOfPlan` (`@myclash/rules`)                      | say a bout is a best-of of N rounds with no extra round, the plan `seriesResult` is asked with: a lookup, it derives no score                          |
+| `closedByTheOfficial` (`@myclash/rules`)             | say a closed round was ended by the official, so it never reopens: the server's own test                                                               |
 | `belowZero` (`@myclash/rules`)                       | say how far under zero each side went in a bout that counts down, its unsent hits included, so both at zero names the same winner                      |
 | `EDITION_2026_10` (`@myclash/rules`)                 | ask `roundOutcome` and `pointCapWinnerColor` with today's end decision when a bout carries no edition the pad knows: a name                            |
 | `isDecisionEdition` (`@myclash/rules`)               | check the edition the server sends with a bout, or the tablet kept, before a decider is asked with it: an unknown name would throw there               |
@@ -1550,11 +1551,12 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   null is never stored. A partial rule sent onto no stored rule is a 400.
 - **The refusal of the whole format.** One check reads the rest of the format:
   `swapRuleRefusal` (`@myclash/types/team-swap`). The duels check runs first:
-  `swap_with_duels` refuses any swap rule beside a series of duels (slice 6,
-  call 20). Then survivor's: `survivorRefusal` (`@myclash/rules`) refuses
-  "each team on its own" with best-of above 1 in any phase (`survivor_with_best_of`), with venues
-  (`survivor_with_venues`) and with a score that counts down from the cap
-  (`survivor_counting_down`; rulings 1231, 1286). Then
+  `swap_with_duels` refuses any swap rule beside a series of duels (slice 6).
+  Then survivor's: `survivorRefusal` (`@myclash/rules`) refuses
+  "each team on its own" with best-of above 1 in any phase
+  (`survivor_with_best_of`), with venues (`survivor_with_venues`) and with a
+  score that counts down from the cap (`survivor_counting_down`; rulings 1231,
+  1286). Then
   `swap_points_with_venues` refuses any other points rule on a bout scored in
   venues (ruling 1288). Asked the other way round, survivor's venues code could
   never come out. Each reads a partial format with the engine's defaults. It is

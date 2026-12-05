@@ -236,6 +236,16 @@ export const roundPressSchema = z
 export class RoundPressDto extends createZodDto(roundPressSchema) {}
 
 /**
+ * `POST /matches/:id/rounds/end`: the press above, and "Duel lost" (slice 6, call 11). `lost`
+ * names the team that loses the open duel, or both (ruling 1310); the duel closes now. Only a
+ * series of duels takes it (`duel_lost_not_duels`). `/rounds/advance` keeps `RoundPressDto`.
+ */
+export const roundEndSchema = roundPressSchema
+  .extend({ lost: z.enum(['red', 'blue', 'both']).optional() })
+  .strict();
+export class RoundEndDto extends createZodDto(roundEndSchema) {}
+
+/**
  * `POST /matches/:id/clock`. The six actions of a clock, pressed with a network. A press the pad
  * made earlier and sends now also names the id the pad gave it and the pad's times of the press and
  * of this send: all three or none (`latePressOf`).

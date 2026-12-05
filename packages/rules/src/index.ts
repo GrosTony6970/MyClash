@@ -58,6 +58,7 @@ export {
   pointCapEndsBout,
   boutOutcomes,
   chainAllowsLevelEnd,
+  closedByTheOfficial,
   isDoubleLossBout,
   isSoftClockLocked,
   leadingColor,

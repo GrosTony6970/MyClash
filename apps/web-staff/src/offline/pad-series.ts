@@ -26,6 +26,7 @@ import {
   applyScoringDirection,
   belowZero,
   bestOfPlan,
+  closedByTheOfficial,
   getEffectiveMaxDoubles,
   roundOutcome,
   seriesResult,
@@ -148,7 +149,7 @@ function serverRounds(roundsJson: unknown): PadRound[] {
     >;
     if (typeof row?.round !== 'number') continue;
     // The server's own test of "closed by the official" (`roundShouldReopen`).
-    const onTime = row.endReason == null || row.endReason === 'time_limit';
+    const onTime = closedByTheOfficial(row.endReason);
     rounds.push({
       round: row.round,
       redScore: typeof row.redScore === 'number' ? row.redScore : 0,

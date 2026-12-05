@@ -87,9 +87,17 @@ export { getEffectiveMaxDoubles } from './match-format';
  * rounds. The server closes a round and a series by the same two functions;
  * only the round's SCORE differs (the server's is the ruleset's own scorer's),
  * and the server decides when the two disagree. The series is asked with its plan
- * (`bestOfPlan`; the duel plan, `seriesPlan`, from slice 6).
+ * (`bestOfPlan`; the duel plan, `seriesPlan`, from slice 6). A round the official closed never
+ * reopens (`closedByTheOfficial`): the server's own test.
  */
-export { bestOfPlan, roundOutcome, runsRounds, seriesPlan, seriesResult } from './match-format';
+export {
+  bestOfPlan,
+  closedByTheOfficial,
+  roundOutcome,
+  runsRounds,
+  seriesPlan,
+  seriesResult,
+} from './match-format';
 export type { SeriesPlan, SeriesResult } from './match-format';
 
 /**

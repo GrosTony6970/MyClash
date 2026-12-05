@@ -28,7 +28,13 @@ import type {
   RoundEvaluation,
   Ruleset,
 } from '@myclash/rulesets';
-import { runsRounds, seriesPlan, teamOutOutcome, type SeriesPlan } from '@myclash/rules';
+import {
+  closedByTheOfficial,
+  runsRounds,
+  seriesPlan,
+  teamOutOutcome,
+  type SeriesPlan,
+} from '@myclash/rules';
 import { sideKey } from '@myclash/types/side-key';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { unreadable } from '../../common/log-reason';
@@ -47,11 +53,26 @@ import { endRefusal } from './level-at-time-refusal';
 import { endedByForfeitRecord, forfeitHoldsMatch } from './forfeit-end-reason';
 import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from './forfeit-replaced';
 import { holdsResultOf } from './forfeit-side';
-import { againOnCollision, BOUT_COMPLETED, elapsedAt, eventStatusOf } from './late-press';
+import {
+  againOnCollision,
+  BOUT_COMPLETED,
+  ClockRowCollided,
+  elapsedAt,
+  eventStatusOf,
+} from './late-press';
 import { nextSequence } from './timeline-sequence';
 import { advanceRound, type LateRoundPress } from './round-advance';
 import { writeRoundRow } from './round-rows';
-import { placeLateRoundEnd, ROUND_NOT_OPEN, type RoundEndBout } from './round-end';
+import {
+  assertDuelLossAllowed,
+  assertExtraDuelCanDraw,
+  duelLostBeforeStart,
+  placeLateRoundEnd,
+  roundEndLine,
+  ROUND_NOT_OPEN,
+  type DuelLoss,
+  type RoundEndBout,
+} from './round-end';
 import { ROUND_AWAITS_ADVANCE } from './round-awaits-advance';
 import { matchNotFound } from './pad-refusals';
 import { countAtStart, type StartCountDeps } from './start-count';
@@ -1190,13 +1211,13 @@ export class ScoringService {
    * this looks for is not the current one.
    */
   private roundShouldReopen(closed: ClosedRound, ev: RoundEvaluation): boolean {
-    // Everything except `time_limit` is an ENGINE closure, and `endRoundOnTime`
-    // is the only operator-driven closer — it writes exactly that value. Listing
-    // the engine's reasons instead would need a new entry each time one is
-    // added, and a reason nobody added to the list stops being reopenable in
-    // silence; the doubles ceiling grew two more the day this was written.
-    const closedByTheOperator = closed.endReason === 'time_limit' || closed.endReason === null;
-    return !closedByTheOperator && !ev.autoOver;
+    // Everything except `time_limit` and `duel_lost` is an ENGINE closure:
+    // `endRoundOnTime` is the only operator-driven closer, and it writes exactly
+    // those two. Listing the engine's reasons instead would need a new entry each
+    // time one is added, and a reason nobody added to the list stops being
+    // reopenable in silence; the doubles ceiling grew two more the day this was
+    // written. The pad asks the same owner (`closedByTheOfficial`).
+    return !closedByTheOfficial(closed.endReason) && !ev.autoOver;
   }
 
   /**
@@ -1260,24 +1281,27 @@ export class ScoringService {
   }
 
   /**
-   * Operator ends the current round on time (best-of only). The round winner is
+   * Operator ends the current round on time (a best-of or a series of duels). The round winner is
    * whoever leads on score; a level round follows the phase's chain
    * (`refuseLevelRound`). `late`: the press a pad made earlier and sends now
-   * (`round-end.ts`); a row of it that collides asks every rule again.
+   * (`round-end.ts`); a row of it that collides asks every rule again, and so does
+   * a bout another press closed between the read and the write (`writeRoundEnd`).
+   * `lost`: "Duel lost" (`roundEndResult`).
    */
   async endRoundOnTime(
     matchId: string,
     actor?: { userId?: string; staffAccountId?: string },
     late?: LateRoundPress | null,
+    lost: DuelLoss | null = null,
   ): Promise<{ redScore: number; blueScore: number }> {
-    if (!late) return this.endRound(matchId, actor, null);
-    return againOnCollision(() => this.endRound(matchId, actor, late));
+    return againOnCollision(() => this.endRound(matchId, actor, late ?? null, lost));
   }
 
   private async endRound(
     matchId: string,
     actor: { userId?: string; staffAccountId?: string } | undefined,
     late: LateRoundPress | null,
+    lost: DuelLoss | null,
   ): Promise<{ redScore: number; blueScore: number }> {
     const db = this.supabase.service;
     // Before the bout is read (S11): a row written meanwhile collides with the late one.
@@ -1298,15 +1322,14 @@ export class ScoringService {
         : null;
     if (placed && 'done' in placed) return placed.done;
     const plan = seriesPlan(ctx.match, ctx.matchFormat);
+    assertDuelLossAllowed(lost, plan);
     if (!runsRounds(plan)) {
       throw new BadRequestException('Not a best-of match — end the match via the clock');
     }
     this.assertRoundCanEndNow(ctx, currentRound, closedRounds);
 
-    const { redScore, blueScore } = this.openRoundScore(ctx, currentRound);
-    const winnerColor = leadingColor({ redScore, blueScore });
-    if (winnerColor === null) await this.refuseLevelRound(matchId, ctx, placed?.at);
-
+    const result = await this.roundEndResult(matchId, ctx, currentRound, lost, placed?.at);
+    const { redScore, blueScore } = result;
     const closure = this.buildRoundClosure(
       ctx.match,
       ctx.matchRow as SideColumns,
@@ -1314,24 +1337,62 @@ export class ScoringService {
       currentRound,
       redScore,
       blueScore,
-      winnerColor,
-      'time_limit',
+      result.winnerColor,
+      result.endReason,
       plan,
       ctx.match.status,
     );
     const press = late && placed ? { clientUuid: late.clientUuid, ...placed } : null;
-    await this.writeRoundEnd(matchId, { currentRound, redScore, blueScore, closure }, actor, press);
+    const round = { currentRound, redScore, blueScore, closure, lost, sides: ctx.match };
+    await this.writeRoundEnd(matchId, round, actor, press);
     return { redScore, blueScore };
   }
 
   /**
-   * Write a round ended on time: its line, the bout, the clock.
+   * How "End round" closes the open round. On time: the leader wins, and a level round follows
+   * the phase's chain (`refuseLevelRound`). "Duel lost" (`lost`, slice 6, call 11): now, whatever
+   * the clock and the board, on a bout that runs. The score is the duel's own sheet (ruling 1310:
+   * a duel never fought is 0–0); the other team wins it, nobody when both lost, unless it is an
+   * extra duel the chain gives no draw (`assertExtraDuelCanDraw`, after the bout's state).
+   */
+  private async roundEndResult(
+    matchId: string,
+    ctx: NonNullable<Awaited<ReturnType<ScoringService['loadRoundContext']>>>,
+    currentRound: number,
+    lost: DuelLoss | null,
+    at: string | undefined,
+  ): Promise<{
+    redScore: number;
+    blueScore: number;
+    winnerColor: 'red' | 'blue' | null;
+    endReason: 'time_limit' | 'duel_lost';
+  }> {
+    if (lost && ctx.match.status === 'scheduled') throw duelLostBeforeStart();
+    assertExtraDuelCanDraw(lost, seriesPlan(ctx.match, ctx.matchFormat), currentRound, ctx);
+    const score = this.openRoundScore(ctx, currentRound);
+    if (lost) {
+      const winnerColor = lost === 'red' ? 'blue' : lost === 'blue' ? 'red' : null;
+      return { ...score, winnerColor, endReason: 'duel_lost' };
+    }
+    const winnerColor = leadingColor(score);
+    if (winnerColor === null) await this.refuseLevelRound(matchId, ctx, at);
+    return { ...score, winnerColor, endReason: 'time_limit' };
+  }
+
+  /**
+   * Write a round ended on time, or a lost duel: its line, the bout, the clock.
    *
    * A press of now: the bout, then a line that is only an audit line. A press
    * sent late (`press`): the row FIRST. It carries the id that answers the next
    * send, and a send cut short after it finds its round still open, and closes
    * it (`saved`: no second row). The bout and the clock are then written at the
    * time of the press.
+   *
+   * The bout is written only as this press read it: the round open, no break, not completed
+   * (Races named: the first press wins). Another press that closed the round in between leaves no
+   * row to write; nothing more is written, and every rule is asked again (`againOnCollision`): a
+   * late press is answered with the round as the first one closed it, a press of now is refused
+   * (`round_awaits_advance`, `bout_completed`).
    */
   private async writeRoundEnd(
     matchId: string,
@@ -1340,15 +1401,18 @@ export class ScoringService {
       redScore: number;
       blueScore: number;
       closure: { updates: Record<string, unknown>; justCompleted: boolean };
+      lost: DuelLoss | null;
+      sides: { redSideId: string; blueSideId: string };
     },
     actor: { userId?: string; staffAccountId?: string } | undefined,
     press: { clientUuid: string; at: string; sequence: number; saved: boolean } | null,
   ): Promise<void> {
     const db = this.supabase.service;
     const { currentRound, closure } = round;
-    const line = { type: 'round_end', reason: `round ${currentRound} ended on time` } as const;
+    const reason = roundEndLine(currentRound, round.lost, round.sides);
+    const line = { type: 'round_end', reason } as const;
     if (press && !press.saved) await writeRoundRow(db, matchId, line, actor, press);
-    const { error } = await db
+    const { data, error } = await db
       .from('matches')
       .update({
         ...closure.updates,
@@ -1358,10 +1422,13 @@ export class ScoringService {
         current_round: currentRound,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', matchId);
-    if (error) {
-      throw new Error(`Round ${currentRound} not closed on bout ${matchId}: ${error.message}`);
-    }
+      .eq('id', matchId)
+      .eq('current_round', currentRound)
+      .eq('awaiting_round_advance', false)
+      .neq('status', 'completed')
+      .select('id');
+    if (error) throw databaseFailed('the write of matches', error);
+    if (!data?.length) throw new ClockRowCollided();
     if (!press) await this.logRoundEnd(matchId, line, actor);
     await this.stopSeriesClock(matchId, closure.justCompleted, !closure.justCompleted, press?.at);
   }

@@ -28,7 +28,13 @@ export interface ClosedRound {
    * `'max_doubles'` means loss for both; see `maxDoubleHitEndReason`.
    */
   endReason:
-    'first_to_points' | 'venue_limit' | 'team_out' | MaxDoubleHitEndReason | 'time_limit' | null;
+    | 'first_to_points'
+    | 'venue_limit'
+    | 'team_out'
+    | MaxDoubleHitEndReason
+    | 'time_limit'
+    | 'duel_lost'
+    | null;
 }
 
 export type RoundCorrection =
@@ -48,6 +54,9 @@ export type RoundCorrection =
  * reason says how the round counts (`max_doubles` is a loss for both), and
  * below the ceiling a level board would keep "no winner" under a reason that
  * is no longer true.
+ *
+ * A lost duel (`duel_lost`, slice 6, call 12) was given by the official, not by its sheet: its
+ * score follows the sheet, and no sheet refuses it (ruling 1310: it keeps its hits).
  */
 export function correctedClosedRound(closed: ClosedRound, ev: RoundEvaluation): RoundCorrection {
   const closedAtTheCeiling = closed.endReason?.startsWith('max_doubles') === true;
@@ -55,7 +64,7 @@ export function correctedClosedRound(closed: ClosedRound, ev: RoundEvaluation): 
     return { kind: 'refuse' };
   }
   const winner = ev.autoOver ? ev.winnerColor : leadingColor(ev.score);
-  if (winner !== closed.winnerColor) return { kind: 'refuse' };
+  if (closed.endReason !== 'duel_lost' && winner !== closed.winnerColor) return { kind: 'refuse' };
 
   const { redScore, blueScore } = ev.score;
   if (redScore === closed.redScore && blueScore === closed.blueScore) return { kind: 'same' };
