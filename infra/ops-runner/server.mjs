@@ -720,7 +720,8 @@ async function deleteLocalBackupArtifacts(timestamp) {
 
 async function deleteS3BackupArtifacts(timestamp) {
   if (!s3Configured()) throw new Error('Scaleway S3 is not configured.');
-  const artifacts = await listCloudArtifacts();
+  // A bucket that did not answer is not an empty one: say so, never "No backup artifacts found".
+  const artifacts = await listCloudArtifacts({ throwOnFailure: true });
   const candidates = artifacts
     .filter((artifact) => artifact.timestamp === timestamp)
     .map((artifact) => artifact.filename);

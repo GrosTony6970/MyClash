@@ -2996,6 +2996,8 @@ for (const expected of [
   "url.pathname === '/ping'",
   // Cloud retention reads a failed listing as a failure, never as an empty bucket.
   'const artifacts = await listCloudArtifacts({ throwOnFailure: true });\n  if (artifacts.length === 0) return { deletedSets: 0',
+  // A single cloud delete too: never "No backup artifacts found" for a bucket that did not answer.
+  'const artifacts = await listCloudArtifacts({ throwOnFailure: true });\n  const candidates = artifacts',
 ]) {
   requireContains(opsRunnerServerText, 'infra/ops-runner/server.mjs', expected);
 }
