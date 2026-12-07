@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createOperationRunner, startOrRefuse } from './operation-runner.mjs';
-import { OpsLockBusyError } from './ops-lock.mjs';
+import { DeployRunningError, OpsLockBusyError } from './ops-lock.mjs';
 
 /** A runner whose lock, processes and history are recorded in `events`. */
 function harness({ lock = 'free', exits = {} } = {}) {
@@ -11,6 +11,7 @@ function harness({ lock = 'free', exits = {} } = {}) {
     operations,
     acquire: async (operation) => {
       if (lock === 'busy') throw new OpsLockBusyError();
+      if (lock === 'deploy') throw new DeployRunningError();
       if (lock === 'broken')
         throw Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' });
       events.push(`lock ${operation.kind}`);
@@ -106,6 +107,26 @@ test('a scheduled try that meets the lock held is busy, unlisted, and leaves no 
   assert.deepEqual(events, []);
 });
 
+test('a scheduled try during a deploy is "deploy": retried like busy, unlisted, no history', async () => {
+  const { runner, events, operations } = harness({ lock: 'deploy' });
+  const started = runner.start(
+    'backup',
+    async () => ({ command: ['bash', 'infra/scripts/backup.sh'] }),
+    { scheduled: true },
+  );
+  assert.equal(await settled(started), 'deploy');
+  assert.equal(operations.size, 0);
+  assert.deepEqual(events, []);
+});
+
+test('a restore asked during a deploy is listed as failed with deploy_running, nothing runs', async () => {
+  const { runner, events, operations } = harness({ lock: 'deploy' });
+  const started = runner.start('restore', restoreOf());
+  assert.equal(await settled(started), 'deploy');
+  assert.equal(operations.get(started.operation.id)?.code, 'deploy_running');
+  assert.deepEqual(events, []);
+});
+
 test('a backup started by hand that meets the lock held is listed as failed', async () => {
   const { runner, operations } = harness({ lock: 'busy' });
   const started = runner.start('backup', async () => ({ command: ['bash', 'b.sh'] }));
@@ -144,6 +165,12 @@ test('startOrRefuse: a held lock is a refusal, a free one the running operation'
     startOrRefuse(busy.runner, 'backup', async () => ({ command: ['bash', 'b.sh'] })),
     { statusCode: 409, code: 'ops_busy' },
   );
+  const deploying = harness({ lock: 'deploy' });
+  await assert.rejects(
+    startOrRefuse(deploying.runner, 'backup', async () => ({ command: ['bash', 'b.sh'] })),
+    { statusCode: 409, code: 'deploy_running' },
+  );
+  assert.deepEqual(deploying.events, []);
   const free = harness();
   const operation = await startOrRefuse(free.runner, 'backup', async () => ({
     command: ['bash', 'b.sh'],

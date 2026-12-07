@@ -30,6 +30,8 @@ export function lastBackupReason(
 ): string | null {
   if (lastBackup.code === 'scheduled_backup_missed')
     return t('admin.backups.scheduledBackupMissed');
+  if (lastBackup.code === 'scheduled_backup_missed_deploy')
+    return t('admin.backups.scheduledBackupMissedDeploy');
   return lastBackup.error ?? null;
 }
 
@@ -64,6 +66,8 @@ export function backupRefusal(
       return t('admin.backups.uploadChanged');
     case 'ops_busy':
       return t('admin.backups.opsBusy');
+    case 'deploy_running':
+      return t('admin.systemVersions.actions.deployRunning');
     case 'upload_bad_name':
       return t('admin.backups.uploadInvalidType');
     case 'upload_gone':
@@ -107,7 +111,13 @@ export function uploadProgressWords(
   size: (bytes: number) => string,
 ): string {
   if (progress.phase === 'checking') return t('admin.backups.uploadChecking');
-  if (progress.phase === 'waiting') return t('admin.backups.uploadWaiting');
+  if (progress.phase === 'waiting') {
+    return t(
+      progress.for === 'deploy'
+        ? 'admin.backups.uploadWaitingDeploy'
+        : 'admin.backups.uploadWaiting',
+    );
+  }
   const values = {
     sent: size(progress.sentBytes),
     total: size(progress.totalBytes),

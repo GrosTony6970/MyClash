@@ -51,6 +51,21 @@ export class OpsLockBusyError extends Error {
   }
 }
 
+export const DEPLOY_RUNNING_CODE = 'deploy_running';
+
+/**
+ * The lock refused because a deploy holds `.deploy.lock` (ruling 887, every job since 2026-12-07).
+ * A kind of "busy" on purpose: whatever waits for a held lock waits for a deploy the same way (the
+ * scheduled night retries, an upload waits), and its own code lets the screen say why.
+ */
+export class DeployRunningError extends OpsLockBusyError {
+  constructor() {
+    super('A deploy is running on the server.');
+    this.name = 'DeployRunningError';
+    this.code = DEPLOY_RUNNING_CODE;
+  }
+}
+
 export function opsLockPath(rootDir) {
   return path.join(rootDir, 'backups', '.ops.lock');
 }
@@ -102,14 +117,39 @@ export async function inspectOpsLock(lockPath, now = Date.now()) {
 
 /**
  * Take the ops lock, reclaiming it if the current holder is provably gone.
- * Throws `OpsLockBusyError` when something is genuinely running.
+ * Throws `OpsLockBusyError` when something is genuinely running, and `DeployRunningError` when
+ * `deployRunning()` says a deploy holds `.deploy.lock`.
+ *
+ * `deployRunning` is required, so no job can forget it: the runner passes its check of
+ * `.deploy.lock`, a test `null`. It is asked AFTER the lock is taken: a deploy takes
+ * `.deploy.lock`, then asks whether this lock is held (ops-jobs-wait.sh). Each side takes its own
+ * lock first and then looks at the other's, so one of the two always sees the other.
  *
  * @returns a handle to pass to `releaseOpsLock`.
  */
 export async function acquireOpsLock(
   rootDir,
-  { kind, operationId, now = Date.now, onReclaim } = {},
+  { kind, operationId, now = Date.now, onReclaim, deployRunning } = {},
 ) {
+  if (deployRunning === undefined) {
+    throw new TypeError('acquireOpsLock needs deployRunning: a check of .deploy.lock, or null.');
+  }
+  const handle = await takeOpsLock(rootDir, { kind, operationId, now, onReclaim });
+  let deploying;
+  try {
+    deploying = deployRunning ? await deployRunning() : false;
+  } catch (error) {
+    await releaseOpsLock(handle);
+    throw error;
+  }
+  if (deploying) {
+    await releaseOpsLock(handle);
+    throw new DeployRunningError();
+  }
+  return handle;
+}
+
+async function takeOpsLock(rootDir, { kind, operationId, now, onReclaim }) {
   const lockPath = opsLockPath(rootDir);
   await mkdir(path.dirname(lockPath), { recursive: true });
 

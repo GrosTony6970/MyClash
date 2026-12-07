@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { parseBackupFilename } from './backup-core.mjs';
-import { OPS_BUSY_CODE, OpsLockBusyError } from './ops-lock.mjs';
+import { OpsLockBusyError } from './ops-lock.mjs';
 import { nightSet, refusal, stageUpload, stagedPath } from './upload-store.mjs';
 import {
   bytesPath,
@@ -92,8 +92,8 @@ async function afterCheck(ctx, id, ok) {
 
 /**
  * Under the ops lock: `staging` (with its target) BEFORE the move and `staged` after it, so a
- * crash between the two is recovered from the mark. A busy lock keeps the state with `ops_busy`:
- * the screen asks again.
+ * crash between the two is recovered from the mark. A busy lock keeps the state with `ops_busy`
+ * (`deploy_running` during a deploy): the screen asks again.
  */
 async function stage(ctx, session) {
   try {
@@ -107,7 +107,8 @@ async function stage(ctx, session) {
     });
   } catch (error) {
     if (!(error instanceof OpsLockBusyError)) throw error;
-    await writeSession(ctx, { ...session, code: OPS_BUSY_CODE });
+    // `ops_busy`, or `deploy_running` (a kind of busy): the screen waits and asks again.
+    await writeSession(ctx, { ...session, code: error.code });
   }
 }
 

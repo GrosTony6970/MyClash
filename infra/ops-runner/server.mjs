@@ -90,16 +90,21 @@ const CLOUD_LIST_ATTEMPTS = 2;
 const CLOUD_LIST_PAUSE_MS = 1_000;
 const operations = new Map();
 let backupSchedule = await readBackupSchedule(ROOT_DIR);
+// Every job's lock refuses while a deploy holds .deploy.lock (ruling 887, every job since
+// 2026-12-07): a backup or a restore that starts during a deploy dies when it replaces the runner.
+const deployRunning = createDeployRunning(path.join(ROOT_DIR, '.deploy.lock'), {
+  warn: (line) => console.warn(`[deploy-lock] ${line}`),
+});
+/** The options of every ops lock this server takes: its kind, the reclaim log, the deploy check. */
+function jobLock(kind, extra = {}) {
+  return { kind, ...extra, onReclaim: logReclaimedLock, deployRunning };
+}
 // An `afterSuccess` (retention after a backup, the used upload files after a restore) is
 // best-effort and must not throw.
 const operationRunner = createOperationRunner({
   operations,
   acquire: (operation) =>
-    acquireOpsLock(ROOT_DIR, {
-      kind: operation.kind,
-      operationId: operation.id,
-      onReclaim: logReclaimedLock,
-    }),
+    acquireOpsLock(ROOT_DIR, jobLock(operation.kind, { operationId: operation.id })),
   release: releaseOpsLock,
   run: appendProcess,
   appendHistory: appendBackupHistory,
@@ -124,7 +129,7 @@ const uploadSessions = createUploadSessions({
   freeBytes,
   safetyNetBytes: async () => newestSetBytes(await listLocalBackupArtifacts(ROOT_DIR)),
   verify: gzipIntact,
-  withLock: (fn) => withOpsLock(ROOT_DIR, { kind: 'upload', onReclaim: logReclaimedLock }, fn),
+  withLock: (fn) => withOpsLock(ROOT_DIR, jobLock('upload'), fn),
   now: () => new Date(),
 });
 
@@ -135,11 +140,10 @@ const COMPOSE_FLAGS = [
   'infra/docker-compose.prod.yml',
 ];
 // Container start/restart, certificate renewal and the disk prune (container-actions.mjs): under
-// the ops lock (ruling 886), refused while a deploy holds .deploy.lock (ruling 887).
+// the ops lock (ruling 886), which refuses while a deploy holds .deploy.lock (ruling 887).
 const containerActions = createContainerActions({
   run: spawnCaptureWithTimeout,
-  withLock: (kind, fn) => withOpsLock(ROOT_DIR, { kind, onReclaim: logReclaimedLock }, fn),
-  deployRunning: createDeployRunning(path.join(ROOT_DIR, '.deploy.lock')),
+  withLock: (kind, fn) => withOpsLock(ROOT_DIR, jobLock(kind), fn),
   freeBytes,
   composeFlags: COMPOSE_FLAGS,
 });
@@ -277,6 +281,9 @@ server.listen(PORT, '0.0.0.0', () => {
   console.info(`MyClash ops runner listening on http://0.0.0.0:${PORT}`);
 });
 
+// A night this runner did not see through (a deploy refused it, then replaced the runner) is
+// pending again: the history says whether it ran.
+scheduledBackup.resume(backupSchedule, await readBackupHistory(ROOT_DIR));
 const scheduleTimer = setInterval(() => {
   void maybeRunScheduledBackup();
 }, 30_000);
@@ -536,7 +543,7 @@ async function deleteAllBackups(body) {
   // artifacts while backup.sh is still writing them, or strip away the
   // safety-net backup a restore just took. Stays synchronous: the batched S3
   // delete below keeps this inside the API's request budget.
-  return withOpsLock(ROOT_DIR, { kind: 'delete-all', onReclaim: logReclaimedLock }, async () => {
+  return withOpsLock(ROOT_DIR, jobLock('delete-all'), async () => {
     const local = await deleteAllLocalBackups();
     const uploads = await removeAllUploads(ROOT_DIR);
     const cloud = s3Configured() ? await deleteAllCloudBackups() : emptyWipe();
@@ -689,15 +696,11 @@ async function deleteBackup(url) {
   const location = url.searchParams.get('location') ?? 'local';
   if (!['local', 's3', 'upload'].includes(location)) throw badRequest('Invalid backup location.');
   if (location !== 'upload') assertTimestamp(backupId);
-  const deletedArtifacts = await withOpsLock(
-    ROOT_DIR,
-    { kind: 'delete', onReclaim: logReclaimedLock },
-    () => {
-      if (location === 'upload') return removeUploadSet(ROOT_DIR, backupId);
-      if (location === 's3') return deleteS3BackupArtifacts(backupId);
-      return deleteLocalBackupArtifacts(backupId);
-    },
-  );
+  const deletedArtifacts = await withOpsLock(ROOT_DIR, jobLock('delete'), () => {
+    if (location === 'upload') return removeUploadSet(ROOT_DIR, backupId);
+    if (location === 's3') return deleteS3BackupArtifacts(backupId);
+    return deleteLocalBackupArtifacts(backupId);
+  });
   if (deletedArtifacts.length === 0) throw badRequest('No backup artifacts found to delete.');
   return { deleted: true, backupId, location, deletedArtifacts };
 }

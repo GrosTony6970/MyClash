@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
+  DeployRunningError,
   OpsLockBusyError,
   RUNNER_INSTANCE_ID,
   UNREADABLE_LOCK_GRACE_MS,
@@ -36,9 +37,61 @@ const fileExists = async (p) =>
     .then(() => true)
     .catch(() => false);
 
+test('a lock taken without saying how to check for a deploy is refused: no job can forget it', async () => {
+  const root = await tempRoot();
+  await assert.rejects(() => acquireOpsLock(root, { kind: 'backup' }), TypeError);
+  assert.equal(await fileExists(opsLockPath(root)), false);
+});
+
+test('during a deploy the lock refuses with 409 deploy_running, a kind of busy, and is released', async () => {
+  const root = await tempRoot();
+  // Asked while the lock is held: a deploy that takes .deploy.lock and then asks the runner
+  // (GET /ops-lock) sees this job, or this job sees the deploy. Never neither.
+  const heldWhenAsked = [];
+  const deployRunning = async () => {
+    heldWhenAsked.push(await fileExists(opsLockPath(root)));
+    return true;
+  };
+  const refused = await acquireOpsLock(root, { deployRunning, kind: 'restore' }).catch((e) => e);
+  assert.ok(refused instanceof DeployRunningError);
+  assert.ok(refused instanceof OpsLockBusyError);
+  assert.equal(refused.statusCode, 409);
+  assert.equal(refused.code, 'deploy_running');
+  assert.deepEqual(heldWhenAsked, [true]);
+  assert.equal(await fileExists(opsLockPath(root)), false);
+
+  let ran = false;
+  await assert.rejects(
+    () =>
+      withOpsLock(root, { deployRunning, kind: 'delete-all' }, async () => {
+        ran = true;
+      }),
+    DeployRunningError,
+  );
+  assert.equal(ran, false);
+  // No deploy: the lock is taken as before.
+  const handle = await acquireOpsLock(root, { deployRunning: async () => false, kind: 'backup' });
+  assert.equal((await readLock(root)).kind, 'backup');
+  await releaseOpsLock(handle);
+});
+
+test('a deploy check that throws releases the lock and passes its error on', async () => {
+  const root = await tempRoot();
+  const boom = new Error('check broke');
+  const deployRunning = async () => {
+    throw boom;
+  };
+  await assert.rejects(() => acquireOpsLock(root, { deployRunning, kind: 'backup' }), boom);
+  assert.equal(await fileExists(opsLockPath(root)), false);
+});
+
 test('acquire takes the lock and stamps it with this process instance', async () => {
   const root = await tempRoot();
-  const handle = await acquireOpsLock(root, { kind: 'backup', operationId: 'op-1' });
+  const handle = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'backup',
+    operationId: 'op-1',
+  });
 
   const written = await readLock(root);
   assert.equal(written.instanceId, RUNNER_INSTANCE_ID);
@@ -51,10 +104,14 @@ test('acquire takes the lock and stamps it with this process instance', async ()
 
 test('a genuinely running operation blocks a second acquire with a 409', async () => {
   const root = await tempRoot();
-  const held = await acquireOpsLock(root, { kind: 'backup', operationId: 'op-1' });
+  const held = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'backup',
+    operationId: 'op-1',
+  });
 
   await assert.rejects(
-    () => acquireOpsLock(root, { kind: 'restore', operationId: 'op-2' }),
+    () => acquireOpsLock(root, { deployRunning: null, kind: 'restore', operationId: 'op-2' }),
     (error) => {
       assert.ok(error instanceof OpsLockBusyError);
       assert.equal(error.statusCode, 409);
@@ -82,6 +139,7 @@ test('a lock from a previous process instance is reclaimed, not obeyed', async (
 
   const reclaimed = [];
   const handle = await acquireOpsLock(root, {
+    deployRunning: null,
     kind: 'backup',
     operationId: 'op-new',
     onReclaim: (state) => reclaimed.push(state.reason),
@@ -107,6 +165,7 @@ test('a same-instance lock whose holder already finished is reclaimed', async ()
 
   const reclaimed = [];
   const handle = await acquireOpsLock(root, {
+    deployRunning: null,
     kind: 'delete-all',
     operationId: 'op-new',
     onReclaim: (state) => reclaimed.push(state.reason),
@@ -124,6 +183,7 @@ test('a zero-byte legacy lock is reclaimed once past the grace window', async ()
 
   const reclaimed = [];
   const handle = await acquireOpsLock(root, {
+    deployRunning: null,
     kind: 'backup',
     operationId: 'op-new',
     now: () => Date.now() + UNREADABLE_LOCK_GRACE_MS + 1_000,
@@ -141,18 +201,26 @@ test('a zero-byte lock inside the grace window is respected, not reclaimed', asy
   await plantLock(root, '');
 
   await assert.rejects(
-    () => acquireOpsLock(root, { kind: 'backup', operationId: 'op-new' }),
+    () => acquireOpsLock(root, { deployRunning: null, kind: 'backup', operationId: 'op-new' }),
     OpsLockBusyError,
   );
 });
 
 test('release removes the lock so the next operation can run', async () => {
   const root = await tempRoot();
-  const handle = await acquireOpsLock(root, { kind: 'backup', operationId: 'op-1' });
+  const handle = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'backup',
+    operationId: 'op-1',
+  });
   await releaseOpsLock(handle);
 
   assert.equal(await fileExists(opsLockPath(root)), false);
-  const next = await acquireOpsLock(root, { kind: 'restore', operationId: 'op-2' });
+  const next = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'restore',
+    operationId: 'op-2',
+  });
   assert.equal((await readLock(root)).operationId, 'op-2');
   await releaseOpsLock(next);
 });
@@ -161,12 +229,20 @@ test('a reclaimed holder must not delete the lock its reclaimer now owns', async
   // Otherwise recovery is worse than the wedge: the abandoned operation's late
   // cleanup would strip the lock off a backup that is actively running.
   const root = await tempRoot();
-  const abandoned = await acquireOpsLock(root, { kind: 'backup', operationId: 'op-abandoned' });
+  const abandoned = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'backup',
+    operationId: 'op-abandoned',
+  });
 
   // Simulate the holder being forgotten (as a process restart would), which is
   // what lets the next contender classify the lock as abandoned.
   resetLiveTokensForTest();
-  const reclaimer = await acquireOpsLock(root, { kind: 'restore', operationId: 'op-reclaimer' });
+  const reclaimer = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'restore',
+    operationId: 'op-reclaimer',
+  });
 
   await releaseOpsLock(abandoned);
 
@@ -182,7 +258,7 @@ test('withOpsLock releases the lock even when the body throws', async () => {
 
   await assert.rejects(
     () =>
-      withOpsLock(root, { kind: 'delete-all' }, async () => {
+      withOpsLock(root, { deployRunning: null, kind: 'delete-all' }, async () => {
         throw new Error('aws exited with 1');
       }),
     /aws exited with 1/,
@@ -193,11 +269,19 @@ test('withOpsLock releases the lock even when the body throws', async () => {
 
 test('withOpsLock returns the body result and serialises against a held lock', async () => {
   const root = await tempRoot();
-  assert.equal(await withOpsLock(root, { kind: 'delete-all' }, async () => 'done'), 'done');
+  assert.equal(
+    await withOpsLock(root, { deployRunning: null, kind: 'delete-all' }, async () => 'done'),
+    'done',
+  );
 
-  const held = await acquireOpsLock(root, { kind: 'backup', operationId: 'op-1' });
+  const held = await acquireOpsLock(root, {
+    deployRunning: null,
+    kind: 'backup',
+    operationId: 'op-1',
+  });
   await assert.rejects(
-    () => withOpsLock(root, { kind: 'delete-all' }, async () => 'should not run'),
+    () =>
+      withOpsLock(root, { deployRunning: null, kind: 'delete-all' }, async () => 'should not run'),
     OpsLockBusyError,
   );
   await releaseOpsLock(held);
@@ -212,7 +296,7 @@ test('inspectOpsLock reports a missing lock as vanished rather than stale', asyn
 test('readOpsLockState: held only while a job of this runner runs it, with its kind and start', async () => {
   const root = await tempRoot();
   assert.deepEqual(await readOpsLockState(root), { held: false, kind: null, since: null });
-  await withOpsLock(root, { kind: 'container' }, async () => {
+  await withOpsLock(root, { deployRunning: null, kind: 'container' }, async () => {
     const state = await readOpsLockState(root);
     assert.equal(state.held, true);
     assert.equal(state.kind, 'container');

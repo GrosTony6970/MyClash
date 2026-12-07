@@ -2766,6 +2766,8 @@ export const admin = {
       'This upload changed since the page showed it (a file was added or removed). Reload the page, check what the restore replaces, then restore again.',
     scheduledBackupMissed:
       'the scheduled backup did not run: another operation (a restore, an upload, a delete) was running until the next scheduled time.',
+    scheduledBackupMissedDeploy:
+      "the scheduled backup did not run: a deploy was running on the server until the next scheduled time, or the server could not tell whether one was (its ops runner's log says which).",
     restoreScopeSameNight:
       'The images must come from the same night as the database in use: images from another night leave broken logos and photos.',
     restoreScopeStorageService:
@@ -2776,6 +2778,7 @@ export const admin = {
     uploadRetrying: 'Connection lost, retrying… ({sent} of {total} on the server)',
     uploadChecking: 'Checking the file…',
     uploadWaiting: 'Waiting for the running backup or restore to end…',
+    uploadWaitingDeploy: 'Waiting for the deploy running on the server to end…',
     uploadProgressLabel: 'Upload progress',
     uploadCancel: 'Cancel upload',
     uploadCancelled: 'Upload cancelled. What the server received is removed.',

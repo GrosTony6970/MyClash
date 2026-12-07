@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { OpsLockBusyError } from './ops-lock.mjs';
+import { DeployRunningError, OpsLockBusyError } from './ops-lock.mjs';
 
 /**
  * Backup and restore operations under the ops lock. Out of server.mjs so it can be tested
@@ -12,6 +12,8 @@ import { OpsLockBusyError } from './ops-lock.mjs';
  * `started` resolves, and never rejects:
  *   'running' — the lock was taken;
  *   'busy'    — another operation holds it (a scheduled try is retried, ruling 217);
+ *   'deploy'  — a deploy holds `.deploy.lock`, or the runner cannot tell (retried the same way; a
+ *               night it costs is recorded with that cause);
  *   'failed'  — the lock could not be taken for another reason (a full disk): a failed run.
  */
 export function createOperationRunner(deps) {
@@ -20,11 +22,14 @@ export function createOperationRunner(deps) {
 
 /**
  * A start that a person asked for (D2 of the ops agent's slice 4): a held lock is their 409
- * `ops_busy` now, not a 202 whose operation fails a moment later.
+ * `ops_busy` now, not a 202 whose operation fails a moment later; a deploy, their 409
+ * `deploy_running`.
  */
 export async function startOrRefuse(runner, kind, createCommand, body) {
   const { operation, started } = runner.start(kind, createCommand, body);
-  if ((await started) === 'busy') throw new OpsLockBusyError();
+  const result = await started;
+  if (result === 'busy') throw new OpsLockBusyError();
+  if (result === 'deploy') throw new DeployRunningError();
   return operation;
 }
 
@@ -57,7 +62,7 @@ async function runLocked(deps, operation, createCommand, settle) {
   } catch (error) {
     fail(deps, operation, error);
     if (error instanceof OpsLockBusyError) {
-      settle('busy');
+      settle(error instanceof DeployRunningError ? 'deploy' : 'busy');
       return;
     }
     deps.operations.set(operation.id, operation);

@@ -58,25 +58,49 @@ test('delete-all wipes the cloud in ONE batched aws call, fenced to backup artif
 test('every mutating ops operation runs under the shared lock', async () => {
   const server = await readRepoFile('infra', 'ops-runner', 'server.mjs');
 
+  // At start, a night a deploy refused and then replaced the runner on is found again (resume).
   assert.match(
     server,
-    /withOpsLock\(ROOT_DIR, \{ kind: 'delete-all'/,
+    /scheduledBackup\.resume\(backupSchedule, await readBackupHistory\(ROOT_DIR\)\);\s*const scheduleTimer = setInterval/,
+    'the runner must catch up a night at start, before its timer',
+  );
+  // Every lock goes through jobLock(), which hands it the deploy check (ruling 887, every job).
+  assert.match(
+    server,
+    /function jobLock\(kind, extra = \{\}\) \{\s*return \{ kind, \.\.\.extra, onReclaim: logReclaimedLock, deployRunning \};/,
+    'every lock must carry the deploy check',
+  );
+  assert.match(
+    server,
+    /withOpsLock\(ROOT_DIR, jobLock\('delete-all'\)/,
     'delete-all must take the lock',
   );
   // Backup and restore run in operation-runner.mjs under the lock it is handed (tested there).
   assert.match(
     server,
-    /acquire: \(operation\) =>\s*acquireOpsLock\(ROOT_DIR/,
+    /acquire: \(operation\) =>\s*acquireOpsLock\(ROOT_DIR, jobLock\(operation\.kind/,
     'backup and restore must take the lock',
   );
   assert.match(server, /release: releaseOpsLock,/);
   // An upload replaces a night's file and a delete removes one: never under a restore reading it.
-  assert.match(server, /withOpsLock\(ROOT_DIR, \{ kind: 'upload'/, 'an upload must take the lock');
   assert.match(
     server,
-    /withOpsLock\(\s*ROOT_DIR,\s*\{ kind: 'delete',/,
+    /withOpsLock\(ROOT_DIR, jobLock\('upload'\)/,
+    'an upload must take the lock',
+  );
+  assert.match(
+    server,
+    /withOpsLock\(\s*ROOT_DIR,\s*jobLock\('delete'\),/,
     'a backup delete must take the lock',
   );
+  assert.match(
+    server,
+    /withLock: \(kind, fn\) => withOpsLock\(ROOT_DIR, jobLock\(kind\), fn\)/,
+    'a container action, a renewal and a prune must take the lock',
+  );
+  // No lock may be taken outside jobLock: each call names it, and each acquire is the runner's.
+  assert.equal((server.match(/withOpsLock\(/g) ?? []).length, 4, 'withOpsLock calls');
+  assert.equal((server.match(/acquireOpsLock\(ROOT_DIR, jobLock/g) ?? []).length, 1);
   assert.match(
     server,
     /removeAllUploads\(ROOT_DIR\)/,

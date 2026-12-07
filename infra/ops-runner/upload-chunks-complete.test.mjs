@@ -78,7 +78,7 @@ test('an encrypted file is not checked (no key in the runner)', async () => {
 test('a busy lock sends the checked file back to receiving; the next complete stages it', async () => {
   const { rootDir, sessions, verified } = await setup();
   const uploadId = await received(sessions);
-  const lock = await acquireOpsLock(rootDir, { kind: 'restore' });
+  const lock = await acquireOpsLock(rootDir, { deployRunning: null, kind: 'restore' });
   await sessions.complete(uploadId);
   await sessions.idle();
   const waiting = await sessions.status(uploadId);
@@ -88,6 +88,20 @@ test('a busy lock sends the checked file back to receiving; the next complete st
   await sessions.idle();
   assert.equal((await sessions.status(uploadId)).state, 'staged');
   assert.equal(verified.length, 1, 'the check is not run twice');
+});
+
+test('during a deploy the checked file goes back to receiving with deploy_running; after it, it stages', async () => {
+  let deploying = true;
+  const { sessions } = await setup({ deployRunning: async () => deploying });
+  const uploadId = await received(sessions);
+  await sessions.complete(uploadId);
+  await sessions.idle();
+  const waiting = await sessions.status(uploadId);
+  assert.deepEqual([waiting.state, waiting.code], ['receiving', 'deploy_running']);
+  deploying = false;
+  await sessions.complete(uploadId);
+  await sessions.idle();
+  assert.equal((await sessions.status(uploadId)).state, 'staged');
 });
 
 test('Cancel during the check is refused; a same-name start waits for it too', async () => {
@@ -259,7 +273,7 @@ test('boot finishes the move of a staging upload whose bytes are still there', a
 test('a staging recovery that meets the lock keeps staging; complete finishes it later', async () => {
   const { rootDir, sessions } = await setup();
   const uploadId = await crashedInStaging(rootDir, sessions, { moved: false });
-  const lock = await acquireOpsLock(rootDir, { kind: 'backup' });
+  const lock = await acquireOpsLock(rootDir, { deployRunning: null, kind: 'backup' });
   await sessions.complete(uploadId);
   await sessions.idle();
   const waiting = await sessions.status(uploadId);

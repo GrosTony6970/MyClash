@@ -67,7 +67,10 @@ export interface BackupStatusDto {
     finishedAt?: string | null;
     /** Error message from the most recent backup run, when it failed. */
     error?: string | null;
-    /** A failure the screen words itself: `scheduled_backup_missed` (ruling 217). */
+    /**
+     * A failure the screen words itself: `scheduled_backup_missed` (ruling 217), or
+     * `scheduled_backup_missed_deploy` (a deploy, or a deploy check that could not answer).
+     */
     code?: string | null;
     localAvailable: boolean;
     cloudAvailable: boolean;

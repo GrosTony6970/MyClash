@@ -135,7 +135,8 @@ async function upload(
     {
       clock: w.clock,
       signal,
-      onProgress: (progress) => phases.push(progress.phase),
+      onProgress: (progress) =>
+        phases.push(progress.phase === 'waiting' ? `waiting:${progress.for}` : progress.phase),
       uploadId,
     },
   );
@@ -289,7 +290,19 @@ describe('uploadInChunks: the end', () => {
     const { outcome, phases } = await upload(w, 4 * MIB);
     expect(outcome.ok).toBe(true);
     expect(w.server.completes).toBe(2);
-    expect(phases).toContain('waiting');
+    expect(phases).toContain('waiting:ops');
+  });
+
+  it('a deploy on the server: waits for it, says so, then posts complete again', async () => {
+    const w = world(4 * MIB);
+    w.server.afterComplete = [
+      { state: 'receiving', receivedBytes: 4 * MIB, code: 'deploy_running' },
+    ];
+    const { outcome, phases } = await upload(w, 4 * MIB);
+    expect(outcome.ok).toBe(true);
+    expect(w.server.completes).toBe(2);
+    expect(phases).toContain('waiting:deploy');
+    expect(phases).not.toContain('waiting:ops');
   });
 
   it('a corrupt file is the failure, with its code and the server sentence', async () => {
@@ -317,6 +330,8 @@ describe('uploadInChunks: the end', () => {
     expect(completeAgainIn(at('staging'), UPLOAD_TIMING.stagingAgainMs - 1)).toBeNull();
     expect(completeAgainIn(at('staging'), UPLOAD_TIMING.stagingAgainMs)).toBe(0);
     expect(completeAgainIn(at('receiving', 'ops_busy'), 0)).toBe(UPLOAD_TIMING.busyMs);
+    // A deploy waits as a held lock does: posted again at once, it would loop for the whole deploy.
+    expect(completeAgainIn(at('receiving', 'deploy_running'), 0)).toBe(UPLOAD_TIMING.busyMs);
     // A server that restarted during the check: every byte is there, complete again now.
     expect(completeAgainIn(at('receiving'), 0)).toBe(0);
   });

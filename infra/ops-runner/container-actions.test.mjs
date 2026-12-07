@@ -12,24 +12,22 @@ import {
   createContainerActions,
   createDeployRunning,
 } from './container-actions.mjs';
-import { OpsLockBusyError } from './ops-lock.mjs';
+import { DeployRunningError, OpsLockBusyError } from './ops-lock.mjs';
 
 const FLAGS = ['--env-file', '/srv/myclash/.env', '-f', 'infra/docker-compose.prod.yml'];
 const OK = { code: 0, stdout: 'done', stderr: '', timedOut: false };
 
 /**
  * The actions with every dependency recorded in `events`. `answer` is one answer for every run,
- * or a list, one per run in order. `free` is the free bytes each `freeBytes()` call reads.
+ * or a list, one per run in order. `free` is the free bytes each `freeBytes()` call reads. `lock`
+ * is how the ops lock answers: `free`, `busy`, or `deploy` (the lock's own refusal during a deploy,
+ * ops-lock.mjs; its order, asked under the lock, is tested there).
  */
-function harness({ lock = 'free', deploy = false, answer = OK, free = [0, 0] } = {}) {
+function harness({ lock = 'free', answer = OK, free = [0, 0] } = {}) {
   const events = [];
   const scheduled = [];
   const answers = Array.isArray(answer) ? [...answer] : null;
   const reads = [...free];
-  // Whether the ops lock was held each time the deploy probe ran: under it, a deploy that asks the
-  // runner (GET /ops-lock) after taking .deploy.lock always sees the job (slice 4b review, M1).
-  const probes = [];
-  let held = false;
   const actions = createContainerActions({
     composeFlags: FLAGS,
     run: async (command, args, timeoutMs) => {
@@ -39,23 +37,18 @@ function harness({ lock = 'free', deploy = false, answer = OK, free = [0, 0] } =
     freeBytes: async () => reads.shift(),
     withLock: async (kind, fn) => {
       if (lock === 'busy') throw new OpsLockBusyError();
+      if (lock === 'deploy') throw new DeployRunningError();
       events.push(`lock ${kind}`);
-      held = true;
       try {
         return await fn();
       } finally {
-        held = false;
         events.push(`release ${kind}`);
       }
-    },
-    deployRunning: async () => {
-      probes.push(held);
-      return deploy;
     },
     schedule: (ms, fn) => scheduled.push({ ms, fn }),
     log: (line) => events.push(`log ${line}`),
   });
-  return { actions, events, scheduled, probes };
+  return { actions, events, scheduled };
 }
 
 test('a container action runs under the ops lock, with the arguments of today', async () => {
@@ -78,14 +71,13 @@ test('a container action meets a held lock: 409 ops_busy, nothing runs (ruling 8
   assert.deepEqual(events, []);
 });
 
-test('a container action during a deploy: 409 deploy_running, asked under the lock, nothing runs (ruling 887)', async () => {
-  const { actions, events, probes } = harness({ deploy: true });
+test('a container action during a deploy: 409 deploy_running, nothing runs (ruling 887)', async () => {
+  const { actions, events } = harness({ lock: 'deploy' });
   await assert.rejects(actions.runContainerAction('web-public', 'start'), {
     statusCode: 409,
     code: 'deploy_running',
   });
-  assert.deepEqual(events, ['lock container', 'release container']);
-  assert.deepEqual(probes, [true]);
+  assert.deepEqual(events, []);
 });
 
 test('a service off the list is refused before any lock', async () => {
@@ -140,14 +132,13 @@ test('a renewal meets a held lock or a deploy: refused, nothing scheduled', asyn
   const busy = harness({ lock: 'busy' });
   await assert.rejects(busy.actions.runCertRenewal(), { statusCode: 409, code: 'ops_busy' });
   assert.equal(busy.scheduled.length, 0);
-  const deploying = harness({ deploy: true });
+  const deploying = harness({ lock: 'deploy' });
   await assert.rejects(deploying.actions.runCertRenewal(), {
     statusCode: 409,
     code: 'deploy_running',
   });
   assert.equal(deploying.scheduled.length, 0);
-  assert.deepEqual(deploying.probes, [true]);
-  assert.deepEqual(deploying.events, ['lock renew-certs', 'release renew-certs']);
+  assert.deepEqual(deploying.events, []);
 });
 
 test('a prune empties the build cache, then removes dangling images, under the lock', async () => {
@@ -198,11 +189,10 @@ test('a failed or slow step does not stop the other, and fails the prune', async
   assert.equal(two.exitCode, null);
 });
 
-test('a prune during a deploy: 409 deploy_running, asked under the lock, nothing runs (ruling 887)', async () => {
-  const { actions, events, probes } = harness({ deploy: true });
+test('a prune during a deploy: 409 deploy_running, nothing runs (ruling 887)', async () => {
+  const { actions, events } = harness({ lock: 'deploy' });
   await assert.rejects(actions.runDiskPrune(), { statusCode: 409, code: 'deploy_running' });
-  assert.deepEqual(events, ['lock prune', 'release prune']);
-  assert.deepEqual(probes, [true]);
+  assert.deepEqual(events, []);
 });
 
 test('a prune meets a held lock: 409 ops_busy, nothing runs (ruling 886)', async () => {
@@ -256,6 +246,44 @@ test('the deploy probe locks an fd it opened read-only, never the path', async (
       assert.deepEqual(args, ['-n', '-E', '75', '3']);
       assert.equal(typeof options.stdio[3], 'number');
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an answer that is neither free nor held refuses, and says so; a sure one says nothing', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'deploy-lock-'));
+  const file = path.join(dir, '.deploy.lock');
+  writeFileSync(file, '');
+  try {
+    for (const [code, held, warned] of [
+      [0, false, false],
+      [75, true, false],
+      [1, true, true],
+      [null, true, true],
+    ]) {
+      const warnings = [];
+      const probe = fakeSpawn(code);
+      const check = createDeployRunning(file, {
+        spawn: probe.spawnFn,
+        warn: (l) => warnings.push(l),
+      });
+      assert.equal(await check(), held, `exit ${code}`);
+      assert.equal(warnings.length, warned ? 1 : 0, `exit ${code}: ${warnings.join(' | ')}`);
+      if (warned) assert.match(warnings[0], new RegExp(`flock exit ${code}`, 'u'));
+    }
+    // flock missing from the image: the spawn fails.
+    const warnings = [];
+    const missing = (command, args, options) => {
+      const child = new EventEmitter();
+      setImmediate(() =>
+        child.emit('error', Object.assign(new Error('spawn flock ENOENT'), { code: 'ENOENT' })),
+      );
+      return child;
+    };
+    const check = createDeployRunning(file, { spawn: missing, warn: (l) => warnings.push(l) });
+    assert.equal(await check(), true);
+    assert.match(warnings.join(' '), /\(ENOENT\): refusing as if one did/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -11,6 +11,7 @@ import {
   newestServerBackup,
   newestSetBytes,
   nextBackupRun,
+  previousBackupRun,
   normalizeBackupSchedule,
   shouldRunScheduledBackup,
 } from './backup-core.mjs';
@@ -205,6 +206,25 @@ test('shouldRunScheduledBackup: disabled never fires', () => {
   const schedule = { ...BASE, enabled: false };
   const now = new Date(Date.UTC(2026, 4, 27, 3, 0));
   assert.equal(shouldRunScheduledBackup(schedule, now, null).shouldRun, false);
+});
+
+test('previousBackupRun: the latest slot at or before now, for each frequency', () => {
+  // Wednesday 2026-05-27 10:17 UTC.
+  const now = new Date(Date.UTC(2026, 4, 27, 10, 17, 40));
+  const of = (extra) => previousBackupRun({ ...BASE, hourUtc: 3, minuteUtc: 0, ...extra }, now);
+  assert.equal(of({ frequency: 'hourly' }), '2026-05-27T10:00:00.000Z');
+  assert.equal(of({ frequency: 'every6h' }), '2026-05-27T09:00:00.000Z');
+  assert.equal(of({ frequency: 'every12h' }), '2026-05-27T03:00:00.000Z');
+  assert.equal(of({ frequency: 'daily' }), '2026-05-27T03:00:00.000Z');
+  assert.equal(of({ frequency: 'weekly', dayOfWeek: 1 }), '2026-05-25T03:00:00.000Z');
+  assert.equal(of({ frequency: 'monthly', dayOfMonth: 1 }), '2026-05-01T03:00:00.000Z');
+  // The slot's own minute counts; the schedule off has none.
+  const atSlot = new Date(Date.UTC(2026, 4, 27, 3, 0, 50));
+  assert.equal(
+    previousBackupRun({ ...BASE, frequency: 'daily', hourUtc: 3, minuteUtc: 0 }, atSlot),
+    '2026-05-27T03:00:00.000Z',
+  );
+  assert.equal(of({ frequency: 'daily', enabled: false }), null);
 });
 
 test('nextBackupRun: daily returns tomorrow if today already passed', () => {

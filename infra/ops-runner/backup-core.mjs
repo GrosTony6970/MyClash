@@ -446,3 +446,18 @@ function toDtoArtifact(artifact) {
     encrypted: Boolean(artifact.encrypted),
   };
 }
+
+/**
+ * The latest scheduled slot at or before `at` (its minute counts), as an ISO timestamp; null when
+ * the schedule is off. `nextBackupRun` walked backwards: the scheduler's catch-up at start asks it
+ * which night it may have missed.
+ */
+export function previousBackupRun(schedule, at = new Date()) {
+  if (!schedule.enabled) return null;
+  const start = startOfMinute(at);
+  for (let offset = 0; offset <= 24 * 60 * 366; offset++) {
+    const candidate = new Date(start.getTime() - offset * 60_000);
+    if (slotMatches(schedule, candidate)) return candidate.toISOString();
+  }
+  return null;
+}

@@ -13,8 +13,9 @@ import type { ApiFailure, ApiResult } from '@myclash/api-client';
  * - a chunk the server did not expect (`upload_out_of_order`, a lost answer) resumes from the
  *   offset the server names; nothing is sent twice;
  * - after the last chunk, `complete`: the server checks the file, then keeps it as its night.
- *   A held lock (`ops_busy`) or a restarted server (`receiving` with every byte) posts `complete`
- *   again; so does a check or a move that reads the same for too long.
+ *   A held lock (`ops_busy`, or `deploy_running` during a deploy) or a restarted server
+ *   (`receiving` with every byte) posts `complete` again; so does a check or a move that reads
+ *   the same for too long.
  *
  * Pure: the transport, the clock and the abort signal are handed in (`upload-transport.ts`).
  */
@@ -56,7 +57,17 @@ export type UploadProgress =
   | { phase: 'sending'; sentBytes: number; totalBytes: number }
   | { phase: 'retrying'; sentBytes: number; totalBytes: number }
   | { phase: 'checking' }
-  | { phase: 'waiting' };
+  /** The server's lock is held: by a backup, a restore… (`ops`), or by a deploy (`deploy`). */
+  | { phase: 'waiting'; for: 'ops' | 'deploy' };
+
+/**
+ * The codes that keep a checked upload `receiving` until the lock is free: another operation holds
+ * it (`ops_busy`), or a deploy runs (`deploy_running`). Both wait `busyMs` before `complete` again.
+ */
+const WAIT_FOR: Readonly<Record<string, 'ops' | 'deploy'>> = {
+  ops_busy: 'ops',
+  deploy_running: 'deploy',
+};
 
 export type UploadOutcome =
   { ok: true; session: UploadSession } | { ok: false; failure: ApiFailure };
@@ -227,7 +238,8 @@ async function finish(
     const session = result.data;
     if (session.state === 'staged') return { ok: true, session };
     if (session.state === 'failed') return { ok: false, failure: sessionFailure(session) };
-    report(run, { phase: session.code === 'ops_busy' ? 'waiting' : 'checking' });
+    const waitFor = session.code ? WAIT_FOR[session.code] : undefined;
+    report(run, waitFor ? { phase: 'waiting', for: waitFor } : { phase: 'checking' });
     const again = completeAgainIn(session, run.clock.now() - posted);
     await run.clock.sleep(again ?? UPLOAD_TIMING.pollMs, run.signal);
     if (run.signal?.aborted) return ABORTED;
@@ -243,7 +255,7 @@ async function finish(
 /** How long to wait before posting `complete` again, or null to read the state again. */
 export function completeAgainIn(session: UploadSession, sincePostedMs: number): number | null {
   if (session.state === 'receiving') {
-    return session.code === 'ops_busy' ? UPLOAD_TIMING.busyMs : 0;
+    return session.code && WAIT_FOR[session.code] ? UPLOAD_TIMING.busyMs : 0;
   }
   if (session.state === 'staging' && sincePostedMs >= UPLOAD_TIMING.stagingAgainMs) return 0;
   if (session.state === 'verifying' && sincePostedMs >= UPLOAD_TIMING.verifyingAgainMs) return 0;

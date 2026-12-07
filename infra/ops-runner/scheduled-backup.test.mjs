@@ -16,7 +16,7 @@ function harness(answers) {
       return answers[Math.min(attempts.length - 1, answers.length - 1)];
     },
     recordMissed: async (slot, now) => {
-      missed.push({ runKey: slot.runKey, now: now.toISOString() });
+      missed.push({ runKey: slot.runKey, now: now.toISOString(), refusal: slot.refusal });
     },
   });
   return { scheduler, attempts, missed };
@@ -48,7 +48,9 @@ test('a night still busy at the next slot is recorded as missed, and the new nig
   await scheduler.tick(DAILY, at(31, 2, 59, 50));
   assert.deepEqual(missed, []);
   assert.equal(await scheduler.tick(DAILY, at(31, 3, 0, 10)), 'busy');
-  assert.deepEqual(missed, [{ runKey: '2026-10-30T03:00Z', now: at(31, 3, 0, 10).toISOString() }]);
+  assert.deepEqual(missed, [
+    { runKey: '2026-10-30T03:00Z', now: at(31, 3, 0, 10).toISOString(), refusal: 'busy' },
+  ]);
   assert.equal(attempts.length, 3, 'the new night is tried in the same tick');
   await scheduler.tick(DAILY, at(31, 3, 0, 40));
   assert.equal(missed.length, 1, 'one record per night');
@@ -117,4 +119,107 @@ test('a missed night is a failed scheduled backup in the history', () => {
   assert.equal(record.finishedAt, '2026-10-31T03:00:10.000Z');
   assert.match(record.error, /did not run/u);
   assert.match(record.id, /^[0-9a-f-]{36}$/u);
+});
+
+// The catch-up (2026-12-07): a deploy refused the 03:00 night, then replaced the runner at 03:04.
+// The new runner reads the history at start: the night has no record, so it is pending again.
+const ran = (startedAt, extra = {}) => ({
+  kind: 'backup',
+  status: 'success',
+  scheduled: true,
+  startedAt,
+  ...extra,
+});
+
+test('at start, a night with no record since its slot is tried at the next tick', async () => {
+  const { scheduler, attempts } = harness(['running']);
+  scheduler.resume(DAILY, [ran('2026-10-29T03:00:05.000Z')], at(30, 3, 4));
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 4, 20)), 'running');
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 4, 50)), 'idle');
+  assert.equal(attempts.length, 1);
+});
+
+test('at start, a night that ran, failed or was recorded missed is not tried again', async () => {
+  for (const record of [
+    ran('2026-10-30T03:00:05.000Z'),
+    ran('2026-10-30T03:20:00.000Z', { status: 'failed' }),
+    missedBackupRecord({ runKey: 'k', slotAt: at(30, 3, 0) }, at(31, 3, 0)),
+  ]) {
+    const { scheduler, attempts } = harness(['running']);
+    scheduler.resume(DAILY, [record], at(30, 9, 0));
+    assert.equal(await scheduler.tick(DAILY, at(30, 9, 0, 20)), 'idle', record.startedAt);
+    assert.equal(attempts.length, 0);
+  }
+});
+
+test('at start, a backup started by hand does not stand for the night', async () => {
+  const { scheduler, attempts } = harness(['running']);
+  scheduler.resume(DAILY, [ran('2026-10-30T03:30:00.000Z', { scheduled: false })], at(30, 9, 0));
+  assert.equal(await scheduler.tick(DAILY, at(30, 9, 0, 20)), 'running');
+  assert.equal(attempts.length, 1);
+});
+
+test("at start in the slot's own minute, a tick in that minute runs the night once", async () => {
+  const { scheduler, attempts } = harness(['running']);
+  scheduler.resume(DAILY, [], at(30, 3, 0, 5));
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 0, 10)), 'running');
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 0, 40)), 'idle');
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 1, 10)), 'idle');
+  assert.equal(attempts.length, 1);
+});
+
+test("at start late in the slot's minute, the first tick is past it and still runs the night", async () => {
+  // The timer's first tick comes 30 s after the start: 03:00:45 → 03:01:15, no longer 03:00.
+  const { scheduler, attempts } = harness(['running']);
+  scheduler.resume(DAILY, [], at(30, 3, 0, 45));
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 1, 15)), 'running');
+  assert.equal(attempts.length, 1);
+});
+
+test('at start, a slot older than the schedule last change is not caught up', async () => {
+  // Ran at 03:00 under the old schedule; changed at 10:00 to 04:00; restarted at 12:00.
+  const changed = { ...DAILY, hourUtc: 4, updatedAt: '2026-10-30T10:00:00.000Z' };
+  const { scheduler, attempts } = harness(['running']);
+  scheduler.resume(changed, [ran('2026-10-30T03:00:05.000Z')], at(30, 12, 0));
+  assert.equal(await scheduler.tick(changed, at(30, 12, 0, 20)), 'idle');
+  assert.equal(attempts.length, 0);
+});
+
+test('at start with the schedule off, nothing is pending', async () => {
+  const { scheduler, attempts } = harness(['running']);
+  scheduler.resume({ ...DAILY, enabled: false }, [], at(30, 9, 0));
+  assert.equal(await scheduler.tick({ ...DAILY, enabled: false }, at(30, 9, 0, 20)), 'idle');
+  assert.equal(attempts.length, 0);
+});
+
+test('a night found again at start waits out a deploy, and is missed at the next slot', async () => {
+  const { scheduler, attempts, missed } = harness(['deploy']);
+  scheduler.resume(DAILY, [], at(30, 3, 4));
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 4, 20)), 'deploy');
+  assert.equal(await scheduler.tick(DAILY, at(30, 3, 4, 50)), 'deploy');
+  await scheduler.tick(DAILY, at(31, 3, 0, 10));
+  assert.deepEqual(
+    missed.map((m) => [m.runKey, m.refusal]),
+    [['2026-10-30T03:00:00.000Z', 'deploy']],
+  );
+  assert.ok(attempts.length >= 3);
+});
+
+test('a missed night says its cause: a deploy, or another operation', () => {
+  const slot = { runKey: 'k', slotAt: at(30, 3, 0) };
+  const deploy = missedBackupRecord({ ...slot, refusal: 'deploy' }, at(31, 3, 0, 10));
+  assert.equal(deploy.code, 'scheduled_backup_missed_deploy');
+  assert.match(deploy.error, /deploy/u);
+  const busy = missedBackupRecord({ ...slot, refusal: 'busy' }, at(31, 3, 0, 10));
+  assert.equal(busy.code, 'scheduled_backup_missed');
+  // A night waiting for a deploy, then for a restore: the last refusal is the cause.
+  assert.equal(missedBackupRecord(slot, at(31, 3, 0, 10)).code, 'scheduled_backup_missed');
+});
+
+test('the last refusal of a waiting night is the one it is missed with', async () => {
+  const { scheduler, missed } = harness(['deploy', 'busy']);
+  await scheduler.tick(DAILY, at(30, 3, 0, 10));
+  await scheduler.tick(DAILY, at(30, 3, 0, 40));
+  await scheduler.tick(DAILY, at(31, 3, 0, 10));
+  assert.equal(missed[0].refusal, 'busy');
 });

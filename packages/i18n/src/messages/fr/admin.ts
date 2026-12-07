@@ -2779,6 +2779,8 @@ export const admin = {
       "Cet envoi a changé depuis l'affichage de la page (un fichier a été ajouté ou retiré). Rechargez la page, vérifiez ce que la restauration remplace, puis relancez-la.",
     scheduledBackupMissed:
       "la sauvegarde planifiée n'a pas eu lieu : une autre opération (une restauration, un envoi, une suppression) a duré jusqu'à l'horaire suivant.",
+    scheduledBackupMissedDeploy:
+      "la sauvegarde planifiée n'a pas eu lieu : un déploiement a duré sur le serveur jusqu'à l'horaire suivant, ou le serveur n'a pas pu savoir s'il y en avait un (le journal de son ops runner dit lequel).",
     restoreScopeSameNight:
       "Les images doivent venir de la même nuit que la base de données en place : des images d'une autre nuit laissent des logos et des photos cassés.",
     restoreScopeStorageService:
@@ -2789,6 +2791,7 @@ export const admin = {
     uploadRetrying: 'Connexion perdue, nouvel essai… ({sent} sur {total} reçus par le serveur)',
     uploadChecking: 'Vérification du fichier…',
     uploadWaiting: 'En attente de la fin de la sauvegarde ou de la restauration en cours…',
+    uploadWaitingDeploy: 'En attente de la fin du déploiement en cours sur le serveur…',
     uploadProgressLabel: "Progression de l'envoi",
     uploadCancel: "Annuler l'envoi",
     uploadCancelled: 'Envoi annulé. Ce que le serveur avait reçu est supprimé.',

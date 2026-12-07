@@ -34,7 +34,13 @@ export async function setup(options = {}) {
       return typeof options.verify === 'function' ? options.verify(file) : (options.verify ?? true);
     },
     withLock: (fn) =>
-      options.withLock ? options.withLock(fn) : withOpsLock(rootDir, { kind: 'upload' }, fn),
+      options.withLock
+        ? options.withLock(fn)
+        : withOpsLock(
+            rootDir,
+            { deployRunning: options.deployRunning ?? null, kind: 'upload' },
+            fn,
+          ),
     now: () => clock.now,
     fingerprintBytes: options.fingerprintBytes,
   });

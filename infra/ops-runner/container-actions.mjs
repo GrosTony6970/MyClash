@@ -5,12 +5,11 @@
  * server.mjs listens and awaits at the top level.
  *
  * Every action runs under the ops lock (ruling 886): a backup, a restore, an upload, a delete or
- * another action holding it means `409 ops_busy`. Each is refused while a deploy holds its own
- * lock (`.deploy.lock`, ruling 887): `409 deploy_running`.
+ * another action holding it means `409 ops_busy`. The lock itself refuses while a deploy holds its
+ * own (`.deploy.lock`, ruling 887): `409 deploy_running` (ops-lock.mjs, `acquireOpsLock`).
  */
 import { spawn } from 'node:child_process';
 import { open } from 'node:fs/promises';
-import { refusal } from './upload-store.mjs';
 
 // Allowlist of compose service names that may be controlled. Mirrored by the API
 // (`RESTARTABLE_COMPONENTS`, apps/api/src/modules/admin/restartable-components.ts); the test holds
@@ -71,7 +70,7 @@ const PRUNE_STEPS = [
 ];
 
 /**
- * `deps` = { run(command, args, timeoutMs), withLock(kind, fn), deployRunning(), freeBytes(),
+ * `deps` = { run(command, args, timeoutMs), withLock(kind, fn), freeBytes(),
  * schedule(ms, fn), composeFlags, log(line) }.
  */
 export function createContainerActions(deps) {
@@ -88,19 +87,6 @@ export function createContainerActions(deps) {
 }
 
 /**
- * Asked under the ops lock, never before it. A deploy takes `.deploy.lock`, then asks this runner
- * whether its lock is held (GET /ops-lock, infra/scripts/lib/ops-jobs-wait.sh): each side takes
- * its own lock first and then looks at the other's, so one of the two always sees the other.
- * Asked before the lock, a job could pass this check, a deploy then find the lock still free, and
- * both run.
- */
-async function refuseDuringDeploy({ deployRunning }) {
-  if (await deployRunning()) {
-    throw refusal(409, 'A deploy is running on the server.', 'deploy_running');
-  }
-}
-
-/**
  * Run a `docker compose <action> <service>` against the production compose
  * file. Bounded to the RESTARTABLE_SERVICES allowlist. Times out (see above)
  * and returns the captured stdio.
@@ -114,7 +100,6 @@ async function runContainerAction(deps, service, action) {
     return { ok: false, error: 'service_not_allowed' };
   }
   return withLock('container', async () => {
-    await refuseDuringDeploy(deps);
     const worker = service === 'worker';
     // `start` takes no timeout: only a stop (or a restart's stop) waits for a job.
     const grace = worker && action !== 'start' ? ['-t', String(WORKER_STOP_GRACE_S)] : [];
@@ -148,7 +133,6 @@ async function runCertRenewal(deps) {
   return new Promise((resolve, reject) => {
     deps
       .withLock('renew-certs', async () => {
-        await refuseDuringDeploy(deps);
         return new Promise((done) => {
           resolve({
             ok: true,
@@ -172,7 +156,6 @@ async function runCertRenewal(deps) {
  */
 async function runDiskPrune(deps) {
   return deps.withLock('prune', async () => {
-    await refuseDuringDeploy(deps);
     const before = await deps.freeBytes();
     const results = [];
     for (const step of PRUNE_STEPS) {
@@ -215,16 +198,21 @@ function restartTraefik({ run, composeFlags, log }) {
  * no deploy), and flock locks that fd: given a path, flock(1) opens it with O_CREAT, and a deploy
  * deleting the file on exit raced that open. Node's copy of the fd is closed once the child has
  * it, so the lock dies with flock and a deploy's own `flock -n` never meets it. An answer flock
- * gives that is neither "free" nor "held" counts as held: a repair can wait, a deploy cut in half
- * cannot be undone.
+ * gives that is neither "free" nor "held" counts as held: a job can wait, a deploy cut in half
+ * cannot be undone. That unsure answer is `warn`ed each time (the runner's log, which the ops agent
+ * reads): a broken check refuses every job, and must not do it in silence.
  */
-export function createDeployRunning(lockFile, { spawn: spawnFn = spawn } = {}) {
+export function createDeployRunning(lockFile, { spawn: spawnFn = spawn, warn = () => {} } = {}) {
+  const unsure = (reason) => {
+    warn(`could not tell whether a deploy holds ${lockFile} (${reason}): refusing as if one did`);
+    return true;
+  };
   return async () => {
     let handle;
     try {
       handle = await open(lockFile, 'r');
     } catch (error) {
-      return error?.code !== 'ENOENT';
+      return error?.code === 'ENOENT' ? false : unsure(error?.code ?? 'open failed');
     }
     return new Promise((resolve) => {
       const close = () => void handle.close().catch(() => undefined);
@@ -232,11 +220,18 @@ export function createDeployRunning(lockFile, { spawn: spawnFn = spawn } = {}) {
         stdio: ['ignore', 'ignore', 'ignore', handle.fd],
       });
       child.on('spawn', close);
-      child.on('close', (code) => resolve(code !== 0));
-      child.on('error', () => {
+      child.on('close', (code) => {
+        if (code === 0) resolve(false);
+        else if (code === FLOCK_HELD) resolve(true);
+        else resolve(unsure(`flock exit ${code}`));
+      });
+      child.on('error', (error) => {
         close();
-        resolve(true);
+        resolve(unsure(error?.code ?? 'flock did not start'));
       });
     });
   };
 }
+
+/** `flock -n -E 75`: the exit code that means "another process holds the lock". */
+const FLOCK_HELD = 75;
