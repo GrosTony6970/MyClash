@@ -717,7 +717,7 @@ jobs:
             | tar -xJf - -C /tmp
           SHELLCHECK="/tmp/shellcheck-${SHELLCHECK_VERSION}/shellcheck"
           "$SHELLCHECK" --version
-          "$SHELLCHECK" -x infra/scripts/*.sh infra/scripts/lib/*.sh \
+          "$SHELLCHECK" -x infra/scripts/*.sh infra/scripts/lib/*.sh infra/ops-agent/*.sh \
             infra/db/init/supabase-service-roles.sh scripts/check-service-db-users.sh \
             infra/realtime/start.sh scripts/check-realtime-socket.sh scripts/check-api-boot.sh
 

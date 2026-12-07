@@ -403,6 +403,20 @@ function backupSchedulePath(rootDir) {
   return path.join(rootDir, 'data', 'backup-schedule.json');
 }
 
+export function backupHistoryPath(rootDir) {
+  return path.join(rootDir, 'data', 'backup-history.json');
+}
+
+/** The ring of finished backups and restores, oldest first; `[]` when it is missing or torn. */
+export async function readBackupHistory(rootDir) {
+  try {
+    const parsed = JSON.parse(await readFile(backupHistoryPath(rootDir), 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function addArtifacts(map, location, artifacts) {
   for (const artifact of artifacts) {
     const id = artifact.uploadId ?? artifact.timestamp;

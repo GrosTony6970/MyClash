@@ -140,10 +140,33 @@ they hold because the agent follows them, and the report tells you what it did.
 When you open a session on your PC and watch it, the agent may use SSH, as its own account
 `myclash-ops-agent` (host alias `myclash-ops`). You approve each command. The server's sudo list
 allows only: `status.sh` (and `--errors`), `start.sh`, `deploy.sh`, `redeploy.sh`, `docker logs`,
-the read-only Docker commands, `myclash-container-state <name>`, and six exact `git` reads. The
-account cannot read the repo's files or `.env`. `rollback.sh`, `stop.sh`, `restore.sh` and
-`destroy.sh` are off the list. It deploys only when you ask; "redeploy" means `deploy.sh` with all
-five flags.
+the read-only Docker commands, `myclash-container-state <name>`, `myclash-backup-history`,
+`myclash-restart-ops-runner`, and six exact `git` reads. The account cannot read the repo's files or
+`.env`. `rollback.sh`, `stop.sh`, `restore.sh` and `destroy.sh` are off the list. It deploys only
+when you ask; "redeploy" means `deploy.sh` with all five flags.
+
+- `myclash-backup-history` prints the backup schedule, its next run and the last 15 backups and
+  restores. It leaves out each one's error text, which can quote the database.
+- `myclash-restart-ops-runner` restarts the ops runner. It refuses while a deploy runs, while one
+  of the runner's jobs holds its lock, and while the runner does not answer and its lock file is
+  there: a restore killed halfway leaves the database half restored. It kills the runner at once,
+  so no job can start during a stop, and an upload still open is lost (the database is not
+  touched). Then it waits for the healthcheck and prints `after running healthy`. A restart runs the same image: it does not apply
+  a new commit of the runner; a deploy does.
+
+To install both, as your user on the VPS, from the repo:
+
+```bash
+sudo install -o root -g root -m 755 infra/ops-agent/myclash-restart-ops-runner.sh /usr/local/bin/myclash-restart-ops-runner
+sudo install -o root -g root -m 755 infra/ops-agent/myclash-backup-history.sh /usr/local/bin/myclash-backup-history
+draft=$(mktemp)
+echo "myclash-ops-agent ALL=($USER) NOPASSWD: /usr/local/bin/myclash-restart-ops-runner \"\", /usr/local/bin/myclash-backup-history \"\"" > "$draft"
+sudo visudo -cf "$draft" && sudo install -o root -g root -m 440 "$draft" /etc/sudoers.d/myclash-ops-agent-runner
+rm "$draft"
+```
+
+The `""` allows each script with no argument only. The copy in `/usr/local/bin` is root's, so the
+agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 

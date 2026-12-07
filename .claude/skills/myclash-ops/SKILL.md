@@ -261,13 +261,19 @@ rules do not apply to a scheduled run: a scheduled run never uses SSH.
   back a half-stopped stack while the operator watches), `deploy.sh`, `redeploy.sh`, `docker logs`, the
   read-only Docker commands (`ps`, `stats --no-stream`, `top`, `images`, `system df`, `info`,
   `version`, `network ls|inspect`, `volume ls`, `port`, `diff`),
-  `/usr/local/bin/myclash-container-state <name>`, and six exact `git -C <repo>` reads (`status
+  `/usr/local/bin/myclash-container-state <name>`, `/usr/local/bin/myclash-backup-history` and
+  `/usr/local/bin/myclash-restart-ops-runner` (both with no argument), and six exact
+  `git -C <repo>` reads (`status
 --short`, `log --oneline -20`, `diff --stat`, `rev-parse HEAD`, `sparse-checkout list`,
   `ls-files --others --exclude-standard`).
 - Never run `destroy.sh`, `restore.sh` or a backup deletion. Never run `docker inspect`, `docker
 history` or `compose config`: they print every secret. Never print `.env`, a backup or a table of
   people.
 - `rollback.sh` and `stop.sh` only when the operator says so.
+- `myclash-restart-ops-runner` only for an ops runner that is unhealthy or does not answer, and
+  never to apply a new commit of it (a restart runs the same image; a deploy applies the commit).
+  When it refuses, do not try another way: report what it said. Run `myclash-backup-history` to
+  see whether the last night's backup worked.
 - Deploy only when the operator asks. "Redeploy" means `deploy.sh` with all five flags:
   `--dev-certs --skip-backup --create-demo-org --create-e2e-super-admin --install-e2e-ai-key`. Run
   it in the background and never cut its session. Its log holds new credentials: never read that

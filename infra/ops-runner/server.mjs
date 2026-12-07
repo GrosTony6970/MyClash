@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import {
   BACKUP_TIMESTAMP_PATTERN,
+  backupHistoryPath,
   backupSetsFromArtifacts,
   deriveLastBackup,
   enforceLocalRetention,
@@ -15,6 +16,7 @@ import {
   nextBackupRun,
   parseAwsS3List,
   parseBackupFilename,
+  readBackupHistory,
   readBackupSchedule,
   writeBackupSchedule,
 } from './backup-core.mjs';
@@ -282,7 +284,7 @@ scheduleTimer.unref?.();
 
 async function statusResponse() {
   const backups = (await backupsResponse()).backups;
-  const history = await readBackupHistory();
+  const history = await readBackupHistory(ROOT_DIR);
   const runningOperation = [...operations.values()].find((op) => op.status === 'running') ?? null;
   return {
     generatedAt: new Date().toISOString(),
@@ -341,20 +343,6 @@ function scheduleResponse() {
   };
 }
 
-function backupHistoryPath() {
-  return path.join(ROOT_DIR, 'data', 'backup-history.json');
-}
-
-async function readBackupHistory() {
-  try {
-    const text = await readFile(backupHistoryPath(), 'utf8');
-    const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * Record the outcome of a finished operation to a small bounded ring on
  * disk, written atomically (temp + rename) so a concurrent /status read
@@ -384,10 +372,10 @@ async function writeBackupHistory(operation) {
     error: operation.error ?? null,
     code: operation.code ?? null,
   };
-  const history = await readBackupHistory();
+  const history = await readBackupHistory(ROOT_DIR);
   history.push(record);
   const trimmed = history.slice(-BACKUP_HISTORY_LIMIT);
-  const filePath = backupHistoryPath();
+  const filePath = backupHistoryPath(ROOT_DIR);
   await mkdir(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.tmp`;
   await writeFile(tmpPath, `${JSON.stringify(trimmed, null, 2)}\n`, 'utf8');
