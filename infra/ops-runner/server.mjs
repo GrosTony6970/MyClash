@@ -503,7 +503,9 @@ async function enforceCloudRetention(retentionCount) {
   if (!Number.isInteger(retentionCount) || retentionCount < 1) {
     return { deletedSets: 0, deletedFiles: [] };
   }
-  const artifacts = await listCloudArtifacts();
+  // A bucket that did not answer is not an empty one: throw, so the caller's catch writes
+  // `[retention] WARN` into the backup's own log instead of a silent no-op prune.
+  const artifacts = await listCloudArtifacts({ throwOnFailure: true });
   if (artifacts.length === 0) return { deletedSets: 0, deletedFiles: [] };
 
   const byTimestamp = new Map();

@@ -2992,6 +2992,8 @@ for (const expected of [
   'spawnCaptureWithRetry',
   'CLOUD_LIST_TIMEOUT_MS',
   "url.pathname === '/ping'",
+  // Cloud retention reads a failed listing as a failure, never as an empty bucket.
+  'const artifacts = await listCloudArtifacts({ throwOnFailure: true });\n  if (artifacts.length === 0) return { deletedSets: 0',
 ]) {
   requireContains(opsRunnerServerText, 'infra/ops-runner/server.mjs', expected);
 }
