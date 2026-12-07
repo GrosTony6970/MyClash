@@ -1019,6 +1019,8 @@ const prodStorage = services.get('supabase-storage') ?? '';
 requireContains(prodStorage, 'prod supabase-storage', 'http://supabase-storage:5000/status');
 // `/ping` only: `/status` waits on the cloud bucket (incident 2026-12-07).
 requireContains(services.get('ops-runner') ?? '', 'prod ops-runner', "port:4075,path:'/ping'");
+// The runner is node: as PID 1 it ignored the stop signal and took new jobs for 10 s (2026-12-07).
+requireContains(services.get('ops-runner') ?? '', 'prod ops-runner', 'init: true');
 requireContains(
   prodStorage,
   'prod supabase-storage',

@@ -779,6 +779,8 @@ services:
       dockerfile: infra/ops-runner/Dockerfile
     container_name: myclash-dev-ops-runner
     restart: unless-stopped
+    # As prod: Docker's init passes the stop signal on to the runner.
+    init: true
     working_dir: /srv/myclash
     environment:
       NODE_ENV: development

@@ -993,6 +993,9 @@ services:
       dockerfile: infra/ops-runner/Dockerfile
     container_name: myclash-ops-runner
     restart: unless-stopped
+    # Docker's init as PID 1 passes the stop signal on. Node as PID 1 with no handler ignored it: a
+    # stop waited 10 s for the kill, and the runner took new jobs (a restore) meanwhile.
+    init: true
     # The repo sits here at the HOST's own path (exported by infra/scripts/lib/compose.sh). The
     # runner runs `docker compose` through the host's socket: Compose resolves relative bind sources
     # here and the host's daemon reads them as host paths. At another path, every container that

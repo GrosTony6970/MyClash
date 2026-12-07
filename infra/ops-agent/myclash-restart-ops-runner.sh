@@ -13,8 +13,9 @@
 # Then it restarts the runner and waits for its healthcheck, and prints `after running <health>`.
 #
 # The race: a job that starts after the checks dies in the restart. The restart kills at once
-# (`--time 0`): the runner is node as PID 1 with no SIGTERM handler, so it ignores the stop signal,
-# and Docker's default 10 s wait only kept it taking new jobs. The window left is the few
+# (`--time 0`): the runner has no SIGTERM handler, so a stop never let a job end cleanly, and
+# before compose gave it `init: true` it was PID 1 and ignored the signal: Docker's default 10 s
+# wait only kept it taking new jobs. The window left is the few
 # milliseconds between the last check and the kill. A chunked upload still open holds no lock: the
 # restart loses it (the runner sweeps it at start), and the database is not touched.
 #
