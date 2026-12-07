@@ -25,7 +25,10 @@ import { parseDockerInfo } from './host-info.mjs';
 import { acquireOpsLock, readOpsLockState, releaseOpsLock, withOpsLock } from './ops-lock.mjs';
 import { createOperationRunner, startOrRefuse } from './operation-runner.mjs';
 import { createScheduledBackup, missedBackupRecord } from './scheduled-backup.mjs';
-import { spawnCaptureWithTimeout as spawnCaptureInRoot } from './spawn-capture.mjs';
+import {
+  spawnCaptureWithRetry,
+  spawnCaptureWithTimeout as spawnCaptureInRoot,
+} from './spawn-capture.mjs';
 import { createUploadSessions } from './upload-chunks.mjs';
 import { handleUploadSessions, readJsonBody, sendError, sendJson } from './upload-routes.mjs';
 import {
@@ -76,6 +79,13 @@ const AWS_ERROR_MAX_CHARS = 400;
 // Well under the API's own budget for this call, so a stuck daemon surfaces as
 // "docker info timed out" rather than as a bare client-side abort.
 const HOST_INFO_TIMEOUT_MS = 5_000;
+// The cloud bucket's listing, which `/status` and `/backups` wait for. One `aws s3 ls` takes about
+// 1.3 s. With no limit, a slow bucket held both answers: the API's backups read gave up at 15 s,
+// and the healthcheck, then on `/status`, marked the runner unhealthy (incident 2026-12-07). Two
+// tries and the pause between them stay under the API's 15 s (OPS_RUNNER_TIMEOUT_MS).
+const CLOUD_LIST_TIMEOUT_MS = 5_000;
+const CLOUD_LIST_ATTEMPTS = 2;
+const CLOUD_LIST_PAUSE_MS = 1_000;
 const operations = new Map();
 let backupSchedule = await readBackupSchedule(ROOT_DIR);
 // An `afterSuccess` (retention after a backup, the used upload files after a restore) is
@@ -150,6 +160,12 @@ const server = createServer(async (req, res) => {
     }
 
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    // The container's healthcheck: the runner answers, and nothing more. `/status` lists the cloud
+    // bucket, and a slow bucket must not mark the runner dead (incident 2026-12-07).
+    if (req.method === 'GET' && url.pathname === '/ping') {
+      sendJson(res, 200, { ok: true });
+      return;
+    }
     if (await handleUploadSessions(req, res, url, uploadSessions)) return;
     if (req.method === 'GET' && url.pathname === '/status') {
       sendJson(res, 200, await statusResponse());
@@ -392,17 +408,25 @@ async function maybeRunScheduledBackup(now = new Date()) {
  */
 async function listCloudArtifacts({ throwOnFailure = false } = {}) {
   if (!s3Configured()) return [];
-  const result = await spawnCapture('aws', [
-    's3',
-    'ls',
-    `s3://${process.env.BACKUP_SCW_BUCKET}/myclash/`,
-    '--endpoint-url',
-    process.env.BACKUP_SCW_ENDPOINT,
-  ]);
+  const result = await spawnCaptureWithRetry(
+    'aws',
+    [
+      's3',
+      'ls',
+      `s3://${process.env.BACKUP_SCW_BUCKET}/myclash/`,
+      '--endpoint-url',
+      process.env.BACKUP_SCW_ENDPOINT,
+    ],
+    CLOUD_LIST_TIMEOUT_MS,
+    { attempts: CLOUD_LIST_ATTEMPTS, pauseMs: CLOUD_LIST_PAUSE_MS, cwd: ROOT_DIR, env: awsEnv() },
+  );
   if (result.code !== 0) {
-    if (throwOnFailure) {
-      throw new Error(trimAwsError(result.stderr) || 'Could not list cloud backups.');
-    }
+    const reason = result.timedOut
+      ? `the bucket did not answer within ${CLOUD_LIST_TIMEOUT_MS / 1000} s`
+      : trimAwsError(result.stderr) || 'Could not list cloud backups.';
+    // The lenient callers show no cloud copy: this line is the only trace that the bucket failed.
+    console.warn(`[backups] cloud listing failed after ${result.tries} tries: ${reason}`);
+    if (throwOnFailure) throw new Error(reason);
     return [];
   }
   return parseAwsS3List(result.stdout)
@@ -797,17 +821,19 @@ function spawnCaptureWithTimeout(command, args, timeoutMs, options = {}) {
   return spawnCaptureInRoot(command, args, timeoutMs, { ...options, cwd: ROOT_DIR });
 }
 
+/** The environment of an `aws` call: the backup bucket's keys under the names the CLI reads. */
+function awsEnv() {
+  return {
+    ...process.env,
+    AWS_ACCESS_KEY_ID: process.env.BACKUP_SCW_ACCESS_KEY ?? '',
+    AWS_SECRET_ACCESS_KEY: process.env.BACKUP_SCW_SECRET_KEY ?? '',
+    AWS_DEFAULT_REGION: process.env.BACKUP_SCW_REGION ?? 'fr-par',
+  };
+}
+
 async function spawnCapture(command, args) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
-      cwd: ROOT_DIR,
-      env: {
-        ...process.env,
-        AWS_ACCESS_KEY_ID: process.env.BACKUP_SCW_ACCESS_KEY ?? '',
-        AWS_SECRET_ACCESS_KEY: process.env.BACKUP_SCW_SECRET_KEY ?? '',
-        AWS_DEFAULT_REGION: process.env.BACKUP_SCW_REGION ?? 'fr-par',
-      },
-    });
+    const child = spawn(command, args, { cwd: ROOT_DIR, env: awsEnv() });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => {

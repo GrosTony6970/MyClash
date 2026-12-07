@@ -701,6 +701,9 @@ const eventsServiceText = await pinned.readPinnedFile(eventsServicePath);
 const adminBackupsControllerText = await pinned.readPinnedFile(adminBackupsControllerPath);
 const adminBackupsServiceText = await pinned.readPinnedFile(adminBackupsServicePath);
 const opsRunnerServerText = await pinned.readPinnedFile(opsRunnerServerPath);
+const opsRunnerClientText = await pinned.readPinnedFile(
+  path.join(rootDir, 'apps', 'api', 'src', 'modules', 'admin', 'ops-runner-client.ts'),
+);
 const containerActionsText = await pinned.readPinnedFile(containerActionsPath);
 const opsRunnerBackupCoreText = await pinned.readPinnedFile(opsRunnerBackupCorePath);
 const opsRunnerScheduledBackupText = await pinned.readPinnedFile(opsRunnerScheduledBackupPath);
@@ -1014,6 +1017,8 @@ for (const edge of [
 
 const prodStorage = services.get('supabase-storage') ?? '';
 requireContains(prodStorage, 'prod supabase-storage', 'http://supabase-storage:5000/status');
+// `/ping` only: `/status` waits on the cloud bucket (incident 2026-12-07).
+requireContains(services.get('ops-runner') ?? '', 'prod ops-runner', "port:4075,path:'/ping'");
 requireContains(
   prodStorage,
   'prod supabase-storage',
@@ -2982,8 +2987,30 @@ for (const expected of [
   "url.pathname === '/host'",
   'parseDockerInfo',
   'HOST_INFO_TIMEOUT_MS',
+  // The cloud listing is bounded and tried twice, and the healthcheck's route lists no bucket
+  // (incident 2026-12-07: a slow bucket marked the runner unhealthy).
+  'spawnCaptureWithRetry',
+  'CLOUD_LIST_TIMEOUT_MS',
+  "url.pathname === '/ping'",
 ]) {
   requireContains(opsRunnerServerText, 'infra/ops-runner/server.mjs', expected);
+}
+{
+  // Every cloud-listing try and the pauses between them fit in the API's wait for the runner: past
+  // it, the backups read is a 503 again (incident 2026-12-07).
+  const msConstant = (text, name) =>
+    Number(text.match(new RegExp(`const ${name} = ([0-9_]+);`))?.[1].replaceAll('_', ''));
+  const tryMs = msConstant(opsRunnerServerText, 'CLOUD_LIST_TIMEOUT_MS');
+  const attempts = msConstant(opsRunnerServerText, 'CLOUD_LIST_ATTEMPTS');
+  const pauseMs = msConstant(opsRunnerServerText, 'CLOUD_LIST_PAUSE_MS');
+  const apiWaitMs = msConstant(opsRunnerClientText, 'OPS_RUNNER_TIMEOUT_MS');
+  const worstMs = attempts * tryMs + (attempts - 1) * pauseMs;
+  if (!(worstMs < apiWaitMs)) {
+    errors.push(
+      `infra/ops-runner/server.mjs: the cloud listing can take ${worstMs} ms, not under the API's ` +
+        `OPS_RUNNER_TIMEOUT_MS (${apiWaitMs} ms) in ops-runner-client.ts.`,
+    );
+  }
 }
 for (const forbidden of ['CRON_LINE=', '0 3 * * *']) {
   if (vpsBootstrapText.includes(forbidden)) {

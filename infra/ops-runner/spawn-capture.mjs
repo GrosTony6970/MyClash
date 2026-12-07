@@ -8,9 +8,14 @@ import { spawn } from 'node:child_process';
  * grows, and `capped: true` says something was dropped (its first line may then be cut). The
  * runner's 512m is shared with restores; a container log can be any size.
  */
-export function spawnCaptureWithTimeout(command, args, timeoutMs, { maxChars, cwd } = {}) {
+export function spawnCaptureWithTimeout(
+  command,
+  args,
+  timeoutMs,
+  { maxChars, cwd, env = process.env } = {},
+) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env: process.env });
+    const child = spawn(command, args, { cwd, env });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -38,4 +43,24 @@ export function spawnCaptureWithTimeout(command, args, timeoutMs, { maxChars, cw
       resolve({ code: 1, stdout, stderr: error.message, timedOut, capped });
     });
   });
+}
+
+/**
+ * `spawnCaptureWithTimeout`, run again after `pauseMs` while it times out or exits non-zero, up to
+ * `attempts` runs in all. Answers the last run, and `tries` says how many ran. For a READ only: a
+ * write that timed out may have landed, and a second run would do it twice.
+ */
+export async function spawnCaptureWithRetry(
+  command,
+  args,
+  timeoutMs,
+  { attempts, pauseMs, ...options },
+) {
+  let result;
+  for (let tries = 1; tries <= attempts; tries += 1) {
+    if (tries > 1) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    result = await spawnCaptureWithTimeout(command, args, timeoutMs, options);
+    if (result.code === 0) return { ...result, tries };
+  }
+  return { ...result, tries: attempts };
 }
