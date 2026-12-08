@@ -21,6 +21,7 @@ function pauses(clockEvents?: BoutFlowClockEvent[]) {
     blueSideId: 'reg-blue',
     matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
     phaseType: 'pool',
+    roundsRun: false,
     clockEvents,
   }).pauses;
 }

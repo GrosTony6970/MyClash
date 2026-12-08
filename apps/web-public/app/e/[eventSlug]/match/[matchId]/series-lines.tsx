@@ -3,7 +3,7 @@
 import { DuelPill } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { runsRounds } from '@myclash/types';
-import { liveBoardOf } from '@myclash/types/series-board';
+import { liveBoardOf } from '@myclash/types/screen-board';
 import { summaryPlanOf, type MatchRow, type MatchSummary } from './match-row';
 
 /**

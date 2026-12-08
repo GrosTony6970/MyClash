@@ -95,9 +95,10 @@ export interface BuildBoutFlowArgs {
   endReason?: string | null;
   /**
    * The bout runs rounds (`runsRounds` of its plan: a best-of above 1, or any series of duels, even
-   * of one): only the open round is drawn. Absent: a bout of one round.
+   * of one): only the open round is drawn. Required, so a caller cannot leave it out and chart
+   * every duel against the open duel's numerals (review B8 I3); a bout of one round passes false.
    */
-  roundsRun?: boolean;
+  roundsRun: boolean;
   currentRound?: number;
   /** Omit to draw no pause markers (surfaces without the clock endpoint). */
   clockEvents?: BoutFlowClockEvent[];
@@ -306,7 +307,7 @@ export function buildBoutFlow({
   matchFormat,
   phaseType,
   endReason,
-  roundsRun = false,
+  roundsRun,
   currentRound = 1,
   clockEvents,
 }: BuildBoutFlowArgs): BoutFlowSeries {

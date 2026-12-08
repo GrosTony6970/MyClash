@@ -13,6 +13,7 @@ function chart(unit: 'points' | 'venues') {
     redSideId: 'r',
     blueSideId: 'b',
     phaseType: 'pool',
+    roundsRun: false,
     matchFormat: { ...DEFAULT_MATCH_FORMAT_CONFIG, scoringUnit: unit },
   });
   const styles = BOUT_FLOW_STYLES.compact;

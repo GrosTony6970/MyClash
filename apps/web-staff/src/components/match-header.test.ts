@@ -220,7 +220,8 @@ describe('the round chip', () => {
 });
 
 // Slice 6, B7: Lyon meets Paris over 4 duels; past the plan's count the chip reads the extra duel.
-// The summary's `bestOf` is one off the plan here: a chip that read it would say otherwise.
+// The summary's `bestOf` is one off the plan here: a chip that read it would say otherwise. The
+// words are the duel pill's (`duelPillWords`, closing review 3, I1): one owner with the TV.
 describe('the duel chip', () => {
   const duels = (currentRound: number, red: number, blue: number) =>
     drawn(TEAMS, NOBODY_ON, {

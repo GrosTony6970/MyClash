@@ -5,6 +5,7 @@ import { DEFAULT_MATCH_FORMAT_CONFIG, type MatchFormatConfig } from '@myclash/ty
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DisplayMatch, ExchangeRow } from '../types/match-events';
+import { DuelPill } from './DuelPill';
 import { TVScoreboard } from './TVScoreboard';
 
 /**
@@ -74,7 +75,7 @@ const duelBout = (more: Partial<DisplayMatch> = {}): DisplayMatch => ({
   ...more,
 });
 
-function render(): HTMLElement {
+function render(mirror = false): HTMLElement {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
     <TVScoreboard
@@ -84,6 +85,7 @@ function render(): HTMLElement {
       onBoutOver={() => {}}
       teamShow={null}
       t={words}
+      mirror={mirror}
     />,
   );
   return host;
@@ -154,6 +156,15 @@ describe('the duel pill', () => {
       blueRoundWins: 0,
     });
     expect(pill(render())).toBe('scoring.rounds.duelCounter(1,1) · 0–0');
+
+    live.match = duelBout({ matchFormat: DEFAULT_MATCH_FORMAT_CONFIG, bestOf: 1, currentRound: 1 });
+    const bestOf1 = render();
+    expect(pill(bestOf1)).toBeNull();
+    expect(header(bestOf1)).not.toContain('scoring.rounds.counter');
+  });
+
+  it('a mirrored TV reads the tally blue first, as its names and columns: "· 0–1"', () => {
+    expect(pill(render(true))).toBe('scoring.rounds.duelCounter(2,3) · 0–1');
   });
 
   it('a Final of 3 duels in a bracket of 4 reads its own count: "Duel 2 of 3"', () => {
@@ -168,6 +179,16 @@ describe('the duel pill', () => {
   it('a finished duel bout: no pill', () => {
     live.match = duelBout({ status: 'completed', redRoundWins: 2, blueRoundWins: 1 });
     expect(pill(render())).toBeNull();
+  });
+
+  // Closing review 6b, 3 M4: the two counters of one header draw their dash alike, by a token.
+  it('its dash is muted, as the best-of counter’s; the pill elsewhere keeps its own ink', () => {
+    const dash = render().querySelector('[data-testid="duel-pill"] > span.mx-0\\.5');
+    expect(dash?.className).toBe('mx-0.5 text-muted');
+
+    const elsewhere = { current: 2, total: 3, red: 1, blue: 0 };
+    const own = renderToStaticMarkup(<DuelPill pill={elsewhere} t={words} />);
+    expect(own).toContain('<span class="mx-0.5">–</span>');
   });
 });
 

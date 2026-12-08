@@ -32,6 +32,7 @@ const dist = (body) => ({
   'round-code.js': 'exports.formatRoundCode = 1;',
   'rules-change.js': 'require("./forfeit-rules-change");',
   'forfeit-rules-change.js': 'exports.RULES_SAVE_KEYS = [];',
+  'series-board.js': 'exports.seriesPoints = 1;',
 });
 
 // Each case starts a Node process: under 130 ms alone, 6 s once under the full chain's load, past
@@ -48,6 +49,12 @@ describe('check-root-barrel', { timeout: 30_000 }, () => {
       'the subpath by name',
       'require("@myclash/types/rules-change");',
       'requires @myclash/types/rules-change',
+    ],
+    ["the API's series sums", 'require("./series-board");', 'bracket.js requires ./series-board'],
+    [
+      'the series sums by name',
+      'require("@myclash/types/series-board");',
+      'requires @myclash/types/series-board',
     ],
   ])('names a root module two requires deep that reaches %s', (_, body, said) => {
     const result = run(dist(body));

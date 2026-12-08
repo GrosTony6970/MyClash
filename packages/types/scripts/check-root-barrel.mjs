@@ -1,5 +1,5 @@
 /**
- * The rules-lock code stays off the `@myclash/types` root barrel.
+ * The rules-lock code and the API's series sums stay off the `@myclash/types` root barrel.
  *
  * Run by `@myclash/types`' own build, right after tsc, as
  * `packages/ui/scripts/check-scan-subpath.mjs` is by ui's: a vitest test cannot see the dist it is
@@ -7,17 +7,19 @@
  * touches `@myclash/types` ships every module the root's require graph reaches. The rules-lock
  * modules (`rules-change`, `forfeit-rules-change`: the change paths, the refusal codes, the change
  * lines) are for the API and the ruleset screens, which load them through their own subpaths; the
- * root re-exports their types only, which compile to nothing. The walk follows every relative
- * `require` from `dist/index.js`, so a value import from any root module is seen, not only one in
- * the barrel. No file reached may require either module, by path or by its subpath name, and every
- * relative `require` must resolve to a file: one that does not would hide what lies past it.
+ * root re-exports their types only, which compile to nothing. `series-board` (a duel bout's points,
+ * slice 6) is the server's: a screen prints a board through `screen-board`. The walk follows every
+ * relative `require` from `dist/index.js`, so a value import from any root module is seen, not only
+ * one in the barrel. No file reached may require any of these modules, by path or by its subpath
+ * name, and every relative `require` must resolve to a file: one that does not would hide what
+ * lies past it.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The modules only their own subpaths may load. */
-export const OFF_ROOT = ['rules-change', 'forfeit-rules-change'];
+export const OFF_ROOT = ['rules-change', 'forfeit-rules-change', 'series-board'];
 
 const REQUIRE = /\brequire\(\s*["']([^"']+)["']\s*\)/gu;
 
@@ -48,7 +50,7 @@ export function checkRootBarrel(distDir) {
       const target = specifier.startsWith('.') ? resolveRequire(file, specifier) : null;
       if (offNames.includes(specifier) || offFiles.has(target)) {
         problems.push(
-          `dist/${where} requires ${specifier}: the rules-lock code must stay off the root.`,
+          `dist/${where} requires ${specifier}: a subpath-only module must stay off the root.`,
         );
       } else if (specifier.startsWith('.') && target === null) {
         problems.push(

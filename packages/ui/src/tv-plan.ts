@@ -8,7 +8,7 @@
  * scan allows (it forbids only the root reaching the lines).
  */
 import { boutPlanOf, type SeriesPlan } from '@myclash/types';
-import { liveBoardOf, type LiveBoard } from '@myclash/types/series-board';
+import { liveBoardOf, type LiveBoard } from '@myclash/types/screen-board';
 import type { DisplayMatch } from './types/match-events';
 
 /**
@@ -43,7 +43,7 @@ export function tvBoardOf(match: DisplayMatch): LiveBoard {
     blueRoundWins: match.blueRoundWins,
     duels: plan.duels,
     status: match.status,
-    currentRound: match.currentRound,
+    currentRound: match.currentRound ?? null,
     duelCount: plan.rounds,
   });
 }

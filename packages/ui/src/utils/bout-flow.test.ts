@@ -67,6 +67,7 @@ function build(
     blueSideId: BLUE_REG,
     matchFormat,
     phaseType: 'pool',
+    roundsRun: false,
     ...extra,
   });
 }
@@ -288,6 +289,23 @@ describe('buildBoutFlow — best-of rounds', () => {
       currentRound: 1,
     });
     expect(final(s)).toEqual({ red: 2, blue: 0 });
+  });
+
+  // Review B8 I3: a caller that left `roundsRun` out charted every duel against the open duel's
+  // numerals, with no trace. It is required: leaving it out does not compile.
+  it('a caller must say whether the bout runs rounds', () => {
+    const args = {
+      exchanges: rows,
+      penalties: [],
+      redSideId: RED_REG,
+      blueSideId: BLUE_REG,
+      matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
+      phaseType: 'pool' as const,
+      currentRound: 2,
+    };
+    // @ts-expect-error roundsRun is required
+    expect(final(buildBoutFlow(args))).toEqual({ red: 2, blue: 4 });
+    expect(final(buildBoutFlow({ ...args, roundsRun: true }))).toEqual({ red: 0, blue: 4 });
   });
 });
 

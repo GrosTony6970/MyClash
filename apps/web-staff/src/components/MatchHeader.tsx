@@ -23,7 +23,7 @@ import type { SeriesPlan, TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
-import { sideStyle, roundLabel, TeamChip } from '@myclash/ui';
+import { duelPillWords, sideStyle, roundLabel, TeamChip } from '@myclash/ui';
 import { CallButton } from './CallButton';
 import { CornerDot } from './CornerDot';
 import type { NextMatchInfo } from '@myclash/ui';
@@ -127,13 +127,11 @@ export function MatchHeader({
   const contextLine = [tournamentName, phaseLabel, liceName]
     .filter((p): p is string => !!p && p.trim().length > 0)
     .join(' · ');
-  // The round chip's words: a series of duels counts its duels, then the extra duel past its count.
-  const current = String(currentRound);
-  const chipWords = !plan.duels
-    ? t('scoring.rounds.counter', { current, total: String(bestOf) })
-    : currentRound > plan.rounds
-      ? t('scoring.rounds.extraDuel')
-      : t('scoring.rounds.duelCounter', { current, total: String(plan.rounds) });
+  // The round chip's words: a series of duels counts its duels, then the extra duel past its count,
+  // in the duel pill's words (one owner with the TV, `duelPillWords`).
+  const chipWords = plan.duels
+    ? duelPillWords({ current: currentRound, total: plan.rounds }, t)
+    : t('scoring.rounds.counter', { current: String(currentRound), total: String(bestOf) });
 
   // The projection URL for the match currently on the pad (the passed
   // externalDisplayUrl is pinned to whichever match the admin proxied in, so

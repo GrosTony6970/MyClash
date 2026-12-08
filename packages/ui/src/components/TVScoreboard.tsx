@@ -469,6 +469,9 @@ export function TVHeader({
               redColor={redOnLight}
               blueColor={blueOnLight}
               paused={match.awaitingRoundAdvance}
+              mirror={mirror}
+              // Muted, as the best-of counter's dash beside it (closing review 6b, 3 M4).
+              dashClassName="text-muted"
             />
           )}
           {!plan.duels && runsRounds(plan) && (
@@ -849,8 +852,9 @@ function CenterColumn({
   );
 
   // Same rows, read as momentum instead of history. A bout of rounds (a best-of,
-  // a series of duels) shows the open round only, so the chart and the big
-  // numerals never disagree.
+  // a series of duels) shows the open round only, so while it runs the chart and
+  // the big numerals agree. A finished duel bout's numerals are its duels won
+  // (call 44); its chart stays the last duel's points.
   const roundsRun = runsRounds(tvPlanOf(match));
   const flow = useMemo(
     () =>

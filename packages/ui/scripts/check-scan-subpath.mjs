@@ -14,7 +14,8 @@
  *      require a path into `dist/team-show/`, nor `@myclash/types/team-swap`,
  *      `@myclash/types/lineups` or `@myclash/types/duels` (slice 6: the duel strip and "next"),
  *      whose values the lines carry (`packages/ui` takes only types from them, which compile to
- *      nothing), nor the subpath by its own name (`@myclash/ui/team-show`).
+ *      nothing), nor the subpath by its own name (`@myclash/ui/team-show`). Nor may any require
+ *      the API's series sums (`SERVER_ONLY`: `@myclash/types/series-board`, slice 6).
  * `packages/types/scripts/check-root-barrel.mjs` holds a second copy of this require walk, for the
  * types root: the Docker builds copy packages only, so the walk cannot live in /scripts, and no
  * package imports another's script. A fix to the walk here is owed there too.
@@ -22,6 +23,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * Packages only the API loads (slice 6, review B8 I2): the series' sums. A CommonJS module ships
+ * whole, so the root reaching one puts the server's code on every page of every app. What a
+ * screen prints of a board is `@myclash/types/screen-board`'s, which the root may reach.
+ */
+export const SERVER_ONLY = ['@myclash/types/series-board'];
 
 /** Packages whose values only the team lines may load, and the lines' own subpath by name. */
 export const TEAM_SHOW_ONLY = [
@@ -54,6 +62,12 @@ export function checkRootWalk(distDir, forbidden = TEAM_SHOW_ONLY) {
     seen.add(file);
     const where = relative(distDir, file).split(sep).join('/');
     for (const [, specifier] of readFileSync(file, 'utf8').matchAll(REQUIRE)) {
+      if (SERVER_ONLY.includes(specifier)) {
+        problems.push(
+          `dist/${where} requires ${specifier}: the API's code must stay off the root.`,
+        );
+        continue;
+      }
       if (forbidden.some((name) => specifier === name || specifier.startsWith(`${name}/`))) {
         problems.push(`dist/${where} requires ${specifier}: only @myclash/ui/team-show may.`);
         continue;
