@@ -78,8 +78,23 @@ const bout = (slug: string, winner: Record<string, unknown>) => ({
   match_number_label: 'F1',
   lice_id: 'lice-1',
   lices: { name: 'Piste 1' },
+  // A bout of one round, its copy holding no duels (slice 6, B10b).
+  red_round_wins: 0,
+  blue_round_wins: 0,
+  current_round: 1,
+  match_rules: { ruleset_config: {} },
+  phases: { type: 'single_elim' },
   ...winner,
 });
+
+/** The board fields of a bout of one round (slice 6, B10b): no round wins, no duels. */
+const ONE_ROUND = {
+  redRoundWins: 0,
+  blueRoundWins: 0,
+  duels: false,
+  currentRound: 1,
+  duelCount: null,
+};
 
 let db: ReturnType<typeof mockSupabase>;
 let controller: EventsController;
@@ -156,7 +171,8 @@ describe('the public bracket', () => {
         'team_b:teams!bracket_slots_team_b_id_fkey(id,name,color,logo_url)',
     ]);
     expect(selectsFor(db.from, 'matches')).toContain(
-      'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, match_number_label, lice_id, lices(name)',
+      'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, match_number_label, lice_id, lices(name), ' +
+        'red_round_wins, blue_round_wins, current_round, match_rules(ruleset_config), phases(type)',
     );
   });
 
@@ -181,6 +197,7 @@ describe('the public bracket', () => {
         source_b_ref: 'seed 2',
         liceName: 'Piste 1',
         referees: [],
+        ...ONE_ROUND,
         redSideId: LYON.id,
         blueSideId: NANTES.id,
         winnerSideId: NANTES.id,
@@ -229,6 +246,7 @@ describe('the public bracket', () => {
       referees: [],
     };
     const added = {
+      ...ONE_ROUND,
       redSideId: ANNA.id,
       blueSideId: BRUNO.id,
       winnerSideId: BRUNO.id,

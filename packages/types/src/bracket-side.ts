@@ -12,6 +12,8 @@
  * stay beside them with the meaning they always had: null on a team side.
  */
 
+import type { ListBoard } from './screen-board';
+
 /** One side of a bracket slot, a Fighter or a team. The wire sends `null` for a side not filled yet. */
 export interface BracketSideWire {
   /** The side key (`sideKey`): the Registration id or the team id. */
@@ -40,8 +42,11 @@ export interface BracketRefereeWire {
   skillColor: string;
 }
 
-/** One bracket slot, as both bracket reads send it. */
-export interface BracketSlotWire {
+/**
+ * One bracket slot, as both bracket reads send it. Its bout's board fields (`ListBoard`, slice 6):
+ * a slot with no bout yet sends no round wins and no duels.
+ */
+export interface BracketSlotWire extends ListBoard {
   id: string;
   round: number;
   position: number;

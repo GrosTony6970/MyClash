@@ -1,6 +1,7 @@
 // apps/api/src/modules/staff/live-board.ts
 
 import { boutSideLabels, sideNamesAndColours } from '../matches/bout-side-labels';
+import { listBoardOf } from '../matches/list-board';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { resolveMatchReferees } from '../matches/resolve-match-referees';
 import type { RegistrationEmbed, TeamEmbed } from '../matches/side-label';
@@ -44,6 +45,10 @@ export interface RawBoardMatch {
   pool_id: string | null;
   phase_id: string;
   planned_duration_override_minutes: number | null;
+  red_round_wins?: number; // These four: the board's columns and copy (`listBoardOf`, slice 6).
+  blue_round_wins?: number;
+  current_round?: number;
+  match_rules?: unknown;
   bracket_slots: { round?: number } | null;
   /**
    * The Swiss round, when this is a Swiss bout. `staff.service.ts` has been
@@ -162,6 +167,7 @@ export function mapBoardMatch(
     ...sideNamesAndColours(boutSideLabels(row)),
     redScore: row.red_score,
     blueScore: row.blue_score,
+    ...listBoardOf(row),
     status: row.status,
     // Bracket first, then Swiss: the two sources are mutually exclusive on a
     // real match row (a match belongs to one phase), so the order is only for

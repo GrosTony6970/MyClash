@@ -67,6 +67,7 @@ export const matchRow = (id: string, over: Record<string, unknown> = {}) => ({
   pool_id: null,
   phase_id: POOL_PHASE,
   planned_duration_override_minutes: null,
+  match_rules: { ruleset_config: {} },
   bracket_slots: null,
   red: null,
   blue: null,

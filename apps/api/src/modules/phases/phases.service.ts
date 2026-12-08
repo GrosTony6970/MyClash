@@ -33,6 +33,15 @@ import {
   type WinnerOfBout,
 } from '../matches/bracket-slot-sides';
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
+import type { ListBoard } from '@myclash/types/screen-board';
+import { boutsOfSlots } from '../matches/bouts-of-slots';
+import {
+  duelFlagOf,
+  duelFlagsOf,
+  LIST_BOARD_COLUMNS,
+  listBoardOf,
+  NO_BOUT_BOARD,
+} from '../matches/list-board';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { poolSeatOf, type PoolSeatRegistration } from './pool-seat';
 import {
@@ -2062,40 +2071,40 @@ export class PhasesService {
         blue_score: number | null;
         lice_id: string | null;
         scheduled_at: string | null;
+        board: ListBoard;
       }
     >();
-    if (slotIds.length > 0) {
-      const { data: matchRows, error: matchesErr } = await this.supabase.service
-        .from('matches')
-        .select(
-          'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, lice_id, scheduled_at',
-        )
-        .in('bracket_slot_id', slotIds);
-      // Strict: who won each bout ranks the Tournament (`tournament-placement`), and a fault is
-      // not "no bout played".
-      if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
-      for (const m of (matchRows ?? []) as Array<{
-        id: string;
-        bracket_slot_id: string;
-        status: string;
-        red_score: number | null;
-        blue_score: number | null;
-        winner_registration_id: string | null;
-        winner_team_id: string | null;
-        lice_id: string | null;
-        scheduled_at: string | null;
-      }>) {
-        matchBySlot.set(m.bracket_slot_id, {
-          id: m.id,
-          status: m.status,
-          red_score: m.red_score,
-          blue_score: m.blue_score,
-          winner_registration_id: m.winner_registration_id ?? null,
-          winner_team_id: m.winner_team_id ?? null,
-          lice_id: m.lice_id ?? null,
-          scheduled_at: m.scheduled_at ?? null,
-        });
-      }
+    // Strict: who won each bout ranks the Tournament (`tournament-placement`), and a fault is not
+    // "no bout played". In pieces: a bracket of 256 has 255 slots.
+    const matchRows = await boutsOfSlots<{
+      id: string;
+      bracket_slot_id: string;
+      status: string;
+      red_score: number | null;
+      blue_score: number | null;
+      winner_registration_id: string | null;
+      winner_team_id: string | null;
+      lice_id: string | null;
+      scheduled_at: string | null;
+    }>(
+      this.supabase.service,
+      'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, lice_id, scheduled_at, ' +
+        // Each bout's board (slice 6, call 36): its round wins, label, copy and phase.
+        `${LIST_BOARD_COLUMNS}, phases(type)`,
+      slotIds,
+    );
+    for (const m of matchRows) {
+      matchBySlot.set(m.bracket_slot_id, {
+        id: m.id,
+        status: m.status,
+        red_score: m.red_score,
+        blue_score: m.blue_score,
+        winner_registration_id: m.winner_registration_id ?? null,
+        winner_team_id: m.winner_team_id ?? null,
+        lice_id: m.lice_id ?? null,
+        scheduled_at: m.scheduled_at ?? null,
+        board: listBoardOf(m),
+      });
     }
 
     type Club = { name: string | null };
@@ -2209,6 +2218,7 @@ export class PhasesService {
         ...bracketSlotSides(s, match, regById, (club) => club?.name ?? null),
         redScore: match?.red_score ?? null,
         blueScore: match?.blue_score ?? null,
+        ...(match?.board ?? NO_BOUT_BOARD),
         // Recorded winner — forfeits can award the lower-scored fighter, so
         // ranking consumers must not re-derive the winner from the score.
         winnerRegistrationId: match?.winner_registration_id ?? null,
@@ -3517,7 +3527,7 @@ export class PhasesService {
     const { data: viewMatches, error: viewErr } = await this.supabase.service
       .from('vw_tournament_query_matches')
       .select(
-        'match_id, pool_id, lice_id, lice_name, lice_number, red_registration_id, blue_registration_id, red_name, blue_name, red_club, blue_club, red_score, blue_score, winner_registration_id, status, match_number_label, scheduled_at, red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color',
+        'match_id, pool_id, lice_id, lice_name, lice_number, red_registration_id, blue_registration_id, red_name, blue_name, red_club, blue_club, red_score, blue_score, winner_registration_id, status, match_number_label, scheduled_at, red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color, red_round_wins, blue_round_wins',
       )
       .eq('tournament_id', tournamentId)
       .eq('phase_type', 'pool')
@@ -3565,6 +3575,8 @@ export class PhasesService {
     };
 
     const matchIds = ((viewMatches ?? []) as Array<{ match_id: string }>).map((m) => m.match_id);
+    // Each bout's duel flag, from its own copy: the view holds none (slice 6, call 36).
+    const duelFlags = await duelFlagsOf(this.supabase.service, matchIds);
     const poolDefaults = new Map<string, Map<string, RoleAssignment>>();
     const perMatchAssignments = new Map<string, Map<string, RoleAssignment>>();
     let assignmentRows: RefereeAssignmentRow[] = [];
@@ -3660,6 +3672,9 @@ export class PhasesService {
       winner_team_id: string | null;
       red_team_color: string | null;
       blue_team_color: string | null;
+      /** Rounds won; a series of duels' duels won (0303). The tab prints them on a duel bout. */
+      red_round_wins: number;
+      blue_round_wins: number;
     };
 
     const matchesByPool = new Map<string, ViewMatch[]>();
@@ -3714,6 +3729,11 @@ export class PhasesService {
             blue_club_abbrev: m.blue_club ?? null,
             red_score: m.red_score,
             blue_score: m.blue_score,
+            // Snake, as the tab and a realtime row name them (correction 23).
+            red_round_wins: m.red_round_wins,
+            blue_round_wins: m.blue_round_wins,
+            // A bout deleted between the two reads has no copy read: no duels, and a log line.
+            duels: duelFlagOf(duelFlags, m.match_id),
             winner_registration_id: m.winner_registration_id,
             red_team_id: m.red_team_id,
             blue_team_id: m.blue_team_id,
@@ -3758,6 +3778,9 @@ export class PhasesService {
       status: string;
       red_score: number | null;
       blue_score: number | null;
+      /** Rounds won; a series of duels' duels won. The duel flag stays the full read's. */
+      red_round_wins: number;
+      blue_round_wins: number;
       /** Carried because the Matches tab bolds the WINNER, not the higher
        *  score. Without it the 30s poll re-staled every corrected result it
        *  touched. */
@@ -3774,10 +3797,11 @@ export class PhasesService {
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(
-        'id, status, red_score, blue_score, winner_registration_id, winner_team_id, phases!inner(tournament_id)',
+        'id, status, red_score, blue_score, red_round_wins, blue_round_wins, winner_registration_id, winner_team_id, phases!inner(tournament_id)',
       )
       .eq('phases.tournament_id', tournamentId);
-    if (error) return [];
+    // A fault, never "no bout": the tab keeps its rows and reads a failed poll as a blip.
+    if (error) throw databaseFailed('the read of matches', error);
     // Map explicitly so the embed stays out of the payload — this endpoint is
     // deliberately narrow, per the note above.
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
@@ -3785,6 +3809,8 @@ export class PhasesService {
       status: row['status'] as string,
       red_score: row['red_score'] as number | null,
       blue_score: row['blue_score'] as number | null,
+      red_round_wins: row['red_round_wins'] as number,
+      blue_round_wins: row['blue_round_wins'] as number,
       winner_registration_id: row['winner_registration_id'] as string | null,
       winner_team_id: row['winner_team_id'] as string | null,
     }));

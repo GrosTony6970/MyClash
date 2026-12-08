@@ -97,6 +97,7 @@ function makeAwaitableChain(result: unknown) {
     limit: vi.fn(),
     lt: vi.fn(),
     lte: vi.fn(),
+    gt: vi.fn(),
     gte: vi.fn(),
     ilike: vi.fn(),
     maybeSingle: vi.fn().mockResolvedValue(result),
@@ -112,6 +113,7 @@ function makeAwaitableChain(result: unknown) {
     'limit',
     'lt',
     'lte',
+    'gt',
     'gte',
     'ilike',
   ]) {
@@ -2855,6 +2857,8 @@ describe('EventsService', () => {
           completedMatchCountChain,
           bracketSlotsChain,
           bracketMatchesChain,
+          // The bouts are read page after page by id: the second page is empty.
+          makeAwaitableChain({ data: [], error: null }),
           bracketRegsChain,
           refereeAssignmentsChain,
           globalPersonsChain,

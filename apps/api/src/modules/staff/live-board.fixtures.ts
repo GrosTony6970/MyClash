@@ -36,6 +36,7 @@ export function match(over: Partial<RawBoardMatch> = {}): RawBoardMatch {
     pool_id: null,
     phase_id: 'ph1',
     planned_duration_override_minutes: null,
+    match_rules: { ruleset_config: {} },
     bracket_slots: null,
     red: null,
     blue: null,

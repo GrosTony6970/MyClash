@@ -60,8 +60,23 @@ const bout = (id: string, pool: string, sides: Record<string, unknown>) => ({
   blue_team: null,
   winner_registration_id: null,
   winner_team_id: null,
+  // A bout of one round, its copy holding no duels (slice 6, B10b).
+  red_round_wins: 0,
+  blue_round_wins: 0,
+  current_round: 1,
+  match_rules: { ruleset_config: {} },
+  phases: { type: 'pool' },
   ...sides,
 });
+
+/** The board fields of a bout of one round (slice 6, B10b): no round wins, no duels. */
+const ONE_ROUND = {
+  redRoundWins: 0,
+  blueRoundWins: 0,
+  duels: false,
+  currentRound: 1,
+  duelCount: null,
+};
 
 const tournament = (slug: string, pool: string, entrantKind = 'individual') => ({
   id: `id-${slug}`,
@@ -190,6 +205,7 @@ describe('the public Pool bouts', () => {
 
     expect(selectsFor(db.from, 'matches')).toEqual([
       'id, status, scheduled_at, match_number_label, red_score, blue_score, winner_registration_id, winner_team_id, pool_id, lice_id, ' +
+        'red_round_wins, blue_round_wins, current_round, match_rules(ruleset_config), phases(type), ' +
         'red:registrations!matches_red_registration_id_fkey(id, persons(given_name, family_name, clubs(name, abbreviation))), ' +
         'blue:registrations!matches_blue_registration_id_fkey(id, persons(given_name, family_name, clubs(name, abbreviation))), ' +
         'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
@@ -221,6 +237,7 @@ describe('the public Pool bouts', () => {
         winnerSideId: 'team-nantes',
         redScore: 3,
         blueScore: 5,
+        ...ONE_ROUND,
         liceName: 'Piste 1',
         liceColorHex: '#123456',
       },
@@ -246,6 +263,7 @@ describe('the public Pool bouts', () => {
       liceColorHex: '#123456',
     };
     const added = {
+      ...ONE_ROUND,
       redSideId: 'reg-anna',
       redColour: null,
       redLogoUrl: null,

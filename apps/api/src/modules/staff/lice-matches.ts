@@ -9,6 +9,8 @@
  */
 
 import type { TournamentScoringConfig } from '@myclash/types';
+import type { ListBoard } from '@myclash/types/screen-board';
+import { LIST_BOARD_ROUNDS, LIST_BOARD_RULES, listBoardOf } from '../matches/list-board';
 import {
   boutSideLabels,
   sideNamesAndColours,
@@ -33,6 +35,8 @@ import { poolMatchSortKey } from '../phases/pool-match-sort';
 export const LICE_MATCH_SELECT =
   'id,status,scheduled_at,match_number_label,pool_id,red_score,blue_score,' +
   'red_registration_id,blue_registration_id,side_order,locked_at,' +
+  // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
+  `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
   'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json)),' +
   'pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
   'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
@@ -46,8 +50,8 @@ export const LICE_MATCH_SELECT =
  */
 export const LICE_MATCH_STATUSES = ['scheduled', 'running', 'paused', 'completed'] as const;
 
-/** One row of the piste's day. */
-export interface LiceMatchRow {
+/** One row of the piste's day. Its board fields (`ListBoard`): the bout card's duel pill. */
+export interface LiceMatchRow extends ListBoard {
   id: string;
   /** `scheduled` | `running` | `paused` | `completed` — never `voided`. */
   status: string;
@@ -147,6 +151,7 @@ export function mapLiceMatchRow(
     ...sideNamesAndColours(boutSideLabels(row as BoutSideEmbeds<never>)),
     redScore: (row['red_score'] as number | null) ?? 0,
     blueScore: (row['blue_score'] as number | null) ?? 0,
+    ...listBoardOf(row),
     // Already joined by LICE_MATCH_SELECT — the screen needs the id to reach
     // the tournament's pools and bracket, and the phase type to know which of
     // those two even exist.

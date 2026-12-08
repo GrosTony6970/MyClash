@@ -14,6 +14,7 @@ const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   match_number_label: 'M1',
   red_score: 0,
   blue_score: 0,
+  match_rules: { ruleset_config: {} },
   phases: {
     config_json: null,
     tournaments: { name: 'Sidesword Open', weapon: 'sidesword', scoring_config_json: null },
@@ -41,6 +42,7 @@ describe('LICE_MATCH_SELECT', () => {
     expect(LICE_MATCH_SELECT).toEqual(
       'id,status,scheduled_at,match_number_label,pool_id,red_score,blue_score,' +
         'red_registration_id,blue_registration_id,side_order,locked_at,' +
+        'red_round_wins, blue_round_wins, current_round,match_rules(ruleset_config),' +
         'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json)),' +
         'pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
         'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
@@ -197,6 +199,54 @@ describe('mapLiceMatchRow', () => {
     expect(mapLiceMatchRow(row(), []).weapon).toBe('sidesword');
     const noWeapon = row({ phases: { config_json: null, tournaments: { name: 'T' } } });
     expect(mapLiceMatchRow(noWeapon, []).weapon).toBeNull();
+  });
+
+  // Slice 6, B10b (call 44): the piste's bout card shows a running duel bout's pill. Lyon Blades
+  // lead 2 duels to 1, 3–2 in duel 2 of the Final; the bracket fights 4 duels, the finals 3.
+  describe('the board fields', () => {
+    const teamDuels = {
+      pool: { count: 4, fightAll: true },
+      bracket: { count: 4, fightAll: false },
+      finals: { count: 3, fightAll: false },
+    };
+    const final = (matchFormat: Record<string, unknown>) =>
+      row({
+        status: 'running',
+        match_number_label: 'Final',
+        red_score: 3,
+        blue_score: 2,
+        red_round_wins: 2,
+        blue_round_wins: 1,
+        current_round: 2,
+        match_rules: { ruleset_config: { matchFormat } },
+        phases: { type: 'single_elim', config_json: null, tournaments: { name: 'T' } },
+      });
+
+    it('a duel bout: its duels won, the flag, the duel and the finals’ count; its scores kept', () => {
+      expect(mapLiceMatchRow(final({ teamDuels }), [])).toMatchObject({
+        redScore: 3,
+        blueScore: 2,
+        redRoundWins: 2,
+        blueRoundWins: 1,
+        duels: true,
+        currentRound: 2,
+        duelCount: 3,
+      });
+    });
+
+    it('an individual best-of-3 is no duel bout, though it has round wins (the anti-goal)', () => {
+      const bestOf = { bestOf: { pool: 3, bracket: 3, finals: 3 } };
+      expect(mapLiceMatchRow(final(bestOf), [])).toMatchObject({
+        redScore: 3,
+        redRoundWins: 2,
+        duels: false,
+        duelCount: null,
+      });
+    });
+
+    it('sends no copy of the rules', () => {
+      expect(mapLiceMatchRow(final({ teamDuels }), [])).not.toHaveProperty('match_rules');
+    });
   });
 
   it('passes the tournament scoring config through for the corner colours', () => {

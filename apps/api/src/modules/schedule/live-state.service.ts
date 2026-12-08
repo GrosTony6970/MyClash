@@ -7,6 +7,8 @@ import {
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import type { BlockType, ProgrammeBlock } from '@myclash/types';
 import { isLiveStatus } from '@myclash/types';
+import type { ListBoard } from '@myclash/types/screen-board';
+import { LIST_BOARD_ROUNDS, LIST_BOARD_RULES, listBoardOf } from '../matches/list-board';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ROUND_CODE_EMBEDS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import {
@@ -29,7 +31,8 @@ import { boardClock, selectProgrammeBlocks } from './select-programme-block';
 
 type ProgrammePhase = 'pool' | 'swiss' | 'bracket' | 'finals';
 
-export interface LiveMatch {
+/** A bout on the hall board; its board fields (`ListBoard`): a duel bout's pill (call 44). */
+export interface LiveMatch extends ListBoard {
   id: string;
   /** The bout's code (`LSW-P4-M1`), never its stored label (`L1-PD-M01`). */
   roundCode: string;
@@ -242,11 +245,13 @@ export class LiveStateService {
       .from('matches')
       .select(
         'id,status,scheduled_at,match_number_label,lice_id,red_score,blue_score,' +
+          // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
+          `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
           'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
           'blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),' +
           `${TEAM_SIDE_EMBEDS},` +
           // `!inner` all the way to the Tournament, for `onlyPublicTournaments`.
-          'phases!inner(config_json,tournaments!inner(id,name,status,weapon)),' +
+          'phases!inner(type,config_json,tournaments!inner(id,name,status,weapon)),' +
           ROUND_CODE_EMBEDS,
       )
       .in('lice_id', liceIds)
@@ -287,6 +292,7 @@ export class LiveStateService {
       tournamentName: phases?.tournaments?.name ?? null,
       redScore: (m['red_score'] as number | null) ?? 0,
       blueScore: (m['blue_score'] as number | null) ?? 0,
+      ...listBoardOf(m),
     };
   }
 

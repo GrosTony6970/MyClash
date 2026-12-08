@@ -27,6 +27,20 @@ export interface BoardRow {
 }
 
 /**
+ * What an API list row of a bout carries for its board (calls 36, 44; the API's `listBoardOf`):
+ * the round-win columns (a duel bout's duels won), whether the bout's own copy runs a series of
+ * duels, its current round, and its phase's count of duels (null on a bout of no duels). The score
+ * fields stay the row's. Types only: nothing here ships.
+ */
+export interface ListBoard {
+  redRoundWins: number;
+  blueRoundWins: number;
+  duels: boolean;
+  currentRound: number;
+  duelCount: number | null;
+}
+
+/**
  * What a list that is not live prints for a bout (call 37): a duel bout's duels won, any other
  * bout's scores (an individual best-of keeps its last round's, the anti-goal).
  */

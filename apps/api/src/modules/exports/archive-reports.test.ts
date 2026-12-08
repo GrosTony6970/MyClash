@@ -12,12 +12,15 @@ import type { ArchiveRow, ArchiveTables } from './archive.types';
  */
 
 /**
- * The reports read exactly these eight members of `ArchiveTables`. Defaulting
+ * The reports read exactly these eleven members of `ArchiveTables`. Defaulting
  * all 41 would claim a dependency that does not exist; this list IS the report
- * module's read surface, and a report that starts reading a ninth table should
- * have to add it here.
+ * module's read surface, and a report that starts reading another table should
+ * have to add it here. `matchRules`: the copy that says a bout is a series of
+ * duels (slice 6, B10b); a bout here points at the copy of one round.
+ * `matchForfeits`: a duel bout's live forfeit policy, for its ranking points.
  */
 function tables(over: Partial<ArchiveTables> = {}): ArchiveTables {
+  const { matches = [], ...rest } = over;
   return {
     persons: [],
     registrations: [],
@@ -26,9 +29,11 @@ function tables(over: Partial<ArchiveTables> = {}): ArchiveTables {
     pools: [],
     bracketSlots: [],
     swissRounds: [],
-    matches: [],
+    matchRules: [{ id: 'rules-1', ruleset_config: {} }],
+    matchForfeits: [],
     exchanges: [],
-    ...over,
+    ...rest,
+    matches: matches.map((match) => ({ match_rules_id: 'rules-1', ...match })),
   } as ArchiveTables;
 }
 

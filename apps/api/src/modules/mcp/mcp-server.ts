@@ -255,7 +255,9 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         "A Tournament's pool tables (rank, fighter, club, the ruleset's numbers) and bracket " +
         'rounds, named by the Event slug (`event`) and the Tournament slug (`tournament`, from ' +
         'event_info). A Swiss Tournament lists no round standings: only `swiss`, that it runs ' +
-        'Swiss and how many rounds are done. Refuses a Tournament the person cannot see.',
+        'Swiss and how many rounds are done. A bout fought as a series of duels carries ' +
+        '`duels`: its `score` is the duels won, or, while it runs, the points of the duel on the ' +
+        'piste (`duels.running` names it). Refuses a Tournament the person cannot see.',
       inputSchema: { event: slug, tournament: slug },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

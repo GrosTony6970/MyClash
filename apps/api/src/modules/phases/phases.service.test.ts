@@ -2288,9 +2288,10 @@ describe('PhasesService', () => {
         phases: { rows: POOL_PHASES },
         tournaments: { rows: TOURNAMENTS },
         pools: { rows: POOLS },
-        // No `matches` seed: the bouts come from the view and their crews from
-        // referee_assignments (matches.referee_id is gone, 0209). A read of the raw
-        // table would throw here.
+        // The bouts come from the view and their crews from referee_assignments
+        // (matches.referee_id is gone, 0209). `matches` is read for the bouts'
+        // copies only, by id (slice 6, B10b: `phases.duels-reads.test.ts`).
+        matches: { rows: [] },
         // Read whenever the pool has bouts and the tournament has an event, so
         // it is declared by default; the crew tests below replace it.
         referee_assignments: { rows: [] },
@@ -2763,6 +2764,8 @@ describe('PhasesService', () => {
         status: 'pending',
         red_score: null,
         blue_score: null,
+        red_round_wins: 0,
+        blue_round_wins: 0,
         winner_registration_id: null,
         winner_team_id: null,
         phases: { tournament_id: 'tournament-1' },
@@ -2801,6 +2804,8 @@ describe('PhasesService', () => {
           status: 'completed',
           red_score: 5,
           blue_score: 3,
+          red_round_wins: 0,
+          blue_round_wins: 0,
           winner_registration_id: 'reg-blue',
           winner_team_id: null,
         },
@@ -2809,6 +2814,8 @@ describe('PhasesService', () => {
           status: 'pending',
           red_score: null,
           blue_score: null,
+          red_round_wins: 0,
+          blue_round_wins: 0,
           winner_registration_id: null,
           winner_team_id: null,
         },
@@ -2817,7 +2824,7 @@ describe('PhasesService', () => {
       // or lice_id — those should only come through the heavier
       // `pools-with-matches` endpoint that handles permissions properly.
       expect(selectsFor(supabase.from, 'matches')).toEqual([
-        'id, status, red_score, blue_score, winner_registration_id, winner_team_id, phases!inner(tournament_id)',
+        'id, status, red_score, blue_score, red_round_wins, blue_round_wins, winner_registration_id, winner_team_id, phases!inner(tournament_id)',
       ]);
     });
   });

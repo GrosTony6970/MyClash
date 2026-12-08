@@ -16,7 +16,10 @@
  * organiser picked (operator, 2026-10-15).
  */
 import { CSV_STANDARD, csvRow, formatRoundCode, roundCodeShapeFromConfig } from '@myclash/types';
-import { boutSideKey, sideName, winnerSideKey, type SideNames } from './archive-report-sides';
+import { boardOf } from '@myclash/types/screen-board';
+import { copyHoldsDuels } from '../matches/list-board';
+import { rankingsRows } from './archive-rankings';
+import { sideName, type SideNames } from './archive-report-sides';
 import type { ArchiveRow, ArchiveTables, TournamentArchiveReports } from './archive.types';
 
 /** One CSV report: its header, then a row per line. */
@@ -81,11 +84,15 @@ export function buildTournamentReportRows(
     teams: tables.teams.filter((row) => row['tournament_id'] === tournamentId),
   };
 
+  // Each bout's flag, read once from its copy: a bout with no copy is logged once, not per report.
+  const copies = copiesById(tables.matchRules);
+  const duelBouts = new Set(ids(matches.filter((match) => runsDuels(match, copies))));
+
   return {
     matches: matchesRows(matches, roundCodes),
     exchanges: exchangesRows(exchanges),
-    results: resultsRows(matches, names, roundCodes),
-    rankings: rankingsRows(matches, names),
+    results: resultsRows(matches, names, roundCodes, duelBouts),
+    rankings: rankingsRows(matches, names, duelBouts, tables.matchForfeits),
   };
 }
 
@@ -261,10 +268,36 @@ function exchangesRows(exchanges: ArchiveRow[]): ReportRows {
   ];
 }
 
+function copiesById(copies: ArchiveRow[]): Map<unknown, ArchiveRow> {
+  return new Map(copies.map((copy) => [copy['id'], copy]));
+}
+
+/** Does the bout's copy (its `match_rules` row in the archive) run a series of duels? */
+function runsDuels(match: ArchiveRow, copies: Map<unknown, ArchiveRow>): boolean {
+  const copy = copies.get(match['match_rules_id']) ?? null;
+  return copyHoldsDuels({ id: match['id'], match_rules: copy });
+}
+
+/**
+ * The two numbers an organiser reads for a bout (call 37, `boardOf`): a series of duels' duels
+ * won, any other bout's scores. Its copy (`match_rules`) says which; the raw report stays raw.
+ */
+function reportBoard(match: ArchiveRow, duels: boolean): [number, number] {
+  const { red, blue } = boardOf({
+    redScore: match['red_score'] as number,
+    blueScore: match['blue_score'] as number,
+    redRoundWins: match['red_round_wins'] as number | null,
+    blueRoundWins: match['blue_round_wins'] as number | null,
+    duels,
+  });
+  return [red, blue];
+}
+
 function resultsRows(
   matches: ArchiveRow[],
   names: SideNames,
   roundCodes: Map<string, string>,
+  duelBouts: Set<string>,
 ): ReportRows {
   // Human-readable report an organiser opens in Excel, so the columns are
   // named for the SIDES, not for a colour. `red`/`blue` here held fighter
@@ -287,66 +320,13 @@ function resultsRows(
       String(match['match_number_label'] ?? ''),
       sideName(match['red_registration_id'], match['red_team_id'], names),
       sideName(match['blue_registration_id'], match['blue_team_id'], names),
-      match['red_score'],
-      match['blue_score'],
+      ...reportBoard(match, duelBouts.has(match['id'] as string)),
       sideName(match['winner_registration_id'], match['winner_team_id'], names),
       // The winner cell is empty for every bout the engine gave no winner —
       // a time-out, a genuine draw and a double loss all read the same
       // without this. The organiser opens this one in Excel.
       String(match['end_reason'] ?? ''),
     ]),
-  ];
-}
-
-const NO_SCORE = Object.freeze({ wins: 0, pointsFor: 0, pointsAgainst: 0 });
-
-function rankingsRows(matches: ArchiveRow[], names: SideNames): ReportRows {
-  // The entrants are the sides the Tournament's bouts are fought by: its teams when it has any (a
-  // team Tournament's bouts hold no Registration), its Registrations otherwise.
-  const byTeam = names.teams.length > 0;
-  const entrants = byTeam ? names.teams : names.registrations;
-  const points = new Map<string, { wins: number; pointsFor: number; pointsAgainst: number }>();
-  for (const entrant of entrants) {
-    points.set(entrant['id'] as string, { wins: 0, pointsFor: 0, pointsAgainst: 0 });
-  }
-  for (const match of matches.filter((row) => row['status'] === 'completed')) {
-    const redId = boutSideKey(match, 'red');
-    const blueId = boutSideKey(match, 'blue');
-    if (!redId || !blueId) continue;
-    const red = points.get(redId);
-    const blue = points.get(blueId);
-    if (!red || !blue) continue;
-    const redScore = Number(match['red_score'] ?? 0);
-    const blueScore = Number(match['blue_score'] ?? 0);
-    red.pointsFor += redScore;
-    red.pointsAgainst += blueScore;
-    blue.pointsFor += blueScore;
-    blue.pointsAgainst += redScore;
-    const winnerId = winnerSideKey(match);
-    if (winnerId === redId) red.wins += 1;
-    if (winnerId === blueId) blue.wins += 1;
-  }
-  const ranked = [...entrants].sort((a, b) => {
-    const left = points.get(a['id'] as string) ?? NO_SCORE;
-    const right = points.get(b['id'] as string) ?? NO_SCORE;
-    return (
-      right.wins - left.wins ||
-      right.pointsFor - left.pointsFor ||
-      left.pointsAgainst - right.pointsAgainst
-    );
-  });
-  return [
-    ['rank', 'name', 'wins', 'points_for', 'points_against'],
-    ...ranked.map((entrant, index) => {
-      const score = points.get(entrant['id'] as string) ?? NO_SCORE;
-      return [
-        index + 1,
-        byTeam ? sideName(null, entrant['id'], names) : sideName(entrant['id'], null, names),
-        score.wins,
-        score.pointsFor,
-        score.pointsAgainst,
-      ];
-    }),
   ];
 }
 

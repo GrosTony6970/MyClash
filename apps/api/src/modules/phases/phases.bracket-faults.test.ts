@@ -199,6 +199,8 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
     winner_team_id: null,
     lice_id: 'lice-1',
     scheduled_at: null,
+    // Its copy, of one round (slice 6, B10b).
+    match_rules: { ruleset_config: {} },
   };
   const seed = (over: Record<string, TableSeed> = {}): Record<string, TableSeed> => ({
     phases: {
