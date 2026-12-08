@@ -68,6 +68,11 @@ export const pad = {
     whoFightsExtra: 'Qui combat le duel supplémentaire ?',
     fought: 'a combattu le duel {n}',
     pickEach: 'Choisissez qui combat pour chaque équipe.',
+    wrongFighter: 'Mauvais combattant',
+    wrongFighterFor: 'Mauvais combattant pour {team}',
+    wrongFighterTitle: 'Mauvais combattant · {team} · duel {n}',
+    wrongFighterExtraTitle: 'Mauvais combattant · {team} · duel supplémentaire',
+    wrongFighterHelp: "Seulement un membre qui n'a pas encore combattu.",
   },
   blind: {
     enterOrders: 'Saisir les ordres',

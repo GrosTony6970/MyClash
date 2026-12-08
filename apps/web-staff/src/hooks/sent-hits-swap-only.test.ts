@@ -276,7 +276,7 @@ describe('the swap cue counts the kept hit (the finding of spec 53)', () => {
   it('"Change fighter" answers k = 1', async () => {
     const tap = { matchFormat: SWAP_EVERY_3, counters: counters() };
 
-    expect(await changeOccasion(match, tap, 'red')).toMatchObject({
+    expect(await changeOccasion(match, tap, 'red', null)).toMatchObject({
       kind: 'change',
       corner: 'red',
       answer: { k: 1 },

@@ -17,13 +17,20 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 
 /**
  * The dialog's title: "Who starts?", "Who starts round 2?", "Who fights? Duel 2 of 3", "Who fights
- * the extra duel?", or "Change fighter · Lyon".
+ * the extra duel?", "Change fighter · Lyon", "Wrong Fighter · Lyon · duel 2", or "Wrong Fighter ·
+ * Lyon · extra duel".
  */
 function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
   const occasion = question?.occasion;
   if (occasion?.kind === 'duel') {
     if (occasion.duel > occasion.rounds) return t('pad.duel.whoFightsExtra');
     return t('pad.duel.whoFights', { n: occasion.duel, total: occasion.rounds });
+  }
+  if (question?.occasion.kind === 'wrong') {
+    const { teamName } = question.sides[0];
+    const { duel, rounds } = question.occasion;
+    if (duel > rounds) return t('pad.duel.wrongFighterExtraTitle', { team: teamName });
+    return t('pad.duel.wrongFighterTitle', { team: teamName, n: duel });
   }
   if (question?.occasion.kind === 'round') {
     return t('pad.whoStarts.titleRound', { round: question.occasion.round });
@@ -58,8 +65,9 @@ export function useFocusBackAfterPress(open: boolean, pressing: boolean) {
 
 /**
  * The fighter picker (slice 2b, calls 7 and 8): "Who starts?" asks both named sides at once, at the
- * Start of a team bout and at each "Start round N"; "Change fighter" asks its one side at a halt.
- * The logic is `useFighterPicker`; this draws it.
+ * Start of a team bout and at each "Start round N"; "Change fighter" asks its one side at a halt,
+ * and so does "Wrong Fighter" on a series of duels (ruling 1309). The logic is `useFighterPicker`;
+ * this draws it.
  *
  * It is the shared `Modal`, so the Space bar leaves the clock alone while it is up (`MatchView`).
  * At a round break it opens over the break's screen; Cancel goes back to it. Cancel comes FIRST
@@ -72,7 +80,7 @@ export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
   const title = titleOf(question, t);
   const kind = question?.occasion.kind;
   const waiting =
-    kind === 'change'
+    kind === 'change' || kind === 'wrong'
       ? t('pad.changeFighter.pick')
       : t(kind === 'duel' ? 'pad.duel.pickEach' : 'pad.whoStarts.pickEach');
   return (
@@ -83,6 +91,10 @@ export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
       footer={<Footer picker={picker} />}
     >
       <div className="flex flex-col gap-4">
+        {/* "Wrong Fighter" lists only who has not fought (ruling 1243): it says so. */}
+        {kind === 'wrong' && (
+          <p className="text-sm text-foreground-secondary">{t('pad.duel.wrongFighterHelp')}</p>
+        )}
         {question?.sides.map((side) => (
           <SideList
             key={side.corner}

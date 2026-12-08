@@ -90,6 +90,13 @@ export const pad = {
     // A member who fought another duel of this Match: she cannot fight this one (ruling 1243).
     fought: 'fought duel {n}',
     pickEach: 'Pick who fights for each team.',
+    // At a halt of a running duel, in place of "Change fighter" (ruling 1309). `{team}`: a team's
+    // name; `{n}`: the duel.
+    wrongFighter: 'Wrong Fighter',
+    wrongFighterFor: 'Wrong Fighter for {team}',
+    wrongFighterTitle: 'Wrong Fighter · {team} · duel {n}',
+    wrongFighterExtraTitle: 'Wrong Fighter · {team} · extra duel',
+    wrongFighterHelp: 'Only a member who has not fought.',
   },
   // A blind line-up (slice 5, rulings 1252-1257): each team's Order entered at the Start, the
   // first one hidden until the second is entered, then both shown. `{team}`: a team's name;

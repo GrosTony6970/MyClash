@@ -138,6 +138,40 @@ describe('"Who fights?"', () => {
   });
 });
 
+describe('"Wrong Fighter" (B3, ruling 1309)', () => {
+  it('asks Lyon alone, titled with the duel, says who is listed, and lists who has not fought', async () => {
+    // Anna fought duel 1; Ben was confirmed for duel 2.
+    await keepList('m1', 'lineups', [
+      lineupRow({ duel: 1 }),
+      lineupRow({ id: 'lu-2', turn: 2, position: 2, teamSlotId: 'slot-ben', name: 'Ben', duel: 2 }),
+    ]);
+    await draw({ ...BLIND, status: 'paused' });
+    const plan = { rounds: 3, fightAll: true, extra: false, duels: true };
+
+    await act(async () => screen.picker!.askChange('red', { plan, round: 2 }));
+    await until(() => dialogs() > 0, 'a dialog opens');
+
+    expect(titleOf()).toBe('Wrong Fighter · Lyon · duel 2');
+    expect(dialog()?.textContent).toContain('Only a member who has not fought.');
+    expect(lyonEntries().map((one) => one.textContent)).toEqual([
+      expect.stringContaining('Chloé'),
+      expect.stringContaining('Dan'),
+    ]);
+    expect(dialog()?.querySelectorAll('[data-corner="blue"]')).toHaveLength(0);
+    expect(checked()).toEqual([]);
+  });
+
+  it('in the extra duel, says "extra duel" as "Who fights?" does', async () => {
+    await draw({ ...BLIND, status: 'paused' });
+    const plan = { rounds: 3, fightAll: true, extra: true, duels: true };
+
+    await act(async () => screen.picker!.askChange('red', { plan, round: 4 }));
+    await until(() => dialogs() > 0, 'a dialog opens');
+
+    expect(titleOf()).toBe('Wrong Fighter · Lyon · extra duel');
+  });
+});
+
 describe('the blind entry at duel 1 (correction 6)', () => {
   async function enterBoth(): Promise<void> {
     await click('Confirm');

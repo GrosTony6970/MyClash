@@ -277,7 +277,7 @@ describe('"Change fighter" at a halt', () => {
   /** Opens "Change fighter · Lyon" at `seconds`, as the button does, and confirms Ben. */
   async function changeToBen(seconds: number) {
     const tap = { matchFormat: ALTERNATING_30S, counters: at(seconds) };
-    const occasion = await changeOccasion(TEAM_BOUT, tap, 'red');
+    const occasion = await changeOccasion(TEAM_BOUT, tap, 'red', null);
     let opened: WhoStartsQuestion | null = null;
     await askThen(
       TEAM_BOUT,

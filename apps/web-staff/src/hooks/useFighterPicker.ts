@@ -49,6 +49,7 @@ import {
   type AskOccasion,
   type PickerQuestion,
   type Proceed,
+  type RunningRound,
 } from './fighter-picker-taps';
 import { useAsk, type OrdersAsk } from './use-ask';
 
@@ -78,8 +79,12 @@ export interface FighterPicker {
   pressing: boolean;
   /** At the Start, or "Start round N": asks, or runs `proceed` at once. */
   ask: (occasion: AskOccasion, proceed: Proceed) => Promise<void>;
-  /** "Change fighter" for one side, at a halt (call 8): asks; Confirm writes the change only. */
-  askChange: (corner: PickerCorner) => Promise<void>;
+  /**
+   * "Change fighter" for one side, at a halt (call 8): asks; Confirm writes the change only. On a
+   * series of duels (`running`: the pad's plan and open round) it asks "Wrong Fighter" (B3).
+   * `running` is required; null only where no plan is known (the hook's tests of before slice 6).
+   */
+  askChange: (corner: PickerCorner, running: RunningRound | null) => Promise<void>;
   pick: (corner: PickerCorner, key: string) => void;
   confirm: () => Promise<void>;
   /** Cancel, and the window's "Back": writes nothing and runs nothing. */
@@ -196,13 +201,16 @@ function useSwapAsks(
     },
     [match, pressing, swapTap, open, setError, t],
   );
-  // Nothing follows a change of fighter: the clock stays halted until the official resumes.
+  // Nothing follows a change of fighter: the clock stays halted until the official resumes. On a
+  // duel bout "Wrong Fighter" reads no swap (`changeOccasion`), so the catch is the relay's alone.
   const askChange = useCallback(
-    async (corner: PickerCorner) => {
-      const occasion = await changeOccasion(match, swapTap.current, corner).catch((err) => {
-        console.error('[pad] the swaps due could not be read on the tablet', err);
-        return { kind: 'change', corner } as const;
-      });
+    async (corner: PickerCorner, running: RunningRound | null) => {
+      const occasion = await changeOccasion(match, swapTap.current, corner, running).catch(
+        (err) => {
+          console.error('[pad] the swaps due could not be read on the tablet', err);
+          return { kind: 'change', corner } as const;
+        },
+      );
       await ask(occasion, () => undefined);
     },
     [ask, match, swapTap],

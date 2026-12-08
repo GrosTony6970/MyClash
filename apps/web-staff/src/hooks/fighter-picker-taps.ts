@@ -4,7 +4,7 @@
  * dialogs' state, calls these, and re-exports them. What is pure lives in `lib/fighter-picker.ts`;
  * these read and write the tablet's store (Dexie), so they work with no network.
  */
-import type { MatchFormatConfig } from '@myclash/types';
+import type { MatchFormatConfig, SeriesPlan } from '@myclash/types';
 import { orderOf, placeOneOf, type DeclaredOrders } from '@myclash/types/lineups';
 import type { SwapCounters } from '@myclash/types/team-swap';
 import type { MatchInfo } from '../components/MatchView';
@@ -58,7 +58,7 @@ export function questionFor(
   occasion: WhoStartsOccasion,
 ): Promise<WhoStartsQuestion | null> {
   if (namedCorners(match).length === 0) return Promise.resolve(null);
-  const duel = occasion.kind === 'duel' ? occasion.duel : null;
+  const duel = 'duel' in occasion ? occasion.duel : null;
   return readStandingRows(match.id, boutTeamIds(match), duel).then(({ union, standing, orders }) =>
     questionOf(match, union, occasion, standing, orders),
   );
@@ -271,15 +271,29 @@ export async function askSwapThen(
   return undefined;
 }
 
+/** The pad's one plan of the bout and its open round at a tap (`series.round`). */
+export interface RunningRound {
+  plan: SeriesPlan;
+  round: number;
+}
+
 /**
  * "Change fighter" for `corner`, carrying the swap due on that side at the tap, if any, and under
- * survivor the numbers used up, which its proposal skips.
+ * survivor the numbers used up, which its proposal skips. On a series of duels (`running`'s plan)
+ * it is "Wrong Fighter" in the open duel (ruling 1309): a Reserve takes only a duel not started
+ * (ruling 1243), and no swap is due on a duel bout (a swap rule beside duels is refused, T4), so
+ * nothing is read. `running` is REQUIRED (null: no plan known, the swap tests of before slice 6),
+ * so a caller that forgets it does not compile: it would ask a relay change on a duel bout.
  */
 export async function changeOccasion(
   match: MatchInfo,
   tap: SwapTap | null,
   corner: PickerCorner,
+  running: RunningRound | null,
 ): Promise<AskOccasion> {
+  if (running?.plan.duels) {
+    return { kind: 'wrong', corner, duel: running.round, rounds: running.plan.rounds };
+  }
   const due = tap ? await dueAtTap(match, tap.matchFormat, tap.counters) : [];
   const answer = due.find(({ color }) => color === corner)?.due;
   const usedUp = tap && usedUpOf(tap.matchFormat, tap.counters);

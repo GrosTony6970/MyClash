@@ -1,14 +1,15 @@
 /**
  * "Who fights?" (slice 6, calls 28 and 30; rulings 1242, 1243, 1308), pure: one side's question
- * at a duel's Start, and the one place a Start's occasion is built. The pre-choice and who fought
- * are `@myclash/types/duels`' (one owner for the pad and the TV); this file maps them onto the
- * picker's list (`lib/fighter-picker.ts`, which hands a duel occasion here).
+ * at a duel's Start, "Wrong Fighter"'s at a halt in it (ruling 1309), and the one place a Start's
+ * occasion is built. The pre-choice and who fought are `@myclash/types/duels`' (one owner for the
+ * pad and the TV); this file maps them onto the picker's list (`lib/fighter-picker.ts`, which
+ * hands a duel occasion here).
  */
 import type { SeriesPlan } from '@myclash/types';
-import { duelDefaultOf, duelNumberOf, foughtIn } from '@myclash/types/duels';
+import { duelDefaultOf, duelNumberOf, duelPairOf, foughtIn } from '@myclash/types/duels';
 import type { BoutTeam, SlotStamp, TeamOrder } from '@myclash/types/lineups';
 import type { UnionRow } from '../offline/kept-lineups';
-import type { PickerEntry, SideQuestion, WhoStartsOccasion } from './fighter-picker';
+import type { PickerCorner, PickerEntry, SideQuestion, WhoStartsOccasion } from './fighter-picker';
 
 /**
  * The occasion of the Start of round `round` (the bout's Start is round 1): "Who fights?" for
@@ -72,4 +73,31 @@ export function duelSideOf(
   }
   const chosen = entryOf(entries, duelDefaultOf(team, rows, side.teamId, duel, order, rounds));
   return { ...side, entries, chosen, number: duelNumberOf(order, duel), fought };
+}
+
+/**
+ * "Wrong Fighter" (ruling 1309; call 39): its one side (`corner`), at a halt of the running duel
+ * `duel`; the other side is not asked. It lists the side's entries but the Fighter on (the duel's
+ * pair, `duelPairOf`) and each member who fought another regular duel (`foughtIn`; nobody in the
+ * extra duel, ruling 1308, so there every entry but the one on). A seat with no member is listed
+ * by the rule "Who fights?" lists it by (`offeredIn`, call 47). Nothing is pre-chosen. The pick is a change of this same duel
+ * (`changesOf`): the duel's pair moves, and nothing is written on its hits (ruling 1178). `rows`
+ * is the tablet's union.
+ */
+export function wrongSideOf(
+  side: Omit<SideQuestion, 'chosen' | 'number' | 'fought'>,
+  rows: readonly UnionRow[],
+  order: TeamOrder | null,
+  { corner, duel, rounds }: { corner: PickerCorner; duel: number; rounds: number },
+): SideQuestion[] {
+  if (side.corner !== corner) return [];
+  const fought = foughtIn(rows, side.teamId, duel, rounds);
+  const on = entryOf(side.entries, duelPairOf(rows, side.teamId, duel));
+  const entries = side.entries.filter(
+    (entry) =>
+      entry.key !== on &&
+      offeredIn(entry, order, { duel, rounds }) &&
+      (entry.teamSlotId === null || !fought.has(entry.teamSlotId)),
+  );
+  return [{ ...side, entries, chosen: null, number: duelNumberOf(order, duel) }];
 }

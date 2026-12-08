@@ -45,7 +45,7 @@ import type { ClockStatus } from '../components/scoreboard-clock';
 import type { UnionRow } from '../offline/kept-lineups';
 import type { LineupPick } from '../offline/lineup-turn';
 import { namedMembers } from './bout-read';
-import { duelSideOf } from './duel-picker';
+import { duelSideOf, wrongSideOf } from './duel-picker';
 import { boutNames } from './held-hit';
 import { declaredNumberOf, firstNumberOf, reserveNumberOf } from './reserve-number';
 import type { SwapDueSide } from './swap-cue';
@@ -96,12 +96,14 @@ export interface SwapOccasion {
  * Why the picker asks. "Change fighter" opened while a swap is due on its side carries that swap
  * (`answer`): its Confirm answers it. Opened with nothing due it answers nothing (a manual change
  * never moves the next swap). Under survivor it carries the numbers used up (`usedUp`).
+ * On a duel bout it is "Wrong Fighter" (`wrong`) in the open duel (ruling 1309; `wrongSideOf`).
  */
 export type WhoStartsOccasion =
   | { kind: 'start' }
   | { kind: 'round'; round: number }
   | { kind: 'duel'; duel: number; rounds: number }
   | { kind: 'change'; corner: PickerCorner; answer?: SwapDue; usedUp?: UsedUp }
+  | { kind: 'wrong'; corner: PickerCorner; duel: number; rounds: number }
   | SwapOccasion;
 
 export interface WhoStartsQuestion {
@@ -264,9 +266,10 @@ export function questionOf(
     const entries = pickerEntries(team);
     const before = standing[teamId] ?? union;
     const order = orderOf(orders, teamId);
-    const duel = occasion.kind === 'duel' ? occasion : null;
+    const duel = 'duel' in occasion ? occasion : null;
     const taken = takenBy(entries, before, teamId, order, duel);
     const side = { corner, teamId, teamName, entries, taken };
+    if (occasion.kind === 'wrong') return wrongSideOf(side, union, order, occasion);
     if (duel) return [duelSideOf(side, team, union, order, duel)];
     // "Swap due" asks each due side as "Change fighter" asks its one: on the next Fighter.
     if (occasion.kind === 'change' || occasion.kind === 'swap') {
@@ -361,7 +364,7 @@ export function changesOf(
   { occasion, sides }: { occasion: WhoStartsOccasion; sides: readonly SideQuestion[] },
   picks: WhoStartsPicks,
 ): LineupPick[] {
-  const duel = occasion.kind === 'duel' ? { duel: occasion.duel, rounds: occasion.rounds } : {};
+  const duel = 'duel' in occasion ? { duel: occasion.duel, rounds: occasion.rounds } : {};
   return sides.flatMap((side): LineupPick[] => {
     const entry = pickedEntry(side, picks);
     if (!entry) return [];

@@ -11,7 +11,7 @@ import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPaus
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { SwapDueDialog } from './SwapDueDialog';
 import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
-import { ChangeFighterButton } from './ChangeFighterButton';
+import { ChangeFighterButton, fighterButtonLabel, fighterButtonLive } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
@@ -863,9 +863,10 @@ export function MatchView({
     namedCorners(match).includes(corner) && (
       <ChangeFighterButton
         teamName={corner === 'red' ? redName : blueName}
-        live={changeLive}
+        live={fighterButtonLive(changeLive, plan, series.awaitingStart)}
         due={swapCue.light[corner] !== null}
-        onTap={() => void whoStarts.askChange(corner)}
+        label={fighterButtonLabel(plan)}
+        onTap={() => void whoStarts.askChange(corner, { plan, round: series.round })}
       />
     );
   const swapDoneOf = (corner: PickerCorner) =>

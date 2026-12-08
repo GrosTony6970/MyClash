@@ -154,6 +154,7 @@ const changeAt = (match: MatchInfo, matchFormat: MatchFormatConfig, series: PadS
       },
     },
     'red',
+    null,
   );
 
 describe('with no memory, the count is the round shown’s rows, placed as `padSeries` places them', () => {
