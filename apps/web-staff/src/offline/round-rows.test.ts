@@ -194,6 +194,22 @@ describe('the undo', () => {
     expect(takeBack).not.toHaveBeenCalled();
     expect(await queued()).toEqual(['round advance 2']);
   });
+
+  // Slice 6: a series of duels says "nothing of this duel is left to undo".
+  it('says "duel" on a series of duels', async () => {
+    await addRound('advance', 2);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+
+    const outcome = await undoLastEntry({
+      apiUrl: 'http://localhost:4000',
+      matchId: 'm1',
+      t: (key) => key,
+      takeBack: vi.fn(),
+      duels: true,
+    });
+
+    expect(outcome).toEqual({ kind: 'failed', message: 'scoring.rounds.undoStopsAtDuel' });
+  });
 });
 
 describe('a held round press put back in the queue', () => {

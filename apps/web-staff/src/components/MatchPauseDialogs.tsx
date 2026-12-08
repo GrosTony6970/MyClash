@@ -1,6 +1,7 @@
 'use client';
 
 import { Modal } from '@myclash/ui';
+import type { SeriesPlan } from '@myclash/types';
 import { CornerDot } from './CornerDot';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { UndoLast } from '../hooks/useUndoLast';
@@ -70,6 +71,8 @@ interface ResumeGuardDialogProps {
   onContinue: () => void;
   /** A best-of bout: the End of this warning ends the ROUND, and says so. */
   endsRound: boolean;
+  /** A series of duels (the plan's `duels`): the round it ends is a duel, and it says "duel". */
+  duels: boolean;
   onEnd: () => void;
 }
 
@@ -83,13 +86,14 @@ interface ResumeGuardDialogProps {
  *
  * On a best-of bout the End reads "End round" (operator, 2026-10-10). It read
  * "End match" and ended the clock: the bout was completed with no winner and
- * no round closed.
+ * no round closed. A series of duels says "End duel", as its End button does (slice 6).
  */
 export function ResumeGuardDialog({
   open,
   onClose,
   onContinue,
   endsRound,
+  duels,
   onEnd,
 }: ResumeGuardDialogProps) {
   const { t } = useI18n();
@@ -112,7 +116,9 @@ export function ResumeGuardDialog({
             onClick={onEnd}
             className="min-h-[44px] rounded-lg border-2 border-danger bg-danger/15 px-4 py-2 text-sm font-bold text-danger hover:bg-danger/30"
           >
-            {t(endsRound ? 'scoring.rounds.endRound' : 'scoring.resumeGuard.endMatch')}
+            {duels
+              ? t('scoring.rounds.endDuel')
+              : t(endsRound ? 'scoring.rounds.endRound' : 'scoring.resumeGuard.endMatch')}
           </button>
           <button
             type="button"
@@ -125,7 +131,9 @@ export function ResumeGuardDialog({
       }
     >
       <p className="text-sm text-foreground-secondary">
-        {t(endsRound ? 'scoring.resumeGuard.messageRound' : 'scoring.resumeGuard.message')}
+        {duels
+          ? t('scoring.resumeGuard.messageDuel')
+          : t(endsRound ? 'scoring.resumeGuard.messageRound' : 'scoring.resumeGuard.message')}
       </p>
     </Modal>
   );
@@ -140,6 +148,8 @@ const staysOpen = () => {};
 
 interface RoundBreakDialogProps {
   open: boolean;
+  /** The screen's one plan: a series of duels words the break as duels (no next pair, call 34). */
+  plan: SeriesPlan;
   /** The round that just closed. */
   round: number;
   /** The ROUND's winner, or null when the row does not say. `hex` is their corner's colour. */
@@ -162,7 +172,24 @@ interface RoundBreakDialogProps {
   onStart: () => void;
 }
 
-/** The round's winner, in the page's ink, beside their corner's colour (D38). */
+/** The break's title: the round's; a duel's names its winner's team, or says it was drawn. */
+function breakTitle(
+  t: ReturnType<typeof useI18n>['t'],
+  plan: SeriesPlan,
+  round: number,
+  winner: RoundBreakDialogProps['winner'],
+) {
+  const at = { round: String(round) };
+  if (!plan.duels) return t('scoring.rounds.roundComplete', at);
+  return winner
+    ? t('scoring.rounds.duelComplete', { ...at, team: winner.name })
+    : t('scoring.rounds.duelDrawn', at);
+}
+
+/**
+ * The round's winner, in the page's ink, beside their corner's colour (D38). Not on a duel's break:
+ * its title names the winner's team already.
+ */
 function RoundWinner({ name, hex }: { name: string; hex: string }) {
   return (
     <p className="mb-2 inline-flex items-center gap-2 text-2xl font-black text-foreground">
@@ -174,11 +201,18 @@ function RoundWinner({ name, hex }: { name: string; hex: string }) {
 }
 
 /** The rounds each side has won, each beside its side's colour (D38: the colour is never the ink). */
-function SeriesTally({ red, blue }: { red: [number, string]; blue: [number, string] }) {
-  const { t } = useI18n();
+function SeriesTally({
+  label,
+  red,
+  blue,
+}: {
+  label: string;
+  red: [number, string];
+  blue: [number, string];
+}) {
   return (
     <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground-secondary">
-      {t('scoring.rounds.seriesTally')}
+      {label}
       <CornerDot hex={red[1]} />
       <span className="text-foreground">{red[0]}</span>
       {' – '}
@@ -229,6 +263,7 @@ function ClosedOnTablet() {
  */
 export function RoundBreakDialog({
   open,
+  plan,
   round,
   winner,
   redScore,
@@ -249,23 +284,27 @@ export function RoundBreakDialog({
     <Modal
       open={open}
       onClose={staysOpen}
-      title={t('scoring.rounds.roundComplete', { round: String(round) })}
+      title={breakTitle(t, plan, round, winner)}
       footer={
         <div className="flex w-full flex-col gap-3">
           <div className="flex justify-end gap-2">
-            <RoundBreakButtons round={round} undo={undo} onStart={onStart} />
+            <RoundBreakButtons plan={plan} round={round} undo={undo} onStart={onStart} />
           </div>
           <ProtestPair {...protests} />
         </div>
       }
     >
       <div className="text-center">
-        {winner && <RoundWinner name={winner.name} hex={winner.hex} />}
+        {winner && !plan.duels && <RoundWinner name={winner.name} hex={winner.hex} />}
         <p className="mb-4 font-mono text-2xl font-bold text-foreground-secondary">
           {redScore} – {blueScore}
         </p>
         {unconfirmed && <ClosedOnTablet />}
-        <SeriesTally red={[redRoundWins, redColor]} blue={[blueRoundWins, blueColor]} />
+        <SeriesTally
+          label={t(plan.duels ? 'scoring.rounds.duelsTally' : 'scoring.rounds.seriesTally')}
+          red={[redRoundWins, redColor]}
+          blue={[blueRoundWins, blueColor]}
+        />
         {error && <p className="mt-3 text-sm font-normal text-danger">{error}</p>}
         <UndoSaid undo={undo} undone={undone} />
       </div>
@@ -302,11 +341,19 @@ function UndoSaid({ undo, undone }: Pick<RoundBreakDialogProps, 'undo' | 'undone
 
 /** The two buttons of the round break, "Start round" FIRST: the dialog gives it the focus. */
 function RoundBreakButtons({
+  plan,
   round,
   undo,
   onStart,
-}: Pick<RoundBreakDialogProps, 'round' | 'undo' | 'onStart'>) {
+}: Pick<RoundBreakDialogProps, 'plan' | 'round' | 'undo' | 'onStart'>) {
   const { t } = useI18n();
+  const next = { round: String(round + 1) };
+  // Past the plan's count, the next duel is the extra one.
+  const start = !plan.duels
+    ? t('scoring.rounds.startRound', next)
+    : round + 1 > plan.rounds
+      ? t('scoring.rounds.startExtraDuel')
+      : t('scoring.rounds.startDuel', next);
   return (
     <>
       <button
@@ -315,7 +362,7 @@ function RoundBreakButtons({
         onClick={onStart}
         className="min-h-[44px] rounded-lg border-2 border-info bg-info/15 px-6 py-2 text-sm font-bold text-info hover:bg-info/30"
       >
-        {t('scoring.rounds.startRound', { round: String(round + 1) })} →
+        {start} →
       </button>
       <button
         type="button"

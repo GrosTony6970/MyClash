@@ -43,6 +43,8 @@ interface UndoLastArgs {
    */
   syncEngine: SyncEngine | null | undefined;
   t: Translate;
+  /** A series of duels (the plan's `duels`): "nothing of this duel is left to undo". */
+  duels: boolean;
   /** Reads the server's hits again. */
   refreshExchanges: () => void;
   /** Called after the undo took an entry back, or found the bout's list old. */
@@ -85,13 +87,18 @@ function useSaid(scope: string) {
   return { here, setSaid };
 }
 
+/** Where the last undo landed, dropped the same way when the bout moves on. */
+function useLanded(scope: string) {
+  const [landedIn, setLandedIn] = useState<string | null>(null);
+  if (landedIn !== null && landedIn !== scope) setLandedIn(null);
+  return [landedIn, setLandedIn] as const;
+}
+
 export function useUndoLast(args: UndoLastArgs): UndoLast {
   const { apiUrl, matchId, syncEngine, t, refreshExchanges, onUndone, scope, once } = args;
   const [busy, setBusy] = useState(false);
   const { here, setSaid } = useSaid(scope);
-  const [landedIn, setLandedIn] = useState<string | null>(null);
-  // What landed is dropped the same way when the bout moves on.
-  if (landedIn !== null && landedIn !== scope) setLandedIn(null);
+  const [landedIn, setLandedIn] = useLanded(scope);
   const setError = (error: string) => setSaid({ scope, error });
   const setNotice = (notice: string) => setSaid({ scope, notice });
 
@@ -104,6 +111,7 @@ export function useUndoLast(args: UndoLastArgs): UndoLast {
         matchId,
         t,
         takeBack: (entry) => (syncEngine ? syncEngine.takeBack(entry) : takeBack(entry)),
+        duels: args.duels,
       });
       if (outcome.kind === 'failed') {
         // No message: the bout holds no entry, so this list is old. Read it again.

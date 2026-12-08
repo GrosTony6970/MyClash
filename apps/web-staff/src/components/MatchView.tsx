@@ -757,7 +757,7 @@ export function MatchView({
   // The oldest row of this bout the server refused that holds its bout (a
   // press, a hit, a card): said at the clock, with the way out. The rows of
   // this bout wait behind it until the inbox acts.
-  const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);
+  const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t, plan.duels);
 
   // A hit or a card was written on the tablet. The press reads nothing from
   // the server (ruling 316): the engine says the new count, which shows the
@@ -781,6 +781,7 @@ export function MatchView({
     t,
     refreshExchanges: scoring.refreshExchanges,
     onUndone: handleExchangeVoided,
+    duels: plan.duels,
     scope: `${series.round}/${String(series.awaitingStart)}`,
     once: series.awaitingStart,
     describe: (entry) => entryLine(entry, { scoring, match, config: scoringConfig, t }),
@@ -911,7 +912,9 @@ export function MatchView({
   const closedRound = series.closed.find((round) => round.round === series.round) ?? null;
   // A round "End round" closed stays closed after an undo: the screen stays up, and says so.
   const undone =
-    undo.took && closedRound?.onTime ? roundStaysClosed(undo.took.label, series.round, t) : null;
+    undo.took && closedRound?.onTime
+      ? roundStaysClosed(undo.took.label, series.round, t, plan.duels)
+      : null;
   const roundWinner = closedRound?.winnerColor
     ? {
         name: closedRound.winnerColor === 'red' ? redName : blueName,
@@ -965,6 +968,7 @@ export function MatchView({
         next={nextMatch}
         onOpenCorrections={() => setDrawerOpen(true)}
         roundsRun={isBestOf}
+        plan={plan}
         bestOf={bestOf}
         currentRound={series.round}
         redRoundWins={series.redRoundWins}
@@ -1106,6 +1110,7 @@ export function MatchView({
           scoring={scoring}
           undo={undo}
           isBestOf={isBestOf}
+          duels={plan.duels}
           currentRound={series.round}
           redRoundWins={series.redRoundWins}
           blueRoundWins={series.blueRoundWins}
@@ -1187,6 +1192,7 @@ export function MatchView({
       <ResumeGuardDialog
         open={pendingResume !== null}
         endsRound={isBestOf}
+        duels={plan.duels}
         onClose={() => setPendingResume(null)}
         onContinue={() => {
           const action = pendingResume;
@@ -1222,6 +1228,7 @@ export function MatchView({
           bout once "Who starts?" over it is answered (Cancel leaves it up). */}
       <RoundBreakDialog
         open={isBestOf && series.awaitingStart && boutClock?.status !== 'ended'}
+        plan={plan}
         round={series.round}
         winner={roundWinner}
         redScore={redScore}
@@ -1256,6 +1263,7 @@ export function MatchView({
           redScore={shownResult.red}
           blueScore={shownResult.blue}
           rounds={seriesDecided ? series.closed : undefined}
+          duels={plan.duels}
           winnerSideId={sideIds.winnerSideId}
           endReason={match.endReason}
           resultReason={resultReason}

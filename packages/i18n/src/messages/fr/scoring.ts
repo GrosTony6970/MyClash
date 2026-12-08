@@ -545,6 +545,8 @@ export const scoring = {
       'Selon le règlement le chrono ne devrait pas être relancé (limite atteinte ou zone de soft clock). Continuer quand même, ou terminer le match ?',
     messageRound:
       'Selon le règlement le chrono ne devrait pas être relancé (limite atteinte ou zone de soft clock). Continuer quand même, ou terminer la manche ?',
+    messageDuel:
+      'Selon le règlement le chrono ne devrait pas être relancé (limite atteinte ou zone de soft clock). Continuer quand même, ou terminer le duel ?',
     continueAnyway: 'Continuer quand même',
     endMatch: 'Terminer le match',
   },
@@ -554,6 +556,7 @@ export const scoring = {
     close: 'Fermer',
     notConfirmed: 'Terminé sur cette tablette. Le serveur ne l’a pas encore confirmé.',
     roundPoints: 'Points par manche :',
+    duelPoints: 'Points par duel :',
   },
   boutFlow: {
     title: 'Déroulé du combat',
@@ -575,11 +578,24 @@ export const scoring = {
     startRound: 'Démarrer la manche {round}',
     startNextRoundFirst: "Cette manche est terminée. Démarrez d'abord la manche suivante.",
     endRound: 'Terminer la manche',
+    duelCounter: 'Duel {current} sur {total}',
+    extraDuel: 'Duel supplémentaire',
+    duelsTally: 'Duels',
+    duelComplete: 'Duel {round} : {team}',
+    duelDrawn: 'Duel {round} : nul',
+    startDuel: 'Démarrer le duel {round}',
+    startExtraDuel: 'Démarrer le duel supplémentaire',
+    startNextDuelFirst: "Ce duel est terminé. Démarrez d'abord le duel suivant.",
+    endDuel: 'Terminer le duel',
     closedOnTablet: 'Terminée sur cette tablette, non confirmée.',
     undoStopsAtRound:
       'Les saisies d’avant cette manche sont closes avec leur manche sur cette tablette. Il ne reste rien à annuler dans cette manche.',
     undoneStaysClosed: 'Annulé : {entry}. La manche {round} reste terminée.',
     undoneUnnamedStaysClosed: 'La dernière saisie est annulée. La manche {round} reste terminée.',
+    undoStopsAtDuel:
+      'Les saisies d’avant ce duel sont closes avec leur duel sur cette tablette. Il ne reste rien à annuler dans ce duel.',
+    undoneDuelStaysClosed: 'Annulé : {entry}. Le duel {round} reste terminé.',
+    undoneUnnamedDuelStaysClosed: 'La dernière saisie est annulée. Le duel {round} reste terminé.',
   },
   level: {
     refusedExtraTime: 'Scores à égalité. Jouez {seconds}s de prolongation.',

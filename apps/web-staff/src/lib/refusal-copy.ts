@@ -94,6 +94,7 @@ export const SURVIVOR_NOT_OVER = 'pad.swap.survivorNotOver';
 const RESET_AFTER_LEVEL_STEP = 'scoring.level.resetRefused';
 const SESSION_ENDED = 'scoring.corrections.sessionEnded';
 const START_NEXT_ROUND_FIRST = 'scoring.rounds.startNextRoundFirst';
+const START_NEXT_DUEL_FIRST = 'scoring.rounds.startNextDuelFirst';
 const HELD_PRESS_BOUT_COMPLETED = 'scoring.quarantine.pressBoutCompleted';
 const HELD_PRESS_OUT_OF_ORDER = 'scoring.quarantine.pressOutOfOrder';
 const HELD_PRESS_TOO_OLD = 'scoring.quarantine.pressTooOld';
@@ -266,10 +267,13 @@ const HELD_BY_KIND = new Map([
  * own words, which are the useful part there. An End pressed on a survivor bout
  * (`endScore.survivor`) that the server refuses `time_not_finished` gets
  * survivor's words: no team is out (rulings 1289, 1290), never a level board.
+ * `duels`: the bout runs a series of duels (its screen's plan, or its kept copy's
+ * in the inbox): a Start held between two duels says "duel".
  */
 export function heldReason(
   held: Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode' | 'kind' | 'endScore'>,
   t: Translate,
+  duels = false,
 ): string {
   const own = HELD_BY_KIND.get(held.kind ?? '')?.get(held.rejectedCode ?? '');
   if (own) return t(own);
@@ -286,6 +290,7 @@ export function heldReason(
   const survivor = held.rejectedCode === 'time_not_finished' && held.endScore?.survivor;
   if (survivor) return t(SURVIVOR_NOT_OVER);
   const press = HELD_PRESS.get(held.rejectedCode ?? '');
+  if (press === START_NEXT_ROUND_FIRST && duels) return t(START_NEXT_DUEL_FIRST);
   if (press) return t(press);
   return kindOf(held) === 'lineup' ? t(LINEUP_REFUSED) : held.rejectedReason;
 }

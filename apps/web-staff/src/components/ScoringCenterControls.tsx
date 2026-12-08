@@ -104,6 +104,8 @@ interface ScoringCenterControlsProps {
   // ── Best-of-N rounds ──
   /** True when bestOf > 1: the End button becomes "End round" + round pips show. */
   isBestOf?: boolean;
+  /** A series of duels (the plan's `duels`): the End button says "End duel". */
+  duels?: boolean;
   currentRound?: number;
   redRoundWins?: number;
   blueRoundWins?: number;
@@ -173,6 +175,7 @@ export function ScoringCenterControls({
   undo,
   readOnly,
   isBestOf = false,
+  duels = false,
   currentRound = 1,
   redRoundWins = 0,
   blueRoundWins = 0,
@@ -459,7 +462,9 @@ export function ScoringCenterControls({
                 onClick={() => (isBestOf && onEndRound ? onEndRound() : onClockAction('end'))}
                 className="min-h-[44px] rounded-lg border-2 border-danger bg-danger/15 px-4 py-1.5 text-sm font-bold text-danger hover:bg-danger/30 active:bg-danger/40 disabled:opacity-40"
               >
-                {isBestOf ? t('scoring.rounds.endRound') : t('scoring.clock.endMatch')}
+                {isBestOf
+                  ? t(duels ? 'scoring.rounds.endDuel' : 'scoring.rounds.endRound')
+                  : t('scoring.clock.endMatch')}
               </button>
             )}
             {/* The remedy this LEVEL bout is waiting on. Shown only when the

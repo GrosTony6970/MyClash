@@ -192,7 +192,7 @@ describe('the clock notice of the bout’s screen', () => {
     expect(heldWhat).toContain("case 'protest'");
     expect(heldWhat).not.toContain("case 'lineup'");
     const view = readFileSync(join(__dirname, '..', 'components', 'MatchView.tsx'), 'utf8');
-    expect(view).toContain('heldRowNotice(padClock.heldRows.find(holdsItsBout), t)');
+    expect(view).toContain('heldRowNotice(padClock.heldRows.find(holdsItsBout), t, plan.duels)');
   });
 });
 

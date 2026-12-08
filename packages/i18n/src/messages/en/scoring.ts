@@ -576,6 +576,8 @@ export const scoring = {
       'Per the ruleset the clock should not be restarted (time limit reached or soft-clock zone). Continue anyway, or end the match?',
     messageRound:
       'Per the ruleset the clock should not be restarted (time limit reached or soft-clock zone). Continue anyway, or end the round?',
+    messageDuel:
+      'Per the ruleset the clock should not be restarted (time limit reached or soft-clock zone). Continue anyway, or end the duel?',
     continueAnyway: 'Continue anyway',
     endMatch: 'End match',
   },
@@ -586,6 +588,7 @@ export const scoring = {
     // End match was pressed and the server has not answered it yet (ruling 11).
     notConfirmed: 'Ended on this tablet. The server has not confirmed it yet.',
     roundPoints: 'Points per round:',
+    duelPoints: 'Points per duel:',
   },
   boutFlow: {
     title: 'Bout flow',
@@ -608,6 +611,17 @@ export const scoring = {
     // The server refused the clock between two rounds: this tablet's screen was behind.
     startNextRoundFirst: 'This round is over. Start the next round first.',
     endRound: 'End round',
+    // A series of duels (slice 6): the pad, the TV and the public page.
+    duelCounter: 'Duel {current} of {total}',
+    extraDuel: 'Extra duel',
+    duelsTally: 'Duels',
+    duelComplete: 'Duel {round}: {team}',
+    duelDrawn: 'Duel {round}: drawn',
+    startDuel: 'Start duel {round}',
+    startExtraDuel: 'Start the extra duel',
+    // The held-row line at the clock and in the inbox: `startNextRoundFirst` on a series of duels.
+    startNextDuelFirst: 'This duel is over. Start the next duel first.',
+    endDuel: 'End duel',
     // The round-break screen of a round the TABLET closed (operator, 2026-10-10).
     closedOnTablet: 'Closed on this tablet, not confirmed.',
     // "Undo last entry" when the newest entry is of a round closed on the tablet.
@@ -617,6 +631,11 @@ export const scoring = {
     undoneStaysClosed: 'Cancelled: {entry}. Round {round} stays closed.',
     // The same, when this tablet's list did not hold the entry.
     undoneUnnamedStaysClosed: 'The last entry was cancelled. Round {round} stays closed.',
+    // The same three on a series of duels (slice 6).
+    undoStopsAtDuel:
+      'The entries before this duel are closed with their duel on this tablet. Nothing of this duel is left to undo.',
+    undoneDuelStaysClosed: 'Cancelled: {entry}. Duel {round} stays closed.',
+    undoneUnnamedDuelStaysClosed: 'The last entry was cancelled. Duel {round} stays closed.',
   },
   // What the referee does about a bout that is LEVEL when the clock runs out.
   // The phase's chain decides: a pool bout is simply a draw, an elimination

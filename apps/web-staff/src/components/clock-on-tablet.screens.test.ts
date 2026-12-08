@@ -201,7 +201,7 @@ describe('"End match" on the tablet', () => {
     // Under the rounds won, the points of each round (operator, 2026-10-11).
     expect(view).toContain('rounds={seriesDecided ? series.closed : undefined}');
     expect(overlay).toMatch(
-      /\{rounds && rounds\.length > 0 && \(\s+<p data-testid="match-result-rounds"[^>]*>\s+\{t\('scoring\.result\.roundPoints'\)\}/,
+      /\{rounds && rounds\.length > 0 && \(\s+<p data-testid="match-result-rounds"[^>]*>\s+\{t\(duels \? 'scoring\.result\.duelPoints' : 'scoring\.result\.roundPoints'\)\}/,
     );
     expect(overlay).toContain(
       "{rounds.map((round) => `${round.redScore} – ${round.blueScore}`).join(' · ')}",
@@ -319,7 +319,7 @@ describe('a row of the bout the server refused', () => {
   it('is said at the clock, as an alert, with its reason and the way out', () => {
     // A press, a hit or a card: the oldest held row that holds the bout (`heldRowNotice`).
     expect(view).toContain(
-      'const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);',
+      'const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t, plan.duels);',
     );
     expect(view).toContain('heldPressNotice={heldPressNotice}');
     // The bar offers Retry for what a send can try, not for the rows that wait behind it.

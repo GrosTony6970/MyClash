@@ -138,7 +138,8 @@ describe('heldReason', () => {
   it('is what the refused-hits inbox shows', () => {
     // The pad's vitest mounts no component: the inbox is pinned as text.
     const inbox = readFileSync(join(__dirname, '..', 'components', 'QuarantineInbox.tsx'), 'utf8');
-    expect(inbox).toContain('{heldReason(entry, t)}');
+    // With its bout's duel flag: a Start held between two duels says "duel" there too.
+    expect(inbox).toContain('{heldReason(entry, t, duels)}');
     // The retry button of a row is drawn only for a hit a new send can save.
     expect(inbox).toContain('retry={canSendAgain(entry)}');
     expect(inbox).toContain('{retry && (');

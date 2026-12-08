@@ -165,7 +165,7 @@ describe('the bout screen', () => {
 
   it('hands the undo to the module, with the engine’s take-back', () => {
     expect(hook).toMatch(
-      /await undoLastEntry\(\{\s+apiUrl,\s+matchId,\s+t,\s+takeBack: \(entry\) => \(syncEngine \? syncEngine\.takeBack\(entry\) : takeBack\(entry\)\),\s+\}\);/,
+      /await undoLastEntry\(\{\s+apiUrl,\s+matchId,\s+t,\s+takeBack: \(entry\) => \(syncEngine \? syncEngine\.takeBack\(entry\) : takeBack\(entry\)\),\s+duels: args\.duels,\s+\}\);/,
     );
   });
 
@@ -213,8 +213,8 @@ describe('the bout screen', () => {
   });
 
   it('says "the round stays closed" only of a round closed on time, and only in the round-break screen', () => {
-    expect(view).toContain(
-      'undo.took && closedRound?.onTime ? roundStaysClosed(undo.took.label, series.round, t) : null;',
+    expect(view).toMatch(
+      /undo\.took && closedRound\?\.onTime\s+\? roundStaysClosed\(undo\.took\.label, series\.round, t, plan\.duels\)\s+: null;/,
     );
     expect(view).toMatch(/<RoundBreakDialog[\s\S]*?\n {8}undone=\{undone\}/);
     expect(dialogs.match(/\{undone && \(/g)).toHaveLength(1);
@@ -223,6 +223,10 @@ describe('the bout screen', () => {
     );
     // A guard: drawn under the controls too, a screen reader would say it twice.
     expect(screen).not.toMatch(/undo\.took|undone/);
+  });
+
+  it('hands the plan’s duels to the undo: a series of duels says "duel" (slice 6)', () => {
+    expect(view).toMatch(/useUndoLast\(\{[^}]*\n {4}duels: plan\.duels,\n/);
   });
 
   it('holds no second copy of the calls', () => {

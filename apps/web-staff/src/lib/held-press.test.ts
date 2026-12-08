@@ -111,7 +111,7 @@ describe('the question before every entry of a bout is discarded', () => {
     expect(inbox).toContain('discardBout={waiting > 0}');
     expect(inbox).toContain('{discardBout && (');
     expect(inbox).toContain(
-      'const count = boutEntryCount(entry, entries, behind.get(entry.id ?? -1) ?? 0);',
+      'const count = boutEntryCount(entry, entries, around.behind.get(entry.id ?? -1) ?? 0);',
     );
     expect(inbox).toContain('if (!(await confirm(discardBoutQuestion(count, t)))) return;');
     expect(inbox).toContain('await run(entry.id, (id) => syncEngine.discardRejectedBout(id));');
