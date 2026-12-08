@@ -160,7 +160,8 @@ the E2E suite are separate CI jobs and go red on their own; the skill does not c
 
 **Between commits, run only what your diff can break**: `bash .claude/skills/myclash-gates/gates-select.sh`
 (the skill's "Between commits" section). It runs the gates and tests of the changed workspaces and
-of every workspace that depends on them. It never replaces the full chain before a push.
+of every workspace that depends on them. It never replaces the full chain before a push. Run the full
+chain only then, once: not after each task, nor at a checkpoint in the middle of a slice.
 
 A task is done when its acceptance criteria pass (hard rule 10) and the gate chain is green.
 

@@ -149,6 +149,11 @@ path it prints (`skip` lines are expected).
 It never replaces the chain: **before every push, run the whole chain**, and a migration still needs
 the replay and the probes above.
 
+**Run the whole chain only then** (operator, 2026-12-08): once, before the push. Do not run it after
+each task, nor at a checkpoint in the middle of a slice; each commit gets `gates-select.sh` alone. A
+browser or stack run a plan names at a checkpoint (the offline specs, for example) still runs there:
+it proves something this chain does not.
+
 ## Traps
 
 **A red gate is not necessarily yours.** Before debugging, re-run the gate on a clean HEAD
