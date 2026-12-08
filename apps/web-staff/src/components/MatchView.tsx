@@ -341,6 +341,7 @@ export function MatchView({
     tournamentId: match.tournamentId,
     cardKey: match.rules ? cardCatalogueKey(match.rules.cardRulesetId) : null,
     teams: match,
+    duelCards: plan.duels ? { plan, currentRound: match.currentRound ?? 1 } : null,
     refreshKey,
     config: scoringConfig,
     scoringUnit: matchFormat.scoringUnit,

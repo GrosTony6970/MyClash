@@ -7,13 +7,28 @@ import { db, kindOf, type OutboxEntry, type OutboxKind } from './db';
 import { lineupUnionIn, type UnionRow } from './kept-lineups';
 import type { QueuedSide } from './queued-side';
 
+/** The round the newest queued "Start round N" of `rows` opens (0: none). */
+export function openedBy(rows: readonly OutboxEntry[]): number {
+  const opened = rows
+    .filter((row) => kindOf(row) === 'round' && row.roundAction === 'advance')
+    .map((row) => row.round ?? 0);
+  return Math.max(0, ...opened);
+}
+
+/**
+ * The round a hit or a card tapped now belongs to: the round the screen names, or the one a queued
+ * "Start round N" opens. One rule for the write (`openRoundFor`) and the card button on a series
+ * of duels (`cardKeyNow`, `duel-card-key.ts`). Here, beside the write: every page's sync reads
+ * this file, and the key's module reaches the scoring screen's own imports.
+ */
+export function openDuelOf(round: number, queued: readonly OutboxEntry[]): number {
+  return Math.max(round, openedBy(queued));
+}
+
 /** The round a hit or a card belongs to: the screen's, or the one a queued "Start round" opens. */
 export async function openRoundFor(entry: { matchId: string; round?: number }): Promise<number> {
   const queued = await db.outbox.where('matchId').equals(entry.matchId).toArray();
-  const opened = queued
-    .filter((row) => kindOf(row) === 'round' && row.roundAction === 'advance')
-    .map((row) => row.round ?? 0);
-  return Math.max(entry.round ?? 0, ...opened);
+  return openDuelOf(entry.round ?? 0, queued);
 }
 
 /**

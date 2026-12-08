@@ -28,7 +28,6 @@ import {
   type ScoringUnit,
   type TournamentScoringConfig,
 } from '@myclash/types';
-import { sideKey } from '@myclash/types/side-key';
 import {
   isRowOfSide,
   liveProtestsOf,
@@ -38,7 +37,12 @@ import {
 } from '@myclash/ui';
 import { isSheetEntry, kindOf, type OutboxEntry } from './db';
 import { clockOnWire } from './clock-on-wire';
-import { createCardPricer, type PricedCard, type QueuedCardPricing } from './price-queued-cards';
+import {
+  createCardPricer,
+  queuedCardOf,
+  type PricedCard,
+  type QueuedCardPricing,
+} from './price-queued-cards';
 import { roundOfQueuedRow } from './queued-context';
 
 /**
@@ -147,7 +151,9 @@ export function pendingRowsForMatch(args: {
    * card comes back unpriced, which is what this module did before it could
    * price one at all.
    */
-  pricing?: QueuedCardPricing;
+  pricing?: Omit<QueuedCardPricing, 'duelCards'>;
+  /** Duels (ruling 1244): a team's card counts for its Fighter. Absent: per side. Its one door. */
+  duelCards?: QueuedCardPricing['duelCards'];
 }): {
   exchanges: ExchangeRow[];
   penalties: Penalty[];
@@ -159,6 +165,8 @@ export function pendingRowsForMatch(args: {
    * to know which rows are theirs. A match-wide total cannot be split back up.
    */
   unpricedCardUuids: string[];
+  /** On a series of duels, the Fighter's key each queued team card was priced under, by its id. */
+  cardKeys: Record<string, string>;
 } {
   const { entries, config, serverExchanges, serverPenalties, serverProtests } = args;
   const known = new Set<string>();
@@ -169,7 +177,8 @@ export function pendingRowsForMatch(args: {
   // Built once per pass and driven in order: pricing a card is a fold over the
   // fighter's prior offences, not a lookup. Created even with no pricing input
   // so the refusal path is the same code either way.
-  const pricer = createCardPricer(args.pricing ?? { ruleset: null, priors: null });
+  const pricing = { ruleset: null, priors: null, ...args.pricing, duelCards: args.duelCards };
+  const pricer = createCardPricer(pricing);
 
   const exchanges: ExchangeRow[] = [];
   const penalties: Penalty[] = [];
@@ -199,11 +208,7 @@ export function pendingRowsForMatch(args: {
       continue;
     }
     if (kindOf(entry) === 'penalty') {
-      const priced = pricer.price({
-        sideId: sideKey(entry.registrationId, entry.teamId),
-        rulesetEntryId: entry.rulesetEntryId,
-        directCard: entry.directCard,
-      });
+      const priced = pricer.price(queuedCardOf(entry, round));
       if (!priced) unpricedCardUuids.push(entry.clientUuid);
       penalties.push({ ...pendingPenaltyRow(entry, priced), round_number: round });
       continue;
@@ -237,7 +242,7 @@ export function pendingRowsForMatch(args: {
     });
   }
 
-  return { exchanges, penalties, protests, unpricedCardUuids };
+  return { exchanges, penalties, protests, unpricedCardUuids, cardKeys: pricer.cardKeys };
 }
 
 /** One queued protest as a row of the history: the server's row, as the server will list it. */

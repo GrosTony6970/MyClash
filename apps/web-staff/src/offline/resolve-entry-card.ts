@@ -30,6 +30,7 @@ export interface WireEntry {
 
 /** A card the tablet still holds, as its row of the timeline says it: its side is one of two. */
 interface QueuedCardRow {
+  client_uuid?: string | null;
   registration_id: string | null;
   team_id: string | null;
   group_number?: number | null;
@@ -49,20 +50,29 @@ interface QueuedCardRow {
  *
  * Offences that were never read stay "not read" while nothing is held, so
  * `resolveEntryCard` keeps its first-occurrence answer for that case.
+ *
+ * On a series of duels each held card carries the Fighter's key it was priced
+ * under (`cardKeys`, by its id), as the server's priors carry theirs: the
+ * caller then keeps one Fighter's (`duelLadder`, ruling 1244).
  */
 export function priorsWithQueued(
   priors: ExistingPenaltyForSanction[] | undefined,
   queued: readonly QueuedCardRow[],
   sideId: string,
+  cardKeys: Record<string, string> = {},
 ): ExistingPenaltyForSanction[] | undefined {
   const held = queued
     .filter((row) => isRowOfSide(row, sideId))
-    .map((row) => ({
-      sideId,
-      card: row.card,
-      source: row.source,
-      ...(row.group_number == null ? {} : { groupNumber: row.group_number }),
-    }));
+    .map((row) => {
+      const fighterKey = row.client_uuid ? cardKeys[row.client_uuid] : undefined;
+      return {
+        sideId,
+        card: row.card,
+        source: row.source,
+        ...(row.group_number == null ? {} : { groupNumber: row.group_number }),
+        ...(fighterKey === undefined ? {} : { fighterKey }),
+      };
+    });
   if (!priors && held.length === 0) return undefined;
   return [...(priors ?? []), ...held];
 }

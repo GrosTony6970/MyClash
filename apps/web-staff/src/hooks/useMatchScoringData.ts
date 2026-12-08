@@ -31,8 +31,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ExchangeRow, MatchProtest, Penalty } from '@myclash/ui';
-import type { ScoringUnit, TournamentScoringConfig } from '@myclash/types';
-import type { MatchInfo } from '../components/MatchView';
+import type { ScoringUnit, SeriesPlan, TournamentScoringConfig } from '@myclash/types';
+import { duelLadder } from '@myclash/types/duels';
+import { cardKeyNow, duelCardsOf, type DuelTeams } from '../offline/duel-card-key';
 import type { UnionRow } from '../offline/kept-lineups';
 import { useExchanges } from './useExchanges';
 import { useLineups } from './useLineups';
@@ -113,6 +114,10 @@ export interface MatchScoringData {
   lineups: UnionRow[];
 
   // ── Helpers ────────────────────────────────────────────────────────────────
+  /**
+   * A side's cards of one colour, for its chip: the server's and the tablet's. On a series of
+   * duels a team's chip counts the Fighter on the piste, the offences its button prices on (call 48).
+   */
   countFor: (sideId: string | null, card: PenaltyCard) => number;
   /** A side's protests: the server's and the tablet's, each counted once (`protestCountFor`). */
   protestCountFor: (sideId: string | null) => number;
@@ -138,8 +143,13 @@ export function useMatchScoringData(args: {
   /** Where the catalogue of the bout's own card rules is kept (`cardCatalogueKey`); null for a
    *  bout read without its rules. */
   cardKey?: string | null;
-  /** The bout's team sides: a bout with none reads no line-up. */
-  teams: Pick<MatchInfo, 'redTeamId' | 'blueTeamId'>;
+  /** The bout's team sides: a bout with none reads no line-up. Their seats key a duel's cards. */
+  teams: DuelTeams;
+  /**
+   * A series of duels (ruling 1244): the pad's one plan (`MatchView`) and the server's round. A
+   * team's card then counts for its Fighter (`duel-card-key.ts`). Null: every side counts as one.
+   */
+  duelCards: { plan: SeriesPlan; currentRound: number } | null;
   refreshKey: number;
   config: TournamentScoringConfig;
   /** The bout's scoring unit, from the format `rulesOnPad` gives: it prices a queued hit. */
@@ -160,7 +170,8 @@ export function useMatchScoringData(args: {
   /** The engine's count of refused rows: a Discard in the inbox moves it. */
   syncRejectedCount: number;
 }): MatchScoringData {
-  const { apiUrl, matchId, refreshKey, config, scoringUnit } = args;
+  const { apiUrl, matchId, refreshKey, config, scoringUnit, teams, duelCards: duels } = args;
+  const duelPlan = duels?.plan ?? null;
   // A hit the server took before the screen opened is in its first read of the list of hits.
   const [openedAt] = useState(() => performance.now());
 
@@ -207,6 +218,7 @@ export function useMatchScoringData(args: {
         // to say what a queued card will cost. Null in either slot means it
         // cannot, and the count below says how many it could not.
         pricing: { ruleset, priors },
+        duelCards: duelPlan && duelCardsOf(duelPlan, lineups, teams),
       }),
     [
       pendingEntries,
@@ -217,6 +229,9 @@ export function useMatchScoringData(args: {
       activeProtests,
       ruleset,
       priors,
+      duelPlan,
+      lineups,
+      teams,
     ],
   );
 
@@ -233,24 +248,39 @@ export function useMatchScoringData(args: {
     [pendingEntries],
   );
 
-  const countFor = (sideId: string | null, card: PenaltyCard) =>
-    cardCountFor({ server: activePenalties, pending: pending.penalties, sideId, card });
+  // The offences the server will count: the ones it told the pad and the cards the tablet holds,
+  // keyed by side key (ruling 976). On a series of duels a team's count is its Fighter's (ruling
+  // 1244): who is on now, in the duel open now, as the card's write will stamp it (`cardKeyNow`),
+  // read through `duelLadder`. Null `key`: the side counts as one. The button and the chips read it.
+  const offencesOf = (sideId: string) => {
+    const all = priorsWithQueued(priors?.[sideId], pending.penalties, sideId, pending.cardKeys);
+    const team = sideId === teams.redTeamId || sideId === teams.blueTeamId;
+    if (!duels || !team) return { key: null, all };
+    const now = { currentRound: duels.currentRound, queued: pendingEntries };
+    const key = cardKeyNow(sideId, duelCardsOf(duels.plan, lineups, teams), now);
+    return { key, all: all && duelLadder(all, key) };
+  };
+
+  // On a series of duels the chip counts the Fighter on the piste, as the button prices (call 48):
+  // the cards of that Fighter's ladder. Every other side counts its cards, server and queue.
+  const countFor = (sideId: string | null, card: PenaltyCard) => {
+    const fighter = sideId === null ? null : offencesOf(sideId);
+    if (!fighter?.key) {
+      return cardCountFor({ server: activePenalties, pending: pending.penalties, sideId, card });
+    }
+    return (fighter.all ?? []).filter((offence) => offence.card === card).length;
+  };
 
   const protestCountFor = (sideId: string | null) =>
     protestCount({ server: activeProtests, pending: pending.protests, sideId });
 
-  // Same function the server calls (`resolveEntryCard`), on the offences the
-  // server will count: the ones it told the pad and the cards the tablet holds.
-  // The server's priors are keyed by side key (ruling 976). A side with no
-  // Fighter yet has no offence: the first card of the entry.
-  const resolveCard = (entry: PenaltyRulesetEntry, sideId: string | null) =>
-    sideId === null
-      ? entry.sanctions[0]
-      : resolveEntryCard(
-          entry,
-          sideId,
-          priorsWithQueued(priors?.[sideId], pending.penalties, sideId),
-        );
+  // Same function the server calls (`resolveEntryCard`), on the offences the server will count
+  // (`offencesOf`). A side with no Fighter yet has no offence: the first card of the entry.
+  const resolveCard = (entry: PenaltyRulesetEntry, sideId: string | null) => {
+    if (sideId === null) return entry.sanctions[0];
+    const { key, all } = offencesOf(sideId);
+    return resolveEntryCard(entry, key ?? sideId, all);
+  };
 
   const queuedCardsFor = (sideId: string | null) =>
     queuedCardsOfSide({

@@ -1694,7 +1694,11 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
   (`duelPairOf`, the line-up rows of that duel); else duel N is seat N while N is within the team's
   seats and the regular duels; past them, and in the extra duel, `duel:<n>`, no number made up.
   `duelLadder` counts the priors of that key. The pad's scope answer carries each prior's
-  `fighterKey` (read from 6b's B6). Any other team bout counts per team (ruling 976).
+  `fighterKey`, and the pad keys by the same owner (`offline/duel-card-key.ts`, `padCardKeyOf`)
+  each card it still holds (its stamp, else the pair of its round on the tablet) and the card a
+  button shows (who is on, in the duel a queued "Start duel N" opens, `openDuelOf`, the write's
+  rule). The scoring hook is handed the screen's one plan, built before it. Any other team bout
+  counts per team (ruling 976).
 - **Points** (hard rule 1). A duel bout's points are the sum of its duels, at read: `seriesPoints`
   and `boutPoints` (`@myclash/types/series-board`) add the closed duels of `rounds_json`, and the
   row's score when it is no closed duel's (the open duel, or a forfeit at a break, unless its policy

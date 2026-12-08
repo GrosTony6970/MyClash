@@ -612,7 +612,7 @@ function PenaltyEntryRow({
   groupLabel: string;
   disabled: boolean;
   onClick: () => void;
-  /** Resolved by the caller — see `resolveCard` in usePenalties. */
+  /** Resolved by the caller — see `resolveCard` in useMatchScoringData. */
   card: PenaltyCard | undefined;
 }) {
   return (

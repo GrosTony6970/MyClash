@@ -713,8 +713,13 @@
     },
     "apps/web-staff/src/offline/pending-events.ts": {
       "verdict": "side-key",
-      "hits": 5,
-      "why": "a queued card's and protest's row names its one side, the other null, never '' (`:97`-`:98`, `:242`-`:243`, call 10); a card is priced by its `sideKey` (`:202`); the chips, the caption and the provisional score place each row by side key with `isRowOfSide` (`:300`, `:324`, `:379`-`:380`)"
+      "hits": 4,
+      "why": "a queued card's and protest's row names its one side, the other null, never '' (`:100`-`:101`, `:254`-`:255`, call 10); a card is priced by its `sideKey` (`queuedCardOf`, `price-queued-cards.ts`); the chips, the caption and the provisional score place each row by side key with `isRowOfSide` (`:312`, `:336`, `:391`-`:392`)"
+    },
+    "apps/web-staff/src/offline/price-queued-cards.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "a queued card is priced by its side key (`queuedCardOf`, `:94`, `sideKey`); on a series of duels a team's card by its Fighter's key inside its team (`ladderOf`, `duel-card-key.ts`, ruling 1244), a relay team as one (ruling 976)"
     },
     "apps/web-staff/src/offline/queued-side.ts": {
       "verdict": "side-key",
@@ -724,7 +729,7 @@
     "apps/web-staff/src/offline/resolve-entry-card.ts": {
       "verdict": "side-key",
       "hits": 1,
-      "why": "a held card's row names its side by Registration or team (`:33`-`:34`); the held priors are matched to a side key with `isRowOfSide` (`:59`), a team's of this Match only (ruling 976)"
+      "why": "a held card's row names its side by Registration or team (`:34`-`:35`); the held priors are matched to a side key with `isRowOfSide` (`:65`), a team's of this Match only (ruling 976); on a series of duels each also carries its Fighter's key (`cardKeys`)"
     },
     "packages/db/migrations/0001_init.sql": {
       "verdict": "no-side-read",
