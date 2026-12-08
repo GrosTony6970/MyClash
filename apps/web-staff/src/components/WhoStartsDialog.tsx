@@ -4,10 +4,12 @@ import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent } from 'r
 import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { FighterPicker } from '../hooks/useFighterPicker';
+import { NO_FIGHTER, lossAllowed } from '../lib/duel-picker';
 import {
   numberFor,
   pickerEntryLabel,
   reserveMark,
+  type PickerCorner,
   type PickerEntry,
   type SideQuestion,
   type WhoStartsQuestion,
@@ -91,9 +93,16 @@ export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
       footer={<Footer picker={picker} />}
     >
       <div className="flex flex-col gap-4">
-        {/* "Wrong Fighter" lists only who has not fought (ruling 1243): it says so. */}
-        {kind === 'wrong' && (
-          <p className="text-sm text-foreground-secondary">{t('pad.duel.wrongFighterHelp')}</p>
+        {/* "Wrong Fighter" says who it lists: who has not fought (ruling 1243), any member in the
+            extra duel (ruling 1308). */}
+        {question?.occasion.kind === 'wrong' && (
+          <p className="text-sm text-foreground-secondary">
+            {t(
+              question.occasion.duel > question.occasion.rounds
+                ? 'pad.duel.wrongFighterExtraHelp'
+                : 'pad.duel.wrongFighterHelp',
+            )}
+          </p>
         )}
         {question?.sides.map((side) => (
           <SideList
@@ -101,8 +110,10 @@ export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
             side={side}
             chosen={picker.picks[side.corner] ?? null}
             onPick={(key) => picker.pick(side.corner, key)}
+            noFighter={kind === 'duel' ? noFighterToggleOf(picker, side) : undefined}
           />
         ))}
+        {kind === 'duel' && <NobodyButton picker={picker} />}
         {!picker.ready && (
           <p role="status" className="text-sm text-foreground-secondary">
             {waiting}
@@ -138,15 +149,67 @@ function Footer({ picker }: { picker: FighterPicker }) {
   );
 }
 
-/** One team's list: its seats, then its Reserves. The pick is the strong chip (DESIGN.md). */
+/** The look of a toggle answer of "Who fights?": the strong chip once it is the answer. */
+const toggleLook = (on: boolean) =>
+  `flex min-h-[48px] w-full items-center rounded-lg border-2 px-4 py-2 text-left text-sm font-bold touch-manipulation disabled:opacity-40 ${on ? 'border-strong bg-strong text-strong-foreground' : 'border-border bg-surface text-foreground-secondary hover:bg-background'}`;
+
+/** A side's "Duel lost: no Fighter" answer (B4; Q2). */
+interface NoFighter {
+  picked: boolean;
+  /** Off where both teams answering it would end a duel nobody may (call 31: `lossAllowed`). */
+  disabled: boolean;
+  onPick: () => void;
+}
+
+/** The toggle of a side's "Duel lost: no Fighter" (the lib's `noFighterOf` says if it answered). */
+function noFighterToggleOf(picker: FighterPicker, side: SideQuestion): NoFighter {
+  const { question, picks } = picker;
+  const answered = { ...picks, [side.corner]: NO_FIGHTER };
+  return {
+    picked: picks[side.corner] === NO_FIGHTER,
+    disabled: question !== null && !lossAllowed(question, answered),
+    onPick: () => picker.pick(side.corner, NO_FIGHTER),
+  };
+}
+
+/**
+ * "Nobody for either team: drawn duel" (ruling 1310): both sides answer "Duel lost: no Fighter".
+ * Only where both are asked and nobody may end the duel (`lossAllowed`): every regular duel, and
+ * the extra duel where its chain allows a level end (call 31).
+ */
+function NobodyButton({ picker }: { picker: FighterPicker }) {
+  const { t } = useI18n();
+  const { question, picks } = picker;
+  const both = { red: NO_FIGHTER, blue: NO_FIGHTER };
+  if (question === null || question.sides.length !== 2 || !lossAllowed(question, both)) {
+    return null;
+  }
+  const pressed = question.sides.every((side) => picks[side.corner] === NO_FIGHTER);
+  const pickBoth = () => {
+    picker.pick('red', NO_FIGHTER);
+    picker.pick('blue', NO_FIGHTER);
+  };
+  return (
+    <button type="button" aria-pressed={pressed} onClick={pickBoth} className={toggleLook(pressed)}>
+      {t('pad.duel.bothMissing')}
+    </button>
+  );
+}
+
+/**
+ * One team's list: its seats, then its Reserves. The pick is the strong chip (DESIGN.md). In a duel
+ * only (`noFighter`), the side's "Duel lost: no Fighter" under the list.
+ */
 export function SideList({
   side,
   chosen,
   onPick,
+  noFighter,
 }: {
   side: SideQuestion;
   chosen: string | null;
   onPick: (key: string) => void;
+  noFighter?: NoFighter;
 }) {
   const nameId = useId();
   // One pick per team: a radio group named by the team, the ARIA radio pattern. The group is one
@@ -183,7 +246,33 @@ export function SideList({
           />
         ))}
       </div>
+      {noFighter && <NoFighterButton corner={side.corner} nameId={nameId} {...noFighter} />}
     </div>
+  );
+}
+
+/** A side's "Duel lost: no Fighter", under its list; described by the team's name (`nameId`). */
+function NoFighterButton({
+  corner,
+  nameId,
+  picked,
+  disabled,
+  onPick,
+}: NoFighter & { corner: PickerCorner; nameId: string }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      data-testid="no-fighter"
+      data-corner={corner}
+      aria-pressed={picked}
+      aria-describedby={nameId}
+      disabled={disabled}
+      onClick={onPick}
+      className={`mt-2 ${toggleLook(picked)}`}
+    >
+      {t('pad.duel.noFighter')}
+    </button>
   );
 }
 

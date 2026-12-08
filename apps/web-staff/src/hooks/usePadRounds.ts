@@ -15,7 +15,12 @@
  * goes back to the server's row, and the reason is said at the clock.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AfterblowMode, MatchFormatConfig, SeriesPlan } from '@myclash/types';
+import {
+  chainAllowsLevelEnd,
+  type AfterblowMode,
+  type MatchFormatConfig,
+  type SeriesPlan,
+} from '@myclash/types';
 import { editionOf } from '../lib/bout-edition';
 import { startOccasion } from '../lib/duel-picker';
 import { sideIdOf } from '../lib/bout-sides';
@@ -223,8 +228,13 @@ export function usePadRounds(args: PadRoundsArgs): PadRounds {
   // Each round asks who starts it (ruling 1186), each duel who fights it (slice 6); the round press
   // is written after the answer.
   const next = series.round + 1;
+  const levelEnd = chainAllowsLevelEnd(
+    matchFormat,
+    match.phaseType ?? undefined,
+    match.matchNumberLabel,
+  );
   const startNextRound = () =>
-    void askWhoStarts(startOccasion(plan, next), () => press('advance', next));
+    void askWhoStarts(startOccasion(plan, next, levelEnd), () => press('advance', next));
 
   // A level round is not ended on the tablet: the two refusals the server
   // gives it are given here first, in the same words, and nothing is queued

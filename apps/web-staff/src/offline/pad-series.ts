@@ -318,6 +318,11 @@ function tabletRound(args: PadSeriesArgs, count: ReturnType<typeof roundCount>):
   // A round over by itself is judged on the whole count: with both at zero in
   // a bout that counts down, how far under each side went names the winner.
   const outcome = roundOutcome(args, count, args.matchFormat, args.edition);
+  // "Duel lost" before the leader: the other team wins, nobody for both; the official closed it.
+  if (end?.lost) {
+    const winnerColor = end.lost === 'both' ? null : end.lost === 'red' ? 'blue' : 'red';
+    return { round: count.round, ...score, winnerColor, by: 'tablet', onTime: true };
+  }
   // "End round" gives the round to the leader, or to the fighter the cap had
   // given it to at the tap (`pressedOn`). A round over by itself has the
   // winner its rule names: nobody, for a round the doubles limit wiped, and

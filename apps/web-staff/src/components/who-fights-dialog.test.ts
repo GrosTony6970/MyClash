@@ -138,6 +138,71 @@ describe('"Who fights?"', () => {
   });
 });
 
+describe('"Duel lost: no Fighter" and "Nobody for either team" (B4; Q2, call 31)', () => {
+  const EXTRA = { kind: 'duel', duel: 4, rounds: 3 } as const;
+  const noFighter = (corner: 'red' | 'blue') =>
+    dialog()?.querySelector<HTMLButtonElement>(
+      `[data-testid="no-fighter"][data-corner="${corner}"]`,
+    );
+  const confirm = () =>
+    dialog()?.querySelector<HTMLButtonElement>('[data-testid="who-starts-confirm"]');
+  const nobody = () => button('Nobody for either team: drawn duel');
+
+  it('answers a side: Confirm goes live once the other side has a pick', async () => {
+    await draw({ ...BLIND, status: 'paused' });
+    await tap(EXTRA, pressDuel2);
+    // The extra duel opens with nothing chosen.
+    expect(confirm()?.disabled).toBe(true);
+
+    await act(async () => noFighter('red')!.click());
+    expect(noFighter('red')?.getAttribute('aria-pressed')).toBe('true');
+    expect(checked()).toEqual([]);
+    expect(confirm()?.disabled).toBe(true);
+
+    const xavier = [
+      ...(dialog()?.querySelectorAll<HTMLButtonElement>('[data-corner="blue"] [role="radio"]') ??
+        []),
+    ].find((one) => one.textContent?.includes('Xavier'))!;
+    await act(async () => xavier.click());
+    expect(confirm()?.disabled).toBe(false);
+  });
+
+  it('"Nobody for either team" in a regular duel answers both', async () => {
+    await draw({ ...BLIND, status: 'paused' });
+    await tap(DUEL_2, pressDuel2);
+
+    await act(async () => nobody()!.click());
+
+    expect(noFighter('red')?.getAttribute('aria-pressed')).toBe('true');
+    expect(noFighter('blue')?.getAttribute('aria-pressed')).toBe('true');
+    expect(confirm()?.disabled).toBe(false);
+  });
+
+  it('a bracket’s extra duel whose chain holds no draw: no "Nobody", and one side only', async () => {
+    await draw({ ...BLIND, status: 'paused' });
+    await tap(EXTRA, pressDuel2);
+
+    expect(nobody()).toBeNull();
+    await act(async () => noFighter('red')!.click());
+    expect(noFighter('blue')?.disabled).toBe(true);
+  });
+
+  it('an extra duel whose chain holds a draw offers "Nobody"', async () => {
+    await draw({ ...BLIND, status: 'paused' });
+    await tap({ ...EXTRA, levelEnd: true }, pressDuel2);
+
+    expect(nobody()).not.toBeNull();
+  });
+
+  it('is not offered outside a duel', async () => {
+    await draw({ ...BLIND, status: 'paused' });
+    await tap({ kind: 'round', round: 2 }, pressDuel2);
+
+    expect(dialog()?.querySelector('[data-testid="no-fighter"]')).toBeNull();
+    expect(nobody()).toBeNull();
+  });
+});
+
 describe('"Wrong Fighter" (B3, ruling 1309)', () => {
   it('asks Lyon alone, titled with the duel, says who is listed, and lists who has not fought', async () => {
     // Anna fought duel 1; Ben was confirmed for duel 2.
@@ -162,6 +227,11 @@ describe('"Wrong Fighter" (B3, ruling 1309)', () => {
   });
 
   it('in the extra duel, says "extra duel" as "Who fights?" does', async () => {
+    // Ben fought duel 2; Anna is on in the extra duel. Any member may fight it (ruling 1308).
+    await keepList('m1', 'lineups', [
+      lineupRow({ id: 'lu-2', turn: 2, position: 2, teamSlotId: 'slot-ben', name: 'Ben', duel: 2 }),
+      lineupRow({ id: 'lu-4', turn: 4, duel: 4 }),
+    ]);
     await draw({ ...BLIND, status: 'paused' });
     const plan = { rounds: 3, fightAll: true, extra: true, duels: true };
 
@@ -169,6 +239,12 @@ describe('"Wrong Fighter" (B3, ruling 1309)', () => {
     await until(() => dialogs() > 0, 'a dialog opens');
 
     expect(titleOf()).toBe('Wrong Fighter · Lyon · extra duel');
+    // The list holds Ben, who fought: the line says what the list is, never "has not fought".
+    expect(lyonEntries().map((one) => one.textContent)).toContainEqual(
+      expect.stringContaining('Ben'),
+    );
+    expect(dialog()?.textContent).toContain('Any member may fight the extra duel.');
+    expect(dialog()?.textContent).not.toContain('Only a member who has not fought.');
   });
 });
 

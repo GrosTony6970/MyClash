@@ -45,7 +45,7 @@ import type { ClockStatus } from '../components/scoreboard-clock';
 import type { UnionRow } from '../offline/kept-lineups';
 import type { LineupPick } from '../offline/lineup-turn';
 import { namedMembers } from './bout-read';
-import { duelSideOf, wrongSideOf } from './duel-picker';
+import { duelSideOf, lossAllowed, noFighterOf, wrongSideOf } from './duel-picker';
 import { boutNames } from './held-hit';
 import { declaredNumberOf, firstNumberOf, reserveNumberOf } from './reserve-number';
 import type { SwapDueSide } from './swap-cue';
@@ -101,7 +101,7 @@ export interface SwapOccasion {
 export type WhoStartsOccasion =
   | { kind: 'start' }
   | { kind: 'round'; round: number }
-  | { kind: 'duel'; duel: number; rounds: number }
+  | { kind: 'duel'; duel: number; rounds: number; levelEnd?: true }
   | { kind: 'change'; corner: PickerCorner; answer?: SwapDue; usedUp?: UsedUp }
   | { kind: 'wrong'; corner: PickerCorner; duel: number; rounds: number }
   | SwapOccasion;
@@ -320,11 +320,13 @@ export const isSwapQuestion = (
 const pickedEntry = (side: SideQuestion, picks: WhoStartsPicks) =>
   side.entries.find((entry) => entry.key === picks[side.corner]);
 
-/** Every side asked has a pick. */
+/** Every side asked has a pick, or in a duel "Duel lost: no Fighter" where it may end it (B4). */
 export const isAnswered = (
-  question: { sides: readonly SideQuestion[] },
+  question: { occasion: WhoStartsOccasion; sides: readonly SideQuestion[] },
   picks: WhoStartsPicks,
-): boolean => question.sides.every((side) => pickedEntry(side, picks) !== undefined);
+): boolean =>
+  lossAllowed(question, picks) &&
+  question.sides.every((side) => noFighterOf(question, side, picks) || !!pickedEntry(side, picks));
 
 /** The swaps an occasion answers (call 17): every due side's, or "Change fighter"'s own side's. */
 export function answersOf(occasion: WhoStartsOccasion): readonly SwapDueSide[] {

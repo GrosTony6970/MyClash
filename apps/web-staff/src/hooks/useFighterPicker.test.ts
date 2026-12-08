@@ -58,6 +58,7 @@ const usePickerNow = () => {
     openOrders: () => {
       throw new Error('the blind entry opened');
     },
+    queueLoss: () => Promise.reject(new Error('a duel lost on a relay')),
   });
 };
 const pressStart = vi.fn(() =>

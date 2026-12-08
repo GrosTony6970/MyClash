@@ -228,6 +228,8 @@ const HELD_ROUND = new Map([
   ['clock_press_too_old', 'scoring.quarantine.roundTooOld'],
   ['scored_before_reset', 'scoring.quarantine.roundBeforeReset'],
   ['pressed_before_reopen', 'scoring.quarantine.roundBeforeReopen'],
+  ['duel_lost_not_duels', 'scoring.quarantine.duelLostNotDuels'],
+  ['duel_lost_both_extra', 'scoring.quarantine.duelLostBothExtra'],
 ]);
 
 /**

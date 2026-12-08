@@ -6,6 +6,8 @@
  * A round press is no hit and no clock press. With no words of its own a held
  * "Start round 2" would read "Queued entry" with "Discard this hit?".
  */
+import { createTranslator } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/staff';
 import { describe, expect, it } from 'vitest';
 import { canSendAgain } from '../offline/can-send-again';
 import { discardQuestion, heldRoundLabel, heldRowNotice, heldWhoLine } from './held-hit';
@@ -68,6 +70,8 @@ describe('why a round press is held', () => {
     ['pressed_before_reopen', 'scoring.quarantine.roundBeforeReopen'],
     ['time_not_finished', 'scoring.level.refusedTimeNotFinished'],
     ['event_results_frozen', 'scoring.quarantine.eventOver'],
+    ['duel_lost_not_duels', 'scoring.quarantine.duelLostNotDuels'],
+    ['duel_lost_both_extra', 'scoring.quarantine.duelLostBothExtra'],
   ])('%s is said in the pad’s words, as of a round', (code, key) => {
     expect(heldReason(held(code, 'round'), t)).toBe(key);
   });
@@ -98,6 +102,26 @@ describe('why a round press is held', () => {
       expect(canSendAgain({ rejectedReason: '', rejectedCode: code })).toBe(true);
     },
   );
+});
+
+describe('a "Duel lost" the server refused (slice 6 B4, correction 8)', () => {
+  const en = createTranslator(messages.en);
+  const fr = createTranslator(messages.fr);
+
+  it('says it in English and in French', () => {
+    expect(en('scoring.quarantine.duelLostNotDuels')).toBe(
+      'This bout is not a series of duels. Nothing was recorded. Check the bout with an organiser.',
+    );
+    expect(fr('scoring.quarantine.duelLostNotDuels')).toBe(
+      "Ce match n'est pas une série de duels. Rien n'a été enregistré. Vérifiez le match avec un organisateur.",
+    );
+    expect(en('scoring.quarantine.duelLostBothExtra')).toBe(
+      'The extra duel cannot end with nobody. Each team picks a Fighter, or an organiser records a forfeit.',
+    );
+    expect(fr('scoring.quarantine.duelLostBothExtra')).toBe(
+      'Le duel supplémentaire ne peut pas finir sans combattant. Chaque équipe choisit un combattant, ou un organisateur enregistre un forfait.',
+    );
+  });
 });
 
 describe('the notice at the clock of a bout that holds a round press', () => {

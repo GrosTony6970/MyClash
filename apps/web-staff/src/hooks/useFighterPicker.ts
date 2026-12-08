@@ -52,6 +52,7 @@ import {
   type RunningRound,
 } from './fighter-picker-taps';
 import { useAsk, type OrdersAsk } from './use-ask';
+import { lossAfter, type DuelLost } from './useDuelLost';
 
 // The taps, with no React, live in `fighter-picker-taps.ts`; they are the picker's, so the picker
 // gives them out too.
@@ -118,6 +119,8 @@ interface PickerArgs {
   swapTap: { readonly current: SwapTap | null };
   /** A blind Start's entry of both Orders (`useBlindOrders`' `open`; slice 5, Call 35). */
   openOrders: (ask: OrdersAsk) => void;
+  /** "Duel lost: no Fighter" (`useDuelLost`): queued by Confirm after its press (`lossAfter`). */
+  queueLoss: DuelLost['queueLoss'];
 }
 
 /**
@@ -126,7 +129,7 @@ interface PickerArgs {
  * Then the screen reads the answers again (`onAnswered`): the writes may have answered a swap.
  */
 function useConfirm(asked: Asked | null, setAsked: (next: null) => void, args: PickerArgs) {
-  const { match, syncEngine, setError, t, onAnswered } = args;
+  const { match, syncEngine, setError, t, onAnswered, queueLoss } = args;
   const [pressing, setPressing] = useState(false);
   const settle = useCallback(
     async (write: () => Promise<string>, failed: string) => {
@@ -148,13 +151,15 @@ function useConfirm(asked: Asked | null, setAsked: (next: null) => void, args: P
   const confirm = useCallback(async () => {
     if (!asked || !isAnswered(asked.question, asked.picks)) return;
     const { question, picks, proceed } = asked;
-    const write = () => answerThen(match, question, picks, proceed, syncEngine);
+    // The rows, the press, then a "Duel lost: no Fighter" (B4): one queue order.
+    const then = lossAfter(question, picks, proceed, queueLoss);
+    const write = () => answerThen(match, question, picks, then, syncEngine);
     // A failed "Swap" has closed its window: "Tap it again" would point at nothing.
     await settle(
       write,
       isSwapQuestion(question) ? 'pad.swap.notSaved' : 'scoring.lice.hitNotSaved',
     );
-  }, [asked, settle, match, syncEngine]);
+  }, [asked, settle, match, syncEngine, queueLoss]);
   const notNow = useCallback(async () => {
     const swap = asked?.question;
     if (!asked || !swap || !isSwapQuestion(swap)) return;

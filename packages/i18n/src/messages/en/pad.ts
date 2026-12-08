@@ -97,6 +97,15 @@ export const pad = {
     wrongFighterTitle: 'Wrong Fighter · {team} · duel {n}',
     wrongFighterExtraTitle: 'Wrong Fighter · {team} · extra duel',
     wrongFighterHelp: 'Only a member who has not fought.',
+    // The extra duel: any member may fight it, also one who fought (ruling 1308).
+    wrongFighterExtraHelp: 'Any member may fight the extra duel.',
+    // "Duel lost" (rulings 1243, 1310): at a halt of a running duel, a team loses it (`{team}`,
+    // duel `{n}`); in "Who fights?", a side with nobody to fight, or neither team.
+    lost: 'Duel lost',
+    lostFor: 'Duel lost for {team}',
+    lostConfirm: '{team} loses duel {n}. The bout goes on.',
+    noFighter: 'Duel lost: no Fighter',
+    bothMissing: 'Nobody for either team: drawn duel',
   },
   // A blind line-up (slice 5, rulings 1252-1257): each team's Order entered at the Start, the
   // first one hidden until the second is entered, then both shown. `{team}`: a team's name;

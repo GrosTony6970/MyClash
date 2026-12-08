@@ -11,7 +11,7 @@ import {
   type SeriesPlan,
 } from '@myclash/rules/pad';
 
-export { runsRounds } from '@myclash/rules/pad';
+export { chainAllowsLevelEnd, runsRounds } from '@myclash/rules/pad';
 export type { SeriesPlan } from '@myclash/rules/pad';
 
 /**

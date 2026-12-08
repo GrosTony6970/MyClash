@@ -101,6 +101,14 @@ export {
 export type { SeriesPlan, SeriesResult } from './match-format';
 
 /**
+ * Whether a phase's chain allows a level end (a `draw` step): the server's own test of "nobody" in
+ * the extra duel (`duel_lost_both_extra`). "Who fights?" offers "Nobody for either team" in the
+ * extra duel only where it holds (slice 6, call 31), so the tablet never queues a press the server
+ * refuses. A lookup; it derives no score.
+ */
+export { chainAllowsLevelEnd } from './match-format';
+
+/**
  * How far under zero each side went, in a bout that counts down. The board
  * stops at zero; with both fighters out of points these two numbers say who is
  * less far below, and `pointCapWinnerColor` and `roundOutcome` read them. The

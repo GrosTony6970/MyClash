@@ -73,6 +73,12 @@ export const pad = {
     wrongFighterTitle: 'Mauvais combattant · {team} · duel {n}',
     wrongFighterExtraTitle: 'Mauvais combattant · {team} · duel supplémentaire',
     wrongFighterHelp: "Seulement un membre qui n'a pas encore combattu.",
+    wrongFighterExtraHelp: 'Tout membre peut combattre le duel supplémentaire.',
+    lost: 'Duel perdu',
+    lostFor: 'Duel perdu pour {team}',
+    lostConfirm: '{team} perd le duel {n}. Le match continue.',
+    noFighter: 'Duel perdu : aucun combattant',
+    bothMissing: 'Personne dans aucune équipe : duel nul',
   },
   blind: {
     enterOrders: 'Saisir les ordres',

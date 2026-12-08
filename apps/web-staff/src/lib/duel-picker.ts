@@ -9,19 +9,72 @@ import type { SeriesPlan } from '@myclash/types';
 import { duelDefaultOf, duelNumberOf, duelPairOf, foughtIn } from '@myclash/types/duels';
 import type { BoutTeam, SlotStamp, TeamOrder } from '@myclash/types/lineups';
 import type { UnionRow } from '../offline/kept-lineups';
-import type { PickerCorner, PickerEntry, SideQuestion, WhoStartsOccasion } from './fighter-picker';
+import type {
+  PickerCorner,
+  PickerEntry,
+  SideQuestion,
+  WhoStartsOccasion,
+  WhoStartsPicks,
+} from './fighter-picker';
 
 /**
  * The occasion of the Start of round `round` (the bout's Start is round 1): "Who fights?" for
  * duel `round` on a duel bout; else "Who starts?" at the bout's Start and "Who starts round N?"
- * after it, as before slice 6. The bout's Start and "Start round N" both ask here.
+ * after it, as before slice 6. The bout's Start and "Start round N" both ask here. The extra duel
+ * says when nobody for either team may end it (`levelEnd`: the phase's `chainAllowsLevelEnd`, call
+ * 31); a regular duel always may (ruling 1310). The bout's Start says `false`: duel 1 is never the
+ * extra duel.
  */
 export function startOccasion(
   plan: SeriesPlan,
   round: number,
+  levelEnd: boolean,
 ): Extract<WhoStartsOccasion, { kind: 'start' | 'round' | 'duel' }> {
-  if (plan.duels) return { kind: 'duel', duel: round, rounds: plan.rounds };
+  if (plan.duels) {
+    const drawn = round > plan.rounds && levelEnd ? { levelEnd: true as const } : {};
+    return { kind: 'duel', duel: round, rounds: plan.rounds, ...drawn };
+  }
   return round === 1 ? { kind: 'start' } : { kind: 'round', round };
+}
+
+/** "Duel lost: no Fighter" (Q2, ruling 1243): a side's answer in "Who fights?", nobody fights. */
+export const NO_FIGHTER = 'no-fighter';
+
+/**
+ * Whether nobody for either team may end this duel: a regular duel (ruling 1310), or the extra one
+ * where its chain allows a level end (call 31).
+ */
+export const nobodyMayLose = (duel: { duel: number; rounds: number; levelEnd?: true }): boolean =>
+  duel.duel <= duel.rounds || duel.levelEnd === true;
+
+type Asked = { occasion: WhoStartsOccasion; sides: readonly SideQuestion[] };
+
+/** Whether `side` answered "Duel lost: no Fighter". Only a duel offers it. */
+export const noFighterOf = (question: Asked, side: SideQuestion, picks: WhoStartsPicks): boolean =>
+  question.occasion.kind === 'duel' && picks[side.corner] === NO_FIGHTER;
+
+/**
+ * Who loses the duel at Confirm: the side that answered "Duel lost: no Fighter", both when both
+ * did (ruling 1310: a drawn duel). Null when none did, and outside a duel.
+ */
+export function lostOf(
+  question: Asked,
+  picks: WhoStartsPicks,
+): { lost: 'red' | 'blue' | 'both'; duel: number } | null {
+  const { occasion } = question;
+  if (occasion.kind !== 'duel') return null;
+  const missing = question.sides.filter((side) => noFighterOf(question, side, picks));
+  const [first] = missing;
+  if (!first) return null;
+  return { lost: missing.length > 1 ? 'both' : first.corner, duel: occasion.duel };
+}
+
+/** No loss, or one the server takes: "nobody" in the extra duel only where `nobodyMayLose`. */
+export function lossAllowed(question: Asked, picks: WhoStartsPicks): boolean {
+  const { occasion } = question;
+  return (
+    occasion.kind !== 'duel' || lostOf(question, picks)?.lost !== 'both' || nobodyMayLose(occasion)
+  );
 }
 
 /** The entry of a pre-choice: the member's, else the seat of a number with no member. */

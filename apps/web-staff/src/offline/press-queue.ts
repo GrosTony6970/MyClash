@@ -164,6 +164,8 @@ export async function queueRoundPress(
     bout: BoutNames;
     /** Of an end: the round's score on the screen at the tap, and the winner it names. */
     endScore?: PressedOn;
+    /** Of an end: "Duel lost" (slice 6, call 11), who lost the duel. */
+    lost?: OutboxEntry['lost'];
   },
   at: TabletTime = tabletTime(),
 ): Promise<OutboxEntry> {
@@ -179,6 +181,7 @@ export async function queueRoundPress(
     pressOrigin: at.origin,
     bout: press.bout,
     ...(press.endScore ? { endScore: press.endScore } : {}),
+    ...(press.action === 'end' && press.lost ? { lost: press.lost } : {}),
     createdAt: at.wall,
     attempts: 0,
   };

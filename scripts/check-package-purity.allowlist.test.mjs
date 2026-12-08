@@ -71,11 +71,14 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // reason. It reads; it derives no score.
   // `seriesPlan` and `runsRounds` joined when the pad and the screens began to read a bout's
   // series of duels (slice 6b): the server reads the same plan; they read, they derive no score.
+  // `chainAllowsLevelEnd` joined when "Who fights?" began to offer "Nobody for either team" in the
+  // extra duel only where the server takes it (slice 6b, call 31): its own test of a level end.
   assert.deepEqual([...allowed].sort(), [
     'EDITION_2026_10',
     'applyScoringDirection',
     'belowZero',
     'bestOfPlan',
+    'chainAllowsLevelEnd',
     'clockAfterPress',
     'closedByTheOfficial',
     'computeAfterblowDeltas',

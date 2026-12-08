@@ -7,14 +7,26 @@
  * Lyon: Anna 1, Ben 2, Chloé 3, David a Reserve. Paris: Xavier 1, Yann 2, Zoé 3. Nantes: Emma 1,
  * Farid 2, seat 3 empty. Lille: 3 seats, no names.
  */
-import { bestOfPlan } from '@myclash/types';
+import {
+  bestOfPlan,
+  chainAllowsLevelEnd,
+  DEFAULT_MATCH_FORMAT_CONFIG,
+  type MatchFormatConfig,
+} from '@myclash/types';
 import type { BoutTeam, DeclaredOrders } from '@myclash/types/lineups';
 import { describe, expect, it } from 'vitest';
 import type { MatchInfo } from '../components/MatchView';
 import { TEAM_BOUT } from '../hooks/who-starts.fixtures';
 import type { UnionRow } from '../offline/kept-lineups';
-import { startOccasion } from './duel-picker';
-import { changesOf, numberFor, questionOf, type WhoStartsQuestion } from './fighter-picker';
+import { NO_FIGHTER, lostOf, nobodyMayLose, startOccasion } from './duel-picker';
+import {
+  changesOf,
+  isAnswered,
+  numberFor,
+  questionOf,
+  type WhoStartsOccasion,
+  type WhoStartsQuestion,
+} from './fighter-picker';
 
 const LYON = 'team-lyon';
 const PARIS = 'team-paris';
@@ -193,16 +205,93 @@ describe('startOccasion: the one place a Start asks from', () => {
   it('a duel plan asks for duel N of its regular duels', () => {
     const plan = { rounds: 4, fightAll: true, extra: false, duels: true };
 
-    expect(startOccasion(plan, 1)).toEqual({ kind: 'duel', duel: 1, rounds: 4 });
-    expect(startOccasion(plan, 5)).toEqual({ kind: 'duel', duel: 5, rounds: 4 });
+    expect(startOccasion(plan, 1, false)).toEqual({ kind: 'duel', duel: 1, rounds: 4 });
+    expect(startOccasion(plan, 5, false)).toEqual({ kind: 'duel', duel: 5, rounds: 4 });
   });
 
   it('a best-of asks "Who starts?", then "Who starts round N?" from round 2', () => {
-    expect(startOccasion(bestOfPlan(3), 1)).toEqual({ kind: 'start' });
-    expect(startOccasion(bestOfPlan(3), 2)).toEqual({ kind: 'round', round: 2 });
+    expect(startOccasion(bestOfPlan(3), 1, false)).toEqual({ kind: 'start' });
+    expect(startOccasion(bestOfPlan(3), 2, false)).toEqual({ kind: 'round', round: 2 });
   });
 
   it('a single bout asks "Who starts?"', () => {
-    expect(startOccasion(bestOfPlan(1), 1)).toEqual({ kind: 'start' });
+    expect(startOccasion(bestOfPlan(1), 1, false)).toEqual({ kind: 'start' });
+  });
+
+  it('call 31: the extra duel says when its chain allows a level end; a regular duel never needs it', () => {
+    const plan = { rounds: 4, fightAll: false, extra: true, duels: true };
+
+    expect(startOccasion(plan, 5, true)).toEqual({
+      kind: 'duel',
+      duel: 5,
+      rounds: 4,
+      levelEnd: true,
+    });
+    expect(startOccasion(plan, 4, true)).toEqual({ kind: 'duel', duel: 4, rounds: 4 });
+    expect(startOccasion(bestOfPlan(3), 2, true)).toEqual({ kind: 'round', round: 2 });
+  });
+});
+
+describe('call 31: the extra duel of a bracket, as "Start the extra duel" asks it', () => {
+  const plan = { rounds: 3, fightAll: false, extra: true, duels: true };
+  const chain = (bracket: MatchFormatConfig['levelAtTime']['bracket']): MatchFormatConfig => ({
+    ...DEFAULT_MATCH_FORMAT_CONFIG,
+    levelAtTime: { ...DEFAULT_MATCH_FORMAT_CONFIG.levelAtTime, bracket },
+  });
+  /** `usePadRounds`' own ask: the phase's chain, through the server's test. */
+  const extraOf = (format: MatchFormatConfig) =>
+    startOccasion(plan, 4, chainAllowsLevelEnd(format, 'single_elim', 'B1-M1'));
+
+  it('a chain with no draw: nobody may not end it', () => {
+    const extra = extraOf(chain([{ kind: 'sudden_death' }]));
+    expect(extra).toEqual({ kind: 'duel', duel: 4, rounds: 3 });
+    expect(nobodyMayLose(extra as { duel: number; rounds: number })).toBe(false);
+  });
+
+  it('a chain that holds a draw: it may end drawn', () => {
+    const extra = extraOf(chain([{ kind: 'draw' }]));
+    expect(extra).toEqual({ kind: 'duel', duel: 4, rounds: 3, levelEnd: true });
+  });
+});
+
+describe('"Duel lost: no Fighter" (B4; Q2): an answer of "Who fights?"', () => {
+  const question = (occasion: WhoStartsOccasion) => questionOf(LYON_PARIS, [], occasion, {}, null)!;
+
+  it('answers its side: Confirm may go, and the side writes no row', () => {
+    const asked = question(duel(3));
+    const picks = { red: 'seat-3', blue: NO_FIGHTER };
+
+    expect(isAnswered(asked, picks)).toBe(true);
+    expect(changesOf(asked, picks).map((pick) => pick.teamId)).toEqual([LYON]);
+    expect(lostOf(asked, picks)).toEqual({ lost: 'blue', duel: 3 });
+  });
+
+  it('both sides: a drawn duel in a regular duel', () => {
+    const picks = { red: NO_FIGHTER, blue: NO_FIGHTER };
+
+    expect(isAnswered(question(duel(2)), picks)).toBe(true);
+    expect(lostOf(question(duel(2)), picks)).toEqual({ lost: 'both', duel: 2 });
+  });
+
+  it('both sides in the extra duel: only where its chain allows a level end (call 31)', () => {
+    const picks = { red: NO_FIGHTER, blue: NO_FIGHTER };
+    const extra = { kind: 'duel', duel: 4, rounds: 3 } as const;
+
+    expect(isAnswered(question(extra), picks)).toBe(false);
+    expect(isAnswered(question({ ...extra, levelEnd: true }), picks)).toBe(true);
+    expect(nobodyMayLose(extra)).toBe(false);
+    expect(nobodyMayLose(duel(3))).toBe(true);
+  });
+
+  it('is no answer outside a duel: a relay Start still waits for a pick', () => {
+    const start = question({ kind: 'start' });
+    const picks = { red: NO_FIGHTER, blue: 'seat-1' };
+
+    expect(isAnswered(start, picks)).toBe(false);
+    expect(lostOf(start, picks)).toBeNull();
+  });
+
+  it('no side answered so: no loss', () => {
+    expect(lostOf(question(duel(2)), { red: 'seat-2', blue: 'seat-2' })).toBeNull();
   });
 });

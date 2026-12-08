@@ -320,7 +320,7 @@ describe('the screens', () => {
     // presses: the two lines `clock-on-tablet.screens.test.ts` pins stay together. Slice 3a: the
     // Resume asks "Swap due" between the Start and the reopen line, below the guard too.
     expect(view).toMatch(
-      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(startOccasion\(plan, 1\), \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'resume'\) return askSwap\(\(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
+      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(startOccasion\(plan, 1, false\), \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'resume'\) return askSwap\(\(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
     );
   });
 

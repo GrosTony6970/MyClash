@@ -9,6 +9,7 @@ import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
+import { DuelLostButton } from './DuelLostButton';
 import { SwapDueDialog } from './SwapDueDialog';
 import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
 import { ChangeFighterButton, fighterButtonLabel, fighterButtonLive } from './ChangeFighterButton';
@@ -23,6 +24,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
 import { useFighterPicker } from '../hooks/useFighterPicker';
+import { useDuelLost } from '../hooks/useDuelLost';
 import { useBlindOrders } from '../hooks/useBlindOrders';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
@@ -352,6 +354,15 @@ export function MatchView({
   const swapTap = useRef<SwapTap | null>(null);
   // A blind line-up (slice 5): the Start asks both Orders, the first one hidden, then shows both.
   const blind = useBlindOrders({ match, syncEngine, setError: setClockError, t });
+  // "Duel lost" (slice 6): at a halt, and after the press of "Who fights?" ("no Fighter").
+  const duelLost = useDuelLost({
+    match,
+    matchFormat,
+    syncEngine,
+    pressed: clockPressed,
+    setError: setClockError,
+    t,
+  });
   const whoStarts = useFighterPicker({
     match,
     syncEngine,
@@ -360,6 +371,7 @@ export function MatchView({
     onAnswered: swapAnswers.reread,
     swapTap,
     openOrders: blind.open,
+    queueLoss: duelLost.queueLoss,
   });
   const askWhoStarts = whoStarts.ask;
   const askSwap = whoStarts.askSwap;
@@ -550,7 +562,7 @@ export function MatchView({
         return;
       }
       if (action === 'start')
-        return askWhoStarts(startOccasion(plan, 1), () => pressLatest.current(action));
+        return askWhoStarts(startOccasion(plan, 1, false), () => pressLatest.current(action));
       if (action === 'resume') return askSwap(() => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
@@ -869,6 +881,17 @@ export function MatchView({
         onTap={() => void whoStarts.askChange(corner, { plan, round: series.round })}
       />
     );
+  // "Duel lost" (call 40): every team side of a series of duels, named or not; live as the halt's
+  // other button is.
+  const duelLostOf = (corner: PickerCorner) =>
+    plan.duels && (corner === 'red' ? match.redTeamId : match.blueTeamId) ? (
+      <DuelLostButton
+        teamName={corner === 'red' ? redName : blueName}
+        duel={series.round}
+        live={fighterButtonLive(changeLive, plan, series.awaitingStart)}
+        onConfirm={() => duelLost.loseAtHalt(corner, series)}
+      />
+    ) : undefined;
   const swapDoneOf = (corner: PickerCorner) =>
     swapDoneCorners(match, matchFormat).includes(corner) && (
       <SwapDoneButton
@@ -1048,6 +1071,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('red')}
+          duelLost={duelLostOf('red')}
           swapDone={swapDoneOf('red')}
         />
 
@@ -1115,6 +1139,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('blue')}
+          duelLost={duelLostOf('blue')}
           swapDone={swapDoneOf('blue')}
         />
       </div>
