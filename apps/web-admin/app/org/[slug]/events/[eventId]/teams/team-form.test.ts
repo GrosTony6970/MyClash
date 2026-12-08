@@ -96,6 +96,39 @@ describe('the team bodies', () => {
     const odd = { ...row, ruleset_config: { matchFormat: { teamDuels: 4 } } };
     expect(teamTournamentOf(odd)?.teamDuels).toBeNull();
   });
+
+  // An archive restore copies the stored rules raw (B11a review, the cast): a hand-edited copy
+  // with a phase missing, or a count that is no number, is no series, and nothing throws.
+  it.each([
+    [
+      'a phase missing',
+      { pool: { count: 3, fightAll: true }, bracket: { count: 4, fightAll: false } },
+    ],
+    [
+      'a count that is a string',
+      {
+        pool: { count: '3', fightAll: true },
+        bracket: { count: 4, fightAll: false },
+        finals: { count: 3, fightAll: false },
+      },
+    ],
+    [
+      'a phase with no fightAll',
+      {
+        pool: { count: 3 },
+        bracket: { count: 4, fightAll: false },
+        finals: { count: 3, fightAll: false },
+      },
+    ],
+  ])('reads a stored series with %s as none', (_, teamDuels) => {
+    const row = {
+      id: 'tt-1',
+      name: 'Team',
+      entrant_kind: 'team',
+      ruleset_config: { matchFormat: { teamDuels } },
+    };
+    expect(teamTournamentOf(row)?.teamDuels).toBeNull();
+  });
 });
 
 describe('the members write', () => {

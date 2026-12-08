@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import { createTranslator, en, fr } from '@myclash/i18n';
 import { RULES_CHANGE_CODES } from '@myclash/types/rules-change';
-import { rulesChangeRefusal, swapRefusalKey, swapRefusalMessage } from './rules-change-refusal';
+import {
+  duelsRefusalMessage,
+  rulesChangeRefusal,
+  swapRefusalKey,
+  swapRefusalMessage,
+} from './rules-change-refusal';
 
 const english = createTranslator(en);
 const french = createTranslator(fr);
@@ -138,6 +143,25 @@ describe('rulesChangeRefusal', () => {
     expect(swapRefusalMessage(refused(400, 'swap_with_duels'), french)).toMatch(
       /^Une règle de changement .* duels\.$/,
     );
+  });
+
+  // The settings save's 400 and the Basics tab's switch to individual (slice 6, B11b; call 20).
+  it.each([
+    [
+      'duels_with_best_of',
+      'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or turn duels off.',
+      'Une série de duels ne peut pas servir avec des manches gagnantes. Mettez 1 manche dans chaque phase, ou désactivez les duels.',
+    ],
+    [
+      'duels_on_individual',
+      'An individual Tournament has no teams. Turn duels off first.',
+      "Un tournoi individuel n'a pas d'équipes. Désactivez d'abord les duels.",
+    ],
+  ])('words the 400 %s in English and in French', (code, inEnglish, inFrench) => {
+    expect(duelsRefusalMessage(refused(400, code), english)).toBe(inEnglish);
+    expect(duelsRefusalMessage(refused(400, code), french)).toBe(inFrench);
+    expect(rulesChangeRefusal(refused(400, code), english)).toBe(inEnglish);
+    expect(rulesChangeRefusal(refused(400, code), french)).toBe(inFrench);
   });
 
   it('has nothing to say of a failure that carries no rules-change code', () => {

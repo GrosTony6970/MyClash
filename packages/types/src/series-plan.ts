@@ -33,8 +33,17 @@ export function boutPlanOf(
   const duels = format?.teamDuels;
   if (!format || !duels) return bestOfPlan(bout.bestOf ?? 1);
   if (bout.phaseType === null) {
-    const rounds = Math.max(duels.pool.count, duels.bracket.count, duels.finals.count);
-    return { rounds, fightAll: true, extra: false, duels: true };
+    return { rounds: mostDuelsOf(duels), fightAll: true, extra: false, duels: true };
   }
   return seriesPlan({ phaseType: bout.phaseType, matchNumberLabel: bout.matchNumberLabel }, format);
+}
+
+/**
+ * The most duels of a phase of a series: what a bout of no known phase fights, the length the
+ * organiser plans for, and the seats a team may need (slice 6 plan, Q2). The one owner.
+ */
+export function mostDuelsOf(
+  duels: Record<'pool' | 'bracket' | 'finals', { readonly count: number }>,
+): number {
+  return Math.max(duels.pool.count, duels.bracket.count, duels.finals.count);
 }

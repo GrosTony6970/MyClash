@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seatsShort, type TeamDuels } from './duel-seats';
+import { seatsShort, teamDuelsOf, type TeamDuels } from './duel-seats';
 
 /**
  * "Paris has 3 seats for 4 duels" (slice 6 plan, Q2, B11a). Lyon has 4 seats, Paris 3. The Pools
@@ -27,5 +27,17 @@ describe('the teams with fewer seats than duels', () => {
 
   it('names none with no series of duels', () => {
     expect(seatsShort(TEAMS, null)).toEqual([]);
+  });
+});
+
+describe('a stored series of duels', () => {
+  it('is read whole, and as none when a phase or a field is missing or not a whole number', () => {
+    const whole = duels(3, 4, 3);
+    expect(teamDuelsOf(whole)).toBe(whole);
+    expect(teamDuelsOf({ ...whole, finals: undefined })).toBeNull();
+    expect(teamDuelsOf({ ...whole, pool: { count: 2.5, fightAll: true } })).toBeNull();
+    expect(teamDuelsOf({ ...whole, pool: { count: Number.NaN, fightAll: true } })).toBeNull();
+    expect(teamDuelsOf({ ...whole, bracket: { count: 4, fightAll: 'no' } })).toBeNull();
+    expect(teamDuelsOf(null)).toBeNull();
   });
 });

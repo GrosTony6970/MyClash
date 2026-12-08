@@ -10,29 +10,39 @@ import { useTeamList } from '../../teams/useTeams';
  * gives its own list, read again after each of its writes, so the line follows a size changed there.
  *
  * The live region stays in the page, empty, while no team is short: a screen reader announces a
- * `status` region's change only once the region is already there.
+ * `status` region's change only once the region is already there. It has no margin (`m-0` beats a
+ * parent's `space-y`), so an empty region puts no gap above the Teams table of a relay team
+ * Tournament; the space below the warning is on its last line (B12 review, minor 4).
  */
 export function DuelSeatsLines({
   teams,
   teamDuels,
+  unread = false,
 }: {
   teams: readonly { name: string; size: number }[];
   teamDuels: TeamDuels | null;
+  /** The teams read failed: with duels on, a line says the seats were not checked. */
+  unread?: boolean;
 }) {
   const { t } = useI18n();
   return (
-    <div role="status" data-testid="duel-seats-warning">
-      {seatsShort(teams, teamDuels).map((short, i) => (
-        <p key={i} className="text-xs font-medium text-warning">
-          {short.seats === 1
-            ? t('organizer.tournaments.settings.duels.seatShort', {
-                team: short.team,
-                duels: short.duels,
+    <div role="status" data-testid="duel-seats-warning" className="m-0">
+      {unread && teamDuels !== null && (
+        <p className="text-xs font-medium text-warning last:mb-4">
+          {t('organizer.tournaments.settings.duels.seatsUnread')}
+        </p>
+      )}
+      {seatsShort(teams, teamDuels).map((one, i) => (
+        <p key={i} className="text-xs font-medium text-warning last:mb-4">
+          {one.seats === 1
+            ? t('organizer.tournaments.settings.duels.seatsShortOne', {
+                team: one.team,
+                duels: one.duels,
               })
             : t('organizer.tournaments.settings.duels.seatsShort', {
-                team: short.team,
-                seats: short.seats,
-                duels: short.duels,
+                team: one.team,
+                seats: one.seats,
+                duels: one.duels,
               })}
         </p>
       ))}
@@ -42,7 +52,8 @@ export function DuelSeatsLines({
 
 /**
  * The same lines on the settings tab, beside the duel fields (B11b mounts it): the Tournament's
- * teams by the Teams screen's read, against the counts as the form holds them.
+ * teams by the Teams screen's read, against the counts as the form holds them. A failed read says
+ * so (closing review 6b, 3 M7): no warning would read as "every team has its seats".
  */
 export function DuelSeatsWarning({
   tournamentId,
@@ -52,5 +63,6 @@ export function DuelSeatsWarning({
   teamDuels: TeamDuels | null;
 }) {
   const list = useTeamList(tournamentId);
-  return <DuelSeatsLines teams={list.teams} teamDuels={teamDuels} />;
+  const unread = list.loadFailure !== null;
+  return <DuelSeatsLines teams={list.teams} teamDuels={teamDuels} unread={unread} />;
 }

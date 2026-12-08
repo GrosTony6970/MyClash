@@ -19,20 +19,23 @@ import type { RulesForm } from './useEffectiveRules';
  * whether a save must wait for it (`swapRefused`), and whether survivor hides the point cap.
  */
 
-type SwapRules = Pick<RulesForm<WizardMatchFormat>, 'row' | 'form' | 'setForm' | 'rules'>;
+export type SwapRules = Pick<RulesForm<WizardMatchFormat>, 'row' | 'form' | 'setForm' | 'rules'>;
 
 /** The Tournament's kind, as `GET /tournaments/:id` answers it (call 8), read by the folder's one reader. */
-const isTeam = (rules: SwapRules) => rules.row != null && kindOfRow(rules.row).kind === 'team';
+export const isTeam = (rules: SwapRules) =>
+  rules.row != null && kindOfRow(rules.row).kind === 'team';
 
 /**
- * What the rule is played with, as the form holds it: survivor reads best-of and direction too.
- * The form holds three phases' best-of; a Swiss one no screen shows (set by Import or the API) is
- * read from the rules in force, so survivor's one check sees every phase.
+ * What the rule is played with, as the form holds it: survivor reads best-of and direction too,
+ * and any rule is refused beside a series of duels (`swap_with_duels`). The form holds three
+ * phases' best-of; a Swiss one no screen shows (set by Import or the API) is read from the rules
+ * in force, so survivor's one check sees every phase.
  */
 const scoringOf = (rules: SwapRules, form: WizardMatchFormat, venues: boolean): SwapScoring => ({
   scoringUnit: venues ? 'venues' : 'points',
   bestOf: { ...rules.rules?.matchFormat.bestOf, ...form.bestOf },
   scoringDirection: form.scoringDirection,
+  teamDuels: form.teamDuels ?? undefined,
 });
 
 /**

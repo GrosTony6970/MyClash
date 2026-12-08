@@ -1022,7 +1022,20 @@ export const organizer = {
       // phase; t() has no plurals, so one seat has its own sentence.
       duels: {
         seatsShort: '{team} a {seats} places pour {duels} duels',
-        seatShort: '{team} a 1 place pour {duels} duels',
+        seatsShortOne: '{team} a 1 place pour {duels} duels',
+        seatsUnread: "Les équipes n'ont pas pu être lues : les places n'ont pas été vérifiées.",
+        switch: 'Série de duels',
+        help: 'Chaque duel oppose un combattant de chaque équipe : le duel N oppose la place N à la place N.',
+        countPool: 'Duels en poules',
+        countBracket: 'Duels en tableau',
+        countFinals: 'Duels en finales',
+        fightAll: 'Disputer tous les duels',
+        stopWhenDecided: 'Arrêter une fois décidé',
+        lengthHint: "{count} duels : prévoyez environ {count} fois la durée d'un match.",
+        hemaRatings: 'Les duels ne sont pas envoyés à HEMA Ratings.',
+        withBestOf:
+          'Une série de duels ne peut pas servir avec des manches gagnantes. Mettez 1 manche dans chaque phase, ou désactivez les duels.',
+        onIndividual: "Un tournoi individuel n'a pas d'équipes. Désactivez d'abord les duels.",
       },
     },
     venuesEditor: {

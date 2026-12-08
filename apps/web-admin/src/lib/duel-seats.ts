@@ -1,7 +1,27 @@
-import type { MatchFormatConfig } from '@myclash/types';
+import { mostDuelsOf, type MatchFormatConfig } from '@myclash/types';
 
 /** A team Tournament's series of duels, per phase (`MatchFormatConfig.teamDuels`, slice 6). */
 export type TeamDuels = NonNullable<MatchFormatConfig['teamDuels']>;
+
+const PHASES = ['pool', 'bracket', 'finals'] as const;
+
+const objectOf = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+
+/**
+ * A stored series of duels, or null unless every phase holds a whole count and its `fightAll`. The
+ * list read gives the row as stored, and an archive restore copies it raw: a hand-edited copy with
+ * a phase missing must not throw on the Teams screen. Not the engine's schema: it would bring zod
+ * and the rulesets barrel to every page that reads the teams.
+ */
+export function teamDuelsOf(value: unknown): TeamDuels | null {
+  const phases = objectOf(value);
+  const whole = PHASES.every((phase) => {
+    const one = objectOf(phases?.[phase]);
+    return Number.isInteger(one?.['count']) && typeof one?.['fightAll'] === 'boolean';
+  });
+  return whole ? (phases as TeamDuels) : null;
+}
 
 /** A team with fewer seats than duels: its name, its seats, and the duels it may have to fight. */
 export interface SeatsShort {
@@ -21,7 +41,7 @@ export function seatsShort(
   teamDuels: TeamDuels | null,
 ): SeatsShort[] {
   if (!teamDuels) return [];
-  const duels = Math.max(teamDuels.pool.count, teamDuels.bracket.count, teamDuels.finals.count);
+  const duels = mostDuelsOf(teamDuels);
   return teams
     .filter((team) => team.size < duels)
     .map((team) => ({ team: team.name, seats: team.size, duels }));

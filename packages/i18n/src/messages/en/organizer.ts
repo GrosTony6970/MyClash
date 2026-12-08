@@ -1021,7 +1021,21 @@ export const organizer = {
       // phase; t() has no plurals, so one seat has its own sentence.
       duels: {
         seatsShort: '{team} has {seats} seats for {duels} duels',
-        seatShort: '{team} has 1 seat for {duels} duels',
+        seatsShortOne: '{team} has 1 seat for {duels} duels',
+        // The settings tab's warning when the teams read failed: the check did not run.
+        seatsUnread: 'The teams could not be read, so the seats were not checked.',
+        switch: 'Series of duels',
+        help: 'Each duel is one bout between one Fighter of each team: duel N is seat N against seat N.',
+        countPool: 'Duels in the Pools',
+        countBracket: 'Duels in the bracket',
+        countFinals: 'Duels in the finals',
+        fightAll: 'Fight all duels',
+        stopWhenDecided: 'Stop when decided',
+        lengthHint: '{count} duels: plan about {count} times the bout length.',
+        hemaRatings: 'Duels are not sent to HEMA Ratings.',
+        withBestOf:
+          'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or turn duels off.',
+        onIndividual: 'An individual Tournament has no teams. Turn duels off first.',
       },
     },
     venuesEditor: {

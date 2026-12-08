@@ -37,7 +37,7 @@ import {
   normalizeTournamentScoringConfig,
   validateTournamentRulesetConfig,
 } from './tournament-config';
-import { assertDuelsPlayable } from './duels-rule';
+import { assertDuelsPlayable, assertSeriesHeld } from './duels-rule';
 import { assertSwapRulePlayable, objectOr } from './swap-rule';
 import type { EntrantKind } from './tournament-kind';
 
@@ -65,12 +65,15 @@ function engineFormatOr(stored: unknown): unknown {
 }
 
 /**
- * The sent match format on top of `own`. A swap rule sent as null is removed, never stored (call
- * 6): the merge writes a null through, which the schema refuses.
+ * The sent match format on top of `own`. A swap rule or a series of duels sent as null is removed,
+ * never stored (call 6; slice 6, B11b): the merge writes a null through, which the schema refuses.
  */
 function formatAfterPatch(own: unknown, sent: unknown): unknown {
-  const merged = deepMergeJson(own, sent);
-  return objectOr(sent)['teamSwap'] === null ? without(objectOr(merged), 'teamSwap') : merged;
+  let merged = objectOr(deepMergeJson(own, sent));
+  for (const key of ['teamSwap', 'teamDuels']) {
+    if (objectOr(sent)[key] === null) merged = without(merged, key);
+  }
+  return merged;
 }
 
 /**
@@ -116,6 +119,7 @@ export function settingsOfSave(save: {
   /** The kind in force, as written or stored: never a fail-to-default (call 8). */
   entrant: EntrantKind;
 }): Settings {
+  assertSeriesHeld(objectOr(save.stored)['matchFormat'], save.patch?.['matchFormat'], save.entrant);
   return inEngineWords(() => {
     const settings = mergedSettings(save.stored, save.patch, save.entrant);
     const parsed = validateTournamentRulesetConfig(save.code, settings);

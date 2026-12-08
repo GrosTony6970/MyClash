@@ -97,8 +97,11 @@ export function assertReadAsExpected(read: Row, expected: RulesExpected): void {
   throw changedSinceRead();
 }
 
-/** The one refusal of a screen whose read is stale: by the door's compare or the database's. */
-function changedSinceRead(): ConflictException {
+/**
+ * The one refusal of a screen whose read is stale: by the door's compare or the database's, and a
+ * part of a series of duels sent onto none (`assertSeriesHeld`).
+ */
+export function changedSinceRead(): ConflictException {
   return new ConflictException({
     code: RULES_CHANGE_CODES.changedSinceRead,
     message: 'The rules of this tournament changed since you opened them. Reload and check them.',

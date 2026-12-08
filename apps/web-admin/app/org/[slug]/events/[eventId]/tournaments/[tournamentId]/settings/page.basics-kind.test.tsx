@@ -187,6 +187,33 @@ describe('the kind of entrant in the settings Basics tab', () => {
     );
   });
 
+  // Slice 6 (B11b): a team Tournament holding a series of duels switched to individual. The API
+  // refuses the switch (400 `duels_on_individual`); the page says it in the reader's words.
+  it('a switch to individual while duels are set says to turn duels off first', async () => {
+    opened = await openTab('basics', { row: TEAM });
+    const served = vi.mocked(ApiClient.apiRequest).getMockImplementation()!;
+    vi.mocked(ApiClient.apiRequest).mockImplementation(async (base, path, init) =>
+      init?.method === 'PATCH'
+        ? ({
+            ok: false,
+            kind: 'http',
+            status: 400,
+            detail: 'A series of duels can only be used by a team Tournament.',
+            code: 'duels_on_individual',
+            details: null,
+            validationErrors: null,
+          } as never)
+        : served(base, path, init),
+    );
+    await act(async () => radio('individual').click());
+    await save();
+
+    expect(document.body.textContent).toContain(
+      'An individual Tournament has no teams. Turn duels off first.',
+    );
+    expect(document.body.textContent).not.toContain('can only be used by a team Tournament');
+  });
+
   it('a Tournament that holds entrants shows its kind fixed, says why, and sends no kind', async () => {
     opened = await openTab('basics', { row: { ...TEAM, entrant_count: 5 } });
     expect(radio('team').disabled).toBe(true);

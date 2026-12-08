@@ -9,7 +9,8 @@ import {
   type WizardMatchFormat,
 } from '../../_shared/match-format-form';
 import { RulesFormState } from '../../_shared/RulesFormState';
-import { survivorHidesCap, swapRefused, TeamSwapFields } from '../../_shared/TeamSwapFields';
+import { DuelsFields, teamRulesHeld } from '../../_shared/DuelsFields';
+import { survivorHidesCap, TeamSwapFields } from '../../_shared/TeamSwapFields';
 import { useEffectiveRules } from '../../_shared/useEffectiveRules';
 import { RulesChangeElsewhere } from './RulesChangeElsewhere';
 import { LevelAtTimeEditor, levelChainsAreValid } from './LevelAtTimeEditor';
@@ -66,7 +67,7 @@ export function Step2MatchFormat({
     setData({ ...data, venuesPerRound: { ...data.venuesPerRound, [phase]: v } });
   // The best-of read: a select keeps offering it after another pick (a 9 is no standard choice).
   const loaded = rules.rules?.matchFormat.bestOf;
-  const unsendable = !levelChainsAreValid(data.levelAtTime) || swapRefused(rules, venues);
+  const unsendable = !levelChainsAreValid(data.levelAtTime) || teamRulesHeld(rules, venues);
 
   async function saveAndAdvance() {
     // Recorded, not inferred: the step is sent with whatever changed, alone when nothing did.
@@ -180,25 +181,27 @@ export function Step2MatchFormat({
         suffix="s"
       />
 
-      <SelectField
-        label={t('organizer.tournaments.settings.bestOfPool')}
-        hint={t('organizer.tournaments.settings.bestOfHelp')}
-        value={String(data.bestOf.pool)}
-        onChange={(v) => setData({ ...data, bestOf: { ...data.bestOf, pool: Number(v) } })}
-        options={bestOfOptions(t, data.bestOf.pool, loaded?.pool)}
-      />
-      <SelectField
-        label={t('organizer.tournaments.settings.bestOfBracket')}
-        value={String(data.bestOf.bracket)}
-        onChange={(v) => setData({ ...data, bestOf: { ...data.bestOf, bracket: Number(v) } })}
-        options={bestOfOptions(t, data.bestOf.bracket, loaded?.bracket)}
-      />
-      <SelectField
-        label={t('organizer.tournaments.settings.bestOfFinals')}
-        value={String(data.bestOf.finals)}
-        onChange={(v) => setData({ ...data, bestOf: { ...data.bestOf, finals: Number(v) } })}
-        options={bestOfOptions(t, data.bestOf.finals, loaded?.finals)}
-      />
+      <DuelsFields rules={rules} tournamentId={tournamentId}>
+        <SelectField
+          label={t('organizer.tournaments.settings.bestOfPool')}
+          hint={t('organizer.tournaments.settings.bestOfHelp')}
+          value={String(data.bestOf.pool)}
+          onChange={(v) => setData({ ...data, bestOf: { ...data.bestOf, pool: Number(v) } })}
+          options={bestOfOptions(t, data.bestOf.pool, loaded?.pool)}
+        />
+        <SelectField
+          label={t('organizer.tournaments.settings.bestOfBracket')}
+          value={String(data.bestOf.bracket)}
+          onChange={(v) => setData({ ...data, bestOf: { ...data.bestOf, bracket: Number(v) } })}
+          options={bestOfOptions(t, data.bestOf.bracket, loaded?.bracket)}
+        />
+        <SelectField
+          label={t('organizer.tournaments.settings.bestOfFinals')}
+          value={String(data.bestOf.finals)}
+          onChange={(v) => setData({ ...data, bestOf: { ...data.bestOf, finals: Number(v) } })}
+          options={bestOfOptions(t, data.bestOf.finals, loaded?.finals)}
+        />
+      </DuelsFields>
 
       <NumberField
         label={t('organizer.tournaments.settings.softClock')}

@@ -87,18 +87,35 @@ describe('UpdateTournamentDto — rulesetConfig.matchFormat', () => {
     ).toBe(false);
   });
 
-  it('refuses the duels key: no ordinary door stores it before the switch ships (slice 6, D4)', () => {
-    const teamDuels = { pool: { count: 3 }, bracket: { count: 3 }, finals: { count: 3 } };
-    const parsed = schema.safeParse({ rulesetConfig: { matchFormat: { teamDuels } } });
-    // The reason, not only the refusal: the one issue names the key, so a body refused for
-    // another reason cannot keep this test green.
-    expect(parsed.error?.issues).toEqual([
-      expect.objectContaining({
-        code: 'unrecognized_keys',
-        keys: ['teamDuels'],
-        path: ['rulesetConfig', 'matchFormat'],
-      }),
-    ]);
+  // D4's door opens here (slice 6, B11b): the organiser turns a series of duels on. A change of
+  // one phase is sent alone (`patchOf`, correction 21); the merge completes it.
+  describe('the series of duels (slice 6, B11b)', () => {
+    const duels = (teamDuels: unknown) =>
+      schema.safeParse({ rulesetConfig: { matchFormat: { teamDuels } } });
+    const WHOLE = {
+      pool: { count: 3, fightAll: true },
+      bracket: { count: 3, fightAll: false },
+      finals: { count: 3, fightAll: false },
+    };
+
+    it.each([
+      ['a whole series', WHOLE],
+      ['one phase alone', { bracket: { count: 4 } }],
+      ['one phase’s choice alone', { finals: { fightAll: true } }],
+      ['null, which removes it', null],
+    ])('takes %s', (_, teamDuels) => {
+      expect(duels(teamDuels).success).toBe(true);
+    });
+
+    it.each([
+      ['a count of 0', { pool: { count: 0 } }],
+      ['a count of 11', { pool: { count: 11 } }],
+      ['a count that is not whole', { pool: { count: 2.5 } }],
+      ['an unknown key in a phase', { pool: { count: 3, extra: true } }],
+      ['a Swiss phase (no team bout is Swiss)', { swiss: { count: 3 } }],
+    ])('refuses %s', (_, teamDuels) => {
+      expect(duels(teamDuels).success).toBe(false);
+    });
   });
 
   it('rejects an unknown key inside bestOf (strict)', () => {

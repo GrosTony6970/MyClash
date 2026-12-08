@@ -12,7 +12,8 @@ import {
 } from '../../../_shared/match-format-form';
 import { LevelAtTimeEditor, levelChainsAreValid } from '../../../new/_wizard/LevelAtTimeEditor';
 import { RulesFormState } from '../../../_shared/RulesFormState';
-import { survivorHidesCap, swapRefused, TeamSwapFields } from '../../../_shared/TeamSwapFields';
+import { DuelsFields, teamRulesHeld } from '../../../_shared/DuelsFields';
+import { survivorHidesCap, TeamSwapFields } from '../../../_shared/TeamSwapFields';
 import { NumberField, SelectField, VenuesFields } from './match-format-fields';
 import { useTabRules } from './useTabRules';
 import type { TabProps } from './tab-props';
@@ -143,28 +144,30 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
         suffix="s"
       />
 
-      <SelectField
-        label={t('organizer.tournaments.settings.bestOfPool')}
-        hint={t('organizer.tournaments.settings.bestOfHelp')}
-        value={String(data.bestOf.pool)}
-        defaultValue={start ? String(start.bestOf.pool) : undefined}
-        onChange={(v) => setBestOf('pool', v)}
-        options={bestOfOptions(t, data.bestOf.pool, start?.bestOf.pool, loaded?.pool)}
-      />
-      <SelectField
-        label={t('organizer.tournaments.settings.bestOfBracket')}
-        value={String(data.bestOf.bracket)}
-        defaultValue={start ? String(start.bestOf.bracket) : undefined}
-        onChange={(v) => setBestOf('bracket', v)}
-        options={bestOfOptions(t, data.bestOf.bracket, start?.bestOf.bracket, loaded?.bracket)}
-      />
-      <SelectField
-        label={t('organizer.tournaments.settings.bestOfFinals')}
-        value={String(data.bestOf.finals)}
-        defaultValue={start ? String(start.bestOf.finals) : undefined}
-        onChange={(v) => setBestOf('finals', v)}
-        options={bestOfOptions(t, data.bestOf.finals, start?.bestOf.finals, loaded?.finals)}
-      />
+      <DuelsFields rules={rules} tournamentId={tournamentId}>
+        <SelectField
+          label={t('organizer.tournaments.settings.bestOfPool')}
+          hint={t('organizer.tournaments.settings.bestOfHelp')}
+          value={String(data.bestOf.pool)}
+          defaultValue={start ? String(start.bestOf.pool) : undefined}
+          onChange={(v) => setBestOf('pool', v)}
+          options={bestOfOptions(t, data.bestOf.pool, start?.bestOf.pool, loaded?.pool)}
+        />
+        <SelectField
+          label={t('organizer.tournaments.settings.bestOfBracket')}
+          value={String(data.bestOf.bracket)}
+          defaultValue={start ? String(start.bestOf.bracket) : undefined}
+          onChange={(v) => setBestOf('bracket', v)}
+          options={bestOfOptions(t, data.bestOf.bracket, start?.bestOf.bracket, loaded?.bracket)}
+        />
+        <SelectField
+          label={t('organizer.tournaments.settings.bestOfFinals')}
+          value={String(data.bestOf.finals)}
+          defaultValue={start ? String(start.bestOf.finals) : undefined}
+          onChange={(v) => setBestOf('finals', v)}
+          options={bestOfOptions(t, data.bestOf.finals, start?.bestOf.finals, loaded?.finals)}
+        />
+      </DuelsFields>
 
       <NumberField
         label={t('organizer.tournaments.settings.softClock')}
@@ -249,7 +252,7 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
           rules.saving ||
           readOnly ||
           !levelChainsAreValid(data.levelAtTime) ||
-          swapRefused(rules, venues)
+          teamRulesHeld(rules, venues)
         }
         title={readOnlyWhy}
         className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"

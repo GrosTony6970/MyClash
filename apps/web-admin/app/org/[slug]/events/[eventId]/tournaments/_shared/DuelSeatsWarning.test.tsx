@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import { openEventPage, type OpenedPage } from '../../archived-page.fixtures';
+import { FAILED_READ, openEventPage, type OpenedPage } from '../../archived-page.fixtures';
 import { DuelSeatsWarning } from './DuelSeatsWarning';
 
 /**
@@ -56,8 +56,25 @@ describe('the settings’ seats warning', () => {
     ]);
   });
 
-  it('says nothing while duels are off', async () => {
+  // The region stays in the page, empty and with no margin: its first warning is announced.
+  it('says nothing while duels are off: the region is there, empty, with no margin', async () => {
     page = await openEventPage(<DuelSeatsWarning tournamentId="tt-1" teamDuels={null} />, READS);
+    const region = document.body.querySelector('[data-testid="duel-seats-warning"]');
+    expect(region?.getAttribute('role')).toBe('status');
+    expect(region?.textContent).toBe('');
+    expect(region?.className).toBe('m-0');
+  });
+
+  // Closing review 6b, 3 M7: a failed read is no "every team has its seats".
+  it('says the seats were not checked when the teams could not be read', async () => {
+    const failed = { '/api/v1/tournaments/tt-1/teams': FAILED_READ };
+    page = await openEventPage(<DuelSeatsWarning tournamentId="tt-1" teamDuels={DUELS} />, failed);
+    expect(lines()).toEqual(['The teams could not be read, so the seats were not checked.']);
+  });
+
+  it('says nothing of the read while duels are off: no check is due', async () => {
+    const failed = { '/api/v1/tournaments/tt-1/teams': FAILED_READ };
+    page = await openEventPage(<DuelSeatsWarning tournamentId="tt-1" teamDuels={null} />, failed);
     expect(lines()).toEqual([]);
   });
 });

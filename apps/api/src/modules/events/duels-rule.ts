@@ -5,7 +5,10 @@
  * Tournament is refused the key itself. Its codes are worded on the organiser's screens in 6b.
  */
 import { BadRequestException } from '@nestjs/common';
+import { TeamDuelsSchema } from '@myclash/rulesets';
 import { duelsRefusal, type DuelsFormat, type DuelsRefusal } from '@myclash/types/team-duels';
+import { changedSinceRead } from './audited-rules-write';
+import { objectOr } from './swap-rule';
 import type { EntrantKind } from './tournament-kind';
 
 const REFUSED: Record<DuelsRefusal['code'], string> = {
@@ -18,6 +21,39 @@ export function assertDuelsPlayable(format: DuelsFormat, entrant: EntrantKind): 
   const refusal = duelsRefusal(format, entrant);
   if (!refusal) return;
   throw new BadRequestException({ code: refusal.code, message: REFUSED[refusal.code] });
+}
+
+/**
+ * A part of a series sent onto a format that holds none (B11b review, minor 3). A settings tab read
+ * a series, another tab turned it off, and the first sends the one phase it changed: the merge
+ * would leave a part of a series, which the engine refuses in its own English. It is the stale
+ * read it is, `rules_changed_since_read` (409), which the screen words ("Reload the page and check
+ * them again"). An individual Tournament holds no series to have read: any series sent to it, a
+ * part or a whole, is refused for its kind here (`duels_on_individual`, 400), before the engine's
+ * parse could word a part in its own English, and never as a stale read.
+ *
+ * A whole series sent onto none (the switch turned on) is taken, and so is the reverse race
+ * (closing review of 6b, part 2 M2; named, not caught): tab A reads duels on, tab B turns them off,
+ * tab A changes all three counts and sends the whole series, and duels are back on without a word.
+ * Before the first bout a settings save is not audited and carries no read stamp (`expected` rides
+ * only on `dto.audit`, `assertReadAsExpected`), so nothing here can tell that save from the switch
+ * turned on. The screen sends only the phases that changed (correction 21): it happens only when
+ * all three counts change at once.
+ */
+export function assertSeriesHeld(
+  storedFormat: unknown,
+  sentFormat: unknown,
+  entrant: EntrantKind,
+): void {
+  const sent = objectOr(sentFormat)['teamDuels'];
+  if (sent === undefined || sent === null) return;
+  if (entrant === 'individual') {
+    return assertDuelsPlayable({ teamDuels: sent } as DuelsFormat, entrant);
+  }
+  const held = objectOr(storedFormat)['teamDuels'];
+  if (held !== undefined && held !== null) return;
+  if (TeamDuelsSchema.safeParse(sent).success) return;
+  throw changedSinceRead();
 }
 
 /**
