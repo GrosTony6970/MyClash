@@ -216,6 +216,8 @@ export interface LineupChange {
   teamSlotId: string | null;
   name: string | null;
   rewrites: string | null;
+  /** The duel of a series of duels it is for (6b); absent or null: none (relay, before 6b). */
+  duel?: number | null;
 }
 
 /**

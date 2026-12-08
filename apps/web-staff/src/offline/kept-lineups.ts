@@ -54,11 +54,22 @@ export interface UnionEntry {
 /** What who is on reads of a row: `onPisteOf` and `nextTurnOf` take it. */
 export type UnionRow = Pick<
   LineupRow,
-  'teamId' | 'turn' | 'position' | 'teamSlotId' | 'name' | 'removed' | 'occurredAt' | 'voided'
+  | 'teamId'
+  | 'turn'
+  | 'position'
+  | 'teamSlotId'
+  | 'name'
+  | 'removed'
+  | 'occurredAt'
+  | 'voided'
+  | 'duel'
 >;
 
+/** The same member at the same number, for the same duel (none, absent or null, is one value). */
 const samePick = (a: LineupRow, b: LineupRow) =>
-  a.position === b.position && a.teamSlotId === b.teamSlotId;
+  a.position === b.position &&
+  a.teamSlotId === b.teamSlotId &&
+  (a.duel ?? null) === (b.duel ?? null);
 
 /**
  * One row's copy after a merge. The later `recordedAt` wins (an overwrite moves it forward by at
@@ -130,6 +141,7 @@ const fromQueue = ({ lineup, occurredAt }: QueuedLineup): UnionRow => ({
   removed: false,
   occurredAt,
   voided: false,
+  duel: lineup.duel ?? null,
 });
 
 /**

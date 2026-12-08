@@ -41,7 +41,7 @@ function chloeNumber(question: WhoStartsQuestion, union: readonly UnionRow[]) {
   const chloe = side.entries.find((entry) => entry.key === 'reserve-slot-chloe')!;
   return {
     shown: numberFor(side, chloe),
-    written: reserveNumberOf(union, 'team-lyon', 'slot-chloe', null),
+    written: reserveNumberOf(union, 'team-lyon', 'slot-chloe', null, null),
   };
 }
 

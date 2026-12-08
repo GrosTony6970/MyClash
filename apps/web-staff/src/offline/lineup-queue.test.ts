@@ -68,6 +68,23 @@ describe('the body of the line-up door', () => {
       occurredAt: '2026-10-10T10:00:00.000Z',
       sentAt: '2026-10-10T10:00:05.000Z',
       rewrites: null,
+      duel: null,
+    });
+  });
+
+  it('names the duel of a pick in a series of duels', async () => {
+    const row = await addLineup({ ...BEN, duel: 2 }, 'm1', 0);
+
+    expect(lineupBody(row, AT_TEN)).toEqual({
+      clientUuid: row.clientUuid,
+      teamId: LYON,
+      turn: 1,
+      position: 1,
+      teamSlotId: 'slot-ben',
+      occurredAt: '2026-10-10T10:00:00.000Z',
+      sentAt: '2026-10-10T10:00:00.000Z',
+      rewrites: null,
+      duel: 2,
     });
   });
 
@@ -146,6 +163,25 @@ describe('the server took it (keepSentLineup)', () => {
   it('keeps none of them for the same member at another number', async () => {
     const row = await addLineup();
     await keepSentLineup(row, answer({ position: 2 }));
+    expect((await keptLineups())[0]).not.toHaveProperty('tappedAt');
+  });
+
+  // The API sends `duel: null` on a relay row; a relay pick holds no `duel` key (ruling 1187).
+  it('keeps them for a relay pick the server answers with a null duel', async () => {
+    const row = await addLineup({}, 'm1', 12);
+
+    await keepSentLineup(row, answer({ duel: null }));
+
+    expect((await keptLineups())[0]).toMatchObject({
+      tappedAt: AT_TEN.wall + 12_000,
+      clientUuid: row.clientUuid,
+      outboxId: row.id,
+    });
+  });
+
+  it('keeps none of them when the answer names the same pick for another duel', async () => {
+    const row = await addLineup({ duel: 2 });
+    await keepSentLineup(row, answer({ duel: 3 }));
     expect((await keptLineups())[0]).not.toHaveProperty('tappedAt');
   });
 });

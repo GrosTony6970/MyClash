@@ -41,7 +41,9 @@ export function queueLineup(
     const decided = await turnFor(change.matchId, change.pick, change.teamIds);
     if (change.answer) await answerSwap(change.matchId, [change.answer]);
     if (decided === null) return null;
-    const row = lineupRow({ ...change, lineup: { ...change.pick, ...decided } }, at);
+    // `rounds` is the plan the turn was decided with, not a field of the change: never stored.
+    const { rounds: _plan, ...pick } = change.pick;
+    const row = lineupRow({ ...change, lineup: { ...pick, ...decided } }, at);
     return { ...row, id: await db.outbox.add(row) };
   });
 }
@@ -74,8 +76,9 @@ export function lineupRow(
  *
  * The kept row takes the tap's local fields (`tappedAt`, `clientUuid`, `outboxId`; never posted)
  * only when the answer names this row's own pick. Another pick is another tablet's later tap that
- * won the turn, or a pick whose member was deleted since (the server keeps the number with no
- * row): the next change is then a new turn.
+ * won the turn (also the same member for another duel), or a pick whose member was deleted since
+ * (the server keeps the number with no row): the next change is then a new turn. No duel is one
+ * value: the API answers a relay row `duel: null`, a relay pick holds no key (slice 6b, B2a).
  */
 export function keepSentLineup(entry: OutboxEntry, answer: LineupRow): Promise<void> {
   return db.transaction('rw', db.reads, db.outbox, async () => {
@@ -83,7 +86,8 @@ export function keepSentLineup(entry: OutboxEntry, answer: LineupRow): Promise<v
     const own =
       pick !== undefined &&
       answer.position === pick.position &&
-      answer.teamSlotId === pick.teamSlotId;
+      answer.teamSlotId === pick.teamSlotId &&
+      (answer.duel ?? null) === (pick.duel ?? null);
     const kept: KeptLineupRow = own
       ? { ...answer, tappedAt: entry.createdAt, clientUuid: entry.clientUuid, outboxId: entry.id }
       : answer;
