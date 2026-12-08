@@ -2,14 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { BoutFlowChart, MatchTimeline, buildBoutFlow, buildUnifiedTimeline } from '@myclash/ui';
-import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG } from '@myclash/types';
+import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
-import type {
-  ExchangeRow,
-  MatchPenaltyRow,
-  MatchProtest,
-  MatchRow,
-  MatchSummary,
+import {
+  summaryPlanOf,
+  type ExchangeRow,
+  type MatchPenaltyRow,
+  type MatchProtest,
+  type MatchRow,
+  type MatchSummary,
 } from './match-row';
 
 /** The bout's momentum chart and its history, under the scoreboard of the public match page. */
@@ -80,7 +81,8 @@ export function MatchEventFeed({
         matchFormat: summary.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
         phaseType: summary.phaseType,
         endReason: match.endReason,
-        roundsRun: summary.bestOf > 1,
+        // The page's one plan: a bout of one duel runs its duels as rounds too (call 30).
+        roundsRun: runsRounds(summaryPlanOf(summary)),
         currentRound: match.currentRound,
       }),
     [exchanges, penalties, match, summary],

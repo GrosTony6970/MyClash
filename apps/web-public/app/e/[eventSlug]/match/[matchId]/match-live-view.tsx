@@ -17,6 +17,7 @@ import { useMatchLiveChannel } from './use-match-live-channel';
 import { useMatchOrders } from './use-match-orders';
 import { OrdersReveal } from './orders-reveal';
 import { MatchEventFeed } from './match-event-feed';
+import { SeriesBreak, SeriesCounter } from './series-lines';
 import { SideLabel, teamHref } from './side-label';
 import { WhoScored } from './who-scored';
 import { liveSheet } from './who-scored-read';
@@ -101,19 +102,7 @@ function ScoreBoard({
         </p>
       )}
 
-      {summary.bestOf > 1 && (
-        <p className="mb-3 text-center text-xs font-bold tracking-wide text-info">
-          {t('scoring.rounds.counter', {
-            current: String(match.currentRound),
-            total: String(summary.bestOf),
-          })}
-          {' · '}
-          {t('scoring.rounds.seriesTally')}{' '}
-          <span style={scoreStyle('red')}>{match.redRoundWins}</span>
-          <span className="text-muted">–</span>
-          <span style={scoreStyle('blue')}>{match.blueRoundWins}</span>
-        </p>
-      )}
+      <SeriesCounter match={match} summary={summary} colors={colors} />
 
       <div className="flex items-start justify-between gap-4">
         {/* Red side */}
@@ -158,11 +147,7 @@ function ScoreBoard({
 
       {/* Meta: winner, start/end, referee, status */}
       <div className="mt-5 flex flex-col items-center gap-1 border-t border-border pt-4 text-center">
-        {summary.bestOf > 1 && match.awaitingRoundAdvance && (
-          <p className="text-sm font-bold text-info">
-            {t('scoring.rounds.roundComplete', { round: String(match.currentRound) })}
-          </p>
-        )}
+        <SeriesBreak match={match} summary={summary} />
         {winnerName && (
           <p className="text-lg font-black text-foreground">
             🏆 <TeamChip colour={winnerColour} />

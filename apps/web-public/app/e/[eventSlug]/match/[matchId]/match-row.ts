@@ -7,7 +7,13 @@
  * Pure: no React, no I/O.
  */
 
-import type { MatchFormatConfig, PhaseType, TournamentScoringConfig } from '@myclash/types';
+import {
+  boutPlanOf,
+  type MatchFormatConfig,
+  type PhaseType,
+  type SeriesPlan,
+  type TournamentScoringConfig,
+} from '@myclash/types';
 import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
 // The subpath, in this route's own chunk: the root barrel and `@myclash/ui` ship on every page.
 import { sideKey } from '@myclash/types/side-key';
@@ -66,6 +72,8 @@ export interface MatchRow {
 /** Header labels from `/matches/:id/summary` (fighter names, schools, referee, tz). */
 export interface MatchSummary {
   roundCode: string;
+  /** The stored label (`L1-P1-M01`, `Final`): never shown; the plan reads the Final's count by it. */
+  matchLabel: string;
   redName: string;
   blueName: string;
   redClub: string | null;
@@ -103,6 +111,24 @@ export interface MatchSummary {
    * 'unknown' when the server could not read it; an older API sends no key.
    */
   orders?: DeclaredOrdersAnswer;
+}
+
+/**
+ * The bout's plan (slice 6 plan, call 30): its copy's format, its phase and its label, each mapped
+ * by name, so a Final is never read as the bracket. The page's one plan: the round line, the break
+ * line and the chart ask here.
+ */
+export function summaryPlanOf(
+  summary: Pick<MatchSummary, 'bestOf' | 'phaseType' | 'matchLabel' | 'matchFormat'>,
+): SeriesPlan {
+  return boutPlanOf(
+    {
+      bestOf: summary.bestOf,
+      phaseType: summary.phaseType,
+      matchNumberLabel: summary.matchLabel,
+    },
+    summary.matchFormat,
+  );
 }
 
 /** Map a raw `matches` row (snake_case, from REST or realtime) to MatchRow. */

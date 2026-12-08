@@ -5,6 +5,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import type { BoutScorers, TeamScorers } from '@myclash/types/public-team';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { WhoScoredTable } from '../../_components/WhoScoredTable';
+import { DuelList } from './duel-list';
 import type { MatchRow } from './match-row';
 import {
   endedOnTheForfeitsBoard,
@@ -16,7 +17,8 @@ import {
 /**
  * "Who scored" under the result of a team bout: one table per team (rulings 1250, 1299; slice 4
  * plan, A8). Drawn only on a completed bout between two teams. A bout ended by forfeit after hits
- * adds one muted line when its board is the forfeit's, not the hits' (ruling 1302).
+ * adds one muted line when its board is the forfeit's, not the hits' (ruling 1302). A series of
+ * duels lists its duels above the tables (`DuelList`, slice 6 call 35).
  *
  * The server page hands down its read of a bout completed when the page was drawn. Then the part
  * reads `team-scorers` once each time the board of a completed bout changes (`scorersBoard`): when
@@ -51,13 +53,16 @@ export function WhoScored({
   const { t } = useI18n();
   const answer = useScorersOf(matchId, scorersBoard(match, live), initial);
   const tables = answer ? sideTables(answer, redName, blueName) : [];
-  if (!answer || tables.length === 0) return null;
+  // A series of duels lists its duels, also when no team has names (and so no table).
+  const duels = answer?.duels ?? [];
+  if (!answer || (tables.length === 0 && duels.length === 0)) return null;
 
   return (
     <section className="mt-4 rounded-xl border border-border bg-surface p-4 shadow-sm">
       <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">
         {t('publicApp.team.whoScored.title')}
       </h2>
+      {duels.length > 0 && <DuelList duels={duels} redName={redName} blueName={blueName} t={t} />}
       <div className="flex flex-col gap-6">
         {tables.map(({ side, name, team, won }) => (
           <WhoScoredTable

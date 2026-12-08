@@ -7,8 +7,8 @@
  */
 import * as React from 'react';
 import { closedDuelsOf, duelListOf, type DuelTeam } from '@myclash/types/duels';
-import type { BoutDuel, DuelSide } from '@myclash/types/public-team';
-import { onPisteLabel } from '../on-piste';
+import type { BoutDuel } from '@myclash/types/public-team';
+import { duelSideLabel } from '../on-piste';
 import { tvPlanOf } from '../tv-plan';
 import type { DisplayMatch } from '../types/match-events';
 import type { Translator } from '../types/translator';
@@ -33,12 +33,6 @@ export function stripDuelsOf(bout: TvBout): BoutDuel[] {
   };
   const teams = { red: side('red'), blue: side('blue') };
   return duelListOf(closedDuelsOf(bout.roundsJson), lineupRowsOf(bout), teams, plan).slice(-SHOWN);
-}
-
-/** A side's Fighter in a duel: the name, "Fighter 2" on a seat with no name; "—" with no number. */
-function fighterOf(side: DuelSide | null, t: Translator): string {
-  if (side === null || side.position === null) return '—';
-  return onPisteLabel({ ...side, position: side.position, teamSlotId: null }, t);
 }
 
 /** Each closed duel on its line, the columns in the board's order (`order`). */
@@ -85,7 +79,7 @@ function DuelLine({
     );
   const name = (color: TvColor) => (
     <span className="min-w-0 truncate" style={{ color: smallTintOf(match, color) }}>
-      {fighterOf(duel[color], t)}
+      {duelSideLabel(duel[color], t)}
     </span>
   );
   return (

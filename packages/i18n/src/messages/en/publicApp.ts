@@ -2045,5 +2045,12 @@ export const publicApp = {
       // A bout ended by forfeit after hits, whose board is the forfeit's (ruling 1302).
       forfeitBoard: 'Ended by forfeit: the board is the forfeit score, not the hits.',
     },
+    // The duels of a completed series of duels, on the bout page (slice 6, call 35).
+    duels: {
+      // "Duel lost" (ruling 1243): the team had nobody, or its Fighter could not go on.
+      lost: '{team} lost this duel',
+      // Both sides lost it, after hits or before any (ruling 1310 keeps its hits).
+      bothLost: 'Drawn: lost by both',
+    },
   },
 } as const satisfies MessageTree;
