@@ -1,4 +1,5 @@
 import type { TeamMemberWire, TeamWire } from '@myclash/types/team-view';
+import type { TeamDuels } from '@/lib/duel-seats';
 import { personName, rosterAddCandidates, type EventPerson } from '@/lib/event-person-search';
 import { numberOrNull, textOf } from '../tournaments/_shared/entrant-kind';
 
@@ -12,6 +13,8 @@ export interface TeamTournament {
   color: string | null;
   /** The size a new team starts from; null for none. */
   teamDefaultSize: number | null;
+  /** Its series of duels, from its stored rules; null for none. */
+  teamDuels: TeamDuels | null;
 }
 
 /** The team dialog's fields, as typed. Blank is none. */
@@ -196,13 +199,22 @@ export function memberCandidates(
   }));
 }
 
-/** A team Tournament of the Event's list (`GET /events/:id/tournaments`), or null for another. */
+const objectOrNull = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+
+/**
+ * A team Tournament of the Event's list (`GET /events/:id/tournaments`, every column), or null for
+ * another. Its series of duels is its stored rules' (`ruleset_config.matchFormat.teamDuels`, whole:
+ * the server's merge completes it); null when absent or not an object.
+ */
 export function teamTournamentOf(row: Record<string, unknown>): TeamTournament | null {
   if (row['entrant_kind'] !== 'team') return null;
+  const format = objectOrNull(objectOrNull(row['ruleset_config'])?.['matchFormat']);
   return {
     id: String(row['id']),
     name: String(row['name'] ?? ''),
     color: typeof row['color'] === 'string' ? row['color'] : null,
     teamDefaultSize: typeof row['team_default_size'] === 'number' ? row['team_default_size'] : null,
+    teamDuels: objectOrNull(format?.['teamDuels']) as TeamDuels | null,
   };
 }

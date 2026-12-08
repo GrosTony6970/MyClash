@@ -1017,6 +1017,12 @@ export const organizer = {
       logoPreviewAlt: 'Tournament logo preview',
       save: 'Save changes',
       saved: 'Saved.',
+      // A team Tournament's series of duels (slice 6). The warning counts the most duels of a
+      // phase; t() has no plurals, so one seat has its own sentence.
+      duels: {
+        seatsShort: '{team} has {seats} seats for {duels} duels',
+        seatShort: '{team} has 1 seat for {duels} duels',
+      },
     },
     venuesEditor: {
       title: 'Venues',

@@ -4,6 +4,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { Button, EmptyState, useConfirm } from '@myclash/ui';
 import { useState } from 'react';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
+import { DuelSeatsLines } from '../../tournaments/_shared/DuelSeatsWarning';
 import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
 import { teamRefusal, teamWriteRefusal } from '../team-refusal';
 import { useTeams, type TeamSave } from '../useTeams';
@@ -83,6 +84,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
           {t('organizer.teams.add')}
         </Button>
       )}
+      <DuelSeatsLines teams={teams.teams} teamDuels={tournament.teamDuels} />
       {empty ? (
         <EmptyState
           title={t('organizer.teams.empty')}
