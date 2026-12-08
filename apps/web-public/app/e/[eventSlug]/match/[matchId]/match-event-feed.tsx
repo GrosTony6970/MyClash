@@ -80,7 +80,7 @@ export function MatchEventFeed({
         matchFormat: summary.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
         phaseType: summary.phaseType,
         endReason: match.endReason,
-        bestOf: summary.bestOf,
+        roundsRun: summary.bestOf > 1,
         currentRound: match.currentRound,
       }),
     [exchanges, penalties, match, summary],

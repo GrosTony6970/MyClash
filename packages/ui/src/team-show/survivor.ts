@@ -23,8 +23,10 @@ import {
   type SurvivorCue,
   type SwapCounters,
 } from '@myclash/types/team-swap';
+import { tvPlanOf } from '../tv-plan';
 import type { ExchangeRow } from '../types/match-events';
 import { bothTeams, inOpenRound, teamIdOf, teamOf, type TvBout, type TvColor } from './bout';
+import { duelNextOnTv } from './duel-next';
 
 type Taken = ReturnType<typeof pointsTaken<number | null>>;
 
@@ -92,12 +94,14 @@ export function nextOnTv(
   const teamId = teamIdOf(bout, color);
   if (!team || team.members.length === 0 || !teamId || !Array.isArray(bout.lineups)) return null;
   if (bout.orders === 'unknown') return null;
-  const named = (stamp: SlotStamp): OnPiste => {
+  const named = (stamp: SlotStamp | null): OnPiste | null => {
     const member = team.members.find(
-      (m) => m.teamSlotId !== null && m.teamSlotId === stamp.teamSlotId,
+      (m) => m.teamSlotId !== null && m.teamSlotId === stamp?.teamSlotId,
     );
-    return { ...stamp, name: member?.name ?? null, removed: false };
+    return stamp && { ...stamp, name: member?.name ?? null, removed: false };
   };
+  // A series of duels: the next duel's pre-choice (call 28), never the change rule below.
+  if (tvPlanOf(bout).duels) return named(duelNextOnTv(bout, color));
   const order = orderOf(bout.orders, teamId);
   if (bout.awaitingRoundAdvance && order) {
     const first = placeOneOf(team, bout.lineups, teamId, order);
@@ -106,6 +110,5 @@ export function nextOnTv(
   const format: MatchFormatConfig | null | undefined = bout.matchFormat;
   const cues = format ? survivorCuesOnTv(bout, exchanges, bout.lineups) : null;
   const usedUp = format ? (usedUpNumbers(format, cues)?.[color] ?? []) : [];
-  const next = proposedFresh(team, bout.lineups, teamId, usedUp, order);
-  return next === null ? null : named(next);
+  return named(proposedFresh(team, bout.lineups, teamId, usedUp, order));
 }

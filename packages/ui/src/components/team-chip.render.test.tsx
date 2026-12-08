@@ -142,7 +142,7 @@ function legend(
     matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
     phaseType: 'pool',
     endReason: null,
-    bestOf: 1,
+    roundsRun: false,
     currentRound: 1,
   });
   const html = renderToStaticMarkup(

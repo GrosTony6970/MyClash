@@ -11,10 +11,10 @@
  *   3. No file the root barrel reaches requires the team lines (slice 4, call 28): a walk of the
  *      require graph from `dist/index.js` through every relative `require`, so a leak through any
  *      root module is seen, not only through the two a text test would read. No file reached may
- *      require a path into `dist/team-show/`, nor `@myclash/types/team-swap` or
- *      `@myclash/types/lineups`, whose values the lines carry (`packages/ui` takes only types
- *      from both, which compile to nothing), nor the subpath by its own name
- *      (`@myclash/ui/team-show`).
+ *      require a path into `dist/team-show/`, nor `@myclash/types/team-swap`,
+ *      `@myclash/types/lineups` or `@myclash/types/duels` (slice 6: the duel strip and "next"),
+ *      whose values the lines carry (`packages/ui` takes only types from them, which compile to
+ *      nothing), nor the subpath by its own name (`@myclash/ui/team-show`).
  * `packages/types/scripts/check-root-barrel.mjs` holds a second copy of this require walk, for the
  * types root: the Docker builds copy packages only, so the walk cannot live in /scripts, and no
  * package imports another's script. A fix to the walk here is owed there too.
@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 export const TEAM_SHOW_ONLY = [
   '@myclash/types/team-swap',
   '@myclash/types/lineups',
+  '@myclash/types/duels',
   '@myclash/ui/team-show',
 ];
 

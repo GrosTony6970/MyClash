@@ -1267,7 +1267,7 @@ export function MatchView({
           winnerSideId={sideIds.winnerSideId}
           endReason={match.endReason}
           resultReason={resultReason}
-          bestOf={bestOf}
+          roundsRun={isBestOf}
           currentRound={series.round}
           scoringConfig={scoringConfig}
           matchFormat={matchFormat}

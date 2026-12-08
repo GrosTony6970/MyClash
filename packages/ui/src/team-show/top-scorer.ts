@@ -5,8 +5,8 @@
  *
  * The re-read rule is the bout page's (`scorersBoard`, web-public `match/[matchId]/who-scored-read.ts`,
  * its twin): read once when the bout is completed, and once more each time a completed bout's
- * board changes. Twins, not one owner: the TV's payload carries neither the closed rounds'
- * snapshots (`rounds_json`) nor the team ids the page's key reads. In their place this key counts
+ * board changes. Twins, not one owner: the TV's payload carries the closed rounds' snapshots
+ * (`roundsJson`, since slice 6) but not the team ids the page's key reads. In their place this key counts
  * every Exchange row, voided ones too: an edit of a hit in an earlier closed round adds a row
  * where the page sees the round's snapshot move. A refresh of an unchanged board reads nothing.
  */

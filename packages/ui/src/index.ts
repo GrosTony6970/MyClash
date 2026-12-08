@@ -87,6 +87,9 @@ export type { EventKindBadgeProps } from './components/EventKindBadge';
 
 export { TVScoreboard } from './components/TVScoreboard';
 export type { TVScoreboardProps } from './components/TVScoreboard';
+// The duel pill of every live surface (slice 6 plan, call 44); the TV draws it.
+export { DuelPill } from './components/DuelPill';
+export type { DuelPillProps } from './components/DuelPill';
 
 export { MatchTimeline } from './components/MatchTimeline';
 export type { MatchTimelineProps, MatchTimelineScale } from './components/MatchTimeline';

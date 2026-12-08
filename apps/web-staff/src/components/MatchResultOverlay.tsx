@@ -78,7 +78,7 @@ export interface MatchResultOverlayProps {
    * own while an End at the doubles limit is not confirmed.
    */
   resultReason: string | null;
-  bestOf?: number;
+  roundsRun: boolean;
   currentRound?: number;
   scoringConfig: TournamentScoringConfig;
   matchFormat: MatchFormatConfig;
@@ -223,7 +223,7 @@ function BoutReview({
   redColour,
   blueColour,
   endReason,
-  bestOf,
+  roundsRun,
   currentRound,
   scoringConfig,
   matchFormat,
@@ -265,7 +265,7 @@ function BoutReview({
     matchFormat,
     phaseType,
     endReason,
-    bestOf,
+    roundsRun,
     currentRound,
     clockEvents: clockState?.events,
   });

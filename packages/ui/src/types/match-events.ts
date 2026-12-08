@@ -332,7 +332,9 @@ export interface DisplayMatch {
   scoringConfig?: TournamentScoringConfig | null;
   matchFormat?: MatchFormatConfig | null;
   // Best-of-N round state. `bestOf` is the EFFECTIVE number for this match's
-  // phase, resolved server-side (1 = single round → the round UI stays hidden).
+  // phase, resolved server-side (a series of duels: its count). The round UI
+  // shows on the bout's plan (`tvPlanOf`): a best-of above 1, or any series of
+  // duels, even of one.
   bestOf?: number;
   currentRound?: number;
   redRoundWins?: number;

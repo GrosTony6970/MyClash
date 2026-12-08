@@ -126,6 +126,12 @@ describe('a series of duels', () => {
     expect(element(view, '<RoundBreakDialog')).toContain('plan={plan}');
     expect(element(view, '<ResumeGuardDialog')).toContain('duels={plan.duels}');
   });
+
+  it('charts the open duel on the result by the plan, not the summary’s count', () => {
+    expect(element(view, '<MatchResultOverlay')).toContain('roundsRun={isBestOf}');
+    const flow = result.slice(result.indexOf('buildBoutFlow({'));
+    expect(flow.slice(0, flow.indexOf('})'))).toContain('roundsRun,');
+  });
 });
 
 /**

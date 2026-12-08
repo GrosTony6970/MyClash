@@ -17,4 +17,5 @@ export const tv = {
   topScorer: 'meilleur marqueur {name}, {points}',
   topTwo: 'meilleurs marqueurs {first} et {second}, {points}',
   topTied: '{n} à égalité de meilleur marqueur, {points}',
+  duelLost: 'perdu',
 } as const satisfies DeepString<typeof enTv>;

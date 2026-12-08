@@ -243,13 +243,13 @@ describe('buildBoutFlow — best-of rounds', () => {
     ex({ scoringSide: 'blue', scoreDelta: 1, round_number: 2 }),
   ];
 
-  it('keeps only the open round when bestOf > 1', () => {
-    const s = build(rows, [], DEFAULT_MATCH_FORMAT_CONFIG, { bestOf: 3, currentRound: 2 });
+  it('keeps only the open round when the bout runs rounds', () => {
+    const s = build(rows, [], DEFAULT_MATCH_FORMAT_CONFIG, { roundsRun: true, currentRound: 2 });
     expect(final(s)).toEqual({ red: 0, blue: 4 });
   });
 
   it('keeps every row for a single-round match, round_number unread', () => {
-    const s = build(rows, [], DEFAULT_MATCH_FORMAT_CONFIG, { bestOf: 1 });
+    const s = build(rows, [], DEFAULT_MATCH_FORMAT_CONFIG, { roundsRun: false });
     expect(final(s)).toEqual({ red: 2, blue: 4 });
   });
 
@@ -262,7 +262,7 @@ describe('buildBoutFlow — best-of rounds', () => {
       [card({ score_delta: -1, round_number: 1 })],
       DEFAULT_MATCH_FORMAT_CONFIG,
       {
-        bestOf: 3,
+        roundsRun: true,
         currentRound: 2,
       },
     );
@@ -275,7 +275,7 @@ describe('buildBoutFlow — best-of rounds', () => {
       [card({ score_delta: -1, round_number: 2 })],
       DEFAULT_MATCH_FORMAT_CONFIG,
       {
-        bestOf: 3,
+        roundsRun: true,
         currentRound: 2,
       },
     );
@@ -284,7 +284,7 @@ describe('buildBoutFlow — best-of rounds', () => {
 
   it('treats a null round_number as round 1', () => {
     const s = build([ex({ scoreDelta: 2, round_number: null })], [], DEFAULT_MATCH_FORMAT_CONFIG, {
-      bestOf: 3,
+      roundsRun: true,
       currentRound: 1,
     });
     expect(final(s)).toEqual({ red: 2, blue: 0 });

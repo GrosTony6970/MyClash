@@ -21,4 +21,6 @@ export const tv = {
   topScorer: 'top scorer {name}, {points}',
   topTwo: 'top scorers {first} and {second}, {points}',
   topTied: '{n} tied for top scorer, {points}',
+  /** Beside the team that lost a duel by "Duel lost" (ruling 1243), in the duel strip. */
+  duelLost: 'lost',
 } as const satisfies MessageTree;

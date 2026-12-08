@@ -1,9 +1,18 @@
 /**
- * A team Match fought as a series of duels (docs/HIERARCHY.md, Duel): who fights each duel, and the
- * key a team's card counts under (ruling 1244: the count follows the Fighter inside the series).
- * Types and pure functions, on a subpath: it ships to no page through the package root. The API
- * prices a card here, and lists the duels "who scored" sends; the pad will price (B6), the TV list
- * (B8).
+ * A team Match fought as a series of duels (docs/HIERARCHY.md, Duel). Types and pure functions, on
+ * a subpath: it ships to no page through the package root, and `@myclash/ui`'s root may not reach
+ * it (`TEAM_SHOW_ONLY`, `packages/ui/scripts/check-scan-subpath.mjs`). One owner each, for the API,
+ * the pad and the TV:
+ * - who fights a duel: its pair (`duelPairOf`), its number (`duelNumberOf`), who fought another
+ *   (`foughtIn`), the pre-choice (`duelDefaultOf`): the pad's "Who fights?" and "Wrong Fighter",
+ *   the TV's "next";
+ * - the key a team's card counts under (`fighterKeyOf`, `duelLadder`; ruling 1244: the count
+ *   follows the Fighter inside the series): the API and the pad price a card here;
+ * - the closed duels: a stored `rounds_json` read (`closedDuelsOf`; the pad's series, the TV's
+ *   strip) and listed with who fought each (`duelListOf`; "who scored", the TV's strip).
+ * Which entries "Who fights?" offers (`offeredIn`, call 47) is the pad's, `lib/duel-picker.ts`.
+ * The TV's "next" needs no `offeredIn`: `duelDefaultOf` pre-chooses an empty seat only as the
+ * duel's own stored pick (step 1), which the pad offered in that duel.
  */
 import type { SeriesPlan } from '@myclash/rules/pad';
 import {

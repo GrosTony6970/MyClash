@@ -6,7 +6,8 @@
  * out"; in the centre under the clock, the leg ("Anna 3 – 1 Xavier") and the swap countdown
  * ("swap in 0:12", "Lyon: swap in 0:12", "swap in 2 exchanges", "swap at 10", "Swap now",
  * survivor's "Anna 3/5" and "4/15 taken"), and before the Start the declared pair (slice 5,
- * `declared-orders.tsx`); under the verdict, the top scorer of each team (B6).
+ * `declared-orders.tsx`); on a series of duels, its last three duels in the leg's place (slice 6,
+ * `duel-strip.tsx`); under the verdict, the top scorer of each team (B6).
  * An individual bout draws nothing. No hover, no tooltip: the stage has no pointer.
  *
  * Every line is worked out from what the board read at this render (B4's pure functions): the TV
@@ -29,12 +30,14 @@ import {
   type SwapAnswers,
 } from '@myclash/types/team-swap';
 import { onPisteLabel } from '../on-piste';
+import { tvPlanOf } from '../tv-plan';
 import type { DisplayMatch } from '../types/match-events';
 import type { TeamShowBoard, TeamShowProps } from '../types/team-show-slot';
 import type { Translator } from '../types/translator';
 import { tvAnswers, tvCorners, tvCounters } from './answers';
 import { teamIdOf, teamOf, type TvColor, type TvRows } from './bout';
 import { DeclaredOrdersLines, declaredOrdersOn } from './declared-orders';
+import { DuelStrip, stripDuelsOf } from './duel-strip';
 import { QUIET, smallTintOf, tintOf } from './ink';
 import { legOf, type Leg } from './leg';
 import { lineupRowsOf, nextOnTv, survivorCuesOnTv } from './survivor';
@@ -121,7 +124,10 @@ function outOf(match: DisplayMatch, exchanges: TeamShowBoard['exchanges'], color
   return n > 0 ? { n, total: size } : null;
 }
 
-/** Under the clock: the leg, then the swap countdown; before the Start, the declared pair. */
+/**
+ * Under the clock: the leg, then the swap countdown; before the Start, the declared pair. A series
+ * of duels draws its last duels in place of the leg, which would repeat the board (call 33).
+ */
 function CentreLines({ board }: { board: TeamShowBoard }) {
   const { match, exchanges, penalties, clockEvents, clockStatus, elapsedMs, mirror, t } = board;
   const rows = useMemo<TvRows>(
@@ -129,18 +135,24 @@ function CentreLines({ board }: { board: TeamShowBoard }) {
     [clockEvents, exchanges, penalties],
   );
   const final = match.status === 'completed' || match.status === 'voided';
-  const leg = useMemo(() => (final ? null : legOf(match, rows)), [final, match, rows]);
+  const duels = useMemo(() => stripDuelsOf(match), [match]);
+  const duelPlan = useMemo(() => tvPlanOf(match).duels, [match]);
+  const leg = useMemo(
+    () => (final || duelPlan ? null : legOf(match, rows)),
+    [final, duelPlan, match, rows],
+  );
   const corners = useMemo(() => tvCorners(match), [match]);
   const answers = useMemo(() => tvAnswers(match, corners, rows), [match, corners, rows]);
   const counts = swapHours(match, clockStatus)
     ? countdowns(match, corners, rows, elapsedMs, answers)
     : [];
   const declared = declaredOrdersOn(match);
-  if (!leg && counts.length === 0 && !declared) return null;
+  if (!leg && duels.length === 0 && counts.length === 0 && !declared) return null;
   const order: Order = mirror ? ['blue', 'red'] : ['red', 'blue'];
   return (
     <div className="flex w-full min-w-0 flex-col items-center gap-1">
       {leg && <LegLine leg={leg} match={match} order={order} t={t} />}
+      {duels.length > 0 && <DuelStrip duels={duels} match={match} order={order} t={t} />}
       {counts.length > 0 && (
         <SwapLine counts={counts} names={board.names} match={match} order={order} t={t} />
       )}
