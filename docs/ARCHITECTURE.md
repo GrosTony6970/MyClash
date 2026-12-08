@@ -1658,8 +1658,9 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
   - With the key, `rounds` and `fightAll` are the phase's `count` and `fightAll`. `extra` is true
     for a bracket or finals bout. `duels` is true.
   - `runsRounds(plan)` is true for a series of duels, even of one duel, and for a best-of above 1.
-    Every round gate of the server asks it. The pad and the screens still read `bestOf > 1` until
-    6b (the pad at B5). `getEffectiveBestOf` answers the duel count.
+    Every round gate of the server asks it, and so does the pad (`padSeries`, `usePadRounds`, the
+    header's round chip). The TV and the public and admin bout pages still read `bestOf > 1` until
+    6b's B8, B9 and B10c. `getEffectiveBestOf` answers the duel count.
   - `seriesResult(closed, plan)` requires the plan. A series of duels that does not fight all is
     clinched when the lead is larger than the regular duels left (ruling 1240). So a drawn duel can
     decide it.
@@ -1667,8 +1668,11 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
     Any member may fight it (ruling 1308). A drawn extra duel ends `rounds_spent`, with no winner.
     A Pool draws a level series.
   - A clinch on a round with no winner takes the end reason of the last round won.
-  - In 6a the pad asks `seriesResult` with `bestOfPlan(n)`, so it gives every answer of today. A
-    test pins `seriesResult(…, bestOfPlan(n))` to the old answer for every odd n.
+  - The pad asks `seriesResult` with the one plan its bout screen builds (`boutPlanOf`), in
+    `padSeries` and in the screen's memory. A bout with no duels gets `bestOfPlan(n)`, so it gives
+    every answer of today. A test pins `seriesResult(…, bestOfPlan(n))` to the old answer for every
+    odd n. The pad reads the server's closed rounds with `closedDuelsOf` (`@myclash/types/duels`),
+    the one reader of a stored `rounds_json` row.
 - **"Duel lost"** (rulings 1243, 1310). `POST /matches/:id/rounds/end` takes
   `lost: 'red' | 'blue' | 'both'`. The open duel closes now, whatever the clock and the board: its
   score is its own sheet (a duel never fought is 0–0), the other team wins it (nobody when both

@@ -143,7 +143,8 @@ describe('rulesOnPad and a series of duels', () => {
       awaitingRoundAdvance: true,
       roundsJson: [closedRound(1, 5, 0), closedRound(2, 5, 0)],
     };
-    const series = padSeries(bout({ matchFormat: on.matchFormat, server }));
+    const plan = boutPlanOf(POOL_BOUT, on.matchFormat);
+    const series = padSeries(bout({ matchFormat: on.matchFormat, server, plan }));
     expect(series.decided).toEqual({ winnerColor: 'red' });
   });
 

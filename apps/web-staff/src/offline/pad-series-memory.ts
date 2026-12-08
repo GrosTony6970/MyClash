@@ -11,8 +11,8 @@
  *
  * Pure: no store, no React. The hook `usePadRounds` keeps the state.
  */
-import { bestOfPlan, seriesResult } from '@myclash/types';
-import { roundsWon, type PadSeries } from './pad-series';
+import type { SeriesPlan } from '@myclash/types';
+import { seriesVerdict, type PadSeries } from './pad-series';
 
 /** How far a view has gone: its round, then "that round is closed". */
 const stage = (view: PadSeries) => view.round * 2 + (view.awaitingStart || view.decided ? 1 : 0);
@@ -41,7 +41,7 @@ export function rememberSeries(
   now: PadSeries,
   before: PadSeries | null,
   held: boolean,
-  bestOf: number,
+  plan: SeriesPlan,
 ): PadSeries {
   if (held || !before || before.by !== 'tablet') return now;
   if (now.by === 'server') return stage(now) < stage(before) ? before : now;
@@ -55,16 +55,12 @@ export function rememberSeries(
     ...now.closed.filter((row) => !kept.some((keep) => keep.round === row.round)),
     ...kept,
   ].sort((a, b) => a.round - b.round);
-  const series = seriesResult(closed, bestOfPlan(bestOf));
   const stoodOn = closed.find((row) => row.round === now.round);
   return {
     ...now,
     ...(stoodOn ? { redScore: stoodOn.redScore, blueScore: stoodOn.blueScore } : {}),
     closed,
-    redRoundWins: roundsWon(closed, 'red'),
-    blueRoundWins: roundsWon(closed, 'blue'),
-    awaitingStart: stoodOn !== undefined && !series.over,
-    decided: series.over ? { winnerColor: series.winnerColor } : null,
+    ...seriesVerdict(closed, plan, stoodOn !== undefined),
   };
 }
 
@@ -112,7 +108,7 @@ export interface SeriesMemory {
 export function showSeries(
   now: PadSeries,
   memory: SeriesMemory | null,
-  at: { held: boolean; bestOf: number; read: unknown },
+  at: { held: boolean; plan: SeriesPlan; read: unknown },
 ): SeriesMemory {
   if (memory?.forgotten !== undefined) {
     return memory.forgotten === JSON.stringify(now)
@@ -120,7 +116,7 @@ export function showSeries(
       : { view: now, over: null };
   }
   const before = memory?.view ?? null;
-  const view = rememberSeries(now, before, at.held, at.bestOf);
+  const view = rememberSeries(now, before, at.held, at.plan);
   // The tablet is ahead (it holds rows to send), or the server has caught up.
   if (now.by === 'tablet' || view !== before) return { view, over: null };
   // The memory stands over a view of the server that is behind it.

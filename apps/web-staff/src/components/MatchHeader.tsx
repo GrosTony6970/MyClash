@@ -71,7 +71,9 @@ interface MatchHeaderProps {
   next: NextMatchInfo | null;
   /** Called when ⚙ Corrections is tapped. */
   onOpenCorrections: () => void;
-  /** Best-of-N round state — the round counter chip only shows when bestOf > 1. */
+  /** The bout runs rounds (`usePadRounds`' `isBestOf`): the round counter chip shows. */
+  roundsRun: boolean;
+  /** Best-of-N round state, for the chip. */
   bestOf?: number;
   currentRound?: number;
   redRoundWins?: number;
@@ -101,6 +103,7 @@ export function MatchHeader({
   previous,
   next,
   onOpenCorrections,
+  roundsRun,
   bestOf = 1,
   currentRound = 1,
   redRoundWins = 0,
@@ -196,7 +199,7 @@ export function MatchHeader({
               {matchCode}
             </span>
           )}
-          {bestOf > 1 && (
+          {roundsRun && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-3 py-0.5 text-xs font-bold text-info">
               {t('scoring.rounds.counter', {
                 current: String(currentRound),

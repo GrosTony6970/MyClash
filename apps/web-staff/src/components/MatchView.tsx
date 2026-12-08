@@ -24,7 +24,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
 import { useFighterPicker } from '../hooks/useFighterPicker';
-import { useDuelLost } from '../hooks/useDuelLost';
+import { lossOutcomeOf, useDuelLost } from '../hooks/useDuelLost';
 import { useBlindOrders } from '../hooks/useBlindOrders';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
@@ -470,6 +470,8 @@ export function MatchView({
         clockPressed,
       );
       if (written === 'not_saved') setClockError(t('scoring.lice.hitNotSaved'));
+      // "Duel lost: no Fighter" queues its loss behind a Start only when the Start was written.
+      return written;
     },
     // `bout` is three strings of the bout's row: its fields are the dependency. The copy and the
     // network are read at the tap: a stale closure would name the copy the screen no longer shows.
@@ -888,6 +890,7 @@ export function MatchView({
       <DuelLostButton
         teamName={corner === 'red' ? redName : blueName}
         duel={series.round}
+        outcome={lossOutcomeOf(corner, series, plan)}
         live={fighterButtonLive(changeLive, plan, series.awaitingStart)}
         onConfirm={() => duelLost.loseAtHalt(corner, series)}
       />
@@ -960,6 +963,7 @@ export function MatchView({
         previous={previousMatch}
         next={nextMatch}
         onOpenCorrections={() => setDrawerOpen(true)}
+        roundsRun={isBestOf}
         bestOf={bestOf}
         currentRound={series.round}
         redRoundWins={series.redRoundWins}

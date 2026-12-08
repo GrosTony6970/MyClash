@@ -29,11 +29,14 @@ import {
   closedByTheOfficial,
   getEffectiveMaxDoubles,
   roundOutcome,
+  runsRounds,
   seriesResult,
   type CapScore,
   type DecisionEdition,
   type PhaseType,
+  type SeriesPlan,
 } from '@myclash/types';
+import { closedDuelsOf } from '@myclash/types/duels';
 import type { ExchangeRow, Penalty } from '@myclash/ui';
 import type { OutboxEntry } from './db';
 import { countsDown, serverScore } from './pad-server-score';
@@ -114,7 +117,8 @@ export interface ServerRounds {
 
 /** The bout's format, afterblow mode and team sizes are what the round's tally reads too. */
 export interface PadSeriesArgs extends TallyBout {
-  bestOf: number;
+  /** The screen's one plan of the bout (`boutPlanOf`, built in `MatchView`): no plan is built here. */
+  plan: SeriesPlan;
   phaseType: PhaseType | undefined;
   matchNumberLabel: string | null | undefined;
   server: ServerRounds;
@@ -139,32 +143,38 @@ export interface PadSeriesArgs extends TallyBout {
 const leader = (score: { redScore: number; blueScore: number }): Color | null =>
   score.redScore === score.blueScore ? null : score.redScore > score.blueScore ? 'red' : 'blue';
 
-/** The server's closed rounds, read from `rounds_json`. A row that is no round is left out. */
-function serverRounds(roundsJson: unknown): PadRound[] {
-  if (!Array.isArray(roundsJson)) return [];
-  const rounds: PadRound[] = [];
-  for (const raw of roundsJson) {
-    const row = raw as Partial<
-      Record<'round' | 'redScore' | 'blueScore' | 'winnerColor' | 'endReason', unknown>
-    >;
-    if (typeof row?.round !== 'number') continue;
+/** The server's closed rounds, read from `rounds_json` by the one reader of a stored row. */
+const serverRounds = (roundsJson: unknown): PadRound[] =>
+  closedDuelsOf(roundsJson).map(({ endReason, ...round }) => ({
+    ...round,
+    by: 'server' as const,
     // The server's own test of "closed by the official" (`roundShouldReopen`).
-    const onTime = closedByTheOfficial(row.endReason);
-    rounds.push({
-      round: row.round,
-      redScore: typeof row.redScore === 'number' ? row.redScore : 0,
-      blueScore: typeof row.blueScore === 'number' ? row.blueScore : 0,
-      winnerColor: row.winnerColor === 'red' || row.winnerColor === 'blue' ? row.winnerColor : null,
-      by: 'server',
-      ...(onTime ? { onTime: true as const } : {}),
-    });
-  }
-  return rounds.sort((a, b) => a.round - b.round);
-}
+    ...(closedByTheOfficial(endReason) ? { onTime: true as const } : {}),
+  }));
 
 /** The rounds a side won, of a list of closed rounds. */
-export const roundsWon = (closed: readonly PadRound[], color: Color) =>
+const roundsWon = (closed: readonly PadRound[], color: Color) =>
   closed.filter((round) => round.winnerColor === color).length;
+
+/**
+ * What a list of closed rounds says of the series under the plan: the ONE place the pad asks
+ * `seriesResult`. `standing` (the view computed now) and `rememberSeries` (a round the tablet
+ * closed, kept while a send is out) both read it, so the two views cannot answer differently.
+ * `roundClosed`: the round the bout stands on is closed.
+ */
+export function seriesVerdict(
+  closed: readonly PadRound[],
+  plan: SeriesPlan,
+  roundClosed: boolean,
+): Pick<PadSeries, 'redRoundWins' | 'blueRoundWins' | 'awaitingStart' | 'decided'> {
+  const series = seriesResult(closed, plan);
+  return {
+    redRoundWins: roundsWon(closed, 'red'),
+    blueRoundWins: roundsWon(closed, 'blue'),
+    awaitingStart: roundClosed && !series.over,
+    decided: series.over ? { winnerColor: series.winnerColor } : null,
+  };
+}
 
 /** The view a list of closed rounds gives, on the round the bout stands on. */
 function standing(
@@ -173,7 +183,6 @@ function standing(
   closed: PadRound[],
   by: 'server' | 'tablet',
 ): PadSeries {
-  const series = seriesResult(closed, bestOfPlan(args.bestOf));
   // The server's own word for "a round waits" on its view: a row of
   // `rounds_json` can lack (an old row), and a bout ended another way (a
   // forfeit at a round break) waits for no round.
@@ -185,10 +194,7 @@ function standing(
     ...on,
     doublesLimit: getEffectiveMaxDoubles({ phaseType: args.phaseType }, args.matchFormat),
     closed,
-    redRoundWins: roundsWon(closed, 'red'),
-    blueRoundWins: roundsWon(closed, 'blue'),
-    awaitingStart: roundClosed && !series.over,
-    decided: series.over ? { winnerColor: series.winnerColor } : null,
+    ...seriesVerdict(closed, args.plan, roundClosed),
     by,
   };
 }
@@ -301,7 +307,7 @@ function singleRound(args: PadSeriesArgs): PadSeries {
     ...tally(args, args.exchanges, args.queued),
   };
   return {
-    ...standing({ ...args, bestOf: 1 }, on, [], 'server'),
+    ...standing({ ...args, plan: bestOfPlan(1) }, on, [], 'server'),
     awaitingStart: false,
     decided: null,
   };
@@ -356,7 +362,7 @@ function serverView(args: PadSeriesArgs, fromServer: PadRound[]): PadSeries {
 }
 
 export function padSeries(args: PadSeriesArgs): PadSeries {
-  if (args.bestOf <= 1) return singleRound(args);
+  if (!runsRounds(args.plan)) return singleRound(args);
 
   const { server } = args;
   const fromServer = serverRounds(server.roundsJson);

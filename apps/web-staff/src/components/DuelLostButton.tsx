@@ -3,6 +3,14 @@
 import { useState } from 'react';
 import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import type { LossOutcome } from '../hooks/useDuelLost';
+
+/** The Confirm's sentence, by what the loss does to the series (`lossOutcomeOf`). */
+const CONFIRM_KEY: Record<LossOutcome, string> = {
+  goesOn: 'pad.duel.lostConfirm',
+  ends: 'pad.duel.lostConfirmEnds',
+  extra: 'pad.duel.lostConfirmExtra',
+};
 
 /**
  * "Duel lost" for one team (slice 6, rulings 1243, 1310; call 40): its Fighter is hurt, or does not
@@ -10,21 +18,25 @@ import { useI18n } from '@myclash/next-i18n/client';
  * nameless team's Fighter 3 may not come either), under the team's on-piste line and its "Wrong
  * Fighter"; live as that button is
  * (`fighterButtonLive`: at a halt of a running duel, never at the break after it). Its name says
- * the team: two of them sit on the screen. It asks a Confirm that names the team and the duel;
- * Confirm runs `onConfirm` (`useDuelLost`' `loseAtHalt`: one "End round" naming the team that
- * lost); Cancel does nothing.
+ * the team: two of them sit on the screen. It asks a Confirm that names the team and the duel, and
+ * says whether the bout goes on or ends (`outcome`; the extra duel by its name); Confirm runs
+ * `onConfirm` (`useDuelLost`' `loseAtHalt`: one "End round" naming the team that lost); Cancel
+ * does nothing.
  */
 export function DuelLostButton({
   teamName,
   duel,
+  outcome,
   live,
   onConfirm,
 }: {
   teamName: string;
   /** The running duel. */
   duel: number;
+  /** What the loss does to the series (`lossOutcomeOf`): the Confirm says it. */
+  outcome: LossOutcome;
   live: boolean;
-  onConfirm: () => Promise<void>;
+  onConfirm: () => Promise<unknown>;
 }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
@@ -52,7 +64,7 @@ export function DuelLostButton({
         footer={<LossFooter onCancel={close} onConfirm={confirm} />}
       >
         <p className="text-base text-foreground">
-          {t('pad.duel.lostConfirm', { team: teamName, n: duel })}
+          {t(CONFIRM_KEY[outcome], { team: teamName, n: duel })}
         </p>
       </Modal>
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duelListOf, type ClosedRoundLike } from './duels';
+import { closedDuelsOf, duelListOf, type ClosedRoundLike } from './duels';
 import type { OnPisteRow } from './lineups';
 
 /**
@@ -174,5 +174,39 @@ describe('duelListOf', () => {
       'position',
       'removed',
     ]);
+  });
+});
+
+/**
+ * The one reader of a stored closed duel (`matches.rounds_json`, the TV payload's `roundsJson`):
+ * the pad and the TV read a row by one rule (slice 6 plan, correction 13).
+ */
+describe('closedDuelsOf', () => {
+  it('reads each row with a round number, in order of round', () => {
+    const raw = [closed(2, 3, 5, 'blue', 'duel_lost'), closed(1, 5, 2, 'red')];
+    expect(closedDuelsOf(raw)).toEqual([
+      closed(1, 5, 2, 'red'),
+      closed(2, 3, 5, 'blue', 'duel_lost'),
+    ]);
+  });
+
+  it('leaves out a damaged row: no round number, no object', () => {
+    const raw = [null, 7, 'duel', { round: '2', redScore: 5 }, {}, closed(1, 5, 2, 'red')];
+    expect(closedDuelsOf(raw)).toEqual([closed(1, 5, 2, 'red')]);
+  });
+
+  it('reads a missing score as 0, and a row with no reason as none', () => {
+    expect(closedDuelsOf([{ round: 1, blueScore: 2, winnerColor: 'blue' }])).toEqual([
+      closed(1, 0, 2, 'blue', null),
+    ]);
+  });
+
+  it('reads a winner of another value as nobody, and a reason that is no string as none', () => {
+    const raw = [{ round: 1, redScore: 3, blueScore: '4', winnerColor: 'green', endReason: 7 }];
+    expect(closedDuelsOf(raw)).toEqual([closed(1, 3, 0, null, null)]);
+  });
+
+  it('reads nothing from a value that is no list', () => {
+    for (const raw of [null, undefined, {}, 'rounds']) expect(closedDuelsOf(raw)).toEqual([]);
   });
 });

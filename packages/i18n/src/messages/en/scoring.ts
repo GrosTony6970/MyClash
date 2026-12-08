@@ -267,10 +267,11 @@ export const scoring = {
     roundBeforeReopen:
       'This round action was made before the match was put back in play, so the server did not apply it. Discard it, then check the round with the table.',
     // "Duel lost" the server refused (slice 6, call 11): not a series of duels, or nobody in the extra duel.
+    // Both are permanent: a resend gets the same answer, so the row is discarded (no Retry).
     duelLostNotDuels:
-      'This bout is not a series of duels. Nothing was recorded. Check the bout with an organiser.',
+      'This bout is not a series of duels, so the server did not apply this round action. Discard it, then check the bout with an organiser.',
     duelLostBothExtra:
-      'The extra duel cannot end with nobody. Each team picks a Fighter, or an organiser records a forfeit.',
+      'The extra duel cannot end with nobody, so the server did not apply this round action. Discard it. Each team picks a Fighter, or an organiser records a forfeit.',
     discardRoundTitle: 'Discard this round action?',
     discardRoundBody:
       'The round action is deleted. The entries of this match that wait behind it are then sent, and the server counts them in the round it has in play.',

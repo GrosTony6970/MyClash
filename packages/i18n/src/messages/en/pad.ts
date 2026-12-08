@@ -100,10 +100,13 @@ export const pad = {
     // The extra duel: any member may fight it, also one who fought (ruling 1308).
     wrongFighterExtraHelp: 'Any member may fight the extra duel.',
     // "Duel lost" (rulings 1243, 1310): at a halt of a running duel, a team loses it (`{team}`,
-    // duel `{n}`); in "Who fights?", a side with nobody to fight, or neither team.
+    // duel `{n}`); in "Who fights?", a side with nobody to fight, or neither team. The Confirm
+    // says whether the loss ends the bout: the extra duel, a clinch, the last duel of a Pool.
     lost: 'Duel lost',
     lostFor: 'Duel lost for {team}',
     lostConfirm: '{team} loses duel {n}. The bout goes on.',
+    lostConfirmEnds: '{team} loses duel {n}. The bout ends.',
+    lostConfirmExtra: '{team} loses the extra duel. The bout ends.',
     noFighter: 'Duel lost: no Fighter',
     bothMissing: 'Nobody for either team: drawn duel',
   },

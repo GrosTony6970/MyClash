@@ -272,9 +272,9 @@ export const scoring = {
     roundBeforeReopen:
       'Cette action sur la manche a été faite avant la remise en jeu de l’assaut : le serveur ne l’a pas appliquée. Supprimez-la, puis vérifiez la manche avec la table.',
     duelLostNotDuels:
-      "Ce match n'est pas une série de duels. Rien n'a été enregistré. Vérifiez le match avec un organisateur.",
+      'Ce match n’est pas une série de duels : le serveur n’a pas appliqué cette action sur la manche. Supprimez-la, puis vérifiez le match avec un organisateur.',
     duelLostBothExtra:
-      'Le duel supplémentaire ne peut pas finir sans combattant. Chaque équipe choisit un combattant, ou un organisateur enregistre un forfait.',
+      'Le duel supplémentaire ne peut pas finir sans combattant : le serveur n’a pas appliqué cette action sur la manche. Supprimez-la. Chaque équipe choisit un combattant, ou un organisateur enregistre un forfait.',
     discardRoundTitle: 'Supprimer cette action sur la manche ?',
     discardRoundBody:
       'L’action sur la manche est supprimée. Les saisies de cet assaut qui attendent derrière sont alors envoyées, et le serveur les compte dans la manche qu’il a en cours.',

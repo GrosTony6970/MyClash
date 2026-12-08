@@ -202,7 +202,7 @@ describe('the four stories of review FX2 I-A', () => {
   });
 
   it('(c) round 2 started and its hit sent, the bout’s row still old: round 2 shows 2-0, not 0-0', () => {
-    const at = { held: false, bestOf: 3, read: C_MATCH };
+    const at = { held: false, plan: bestOfPlan(3), read: C_MATCH };
     const before = showSeries(drawn(C_MATCH, FORMAT, C_QUEUED), null, at);
     expect(before.view).toMatchObject({ round: 2, redScore: 2, blueScore: 0 });
 

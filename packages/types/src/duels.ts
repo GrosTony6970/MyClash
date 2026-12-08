@@ -176,6 +176,29 @@ export interface ClosedRoundLike {
   endReason?: string | null;
 }
 
+/**
+ * The closed rounds a stored `rounds_json` holds (the bout's row, the TV payload's `roundsJson`), in
+ * order of round: the one reader of a stored row, so the pad and the TV read a closed duel by one
+ * rule (slice 6 plan, correction 13). A row whose `round` is no number is left out; a score that is
+ * no number reads 0; a winner other than red or blue is nobody; a reason that is no string is none.
+ */
+export function closedDuelsOf(raw: unknown): ClosedRoundLike[] {
+  if (!Array.isArray(raw)) return [];
+  const closed: ClosedRoundLike[] = [];
+  for (const one of raw as unknown[]) {
+    const row = one as Partial<Record<keyof ClosedRoundLike, unknown>> | null;
+    if (typeof row?.round !== 'number') continue;
+    closed.push({
+      round: row.round,
+      redScore: typeof row.redScore === 'number' ? row.redScore : 0,
+      blueScore: typeof row.blueScore === 'number' ? row.blueScore : 0,
+      winnerColor: row.winnerColor === 'red' || row.winnerColor === 'blue' ? row.winnerColor : null,
+      endReason: typeof row.endReason === 'string' ? row.endReason : null,
+    });
+  }
+  return closed.sort((a, b) => a.round - b.round);
+}
+
 /** A team side of the bout: its id and its seats (`teams.size`). Null: no team the reader knows. */
 export type DuelTeam = { id: string; size: number } | null;
 

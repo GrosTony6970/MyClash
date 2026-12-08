@@ -17,6 +17,8 @@ import { ENTRY_ID_TAKEN_CODE } from '@myclash/types/entry-id-taken';
  * the server's side can come back. `not_a_side` and `lineup_not_a_side` stay out.)
  * Not a change of fighter the tablet holds damaged (`lineup_row_damaged`, our own
  * code): it is never sent, and a new send finds it damaged again.
+ * Not a "Duel lost" on a bout that is no series of duels, or "nobody for either team" in an extra
+ * duel whose chain holds no draw (slice 6, call 11): a new send finds the same format.
  * So its row in the inbox offers Discard alone, and Retry on the bar leaves it
  * held (ruling 291).
  */
@@ -29,6 +31,8 @@ const NEVER_AGAIN = new Set([
   'pressed_before_reopen',
   'bout_not_level',
   'level_step_not_pending',
+  'duel_lost_not_duels',
+  'duel_lost_both_extra',
   ENTRY_ID_TAKEN_CODE,
 ]);
 

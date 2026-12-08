@@ -77,6 +77,8 @@ export const pad = {
     lost: 'Duel perdu',
     lostFor: 'Duel perdu pour {team}',
     lostConfirm: '{team} perd le duel {n}. Le match continue.',
+    lostConfirmEnds: '{team} perd le duel {n}. Le match se termine.',
+    lostConfirmExtra: '{team} perd le duel supplémentaire. Le match se termine.',
     noFighter: 'Duel perdu : aucun combattant',
     bothMissing: 'Personne dans aucune équipe : duel nul',
   },

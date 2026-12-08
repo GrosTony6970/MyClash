@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   chainAllowsLevelEnd,
+  runsRounds,
   type AfterblowMode,
   type MatchFormatConfig,
   type SeriesPlan,
@@ -31,7 +32,7 @@ import { clockAtTap } from '../lib/protest-tap';
 import { boutNames } from '../lib/held-hit';
 import { survivorEndOf } from '../lib/swap-cue';
 import { endRefusalMessage } from '../lib/end-refusal-copy';
-import type { PressedOn } from '../offline/db';
+import type { OutboxEntry, PressedOn } from '../offline/db';
 import { boutOver, padSeries, type PadSeries, type ServerRounds } from '../offline/pad-series';
 import { teamSizeOf, type TallyBout } from '../offline/pad-tally';
 import { forgotten, showSeries, type SeriesMemory } from '../offline/pad-series-memory';
@@ -115,9 +116,8 @@ function useTallyBout({ match, matchFormat, afterblowMode }: PadRoundsArgs): Tal
 
 /** The rounds computed from what the server and the tablet hold now (`padSeries`). */
 function useSeriesNow(args: PadRoundsArgs): PadSeries {
-  const { match, scoring, held } = args;
+  const { match, scoring, held, plan } = args;
   const tallyBout = useTallyBout(args);
-  const bestOf = match.bestOf ?? 1;
   const phaseType = match.phaseType ?? undefined;
   const edition = editionOf(match);
   const server = useServerRounds(match);
@@ -129,7 +129,7 @@ function useSeriesNow(args: PadRoundsArgs): PadSeries {
   return useMemo(
     () =>
       padSeries({
-        bestOf,
+        plan,
         phaseType,
         matchNumberLabel,
         ...tallyBout,
@@ -145,7 +145,7 @@ function useSeriesNow(args: PadRoundsArgs): PadSeries {
         edition,
       }),
     [
-      bestOf,
+      plan,
       phaseType,
       matchNumberLabel,
       tallyBout,
@@ -168,8 +168,7 @@ function useSeriesNow(args: PadRoundsArgs): PadSeries {
  * last for this bout (`pad-series-memory.ts`).
  */
 function useSeriesShown(now: PadSeries, args: PadRoundsArgs) {
-  const { match, held, readBout } = args;
-  const bestOf = match.bestOf ?? 1;
+  const { match, held, readBout, plan } = args;
   // Kept as text beside the memory: the memory is built again at each draw,
   // and the state is set only when it DIFFERS, or the draw would never settle.
   const [seen, setSeen] = useState<{ matchId: string; memory: SeriesMemory; text: string } | null>(
@@ -177,7 +176,7 @@ function useSeriesShown(now: PadSeries, args: PadRoundsArgs) {
   );
   const before = seen?.matchId === match.id ? seen.memory : null;
   // `match` is a new object at each read of the bout: it is the read's identity.
-  const memory = showSeries(now, before, { held, bestOf, read: match });
+  const memory = showSeries(now, before, { held, plan, read: match });
   const standsOver = memory.over !== null;
   const text = JSON.stringify([memory.view, standsOver, memory.forgotten ?? null]);
   if (seen?.matchId !== match.id || seen.text !== text) {
@@ -198,20 +197,36 @@ function useSeriesShown(now: PadSeries, args: PadRoundsArgs) {
   return { series: memory.view, forget };
 }
 
-/** Writes a round press on the tablet, as a row of the bout's queue. */
-function useRoundPress({ match, syncEngine, pressed, setError, t }: PadRoundsArgs) {
+/** What the round press reads of the screen. */
+export type RoundPressArgs = Pick<
+  PadRoundsArgs,
+  'match' | 'syncEngine' | 'pressed' | 'setError' | 't'
+>;
+
+/**
+ * Writes a round press on the tablet, as a row of the bout's queue: the one writer of "Start round
+ * N", "End round" and "Duel lost" (an end that names who lost, `useDuelLost`). It says whether the
+ * row was written: a press behind it waits for `'saved'`.
+ */
+export function useRoundPress({ match, syncEngine, pressed, setError, t }: RoundPressArgs) {
   const bout = boutNames(match);
   return useCallback(
-    async (action: 'advance' | 'end', round: number, endScore?: PressedOn) => {
+    async (
+      action: 'advance' | 'end',
+      round: number,
+      endScore?: PressedOn,
+      lost?: OutboxEntry['lost'],
+    ) => {
       setError(null);
       const written = await writeHit(
         async () => {
-          await queueRoundPress({ matchId: match.id, action, round, bout, endScore });
+          await queueRoundPress({ matchId: match.id, action, round, bout, endScore, lost });
         },
         syncEngine,
         pressed,
       );
       if (written === 'not_saved') setError(t('scoring.lice.hitNotSaved'));
+      return written;
     },
     // `bout` is three strings of the bout's row: its fields are the dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,5 +274,6 @@ export function usePadRounds(args: PadRoundsArgs): PadRounds {
       void press('end', series.round, pressedOn(series, matchFormat, match, edition, survivorEnd));
   };
 
-  return { isBestOf: bestOf > 1, bestOf, plan, series, startNextRound, endRound, forget };
+  // A best-of above 1 or any series of duels, even one, runs the round buttons (`runsRounds`).
+  return { isBestOf: runsRounds(plan), bestOf, plan, series, startNextRound, endRound, forget };
 }
