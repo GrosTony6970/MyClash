@@ -22,6 +22,7 @@ import { isLiveStatus } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchEventInfo } from '../../_components/EventHeader';
 import { forgetSchedules } from '@/components/me/schedule-copy';
+import { ownBoardOf } from '@/components/me/own-board';
 import { BackLink } from '@/components/BackLink';
 import { boutPageHref } from '@/lib/bout-page';
 import { personRoleWord, type PersonRole } from '@/lib/person-roles';
@@ -379,8 +380,8 @@ export default function PersonProfilePage() {
           </h2>
           <div className="flex flex-col gap-2">
             {past.map((m) => {
-              const myScore = m.isRed ? m.redScore : m.blueScore;
-              const oppScore = m.isRed ? m.blueScore : m.redScore;
+              // A duel bout's duels won, any other bout's scores (`boardOf`), her side first.
+              const { mine: myScore, theirs: oppScore } = ownBoardOf(m);
               // Server-decided from the recorded winner. Comparing the two
               // numbers showed a loss for every bout won on the lower score —
               // a forfeit, a walkover, a referee_decision override — and, with

@@ -1,8 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { pagedReadOrFault } from '../../common/database-failed';
-import { READ_PAGE } from '../../common/postgrest-in-list';
-import type { PageAnswer } from '../../common/read-every-row-by-id';
-import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 
 /**
  * The bouts of a bracket's slots (`matches.bracket_slot_id`), read with `columns` (they name `id`).
@@ -16,11 +13,7 @@ export async function boutsOfSlots<T extends Record<string, unknown>>(
   slotIds: readonly string[],
 ): Promise<T[]> {
   if (slotIds.length === 0) return [];
-  return pagedReadOrFault('the read of matches', () =>
-    readEveryRowInChunks<string, T>(slotIds, (piece, after) => {
-      const query = db.from('matches').select(columns).in('bracket_slot_id', piece).order('id');
-      const page = (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
-      return page as unknown as PromiseLike<PageAnswer<T>>;
-    }),
+  return readEveryRowOfListOrFault<T>('the read of matches', slotIds, (piece) =>
+    db.from('matches').select(columns).in('bracket_slot_id', piece),
   );
 }

@@ -33,6 +33,8 @@ import { scheduleWorkshops, type ScheduleWorkshop } from '@/components/me/schedu
 import { WorkshopRoleChip } from '@/components/me/WorkshopRoleChip';
 import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47, type AppLocale } from '@myclash/time';
 import { isLiveStatus } from '@myclash/types';
+// A duel bout's duels won, any other bout's scores (slice 6, call 37).
+import { boardOf } from '@myclash/types/screen-board';
 import { sideColorsForTokens } from '@myclash/ui';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -470,7 +472,7 @@ export default function MySchedulePage() {
                                   }
                                   style={{ color: scoreColors(item.data).red }}
                                 >
-                                  {item.data.redScore}
+                                  {boardOf(item.data).red}
                                 </span>
                                 <span className="text-foreground-secondary mx-1">–</span>
                                 <span
@@ -479,7 +481,7 @@ export default function MySchedulePage() {
                                   }
                                   style={{ color: scoreColors(item.data).blue }}
                                 >
-                                  {item.data.blueScore}
+                                  {boardOf(item.data).blue}
                                 </span>
                               </span>
                               <ResultPill outcome={item.data.outcome} />

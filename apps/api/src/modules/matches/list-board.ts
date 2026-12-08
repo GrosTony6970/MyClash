@@ -4,10 +4,7 @@ import type { PhaseType } from '@myclash/rules';
 import { normalizeMatchFormatConfig } from '@myclash/rulesets';
 import { boutPlanOf } from '@myclash/types';
 import type { ListBoard } from '@myclash/types/screen-board';
-import { pagedReadOrFault } from '../../common/database-failed';
-import { READ_PAGE } from '../../common/postgrest-in-list';
-import type { PageAnswer } from '../../common/read-every-row-by-id';
-import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { asRow } from './bout-rules';
 
 /**
@@ -105,12 +102,8 @@ export async function duelFlagsOf(
   matchIds: readonly string[],
 ): Promise<Map<string, boolean>> {
   if (matchIds.length === 0) return new Map();
-  const rows = await pagedReadOrFault('the read of matches', () =>
-    readEveryRowInChunks<string, CopyRow>(matchIds, (piece, after) => {
-      const query = db.from('matches').select(COPIES_SELECT).in('id', piece).order('id');
-      const page = (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
-      return page as unknown as PromiseLike<PageAnswer<CopyRow>>;
-    }),
+  const rows = await readEveryRowOfListOrFault<CopyRow>('the read of matches', matchIds, (piece) =>
+    db.from('matches').select(COPIES_SELECT).in('id', piece),
   );
   return new Map(rows.map((row) => [row.id, copyHoldsDuels(row)]));
 }

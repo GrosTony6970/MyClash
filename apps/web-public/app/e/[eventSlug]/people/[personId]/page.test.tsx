@@ -232,3 +232,63 @@ describe('a person page whose schedule read fails', () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });
+
+/**
+ * Marc fights for Lyon Blades on the blue side: Lyon beat Paris Fers 2 duels to 1, its last duel
+ * lost 3–5 (slice 6, B10d; call 37). His results print "2–1", his side first, never the last
+ * duel's points. His own best-of-3 prints its last round's points, as before (the anti-goal).
+ */
+describe("a person page's results", () => {
+  const result = (id: string, over: Record<string, unknown>) => ({
+    id,
+    status: 'completed',
+    roundCode: id,
+    liceName: null,
+    teamName: null,
+    opponentName: 'Paris Fers',
+    scheduledAt: null,
+    redScore: 5,
+    blueScore: 3,
+    outcome: 'win',
+    isRed: false,
+    ...over,
+  });
+
+  async function showResults(matches: unknown[]) {
+    vi.mocked(apiRequest).mockImplementation(async (_api, path) => {
+      if (path === PEOPLE) return { ok: true, data: profile(true) } as never;
+      if (path === `${PEOPLE}/schedule`) {
+        return { ok: true, data: { matches, refereeSlots: [] } } as never;
+      }
+      return { ok: false, kind: 'network' } as never;
+    });
+    signedAs('claimed');
+    await show();
+  }
+  const figures = () =>
+    [...container.querySelectorAll('p.font-mono')].map((line) => line.textContent);
+
+  it('prints a duel bout’s duels won from his side', async () => {
+    await showResults([
+      result('T-P1-M01', {
+        teamName: 'Lyon Blades',
+        redRoundWins: 1,
+        blueRoundWins: 2,
+        duels: true,
+      }),
+    ]);
+    expect(figures()).toEqual(['2–1']);
+  });
+
+  it('prints an individual best-of-3’s last round, his side first (the anti-goal)', async () => {
+    await showResults([
+      result('L-P1-M01', {
+        opponentName: 'Jeanne',
+        redRoundWins: 1,
+        blueRoundWins: 2,
+        duels: false,
+      }),
+    ]);
+    expect(figures()).toEqual(['3–5']);
+  });
+});

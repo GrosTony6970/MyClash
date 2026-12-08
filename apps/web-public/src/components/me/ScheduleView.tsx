@@ -19,6 +19,7 @@ import {
 } from './conflicts';
 import { kindAccentClass } from './kind-accent';
 import { matchKindHash, matchKindLabel } from './match-kind';
+import { ownBoardOf } from './own-board';
 import { refereeRoleLabel } from './referee-role';
 import { ScheduleUpdatedBadge } from './ScheduleUpdatedBadge';
 import { boutPageHref } from '@/lib/bout-page';
@@ -358,8 +359,8 @@ export function ScheduleView({
     if (m.status === 'running')
       return { label: t('publicApp.me.schedule.live'), tone: 'live' as const };
     if (m.status === 'completed') {
-      const my = m.isRed ? m.redScore : m.blueScore;
-      const opp = m.isRed ? m.blueScore : m.redScore;
+      // A duel bout's duels won, any other bout's scores (`boardOf`), her side first.
+      const { mine: my, theirs: opp } = ownBoardOf(m);
       // `a` is the VIEWER's score and `b` the opponent's, whichever side they
       // were on — the old `{red}`/`{blue}` names claimed a side these never had.
       const vals = { a: String(my), b: String(opp) };

@@ -38,6 +38,7 @@ import {
 import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from './match-kind.util';
 import { sideColorsFromScoringConfig, type SideColors } from '../events/side-colors';
 import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
+import { LIST_BOARD_ROUNDS, LIST_BOARD_RULES, listBoardOf } from '../matches/list-board';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { boutsFoughtBy, memberBoutKept, type OwnEntries, ownSidesOf } from '../teams/fought-bouts';
 import { ownBoutSide, ownBoutsFilter } from './own-bout-side';
@@ -69,6 +70,15 @@ export interface ScheduleMatch {
   teamName: string | null;
   redScore: number;
   blueScore: number;
+  /** A series of duels' duels won (the round wins), and whether the bout's own copy runs one
+   *  (slice 6, call 37): her pages print `boardOf`, never a duel bout's last duel. */
+  redRoundWins: number;
+  blueRoundWins: number;
+  duels: boolean;
+  /** The current duel and the phase's count of duels (null on a bout of no duels): the
+   *  assistant's `my_schedule` says a running duel bout's "duel N of M" (call 44). */
+  currentRound: number;
+  duelCount: number | null;
   /** Result from THIS person's side, or null while unfinished. Derived
    *  server-side from the stored winner, by side key, because the client knows
    *  only which side it is on, and the recorded winner is authoritative over
@@ -358,6 +368,7 @@ export class PublicScheduleService {
         `
         id, match_number_label, status, scheduled_at, phase_id, pool_id, lice_id, planned_duration_override_minutes,
         red_score, blue_score, winner_registration_id, winner_team_id, end_reason,
+        ${LIST_BOARD_ROUNDS}, ${LIST_BOARD_RULES},
         red_registration_id, blue_registration_id, red_team_id, blue_team_id,
         ${TEAM_SIDE_EMBEDS},
         pools ( name, sort_order ),
@@ -384,6 +395,7 @@ export class PublicScheduleService {
       if (!PUBLIC_TOURNAMENT_STATUSES.has(phase?.tournaments?.status ?? '')) return [];
 
       const phaseType = phase?.type ?? null;
+      const { redRoundWins, blueRoundWins, duels, currentRound, duelCount } = listBoardOf(m);
       return [
         {
           id: m['id'] as string,
@@ -403,6 +415,11 @@ export class PublicScheduleService {
           teamName: side.teamName,
           redScore: (m['red_score'] as number) ?? 0,
           blueScore: (m['blue_score'] as number) ?? 0,
+          redRoundWins,
+          blueRoundWins,
+          duels,
+          currentRound,
+          duelCount,
           // Decided HERE, not by the page. The client only knows which side it
           // is on; the server knows the side keys, and the recorded winner is
           // authoritative over the scores — a forfeit or a referee_decision

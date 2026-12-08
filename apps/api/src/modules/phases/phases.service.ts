@@ -222,6 +222,7 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason, logReason } from '../../common/log-reason';
 
 @Injectable()
@@ -2123,14 +2124,19 @@ export class PhasesService {
     );
     const regById = new Map<string, RegistrationEmbed<Club>>();
     if (regIds.length > 0) {
-      const { data: regRows, error: regErr } = await this.supabase.service
-        .from('registrations')
-        .select('id, persons(given_name, family_name, clubs(name))')
-        .in('id', regIds);
       // Strict: the final ranking skips a side with no name (`final-ranking-core.ts`), so a
-      // nameless bracket ranks nobody, and a League recompute would delete its results.
-      if (regErr) throw databaseFailed('the read of registrations', regErr);
-      for (const r of (regRows ?? []) as RegRow[]) {
+      // nameless bracket ranks nobody, and a League recompute would delete its results. In
+      // pieces, as the bouts above: a bracket of 256 has 256 Fighters.
+      const regRows = await readEveryRowOfListOrFault<RegRow>(
+        'the read of registrations',
+        regIds,
+        (ids) =>
+          this.supabase.service
+            .from('registrations')
+            .select('id, persons(given_name, family_name, clubs(name))')
+            .in('id', ids),
+      );
+      for (const r of regRows) {
         const person = Array.isArray(r.persons) ? (r.persons[0] ?? null) : r.persons;
         const clubsEmbed = person?.clubs ?? null;
         const club = Array.isArray(clubsEmbed) ? (clubsEmbed[0] ?? null) : clubsEmbed;

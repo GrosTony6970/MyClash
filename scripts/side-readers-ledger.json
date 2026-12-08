@@ -57,13 +57,18 @@
     },
     "apps/api/src/modules/fighters/fighters.service.ts": {
       "verdict": "individual-only",
-      "hits": 58,
-      "why": "one person's history and profile; personal statistics and profile history from team Matches are a non-goal"
+      "hits": 51,
+      "why": "one person's history and profile; personal statistics and profile history from team Matches are a non-goal. A referee's own history names a team side by its team (`refereeBoutSides`, referee-bouts.ts); this file reads the Registration names of a Fighter's side only"
     },
     "apps/api/src/modules/fighters/recent-matches.ts": {
       "verdict": "individual-only",
       "hits": 11,
       "why": "one person's recent bouts; personal statistics and profile history from team Matches are a non-goal"
+    },
+    "apps/api/src/modules/fighters/referee-bouts.ts": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the bout read of a referee's own history (slice 6, B10d) reads both kinds of each side and both winner columns; `refereeBoutSides` names a team side through `sideLabel` (`TEAM_SIDE_EMBEDS`), a Fighter's by her Registration's name, and the winner through `resolveMatchWinner` with each side keyed by `sideKey`"
     },
     "apps/api/src/modules/fighters/referee-stats.ts": {
       "verdict": "no-side-read",

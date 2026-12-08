@@ -23,6 +23,12 @@ export interface ScheduleMatch {
   teamName?: string | null;
   redScore: number;
   blueScore: number;
+  /** A series of duels' duels won (the bout's round wins), and whether the bout's own copy runs
+   *  one (slice 6, call 37): the schedule prints `boardOf`. Absent in a copy cached before the
+   *  API sent them: the bout prints its scores. */
+  redRoundWins?: number;
+  blueRoundWins?: number;
+  duels?: boolean;
   /** Result from this person's side, decided server-side from the recorded winner. Null
    *  while the bout is unfinished; absent in a copy cached before the API sent it. */
   outcome?: 'win' | 'loss' | 'draw' | null;

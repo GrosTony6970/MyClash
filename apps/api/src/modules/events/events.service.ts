@@ -161,6 +161,7 @@ import {
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason } from '../../common/log-reason';
 import type { ListBoard } from '@myclash/types/screen-board';
 import { boutsOfSlots } from '../matches/bouts-of-slots';
@@ -2960,21 +2961,22 @@ export class EventsService {
     const byMatch = new Map<string, PublicRefereeChip[]>();
     if (matchIds.length === 0) return byMatch;
 
-    const { data: assignments, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select('match_id, role, status, person_id')
-      .eq('event_id', eventId)
-      .eq('scope_type', 'match')
-      .in('match_id', matchIds)
-      .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-
-    const rows = (assignments ?? []) as Array<{
+    // In pieces, as the bracket's bouts (a bracket of 256 has 255 bouts); a refusal a fault.
+    const rows = await readEveryRowOfListOrFault<{
+      id: string;
       match_id: string | null;
       role: string | null;
       status: string;
       person_id: string | null;
-    }>;
+    }>('the read of referee_assignments', matchIds, (ids) =>
+      this.supabase.service
+        .from('referee_assignments')
+        .select('id, match_id, role, status, person_id')
+        .eq('event_id', eventId)
+        .eq('scope_type', 'match')
+        .in('match_id', ids)
+        .in('status', ['assigned', 'confirmed', 'pending']),
+    );
     if (rows.length === 0) return byMatch;
 
     const { nameById, colorById, skillNameById } = await this.resolveRefereeChipMaps(rows);
@@ -3070,16 +3072,18 @@ export class EventsService {
           .filter((v): v is string => Boolean(v)),
       ),
     );
+    // In pieces, a refusal a fault: read as none, every Fighter of the bracket went unnamed.
+    const regRows = await readEveryRowOfListOrFault<Record<string, unknown>>(
+      'the read of registrations',
+      regIds,
+      (ids) =>
+        this.supabase.service
+          .from('registrations')
+          .select('id, persons(given_name, family_name, clubs(name, abbreviation))')
+          .in('id', ids),
+    );
     const regById = new Map<string, RegistrationEmbed<Club>>();
-    if (regIds.length > 0) {
-      const { data: regRows } = await this.supabase.service
-        .from('registrations')
-        .select('id, persons(given_name, family_name, clubs(name, abbreviation))')
-        .in('id', regIds);
-      for (const r of (regRows ?? []) as unknown as RegistrationEmbed<Club>[]) {
-        regById.set(r.id, r);
-      }
-    }
+    for (const r of regRows as unknown as RegistrationEmbed<Club>[]) regById.set(r.id, r);
 
     // Referees per bracket match (scope_type='match'), mirroring the pool footer.
     const matchIds = Array.from(new Set(Array.from(matchBySlot.values()).map((m) => m.id)));

@@ -161,6 +161,33 @@ describe('the rankings report of a series of duels', () => {
     expect(rankings(reports.rankingsCsv)).toEqual(['1,Lyon Blades,1,11,2', '2,Paris Fers,0,2,11']);
   });
 
+  it('an override adds no point: only the duels as fought (call 25)', () => {
+    // The organiser gave the bout to Paris during duel 2, at 1–4: the override's row adds nothing,
+    // the open duel's hits neither. Its record is not a forfeit, so no policy counts it.
+    const overridden = teamBout({
+      current_round: 2,
+      rounds_json: [duel(1, 5, 2)],
+      red_score: 1,
+      blue_score: 4,
+      end_reason: 'override',
+      winner_team_id: 'tm-paris',
+    });
+    const override = {
+      id: 'f-2',
+      match_id: 'm-1',
+      reason: 'admin_correction',
+      score_policy: 'explicit',
+      voided_at: null,
+      replaced_at: null,
+    };
+    const reports = buildTournamentReports(
+      TOURNAMENT,
+      tables([overridden], { teams: TEAMS, matchForfeits: [override] }),
+    );
+
+    expect(rankings(reports.rankingsCsv)).toEqual(['1,Paris Fers,1,2,5', '2,Lyon Blades,0,5,2']);
+  });
+
   it('an individual best-of-3 ranks its last round’s points, as before (the anti-goal)', () => {
     const bestOf = {
       ...bout('m-2', 'L1-P1-M2', 'rules-best-of'),

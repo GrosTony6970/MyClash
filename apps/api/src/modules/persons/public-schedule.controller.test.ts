@@ -48,6 +48,7 @@ const bout = (id: string, reg: string, tournament: string) => ({
   blue_score: 0,
   winner_registration_id: null,
   end_reason: null,
+  match_rules: { ruleset_config: {} },
   red_registration_id: reg,
   blue_registration_id: null,
   pools: null,

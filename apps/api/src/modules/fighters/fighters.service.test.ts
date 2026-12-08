@@ -16,11 +16,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { FightersService, parseBoolCell } from './fighters.service';
-import {
-  buildRefereeStats,
-  type MatchFighters,
-  type RefereeAssignmentInput,
-} from './referee-stats';
+import { buildRefereeStats, type RefereeAssignmentInput } from './referee-stats';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -589,106 +585,6 @@ describe('FightersService', () => {
 
       expect(result).toEqual({ url: null });
       expect(updateChain.update).toHaveBeenCalledWith(expect.objectContaining({ photo_url: null }));
-    });
-  });
-
-  describe('fetchMatchFightersByMatch', () => {
-    type Resolver = {
-      fetchMatchFightersByMatch: (ids: string[]) => Promise<Map<string, MatchFighters>>;
-    };
-
-    it('resolves red/blue fighter names per match with global display-name fallback', async () => {
-      const matchesChain = makeChain({ data: null, error: null });
-      matchesChain.in.mockResolvedValue({
-        data: [
-          {
-            id: 'm1',
-            red_registration_id: 'r1',
-            blue_registration_id: 'r2',
-            red_score: 5,
-            blue_score: 3,
-            winner_registration_id: 'r1',
-          },
-          {
-            id: 'm2',
-            red_registration_id: 'r3',
-            blue_registration_id: null,
-            red_score: 0,
-            blue_score: 0,
-            winner_registration_id: null,
-          },
-        ],
-        error: null,
-      });
-
-      const regsChain = makeChain({ data: null, error: null });
-      regsChain.in.mockResolvedValue({
-        data: [
-          // persons embed as object → "Given Family"
-          { id: 'r1', persons: { given_name: 'Anna', family_name: 'Red', global_persons: null } },
-          // persons embed as array with empty name → fall back to global display_name
-          {
-            id: 'r2',
-            persons: [
-              { given_name: '', family_name: '', global_persons: { display_name: 'Blue GP' } },
-            ],
-          },
-          { id: 'r3', persons: { given_name: 'Cara', family_name: 'Solo', global_persons: null } },
-        ],
-        error: null,
-      });
-
-      fromMock.mockReturnValueOnce(matchesChain).mockReturnValueOnce(regsChain);
-
-      const result = await (service as unknown as Resolver).fetchMatchFightersByMatch(['m1', 'm2']);
-
-      expect(result.get('m1')).toEqual({
-        redName: 'Anna Red',
-        blueName: 'Blue GP',
-        redScore: 5,
-        blueScore: 3,
-        winner: 'red',
-      });
-      // Missing blue registration → null; red resolves normally. No
-      // winner_registration_id → winner null even though the scores are equal.
-      expect(result.get('m2')).toEqual({
-        redName: 'Cara Solo',
-        blueName: null,
-        redScore: 0,
-        blueScore: 0,
-        winner: null,
-      });
-    });
-
-    it('reads the winner from winner_registration_id, not from the higher score', async () => {
-      // A forfeit: blue is the recorded winner while trailing 5–1.
-      const matchesChain = makeChain({ data: null, error: null });
-      matchesChain.in.mockResolvedValue({
-        data: [
-          {
-            id: 'm1',
-            red_registration_id: 'r1',
-            blue_registration_id: 'r2',
-            red_score: 5,
-            blue_score: 1,
-            winner_registration_id: 'r2',
-          },
-        ],
-        error: null,
-      });
-      const regsChain = makeChain({ data: null, error: null });
-      regsChain.in.mockResolvedValue({ data: [], error: null });
-      fromMock.mockReturnValueOnce(matchesChain).mockReturnValueOnce(regsChain);
-
-      const result = await (service as unknown as Resolver).fetchMatchFightersByMatch(['m1']);
-
-      expect(result.get('m1')).toMatchObject({ redScore: 5, blueScore: 1, winner: 'blue' });
-    });
-
-    it('returns an empty map (and issues no query) when there are no matches', async () => {
-      const result = await (service as unknown as Resolver).fetchMatchFightersByMatch([]);
-      expect(result.size).toBe(0);
-      expect(fromMock).not.toHaveBeenCalled();
     });
   });
 
@@ -1404,6 +1300,8 @@ describe("a referee's protests faced", () => {
     status: 'published',
   };
   const duty = (matchId: string, personId: string, role: string) => ({
+    // The read by the bouts' ids is paged by its own id.
+    id: `ra-${matchId}-${personId}`,
     match_id: matchId,
     person_id: personId,
     role,
@@ -1411,7 +1309,9 @@ describe("a referee's protests faced", () => {
     matches: {
       id: matchId,
       status: 'completed',
-      scheduled_at: null,
+      // The Match she led was planned first; its duty's id comes last in the read's order.
+      scheduled_at: matchId === 'm-led' ? '2026-04-01T10:00:00+00:00' : '2026-04-01T10:20:00+00:00',
+      match_number_label: null,
       pool_id: null,
       bracket_slot_id: null,
       pools: null,
@@ -1454,15 +1354,17 @@ describe("a referee's protests faced", () => {
         red_score: 0,
         blue_score: 0,
         winner_registration_id: null,
+        // Each bout's copy of its rules, of one round: its history line prints its scores.
+        match_rules: { ruleset_config: {} },
       })),
     },
-    match_penalties: { rows: [{ match_id: 'm-led', card: 'yellow', voided: false }] },
+    match_penalties: { rows: [{ id: 'mp-1', match_id: 'm-led', card: 'yellow', voided: false }] },
     match_protests: {
       rows: [
-        { match_id: 'm-led', voided: false },
-        { match_id: 'm-led', voided: false },
-        { match_id: 'm-led', voided: true },
-        { match_id: 'm-assessed', voided: false },
+        { id: 'pr-1', match_id: 'm-led', voided: false },
+        { id: 'pr-2', match_id: 'm-led', voided: false },
+        { id: 'pr-3', match_id: 'm-led', voided: true },
+        { id: 'pr-4', match_id: 'm-assessed', voided: false },
       ],
     },
     referee_skills: { rows: [] },
@@ -1481,16 +1383,26 @@ describe("a referee's protests faced", () => {
     const service = new FightersService(db as never, {} as never);
     vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
     const stats = await service.getMyRefereeStats('user-anna');
+    // Her duties are read page after page by their own id (the assessed bout's first); the
+    // history lists them as planned (`dutiesInPlannedOrder`), and the screen keeps that order.
     expect(stats.history?.map((entry) => [entry.matchId, entry.protests])).toEqual([
       ['m-led', 2],
       ['m-assessed', 0],
     ]);
+    // The planned time and the bout's code, read for that order (the double ignores the select).
+    const embed =
+      'matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
+    // Her own duties, then her duties of these bouts: each page 1 and the empty page 2.
+    expect(selectsFor(db.from, 'referee_assignments')).toEqual(
+      Array(4).fill(`id, match_id, person_id, role, ${embed}`),
+    );
     expect(stats).not.toHaveProperty('protestsFaced');
     expect(stats.cards).toEqual({ yellow: 1, red: 0, black: 0 });
-    expect(selectsFor(db.from, 'match_protests')).toEqual(['match_id, voided']);
-    expect(filtersFor(db.from, 'match_protests', 'in')).toEqual([
-      ['match_id', ['m-led', 'm-assessed']],
-    ]);
+    // Page 1, then the empty page 2 after the last id.
+    expect(selectsFor(db.from, 'match_protests')).toEqual(Array(2).fill('id, match_id, voided'));
+    expect(filtersFor(db.from, 'match_protests', 'in')).toEqual(
+      Array(2).fill(['match_id', ['m-led', 'm-assessed']]),
+    );
   });
 
   // Best-effort, so her page still loads; the failure leaves a trace in the log.

@@ -1,4 +1,5 @@
-import { inListChunks } from './postgrest-in-list';
+import { pagedReadOrFault } from './database-failed';
+import { inListChunks, READ_PAGE } from './postgrest-in-list';
 import { type PageAnswer, readEveryRowById } from './read-every-row-by-id';
 
 /**
@@ -24,4 +25,37 @@ export async function readEveryRowInChunks<V, T extends Record<string, unknown>>
     rows.push(...read.rows);
   }
   return rows;
+}
+
+/** One piece's query, before its page: the select, the `.in()` and any other filter. */
+export type PieceQuery = (piece: string[]) => {
+  order(column: string): {
+    gt(column: string, value: string): { limit(count: number): PromiseLike<unknown> };
+    limit(count: number): PromiseLike<unknown>;
+  };
+};
+
+/**
+ * `readEveryRowInChunks` with its page built once: `query(piece)`, then `.order('id')`,
+ * `.gt('id', after)` from page 2, and `.limit(READ_PAGE)`. The rows' select names `id`. A refused
+ * page throws `PageReadFailed`, for a caller whose read is best-effort.
+ */
+export function readEveryRowOfList<T extends Record<string, unknown>>(
+  values: readonly string[],
+  query: PieceQuery,
+): Promise<T[]> {
+  return readEveryRowInChunks<string, T>(values, (piece, after) => {
+    const page = query(piece).order('id');
+    const next = after === undefined ? page : page.gt('id', after);
+    return next.limit(READ_PAGE) as PromiseLike<PageAnswer<T>>;
+  });
+}
+
+/** `readEveryRowOfList` whose refused page is a fault in `what`'s words (`databaseFailed`). */
+export function readEveryRowOfListOrFault<T extends Record<string, unknown>>(
+  what: string,
+  values: readonly string[],
+  query: PieceQuery,
+): Promise<T[]> {
+  return pagedReadOrFault(what, () => readEveryRowOfList<T>(values, query));
 }

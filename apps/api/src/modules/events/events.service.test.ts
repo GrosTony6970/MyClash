@@ -2828,13 +2828,20 @@ describe('EventsService', () => {
       const refereeAssignmentsChain = makeAwaitableChain({
         data: [
           {
+            id: 'ra-1',
             match_id: 'match-1',
             role: 'arbitre_declarant',
             status: 'confirmed',
             person_id: 'person-1',
           },
           // Her custom skill was deleted since: no name, and never its id as one.
-          { match_id: 'match-1', role: 'custom-8f2a', status: 'pending', person_id: 'person-1' },
+          {
+            id: 'ra-2',
+            match_id: 'match-1',
+            role: 'custom-8f2a',
+            status: 'pending',
+            person_id: 'person-1',
+          },
         ],
         error: null,
       });
@@ -2860,7 +2867,11 @@ describe('EventsService', () => {
           // The bouts are read page after page by id: the second page is empty.
           makeAwaitableChain({ data: [], error: null }),
           bracketRegsChain,
+          // So are the Fighters' Registrations.
+          makeAwaitableChain({ data: [], error: null }),
           refereeAssignmentsChain,
+          // So are the bouts' referee duties.
+          makeAwaitableChain({ data: [], error: null }),
           globalPersonsChain,
           refereeSkillsChain,
         ]),

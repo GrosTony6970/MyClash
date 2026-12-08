@@ -74,6 +74,7 @@ function bout(
     winner_registration_id: null,
     winner_team_id: null,
     end_reason: null,
+    match_rules: { ruleset_config: {} },
     red_registration_id: redReg,
     blue_registration_id: blueReg,
     red_team_id: redTeam,
@@ -216,6 +217,7 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
     expect(hers.map((s) => s.replace(/\s+/g, ' ').trim())).toEqual([
       'id, match_number_label, status, scheduled_at, phase_id, pool_id, lice_id, planned_duration_override_minutes, ' +
         'red_score, blue_score, winner_registration_id, winner_team_id, end_reason, ' +
+        'red_round_wins, blue_round_wins, current_round, match_rules(ruleset_config), ' +
         'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
         'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +

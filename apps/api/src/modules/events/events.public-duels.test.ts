@@ -122,7 +122,11 @@ const DEFAULT_BOUTS = [
   }),
 ];
 
-function build(slotRows: object[] = DEFAULT_SLOTS, boutRows: object[] = DEFAULT_BOUTS) {
+function build(
+  slotRows: object[] = DEFAULT_SLOTS,
+  boutRows: object[] = DEFAULT_BOUTS,
+  registrationRows: object[] = [],
+) {
   db = mockSupabase({
     events: {
       rows: [
@@ -139,7 +143,7 @@ function build(slotRows: object[] = DEFAULT_SLOTS, boutRows: object[] = DEFAULT_
     tournaments: { rows: [tournament('pools'), tournament('bracket')] },
     custom_rulesets: { rows: [] },
     tournament_ruleset_repins: { rows: [] },
-    registrations: { rows: [] },
+    registrations: { rows: registrationRows as never[] },
     referee_assignments: { rows: [] },
     phases: {
       rows: [
@@ -301,6 +305,62 @@ describe('the public bracket', () => {
     const asked = failCall(db.from, { table: 'matches', verb: 'select', columns: BRACKET_BOUTS });
 
     await expect(slots()).rejects.toEqual(new OwnWordsError(lostOf('the read of matches')));
+    expect(asked()).toBe(true);
+  });
+
+  // An individual bracket names its Fighters by a read of their Registrations: in pieces of ids,
+  // page after page, a refusal a fault. Read as none, every Fighter went unnamed.
+  const REGISTRATIONS = 'id, persons(given_name, family_name, clubs(name, abbreviation))';
+  const fighterSlot = (name: string, n: number) => ({
+    ...bracketSlot(name, n),
+    registration_a_id: `r-${name}`,
+    team_a: null,
+    team_b: null,
+  });
+  const fighter = (name: string) => ({
+    id: `r-${name}`,
+    persons: { given_name: 'Ben', family_name: name, clubs: null },
+  });
+
+  it('names the Fighters of 201 slots from two pieces of Registration ids, page after page', async () => {
+    const names = Array.from({ length: 201 }, (_, n) => String(n + 1).padStart(3, '0'));
+    build(names.map(fighterSlot), [], names.map(fighter));
+
+    const all = await slots();
+
+    expect(all.map((slot) => slot.redFighterName)).toEqual(names.map((name) => `Ben ${name}`));
+    // The bracket's own read of Registrations by id (the standings count them by status).
+    const pieces = filtersFor(db.from, 'registrations', 'in')
+      .filter(([column]) => column === 'id')
+      .map(([column, piece]) => [column, (piece as []).length]);
+    expect(pieces).toEqual([
+      ['id', 200],
+      ['id', 200],
+      ['id', 1],
+      ['id', 1],
+    ]);
+    // After the standings' two counts (`id`).
+    expect(selectsFor(db.from, 'registrations')).toEqual([
+      'id',
+      'id',
+      ...Array(4).fill(REGISTRATIONS),
+    ]);
+    expect(filtersFor(db.from, 'registrations', 'gt')).toEqual([
+      ['id', 'r-200'],
+      ['id', 'r-201'],
+    ]);
+    expect(filtersFor(db.from, 'registrations', 'limit')).toEqual(Array(4).fill([READ_PAGE]));
+  });
+
+  it('a failed read of its Fighters is a fault, never a bracket of nameless Fighters', async () => {
+    build([fighterSlot('001', 0)], []);
+    const asked = failCall(db.from, {
+      table: 'registrations',
+      verb: 'select',
+      columns: REGISTRATIONS,
+    });
+
+    await expect(slots()).rejects.toEqual(new OwnWordsError(lostOf('the read of registrations')));
     expect(asked()).toBe(true);
   });
 

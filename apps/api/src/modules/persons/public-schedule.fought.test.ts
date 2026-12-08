@@ -56,6 +56,7 @@ const bout = (id: string, time: string, red: string, blue: string, over = {}): R
   winner_registration_id: null,
   winner_team_id: null,
   end_reason: null,
+  match_rules: { ruleset_config: {} },
   red_registration_id: null,
   blue_registration_id: null,
   red_team_id: red,
