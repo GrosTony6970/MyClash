@@ -37,6 +37,10 @@ function LiceRealtime({
         id: n['id'] as string,
         redScore: n['red_score'] as number,
         blueScore: n['blue_score'] as number,
+        // A duel bout's duels won and its duel (call 44's pill); the flag stays the poll's.
+        redRoundWins: n['red_round_wins'] as number,
+        blueRoundWins: n['blue_round_wins'] as number,
+        currentRound: n['current_round'] as number,
         status: n['status'] as string,
       });
     },

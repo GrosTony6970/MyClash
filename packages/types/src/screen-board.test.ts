@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardOf, liveBoardOf } from './screen-board';
+import { boardOf, knownBoardOf, liveBoardOf } from './screen-board';
 
 /**
  * Call 44. Lyon–Paris in a Pool of 3 duels: duel 2 runs, Paris leads it 4–1, Lyon won duel 1.
@@ -31,6 +31,21 @@ describe('boardOf', () => {
       red: 5,
       blue: 4,
     });
+  });
+});
+
+// Closing review 6b, 3 M2: the one owner of "unknown score → dash, else `boardOf`" (the bracket
+// card, the public Pool list, the referee page).
+describe('knownBoardOf', () => {
+  it('null while either score is unknown: the screen prints its dash', () => {
+    expect(knownBoardOf({ ...RUNNING, redScore: null })).toBeNull();
+    expect(knownBoardOf({ ...RUNNING, blueScore: null })).toBeNull();
+    expect(knownBoardOf({ ...RUNNING, duels: false, redScore: null, blueScore: null })).toBeNull();
+  });
+
+  it('else `boardOf`: a duel bout’s duels won, any other bout’s scores', () => {
+    expect(knownBoardOf(RUNNING)).toEqual({ red: 1, blue: 0 });
+    expect(knownBoardOf({ ...RUNNING, duels: false })).toEqual({ red: 1, blue: 4 });
   });
 });
 

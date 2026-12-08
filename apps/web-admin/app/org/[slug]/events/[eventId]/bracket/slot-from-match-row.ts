@@ -7,6 +7,9 @@ export interface IncomingMatchRow {
   bracket_slot_id?: string | null;
   red_score?: number | null;
   blue_score?: number | null;
+  /** A duel bout's duels won (slice 6). A raw row carries no duel flag: the slot keeps its own. */
+  red_round_wins?: number | null;
+  blue_round_wins?: number | null;
   status?: string;
   red_registration_id?: string | null;
   blue_registration_id?: string | null;
@@ -18,7 +21,13 @@ export interface IncomingMatchRow {
 /** What the merge writes: the fields of a slot both the page's wire and the card's shape hold. */
 type MergedSlot = Pick<
   BracketSlotData,
-  'matchId' | 'redScore' | 'blueScore' | 'status' | 'winnerSideId'
+  | 'matchId'
+  | 'redScore'
+  | 'blueScore'
+  | 'redRoundWins'
+  | 'blueRoundWins'
+  | 'status'
+  | 'winnerSideId'
 >;
 
 /**
@@ -38,6 +47,9 @@ export function slotFromMatchRow<S extends MergedSlot>(slot: S, incoming: Incomi
     matchId: incoming.id,
     redScore: incoming.red_score ?? slot.redScore,
     blueScore: incoming.blue_score ?? slot.blueScore,
+    // The duels won move with the scores; `duels` stays the slot's (correction 17, race 6b-8).
+    redRoundWins: incoming.red_round_wins ?? slot.redRoundWins,
+    blueRoundWins: incoming.blue_round_wins ?? slot.blueRoundWins,
     status: incoming.status ?? slot.status,
     winnerSideId: carriesWinner
       ? sideKey(incoming.winner_registration_id, incoming.winner_team_id)

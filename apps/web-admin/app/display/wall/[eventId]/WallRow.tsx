@@ -50,7 +50,7 @@ export function WallRow({ row, state, nowMs, locale, t }: WallRowProps) {
         className="min-w-0 flex-1 truncate text-stage-foreground"
         style={{ fontSize: 'var(--text-stage-row)' }}
       >
-        {cm ? <BoardBoutLine match={cm} dark /> : t('organizer.live.state.idle')}
+        {cm ? <BoardBoutLine match={cm} t={t} dark /> : t('organizer.live.state.idle')}
       </span>
       <span
         className="w-40 shrink-0 truncate text-right tabular-nums text-stage-foreground/60"

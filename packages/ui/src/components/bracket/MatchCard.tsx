@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { resolveMatchWinner } from '@myclash/types';
+import { knownBoardOf } from '@myclash/types/screen-board';
 import { accentClassFor, accentInkClassFor, tintBgClassFor } from '../../utils/color-token';
 import { SkillBadge } from '../SkillBadge';
 import { TeamChip } from '../team-chip';
@@ -92,6 +93,7 @@ export function MatchCard({
   const pill = statusPill(slot.status, t);
   const redWins = isCompleted && winsThisRow('red', slot);
   const blueWins = isCompleted && winsThisRow('blue', slot);
+  const board = cardBoard(slot);
 
   const { highlightSideId, youLabel, showReferees, refereeSelfKeys, highlightLiceId } =
     React.useContext(BracketHighlightContext);
@@ -208,7 +210,7 @@ export function MatchCard({
             name={slot.redFighterName}
             club={slot.red?.kind === 'team' ? null : slot.redClubAbbrev}
             colour={slot.red?.colour ?? null}
-            score={slot.redScore}
+            score={board.red}
             highlight={redWins}
             isYou={redIsYou}
             youLabel={youLabel}
@@ -219,7 +221,7 @@ export function MatchCard({
             name={slot.blueFighterName}
             club={slot.blue?.kind === 'team' ? null : slot.blueClubAbbrev}
             colour={slot.blue?.colour ?? null}
-            score={slot.blueScore}
+            score={board.blue}
             highlight={blueWins}
             isYou={blueIsYou}
             youLabel={youLabel}
@@ -412,6 +414,15 @@ function FighterRow({
       </div>
     </div>
   );
+}
+
+/**
+ * The card's two numbers (slice 6 plan, call 37): a bracket is a list, not a live surface, so a
+ * duel bout prints its duels won, any other its scores (`knownBoardOf`); a slot whose scores are
+ * not both known keeps them as they are: a dash for each one missing.
+ */
+function cardBoard(slot: BracketSlotData): { red: number | null; blue: number | null } {
+  return knownBoardOf(slot) ?? { red: slot.redScore, blue: slot.blueScore };
 }
 
 function winsThisRow(side: 'red' | 'blue', slot: BracketSlotData): boolean {

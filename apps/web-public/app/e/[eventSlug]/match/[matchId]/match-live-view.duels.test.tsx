@@ -197,3 +197,31 @@ describe('the chart', () => {
     expect(roundsRun()).toBe(false);
   });
 });
+
+/** The board's two big numbers, red then blue. */
+const board = () =>
+  [...document.querySelectorAll('span.text-6xl')].map((score) => score.textContent);
+
+describe("the board's two numbers (call 44, B10c)", () => {
+  it('a running duel bout shows its running duel’s points, under the pill', () => {
+    draw({}, SUMMARY);
+
+    expect(board()).toEqual(['3', '2']);
+    expect(pill()).toBe('Duel 2 of 3 · 1–0');
+  });
+
+  it('a completed duel bout shows its duels won', () => {
+    draw({ status: 'completed', red_round_wins: 2, blue_round_wins: 1, red_score: 1 }, SUMMARY);
+
+    expect(board()).toEqual(['2', '1']);
+  });
+
+  it('a completed best-of-3 keeps its last round’s points (the anti-goal)', () => {
+    draw(
+      { status: 'completed', red_round_wins: 2, blue_round_wins: 1 },
+      { ...SUMMARY, matchFormat: DEFAULT_MATCH_FORMAT_CONFIG },
+    );
+
+    expect(board()).toEqual(['3', '2']);
+  });
+});

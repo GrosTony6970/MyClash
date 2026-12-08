@@ -26,10 +26,9 @@
  * blow stats that leave a team bout out (0285, `team-blow-stats-probe.mjs`), a League that takes
  * individual Tournaments only (0288, `team-league-probe.mjs`), a Tournament that keeps its kind
  * once it has a phase (0289) and takes no double elimination and no Swiss phase when it is a team
- * one (0290), both in
- * `team-kind-phase-probe.mjs`, and the stamps of a hit, a card and a protest (0297,
- * `slot-stamp-probe.mjs`). The kind trigger's races, the League link's and the phase's need two connections on committed rows: the
- * cascade probe runs them (`team-kind-race.mjs`).
+ * one (0290), both in `team-kind-phase-probe.mjs`, and the stamps of a hit, a card and a protest
+ * (0297, `slot-stamp-probe.mjs`). The kind trigger's races, the League link's and the phase's need
+ * two connections on committed rows: the cascade probe runs them (`team-kind-race.mjs`).
  */
 
 import { errorOf, OPEN, TOURNAMENT } from './match-rules-probe-kit.mjs';

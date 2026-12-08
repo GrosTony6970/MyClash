@@ -11,6 +11,8 @@ import {
 // can mix in any extra fields.
 interface FixtureMatch extends MergeableMatch {
   lice_id?: string | null;
+  /** The bout's duel flag: the full read's, never a poll's (B10c). */
+  duels?: boolean;
 }
 
 function pool(matches: FixtureMatch[]): MergeablePool<FixtureMatch> {
@@ -20,8 +22,8 @@ function pool(matches: FixtureMatch[]): MergeablePool<FixtureMatch> {
 /**
  * One row of `GET tournaments/:id/match-scores`, with exactly the keys the API maps
  * (`PhasesService.listMatchScores`, apps/api/src/modules/phases/phases.service.ts: its select
- * `id, status, red_score, blue_score, winner_registration_id, winner_team_id,
- * phases!inner(tournament_id)`, the `phases` embed left out of the answer).
+ * `id, status, red_score, blue_score, red_round_wins, blue_round_wins, winner_registration_id,
+ * winner_team_id, phases!inner(tournament_id)`, the `phases` embed left out of the answer).
  *
  * This key list is a hand copy: no typed client covers the route, so nothing ties it to the API.
  * A column added to or dropped from that select must be mirrored here and in `MatchScoreUpdate`.
@@ -31,6 +33,8 @@ function scoreRow(over: Partial<MatchScoreUpdate> & { id: string }): MatchScoreU
     status: 'pending',
     red_score: null,
     blue_score: null,
+    red_round_wins: 0,
+    blue_round_wins: 0,
     winner_registration_id: null,
     winner_team_id: null,
     ...over,
@@ -50,6 +54,8 @@ describe('mergeScores', () => {
         'status',
         'red_score',
         'blue_score',
+        'red_round_wins',
+        'blue_round_wins',
         'winner_registration_id',
         'winner_team_id',
       ].sort(),
@@ -90,6 +96,27 @@ describe('mergeScores', () => {
     );
     expect(merged[0]!.matches[0]).not.toBe(before);
     expect(merged[0]!.matches[0]!.winner_team_id).toBe('team-blue');
+  });
+
+  it("moves a duel bout's duels won, and keeps its duel flag (B10c, correction 17)", () => {
+    // Lyon won duel 1; the poll lands as duel 2 ends for Lyon too, the open duel back at 0–0.
+    const before = tabRow({ id: 'm-1', status: 'running', red_score: 4, blue_score: 2 });
+    const duelBout = { ...before, red_round_wins: 1, duels: true };
+    const merged = mergeScores(
+      [pool([duelBout])],
+      [scoreRow({ id: 'm-1', status: 'running', red_score: 0, blue_score: 0, red_round_wins: 2 })],
+    );
+    expect(merged[0]!.matches[0]).toMatchObject({ red_round_wins: 2, blue_round_wins: 0 });
+    expect(merged[0]!.matches[0]!.duels).toBe(true);
+  });
+
+  it('rewrites a row whose duels won alone changed', () => {
+    const row = tabRow({ id: 'm-1', status: 'running', red_round_wins: 1 });
+    const merged = mergeScores(
+      [pool([row])],
+      [scoreRow({ id: 'm-1', status: 'running', red_round_wins: 2 })],
+    );
+    expect(merged[0]!.matches[0]!.red_round_wins).toBe(2);
   });
 
   it('preserves object identity on rows whose score did not change', () => {

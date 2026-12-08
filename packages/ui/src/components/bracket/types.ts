@@ -33,6 +33,11 @@ export interface BracketSlotData {
   blueClubAbbrev?: string | null;
   redScore: number | null;
   blueScore: number | null;
+  /** A duel bout's duels won, and whether the bout's copy runs duels (`ListBoard`, slice 6): the
+   *  card prints `boardOf`. Optional: a read of before 6b sends none; its card prints scores. */
+  redRoundWins?: number;
+  blueRoundWins?: number;
+  duels?: boolean;
   status: string;
   matchId: string | null;
   /** Side keys (`sideKey`) of the two sides: the Registration id or the team

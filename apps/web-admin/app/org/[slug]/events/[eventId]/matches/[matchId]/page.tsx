@@ -19,8 +19,21 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
-import { Modal, sideColorsFor, useConfirm, useToast, NO_EXCHANGE_REASON_KEYS } from '@myclash/ui';
-import type { TournamentScoringConfig } from '@myclash/types';
+import {
+  DuelPill,
+  Modal,
+  sideColorsFor,
+  useConfirm,
+  useToast,
+  NO_EXCHANGE_REASON_KEYS,
+} from '@myclash/ui';
+import {
+  boutPlanOf,
+  runsRounds,
+  type MatchFormatConfig,
+  type TournamentScoringConfig,
+} from '@myclash/types';
+import { liveBoardOf } from '@myclash/types/screen-board';
 import { FORFEIT_REASONS, OVERRIDE_REASONS, isOverrideReason } from '@myclash/rulesets';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -122,6 +135,8 @@ interface MatchSummary {
   /** The organiser's configured side colours for this tournament. */
   scoringConfig: TournamentScoringConfig | null;
   phaseType: PhaseType | null;
+  /** The bout's own copy of the match format: the plan reads its duels (call 30, correction 24). */
+  matchFormat: MatchFormatConfig | null;
   // Best-of-N round state (bestOf = 1 for single-round matches).
   bestOf?: number;
   currentRound?: number;
@@ -255,6 +270,29 @@ export default function MatchDetailPage() {
   const [overrideWinningScoreEdit, setOverrideWinningScore] = useState<string | null>(null);
   const currentRedScore = match?.red_score ?? 0;
   const currentBlueScore = match?.blue_score ?? 0;
+  // The bout's one plan (call 30): the summary's copy, its phase and its label, each by name.
+  const plan = summary
+    ? boutPlanOf(
+        {
+          bestOf: summary.bestOf ?? null,
+          phaseType: summary.phaseType,
+          matchNumberLabel: summary.matchLabel,
+        },
+        summary.matchFormat,
+      )
+    : null;
+  // The board is a live surface (call 44): a running duel bout shows its open duel's points and
+  // the duel pill, a finished one its duels won. The override's fields keep the row's scores.
+  const board = liveBoardOf({
+    redScore: currentRedScore,
+    blueScore: currentBlueScore,
+    redRoundWins: summary?.redRoundWins,
+    blueRoundWins: summary?.blueRoundWins,
+    duels: plan?.duels,
+    status: match?.status ?? '',
+    currentRound: summary?.currentRound ?? null,
+    duelCount: plan?.rounds ?? null,
+  });
   // The API hands the bout's row as the database holds it: `locked_at`.
   const lockedAt = match?.locked_at;
   const overrideLosingScore =
@@ -579,14 +617,24 @@ export default function MatchDetailPage() {
           </div>
           <div className="text-right">
             <p className="text-3xl font-black tabular-nums">
-              <span style={{ color: sideColors.red }}>{currentRedScore}</span>
+              <span style={{ color: sideColors.red }}>{board.red}</span>
               <span className="text-muted mx-2">–</span>
-              <span style={{ color: sideColors.blue }}>{currentBlueScore}</span>
+              <span style={{ color: sideColors.blue }}>{board.blue}</span>
             </p>
-            {summary?.bestOf != null && summary.bestOf > 1 && (
+            {board.pill && (
+              <p className="mt-0.5 text-xs font-semibold text-muted tabular-nums">
+                <DuelPill
+                  pill={board.pill}
+                  t={t}
+                  redColor={sideColors.red}
+                  blueColor={sideColors.blue}
+                />
+              </p>
+            )}
+            {summary && plan && runsRounds(plan) && !plan.duels && (
               <p className="mt-0.5 text-xs font-semibold text-muted tabular-nums">
                 {t('organizer.matchDetail.bestOfLine', {
-                  bestOf: summary.bestOf,
+                  bestOf: plan.rounds,
                   round: summary.currentRound ?? 1,
                 })}{' '}
                 <span style={{ color: sideColors.red }}>{summary.redRoundWins ?? 0}</span>

@@ -15,7 +15,8 @@
 
 import Link from 'next/link';
 import { isLiveStatus, placementLabel, type HubLice } from '@myclash/types';
-import { FreshnessChip, nameOrUnknown } from '@myclash/ui';
+import { DuelPill, FreshnessChip, nameOrUnknown } from '@myclash/ui';
+import { liveBoardOf } from '@myclash/types/screen-board';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLiveBoard, type LiveMatch } from '../live/use-live-board';
 
@@ -91,6 +92,8 @@ function LiveCard({
   const { t } = useI18n();
   const paused = match.status === 'paused';
   const where = placementLabel(placement?.venue?.name ?? null, placement?.area?.name ?? null);
+  // A live surface (call 44): a running duel bout's points, with the duel pill.
+  const board = liveBoardOf(match);
 
   return (
     <li>
@@ -119,8 +122,15 @@ function LiveCard({
           {nameOrUnknown(match.blueFighterName, 'fighter', t)}
         </p>
         <p className="mt-1 text-sm font-bold text-foreground">
-          {match.redScore} – {match.blueScore}
+          {board.red} – {board.blue}
         </p>
+        {board.pill && (
+          <DuelPill
+            pill={board.pill}
+            t={t}
+            className="mt-0.5 text-xs font-bold text-foreground-secondary"
+          />
+        )}
         {match.tournamentName && (
           <p className="mt-1 text-xs text-foreground-secondary">{match.tournamentName}</p>
         )}

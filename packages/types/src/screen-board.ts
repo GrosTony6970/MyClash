@@ -49,6 +49,22 @@ export function boardOf(row: BoardRow): ColourPair {
   return { red: row.redRoundWins ?? 0, blue: row.blueRoundWins ?? 0 };
 }
 
+/**
+ * A list's board of a bout whose scores may not be known (a bracket slot with no bout, a read that
+ * holds none): null then, so the screen prints its dash; else `boardOf`. The one owner of "unknown
+ * → dash" for the bracket card, the public Pool list and the referee page.
+ */
+export function knownBoardOf(
+  row: Omit<BoardRow, 'redScore' | 'blueScore'> & {
+    redScore: number | null;
+    blueScore: number | null;
+  },
+): ColourPair | null {
+  const { redScore, blueScore } = row;
+  if (redScore === null || blueScore === null) return null;
+  return boardOf({ ...row, redScore, blueScore });
+}
+
 /** The duel pill (call 44): the current duel of `total`, and the duels won. */
 export interface DuelPillValue {
   current: number;

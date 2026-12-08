@@ -58,6 +58,20 @@ describe('slotFromMatchRow', () => {
     expect(reopened.winnerSideId).toBeNull();
   });
 
+  it("refreshes a duel bout's duels won and keeps its duel flag (B10c, correction 17)", () => {
+    // Lyon leads 1–0 in duels; duel 2 ends for Lyon, and the row's score is the open duel's 0–0.
+    const duelSlot = { ...LIVE, redRoundWins: 1, blueRoundWins: 0, duels: true };
+    const moved = slotFromMatchRow(duelSlot, {
+      id: 'match-1',
+      red_score: 0,
+      blue_score: 0,
+      red_round_wins: 2,
+      blue_round_wins: 0,
+      status: 'running',
+    });
+    expect(moved).toMatchObject({ redRoundWins: 2, blueRoundWins: 0, duels: true });
+  });
+
   it('keeps what a change does not carry', () => {
     const kept = slotFromMatchRow({ ...LIVE, winnerSideId: 'reg-eve' }, { id: 'match-1' });
     expect(kept).toMatchObject({ redScore: 3, status: 'running', winnerSideId: 'reg-eve' });

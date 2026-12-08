@@ -45,6 +45,13 @@ export interface PoolMatchRow {
   blue_club_abbrev: string | null;
   red_score: number | null;
   blue_score: number | null;
+  /**
+   * A duel bout's duels won and its duel flag (slice 6, B10b): the list prints `boardOf`. Optional:
+   * a list the tablet kept from before 6b holds none, and prints its scores.
+   */
+  red_round_wins?: number;
+  blue_round_wins?: number;
+  duels?: boolean;
   /** The recorded winner — what the list bolds. Authoritative over the two
    *  scores, which a forfeit or an override can invert. A team bout's winner is
    *  `winner_team_id`: exactly one of the two is set. */

@@ -35,6 +35,11 @@ export function mkMatch(over: Partial<BoardMatch> = {}): BoardMatch {
     phaseType: null,
     plannedDurationMinutes: 5,
     referees: [],
+    redRoundWins: 0,
+    blueRoundWins: 0,
+    duels: false,
+    currentRound: 1,
+    duelCount: null,
     ...over,
   };
 }

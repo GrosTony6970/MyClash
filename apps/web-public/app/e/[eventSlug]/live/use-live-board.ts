@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
 import type { Freshness } from '@myclash/ui';
+import type { ListBoard } from '@myclash/types/screen-board';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useRealtimeDisabled, useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { BOARD_POLL_MS, boardFreshness, boardIsDegraded } from './board-freshness';
 
-export interface LiveMatch {
+/** A bout of `live-state`; its board fields (`ListBoard`): a duel bout's pill (call 44). */
+export interface LiveMatch extends ListBoard {
   id: string;
   roundCode: string;
   redFighterName: string | null;

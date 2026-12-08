@@ -56,13 +56,12 @@
  *      bout's round wins (0303, `lib/team-view-probe.mjs`), and `fighter_blow_value_stats` leaves a
  *      team bout out (0285, `lib/team-blow-stats-probe.mjs`), and a League takes individual
  *      Tournaments only: no live link to a team Tournament, no switch to team under a live link
- *      (0288,
- *      `lib/team-league-probe.mjs`); check 26: each AI usage table takes a `pending`, `done` or
- *      `failed` row with the meter's columns, refuses a row with no status (no default) and any
- *      other status, by its own CHECK (0292, `lib/ai-usage-status-probe.mjs`), and a data-quality
- *      scan a budget stopped ends as `budget_reached` (0293); check 27: a forfeit a reserve
- *      closed leaves its bout one live record, names no reserve while open, and stays a cause of
- *      its Fighter's status (0295, `lib/replaced-forfeit-probe.mjs`).
+ *      (0288, `lib/team-league-probe.mjs`); check 26: each AI usage table takes a `pending`,
+ *      `done` or `failed` row with the meter's columns, refuses a row with no status (no default)
+ *      and any other status, by its own CHECK (0292, `lib/ai-usage-status-probe.mjs`), and a
+ *      data-quality scan a budget stopped ends as `budget_reached` (0293); check 27: a forfeit a
+ *      reserve closed leaves its bout one live record, names no reserve while open, and stays a
+ *      cause of its Fighter's status (0295, `lib/replaced-forfeit-probe.mjs`).
  * Since 0274 four of the five helper loops (ruling 111a left them) have no way back; the last,
  * `can_manage_penalty_ruleset` over `penalty_rulesets`, needs an account id under the anon role. No
  * table read as `authenticated` reaches any helper: checks 5, 7, 21 and 22 expect a refusal on

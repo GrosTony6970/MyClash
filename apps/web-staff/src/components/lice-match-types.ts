@@ -33,6 +33,16 @@ export interface LiceMatch {
   blueColour: string | null;
   redScore: number;
   blueScore: number;
+  /**
+   * The board fields of a bout (`ListBoard`, slice 6, B10b): the card prints `liveBoardOf`, a
+   * running duel bout's points with the duel pill. Optional: a list the tablet kept from before 6b
+   * holds none, and its card prints the scores.
+   */
+  redRoundWins?: number;
+  blueRoundWins?: number;
+  duels?: boolean;
+  currentRound?: number;
+  duelCount?: number | null;
   tournamentId: string | null;
   tournamentName: string | null;
   /** Tournament weapon — `BracketView` needs it to render a card's round code. */

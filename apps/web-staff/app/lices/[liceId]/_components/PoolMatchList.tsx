@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { sideColorsFor, TournamentColorDot } from '@myclash/ui';
 import type { TournamentScoringConfig } from '@myclash/types';
+import { boardOf } from '@myclash/types/screen-board';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../../../../src/theme/ThemeProvider';
 import type { PoolMatchRow } from '../../../../src/components/tournament-context-types';
@@ -132,6 +133,17 @@ function QuietCell({ mono = false, children }: { mono?: boolean; children: React
   );
 }
 
+/** A Pool list is not live (call 37): a duel bout prints its duels won, any other its scores. */
+function rowBoard(match: PoolMatchRow) {
+  return boardOf({
+    redScore: match.red_score ?? 0,
+    blueScore: match.blue_score ?? 0,
+    redRoundWins: match.red_round_wins,
+    blueRoundWins: match.blue_round_wins,
+    duels: match.duels,
+  });
+}
+
 /**
  * One bout.
  *
@@ -173,8 +185,8 @@ function MatchRow({
         teamColour={match.red_team_color}
         isWinner={winner === 'red'}
       />
-      <ScoreCell score={match.red_score} played={played} isWinner={winner === 'red'} />
-      <ScoreCell score={match.blue_score} played={played} isWinner={winner === 'blue'} />
+      <ScoreCell score={rowBoard(match).red} played={played} isWinner={winner === 'red'} />
+      <ScoreCell score={rowBoard(match).blue} played={played} isWinner={winner === 'blue'} />
       <FighterCell
         name={match.blue_name}
         club={match.blue_club_abbrev}

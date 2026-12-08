@@ -16,6 +16,9 @@ export interface MatchScoreUpdate {
   status: string;
   red_score: number | null;
   blue_score: number | null;
+  /** A duel bout's duels won (slice 6): they move with the scores. The duel flag is not polled. */
+  red_round_wins: number;
+  blue_round_wins: number;
   /** The recorded winner, which the table bolds. It has to ride along with the
    *  scores: a forfeit or a referee_decision override can award the bout to the
    *  fighter behind on points, so merging scores alone would leave a corrected
@@ -34,6 +37,8 @@ export interface MergeableMatch {
   status: string;
   red_score: number | null;
   blue_score: number | null;
+  red_round_wins: number;
+  blue_round_wins: number;
   winner_registration_id: string | null;
   winner_team_id: string | null;
 }
@@ -46,7 +51,7 @@ export interface MergeablePool<M extends MergeableMatch = MergeableMatch> {
 
 /**
  * Merge `updates` into `pools` row-by-row. A row is rewritten **only
- * if** at least one of `status / red_score / blue_score /
+ * if** at least one of `status / red_score / blue_score / red_round_wins / blue_round_wins /
  * winner_registration_id / winner_team_id` differs from its current value; otherwise the
  * same object reference is returned.
  *
@@ -68,6 +73,8 @@ export function mergeScores<M extends MergeableMatch>(
         u.status !== m.status ||
         u.red_score !== m.red_score ||
         u.blue_score !== m.blue_score ||
+        u.red_round_wins !== m.red_round_wins ||
+        u.blue_round_wins !== m.blue_round_wins ||
         u.winner_registration_id !== m.winner_registration_id ||
         u.winner_team_id !== m.winner_team_id;
       if (!changed) return m;
@@ -77,6 +84,8 @@ export function mergeScores<M extends MergeableMatch>(
         status: u.status,
         red_score: u.red_score,
         blue_score: u.blue_score,
+        red_round_wins: u.red_round_wins,
+        blue_round_wins: u.blue_round_wins,
         winner_registration_id: u.winner_registration_id,
         winner_team_id: u.winner_team_id,
       };
