@@ -1437,6 +1437,16 @@ took no other number this Match, else the Slot holder. `placeOneOf` is who comes
 the Start and at each round's Start (ruling 1256). `firstNumberOf` moved here from the pad. The
 server acts on none of it, and no value from `@myclash/rules` is added.
 
+**"Who fights" a duel is not on the list either, and needs no row** (slice 6b, call 27). It lives
+in `@myclash/types/duels`: the pre-choice of "Who fights?" (`duelDefaultOf`, call 28), who fought
+another duel of the Match (`foughtIn`), a duel's number (`duelNumberOf`) and its pair
+(`duelPairOf`). It is pad and TV arithmetic over the line-up rows both already hold: the pad's
+"Who fights?" and "Wrong Fighter" ask it, and so does the TV's "next" (`duel-next.ts`). The server
+keys a card by `duelPairOf` (§7.4, "Cards per Fighter") and acts on none of the rest. The server
+takes a pick of a member who fought (call 14), so "nobody fights twice" is the tablet's rule. The subpath takes no value from `@myclash/rules`, only its type `SeriesPlan`.
+Which entries "Who fights?" offers (`offeredIn`, call 47) is the pad's own
+(`apps/web-staff/src/lib/duel-picker.ts`).
+
 **The table above is the gate, not a description of one.** `pnpm
 quality:package-purity` parses these rows and refuses any value that reaches the
 pad from `@myclash/rules` without one — whether imported directly or re-exported
@@ -1627,8 +1637,9 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   (`packages/types/src/rules-change.ts`). A rule added or removed reads "None" on
   its absent side.
 
-**A series of duels** (`teamDuels`; slice 6, built in 6a: the engine, the database and the API;
-`docs/HIERARCHY.md`, Duel; rulings 1238-1245, 1308-1310). A team Match fought as N duels: duel N
+**A series of duels** (`teamDuels`; slice 6: 6a built the engine, the database and the API, 6b the
+pad, the screens and the switch; `docs/HIERARCHY.md`, Duel; rulings 1238-1245, 1308-1310). A team
+Match fought as N duels: duel N
 is seat N against seat N (or place N of the declared Order), one round each, on the best-of round
 lifecycle. Duels won decide the Match. The archived design's slice 6 entry lists the calls made
 while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-design.md`,
@@ -1637,12 +1648,26 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
 - **The key.** `teamDuels: { pool, bracket, finals }`, each `{ count, fightAll }`: `count` 1 to
   10, `fightAll` (a Pool fights every duel, a bracket stops when decided, by default). No Swiss
   value: no team bout is Swiss. Optional and absent when unused, in `@myclash/rules`
-  `MatchFormatConfig` and `@myclash/rulesets` `MatchFormatConfigSchema`. **Not offered yet**: the
-  Tournament DTO (`matchFormatSchema`) does not hold the key, so no screen and no ordinary door
-  stores it; the switch is 6b's last code task (B11), once the tablets are deployed. A club ruleset
+  `MatchFormatConfig` and `@myclash/rulesets` `MatchFormatConfigSchema`. The Tournament DTO takes
+  it since 6b's last code task (B11b, once the tablets were deployed): `teamDuelsPatchSchema`
+  (`events.dto.ts`), each phase optional and each of its two fields optional, so a save sends the
+  one phase it changed and the merge completes it; `teamDuels: null` removes the key
+  (`formatAfterPatch`). On a settings save (and a move or create onto a club formula, which go
+  through the same save), a part of a series sent onto a format that holds none is the stale read
+  it is (`assertSeriesHeld`, `events/duels-rule.ts`): 409 `rules_changed_since_read`. An
+  individual Tournament sent any series, a part or a whole, gets 400 `duels_on_individual`
+  there. A whole series sent onto none is taken: before the first bout a settings save carries no
+  read stamp, so a stale tab that sends all three counts turns duels back on (named). A move or
+  create onto a coded ruleset parses through the engine, which refuses it with a 400; no screen
+  sends a format with a move or a create. A club ruleset
   does not hold duels: its door answers "Unknown match format setting: teamDuels", and the fork
-  leaves the key out. The rules lock has three paths,
-  `matchFormat.teamDuels.pool|bracket|finals`, each locking by its phase.
+  leaves the key out. So a move to another ruleset takes the new pair's settings and drops the
+  series. On a running Tournament the re-pin's preview lists the three paths before the organiser
+  confirms. The rules lock
+  has three paths, `matchFormat.teamDuels.pool|bracket|finals`, each locking by its phase: once a
+  Pool bout started, a change of the Pools' duels needs the audit. A save taken copies the series
+  to every bout not yet started (the restamp moves `scheduled` bouts only); a started or ended
+  bout keeps its own copy (call 26).
 - **The refusals.** `swapRuleRefusal` answers `swap_with_duels` first (above). `duelsRefusal`
   (`@myclash/types/team-duels`) answers `duels_on_individual` and `duels_with_best_of` (a best-of
   above 1 in the Pool, bracket or finals; the Swiss best-of is not read, no team bout being Swiss).
@@ -1658,9 +1683,25 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
   - With the key, `rounds` and `fightAll` are the phase's `count` and `fightAll`. `extra` is true
     for a bracket or finals bout. `duels` is true.
   - `runsRounds(plan)` is true for a series of duels, even of one duel, and for a best-of above 1.
-    Every round gate of the server asks it, and so does the pad (`padSeries`, `usePadRounds`, the
-    header's round chip). The TV and the public and admin bout pages still read `bestOf > 1` until
-    6b's B8, B9 and B10c. `getEffectiveBestOf` answers the duel count.
+    Every round gate of the server asks it, and so does every screen: the pad (`padSeries`,
+    `usePadRounds`, the header's round chip), the TV, and the public and admin bout pages.
+    `getEffectiveBestOf` answers the duel count.
+  - **One plan of a bout on every screen** (call 30): `boutPlanOf(bout, format)`
+    (`@myclash/types`, `series-plan.ts`). It is the copy's `seriesPlan` when the bout's copy of
+    the format holds `teamDuels`, else `bestOfPlan(bout.bestOf ?? 1)`. Its bout fields
+    (`phaseType`, `matchNumberLabel`, `bestOf`) are required, each `| null`, so each caller maps
+    its own field and a Final is never read as the bracket. A duel format with no phase known (a
+    bout read whose summary failed) gets a plan that fights every duel of the largest count and
+    opens no extra duel: the server, which reads the phase, ends the bout (call 45). A tablet
+    keeps a bout's held phase when a later read has no summary, for every kind of bout
+    (`withHeldMembers`, `lib/bout-read.ts`): only the summary carries the phase, and a bout's
+    phase never changes. So only a bout never read with its summary on that tablet gets that
+    plan. The pad
+    builds the plan once in `MatchView` and hands it down; the TV maps its payload in one place,
+    `tvPlanOf` (`packages/ui/src/tv-plan.ts`). The most duels of a phase is `mostDuelsOf`, beside
+    `boutPlanOf` (`series-plan.ts`). A tablet with no copy of the bout's rules (a server fault) drops `teamDuels` from the
+    format it falls back to (`rulesOnPad`), so it never guesses a duel plan from the Tournament's
+    settings of now (call 42).
   - `seriesResult(closed, plan)` requires the plan. A series of duels that does not fight all is
     clinched when the lead is larger than the regular duels left (ruling 1240). So a drawn duel can
     decide it.
@@ -1668,11 +1709,14 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
     Any member may fight it (ruling 1308). A drawn extra duel ends `rounds_spent`, with no winner.
     A Pool draws a level series.
   - A clinch on a round with no winner takes the end reason of the last round won.
-  - The pad asks `seriesResult` with the one plan its bout screen builds (`boutPlanOf`), in
-    `padSeries` and in the screen's memory. A bout with no duels gets `bestOfPlan(n)`, so it gives
-    every answer of today. A test pins `seriesResult(…, bestOfPlan(n))` to the old answer for every
-    odd n. The pad reads the server's closed rounds with `closedDuelsOf` (`@myclash/types/duels`),
-    the one reader of a stored `rounds_json` row.
+  - The pad asks `seriesResult` with the one plan its bout screen builds (`boutPlanOf`), in one
+    place: `seriesVerdict(closed, plan, roundClosed)` (`offline/pad-series.ts`) gives the round
+    wins, "a duel waits for its Start" and "decided". The view computed now (`standing`) and the
+    view the screen keeps while a send is out (`rememberSeries`, `pad-series-memory.ts`) both ask
+    it, so the two cannot disagree. A bout with no duels gets `bestOfPlan(n)`, so it gives every
+    answer of today. A test pins `seriesResult(…, bestOfPlan(n))` to the old answer for every odd
+    n. The pad reads the server's closed rounds with `closedDuelsOf` (`@myclash/types/duels`), the
+    one reader of a stored `rounds_json` row; the TV's strip reads them with it too.
 - **"Duel lost"** (rulings 1243, 1310). `POST /matches/:id/rounds/end` takes
   `lost: 'red' | 'blue' | 'both'`. The open duel closes now, whatever the clock and the board: its
   score is its own sheet (a duel never fought is 0–0), the other team wins it (nobody when both
@@ -1687,8 +1731,11 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
   wins, and the second is asked every rule again. Its timeline line names the team by id. Race,
   named: `lost` names a colour, not a team. A colour swap can land before a late press, for
   example one a pad queued offline. The press then closes the duel against the team that now
-  holds that colour, so the duel goes to the team the official named as lost. Queued hits carry a
-  colour too. 6b's pad may send the team instead (B4).
+  holds that colour, so the duel goes to the team the official named as lost. 6b's pad still
+  sends the colour (call 32): every queued row of a bout names a colour (a hit's
+  `firstStrikerColor`, a card's `cardedColor`), so sending the team for the loss alone would leave
+  the hits queued beside it on the wrong side. The race needs an organiser who swaps the colours of
+  a running bout while its tablet is offline.
 - **Cards per Fighter** (ruling 1244). On a duel bout a team's card counts for its Fighter:
   `fighterKeyOf` keys it by its stamp's row, else its number; with no stamp, by the pair of its duel
   (`duelPairOf`, the line-up rows of that duel); else duel N is seat N while N is within the team's
@@ -1697,8 +1744,12 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
   `fighterKey`, and the pad keys by the same owner (`offline/duel-card-key.ts`, `padCardKeyOf`)
   each card it still holds (its stamp, else the pair of its round on the tablet) and the card a
   button shows (who is on, in the duel a queued "Start duel N" opens, `openDuelOf`, the write's
-  rule). The scoring hook is handed the screen's one plan, built before it. Any other team bout
-  counts per team (ruling 976).
+  rule). The scoring hook is handed the screen's one plan, built before it. The pad's card chips
+  count through the same owner (call 48): on a duel bout each chip counts the cards of the
+  Fighter on the piste, from the ladder the button reads (`duelLadder` with the `cardKeyNow` key,
+  `useMatchScoringData`), never a second count. So a chip counts ruleset cards only: a direct
+  card has no Fighter key, and the escalation ignores it too. Any other team bout
+  counts per team (ruling 976), chips included.
 - **Points** (hard rule 1). A duel bout's points are the sum of its duels, at read: `seriesPoints`
   and `boutPoints` (`@myclash/types/series-board`) add the closed duels of `rounds_json`, and the
   row's score when it is no closed duel's (the open duel, or a forfeit at a break, unless its policy
@@ -1716,9 +1767,58 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
 - **The TV and "who scored".** The display payload carries `roundsJson`, and its line-up rows their
   `duel`. "Who scored" carries `duels` (null on any other bout): each closed duel with each side's
   Fighter (name, number, removed; never an id), the board, the winner and who lost it, from one
-  owner, `duelListOf` (`@myclash/types/duels`), which the TV will use (B8).
-- **Not in 6a**: the switch (B11), the pad's duels (B1-B7), the TV's and the public page's duel
-  screens (B8, B9), and the lists that print duels won (B10).
+  owner, `duelListOf` (`@myclash/types/duels`), which the TV's strip uses too.
+- **The pad (6b).** "Who fights?" at every duel's Start, "Wrong Fighter" at a halt, "Duel lost",
+  the series under the plan, the card per Fighter and the duel words: §10.2, "A series of duels on
+  the tablet and the TV".
+- **The TV (6b).** The header's pill "Duel 2 of 3 · 1–0" (`DuelPill`, the `packages/ui` root), the
+  strip of the last three finished duels under the clock (`duel-strip.tsx`, call 33) and "next"
+  (`duel-next.ts`: the pad's own pre-choice for the next duel, `duelDefaultOf`; none for the extra
+  duel). The same §10.2 block says what the TV shows.
+- **The public bout page (6b).** While a duel bout runs, its main board shows the running duel's
+  points and the pill. Once it is completed, the page lists every duel (`duel-list.tsx`, call 35)
+  from "who scored"'s `duels`: "1 Anna 5–2 Xavier", and "Lyon lost this duel" or "Drawn: lost by
+  both" where "Duel lost" closed it. A live list would read "who scored" at every board change of
+  every viewer.
+- **The lists (6b; calls 36, 37, 43, 44).** A list never sends duels won in the score fields: a
+  realtime row merged into it would put the open duel's points back. So a list row of a bout
+  carries the round-win columns, the bout's current round, its duel flag and its phase's count of
+  duels (`ListBoard`; the API's `listBoardOf`, `matches/list-board.ts`), and the score fields stay
+  the row's. The flag is the bout's own copy's (`match_rules.ruleset_config`), never the
+  Tournament's: a bout ended before duels were turned on prints its own board. The admin Pool tab
+  reads `vw_tournament_query_matches`, which migration `0303_query_matches_round_wins.sql`
+  re-creates with `red_round_wins` and `blue_round_wins` appended at the end. The view still runs
+  as its caller (`security_invoker`), and no web role may read it, as in 0284. The tab's duel flags
+  come from a second read of the bouts' copies by id, in pieces (`readEveryRowOfListOrFault`),
+  never an embed through the view. The screens' owners sit on their own subpath,
+  `@myclash/types/screen-board`, apart from `series-board` (the API's sums, server-only): the
+  `@myclash/ui` root reaches it for the TV's board, so it ships to every page and stays small. One
+  rule for the screens (call 44), one owner each:
+  - a list that is not live (a Pool list, a bracket, a person's schedule and referee history, the
+    archive's bout report) prints `boardOf` (`@myclash/types/screen-board`): a duel bout's duels
+    won, any other bout's scores. The archive's rankings add a duel bout's points by
+    `boutPoints`, the standings' owner (`exports/archive-rankings.ts`);
+  - a live surface (the hall TV, the admin live board, the public `/live` page, the event home's
+    live cards, the display page's "Now live", the piste tablet's bout card, the bout pages' main
+    board) asks `liveBoardOf`: a running or paused duel bout shows the running duel's points with
+    the pill `DuelPill`, "Duel N of M · a–b" ("Extra duel · a–b" past M), worded by
+    `scoring.rounds.duelCounter` and `scoring.rounds.extraDuel`; a finished one shows its duels
+    won. A winner highlight follows the duels won, never the points;
+  - the assistant's tools `my_schedule` and `tournament_standings` (MCP) ask `liveBoardOf` too
+    (`mcp/tools/duel-board.ts`): a duel bout's `score` is its duels won, or while it runs the
+    running duel's points, and its `duels` field gives the duels won and the duel on;
+  - any other bout prints as before 6b: an individual best-of keeps its last round's points.
+- **The switch (6b).** The wizard's Step 2 and the settings Match format tab draw one owner,
+  `DuelsFields` (`tournaments/_shared/DuelsFields.tsx`), on a team Tournament only: the switch, each
+  phase's count (1 to 10) and "Fight all duels" or "Stop when decided", the length hint, "Duels are
+  not sent to HEMA Ratings" (ruling 1245) and the seats warning. Turned on, every phase takes the
+  Tournament's default team size, else 3; the Pools fight all, the bracket and the finals stop
+  (call 1). While duels are on and every phase's best-of is 1, the best-of selectors are hidden; a
+  best-of above 1 stays shown beside the refusal words, and the save waits (`teamRulesHeld`); the
+  settings never change another setting (call 38). The seats warning, "Paris has 3 seats for 4
+  duels" (`DuelSeatsLines`, beside the duel fields and on the Teams screen), counts the most duels
+  of a phase and holds no save. The refusal codes are worded on the screens
+  (`duelsRefusalMessage`, `src/lib/rules-change-refusal.ts`).
 
 **A declared Order changes no score** (slice 5). The blind line-up switch is a
 Tournament column, not a key of the match format, so it moves no fingerprint
@@ -2203,7 +2303,11 @@ still see a draft season's standings.
   that brings another side (a colour swap moves each team whole) makes the page read the whole
   bout again, the summary with it, coalesced: the names and who is on follow the team. On both
   screens, the TV and the public page, the line under a team shows only while the bout is not
-  completed and not voided. `pnpm db:realtime-bindings` checks that every bound table is in the
+  completed and not voided. On a series of duels (slice 6b) the same `/display` re-read feeds the
+  TV's strip and "next": they read each line-up row's `duel` (`duelListOf`, `duelDefaultOf`), and
+  the strip the payload's closed rounds (`roundsJson`, `closedDuelsOf`). The public bout page binds
+  nothing new for duels: its list of duels is "who scored"'s `duels`, read when the bout is
+  completed (below). `pnpm db:realtime-bindings` checks that every bound table is in the
   publication.
 - **Who listens to `match_orders`** (slice 5; ruling 1252, calls 18 and 28). A row carries no
   name either, so each binding reads again; the server's commit of the pair is the reveal. The TV
@@ -3084,6 +3188,91 @@ bouts is where an official sees that entries still wait.
 >   A Fighter swapped out and straight back in at one halt keeps a hit of before the swap in her
 >   new leg. A TV opened before its live channel listens stays stale until the next change: it
 >   polls only while the channel is down (older than 4b).
+>
+> **A series of duels on the tablet and the TV (slice 6b; rulings 1238-1245, 1308-1310; calls
+> 27-47).** A team Match fought as N duels (§7.4, "A series of duels"). Every pad reader takes the
+> one plan `MatchView` builds (`boutPlanOf`), and every piece works with no network: each answer is
+> a row of the bout's queue, sent in its order (correction 22). An individual bout, an individual
+> best-of and a relay team bout look and behave as before (the anti-goal; each reader's test goes
+> red if the old answer moves).
+>
+> - **"Who fights?"** (rulings 1242, 1243, 1308). At every duel's Start the picker asks both teams
+>   "Who fights? Duel 2 of 3" ("Who fights the extra duel?" past the regular duels). The bout's
+>   Start asks it through all three of its doors: a declared pair, the reveal's "Start" and "Start
+>   without orders"; a duel bout never puts place 1 on with nobody asked. The occasion has one
+>   builder (`startOccasion`, `lib/duel-picker.ts`). The pre-choice is `duelDefaultOf` (§7.3),
+>   in this order. The duel's own pair after a reload. In the extra duel, nobody. The holder of
+>   the duel's number, when she has not fought. When that holder fought, the first seat whose
+>   holder, else whose own member, has not fought. When no member holds the number (an empty
+>   seat, a seat past the team's size), the first Reserve who has not fought, else that same walk
+>   of the seats (call 46). Else nobody. So when Lyon (3 seats, Reserves Dan and Eve) reaches
+>   duel 4 of a bracket of 4, Dan having fought duel 1 on Anna's number and Ben and Chloé duels 2
+>   and 3, Eve is pre-chosen, not Anna. A member who fought another duel is listed with "fought
+>   duel 1" and
+>   cannot be picked; in the extra duel any member may fight (ruling 1308). An empty seat
+>   ("Fighter 3") of a named team is offered only in its own duel N and in the extra duel (call
+>   47): ruling 1243 cannot be checked on a seat with no name. A Reserve takes the duel's number
+>   (`duelNumberOf`: place N of the Order, else N; call 29), in the extra duel the first number
+>   she took this Match. Confirm writes each pick as a line-up row that carries its duel
+>   (`match_lineups.duel`), then the Start or "Start duel N". A pick rewrites only a change of its
+>   own duel (`rewritesChange`), so a later duel never moves an earlier duel's pair.
+> - **"Wrong Fighter"** (ruling 1309). On a duel bout the halt's "Change fighter" reads "Wrong
+>   Fighter" (`fighterButtonLabel`). It opens the picker for its one team, titled "Wrong Fighter ·
+>   Lyon · duel 2", and lists only members who have not fought ("Only a member who has not
+>   fought."); in the extra duel, every member but the one on ("Any member may fight the extra
+>   duel."; call 39). It is live only at a halt
+>   of a running duel, never at the break after one (`fighterButtonLive`): there it would write to
+>   a closed duel. The fix is a new line-up row of the same duel; the hits already entered keep
+>   their stamp (ruling 1178), and a stored card never moves.
+> - **"Duel lost"** (rulings 1243, 1310; calls 11, 31, 40). On every team side, named or not, a
+>   "Duel lost" button sits under the on-piste line, live as "Wrong Fighter" is. Its Confirm ("Lyon
+>   loses duel 2. The bout goes on.") queues one "End round" that names who lost (`lost`). The
+>   Confirm asks the series owner (`seriesVerdict`) over the closed duels and this loss
+>   (`lossOutcomeOf`): when the loss ends the series it says "The bout ends.", and in the extra
+>   duel "Lyon loses the extra duel. The bout ends.". The
+>   tablet closes the duel at once, the other team winning it on its board (`tabletRound`), and
+>   the server agrees when the row lands. In "Who fights?" a side may answer "Duel lost: no
+>   Fighter": Confirm writes the other side's pick, then the Start or the advance, and only once
+>   the tablet wrote that does it queue the loss (`lossAfter`; the server ends only an open duel).
+>   "Nobody for either team: drawn duel" is offered in a regular duel, and in the extra duel only
+>   where the phase's chain allows a level end (`chainAllowsLevelEnd`, call 31), so the tablet
+>   never queues a press the server refuses. A refused loss (`duel_lost_not_duels`,
+>   `duel_lost_both_extra`) is held with its own words and offers Discard only.
+> - **The series under the plan** (`padSeries`, `pad-series-memory.ts`). A Pool at 2–0 of 3 still
+>   shows the break and "Start duel 3"; a bracket at 2–0 of 4 goes on, at 2–2 of 4 it offers
+>   "Start the extra duel" (call 8, ruling 1241). One owner says it (`seriesVerdict`, §7.4). A
+>   reload mid-duel keeps every row already written: on load the pad rebuilds the series from the
+>   server's row and every queued row, and a written row is never dropped. Confirm closes the
+>   picker at the tap and writes the pick, then the Start, in two transactions; the break stays on
+>   screen until the Start is read back, so a reload in those few milliseconds can lose the tap,
+>   never a step the screen showed as done (older than 6b, ruling 1186). So an E2E spec waits for
+>   the break to close, or for the queue to empty, before it reloads.
+> - **Cards per Fighter** (ruling 1244). A team's card counts for its Fighter: the card button
+>   shows the card of the Fighter on now, in the duel open now (`cardKeyNow`), and the queued
+>   cards are priced on the same key (`ladderOf`, `offline/duel-card-key.ts`; §7.4). The card
+>   chips count her cards from that same ladder (call 48): Lyon's yellow chip reads 0 for Ben in
+>   duel 2 after Anna's yellow of duel 1. A direct card has no Fighter key, so a duel bout's chip
+>   counts ruleset cards only.
+> - **The words** (B7). The header's chip reads "Duel 2 of 3" ("Extra duel"): the words come from
+>   the pill's one owner (`duelPillWords`, `packages/ui` `DuelPill.tsx`), beside the chip's own
+>   tally with corner dots. The break "Duel 1:
+>   Lyon" and "Start duel 2 →" ("Start the extra duel"), the resume warning "End duel"; the result
+>   gives the duels won. The break names no next pair (call 34): "Who fights?" shows it, pre-chosen,
+>   one tap later.
+> - **The TV** (B8; the words are the namespace `tv`, the pill's are `scoring.rounds.*`). The
+>   header's pill "Duel 2 of 3 · 1–0" while a duel runs or is paused (`DuelPill`, `tvBoardOf`);
+>   the board's numbers are the running duel's points, and the verdict of a finished bout its
+>   duels won. Under the clock, the strip of the last three finished duels, oldest first, one line
+>   each: "1 Anna 5–2 Xavier", "lost" beside a team that lost a duel by "Duel lost" (call 33; the
+>   earlier duels are in the pill's tally). In each corner, "next: Ben": who the tablet will
+>   pre-choose for the next duel (`duelNextOnTv`); none for the extra duel. Nothing is kept
+>   between two reads, so a TV reloaded mid-bout says the same.
+> - **Named, not fixed.** Two tablets on one duel bout: the pair is the last line-up turn, the
+>   duel's result the first press (ruling 1279). A member marked "fought" by a read that lands
+>   while the picker is open can still be confirmed, and the server takes it (call 14). A tablet
+>   with no copy of the bout's rules shows it as a best-of of the duel count until a read brings
+>   the copy (call 42). A list's duel flag after a restamp shows at its next full read. The archived
+>   design lists the rest, under slice 6.
 >
 > **Blind line-up (slice 5; rulings 1252-1257, 1306).** With the Tournament's switch on, the Start
 > of a team bout asks both teams' Orders blind: Lyon's (red) first, hidden, then Paris's, then

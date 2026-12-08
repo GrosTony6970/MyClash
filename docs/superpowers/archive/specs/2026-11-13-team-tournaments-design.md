@@ -20,7 +20,8 @@ built, 2026-12-03, on branch `feat/team-tournaments`. Slice 3b (survivor) is bui
 the same branch. Slice 4 is split in two: 4a (the team page and who scored) and 4b (the TV lines)
 are built, 2026-12-04, on the same branch. Slice 5 (blind line-up) is built, 2026-12-05, on the
 same branch. Slice 6 is split in two (ruling 1311): 6a (the engine, the database and the API) is
-built, 2026-12-05, on the same branch; 6b (the pad, the screens and the E2E) is not. Slices 7 and 8
+built, 2026-12-05, on the same branch; 6b (the pad, the screens and the E2E) is built, 2026-12-08,
+on the same branch. Slices 7 and 8
 are not built; this design keeps their reasoning, and what 1a to 5 left them is listed under
 "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
@@ -1360,6 +1361,59 @@ Each slice is usable alone and lands as several single-concern commits.
    - B11: the organiser turns duels on, the last code task (ruling 1245).
    - B12: the end-to-end cases, on the isolated stack.
    - B13: close slice 6.
+
+   **6b is BUILT** (rulings 1238-1245, 1308-1310, 1312-1314), 2026-12-08, branch
+   `feat/team-tournaments`, from "feat(types): one plan of a bout for the pad and the screens" to
+   the commit that wrote this line, migration 0303. `docs/ARCHITECTURE.md` §7.3, §7.4 ("A series
+   of duels"), §9.2 and §10.2 ("A series of duels on the tablet and the TV") say what the code
+   does; `docs/design/web-staff.md` the look of "Who fights?", "Wrong Fighter" and "Duel lost".
+   What shipped differs from the list above in these places:
+   - **19 commits, not 13.** B1, B2, B10 and B11 were each split in one concern per commit (call
+     41): B1a (one plan of a bout on every screen, `boutPlanOf`) and B1b (the default Fighter);
+     B2a (a line-up row carries its duel) and B2b (the dialog); B10a, B10b, B10c and B10d (the
+     view, the API's lists, their screens, a person's pages); B11a (the seats warning) and B11b
+     (the switch, still the last code task).
+   - **One migration, not none** (call 43): 0303 re-creates the admin Pool view
+     (`vw_tournament_query_matches`) with each bout's round wins, so the Pool tab can print duels
+     won.
+   - **One rule for every screen that shows a duel bout** (call 44): a running duel bout shows the
+     running duel's points and the pill "Duel 2 of 3 · 1–0"; a finished one, and every list that
+     is not live, its duels won. Its owners (`boardOf`, `liveBoardOf`) sit on their own subpath,
+     `@myclash/types/screen-board`, apart from the server's sums: beside them they had put about
+     220 B gzip of server code on every public page.
+   - **The controller's calls made while 6b was detailed and reviewed**: the pad reads a series
+     of duels from the bout's own copy only (call 42); a duel bout read with no phase fights every
+     duel and opens no extra duel (call 45); a duel number with no member goes to a Reserve who has
+     not fought, else the first seat whose holder has not fought (call 46); an empty seat of a
+     named team is offered only in its own duel and the extra duel (call 47); a late "Duel lost"
+     still names a colour, not a team (call 32: every queued row names a colour).
+   - **A gap of the plan, closed**: the archive's rankings counted a duel bout's last duel; they
+     now add its points by the standings' owner, `boutPoints` (B10d).
+   - **Fixed on the way, older than 6b**: a referee's history named a team bout's sides
+     "Unknown" with no winner (B11b); some of a person's page reads were not read in pieces and
+     dropped their errors (B11b, B12).
+   - **Calls made in review**: a stored series is read through a typed guard on the Teams screen,
+     so a hand-edited archive cannot crash it (`teamDuelsOf`, B12); a part of a series saved onto a
+     format that holds none answers 409 "changed since read", worded on the screen (B12); a running
+     bout locks the duels as a completed one does (B12); the pad's series verdict has one owner,
+     asked by the view and by the screen's memory (`seriesVerdict`, B13); the seats warning keeps
+     its empty live region in the page, so its first line is announced (B13); no length hint for
+     one duel (`t()` has no plurals).
+   - **Named, not fixed** (beside the slice's list in the plan):
+     - Confirm in "Who fights?" writes the pick, then the Start, in two transactions after the
+       picker closes. A reload in those few milliseconds, while the break is still on screen, can
+       lose the tap; nothing the screen showed as done is lost. Older than 6b (ruling 1186). One
+       transaction for both would close it.
+     - A tablet with no copy of a duel bout's rules shows it as a best-of of the duel count until
+       a read brings the copy (call 42). The server decides every press.
+     - A member marked "fought" by a read that lands while the picker is open can still be
+       confirmed, and the server takes it (call 14). Two tablets on one duel bout: the pair is the
+       last line-up turn, the duel's result the first press (ruling 1279).
+     - The TV strip shows the last three duels (call 33); the public bout page lists the duels of
+       a completed bout only (call 35).
+     - The assistant reads a duel bout's last duel as its score (it reads `red_score` from the
+       view; the round wins are there since 0303).
+     - Duels in HEMA Ratings (ruling 1245: after the first live test).
 
 7. **Composition rules.** Own design first; each rule needs a ruling.
 8. Later, each on request: a real "team is out" status with the automatic rules, Swiss and double
