@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`57` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`58` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -133,6 +133,7 @@ the pass/fail record.
 | `55` | team page                | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `56` | team tv                  | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `57` | team blind lineup        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
+| `58` | team duels               | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 
 </div>
 
@@ -1518,6 +1519,32 @@ points taken, and a team with no names is out at 15 taken in total.
   keeps "Swap due" lit, and a change to Ben in the gap answers it (ruling 1295): once the list
   lands, Anna back on the piste is not due.
 
+## A series of duels, from the switch to the public page (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/58-team-duels.spec.ts` fights team bouts as a
+series of duels (slice 6): duel N is seat N against seat N, one round each, and the duels won
+decide the bout. Lyon (Anna, Ben, Chloé; Reserve Dan) meets Paris (Xavier, Yann, Zoé), on the real
+pad (`_duels.ts`). Each test names the break that turns it red.
+
+| step | what it proves                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------- |
+| 1    | the organiser turns "Series of duels" on, on the match format: 3 per phase, the Pools fight all               |
+| 2    | "Who fights?" at every duel; Anna, who fought duel 1, not pickable for duel 2; at 2–0 a Pool fights duel 3    |
+| 3    | the hall TV: "next" during duel 1, the pill "Duel 2 of 3 · 1–0" and the strip of finished duels during duel 2 |
+| 4    | the public bout page lists the three duels once the bout is over                                              |
+| 5    | the Pool standings count every duel's points: Lyon 14 scored, 10 conceded                                     |
+| 6    | a bracket bout of 4 duels at 2–2 offers "Start the extra duel", and any member may fight it                   |
+| 7    | "Duel lost" at 3–3 with no network closes duel 2 for Paris on the tablet; online, the server agrees           |
+| 8    | "Wrong Fighter" puts Chloé on for duel 2; the first hit still names Ben, who is offered for duel 3            |
+| 9    | Ben's card in duel 2 is a first offence after Anna's in duel 1: the tablet prices it yellow with no network   |
+| 10   | an individual best-of-3 bout still reads "Round 2/3", and its Pool list prints its last round's points        |
+
+- Axe reads the duel pill and the duel lines while a duel runs (the TV, the public bout page, the
+  Event's live page) and once the bout is over (the TV's top scorers, the bout page's list of
+  duels, the Pool list).
+- Steps 1-5 and 10 run in Events of their own, published, then flipped to `test` (or deleted with
+  `E2E_CLEANUP=1`), as `57` does.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1602,6 +1629,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 55  | A team's public page and who scored     | `55-team-page.spec.ts`              | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 56  | The team lines on the hall TV           | `56-team-tv.spec.ts`                | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 57  | A blind line-up, entered and revealed   | `57-team-blind-lineup.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 58  | A series of duels, pad to public page   | `58-team-duels.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated purely on their env flag. The prod workflow
