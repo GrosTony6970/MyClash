@@ -69,6 +69,8 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // `closedByTheOfficial` joined when "Duel lost" began to close a round (slice 6, call 12): the
   // pad never reopens a round the server never reopens, by the server's own test of its end
   // reason. It reads; it derives no score.
+  // `seriesPlan` and `runsRounds` joined when the pad and the screens began to read a bout's
+  // series of duels (slice 6b): the server reads the same plan; they read, they derive no score.
   assert.deepEqual([...allowed].sort(), [
     'EDITION_2026_10',
     'applyScoringDirection',
@@ -91,6 +93,8 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
     'pointsTaken',
     'resolveEntryCard',
     'roundOutcome',
+    'runsRounds',
+    'seriesPlan',
     'seriesResult',
     'survivorInForce',
     'survivorRefusal',

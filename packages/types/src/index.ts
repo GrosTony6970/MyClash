@@ -72,3 +72,4 @@ export * from './wrong-current-password';
 export * from './hema-ratings-id-taken';
 export * from './fightbook';
 export * from './runtime-health';
+export * from './series-plan';
