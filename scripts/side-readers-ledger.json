@@ -901,6 +901,11 @@
       "hits": 4,
       "why": "0295's colour swap again: each side moves whole, its Registration and its team together, and each hit's two slot stamps with its colour; a card's and a protest's stamp names no colour, so it does not move"
     },
+    "packages/db/migrations/0303_query_matches_round_wins.sql": {
+      "verdict": "no-side-read",
+      "hits": 5,
+      "why": "0284's view again, with each colour's round wins appended: projects each side's Registration and team columns and names whichever is set (COALESCE, `:50`-`:51`); it keys and compares no side, its readers key a side with `sideKey`"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,

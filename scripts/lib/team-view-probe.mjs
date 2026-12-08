@@ -1,11 +1,12 @@
 /**
  * Part of check 25 of the RLS probe (`team-tables-probe.mjs` runs it): `vw_tournament_query_matches`
- * as migration 0284 left it.
+ * as migration 0303 left it.
  *
  * - The view runs as its caller (`security_invoker=on`): a CREATE OR REPLACE without it drops it
  *   silently, as 0193 did (0202).
  * - A team bout of the seed's team Tournament reads each team's name, id and colour name, and the
- *   winner team; no Registration and no club.
+ *   winner team; no Registration and no club (0284). It reads the bout's round wins, the duels won
+ *   of a series of duels, which the admin Pool tab prints (0303, slice 6b).
  * - The seed's individual bout, given its Fighter on red, still reads the Person's name and no
  *   team.
  * Each bout is written in a savepoint rolled back.
@@ -20,7 +21,8 @@ const REGISTRATION = 'cccccccc-0000-4000-8000-00000000000a';
 
 const COLUMNS = (sp, matchId) =>
   sp`SELECT red_name, blue_name, red_club, blue_club, red_registration_id, blue_registration_id,
-            red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color
+            red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color,
+            red_round_wins, blue_round_wins
        FROM vw_tournament_query_matches WHERE match_id = ${matchId}`;
 
 /** A team bout of the team Tournament: the seed's team in blue against a new one in red. */
@@ -38,8 +40,9 @@ async function teamBoutRow(sp) {
                                    RETURNING id`;
   await sp`UPDATE teams SET color = 'violet' WHERE id = ${TEAM}`;
   const [{ id: bout }] = await sp`INSERT INTO matches (phase_id, match_rules_id, red_team_id,
-                                                       blue_team_id, winner_team_id)
-                                  VALUES (${phase}, ${copy}, ${rival}, ${TEAM}, ${rival})
+                                                       blue_team_id, winner_team_id,
+                                                       red_round_wins, blue_round_wins)
+                                  VALUES (${phase}, ${copy}, ${rival}, ${TEAM}, ${rival}, 2, 1)
                                   RETURNING id`;
   const [row] = await COLUMNS(sp, bout);
   return { row, rival };
@@ -68,6 +71,8 @@ export async function teamViewFailures(tx) {
       winner_team_id: rival,
       red_team_color: 'green',
       blue_team_color: 'violet',
+      red_round_wins: 2,
+      blue_round_wins: 1,
     };
     if (!same(row, want)) {
       failures.push(`check 25: a team bout reads ${JSON.stringify(row)} in the view`);
