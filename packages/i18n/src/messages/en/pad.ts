@@ -82,6 +82,15 @@ export const pad = {
     pickEach: 'Pick who starts for each team.',
     confirm: 'Confirm',
   },
+  // "Who fights?" at the Start of each duel of a series of duels (slice 6, rulings 1242, 1243,
+  // 1308). `{n}`: the duel's number; `{total}`: the regular duels of the bout.
+  duel: {
+    whoFights: 'Who fights? Duel {n} of {total}',
+    whoFightsExtra: 'Who fights the extra duel?',
+    // A member who fought another duel of this Match: she cannot fight this one (ruling 1243).
+    fought: 'fought duel {n}',
+    pickEach: 'Pick who fights for each team.',
+  },
   // A blind line-up (slice 5, rulings 1252-1257): each team's Order entered at the Start, the
   // first one hidden until the second is entered, then both shown. `{team}`: a team's name;
   // `{position}`: a Slot number; `{name}`: a Fighter's name, or "Fighter 2" for an empty seat.

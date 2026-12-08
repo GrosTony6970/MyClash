@@ -15,8 +15,16 @@ import {
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-/** The dialog's title: "Who starts?", "Who starts round 2?", or "Change fighter · Lyon". */
+/**
+ * The dialog's title: "Who starts?", "Who starts round 2?", "Who fights? Duel 2 of 3", "Who fights
+ * the extra duel?", or "Change fighter · Lyon".
+ */
 function titleOf(question: WhoStartsQuestion | null, t: Translate): string {
+  const occasion = question?.occasion;
+  if (occasion?.kind === 'duel') {
+    if (occasion.duel > occasion.rounds) return t('pad.duel.whoFightsExtra');
+    return t('pad.duel.whoFights', { n: occasion.duel, total: occasion.rounds });
+  }
   if (question?.occasion.kind === 'round') {
     return t('pad.whoStarts.titleRound', { round: question.occasion.round });
   }
@@ -62,10 +70,11 @@ export function WhoStartsDialog({ picker }: { picker: FighterPicker }) {
   const { question } = picker;
   useFocusBackAfterPress(question !== null, picker.pressing);
   const title = titleOf(question, t);
+  const kind = question?.occasion.kind;
   const waiting =
-    question?.occasion.kind === 'change'
+    kind === 'change'
       ? t('pad.changeFighter.pick')
-      : t('pad.whoStarts.pickEach');
+      : t(kind === 'duel' ? 'pad.duel.pickEach' : 'pad.whoStarts.pickEach');
   return (
     <Modal
       open={question !== null}
@@ -129,11 +138,14 @@ export function SideList({
 }) {
   const nameId = useId();
   // One pick per team: a radio group named by the team, the ARIA radio pattern. The group is one
-  // Tab stop (the pick, else the first entry); an arrow key moves to the next entry and picks it;
-  // Space or Enter picks the entry in focus.
-  const stop = side.entries.some((entry) => entry.key === chosen) ? chosen : side.entries[0]?.key;
+  // Tab stop (the pick, else the first entry that may be picked); an arrow key moves to the next entry and picks it;
+  // Space or Enter picks the entry in focus. A member who fought another duel (ruling 1243) is
+  // listed but never picked: a tap or Enter on her does nothing, and the arrows pass over her.
+  const free = side.entries.map((entry) => side.fought?.[entry.key] === undefined);
+  const tabbable = side.entries.filter((_, at) => free[at]);
+  const stop = tabbable.some((entry) => entry.key === chosen) ? chosen : tabbable[0]?.key;
   const onArrow = (event: KeyboardEvent<HTMLButtonElement>, at: number) => {
-    const to = arrowTarget(event.key, at, side.entries.length);
+    const to = freeTarget(event.key, at, free);
     const next = to === null ? undefined : side.entries[to];
     if (to === null || !next) return;
     event.preventDefault();
@@ -151,6 +163,7 @@ export function SideList({
             key={entry.key}
             entry={entry}
             number={numberFor(side, entry)}
+            fought={side.fought?.[entry.key] ?? null}
             selected={entry.key === chosen}
             tabStop={entry.key === stop}
             onPick={() => onPick(entry.key)}
@@ -172,9 +185,23 @@ export function arrowTarget(key: string, at: number, count: number): number | nu
   return null;
 }
 
+/**
+ * The entry an arrow key moves to (`arrowTarget`), passing over each entry not `free` (a member
+ * who fought another duel). Null for another key, or when no other entry is free.
+ */
+export function freeTarget(key: string, at: number, free: readonly boolean[]): number | null {
+  const count = free.length;
+  let to = arrowTarget(key, at, count);
+  for (let tries = 1; to !== null && !free[to] && tries < count; tries += 1) {
+    to = arrowTarget(key, to, count);
+  }
+  return to !== null && free[to] ? to : null;
+}
+
 function EntryButton({
   entry,
   number,
+  fought,
   selected,
   tabStop,
   onPick,
@@ -182,6 +209,8 @@ function EntryButton({
 }: {
   entry: PickerEntry;
   number: number;
+  /** The duel this member fought, or null: one who fought is shown so, and cannot be picked. */
+  fought: number | null;
   selected: boolean;
   tabStop: boolean;
   onPick: () => void;
@@ -193,22 +222,25 @@ function EntryButton({
       type="button"
       role="radio"
       aria-checked={selected}
+      aria-disabled={fought !== null || undefined}
       tabIndex={tabStop ? 0 : -1}
       data-testid="who-starts-entry"
-      onClick={onPick}
+      onClick={fought === null ? onPick : undefined}
       onKeyDown={onKeyDown}
       className={[
         'flex min-h-[48px] w-full items-center gap-3 rounded-lg border-2 px-4 py-2 text-left touch-manipulation',
         selected
           ? 'border-strong bg-strong text-strong-foreground'
-          : 'border-border bg-surface text-foreground hover:bg-background',
+          : fought !== null
+            ? 'cursor-not-allowed border-border bg-surface text-foreground-secondary'
+            : 'border-border bg-surface text-foreground hover:bg-background',
       ].join(' ')}
     >
       {entry.seat !== null && <span className="w-6 font-mono font-bold">{entry.seat}</span>}
       <span className="font-bold">{pickerEntryLabel(entry, t)}</span>
-      {entry.seat === null && (
+      {(entry.seat === null || fought !== null) && (
         <span className={selected ? 'text-sm' : 'text-sm text-foreground-secondary'}>
-          {reserveMark(number, t)}
+          {fought !== null ? t('pad.duel.fought', { n: fought }) : reserveMark(number, t)}
         </span>
       )}
     </button>

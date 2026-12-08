@@ -15,8 +15,9 @@
  * goes back to the server's row, and the reason is said at the clock.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { AfterblowMode, MatchFormatConfig } from '@myclash/types';
+import type { AfterblowMode, MatchFormatConfig, SeriesPlan } from '@myclash/types';
 import { editionOf } from '../lib/bout-edition';
+import { startOccasion } from '../lib/duel-picker';
 import { sideIdOf } from '../lib/bout-sides';
 import { endRefusedOnPad, pressedOn } from '../components/end-guard';
 import type { MatchInfo } from '../components/MatchView';
@@ -40,6 +41,8 @@ type Translate = Parameters<typeof endRefusalMessage>[1];
 export interface PadRounds {
   isBestOf: boolean;
   bestOf: number;
+  /** The plan it was handed, unchanged: the screens below this hook read it here. */
+  plan: SeriesPlan;
   /** The rounds as the screen shows them. */
   series: PadSeries;
   /** "Start round N+1", at the round break. */
@@ -53,6 +56,8 @@ export interface PadRounds {
 interface PadRoundsArgs {
   /** "Who starts?" (`useFighterPicker`): asked at "Start round N", then the round press. */
   askWhoStarts: FighterPicker['ask'];
+  /** The pad's one plan of the bout (`MatchView`, `boutPlanOf`): this hook builds none. */
+  plan: SeriesPlan;
   match: MatchInfo;
   matchFormat: MatchFormatConfig;
   /** The bout's afterblow mode (`rulesOnPad`): survivor's tally prices each hit under it. */
@@ -210,15 +215,16 @@ function useRoundPress({ match, syncEngine, pressed, setError, t }: PadRoundsArg
 }
 
 export function usePadRounds(args: PadRoundsArgs): PadRounds {
-  const { askWhoStarts, match, matchFormat, clockState, setError, t } = args;
+  const { askWhoStarts, plan, match, matchFormat, clockState, setError, t } = args;
   const bestOf = match.bestOf ?? 1;
   const { series, forget } = useSeriesShown(useSeriesNow(args), args);
   const press = useRoundPress(args);
 
-  // Each round asks who starts it (ruling 1186); the round press is written after the answer.
+  // Each round asks who starts it (ruling 1186), each duel who fights it (slice 6); the round press
+  // is written after the answer.
   const next = series.round + 1;
   const startNextRound = () =>
-    void askWhoStarts({ kind: 'round', round: next }, () => press('advance', next));
+    void askWhoStarts(startOccasion(plan, next), () => press('advance', next));
 
   // A level round is not ended on the tablet: the two refusals the server
   // gives it are given here first, in the same words, and nothing is queued
@@ -243,5 +249,5 @@ export function usePadRounds(args: PadRoundsArgs): PadRounds {
       void press('end', series.round, pressedOn(series, matchFormat, match, edition, survivorEnd));
   };
 
-  return { isBestOf: bestOf > 1, bestOf, series, startNextRound, endRound, forget };
+  return { isBestOf: bestOf > 1, bestOf, plan, series, startNextRound, endRound, forget };
 }

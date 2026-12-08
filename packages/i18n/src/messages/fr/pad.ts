@@ -63,6 +63,12 @@ export const pad = {
     pickEach: 'Choisissez qui commence pour chaque équipe.',
     confirm: 'Valider',
   },
+  duel: {
+    whoFights: 'Qui combat ? Duel {n} sur {total}',
+    whoFightsExtra: 'Qui combat le duel supplémentaire ?',
+    fought: 'a combattu le duel {n}',
+    pickEach: 'Choisissez qui combat pour chaque équipe.',
+  },
   blind: {
     enterOrders: 'Saisir les ordres',
     orders: 'Ordres',

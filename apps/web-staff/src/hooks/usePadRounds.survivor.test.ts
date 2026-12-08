@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
+  bestOfPlan,
   type AfterblowMode,
   type MatchFormatConfig,
 } from '@myclash/types';
@@ -69,6 +70,7 @@ function drawn(screen: Screen): PadSeries {
   function Probe() {
     shown = usePadRounds({
       askWhoStarts: () => Promise.resolve(),
+      plan: bestOfPlan((screen.match ?? RELAY).bestOf ?? 1),
       match: screen.match ?? RELAY,
       matchFormat: SURVIVOR,
       afterblowMode: screen.afterblowMode ?? 'full',

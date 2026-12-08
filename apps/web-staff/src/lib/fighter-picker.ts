@@ -45,8 +45,9 @@ import type { ClockStatus } from '../components/scoreboard-clock';
 import type { UnionRow } from '../offline/kept-lineups';
 import type { LineupPick } from '../offline/lineup-turn';
 import { namedMembers } from './bout-read';
+import { duelSideOf } from './duel-picker';
 import { boutNames } from './held-hit';
-import { declaredNumberOf, firstNumberOf } from './reserve-number';
+import { declaredNumberOf, firstNumberOf, reserveNumberOf } from './reserve-number';
 import type { SwapDueSide } from './swap-cue';
 
 type Translate = Parameters<typeof onPisteLabel>[1];
@@ -79,6 +80,8 @@ export interface SideQuestion {
    * this Match (ruling 1282), else the one the team's declared Order gives her (slice 5, call 11).
    */
   taken: Record<string, number>;
+  /** By entry key, the duel a member fought: she cannot fight this one (ruling 1243). Duels only. */
+  fought?: Record<string, number>;
 }
 
 /** "Swap due" at Resume (slice 3a, call 17): each side a swap is due on, with the swap it answers. */
@@ -97,6 +100,7 @@ export interface SwapOccasion {
 export type WhoStartsOccasion =
   | { kind: 'start' }
   | { kind: 'round'; round: number }
+  | { kind: 'duel'; duel: number; rounds: number }
   | { kind: 'change'; corner: PickerCorner; answer?: SwapDue; usedUp?: UsedUp }
   | SwapOccasion;
 
@@ -160,17 +164,20 @@ export function numberFor(side: SideQuestion, entry: PickerEntry): number {
 /**
  * The number each Reserve of this team goes on as whoever leaves, by key: the first she took in this
  * Match (`firstNumberOf`, ruling 1282), else the one the team's Order gives her (slice 5, call 11).
+ * In a duel, the write's own rule (`reserveNumberOf`, call 29), so the dialog shows what is written.
  */
 function takenBy(
   entries: readonly PickerEntry[],
   union: readonly UnionRow[],
   teamId: string,
   order: TeamOrder | null,
+  duel: { duel: number; rounds: number } | null,
 ): Record<string, number> {
   const taken: Record<string, number> = {};
   for (const { key, seat, teamSlotId } of entries) {
     if (seat !== null || teamSlotId === null) continue;
-    const number = firstNumberOf(union, teamId, teamSlotId) ?? declaredNumberOf(order, teamSlotId);
+    const first = firstNumberOf(union, teamId, teamSlotId) ?? declaredNumberOf(order, teamSlotId);
+    const number = duel ? reserveNumberOf(union, teamId, teamSlotId, order, duel) : first;
     if (number !== null) taken[key] = number;
   }
   return taken;
@@ -257,8 +264,10 @@ export function questionOf(
     const entries = pickerEntries(team);
     const before = standing[teamId] ?? union;
     const order = orderOf(orders, teamId);
-    const taken = takenBy(entries, before, teamId, order);
+    const duel = occasion.kind === 'duel' ? occasion : null;
+    const taken = takenBy(entries, before, teamId, order, duel);
     const side = { corner, teamId, teamName, entries, taken };
+    if (duel) return [duelSideOf(side, team, union, order, duel)];
     // "Swap due" asks each due side as "Change fighter" asks its one: on the next Fighter.
     if (occasion.kind === 'change' || occasion.kind === 'swap') {
       const asked =
@@ -334,9 +343,10 @@ export function writesOf(
 ): { changes: { pick: LineupPick; answer?: SwapDue }[]; answers: SwapDue[] } {
   const due = answersOf(question.occasion);
   const answerOn = (corner: PickerCorner) => due.find(({ color }) => color === corner)?.due;
-  const changes = question.sides.flatMap((side) =>
-    changesOf({ sides: [side] }, picks).map((pick) => ({ pick, answer: answerOn(side.corner) })),
-  );
+  const changes = question.sides.flatMap((side) => {
+    const answer = answerOn(side.corner);
+    return changesOf({ ...question, sides: [side] }, picks).map((pick) => ({ pick, answer }));
+  });
   const listed = question.sides.map((side) => side.corner);
   const answers = due.filter(({ color }) => !listed.includes(color)).map((side) => side.due);
   return { changes, answers };
@@ -344,18 +354,20 @@ export function writesOf(
 
 /**
  * The pick of each side answered: who, never a Reserve's number. Its turn, a Reserve's number and
- * whether it writes at all are the queue's, from one read (`turnFor`).
+ * whether it writes at all are the queue's, from one read (`turnFor`). A duel's pick is for that
+ * duel, with its plan's regular duels (B2a: both or neither).
  */
 export function changesOf(
-  question: { sides: readonly SideQuestion[] },
+  { occasion, sides }: { occasion: WhoStartsOccasion; sides: readonly SideQuestion[] },
   picks: WhoStartsPicks,
 ): LineupPick[] {
-  return question.sides.flatMap((side) => {
+  const duel = occasion.kind === 'duel' ? { duel: occasion.duel, rounds: occasion.rounds } : {};
+  return sides.flatMap((side): LineupPick[] => {
     const entry = pickedEntry(side, picks);
     if (!entry) return [];
     const { teamId, teamName } = side;
     const { seat, teamSlotId, name } = entry;
-    return [{ teamId, teamName, position: seat, teamSlotId, name }];
+    return [{ teamId, teamName, position: seat, teamSlotId, name, ...duel }];
   });
 }
 

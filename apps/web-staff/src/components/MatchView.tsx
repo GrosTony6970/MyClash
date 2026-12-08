@@ -15,6 +15,7 @@ import { ChangeFighterButton } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
+import { startOccasion } from '../lib/duel-picker';
 import { bothTeams, survivorEndOf, swapDoneCorners, type SwapTap } from '../lib/swap-cue';
 import { useSwapAnswers } from '../hooks/useSwapAnswers';
 import { useSwapCue } from '../hooks/useSwapCue';
@@ -52,7 +53,7 @@ import { useMatchScoringData } from '../hooks/useMatchScoringData';
 import { usePadNeighbours } from '../hooks/usePadNeighbours';
 import type { ClockState } from './MatchClock';
 import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
-import { protestRulesOf } from '@myclash/types';
+import { boutPlanOf, protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { editionOf } from '../lib/bout-edition';
@@ -281,6 +282,20 @@ export function MatchView({
     matchFormat,
     stale: configStale,
   } = useMemo(() => rulesOnPad(match.rules, heldConfig), [match.rules, heldConfig]);
+  // The pad's one plan of the bout (slice 6, call 30): from its summary and the format above, so a
+  // series of duels comes from the bout's own copy only (call 42). Every pad reader takes this one.
+  const plan = useMemo(
+    () =>
+      boutPlanOf(
+        {
+          bestOf: match.bestOf ?? null,
+          phaseType: match.phaseType ?? null,
+          matchNumberLabel: match.matchNumberLabel,
+        },
+        matchFormat,
+      ),
+    [match.bestOf, match.phaseType, match.matchNumberLabel, matchFormat],
+  );
 
   /**
    * The score, plus what the tablet is still holding.
@@ -352,6 +367,7 @@ export function MatchView({
   // bout of one round is one round here, so the numerals have ONE source.
   const rounds = usePadRounds({
     askWhoStarts,
+    plan,
     match,
     matchFormat,
     afterblowMode: scoringConfig.afterblowMode,
@@ -534,7 +550,7 @@ export function MatchView({
         return;
       }
       if (action === 'start')
-        return askWhoStarts({ kind: 'start' }, () => pressLatest.current(action));
+        return askWhoStarts(startOccasion(plan, 1), () => pressLatest.current(action));
       if (action === 'resume') return askSwap(() => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
@@ -547,6 +563,7 @@ export function MatchView({
       clockState?.activeMs,
       inSuddenDeath,
       askWhoStarts,
+      plan,
       askSwap,
       askServerClock,
       pressClock,

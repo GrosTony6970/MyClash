@@ -21,6 +21,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   EDITION_2026_10,
+  bestOfPlan,
   type MatchFormatConfig,
 } from '@myclash/types';
 import type { ExchangeRow } from '@myclash/ui';
@@ -123,6 +124,7 @@ function drawn(match: MatchInfo, matchFormat: MatchFormatConfig, screen: Screen)
   function Probe() {
     shown = usePadRounds({
       askWhoStarts: () => Promise.resolve(),
+      plan: bestOfPlan(match.bestOf ?? 1),
       match,
       matchFormat,
       afterblowMode: 'full',

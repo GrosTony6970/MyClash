@@ -12,6 +12,7 @@
 import 'fake-indexeddb/auto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { bestOfPlan } from '@myclash/types';
 import { describe, expect, it } from 'vitest';
 import type { MatchInfo } from '../components/MatchView';
 import { cardAgainstRed, FORMAT } from '../offline/pad-series.fixtures';
@@ -40,6 +41,7 @@ function drawn(match: MatchInfo, queuedPenalties: MatchScoringData['pendingPenal
   function Probe() {
     const { series } = usePadRounds({
       askWhoStarts: () => Promise.resolve(),
+      plan: bestOfPlan(1),
       match,
       matchFormat: FORMAT,
       afterblowMode: 'full',

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { bestOfPlan } from '@myclash/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../offline/db';
 import { keepList } from '../offline/kept-bout';
@@ -319,7 +320,7 @@ describe('the screens', () => {
     // presses: the two lines `clock-on-tablet.screens.test.ts` pins stay together. Slice 3a: the
     // Resume asks "Swap due" between the Start and the reopen line, below the guard too.
     expect(view).toMatch(
-      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(\{ kind: 'start' \}, \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'resume'\) return askSwap\(\(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
+      /setPendingResume\(action\);\s+return;\s+\}\s+if \(action === 'start'\)\s+return askWhoStarts\(startOccasion\(plan, 1\), \(\) => pressLatest\.current\(action\)\);\s+if \(action === 'resume'\) return askSwap\(\(\) => pressLatest\.current\(action\)\);\s+if \(action === 'reopen' \|\| action === 'reset_clock'\) await askServerClock\(action\);/,
     );
   });
 
@@ -358,6 +359,7 @@ describe('"Start round N" in the round hook', () => {
           asks.push([occasion, proceed]);
           return Promise.resolve();
         },
+        plan: bestOfPlan(3),
         match: { ...TEAM_BOUT, bestOf: 3, currentRound: 1 },
         matchFormat: FORMAT,
         afterblowMode: 'full',

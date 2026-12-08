@@ -161,8 +161,14 @@ export interface PickerRows {
  * `turnFor`, in ONE read transaction over the same four tables, with the declared pair of the
  * bout's teams (`teamIds`, both: the pair's two-team test). What the question shows is a
  * preview: `turnFor` decides the turn and a Reserve's number again when the pick is written.
+ * `duel` is the duel asked about (null: none), so a duel's pick stands on the rows `turnFor` reads
+ * for it: it rewrites only a change of its own duel.
  */
-export function readStandingRows(matchId: string, teamIds: readonly string[]): Promise<PickerRows> {
+export function readStandingRows(
+  matchId: string,
+  teamIds: readonly string[],
+  duel: number | null,
+): Promise<PickerRows> {
   return db.transaction('r', [db.outbox, db.reads, db.rejected, db.synced], async () => {
     const [{ rows, rewrittenOf, standingOf }, orders] = await Promise.all([
       unionAndRewrites(matchId),
@@ -171,7 +177,7 @@ export function readStandingRows(matchId: string, teamIds: readonly string[]): P
     return {
       union: rows,
       standing: Object.fromEntries(
-        teamIds.map((teamId) => [teamId, standingOf(rewrittenOf(teamId, null))]),
+        teamIds.map((teamId) => [teamId, standingOf(rewrittenOf(teamId, duel))]),
       ),
       orders,
     };
