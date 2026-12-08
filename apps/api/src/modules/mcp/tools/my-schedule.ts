@@ -1,5 +1,7 @@
 import type { McpCaller, McpToolDeps } from '../mcp-server';
+import type { ColourPair } from '@myclash/types/screen-board';
 import type { McpRefusal } from './mcp-answer';
+import { mcpBoardOf, type McpDuels } from './duel-board';
 import type { PersonSchedule } from '../../persons/public-schedule.service';
 import { noEventRefusal, readableEventBySlug, type McpEvent } from './readable-event';
 
@@ -18,8 +20,11 @@ export interface MyScheduleAnswer {
     status: string;
     /** The person's result (win, loss, draw), null until the bout is completed. */
     result: 'win' | 'loss' | 'draw' | null;
-    /** Null while the bout is still scheduled: a 0-0 there is no score. */
+    /** Null while the bout is still scheduled: a 0-0 there is no score. A bout fought as a series
+     *  of duels: its duels won, or while it runs the running duel's points. */
     score: { mine: number; opponent: number } | null;
+    /** Only on a bout fought as a series of duels, once it has a score. */
+    duels?: McpDuels<{ mine: number; opponent: number }>;
   }[];
   refereeing: {
     tournamentName: string | null;
@@ -81,24 +86,28 @@ export async function mySchedule(
 function toAnswer(event: McpEvent, schedule: PersonSchedule): MyScheduleAnswer {
   return {
     event: { name: event.name, slug: event.slug, timezone: event.timezone },
-    fights: schedule.matches.map((m) => ({
-      tournamentName: m.tournamentName,
-      roundCode: m.roundCode,
-      opponentName: m.opponentName,
-      team: m.teamName,
-      liceName: m.liceName,
-      start: m.scheduledAt,
-      status: m.status,
-      // The app shows Win/Loss/Draw from `outcome`, never from the scores: a forfeit wins on the
-      // lower one.
-      result: m.outcome,
-      score:
-        m.status === 'scheduled'
-          ? null
-          : m.isRed
-            ? { mine: m.redScore, opponent: m.blueScore }
-            : { mine: m.blueScore, opponent: m.redScore },
-    })),
+    fights: schedule.matches.map((m) => {
+      // A duel bout's board from the screens' owner (call 44); any other bout's scores.
+      const board = m.status === 'scheduled' ? null : mcpBoardOf(m);
+      const own = ({ red, blue }: ColourPair) =>
+        m.isRed ? { mine: red, opponent: blue } : { mine: blue, opponent: red };
+      return {
+        tournamentName: m.tournamentName,
+        roundCode: m.roundCode,
+        opponentName: m.opponentName,
+        team: m.teamName,
+        liceName: m.liceName,
+        start: m.scheduledAt,
+        status: m.status,
+        // The app shows Win/Loss/Draw from `outcome`, never from the scores: a forfeit wins on the
+        // lower one.
+        result: m.outcome,
+        score: board ? own(board.score) : null,
+        ...(board?.duels
+          ? { duels: { won: own(board.duels.won), running: board.duels.running } }
+          : {}),
+      };
+    }),
     refereeing: schedule.refereeSlots.map((s) => ({
       tournamentName: s.tournamentName,
       poolName: s.poolName,

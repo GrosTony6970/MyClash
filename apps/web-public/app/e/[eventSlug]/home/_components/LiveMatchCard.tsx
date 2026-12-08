@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { nameOrUnknown, type Translator } from '@myclash/ui';
+import { DuelPill, nameOrUnknown, type Translator } from '@myclash/ui';
+import { liveBoardOf, type ListBoard } from '@myclash/types/screen-board';
 
 /**
  * One live match card — the red–blue scoreboard tile shared by the event home
@@ -7,11 +8,13 @@ import { nameOrUnknown, type Translator } from '@myclash/ui';
  * followed fighters). Presentational and hook-free, so it renders in both a
  * server and a client component. The whole card links to the per-match live view.
  */
-export interface LiveMatchCardMatch {
+export interface LiveMatchCardMatch extends ListBoard {
   id: string;
   roundCode: string;
   redFighterName: string | null;
   blueFighterName: string | null;
+  /** The bout's status: a running duel bout shows its duel's points and the pill (call 44). */
+  status: string;
   redScore: number;
   blueScore: number;
   liceName: string | null;
@@ -40,6 +43,9 @@ export function LiveMatchCard({ match, href, pausedLabel, t }: LiveMatchCardProp
   const meta = [match.tournamentName, match.roundCode, match.liceName]
     .filter((v): v is string => Boolean(v))
     .join(' · ');
+  // A live surface (call 44): a running duel bout shows its duel's points and the duel pill; the
+  // green follows the side ahead on duels, never on points. Any other bout: as before.
+  const board = liveBoardOf(match);
   return (
     <Link
       href={href}
@@ -58,18 +64,19 @@ export function LiveMatchCard({ match, href, pausedLabel, t }: LiveMatchCardProp
           {nameOrUnknown(match.redFighterName, 'fighter', t)}
         </p>
         <p className="text-2xl font-black tabular-nums text-foreground">
-          <span className={match.redScore > match.blueScore ? 'text-success' : undefined}>
-            {match.redScore}
-          </span>
+          <span className={board.leader === 'red' ? 'text-success' : undefined}>{board.red}</span>
           <span className="mx-1.5 text-muted">–</span>
-          <span className={match.blueScore > match.redScore ? 'text-success' : undefined}>
-            {match.blueScore}
-          </span>
+          <span className={board.leader === 'blue' ? 'text-success' : undefined}>{board.blue}</span>
         </p>
         <p className="font-bold text-foreground">
           {nameOrUnknown(match.blueFighterName, 'fighter', t)}
         </p>
       </div>
+      {board.pill && (
+        <p className="mt-1 text-center text-xs font-bold text-info">
+          <DuelPill pill={board.pill} t={t} />
+        </p>
+      )}
     </Link>
   );
 }

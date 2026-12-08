@@ -186,7 +186,10 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
         "The signed-in person's own bouts, referee duties and Workshops at one Event, named by " +
         'its slug (`event`, from my_events). Each Workshop says whether they teach or attend it ' +
         '(`role`). A bout with a `team` is a Match of the person\'s team: say "your team"; ' +
-        "its `result` and `score.mine` are the team's, not the person's own. Times are UTC ISO; `event.timezone` is the " +
+        "its `result` and `score.mine` are the team's, not the person's own. A bout fought as a " +
+        'series of duels carries `duels`: its `score` is the duels won, or, while it runs, the ' +
+        'points of the duel on the piste (`duels.running` names it). ' +
+        'Times are UTC ISO; `event.timezone` is the ' +
         "Event's own zone. Refuses an Event the person is not on the roster of.",
       inputSchema: { event: z.string().min(1).max(200) },
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -255,7 +258,9 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         "A Tournament's pool tables (rank, fighter, club, the ruleset's numbers) and bracket " +
         'rounds, named by the Event slug (`event`) and the Tournament slug (`tournament`, from ' +
         'event_info). A Swiss Tournament lists no round standings: only `swiss`, that it runs ' +
-        'Swiss and how many rounds are done. Refuses a Tournament the person cannot see.',
+        'Swiss and how many rounds are done. A bout fought as a series of duels carries ' +
+        '`duels`: its `score` is the duels won, or, while it runs, the points of the duel on the ' +
+        'piste (`duels.running` names it). Refuses a Tournament the person cannot see.',
       inputSchema: { event: slug, tournament: slug },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

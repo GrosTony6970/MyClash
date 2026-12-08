@@ -75,9 +75,10 @@ export const TEAM_BOUT_SELECT =
 /**
  * The `score_policy` of the bout's live forfeit (call 24), null when it has none. A forfeit only:
  * the table holds result overrides too, and an override never enters the points (call 25, the
- * standings' own filter, `FORFEIT_REASONS`).
+ * standings' own filter, `FORFEIT_REASONS`). The archive's rankings report reads it too, over the
+ * bout's records in the archive.
  */
-function liveForfeitPolicy(row: Record<string, unknown>): string | null {
+export function liveForfeitPolicy(row: Record<string, unknown>): string | null {
   const records = (row['match_forfeits'] ?? []) as Array<Record<string, unknown>>;
   const live = records.find(
     (record) =>

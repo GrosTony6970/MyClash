@@ -95,6 +95,8 @@ interface UndoDeps {
   matchId: string;
   t: Translate;
   takeBack: (entry: OutboxEntry) => Promise<TakenBack>;
+  /** A series of duels (the plan's `duels`): the undo stops at a DUEL. Absent: a round. */
+  duels?: boolean;
 }
 
 /** The server holds the newest entry: it is voided there, and its copy leaves the tablet. */
@@ -201,10 +203,12 @@ const closesEntriesBefore = (row: OutboxEntry): boolean =>
   kindOf(row) === 'round' || kindOf(row) === 'level';
 
 /** Why the undo stops at that row, in the words of what it is. */
-const undoStops = (row: OutboxEntry | undefined): string =>
+const undoStops = (row: OutboxEntry | undefined, duels: boolean | undefined): string =>
   row && kindOf(row) === 'level'
     ? 'scoring.level.undoStopsAtStep'
-    : 'scoring.rounds.undoStopsAtRound';
+    : duels
+      ? 'scoring.rounds.undoStopsAtDuel'
+      : 'scoring.rounds.undoStopsAtRound';
 
 export async function undoLastEntry(deps: UndoDeps): Promise<UndoOutcome> {
   // A press (the clock's, a round's) is no entry of the bout's list: the undo never takes one back.
@@ -223,7 +227,7 @@ export async function undoLastEntry(deps: UndoDeps): Promise<UndoOutcome> {
   );
   const waiting = queued.slice(lastRoundPress + 1).filter(isSheetEntry);
   if (lastRoundPress >= 0 && waiting.length === 0) {
-    return { kind: 'failed', message: deps.t(undoStops(queued[lastRoundPress])) };
+    return { kind: 'failed', message: deps.t(undoStops(queued[lastRoundPress], deps.duels)) };
   }
   const takenBack = new Set((await listUndone()).map((entry) => entry.clientUuid));
   const read = await readServerEntries(deps.apiUrl, deps.matchId);

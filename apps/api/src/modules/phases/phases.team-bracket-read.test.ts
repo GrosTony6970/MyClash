@@ -28,7 +28,8 @@ const SLOT_SELECT =
   'team_a:teams!bracket_slots_team_a_id_fkey(id,name,color,logo_url),' +
   'team_b:teams!bracket_slots_team_b_id_fkey(id,name,color,logo_url)';
 const BOUT_SELECT =
-  'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, lice_id, scheduled_at';
+  'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, lice_id, scheduled_at, ' +
+  'red_round_wins, blue_round_wins, current_round, match_number_label, match_rules(ruleset_config), phases(type)';
 
 const slot = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
   id,
@@ -74,6 +75,7 @@ const TEAM_BOUT: SupabaseRow = {
   winner_team_id: NANTES.id,
   lice_id: null,
   scheduled_at: null,
+  match_rules: { ruleset_config: {} },
 };
 
 function makeService(seed: Record<string, TableSeed>, kind: 'team' | 'individual') {
@@ -128,7 +130,7 @@ describe('getTournamentBracket — a team bracket', () => {
     await service.getTournamentBracket(T);
 
     expect(selectsFor(supabase.from, 'bracket_slots')).toEqual([SLOT_SELECT]);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([BOUT_SELECT]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([BOUT_SELECT, BOUT_SELECT]); // 2 pages
     // One read of the Tournament: the seeding drift takes the kind from it, the bout code the weapon.
     expect(selectsFor(supabase.from, 'tournaments')).toEqual(['event_id, entrant_kind, weapon']);
     // A team side has no Registration to read.
@@ -248,6 +250,7 @@ describe('getTournamentBracket — an individual bracket', () => {
               winner_team_id: null,
               lice_id: null,
               scheduled_at: '2026-12-05T09:00:00Z',
+              match_rules: { ruleset_config: {} },
             },
           ],
         },
@@ -297,6 +300,11 @@ describe('getTournamentBracket — an individual bracket', () => {
         source_b_ref: null,
         registration_a_id: 'reg-anna',
         registration_b_id: 'reg-bruno',
+        redRoundWins: 0,
+        blueRoundWins: 0,
+        duels: false,
+        currentRound: 1,
+        duelCount: null,
         // New beside them (call 6).
         redSideId: 'reg-anna',
         blueSideId: 'reg-bruno',

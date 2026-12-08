@@ -33,10 +33,13 @@ export interface OrdersAsk {
   proceed: Proceed;
   /**
    * The reveal's "Start": place 1 from the pair the tablet follows at this tap, then the press,
-   * under the picker's `pressing`.
+   * under the picker's `pressing`. On a duel bout, "Who fights?" on place 1.
    */
   startPair: (match: MatchInfo) => Promise<void>;
-  /** "Start without orders": today's "Who starts?", opened by the picker, never by `askThen`. */
+  /**
+   * "Start without orders": today's "Who starts?" ("Who fights?" on a duel bout), opened by the
+   * picker, never by `askThen`.
+   */
   askOpenly: (match: MatchInfo) => Promise<void>;
 }
 
@@ -48,13 +51,38 @@ export interface AskArgs {
   openOrders: (ask: OrdersAsk) => void;
 }
 
+/** The picker's two openers the tap hands on. */
+interface PickerOpens {
+  open: (question: PickerQuestion, proceed: Proceed) => void;
+  startPair: (proceed: Proceed, match: MatchInfo) => Promise<void>;
+}
+
+/**
+ * What the blind entry is handed for the Start's press `press`. On a duel bout (slice 6,
+ * correction 6) the reveal's "Start" and "Start without orders" (ruling 1257) both ask "Who
+ * fights?" for duel 1, on place 1 of the pair once there is one: never a Start from the pair in
+ * silence. Any other bout: the reveal's "Start" is the Start from the pair, and "Start without
+ * orders" asks "Who starts?".
+ */
+function ordersAskOf(
+  occasion: AskOccasion,
+  press: Proceed,
+  { open, startPair }: PickerOpens,
+  failed: (read: 'not_saved' | undefined) => void,
+): OrdersAsk {
+  const asked = occasion.kind === 'duel' ? occasion : ({ kind: 'start' } as const);
+  const askOpenly = async (now: MatchInfo) => failed(await askOpenlyThen(now, asked, press, open));
+  return {
+    proceed: press,
+    startPair: (now) => (occasion.kind === 'duel' ? askOpenly(now) : startPair(press, now)),
+    askOpenly,
+  };
+}
+
 export function useAsk(
   args: AskArgs,
   pressing: boolean,
-  picker: {
-    open: (question: PickerQuestion, proceed: Proceed) => void;
-    startPair: (proceed: Proceed, match: MatchInfo) => Promise<void>;
-  },
+  picker: PickerOpens,
 ): (occasion: AskOccasion, proceed: Proceed) => Promise<void> {
   const { match, setError, t, openOrders } = args;
   const { open, startPair } = picker;
@@ -67,15 +95,9 @@ export function useAsk(
     [setError, t],
   );
   const opensFor = useCallback(
-    (proceed: Proceed): AskOpens => ({
-      question: (question) => open(question, proceed),
-      orders: (press) =>
-        openOrders({
-          proceed: press,
-          startPair: (now) => startPair(press, now),
-          askOpenly: async (now) =>
-            failed(await askOpenlyThen(now, { kind: 'start' }, press, (q) => open(q, press))),
-        }),
+    (occasion: AskOccasion, proceed: Proceed): AskOpens => ({
+      question: open,
+      orders: (press) => openOrders(ordersAskOf(occasion, press, { open, startPair }, failed)),
       pair: () => startPair(proceed, match),
     }),
     [match, open, openOrders, startPair, failed],
@@ -85,7 +107,7 @@ export function useAsk(
       if (busy.current || pressing) return;
       busy.current = true;
       try {
-        failed(await askThen(match, occasion, proceed, opensFor(proceed)));
+        failed(await askThen(match, occasion, proceed, opensFor(occasion, proceed)));
       } finally {
         busy.current = false;
       }

@@ -226,6 +226,10 @@ export function BracketLive({
     blueClubAbbrev: s.blueClubAbbrev,
     redScore: s.redScore,
     blueScore: s.blueScore,
+    // A duel bout's card prints its duels won (call 37): the card reads these, not the scores.
+    redRoundWins: s.redRoundWins,
+    blueRoundWins: s.blueRoundWins,
+    duels: s.duels,
     // The card bolds the RECORDED winner: a forfeit or an override can make the higher score the
     // loser. The side ids and the typed sides come from the wire as they are.
     redSideId: s.redSideId,

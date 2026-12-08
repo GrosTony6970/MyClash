@@ -52,16 +52,16 @@
  *      that names a team or a Slot has its index (0283, 0296, 0297,
  *      `lib/team-key-indexes-probe.mjs`), a slot stamp comes with its number, 1 to 10 (0297,
  *      `lib/slot-stamp-probe.mjs`), and
- *      `vw_tournament_query_matches` runs as its caller and names a team side (0284,
- *      `lib/team-view-probe.mjs`), and `fighter_blow_value_stats` leaves a team bout out (0285,
- *      `lib/team-blow-stats-probe.mjs`), and a League takes individual Tournaments only: no live
- *      link to a team Tournament, no switch to team under a live link (0288,
- *      `lib/team-league-probe.mjs`); check 26: each AI usage table takes a `pending`, `done` or
- *      `failed` row with the meter's columns, refuses a row with no status (no default) and any
- *      other status, by its own CHECK (0292, `lib/ai-usage-status-probe.mjs`), and a data-quality
- *      scan a budget stopped ends as `budget_reached` (0293); check 27: a forfeit a reserve
- *      closed leaves its bout one live record, names no reserve while open, and stays a cause of
- *      its Fighter's status (0295, `lib/replaced-forfeit-probe.mjs`).
+ *      `vw_tournament_query_matches` runs as its caller, names a team side (0284) and carries a
+ *      bout's round wins (0303, `lib/team-view-probe.mjs`), and `fighter_blow_value_stats` leaves a
+ *      team bout out (0285, `lib/team-blow-stats-probe.mjs`), and a League takes individual
+ *      Tournaments only: no live link to a team Tournament, no switch to team under a live link
+ *      (0288, `lib/team-league-probe.mjs`); check 26: each AI usage table takes a `pending`,
+ *      `done` or `failed` row with the meter's columns, refuses a row with no status (no default)
+ *      and any other status, by its own CHECK (0292, `lib/ai-usage-status-probe.mjs`), and a
+ *      data-quality scan a budget stopped ends as `budget_reached` (0293); check 27: a forfeit a
+ *      reserve closed leaves its bout one live record, names no reserve while open, and stays a
+ *      cause of its Fighter's status (0295, `lib/replaced-forfeit-probe.mjs`).
  * Since 0274 four of the five helper loops (ruling 111a left them) have no way back; the last,
  * `can_manage_penalty_ruleset` over `penalty_rulesets`, needs an account id under the anon role. No
  * table read as `authenticated` reaches any helper: checks 5, 7, 21 and 22 expect a refusal on
@@ -265,7 +265,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `RLS probe passed: no read errored for anon across ${relations} relations (a policy runs only over rows present: the seed's and the migrations'), ${VERDICTS.length} seeded tables split as expected, ${PRIVATE_COLUMNS.length} private columns hidden from anon and authenticated, every view runs as its caller, ${API_ONLY_WRITES.length} tables refuse the direct writes only the API makes, a visible League is a published one, account addresses are read by the service role only, a push address has one account, an account holds one roster row at an Event, a roster row says claimed exactly when an account holds it, a ruleset code has one row, a bout holds a copy of its own Tournament's rules, the programme moves only bouts that exist, an audited rules change writes only over what it read, the built-in penalty ruleset holds the FFAMHE forfeit rules, a forfeit has no winner exactly when it is a draw, a Fighter's status is worked out from its causes, a Swiss round is written in one locked step, a Swiss Fighter's pairings follow their status, TF_v1's row holds none of the engine's own values, a forfeit rules change lists the Fighters it moves by when they crossed, no table takes a web write and a new table starts closed, no web role reads a fighter profile, a signed-in reader reads nothing, every rule can run for the role it names, the web roles run only the helpers the read rules need, a Tournament holds only entrants of its kind and keeps its kind once it holds one or has a phase, a team Tournament takes no double elimination and no Swiss phase, a team's slots keep their rules, a slot stamp keeps its number, a side is a Registration or a Team, the view of bouts names a team side, the blow value stats leave a team bout out, a League takes individual Tournaments only, an upsert's link included, a change of kind is refused for its entrants first, then its phases, then its League link, each AI usage row names its status, which has no default, a scan a budget stopped says so, and a forfeit a reserve closed leaves its bout one live record.`,
+      `RLS probe passed: no read errored for anon across ${relations} relations (a policy runs only over rows present: the seed's and the migrations'), ${VERDICTS.length} seeded tables split as expected, ${PRIVATE_COLUMNS.length} private columns hidden from anon and authenticated, every view runs as its caller, ${API_ONLY_WRITES.length} tables refuse the direct writes only the API makes, a visible League is a published one, account addresses are read by the service role only, a push address has one account, an account holds one roster row at an Event, a roster row says claimed exactly when an account holds it, a ruleset code has one row, a bout holds a copy of its own Tournament's rules, the programme moves only bouts that exist, an audited rules change writes only over what it read, the built-in penalty ruleset holds the FFAMHE forfeit rules, a forfeit has no winner exactly when it is a draw, a Fighter's status is worked out from its causes, a Swiss round is written in one locked step, a Swiss Fighter's pairings follow their status, TF_v1's row holds none of the engine's own values, a forfeit rules change lists the Fighters it moves by when they crossed, no table takes a web write and a new table starts closed, no web role reads a fighter profile, a signed-in reader reads nothing, every rule can run for the role it names, the web roles run only the helpers the read rules need, a Tournament holds only entrants of its kind and keeps its kind once it holds one or has a phase, a team Tournament takes no double elimination and no Swiss phase, a team's slots keep their rules, a slot stamp keeps its number, a side is a Registration or a Team, the view of bouts names a team side and its round wins, the blow value stats leave a team bout out, a League takes individual Tournaments only, an upsert's link included, a change of kind is refused for its entrants first, then its phases, then its League link, each AI usage row names its status, which has no default, a scan a budget stopped says so, and a forfeit a reserve closed leaves its bout one live record.`,
     );
   }
 } catch (error) {

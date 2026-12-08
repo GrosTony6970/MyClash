@@ -85,11 +85,11 @@ describe('the resume warning', () => {
 
   it('names its End by what it ends: the round of a best-of bout, the bout of any other', () => {
     expect(warning).toContain(
-      "{t(endsRound ? 'scoring.rounds.endRound' : 'scoring.resumeGuard.endMatch')}",
+      "t(endsRound ? 'scoring.rounds.endRound' : 'scoring.resumeGuard.endMatch')}",
     );
     // Its sentence asks the same thing as its button.
     expect(warning).toContain(
-      "{t(endsRound ? 'scoring.resumeGuard.messageRound' : 'scoring.resumeGuard.message')}",
+      "t(endsRound ? 'scoring.resumeGuard.messageRound' : 'scoring.resumeGuard.message')}",
     );
     expect(view).toMatch(
       /<ResumeGuardDialog\s+open=\{pendingResume !== null\}\s+endsRound=\{isBestOf\}/,

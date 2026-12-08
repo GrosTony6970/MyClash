@@ -49,14 +49,21 @@ export function postPress(
 
 /** The body of the two round doors, as the API's own schema types it. */
 export type RoundPressBody = components['schemas']['RoundPressDto'];
+/** The end door's body: the press, and "Duel lost" (`lost`, slice 6, call 11). */
+export type RoundEndBody = components['schemas']['RoundEndDto'];
 
 /**
  * What a queued round press says to the server: its id, the round it opens or
  * ends, and its two times. The times are built at EVERY send: the server reads
- * only how long ago the press was made.
+ * only how long ago the press was made. An end that names who lost the duel
+ * says so (`lost`); an advance never does: its door is strict.
  */
-export function roundPressBody(entry: OutboxEntry, now: TabletTime = tabletTime()): RoundPressBody {
-  return { clientUuid: entry.clientUuid, round: entry.round, ...pressTimes(entry, now) };
+export function roundPressBody(
+  entry: OutboxEntry,
+  now: TabletTime = tabletTime(),
+): RoundPressBody | RoundEndBody {
+  const body = { clientUuid: entry.clientUuid, round: entry.round, ...pressTimes(entry, now) };
+  return entry.roundAction === 'end' && entry.lost ? { ...body, lost: entry.lost } : body;
 }
 
 /**

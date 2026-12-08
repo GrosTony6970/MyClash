@@ -43,6 +43,7 @@ const BOUT_AGAINST_R2 = {
   winner_registration_id: null,
   winner_team_id: null,
   end_reason: null,
+  match_rules: { ruleset_config: {} },
   red_registration_id: 'r-1',
   blue_registration_id: 'r-2',
   red_team_id: null,

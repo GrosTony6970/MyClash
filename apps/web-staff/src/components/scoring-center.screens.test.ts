@@ -100,6 +100,41 @@ describe("a team bout's chip on the pad", () => {
 });
 
 /**
+ * A series of duels on the pad (slice 6, B7): the wiring only. The words are the result's
+ * (`result-headline.duels.test.ts`), the chip's and the break's (`match-header.test.ts`,
+ * `round-break.duels.test.ts`), and the resume warning's (`resume-guard.duels.test.ts`).
+ */
+describe('a series of duels', () => {
+  const view = read('MatchView.tsx');
+  const element = (source: string, open: string) =>
+    source.slice(source.indexOf(open), source.indexOf('/>', source.indexOf(open)));
+
+  it('words the End button "End duel", a best-of\'s "End round", a bout\'s "End match"', () => {
+    const end = centre.slice(centre.indexOf('data-testid="clock-end-button"'));
+    expect(end).toMatch(
+      /\{isBestOf\s+\? t\(duels \? 'scoring\.rounds\.endDuel' : 'scoring\.rounds\.endRound'\)\s+: t\('scoring\.clock\.endMatch'\)\}/,
+    );
+    expect(element(view, '<ScoringCenterControls')).toContain('duels={plan.duels}');
+  });
+
+  it('hands the plan to the result, which says "Points per duel" under the duels won', () => {
+    expect(element(view, '<MatchResultOverlay')).toContain('duels={plan.duels}');
+  });
+
+  it('hands the screen’s one plan to the header, the break and the resume warning', () => {
+    expect(element(view, '<MatchHeader')).toContain('plan={plan}');
+    expect(element(view, '<RoundBreakDialog')).toContain('plan={plan}');
+    expect(element(view, '<ResumeGuardDialog')).toContain('duels={plan.duels}');
+  });
+
+  it('charts the open duel on the result by the plan, not the summary’s count', () => {
+    expect(element(view, '<MatchResultOverlay')).toContain('roundsRun={isBestOf}');
+    const flow = result.slice(result.indexOf('buildBoutFlow({'));
+    expect(flow.slice(0, flow.indexOf('})'))).toContain('roundsRun,');
+  });
+});
+
+/**
  * A bout waiting for a Fighter (operator, 2026-11-24): the wiring only. The decision is
  * `sideMissing` (`lib/bout-sides.test.ts`); the behaviour is the browser story
  * `tests/a11y/pad-bout-waits-for-fighter.spec.ts`.

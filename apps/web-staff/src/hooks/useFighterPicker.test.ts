@@ -58,6 +58,7 @@ const usePickerNow = () => {
     openOrders: () => {
       throw new Error('the blind entry opened');
     },
+    queueLoss: () => Promise.reject(new Error('a duel lost on a relay')),
   });
 };
 const pressStart = vi.fn(() =>
@@ -135,7 +136,7 @@ describe('"Change fighter" at a halt, on the screen', () => {
     vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('the store is closed'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await usePickerNow().askChange('red');
+    await usePickerNow().askChange('red', null);
 
     expect(setError).toHaveBeenCalledWith('scoring.lice.hitNotSaved');
     expect(logged).toHaveBeenCalled();
@@ -268,7 +269,7 @@ describe('"Swap due" at Resume, on the screen', () => {
   });
 
   it('"Change fighter" while due carries the answer; a store that cannot read it asks with none, and says so', async () => {
-    await usePickerNow().askChange('red');
+    await usePickerNow().askChange('red', null);
     expect(usePickerNow().question?.occasion).toEqual({
       kind: 'change',
       corner: 'red',
@@ -278,7 +279,7 @@ describe('"Swap due" at Resume, on the screen', () => {
     vi.spyOn(db.reads, 'get').mockRejectedValueOnce(new Error('the store is closed'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await usePickerNow().askChange('red');
+    await usePickerNow().askChange('red', null);
 
     expect(logged).toHaveBeenCalledWith(
       '[pad] the swaps due could not be read on the tablet',

@@ -21,6 +21,10 @@ export function mergeRealtimePatch(
           ...r.currentMatch,
           redScore: change.redScore ?? r.currentMatch.redScore,
           blueScore: change.blueScore ?? r.currentMatch.blueScore,
+          // A duel bout's duels won and its duel move with the scores; its flag stays (race 6b-8).
+          redRoundWins: change.redRoundWins ?? r.currentMatch.redRoundWins,
+          blueRoundWins: change.blueRoundWins ?? r.currentMatch.blueRoundWins,
+          currentRound: change.currentRound ?? r.currentMatch.currentRound,
           status: change.status ?? r.currentMatch.status,
           round: change.round ?? r.currentMatch.round,
         },

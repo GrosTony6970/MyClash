@@ -33,8 +33,11 @@ import {
   getEffectiveVenuesPerRound,
   protestRulesOf,
   resolveMatchWinner,
+  runsRounds,
   shouldWarnClock,
 } from '@myclash/types';
+import { tvBoardOf, tvPlanOf } from '../tv-plan';
+import { DuelPill } from './DuelPill';
 import { useLiveMatch, type DisplayMatch, type Penalty } from '../hooks/useLiveMatch';
 import { isFreshnessAlarming } from '../hooks/realtime-freshness';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -117,6 +120,10 @@ const CARD_CHIP_BG: Record<(typeof CARD_COLORS)[number], string> = {
 // that scale: cap ÷ 19.2 as the vw slope, so each hits its cap at 1920px wide.
 const STAGE_AVATAR = 'h-[clamp(3rem,6.67vw,8rem)] w-[clamp(3rem,6.67vw,8rem)]';
 const STAGE_CLUB_LOGO = 'h-[clamp(2rem,4.17vw,5rem)] w-[clamp(2rem,4.17vw,5rem)]';
+
+/** The header's counters (rounds, duels, venues): one pill box. */
+const PILL =
+  'rounded-full border-2 border-sky-300 bg-sky-50 px-4 py-1 text-base font-bold tabular-nums text-sky-700';
 
 /**
  * The screen learned from elsewhere that its bout changed (the piste TV: its
@@ -279,6 +286,8 @@ export function TVScoreboard({
   // end card of the day's last bout names no one (closing D Minor 1).
   const redOnPiste = isFinalMatch ? null : match.redOnPiste;
   const blueOnPiste = isFinalMatch ? null : match.blueOnPiste;
+  // A running duel bout shows its running duel's points, a finished one its duels won (call 44).
+  const scores = tvBoardOf(match);
   // The team lines read what the board read; each draws nothing on an individual bout.
   const board: TeamShowBoard = {
     match,
@@ -303,7 +312,7 @@ export function TVScoreboard({
       photoUrl={match.redFighterPhotoUrl ?? null}
       logoUrl={match.redLogoUrl}
       club={match.redClub ?? null}
-      score={match.redScore}
+      score={scores.red}
       sideId={match.redSideId}
       onPiste={redOnPiste}
       teamLines={corner('red')}
@@ -322,7 +331,7 @@ export function TVScoreboard({
       photoUrl={match.blueFighterPhotoUrl ?? null}
       logoUrl={match.blueLogoUrl}
       club={match.blueClub ?? null}
-      score={match.blueScore}
+      score={scores.blue}
       sideId={match.blueSideId}
       onPiste={blueOnPiste}
       teamLines={corner('blue')}
@@ -430,6 +439,9 @@ export function TVHeader({
   const red = { name: redName, color: redOnLight, colour: match.redColour };
   const blue = { name: blueName, color: blueOnLight, colour: match.blueColour };
   const [left, right] = mirror ? [blue, red] : [red, blue];
+  // A series of duels says "Duel 2 of 3" while it runs (call 44); a best-of, "Round 2/3".
+  const plan = tvPlanOf(match);
+  const duelPill = plan.duels ? tvBoardOf(match).pill : null;
 
   return (
     <header className="border-b border-slate-700 bg-white px-6 py-4 text-slate-900">
@@ -449,8 +461,21 @@ export function TVHeader({
               {matchCode}
             </span>
           )}
-          {(match.bestOf ?? 1) > 1 && (
-            <span className="rounded-full border-2 border-sky-300 bg-sky-50 px-4 py-1 text-base font-bold tabular-nums text-sky-700">
+          {duelPill && (
+            <DuelPill
+              pill={duelPill}
+              t={t}
+              className={PILL}
+              redColor={redOnLight}
+              blueColor={blueOnLight}
+              paused={match.awaitingRoundAdvance}
+              mirror={mirror}
+              // Muted, as the best-of counter's dash beside it (closing review 6b, 3 M4).
+              dashClassName="text-muted"
+            />
+          )}
+          {!plan.duels && runsRounds(plan) && (
+            <span className={PILL}>
               {t('scoring.rounds.counter', {
                 current: String(match.currentRound ?? 1),
                 total: String(match.bestOf),
@@ -463,7 +488,7 @@ export function TVHeader({
             </span>
           )}
           {match.matchFormat?.scoringUnit === 'venues' && (
-            <span className="rounded-full border-2 border-sky-300 bg-sky-50 px-4 py-1 text-base font-bold tabular-nums text-sky-700">
+            <span className={PILL}>
               {t('scoring.rounds.venuesCounter', {
                 won: String(venuesWonInRound(exchanges, match.currentRound ?? 1)),
                 total: String(
@@ -826,8 +851,11 @@ function CenterColumn({
     ],
   );
 
-  // Same rows, read as momentum instead of history. Best-of shows the open
-  // round only, so the chart and the big numerals never disagree.
+  // Same rows, read as momentum instead of history. A bout of rounds (a best-of,
+  // a series of duels) shows the open round only, so while it runs the chart and
+  // the big numerals agree. A finished duel bout's numerals are its duels won
+  // (call 44); its chart stays the last duel's points.
+  const roundsRun = runsRounds(tvPlanOf(match));
   const flow = useMemo(
     () =>
       buildBoutFlow({
@@ -838,7 +866,7 @@ function CenterColumn({
         matchFormat: match.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
         phaseType: match.phaseType,
         endReason: match.endReason,
-        bestOf: match.bestOf,
+        roundsRun,
         currentRound: match.currentRound,
         clockEvents,
       }),
@@ -850,7 +878,7 @@ function CenterColumn({
       match.matchFormat,
       match.phaseType,
       match.endReason,
-      match.bestOf,
+      roundsRun,
       match.currentRound,
       clockEvents,
     ],

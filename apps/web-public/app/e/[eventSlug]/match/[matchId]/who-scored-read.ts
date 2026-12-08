@@ -31,12 +31,13 @@ export function liveSheet(
 /**
  * The board of a completed bout between two teams, as one key: "who scored" is read again each
  * time it changes (a void after completion moves it, review pass 2, MINOR 9). On a bout of rounds
- * the score holds the last round only, and a void in an earlier round rewrites only that round's
- * snapshot (its winner stays, ruling 247), so each closed round's score is in the key too. A void
+ * the score holds the last round only (a series of duels: its last duel's; the sum of its duels is
+ * the team page's), and a void in an earlier round rewrites only that round's snapshot (its winner
+ * stays, ruling 247), so each closed round's score is in the key too. A void
  * in a round the doubles limit wiped moves no score (it stays 0-0), so the live sheet's counts are
  * in the key as well (closing review 2, M1). Null unless `hasScorers`: then no table, and no read.
  * Its twin is the TV's `scorersKey` (`packages/ui/src/team-show/top-scorer.ts`): the TV's payload
- * has no closed rounds, so it counts every Exchange row in their place; change both together.
+ * has no team ids, so it counts every Exchange row instead; change both together.
  */
 export function scorersBoard(
   match: Pick<

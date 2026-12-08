@@ -259,17 +259,20 @@ function heldSide(
  * The bout of a new answer, keeping the members held for a side the answer could not read
  * ('unknown'), when `held` is the same bout and that side is the same team. Null alone says "this
  * side is no team"; another team keeps nothing. The "Blind line-up" switch of an answer with no
- * summary (`undefined`) is the held one (Call 24). The screen's bout and the kept copy both go
- * through it (`withHeldRules`).
+ * summary (`undefined`) is the held one (Call 24). So is the phase of an answer with none: only
+ * the summary carries it and a bout's phase never changes, so a null is a summary that did not
+ * land, and the plan keeps its phase (call 45 is then the first read's alone). The screen's bout
+ * and the kept copy both go through it (`withHeldRules`).
  */
 export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefined): MatchInfo {
   if (!held || held.id !== next.id) return next;
   const redTeam = heldSide(next.redTeam, next.redTeamId, held.redTeam, held.redTeamId);
   const blueTeam = heldSide(next.blueTeam, next.blueTeamId, held.blueTeam, held.blueTeamId);
   const blindLineUp = next.blindLineUp ?? held.blindLineUp;
+  const phaseType = next.phaseType ?? held.phaseType ?? next.phaseType;
   const same = redTeam === next.redTeam && blueTeam === next.blueTeam;
-  if (same && blindLineUp === next.blindLineUp) return next;
-  return { ...next, redTeam, blueTeam, blindLineUp };
+  if (same && blindLineUp === next.blindLineUp && phaseType === next.phaseType) return next;
+  return { ...next, redTeam, blueTeam, blindLineUp, phaseType };
 }
 
 /**

@@ -1,7 +1,8 @@
 'use client';
 
 import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47, type AppLocale } from '@myclash/time';
-import { FreshnessChip, nameOrUnknown } from '@myclash/ui';
+import { DuelPill, FreshnessChip, nameOrUnknown } from '@myclash/ui';
+import { liveBoardOf } from '@myclash/types/screen-board';
 import { boutPageHref } from '@/lib/bout-page';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -37,6 +38,25 @@ function LiveBadge({ paused = false }: { paused?: boolean }) {
       <span className="w-1.5 h-1.5 rounded-full bg-danger-foreground animate-pulse" />
       {t('publicApp.live.badge')}
     </span>
+  );
+}
+
+/**
+ * A piste tile's score. A live surface (slice 6 plan, call 44): a running duel bout shows its open
+ * duel's points with the duel pill "Duel 2 of 3 · 1–0"; any other bout its score, as before.
+ */
+function TileScore({ match }: { match: LiveMatch }) {
+  const { t } = useI18n();
+  const board = liveBoardOf(match);
+  return (
+    <>
+      <p data-testid="live-score" className="mt-1 text-xl font-black tabular-nums text-foreground">
+        {board.red}
+        <span className="mx-1.5 text-muted">–</span>
+        {board.blue}
+      </p>
+      {board.pill && <DuelPill pill={board.pill} t={t} className="text-xs font-bold text-info" />}
+    </>
   );
 }
 
@@ -242,14 +262,7 @@ export default function LivePage() {
                   </p>
                   {/* Red's score first, as the names above. The whole tile is a
                       link to its piste, so the shared card (a link) cannot sit here. */}
-                  <p
-                    data-testid="live-score"
-                    className="mt-1 text-xl font-black tabular-nums text-foreground"
-                  >
-                    {ls.runningMatch.redScore}
-                    <span className="mx-1.5 text-muted">–</span>
-                    {ls.runningMatch.blueScore}
-                  </p>
+                  <TileScore match={ls.runningMatch} />
                 </div>
               ) : ls.nextMatch ? (
                 <div>

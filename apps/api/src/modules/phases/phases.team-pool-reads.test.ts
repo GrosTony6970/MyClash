@@ -145,6 +145,8 @@ describe('listMatchScores — a team bout', () => {
             status: 'completed',
             red_score: 3,
             blue_score: 5,
+            red_round_wins: 0,
+            blue_round_wins: 0,
             winner_registration_id: null,
             winner_team_id: 'team-paris',
             phases: { tournament_id: 'tournament-1' },
@@ -162,12 +164,14 @@ describe('listMatchScores — a team bout', () => {
         status: 'completed',
         red_score: 3,
         blue_score: 5,
+        red_round_wins: 0,
+        blue_round_wins: 0,
         winner_registration_id: null,
         winner_team_id: 'team-paris',
       },
     ]);
     expect(selectsFor(supabase.from, 'matches')).toEqual([
-      'id, status, red_score, blue_score, winner_registration_id, winner_team_id, phases!inner(tournament_id)',
+      'id, status, red_score, blue_score, red_round_wins, blue_round_wins, winner_registration_id, winner_team_id, phases!inner(tournament_id)',
     ]);
   });
 });
@@ -206,9 +210,13 @@ describe('listPoolsWithMatches — a team bout', () => {
             winner_team_id: 'team-lyon',
             red_team_color: 'green',
             blue_team_color: null,
+            red_round_wins: 0,
+            blue_round_wins: 0,
           },
         ],
       },
+      // The bout's copy, read by id (slice 6, B10b): one round, no duels.
+      matches: { rows: [{ id: 'm-1', match_rules: { ruleset_config: {} } }] },
     });
 
     const result = await service.listPoolsWithMatches('tournament-1');
@@ -226,7 +234,7 @@ describe('listPoolsWithMatches — a team bout', () => {
       blue_team_color: null,
     });
     expect(selectsFor(supabase.from, 'vw_tournament_query_matches')).toEqual([
-      'match_id, pool_id, lice_id, lice_name, lice_number, red_registration_id, blue_registration_id, red_name, blue_name, red_club, blue_club, red_score, blue_score, winner_registration_id, status, match_number_label, scheduled_at, red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color',
+      'match_id, pool_id, lice_id, lice_name, lice_number, red_registration_id, blue_registration_id, red_name, blue_name, red_club, blue_club, red_score, blue_score, winner_registration_id, status, match_number_label, scheduled_at, red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color, red_round_wins, blue_round_wins',
     ]);
   });
 });

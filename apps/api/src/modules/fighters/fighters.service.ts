@@ -83,7 +83,13 @@ import {
   type ProfileRecentMatch,
   type RecentMatchRow,
 } from './recent-matches';
-import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isPastTheEnd,
+  isUniqueViolation,
+  pagedReadOrFault,
+} from '../../common/database-failed';
+import { READ_PAGE } from '../../common/postgrest-in-list';
 import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
 import {
   GLOBAL_PERSON_HEMA_KEY,
@@ -91,6 +97,14 @@ import {
   storedHemaRatingsId,
 } from '../identity/hema-ratings-number';
 import { sameName, type NameParts } from '../identity/same-name';
+import { listBoardOf } from '../matches/list-board';
+import { dutiesInPlannedOrder } from './duties-in-planned-order';
+import { readRefereeBouts, refereeBoutSides } from './referee-bouts';
+import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
+import {
+  readEveryRowOfList,
+  readEveryRowOfListOrFault,
+} from '../../common/read-every-row-in-chunks';
 
 export interface MatchSummary {
   id: string;
@@ -1820,12 +1834,13 @@ export class FightersService {
   }
 
   /**
-   * Batched match_id → per-side fighter name, score and the winning side.
-   * Resolves matches → registrations → persons → global_persons (same "Given
-   * Family" with global display-name fallback pattern as public-schedule's
+   * Batched match_id → per-side name, score and the winning side, and the bout's round
+   * wins and duel flag (its page prints `boardOf`). A failed read is a fault (`readRefereeBouts`).
+   * A team side is named by its team; a Fighter resolves registrations → persons → global_persons
+   * (same "Given Family" with global display-name fallback pattern as public-schedule's
    * resolveRegistrationNames). Used only on the private `/me` referee path.
    *
-   * The winner is derived from `winner_registration_id`, never by comparing
+   * The winner is the stored one of either kind (`refereeBoutSides`), never by comparing
    * scores — a forfeit or a walkover can be won on a lower score, and a draw
    * has equal scores with no winner at all.
    */
@@ -1833,13 +1848,7 @@ export class FightersService {
     const result = new Map<string, MatchFighters>();
     if (matchIds.length === 0) return result;
 
-    const { data: matchRows } = await this.supabase.service
-      .from('matches')
-      .select(
-        'id, red_registration_id, blue_registration_id, red_score, blue_score, winner_registration_id',
-      )
-      .in('id', matchIds);
-    const matches = (matchRows ?? []) as Row[];
+    const matches = await readRefereeBouts(this.supabase.service, matchIds);
 
     const regIds = [
       ...new Set(
@@ -1851,20 +1860,15 @@ export class FightersService {
     const namesByReg = await this.fetchNamesByRegistration(regIds);
 
     for (const row of matches) {
-      const redReg = row['red_registration_id'] as string | null;
-      const blueReg = row['blue_registration_id'] as string | null;
-      const winnerReg = row['winner_registration_id'] as string | null;
+      // A duel bout's duels won and its flag, from its own copy (slice 6, call 37).
+      const { redRoundWins, blueRoundWins, duels } = listBoardOf(row);
       result.set(String(row['id']), {
-        redName: redReg ? (namesByReg.get(redReg) ?? null) : null,
-        blueName: blueReg ? (namesByReg.get(blueReg) ?? null) : null,
+        redRoundWins,
+        blueRoundWins,
+        duels,
+        ...refereeBoutSides(row, namesByReg),
         redScore: Number(row['red_score'] ?? 0),
         blueScore: Number(row['blue_score'] ?? 0),
-        winner:
-          winnerReg && winnerReg === redReg
-            ? 'red'
-            : winnerReg && winnerReg === blueReg
-              ? 'blue'
-              : null,
       });
     }
     return result;
@@ -1881,11 +1885,17 @@ export class FightersService {
     const namesByReg = new Map<string, string>();
     if (regIds.length === 0) return namesByReg;
 
-    const { data: regRows } = await this.supabase.service
-      .from('registrations')
-      .select('id, persons ( given_name, family_name, global_persons ( display_name ) )')
-      .in('id', regIds);
-    for (const row of (regRows ?? []) as Row[]) {
+    // A referee's history spans every Event she worked: the ids in pieces, a refusal a fault.
+    const regRows = await readEveryRowOfListOrFault<Row>(
+      'the read of registrations',
+      regIds,
+      (ids) =>
+        this.supabase.service
+          .from('registrations')
+          .select('id, persons ( given_name, family_name, global_persons ( display_name ) )')
+          .in('id', ids),
+    );
+    for (const row of regRows) {
       const personRaw = row['persons'];
       const person = (Array.isArray(personRaw) ? personRaw[0] : personRaw) as Row | null;
       if (!person) continue;
@@ -1905,10 +1915,11 @@ export class FightersService {
     const roleValues = [...new Set(assignments.map((a) => a.role).filter(Boolean))] as string[];
     if (roleValues.length === 0) return new Map();
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('referee_skills')
       .select('id, name, color')
       .in('id', roleValues);
+    if (error) throw databaseFailed('the read of referee_skills', error);
 
     const map = new Map<string, RefereeSkillInfo>();
     for (const row of (data ?? []) as Row[]) {
@@ -1925,38 +1936,50 @@ export class FightersService {
   private async fetchRefereeAssignmentsByPerson(
     personId: string,
   ): Promise<RefereeAssignmentInput[]> {
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select(
-        'match_id, person_id, role, matches(id, status, scheduled_at, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
-      )
-      .eq('person_id', personId)
-      .eq('scope_type', 'match')
-      .not('match_id', 'is', null);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-    return this.mapRefereeAssignments(data ?? []);
+    // Page after page by id: PostgREST cuts a read at 1000 rows and says nothing, and every read
+    // after this one reads only the bouts it returned. A refused page is a fault.
+    const { rows } = await pagedReadOrFault('the read of referee_assignments', () =>
+      readEveryRowById<Row>((after) => {
+        const page = this.supabase.service
+          .from('referee_assignments')
+          .select(
+            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
+          )
+          .eq('person_id', personId)
+          .eq('scope_type', 'match')
+          .not('match_id', 'is', null)
+          .order('id');
+        return (after === undefined ? page : page.gt('id', after)).limit(READ_PAGE);
+      }),
+    );
+    return this.mapRefereeAssignments(rows);
   }
 
   private async fetchAssignmentsForMatches(matchIds: string[]): Promise<RefereeAssignmentInput[]> {
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select(
-        'match_id, person_id, role, matches(id, status, scheduled_at, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
-      )
-      .in('match_id', matchIds)
-      .eq('scope_type', 'match');
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-    return this.mapRefereeAssignments(data ?? []);
+    const rows = await readEveryRowOfListOrFault<Row>(
+      'the read of referee_assignments',
+      matchIds,
+      (ids) =>
+        this.supabase.service
+          .from('referee_assignments')
+          .select(
+            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
+          )
+          .in('match_id', ids)
+          .eq('scope_type', 'match'),
+    );
+    return this.mapRefereeAssignments(rows);
   }
 
   /**
    * Maps a referee_assignments row to a stats-engine input. The engine's
    * `userId` field is now populated with person_id (= global_persons.id)
    * for dedup/aggregation purposes — referee identity is no longer keyed
-   * on Supabase auth.
+   * on Supabase auth. In the order their bouts were planned (`dutiesInPlannedOrder`): the
+   * history keeps it.
    */
   private mapRefereeAssignments(rows: unknown[]): RefereeAssignmentInput[] {
-    return (rows as Row[])
+    return dutiesInPlannedOrder(rows as Row[])
       .map((row) => {
         const match = row['matches'] as Row | null;
         if (match && String(match['status']) !== 'completed') return null;
@@ -2007,12 +2030,13 @@ export class FightersService {
   private async fetchRefereeMatchDurations(
     matchIds: string[],
   ): Promise<RefereeMatchDurationInput[]> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select('id, duration_active_ms, match_events(type, occurred_at, adjustment_ms, sequence)')
-      .in('id', matchIds);
-    if (error) throw databaseFailed('the read of matches', error);
-    return ((data ?? []) as Row[]).map((row) => ({
+    const rows = await readEveryRowOfListOrFault<Row>('the read of matches', matchIds, (ids) =>
+      this.supabase.service
+        .from('matches')
+        .select('id, duration_active_ms, match_events(type, occurred_at, adjustment_ms, sequence)')
+        .in('id', ids),
+    );
+    return rows.map((row) => ({
       matchId: String(row['id']),
       durationActiveMs:
         row['duration_active_ms'] === null || row['duration_active_ms'] === undefined
@@ -2031,12 +2055,16 @@ export class FightersService {
   }
 
   private async fetchRefereePenalties(matchIds: string[]): Promise<RefereePenaltyInput[]> {
-    const { data, error } = await this.supabase.service
-      .from('match_penalties')
-      .select('match_id, card, voided')
-      .in('match_id', matchIds);
-    if (error) return [];
-    return ((data ?? []) as Row[]).map((row) => ({
+    const rows = await readEveryRowOfListOrFault<Row>(
+      'the read of match_penalties',
+      matchIds,
+      (ids) =>
+        this.supabase.service
+          .from('match_penalties')
+          .select('id, match_id, card, voided')
+          .in('match_id', ids),
+    );
+    return rows.map((row) => ({
       matchId: String(row['match_id']),
       card: String(row['card']),
       voided: Boolean(row['voided']),
@@ -2047,15 +2075,20 @@ export class FightersService {
    *  read and left out by `protestsFacedBy`, as the card read does. Best-effort: a failed read
    *  counts none so the page still loads, and logs a warning. */
   private async fetchRefereeProtests(matchIds: string[]): Promise<RefereeProtestInput[]> {
-    const { data, error } = await this.supabase.service
-      .from('match_protests')
-      .select('match_id, voided')
-      .in('match_id', matchIds);
-    if (error) {
-      this.logger.warn(`referee stats: protests not read: ${error.message}`);
+    let rows: Row[];
+    try {
+      rows = await readEveryRowOfList<Row>(matchIds, (ids) =>
+        this.supabase.service
+          .from('match_protests')
+          .select('id, match_id, voided')
+          .in('match_id', ids),
+      );
+    } catch (err) {
+      if (!(err instanceof PageReadFailed)) throw err;
+      this.logger.warn(`referee stats: protests not read: ${err.message}`);
       return [];
     }
-    return ((data ?? []) as Row[]).map((row) => ({
+    return rows.map((row) => ({
       matchId: String(row['match_id']),
       voided: Boolean(row['voided']),
     }));
@@ -2108,14 +2141,20 @@ export class FightersService {
     if (personIds.length === 0) return {};
     // Post-0063: referee identity is global_persons.id. Resolve display
     // names directly from the global table — works for both claimed and
-    // unclaimed referees uniformly.
-    const { data } = await this.supabase.service
-      .from('global_persons')
-      .select('id, given_name, family_name')
-      .in('id', personIds);
+    // unclaimed referees uniformly. A career's co-referees are read in pieces of ids, page after
+    // page; a refused read is a fault, never a list of nameless co-referees.
+    const rows = await readEveryRowOfListOrFault<Row>(
+      'the read of global_persons',
+      personIds,
+      (ids) =>
+        this.supabase.service
+          .from('global_persons')
+          .select('id, given_name, family_name')
+          .in('id', ids),
+    );
     const result: Record<string, { userId: string; displayName: string | null }> = {};
     for (const personId of personIds) result[personId] = { userId: personId, displayName: null };
-    for (const row of (data ?? []) as Row[]) {
+    for (const row of rows) {
       const id = String(row['id']);
       result[id] = {
         userId: id,

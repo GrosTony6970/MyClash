@@ -5,6 +5,8 @@
 // its own — apps/web-admin mirrors this file by hand, and diffing the two is a
 // review step on every change here.
 
+import type { ListBoard } from '@myclash/types/screen-board';
+
 /** One officiating referee as the board renders them. */
 export interface BoardReferee {
   name: string;
@@ -18,7 +20,11 @@ export interface BoardReferee {
   status: string;
 }
 
-export interface BoardMatch {
+/**
+ * A bout on the board. Its board fields (`ListBoard`, slice 6): a running duel bout shows its open
+ * duel's points with the pill "Duel N of M · a–b", a finished one its duels won (call 44).
+ */
+export interface BoardMatch extends ListBoard {
   id: string;
   /** The Fighter's or the team's name; null while the side is not known. */
   redFighterName: string | null;

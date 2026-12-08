@@ -302,6 +302,22 @@ const teamSwapSchema = z
   .strict();
 
 /**
+ * A team Tournament's series of duels, partial (slice 6, B11b; correction 21): a PATCH sends the
+ * phase that changed, null removes it. The merge completes it; the engine's `TeamDuelsSchema`
+ * demands all three phases, and `assertDuelsPlayable` judges the merged format.
+ */
+const duelsPhaseSchema = z
+  .object({ count: z.number().int().min(1).max(10).optional(), fightAll: z.boolean().optional() })
+  .strict();
+const teamDuelsPatchSchema = z
+  .object({
+    pool: duelsPhaseSchema.optional(),
+    bracket: duelsPhaseSchema.optional(),
+    finals: duelsPhaseSchema.optional(),
+  })
+  .strict();
+
+/**
  * Match-format payload sent by the tournament creation wizard (Step 2)
  * and the per-tournament settings page. Persisted under
  * `tournaments.ruleset_config.matchFormat`. Field bounds mirror the
@@ -328,6 +344,7 @@ const matchFormatSchema = z
     venuesPerRound: venuesPerRoundSchema.optional(),
     stopWhenDecided: z.boolean().optional(),
     teamSwap: teamSwapSchema.nullable().optional(),
+    teamDuels: teamDuelsPatchSchema.nullable().optional(),
   })
   .strict();
 

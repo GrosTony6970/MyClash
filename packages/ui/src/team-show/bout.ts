@@ -2,7 +2,9 @@
  * What the TV's team lines read of a bout: its display payload, and the rows of its open round.
  * Pure.
  */
+import { runsRounds } from '@myclash/types';
 import type { BoutTeam, BoutTeamAnswer } from '@myclash/types/lineups';
+import { tvPlanOf } from '../tv-plan';
 import type { ClockEvent, DisplayMatch, ExchangeRow, Penalty } from '../types/match-events';
 
 /** The display payload's keys the team lines read. */
@@ -20,6 +22,7 @@ export type TvBout = Pick<
   | 'lineups'
   | 'orders'
   | 'awaitingRoundAdvance'
+  | 'roundsJson'
 >;
 
 export type TvColor = 'red' | 'blue';
@@ -34,6 +37,9 @@ export interface TvRows {
 /** The open round, from 1. */
 export const roundOf = (bout: TvBout): number => bout.currentRound ?? 1;
 
+/** The bout runs rounds: a best-of above 1, or a series of duels, even of one (its plan). */
+export const roundsRunOf = (bout: TvBout): boolean => runsRounds(tvPlanOf(bout));
+
 /**
  * The live rows of the open round, as the board counts them (`buildBoutFlow`'s filter): a bout of
  * one round keeps every row, `round_number` unread.
@@ -42,7 +48,7 @@ export function inOpenRound<R extends ExchangeRow | Penalty>(
   bout: TvBout,
   rows: readonly R[],
 ): R[] {
-  const many = (bout.bestOf ?? 1) > 1;
+  const many = roundsRunOf(bout);
   return rows.filter((row) => !row.voided && (!many || (row.round_number ?? 1) === roundOf(bout)));
 }
 

@@ -175,16 +175,18 @@ function heldWhat(held: HoldsBout, t: Translate): string {
  * What the bout's screen says at the clock while the inbox holds a row of this
  * bout: what was refused, why, and that what is pressed now waits behind it.
  * Null with no held row. A hit and a card stop their bout as a press does
- * (operator, 2026-10-10), so the official is told the same way.
+ * (operator, 2026-10-10), so the official is told the same way. `duels`: the
+ * bout's plan runs a series of duels (`heldReason`).
  */
 export function heldRowNotice(
   held:
     (Pick<RejectedEntry, 'rejectedReason' | 'rejectedCode' | 'endScore'> & HoldsBout) | undefined,
   t: Translate,
+  duels = false,
 ): string | null {
   if (!held) return null;
   const what = heldWhat(held, t);
-  return `${what} ${heldReason(held, t)} ${t('scoring.clock.pressHeldWaits')}`;
+  return `${what} ${heldReason(held, t, duels)} ${t('scoring.clock.pressHeldWaits')}`;
 }
 
 /**

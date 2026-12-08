@@ -11,8 +11,9 @@ export type LineupBody = components['schemas']['CreateLineupDto'];
 
 /**
  * What a queued change says to the server, built at EVERY send: the server reads only how long ago
- * the tap was made. `rewrites` is sent as an explicit null when the change corrects none, as every
- * optional field of the pad. The team's and the Fighter's names stay on the tablet.
+ * the tap was made. `rewrites` is sent as an explicit null when the change corrects none, and `duel`
+ * when it is of no duel (a relay row, a row queued before slice 6b), as every optional field of the
+ * pad. The team's and the Fighter's names stay on the tablet.
  */
 export function lineupBody(entry: OutboxEntry, now: TabletTime = tabletTime()): LineupBody {
   const change = entry.lineup!;
@@ -26,6 +27,7 @@ export function lineupBody(entry: OutboxEntry, now: TabletTime = tabletTime()): 
     occurredAt: pressedAt,
     sentAt,
     rewrites: change.rewrites,
+    duel: change.duel ?? null,
   };
 }
 

@@ -89,6 +89,11 @@ describe('TournamentRecapType.buildContext', () => {
       source_b_ref: 'seed 2',
       liceName: null,
       referees: [],
+      redRoundWins: 0,
+      blueRoundWins: 0,
+      duels: false,
+      currentRound: 1,
+      duelCount: null,
     };
     const events = {
       getPublicTournamentStandings: vi.fn(async () => ({

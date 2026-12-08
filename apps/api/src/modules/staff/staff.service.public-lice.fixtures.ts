@@ -90,7 +90,23 @@ export const bout = (
   'phases.tournaments.status': tournamentStatus,
 });
 
-export const RUNNING_ON_LICE = [bout('match-here', 'running', '2026-08-08T09:00:00Z')];
+/** Its own copy runs a series of duels (slice 6): a copy the public board must never send. */
+export const RUNNING_ON_LICE = [
+  {
+    ...bout('match-here', 'running', '2026-08-08T09:00:00Z'),
+    match_rules: {
+      ruleset_config: {
+        matchFormat: {
+          teamDuels: {
+            pool: { count: 4, fightAll: true },
+            bracket: { count: 4, fightAll: false },
+            finals: { count: 3, fightAll: false },
+          },
+        },
+      },
+    },
+  },
+];
 
 /** No login, no staff cookie: the hall projector. */
 export const ANON = { userId: 'anonymous', staff: null };

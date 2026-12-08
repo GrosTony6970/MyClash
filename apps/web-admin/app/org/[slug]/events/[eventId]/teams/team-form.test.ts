@@ -75,7 +75,59 @@ describe('the team bodies', () => {
     );
     expect(
       teamTournamentOf({ id: 'tt-1', name: 'Team', entrant_kind: 'team', team_default_size: 3 }),
-    ).toEqual({ id: 'tt-1', name: 'Team', color: null, teamDefaultSize: 3 });
+    ).toEqual({ id: 'tt-1', name: 'Team', color: null, teamDefaultSize: 3, teamDuels: null });
+  });
+
+  // The Teams screen's "Paris has 3 seats for 4 duels" (slice 6 plan, Q2, B11a).
+  it('reads a team Tournament’s series of duels from its stored rules', () => {
+    const teamDuels = {
+      pool: { count: 3, fightAll: true },
+      bracket: { count: 4, fightAll: false },
+      finals: { count: 3, fightAll: false },
+    };
+    const row = {
+      id: 'tt-1',
+      name: 'Team',
+      entrant_kind: 'team',
+      ruleset_config: { matchFormat: { teamDuels } },
+    };
+    expect(teamTournamentOf(row)?.teamDuels).toEqual(teamDuels);
+    // A stored value that is no object is none.
+    const odd = { ...row, ruleset_config: { matchFormat: { teamDuels: 4 } } };
+    expect(teamTournamentOf(odd)?.teamDuels).toBeNull();
+  });
+
+  // An archive restore copies the stored rules raw (B11a review, the cast): a hand-edited copy
+  // with a phase missing, or a count that is no number, is no series, and nothing throws.
+  it.each([
+    [
+      'a phase missing',
+      { pool: { count: 3, fightAll: true }, bracket: { count: 4, fightAll: false } },
+    ],
+    [
+      'a count that is a string',
+      {
+        pool: { count: '3', fightAll: true },
+        bracket: { count: 4, fightAll: false },
+        finals: { count: 3, fightAll: false },
+      },
+    ],
+    [
+      'a phase with no fightAll',
+      {
+        pool: { count: 3 },
+        bracket: { count: 4, fightAll: false },
+        finals: { count: 3, fightAll: false },
+      },
+    ],
+  ])('reads a stored series with %s as none', (_, teamDuels) => {
+    const row = {
+      id: 'tt-1',
+      name: 'Team',
+      entrant_kind: 'team',
+      ruleset_config: { matchFormat: { teamDuels } },
+    };
+    expect(teamTournamentOf(row)?.teamDuels).toBeNull();
   });
 });
 

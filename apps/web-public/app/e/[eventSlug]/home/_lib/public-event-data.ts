@@ -7,6 +7,7 @@
  */
 
 import { requestLoginHeader } from '@/lib/login-cookie';
+import type { ListBoard } from '@myclash/types/screen-board';
 import type { LiveState } from '../../live/use-live-board';
 
 export interface Tournament {
@@ -82,7 +83,8 @@ export interface PublicVenue {
   venue_areas: Array<{ id: string; name: string; sort_order?: number | null }> | null;
 }
 
-export interface HighlightMatch {
+/** A bout of `live-state` the home features; its board fields (`ListBoard`, call 44). */
+export interface HighlightMatch extends ListBoard {
   id: string;
   roundCode: string;
   status: string;

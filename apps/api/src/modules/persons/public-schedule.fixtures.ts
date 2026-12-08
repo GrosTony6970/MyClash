@@ -145,6 +145,8 @@ export const fighterMatch = (
   blue_score: 0,
   winner_registration_id: null,
   end_reason: null,
+  // Its copy of its rules, of one round: it prints its scores (slice 6, call 37).
+  match_rules: { ruleset_config: {} },
   red_registration_id: 'reg-1',
   blue_registration_id: 'reg-2',
   pools: pool ? { name: pool.name } : null,

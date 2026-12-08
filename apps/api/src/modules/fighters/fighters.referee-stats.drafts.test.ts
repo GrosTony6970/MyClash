@@ -19,6 +19,8 @@ const AUTUMN = { id: 'e-autumn', name: 'Autumn Cup', event_kind: 'standard', sta
 
 // A completed bout she refereed, embedded as the stats read asks for it.
 const duty = (matchId: string, tournamentStatus: string, event: object) => ({
+  // The read by the bouts' ids is paged by its own id.
+  id: `ra-${matchId}`,
   match_id: matchId,
   person_id: 'gp-anna',
   role: 'arbitre_declarant',
@@ -84,18 +86,21 @@ describe("a referee's stats count only public bouts (ruling 163)", () => {
     const embed =
       'tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))';
     const selects = selectsFor(db.from, 'referee_assignments');
-    expect(selects).toHaveLength(2);
+    // Hers by Person, then the bouts' by their ids: each page 1 and the empty page 2.
+    expect(selects).toHaveLength(4);
     for (const select of selects) expect(select).toContain(embed);
-    expect(filtersFor(db.from, 'matches', 'in')).toEqual([['id', ['m-open']]]);
+    expect(filtersFor(db.from, 'matches', 'in')).toEqual(Array(2).fill(['id', ['m-open']]));
   });
 
   // The double ignores the projection: without `sequence`, two clock rows of one moment fold
   // in no order (`referee-stats.ts`, `replayDuration`).
   it("reads each bout's clock rows with their sequence", async () => {
     await stats();
-    expect(selectsFor(db.from, 'matches')).toEqual([
-      'id, duration_active_ms, match_events(type, occurred_at, adjustment_ms, sequence)',
-    ]);
+    expect(selectsFor(db.from, 'matches')).toEqual(
+      Array(2).fill(
+        'id, duration_active_ms, match_events(type, occurred_at, adjustment_ms, sequence)',
+      ),
+    );
   });
 
   it('counts a bout read without its statuses as hidden: it fails closed', async () => {

@@ -92,7 +92,7 @@ export function BoardRowView({
             href={`/org/${slug}/events/${eventId}/matches/${cm.id}`}
             className="relative z-10 min-w-0 flex-1 truncate text-foreground hover:underline"
           >
-            <BoardBoutLine match={cm} />
+            <BoardBoutLine match={cm} t={t} />
           </Link>
         ) : (
           <span className="min-w-0 flex-1 truncate text-muted">

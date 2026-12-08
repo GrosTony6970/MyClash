@@ -202,20 +202,30 @@ describe('entryLine', () => {
 
 describe('roundStaysClosed', () => {
   it('names the entry and the round', () => {
-    expect(roundStaysClosed('#2 · 0:02 · Bo Blue · Clean +1', 1, en)).toBe(
+    expect(roundStaysClosed('#2 · 0:02 · Bo Blue · Clean +1', 1, en, false)).toBe(
       'Cancelled: #2 · 0:02 · Bo Blue · Clean +1. Round 1 stays closed.',
     );
-    expect(roundStaysClosed('#2 · 0:02 · Bo Blue · Net +1', 2, fr)).toBe(
+    expect(roundStaysClosed('#2 · 0:02 · Bo Blue · Net +1', 2, fr, false)).toBe(
       'Annulé : #2 · 0:02 · Bo Blue · Net +1. La manche 2 reste terminée.',
     );
   });
 
   it('says so with no name when the entry is not on the screen’s list', () => {
-    expect(roundStaysClosed(null, 1, en)).toBe(
+    expect(roundStaysClosed(null, 1, en, false)).toBe(
       'The last entry was cancelled. Round 1 stays closed.',
     );
-    expect(roundStaysClosed(null, 3, fr)).toBe(
+    expect(roundStaysClosed(null, 3, fr, false)).toBe(
       'La dernière saisie est annulée. La manche 3 reste terminée.',
+    );
+  });
+
+  // Slice 6: Lyon meets Paris in a series of duels; duel 2 was ended on "End duel".
+  it('says "Duel N" on a series of duels', () => {
+    expect(roundStaysClosed('#2 · 0:02 · Bo Blue · Clean +1', 2, en, true)).toBe(
+      'Cancelled: #2 · 0:02 · Bo Blue · Clean +1. Duel 2 stays closed.',
+    );
+    expect(roundStaysClosed(null, 2, fr, true)).toBe(
+      'La dernière saisie est annulée. Le duel 2 reste terminé.',
     );
   });
 });

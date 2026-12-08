@@ -44,7 +44,15 @@ import {
 } from '@myclash/types/team-swap';
 import type { ClockEvent, ExchangeRow, Penalty } from '../types/match-events';
 import { buildBoutFlow } from '../utils/bout-flow';
-import { bothTeams, inOpenRound, roundOf, teamIdOf, type TvBout, type TvRows } from './bout';
+import {
+  bothTeams,
+  inOpenRound,
+  roundOf,
+  roundsRunOf,
+  teamIdOf,
+  type TvBout,
+  type TvRows,
+} from './bout';
 import {
   nearerFirst,
   openRoundStart,
@@ -164,7 +172,7 @@ function countersOf(bout: TvBout, format: MatchFormatConfig, rows: CountedRows):
     blueSideId: bout.blueSideId,
     matchFormat: format,
     phaseType: bout.phaseType,
-    bestOf: bout.bestOf,
+    roundsRun: roundsRunOf(bout),
     currentRound: roundOf(bout),
   });
   const last = flow.points[flow.points.length - 1]!;

@@ -27,6 +27,10 @@ import {
   type ExistingPenaltyForSanction,
   type PenaltyCard,
 } from '@myclash/types';
+import type { SlotStamp } from '@myclash/types/lineups';
+import { sideKey } from '@myclash/types/side-key';
+import type { OutboxEntry } from './db';
+import { ladderOf, type DuelCards, type LadderSlot } from './duel-card-key';
 import { resolveEntryCard, type WireEntry } from './resolve-entry-card';
 
 /** A catalogue row as the pad receives it. `id` is what an outbox row names. */
@@ -65,6 +69,11 @@ export interface QueuedCardPricing {
    * while the server issues red (−1). So null means unpriceable, full stop.
    */
   priors: Record<string, ExistingPenaltyForSanction[]> | null;
+  /**
+   * A series of duels (ruling 1244): a team's card counts for its Fighter (`duel-card-key.ts`), from
+   * the team's priors of the same key. Absent or null: every side counts as one (ruling 976).
+   */
+  duelCards?: DuelCards | null;
 }
 
 /** One queued card, in the only terms pricing needs. */
@@ -73,7 +82,23 @@ export interface QueuedCard {
   sideId: string | null;
   rulesetEntryId?: string | undefined;
   directCard?: PenaltyCard | undefined;
+  /** Of a team's card: its team, who was on at its tap, its duel (null: not known), its id. */
+  teamId?: string | undefined;
+  stamp?: SlotStamp | undefined;
+  round: number | null;
+  clientUuid?: string | undefined;
 }
+
+/** A queued row in the pricer's terms; `round` is its round on the tablet (`roundOfQueuedRow`). */
+export const queuedCardOf = (entry: OutboxEntry, round: number | null): QueuedCard => ({
+  sideId: sideKey(entry.registrationId, entry.teamId),
+  rulesetEntryId: entry.rulesetEntryId,
+  directCard: entry.directCard,
+  teamId: entry.teamId,
+  stamp: entry.stamp,
+  round,
+  clientUuid: entry.clientUuid,
+});
 
 export interface PricedCard {
   card: PenaltyCard;
@@ -87,6 +112,8 @@ export interface PricedCard {
 export interface CardPricer {
   /** The priced card, or null when the pad cannot honestly say. */
   price: (card: QueuedCard) => PricedCard | null;
+  /** On a series of duels, the key each team card priced so far counted under, by its id. */
+  cardKeys: Record<string, string>;
 }
 
 /**
@@ -118,14 +145,14 @@ function cardPoints(ruleset: PricingRuleset, card: PenaltyCard): number {
 function priceRulesetCard(
   ruleset: PricingRuleset,
   entry: CatalogueEntry,
-  sideId: string,
+  { slot, sideId }: LadderSlot,
   working: Map<string, ExistingPenaltyForSanction[]>,
 ): PricedCard | null {
-  const seen = working.get(sideId) ?? [];
+  const seen = working.get(slot) ?? [];
   const card = resolveEntryCard(entry, sideId, seen);
   if (!card) return null;
 
-  working.set(sideId, [
+  working.set(slot, [
     ...seen,
     {
       sideId,
@@ -167,8 +194,10 @@ export function createCardPricer(pricing: QueuedCardPricing): CardPricer {
   for (const [sideId, rows] of Object.entries(priors ?? {})) {
     working.set(sideId, [...rows]);
   }
+  const cardKeys: Record<string, string> = {};
 
   return {
+    cardKeys,
     price(queued) {
       // A DIRECT card needs no catalogue and no priors — the referee named the
       // colour, and `computeDirectPenaltySanction` ignores prior offences
@@ -195,7 +224,8 @@ export function createCardPricer(pricing: QueuedCardPricing): CardPricer {
       // decide it — not this.
       if (!entry) return null;
 
-      return priceRulesetCard(ruleset, entry, queued.sideId, working);
+      const ladder = ladderOf(queued.sideId, queued, pricing, working, cardKeys);
+      return ladder && priceRulesetCard(ruleset, entry, ladder, working);
     },
   };
 }

@@ -6,6 +6,7 @@
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   EDITION_2026_10,
+  bestOfPlan,
   type MatchFormatConfig,
 } from '@myclash/types';
 import type { ExchangeRow, Penalty } from '@myclash/ui';
@@ -106,10 +107,11 @@ export const closedRound = (round: number, red: number, blue: number) => ({
   endReason: 'first_to_points',
 });
 
-/** The bout, with what a test changes of it. */
-export function bout(over: Partial<PadSeriesArgs> = {}): PadSeriesArgs {
+/** The bout, with what a test changes of it: a `bestOf` is the best-of plan of that count. */
+export function bout(over: Partial<PadSeriesArgs> & { bestOf?: number } = {}): PadSeriesArgs {
+  const { bestOf = 3, ...rest } = over;
   return {
-    bestOf: 3,
+    plan: bestOfPlan(bestOf),
     phaseType: 'pool',
     matchNumberLabel: 'L1-P1-M1',
     matchFormat: FORMAT,
@@ -127,6 +129,6 @@ export function bout(over: Partial<PadSeriesArgs> = {}): PadSeriesArgs {
     roundPresses: [],
     held: false,
     edition: EDITION_2026_10,
-    ...over,
+    ...rest,
   };
 }

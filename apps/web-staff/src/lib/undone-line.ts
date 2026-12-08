@@ -69,12 +69,22 @@ export function entryLine(entry: UndoneEntry, bout: BoutOnScreen): string | null
     : exchangeOptionLabel(line);
 }
 
-/** "Cancelled: <entry>. Round N stays closed." With no name when the list did not hold the entry. */
+/**
+ * "Cancelled: <entry>. Round N stays closed." With no name when the list did not hold the entry.
+ * A series of duels (the plan's `duels`) says "Duel N" (slice 6).
+ */
 export function roundStaysClosed(
   label: string | null,
   round: number,
   t: BuildTimelineArgs['t'],
+  duels: boolean,
 ): string {
+  const at = { round: String(round) };
+  if (duels) {
+    return label
+      ? t('scoring.rounds.undoneDuelStaysClosed', { ...at, entry: label })
+      : t('scoring.rounds.undoneUnnamedDuelStaysClosed', at);
+  }
   return label
     ? t('scoring.rounds.undoneStaysClosed', { entry: label, round: String(round) })
     : t('scoring.rounds.undoneUnnamedStaysClosed', { round: String(round) });

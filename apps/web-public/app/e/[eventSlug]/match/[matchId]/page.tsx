@@ -49,6 +49,7 @@ async function fetchSummary(matchId: string, login: LoginHeaders): Promise<Match
   if (!res.ok) {
     return {
       roundCode: '',
+      matchLabel: '',
       redName: '',
       blueName: '',
       redClub: null,

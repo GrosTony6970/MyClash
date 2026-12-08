@@ -21,6 +21,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   EDITION_2026_10,
+  bestOfPlan,
   type MatchFormatConfig,
 } from '@myclash/types';
 import type { ExchangeRow } from '@myclash/ui';
@@ -123,6 +124,7 @@ function drawn(match: MatchInfo, matchFormat: MatchFormatConfig, screen: Screen)
   function Probe() {
     shown = usePadRounds({
       askWhoStarts: () => Promise.resolve(),
+      plan: bestOfPlan(match.bestOf ?? 1),
       match,
       matchFormat,
       afterblowMode: 'full',
@@ -200,7 +202,7 @@ describe('the four stories of review FX2 I-A', () => {
   });
 
   it('(c) round 2 started and its hit sent, the bout’s row still old: round 2 shows 2-0, not 0-0', () => {
-    const at = { held: false, bestOf: 3, read: C_MATCH };
+    const at = { held: false, plan: bestOfPlan(3), read: C_MATCH };
     const before = showSeries(drawn(C_MATCH, FORMAT, C_QUEUED), null, at);
     expect(before.view).toMatchObject({ round: 2, redScore: 2, blueScore: 0 });
 
@@ -274,7 +276,7 @@ describe('the swap cue counts the kept hit (the finding of spec 53)', () => {
   it('"Change fighter" answers k = 1', async () => {
     const tap = { matchFormat: SWAP_EVERY_3, counters: counters() };
 
-    expect(await changeOccasion(match, tap, 'red')).toMatchObject({
+    expect(await changeOccasion(match, tap, 'red', null)).toMatchObject({
       kind: 'change',
       corner: 'red',
       answer: { k: 1 },

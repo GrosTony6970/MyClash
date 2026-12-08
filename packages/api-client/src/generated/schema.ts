@@ -12515,6 +12515,20 @@ export interface components {
             /** @enum {string} */
             who?: 'together' | 'alternating' | 'own';
           } | null;
+          teamDuels?: {
+            pool?: {
+              count?: number;
+              fightAll?: boolean;
+            };
+            bracket?: {
+              count?: number;
+              fightAll?: boolean;
+            };
+            finals?: {
+              count?: number;
+              fightAll?: boolean;
+            };
+          } | null;
         };
       };
       lockConfig?: {
@@ -12668,6 +12682,20 @@ export interface components {
             every?: number;
             /** @enum {string} */
             who?: 'together' | 'alternating' | 'own';
+          } | null;
+          teamDuels?: {
+            pool?: {
+              count?: number;
+              fightAll?: boolean;
+            };
+            bracket?: {
+              count?: number;
+              fightAll?: boolean;
+            };
+            finals?: {
+              count?: number;
+              fightAll?: boolean;
+            };
           } | null;
         };
       };

@@ -19,11 +19,11 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import type { TournamentScoringConfig } from '@myclash/types';
+import type { SeriesPlan, TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
-import { sideStyle, roundLabel, TeamChip } from '@myclash/ui';
+import { duelPillWords, sideStyle, roundLabel, TeamChip } from '@myclash/ui';
 import { CallButton } from './CallButton';
 import { CornerDot } from './CornerDot';
 import type { NextMatchInfo } from '@myclash/ui';
@@ -71,7 +71,11 @@ interface MatchHeaderProps {
   next: NextMatchInfo | null;
   /** Called when ⚙ Corrections is tapped. */
   onOpenCorrections: () => void;
-  /** Best-of-N round state — the round counter chip only shows when bestOf > 1. */
+  /** The bout runs rounds (`usePadRounds`' `isBestOf`): the round counter chip shows. */
+  roundsRun: boolean;
+  /** The screen's one plan: a series of duels counts duels against its count, then the extra. */
+  plan: SeriesPlan;
+  /** Best-of-N round state, for the chip. */
   bestOf?: number;
   currentRound?: number;
   redRoundWins?: number;
@@ -101,6 +105,8 @@ export function MatchHeader({
   previous,
   next,
   onOpenCorrections,
+  roundsRun,
+  plan,
   bestOf = 1,
   currentRound = 1,
   redRoundWins = 0,
@@ -121,6 +127,11 @@ export function MatchHeader({
   const contextLine = [tournamentName, phaseLabel, liceName]
     .filter((p): p is string => !!p && p.trim().length > 0)
     .join(' · ');
+  // The round chip's words: a series of duels counts its duels, then the extra duel past its count,
+  // in the duel pill's words (one owner with the TV, `duelPillWords`).
+  const chipWords = plan.duels
+    ? duelPillWords({ current: currentRound, total: plan.rounds }, t)
+    : t('scoring.rounds.counter', { current: String(currentRound), total: String(bestOf) });
 
   // The projection URL for the match currently on the pad (the passed
   // externalDisplayUrl is pinned to whichever match the admin proxied in, so
@@ -196,12 +207,9 @@ export function MatchHeader({
               {matchCode}
             </span>
           )}
-          {bestOf > 1 && (
+          {roundsRun && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-3 py-0.5 text-xs font-bold text-info">
-              {t('scoring.rounds.counter', {
-                current: String(currentRound),
-                total: String(bestOf),
-              })}
+              {chipWords}
               <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-foreground">
                 <CornerDot hex={redStyle.border} />
                 {redRoundWins}

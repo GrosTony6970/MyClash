@@ -25,6 +25,26 @@ describe('mergeRealtimePatch', () => {
     expect(shouldRefetch).toBe(false);
   });
 
+  it("moves a duel bout's duels won and its duel with the scores, and keeps its flag", () => {
+    const duelRow = mkRow({
+      currentMatch: mkMatch({ id: 'm1', redRoundWins: 1, duels: true, currentRound: 2 }),
+    });
+    const { rows: out } = mergeRealtimePatch([duelRow], {
+      id: 'm1',
+      redScore: 0,
+      blueScore: 0,
+      redRoundWins: 2,
+      blueRoundWins: 0,
+      currentRound: 3,
+    });
+    expect(out[0]!.currentMatch).toMatchObject({
+      redRoundWins: 2,
+      blueRoundWins: 0,
+      currentRound: 3,
+      duels: true,
+    });
+  });
+
   it('returns the same array reference and no refetch when nothing matches', () => {
     const rows = [row('m1')];
     const res = mergeRealtimePatch(rows, { id: 'zzz', redScore: 9 });

@@ -67,7 +67,7 @@ async function resume(counters: SwapCounters, format = OWN_5, proceed = pressRes
 
 /** "Change fighter" for Lyon, as the screen opens it: the question, or null. */
 async function changeFor(counters: SwapCounters) {
-  const occasion = await changeOccasion(MATCH, { matchFormat: OWN_5, counters }, 'red');
+  const occasion = await changeOccasion(MATCH, { matchFormat: OWN_5, counters }, 'red', null);
   let asked: WhoStartsQuestion | null = null;
   await askThen(
     MATCH,

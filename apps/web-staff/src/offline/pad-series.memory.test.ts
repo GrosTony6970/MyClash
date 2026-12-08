@@ -7,16 +7,18 @@
  * the rows not sent yet, a round at its cap would read "open" with the scoring
  * buttons live, and round 1 would read 0-0 with no winner.
  */
+import { bestOfPlan, boutPlanOf } from '@myclash/types';
 import { describe, expect, it } from 'vitest';
-import { padSeries } from './pad-series';
+import { padSeries, type PadSeries } from './pad-series';
 import { ROUND_1, bout, closedRound, hit, start } from './pad-series.fixtures';
+import { BRACKET_BOUT, DUELS, POOL_BOUT, duelBout, wonOnTablet } from './pad-series.duels.fixtures';
 import { rememberSeries } from './pad-series-memory';
 
 const remember = (
   now: ReturnType<typeof padSeries>,
   before: ReturnType<typeof padSeries> | null,
   held = false,
-) => rememberSeries(now, before, held, 3);
+) => rememberSeries(now, before, held, bestOfPlan(3));
 
 /** Red reached the cap in round 1 on the tablet: the round-break screen is up. */
 const closedOnTablet = padSeries(bout({ queued: [hit('red', 5, 1)] }));
@@ -116,6 +118,21 @@ describe('a round the tablet closed, counted again in the middle of a send', () 
     expect(shown.awaitingStart).toBe(false);
   });
 
+  // Slice 6: a Pool fights every duel (ruling 1240). Lyon won duels 1 and 2 on the tablet.
+  it('keeps a Pool duel bout at the break of duel 2, 2–0 of 3, not decided', () => {
+    const plan = boutPlanOf(POOL_BOUT, DUELS);
+    const atTheBreak = padSeries(duelBout(POOL_BOUT, DUELS, wonOnTablet(['red', 'red'])));
+    // Duel 1's hit and "Start duel 2" are taken; the server's row is old.
+    const later = padSeries(duelBout(POOL_BOUT, DUELS, { queued: [hit('red', 4, 2)] }));
+
+    const shown = rememberSeries(later, atTheBreak, false, plan);
+
+    expect(shown).toMatchObject({ round: 2, redRoundWins: 2, awaitingStart: true, decided: null });
+    expect(rememberSeries(later, atTheBreak, false, bestOfPlan(3)).decided).toEqual({
+      winnerColor: 'red',
+    });
+  });
+
   it('takes the server’s closed round over the one it kept, while the tablet is ahead in a later round', () => {
     // The server confirmed round 1 at 5-1 and is in round 2; the tablet closed round 2 by itself.
     const server = { ...ROUND_1, currentRound: 2, roundsJson: [closedRound(1, 5, 1)] };
@@ -139,5 +156,43 @@ describe('a round the tablet closed, counted again in the middle of a send', () 
     expect(shown.closed).toEqual([
       { round: 1, redScore: 5, blueScore: 1, winnerColor: 'red', by: 'server' },
     ]);
+  });
+});
+
+// Review B12, reload diagnosis: one owner of the series verdict (`seriesVerdict`). The same closed
+// duels under the same plan give the same four fields on the server's row and in the memory.
+describe('the view computed now and the remembered one give one verdict', () => {
+  const verdictOf = (view: PadSeries) => ({
+    redRoundWins: view.redRoundWins,
+    blueRoundWins: view.blueRoundWins,
+    awaitingStart: view.awaitingStart,
+    decided: view.decided,
+  });
+
+  it.each([
+    ['a Pool at 2–0 of 3: the break of duel 2', POOL_BOUT, ['red', 'red'] as const, 2, 0],
+    [
+      'a bracket at 2–2 of 4: the extra duel',
+      BRACKET_BOUT,
+      ['red', 'red', 'blue', 'blue'] as const,
+      2,
+      2,
+    ],
+  ])('%s', (_name, of, winners, red, blue) => {
+    const roundsJson = winners.map((won, at) =>
+      closedRound(at + 1, won === 'red' ? 5 : 0, won === 'blue' ? 5 : 0),
+    );
+    const last = winners.length;
+    const server = { ...ROUND_1, currentRound: last, awaitingRoundAdvance: true, roundsJson };
+    const onTheServer = padSeries(duelBout(of, DUELS, { server }));
+    // The tablet closed the same duels; mid-send, one hit of the last duel waits, the row is old.
+    const atTheBreak = padSeries(duelBout(of, DUELS, wonOnTablet(winners)));
+    const later = padSeries(duelBout(of, DUELS, { queued: [hit('red', 4, last)] }));
+    const remembered = rememberSeries(later, atTheBreak, false, boutPlanOf(of, DUELS));
+
+    const expected = { redRoundWins: red, blueRoundWins: blue, awaitingStart: true, decided: null };
+    expect(verdictOf(onTheServer)).toEqual(expected);
+    expect(remembered.by).toBe('tablet');
+    expect(verdictOf(remembered)).toEqual(expected);
   });
 });

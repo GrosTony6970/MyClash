@@ -64,7 +64,9 @@ describe('StaffService.getPublicLiceCurrent', () => {
 
   // The stored match format is not the one that applies to a bout's phase, and no screen read
   // it here: the pad reads `/match-config`, the TV its bout's `/display` (operator, 2026-10-16).
-  it('carries no match format on the current bout, and does not read one', async () => {
+  // The piste's one select (`LICE_MATCH_SELECT`) reads the bout's own copy for its duel flag
+  // (slice 6, B10b, call 36): never the Tournament's format, and never sent.
+  it('carries no match format on the current bout, and reads none but the bout’s copy', async () => {
     const { service, supabase } = build(RUNNING_ON_LICE);
 
     const result = (await service.getPublicLiceCurrent(
@@ -74,7 +76,10 @@ describe('StaffService.getPublicLiceCurrent', () => {
     )) as LiceCurrent;
 
     expect(result.current).not.toHaveProperty('matchFormat');
-    expect(selectsFor(supabase.from, 'matches').join(' ')).not.toContain('ruleset_config');
+    // The bout's row holds a duel copy (`RUNNING_ON_LICE`): the board maps by name, never sends it.
+    expect(JSON.stringify(result)).not.toMatch(/match_rules|ruleset_config|teamDuels/);
+    const reads = selectsFor(supabase.from, 'matches').join(' ');
+    expect(reads.replaceAll('match_rules(ruleset_config)', '')).not.toContain('ruleset_config');
   });
 
   it('does not hand a `Piste_1` URL the board of `Piste 1`', async () => {

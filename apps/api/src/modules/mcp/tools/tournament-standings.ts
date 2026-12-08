@@ -4,6 +4,7 @@ import { bracketToken, extractBronzeMatch, roundTokenLabel } from '@myclash/type
 import type { BracketSlotWire } from '@myclash/types/bracket-side';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import type { McpRefusal } from './mcp-answer';
+import { mcpBoardOf, type McpDuels } from './duel-board';
 import { poolTableRows, type PoolTables } from '../../pool-standings/pool-table-rows';
 import { noEventRefusal, noTournamentRefusal, readableEventBySlug } from './readable-event';
 
@@ -31,7 +32,11 @@ export interface TournamentStandingsAnswer {
       red: string | null;
       blue: string | null;
       winner: string | null;
+      /** A bout fought as a series of duels: its duels won, or while it runs the running duel's
+       *  points (then `duels.running` names the duel). */
       score: { red: number | null; blue: number | null } | null;
+      /** Only on a bout fought as a series of duels. */
+      duels?: McpDuels<{ red: number; blue: number }>;
       status: string;
     }[];
   }[];
@@ -57,6 +62,11 @@ interface PublicStandings {
     | 'blueFighterName'
     | 'redScore'
     | 'blueScore'
+    | 'redRoundWins'
+    | 'blueRoundWins'
+    | 'duels'
+    | 'currentRound'
+    | 'duelCount'
     | 'winnerSideId'
     | 'redSideId'
     | 'blueSideId'
@@ -106,11 +116,16 @@ function toBracket(s: PublicStandings): TournamentStandingsAnswer['bracket'] {
                 ? slot.blueFighterName
                 : null;
         const scored = slot.redScore !== null || slot.blueScore !== null;
+        const red = slot.redScore ?? 0;
+        const blue = slot.blueScore ?? 0;
+        // A duel bout: the screens' board (call 44); any other bout: its scores, as before.
+        const board = slot.duels ? mcpBoardOf({ ...slot, redScore: red, blueScore: blue }) : null;
         return {
           red: slot.redFighterName,
           blue: slot.blueFighterName,
           winner,
-          score: scored ? { red: slot.redScore, blue: slot.blueScore } : null,
+          score: scored ? (board?.score ?? { red: slot.redScore, blue: slot.blueScore }) : null,
+          ...(scored && board?.duels ? { duels: board.duels } : {}),
           status: slot.status,
         };
       }),

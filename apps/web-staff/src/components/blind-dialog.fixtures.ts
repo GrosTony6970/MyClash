@@ -12,14 +12,25 @@ import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
 import { STEP_ARMS_MS } from '../hooks/use-step-guard';
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
 import { useBlindOrders, type BlindOrders } from '../hooks/useBlindOrders';
+import { useDuelLost, type DuelLost } from '../hooks/useDuelLost';
 import { useFighterPicker, type SwapPicker } from '../hooks/useFighterPicker';
+import { useRoundPress } from '../hooks/usePadRounds';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-export const screen: { blind: BlindOrders | null; picker: SwapPicker | null } = {
+export const screen: {
+  blind: BlindOrders | null;
+  picker: SwapPicker | null;
+  duelLost: DuelLost | null;
+  /** The round press's writer, as "Start round N" presses it (`usePadRounds`). */
+  roundPress: ReturnType<typeof useRoundPress> | null;
+} = {
   blind: null,
   picker: null,
+  duelLost: null,
+  roundPress: null,
 };
 export const setError = vi.fn();
 export const engine = { sendBehind: vi.fn() };
@@ -29,6 +40,9 @@ const noop = () => undefined;
 function Screen({ match }: { match: MatchInfo }) {
   const { t } = useI18n();
   const blind = useBlindOrders({ match, syncEngine: engine, setError, t });
+  const presses = { match, syncEngine: engine, pressed: noop, setError, t };
+  const duelLost = useDuelLost({ ...presses, matchFormat: DEFAULT_MATCH_FORMAT_CONFIG });
+  const roundPress = useRoundPress(presses);
   const picker = useFighterPicker({
     match,
     syncEngine: engine,
@@ -37,10 +51,13 @@ function Screen({ match }: { match: MatchInfo }) {
     onAnswered: noop,
     swapTap: SWAP_TAP,
     openOrders: blind.open,
+    queueLoss: duelLost.queueLoss,
   });
   useLayoutEffect(() => {
     screen.blind = blind;
     screen.picker = picker;
+    screen.duelLost = duelLost;
+    screen.roundPress = roundPress;
   });
   return createElement(
     Fragment,
@@ -89,6 +106,8 @@ export async function unmount(): Promise<void> {
   host = null;
   screen.blind = null;
   screen.picker = null;
+  screen.duelLost = null;
+  screen.roundPress = null;
   vi.useRealTimers();
   pageClock?.mockRestore();
   pageClock = null;

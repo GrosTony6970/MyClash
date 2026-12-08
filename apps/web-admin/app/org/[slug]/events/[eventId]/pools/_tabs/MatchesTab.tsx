@@ -14,6 +14,7 @@ import {
   TournamentColorDot,
 } from '@myclash/ui';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
+import { boardOf } from '@myclash/types/screen-board';
 import { parseSideColors, type SideColors } from './parse-side-colors';
 import { mergeScores, type MatchScoreUpdate } from './match-scores-merge';
 import { countPoolFighters, isTeamPool } from './count-pool-fighters';
@@ -64,6 +65,14 @@ interface MatchRow {
   blue_club_abbrev: string | null;
   red_score: number | null;
   blue_score: number | null;
+  /**
+   * A duel bout's duels won, by the view's own names (0303), so a realtime row
+   * (`{ ...m, ...incoming }`) refreshes them; `duels` comes from the bout's copy (B10b) and a raw
+   * row never carries it.
+   */
+  red_round_wins: number;
+  blue_round_wins: number;
+  duels: boolean;
   /** The recorded winner — what the table bolds. Authoritative over the two
    *  scores, which a forfeit or an override can invert. */
   winner_registration_id: string | null;
@@ -199,7 +208,7 @@ export function MatchesTab({
     });
   }, [tournamentId, eventId, poolPhaseId, refreshKey]);
 
-  // Surgical sync: pull (id, status, red_score, blue_score) only and
+  // Surgical sync: pull (id, status, the scores, the round wins, the winner) only and
   // merge in place. Used by both the manual entry-point and the 30s
   // fallback poll. Object identity on unchanged rows lets React skip
   // the re-render → open <select> dropdowns stay open, no flicker.
@@ -593,8 +602,14 @@ export function MatchesTab({
                         // override can award the bout to the fighter behind on
                         // points, and this table bolded the other name.
                         const isCompleted = m.status === 'completed';
-                        const redScore = m.red_score ?? 0;
-                        const blueScore = m.blue_score ?? 0;
+                        // A list, not a live surface: a duel bout prints its duels won (call 37).
+                        const { red: redScore, blue: blueScore } = boardOf({
+                          redScore: m.red_score ?? 0,
+                          blueScore: m.blue_score ?? 0,
+                          redRoundWins: m.red_round_wins,
+                          blueRoundWins: m.blue_round_wins,
+                          duels: m.duels,
+                        });
                         const winnerSide = poolBoutWinner(m);
                         const isRedWinner = winnerSide === 'red';
                         const isBlueWinner = winnerSide === 'blue';

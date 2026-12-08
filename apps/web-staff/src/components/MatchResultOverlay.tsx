@@ -62,6 +62,11 @@ export interface MatchResultOverlayProps {
    */
   rounds?: ReadonlyArray<{ round: number; redScore: number; blueScore: number }>;
   /**
+   * A series of duels (the plan's `duels`): the score above is the duels won, and the small line
+   * under it says "Points per duel".
+   */
+  duels: boolean;
+  /**
    * "End match" is still on the tablet: the result is the tablet's own, and
    * the screen says the server has not confirmed it (operator ruling 11).
    */
@@ -73,7 +78,7 @@ export interface MatchResultOverlayProps {
    * own while an End at the doubles limit is not confirmed.
    */
   resultReason: string | null;
-  bestOf?: number;
+  roundsRun: boolean;
   currentRound?: number;
   scoringConfig: TournamentScoringConfig;
   matchFormat: MatchFormatConfig;
@@ -113,7 +118,7 @@ function NoWinner({ resultReason }: Pick<MatchResultOverlayProps, 'resultReason'
 }
 
 /** Winner (in their own side colour), a loss for both or a draw, then the score. */
-function ResultHeadline({
+export function ResultHeadline({
   redName,
   blueName,
   redScore,
@@ -124,6 +129,7 @@ function ResultHeadline({
   redColour,
   blueColour,
   rounds,
+  duels,
   resultReason,
   scoringConfig,
 }: Pick<
@@ -139,6 +145,7 @@ function ResultHeadline({
   | 'redColour'
   | 'blueColour'
   | 'rounds'
+  | 'duels'
   | 'scoringConfig'
 >) {
   const { t } = useI18n();
@@ -190,7 +197,7 @@ function ResultHeadline({
       </p>
       {rounds && rounds.length > 0 && (
         <p data-testid="match-result-rounds" className="mb-4 text-sm text-muted">
-          {t('scoring.result.roundPoints')}{' '}
+          {t(duels ? 'scoring.result.duelPoints' : 'scoring.result.roundPoints')}{' '}
           <span className="font-mono">
             {rounds.map((round) => `${round.redScore} – ${round.blueScore}`).join(' · ')}
           </span>
@@ -216,7 +223,7 @@ function BoutReview({
   redColour,
   blueColour,
   endReason,
-  bestOf,
+  roundsRun,
   currentRound,
   scoringConfig,
   matchFormat,
@@ -258,7 +265,7 @@ function BoutReview({
     matchFormat,
     phaseType,
     endReason,
-    bestOf,
+    roundsRun,
     currentRound,
     clockEvents: clockState?.events,
   });

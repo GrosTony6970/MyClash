@@ -4,7 +4,7 @@
  * dialogs' state, calls these, and re-exports them. What is pure lives in `lib/fighter-picker.ts`;
  * these read and write the tablet's store (Dexie), so they work with no network.
  */
-import type { MatchFormatConfig } from '@myclash/types';
+import type { MatchFormatConfig, SeriesPlan } from '@myclash/types';
 import { orderOf, placeOneOf, type DeclaredOrders } from '@myclash/types/lineups';
 import type { SwapCounters } from '@myclash/types/team-swap';
 import type { MatchInfo } from '../components/MatchView';
@@ -58,7 +58,8 @@ export function questionFor(
   occasion: WhoStartsOccasion,
 ): Promise<WhoStartsQuestion | null> {
   if (namedCorners(match).length === 0) return Promise.resolve(null);
-  return readStandingRows(match.id, boutTeamIds(match)).then(({ union, standing, orders }) =>
+  const duel = 'duel' in occasion ? occasion.duel : null;
+  return readStandingRows(match.id, boutTeamIds(match), duel).then(({ union, standing, orders }) =>
     questionOf(match, union, occasion, standing, orders),
   );
 }
@@ -73,7 +74,7 @@ export async function askOpenly(
   match: MatchInfo,
   occasion: WhoStartsOccasion,
   proceed: Proceed,
-  open: (question: WhoStartsQuestion) => void,
+  open: (question: WhoStartsQuestion, proceed: Proceed) => void,
 ): Promise<'not_saved' | undefined> {
   let question: WhoStartsQuestion | null;
   try {
@@ -82,7 +83,7 @@ export async function askOpenly(
     console.error('[pad] who is on could not be read on the tablet', err);
     return 'not_saved';
   }
-  if (question) open(question);
+  if (question) open(question, proceed);
   else await proceed();
   return undefined;
 }
@@ -90,10 +91,12 @@ export async function askOpenly(
 /**
  * What a tap may open (Call 21): today's question; the blind entry of both Orders, handed the
  * press; or the Start from the pair this tablet holds, which the tap awaits (the press included).
- * That Start reads the pair again as it writes (`startFromOrders`): the write decides.
+ * That Start reads the pair again as it writes (`startFromOrders`): the write decides. The
+ * question is handed the press its Confirm runs: the tap's, or the tap's behind a step of its own
+ * (duel 1 from a pair drops "Start without orders" first, `askThen`).
  */
 export interface AskOpens {
-  question: (question: WhoStartsQuestion) => void;
+  question: (question: WhoStartsQuestion, proceed: Proceed) => void;
   orders: (proceed: Proceed) => void;
   pair: () => Promise<unknown>;
 }
@@ -106,6 +109,10 @@ export interface AskOpens {
  * pair can live with the switch off): with the switch off, or an old API with none, a Start finds
  * the pair or asks as today. Every other tap, an individual bout and one named side ask as today
  * (`askOpenly`), with no read of the pair.
+ *
+ * A duel bout (slice 6, correction 6) asks "Who fights?" at every duel's Start, a pair or not:
+ * place 1 is its pre-choice there, never put on in silence. Only duel 1 with no pair opens the
+ * blind entry, as the bout's Start does.
  */
 export async function askThen(
   match: MatchInfo,
@@ -113,8 +120,9 @@ export async function askThen(
   proceed: Proceed,
   opens: AskOpens,
 ): Promise<'not_saved' | undefined> {
-  const starts = occasion.kind === 'start' || occasion.kind === 'round';
-  if (starts && namedCorners(match).length === 2) {
+  const opening = occasion.kind === 'start' || (occasion.kind === 'duel' && occasion.duel === 1);
+  let press = proceed;
+  if ((opening || occasion.kind === 'round') && namedCorners(match).length === 2) {
     let pair: DeclaredOrders | null;
     try {
       pair = await ordersIn(match.id, boutTeamIds(match));
@@ -122,16 +130,24 @@ export async function askThen(
       console.error(`[orders] the declared orders of bout ${match.id} could not be read`, err);
       return 'not_saved';
     }
-    if (pair) {
+    if (pair && occasion.kind !== 'duel') {
       await opens.pair();
       return undefined;
     }
-    if (occasion.kind === 'start' && blindApplies(match)) {
+    // Duel 1 from a pair: a pair clears "Start without orders" before the press (Call 9), as
+    // `startFromOrders` does, so the Start queues no skip.
+    if (pair) {
+      press = async () => {
+        await dropDraft(match.id);
+        return proceed();
+      };
+    }
+    if (!pair && opening && blindApplies(match)) {
       opens.orders(proceed);
       return undefined;
     }
   }
-  return askOpenly(match, occasion, proceed, opens.question);
+  return askOpenly(match, occasion, press, opens.question);
 }
 
 /** Each side's pick at place 1 of its Order (`placeOneOf`), red then blue; a side not listed none. */
@@ -255,15 +271,29 @@ export async function askSwapThen(
   return undefined;
 }
 
+/** The pad's one plan of the bout and its open round at a tap (`series.round`). */
+export interface RunningRound {
+  plan: SeriesPlan;
+  round: number;
+}
+
 /**
  * "Change fighter" for `corner`, carrying the swap due on that side at the tap, if any, and under
- * survivor the numbers used up, which its proposal skips.
+ * survivor the numbers used up, which its proposal skips. On a series of duels (`running`'s plan)
+ * it is "Wrong Fighter" in the open duel (ruling 1309): a Reserve takes only a duel not started
+ * (ruling 1243), and no swap is due on a duel bout (a swap rule beside duels is refused, T4), so
+ * nothing is read. `running` is REQUIRED (null: no plan known, the swap tests of before slice 6),
+ * so a caller that forgets it does not compile: it would ask a relay change on a duel bout.
  */
 export async function changeOccasion(
   match: MatchInfo,
   tap: SwapTap | null,
   corner: PickerCorner,
+  running: RunningRound | null,
 ): Promise<AskOccasion> {
+  if (running?.plan.duels) {
+    return { kind: 'wrong', corner, duel: running.round, rounds: running.plan.rounds };
+  }
   const due = tap ? await dueAtTap(match, tap.matchFormat, tap.counters) : [];
   const answer = due.find(({ color }) => color === corner)?.due;
   const usedUp = tap && usedUpOf(tap.matchFormat, tap.counters);

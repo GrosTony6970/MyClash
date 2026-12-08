@@ -230,6 +230,11 @@ describe('EventStatsService', () => {
       source_b_ref: 'seed 2',
       liceName: null,
       referees: [],
+      redRoundWins: 0,
+      blueRoundWins: 0,
+      duels: false,
+      currentRound: 1,
+      duelCount: null,
     };
     setupTables({
       events: {

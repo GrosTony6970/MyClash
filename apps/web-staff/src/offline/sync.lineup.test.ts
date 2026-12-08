@@ -281,7 +281,13 @@ describe('what the bout’s screen does not do with it', () => {
       serverPenalties: [],
       serverProtests: [],
     });
-    expect(pending).toEqual({ exchanges: [], penalties: [], protests: [], unpricedCardUuids: [] });
+    expect(pending).toEqual({
+      exchanges: [],
+      penalties: [],
+      protests: [],
+      unpricedCardUuids: [],
+      cardKeys: {},
+    });
   });
 
   it('the undo never takes it back', async () => {

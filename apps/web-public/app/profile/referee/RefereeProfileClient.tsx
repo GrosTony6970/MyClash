@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchRenewingLogin } from '@myclash/api-client';
 import { Card, SkillBadge, sideColorsForTokens } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { knownBoardOf } from '@myclash/types/screen-board';
 import {
   buildRefereeTree,
   eventKey,
@@ -568,13 +569,19 @@ const SIDE_LABEL = {
   blue: 'scoring.liveMatch.blue',
 } as const;
 
+/** A side's figure (slice 6, call 37, `knownBoardOf`): a duel bout's duels won, any other bout's
+ *  score. Null when the bout's scores are unknown. */
+function sideFigure(match: RefereeMatchRow, side: 'red' | 'blue'): number | null {
+  return knownBoardOf(match)?.[side] ?? null;
+}
+
 /** One fighter's line: a corner-coloured stripe + soft tint, the name, and the
  *  score — mirroring the bracket MatchCard's FighterRow. The winner is
  *  emphasised; a null score shows "-" so "unknown" stays distinct from a
  *  genuine 0. */
 function FighterLine({ match, side, t }: { match: RefereeMatchRow; side: 'red' | 'blue'; t: TFn }) {
   const name = side === 'red' ? match.redFighterName : match.blueFighterName;
-  const score = side === 'red' ? match.redScore : match.blueScore;
+  const score = sideFigure(match, side);
   const isWinner = match.winner === side;
   // This profile is a light surface, so a black/white side is clamped to stay
   // legible. `1a` is the tint's alpha in hex (~10%), matching the old /10.

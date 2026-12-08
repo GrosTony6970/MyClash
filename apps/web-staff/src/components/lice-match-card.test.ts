@@ -26,7 +26,11 @@ vi.mock('next/link', () => ({
     className?: string;
   }) => createElement('a', { href, className }, children),
 }));
-vi.mock('@myclash/next-i18n/client', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+// The card's words, in English: the duel pill reads "Duel 2 of 3".
+vi.mock('@myclash/next-i18n/client', async () => {
+  const { createTranslator, getMessages } = await import('@myclash/i18n');
+  return { useI18n: () => ({ t: createTranslator(getMessages('en')) }) };
+});
 vi.mock('../theme/ThemeProvider', () => ({
   useScoringTheme: () => ({ chromeScope: 'light', padScope: 'dark' }),
 }));
@@ -71,5 +75,57 @@ describe('LiceMatchCard', () => {
     const card = drawn({ ...BOUT, redColour: null, blueColour: null });
     expect(card).not.toContain(accentClassFor('green'));
     expect(card).not.toContain(accentClassFor('purple'));
+  });
+});
+
+/**
+ * The card's board by call 44 (slice 6 plan, B10c): the piste's bout card is a live surface. Lyon
+ * leads 1 duel to 0 and fights duel 2 of 3 at 3–2: the running duel's points and the duel pill. A
+ * finished duel bout shows its duels won; an individual best-of its score, as today; a list the
+ * tablet kept from before 6b (no `duels` key) its scores.
+ */
+describe('LiceMatchCard board', () => {
+  const DUEL_BOUT: LiceMatch = {
+    ...BOUT,
+    status: 'running',
+    redScore: 3,
+    blueScore: 2,
+    redRoundWins: 1,
+    blueRoundWins: 0,
+    duels: true,
+    currentRound: 2,
+    duelCount: 3,
+  };
+
+  /** The board's two numbers (`3–2`), and the pill's words. */
+  const board = (match: LiceMatch) => {
+    const card = drawn(match).replace(/<!-- -->/g, '');
+    const score = /(\d+)<span class="text-muted">–<\/span>(\d+)/.exec(card);
+    const pill = /data-testid="duel-pill"[^>]*>(.*?)<\/span><\/span>/.exec(card)?.[1] ?? null;
+    return {
+      score: score ? `${score[1]}–${score[2]}` : null,
+      pill: pill === null ? null : pill.replace(/<[^>]+>/g, ''),
+    };
+  };
+
+  it('a running duel bout: its duel’s points and the pill', () => {
+    expect(board(DUEL_BOUT)).toEqual({ score: '3–2', pill: 'Duel 2 of 3 · 1–0' });
+  });
+
+  it('a finished duel bout: its duels won, no pill', () => {
+    const done = { ...DUEL_BOUT, status: 'completed', redRoundWins: 2, blueRoundWins: 1 };
+    expect(board(done)).toEqual({ score: '2–1', pill: null });
+  });
+
+  it('an individual best-of keeps its score (the anti-goal)', () => {
+    expect(board({ ...DUEL_BOUT, duels: false, duelCount: null })).toEqual({
+      score: '3–2',
+      pill: null,
+    });
+  });
+
+  it('a list kept from before 6b (no duels key) shows its scores', () => {
+    const { duels: _flag, redRoundWins: _r, blueRoundWins: _b, ...kept } = DUEL_BOUT;
+    expect(board({ ...kept, status: 'completed' })).toEqual({ score: '3–2', pill: null });
   });
 });

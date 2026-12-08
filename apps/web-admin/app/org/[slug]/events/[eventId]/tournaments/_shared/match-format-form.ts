@@ -7,6 +7,7 @@
 
 import type { RulesStart } from '@myclash/types';
 import type { TeamSwapRule } from '@myclash/types/team-swap';
+import type { TeamDuels } from '@/lib/duel-seats';
 import type { LevelAtTimeChains } from '../new/_wizard/LevelAtTimeEditor';
 import type { RulesFormSpec } from './useEffectiveRules';
 
@@ -35,6 +36,8 @@ export interface WizardMatchFormat {
    * to remove it, and a rule chosen from none whole (`patchOf`: null is no object to diff).
    */
   teamSwap: TeamSwapRule | null;
+  /** A team Tournament's series of duels; null for none, and null sent removes it (slice 6). */
+  teamDuels: TeamDuels | null;
 }
 
 /**
@@ -87,6 +90,7 @@ export function matchFormatForm(rules: RulesStart): WizardMatchFormat {
       finals: mf.levelAtTime.finals,
     },
     teamSwap: mf.teamSwap ?? null,
+    teamDuels: mf.teamDuels ?? null,
   };
 }
 

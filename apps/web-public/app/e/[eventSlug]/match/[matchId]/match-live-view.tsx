@@ -10,6 +10,7 @@ import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
 import { useI18n } from '@myclash/next-i18n/client';
 import { resolveMatchWinner } from '@myclash/types';
+import { liveBoardOf } from '@myclash/types/screen-board';
 import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { BoutScorers } from '@myclash/types/public-team';
@@ -17,11 +18,13 @@ import { useMatchLiveChannel } from './use-match-live-channel';
 import { useMatchOrders } from './use-match-orders';
 import { OrdersReveal } from './orders-reveal';
 import { MatchEventFeed } from './match-event-feed';
+import { SeriesBreak, SeriesCounter } from './series-lines';
 import { SideLabel, teamHref } from './side-label';
 import { WhoScored } from './who-scored';
 import { liveSheet } from './who-scored-read';
 import {
   mapMatchRow,
+  summaryPlanOf,
   type ExchangeRow,
   type MatchPenaltyRow,
   type MatchProtest,
@@ -71,6 +74,10 @@ function ScoreBoard({
   // stored one is an internal sort key a visitor cannot read. Empty when the
   // summary could not be read, and then no line is drawn.
   const label = summary.roundCode;
+  // The main board is a live surface (call 44): a running duel bout shows its open duel's points
+  // (the pill above says which duel), a completed one its duels won. Any other bout: its score.
+  const plan = summaryPlanOf(summary);
+  const board = liveBoardOf({ ...match, duels: plan.duels, duelCount: plan.rounds });
 
   // Score emphasis: when there's a winner, the loser's score drops to the muted ink and the
   // winner keeps the side colour; otherwise both keep it. The loser was the side colour at 40%,
@@ -101,19 +108,7 @@ function ScoreBoard({
         </p>
       )}
 
-      {summary.bestOf > 1 && (
-        <p className="mb-3 text-center text-xs font-bold tracking-wide text-info">
-          {t('scoring.rounds.counter', {
-            current: String(match.currentRound),
-            total: String(summary.bestOf),
-          })}
-          {' · '}
-          {t('scoring.rounds.seriesTally')}{' '}
-          <span style={scoreStyle('red')}>{match.redRoundWins}</span>
-          <span className="text-muted">–</span>
-          <span style={scoreStyle('blue')}>{match.blueRoundWins}</span>
-        </p>
-      )}
+      <SeriesCounter match={match} summary={summary} colors={colors} />
 
       <div className="flex items-start justify-between gap-4">
         {/* Red side */}
@@ -122,7 +117,7 @@ function ScoreBoard({
             className={`text-6xl font-bold tabular-nums ${scoreClass('red')}`}
             style={bigScoreStyle('red')}
           >
-            {match.redScore}
+            {board.red}
           </span>
           <SideLabel
             name={summary.redName || t('scoring.liveMatch.red')}
@@ -143,7 +138,7 @@ function ScoreBoard({
             className={`text-6xl font-bold tabular-nums ${scoreClass('blue')}`}
             style={bigScoreStyle('blue')}
           >
-            {match.blueScore}
+            {board.blue}
           </span>
           <SideLabel
             name={summary.blueName || t('scoring.liveMatch.blue')}
@@ -158,11 +153,7 @@ function ScoreBoard({
 
       {/* Meta: winner, start/end, referee, status */}
       <div className="mt-5 flex flex-col items-center gap-1 border-t border-border pt-4 text-center">
-        {summary.bestOf > 1 && match.awaitingRoundAdvance && (
-          <p className="text-sm font-bold text-info">
-            {t('scoring.rounds.roundComplete', { round: String(match.currentRound) })}
-          </p>
-        )}
+        <SeriesBreak match={match} summary={summary} />
         {winnerName && (
           <p className="text-lg font-black text-foreground">
             🏆 <TeamChip colour={winnerColour} />

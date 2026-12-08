@@ -9,7 +9,7 @@
 import 'fake-indexeddb/auto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DEFAULT_MATCH_FORMAT_CONFIG, type MatchFormatConfig } from '@myclash/types';
+import { DEFAULT_MATCH_FORMAT_CONFIG, bestOfPlan, type MatchFormatConfig } from '@myclash/types';
 import type { ExchangeRow } from '@myclash/ui';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { MatchInfo } from '../components/MatchView';
@@ -98,7 +98,7 @@ const viewNow = (match: MatchInfo, matchFormat: MatchFormatConfig, screen: Scree
 
 /** Two draws: the first with the hit queued, the second once it was sent, the row still old. */
 function twoDraws(match: MatchInfo, format: MatchFormatConfig, first: Screen, second: Screen) {
-  const at = { held: false, bestOf: match.bestOf ?? 1, read: match };
+  const at = { held: false, plan: bestOfPlan(match.bestOf ?? 1), read: match };
   const memory: SeriesMemory = showSeries(viewNow(match, format, first), null, at);
   return showSeries(viewNow(match, format, second), memory, at).view;
 }
@@ -154,6 +154,7 @@ const changeAt = (match: MatchInfo, matchFormat: MatchFormatConfig, series: PadS
       },
     },
     'red',
+    null,
   );
 
 describe('with no memory, the count is the round shown’s rows, placed as `padSeries` places them', () => {

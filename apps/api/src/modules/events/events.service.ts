@@ -161,7 +161,16 @@ import {
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason } from '../../common/log-reason';
+import type { ListBoard } from '@myclash/types/screen-board';
+import { boutsOfSlots } from '../matches/bouts-of-slots';
+import {
+  LIST_BOARD_ROUNDS,
+  LIST_BOARD_RULES,
+  listBoardOf,
+  NO_BOUT_BOARD,
+} from '../matches/list-board';
 
 /**
  * Distinct people with an ACTIVE registration across the event, deduped by
@@ -1820,6 +1829,8 @@ export class EventsService {
       .from('matches')
       .select(
         'id, status, scheduled_at, match_number_label, red_score, blue_score, winner_registration_id, winner_team_id, pool_id, lice_id, ' +
+          // Each bout's board (slice 6, call 36): its round wins, its copy, its phase.
+          `${LIST_BOARD_ROUNDS}, ${LIST_BOARD_RULES}, phases(type), ` +
           'red:registrations!matches_red_registration_id_fkey(id, persons(given_name, family_name, clubs(name, abbreviation))), ' +
           'blue:registrations!matches_blue_registration_id_fkey(id, persons(given_name, family_name, clubs(name, abbreviation))), ' +
           `${TEAM_SIDE_EMBEDS}, ` +
@@ -1881,6 +1892,7 @@ export class EventsService {
             ...publicPoolBoutSides(m),
             redScore: m.red_score,
             blueScore: m.blue_score,
+            ...listBoardOf(m),
             liceName: m.lices?.name ?? null,
             liceColorHex: m.lices?.color_hex ?? null,
           })),
@@ -2949,21 +2961,22 @@ export class EventsService {
     const byMatch = new Map<string, PublicRefereeChip[]>();
     if (matchIds.length === 0) return byMatch;
 
-    const { data: assignments, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select('match_id, role, status, person_id')
-      .eq('event_id', eventId)
-      .eq('scope_type', 'match')
-      .in('match_id', matchIds)
-      .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-
-    const rows = (assignments ?? []) as Array<{
+    // In pieces, as the bracket's bouts (a bracket of 256 has 255 bouts); a refusal a fault.
+    const rows = await readEveryRowOfListOrFault<{
+      id: string;
       match_id: string | null;
       role: string | null;
       status: string;
       person_id: string | null;
-    }>;
+    }>('the read of referee_assignments', matchIds, (ids) =>
+      this.supabase.service
+        .from('referee_assignments')
+        .select('id, match_id, role, status, person_id')
+        .eq('event_id', eventId)
+        .eq('scope_type', 'match')
+        .in('match_id', ids)
+        .in('status', ['assigned', 'confirmed', 'pending']),
+    );
     if (rows.length === 0) return byMatch;
 
     const { nameById, colorById, skillNameById } = await this.resolveRefereeChipMaps(rows);
@@ -3015,37 +3028,40 @@ export class EventsService {
         blue_score: number | null;
         match_number_label: string | null;
         liceName: string | null;
+        board: ListBoard;
       }
     >();
-    if (slotIds.length > 0) {
-      const { data: matchRows } = await this.supabase.service
-        .from('matches')
-        .select(
-          'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, match_number_label, lice_id, lices(name)',
-        )
-        .in('bracket_slot_id', slotIds);
-      for (const m of (matchRows ?? []) as unknown as Array<{
-        id: string;
-        bracket_slot_id: string;
-        status: string;
-        red_score: number | null;
-        blue_score: number | null;
-        winner_registration_id: string | null;
-        winner_team_id: string | null;
-        match_number_label: string | null;
-        lices: { name: string | null } | null;
-      }>) {
-        matchBySlot.set(m.bracket_slot_id, {
-          id: m.id,
-          status: m.status,
-          red_score: m.red_score,
-          blue_score: m.blue_score,
-          winner_registration_id: m.winner_registration_id,
-          winner_team_id: m.winner_team_id,
-          match_number_label: m.match_number_label,
-          liceName: m.lices?.name ?? null,
-        });
-      }
+    // A fault is not "no bout played": the bracket would show every slot unfought. In pieces: a
+    // bracket of 256 has 255 slots.
+    const matchRows = await boutsOfSlots<{
+      id: string;
+      bracket_slot_id: string;
+      status: string;
+      red_score: number | null;
+      blue_score: number | null;
+      winner_registration_id: string | null;
+      winner_team_id: string | null;
+      match_number_label: string | null;
+      lices: { name: string | null } | null;
+    }>(
+      this.supabase.service,
+      'id, bracket_slot_id, status, red_score, blue_score, winner_registration_id, winner_team_id, match_number_label, lice_id, lices(name), ' +
+        // Each bout's board (slice 6, call 36): its round wins, its copy, its phase.
+        `${LIST_BOARD_ROUNDS}, ${LIST_BOARD_RULES}, phases(type)`,
+      slotIds,
+    );
+    for (const m of matchRows) {
+      matchBySlot.set(m.bracket_slot_id, {
+        id: m.id,
+        status: m.status,
+        red_score: m.red_score,
+        blue_score: m.blue_score,
+        winner_registration_id: m.winner_registration_id,
+        winner_team_id: m.winner_team_id,
+        match_number_label: m.match_number_label,
+        liceName: m.lices?.name ?? null,
+        board: listBoardOf(m),
+      });
     }
 
     type Club = { name: string | null; abbreviation: string | null };
@@ -3056,16 +3072,18 @@ export class EventsService {
           .filter((v): v is string => Boolean(v)),
       ),
     );
+    // In pieces, a refusal a fault: read as none, every Fighter of the bracket went unnamed.
+    const regRows = await readEveryRowOfListOrFault<Record<string, unknown>>(
+      'the read of registrations',
+      regIds,
+      (ids) =>
+        this.supabase.service
+          .from('registrations')
+          .select('id, persons(given_name, family_name, clubs(name, abbreviation))')
+          .in('id', ids),
+    );
     const regById = new Map<string, RegistrationEmbed<Club>>();
-    if (regIds.length > 0) {
-      const { data: regRows } = await this.supabase.service
-        .from('registrations')
-        .select('id, persons(given_name, family_name, clubs(name, abbreviation))')
-        .in('id', regIds);
-      for (const r of (regRows ?? []) as unknown as RegistrationEmbed<Club>[]) {
-        regById.set(r.id, r);
-      }
-    }
+    for (const r of regRows as unknown as RegistrationEmbed<Club>[]) regById.set(r.id, r);
 
     // Referees per bracket match (scope_type='match'), mirroring the pool footer.
     const matchIds = Array.from(new Set(Array.from(matchBySlot.values()).map((m) => m.id)));
@@ -3081,6 +3099,7 @@ export class EventsService {
         ...bracketSlotSides(s, match, regById, (club) => club?.abbreviation ?? club?.name ?? null),
         redScore: match?.red_score ?? null,
         blueScore: match?.blue_score ?? null,
+        ...(match?.board ?? NO_BOUT_BOARD),
         // Forfeits can complete a match with the lower score winning — the
         // final ranking must read the recorded winner, not compare scores.
         winnerRegistrationId: match?.winner_registration_id ?? null,

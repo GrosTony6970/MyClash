@@ -77,6 +77,18 @@ describe('check-scan-subpath: the root never reaches the team lines', () => {
     expect(result.stderr).toContain(said);
   });
 
+  // Slice 6, review B8 I2: the series' sums are the API's; a screen's board is screen-board's.
+  it('passes a root that reaches the screen board, and names one that reaches the series sums', () => {
+    const screen = tv('require("@myclash/types/screen-board");');
+    expect(run(LAZY, ROOT, screen).status).toBe(0);
+
+    const result = run(LAZY, ROOT, tv('require("@myclash/types/series-board");'));
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "components/tv.js requires @myclash/types/series-board: the API's code must stay off the root",
+    );
+  });
+
   it('follows the walk past the first file: a leak in a module the root reaches through another', () => {
     const files = { ...tv(''), 'utils/flow.js': 'require("../team-show");' };
     const result = run(LAZY, ROOT, files);

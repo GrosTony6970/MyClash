@@ -20,6 +20,7 @@ function chart(more: Partial<MatchFormatConfig>) {
     redSideId: 'r',
     blueSideId: 'b',
     phaseType: 'pool',
+    roundsRun: false,
     matchFormat: { ...DEFAULT_MATCH_FORMAT_CONFIG, ...more },
   });
   const styles = BOUT_FLOW_STYLES.compact;

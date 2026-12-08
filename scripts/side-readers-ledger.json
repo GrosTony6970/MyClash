@@ -57,13 +57,18 @@
     },
     "apps/api/src/modules/fighters/fighters.service.ts": {
       "verdict": "individual-only",
-      "hits": 58,
-      "why": "one person's history and profile; personal statistics and profile history from team Matches are a non-goal"
+      "hits": 51,
+      "why": "one person's history and profile; personal statistics and profile history from team Matches are a non-goal. A referee's own history names a team side by its team (`refereeBoutSides`, referee-bouts.ts); this file reads the Registration names of a Fighter's side only"
     },
     "apps/api/src/modules/fighters/recent-matches.ts": {
       "verdict": "individual-only",
       "hits": 11,
       "why": "one person's recent bouts; personal statistics and profile history from team Matches are a non-goal"
+    },
+    "apps/api/src/modules/fighters/referee-bouts.ts": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the bout read of a referee's own history (slice 6, B10d) reads both kinds of each side and both winner columns; `refereeBoutSides` names a team side through `sideLabel` (`TEAM_SIDE_EMBEDS`), a Fighter's by her Registration's name, and the winner through `resolveMatchWinner` with each side keyed by `sideKey`"
     },
     "apps/api/src/modules/fighters/referee-stats.ts": {
       "verdict": "no-side-read",
@@ -713,8 +718,13 @@
     },
     "apps/web-staff/src/offline/pending-events.ts": {
       "verdict": "side-key",
-      "hits": 5,
-      "why": "a queued card's and protest's row names its one side, the other null, never '' (`:97`-`:98`, `:242`-`:243`, call 10); a card is priced by its `sideKey` (`:202`); the chips, the caption and the provisional score place each row by side key with `isRowOfSide` (`:300`, `:324`, `:379`-`:380`)"
+      "hits": 4,
+      "why": "a queued card's and protest's row names its one side, the other null, never '' (`:100`-`:101`, `:254`-`:255`, call 10); a card is priced by its `sideKey` (`queuedCardOf`, `price-queued-cards.ts`); the chips, the caption and the provisional score place each row by side key with `isRowOfSide` (`:312`, `:336`, `:391`-`:392`)"
+    },
+    "apps/web-staff/src/offline/price-queued-cards.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "a queued card is priced by its side key (`queuedCardOf`, `:94`, `sideKey`); on a series of duels a team's card by its Fighter's key inside its team (`ladderOf`, `duel-card-key.ts`, ruling 1244), a relay team as one (ruling 976)"
     },
     "apps/web-staff/src/offline/queued-side.ts": {
       "verdict": "side-key",
@@ -724,7 +734,7 @@
     "apps/web-staff/src/offline/resolve-entry-card.ts": {
       "verdict": "side-key",
       "hits": 1,
-      "why": "a held card's row names its side by Registration or team (`:33`-`:34`); the held priors are matched to a side key with `isRowOfSide` (`:59`), a team's of this Match only (ruling 976)"
+      "why": "a held card's row names its side by Registration or team (`:34`-`:35`); the held priors are matched to a side key with `isRowOfSide` (`:65`), a team's of this Match only (ruling 976); on a series of duels each also carries its Fighter's key (`cardKeys`)"
     },
     "packages/db/migrations/0001_init.sql": {
       "verdict": "no-side-read",
@@ -895,6 +905,11 @@
       "verdict": "side-key",
       "hits": 4,
       "why": "0295's colour swap again: each side moves whole, its Registration and its team together, and each hit's two slot stamps with its colour; a card's and a protest's stamp names no colour, so it does not move"
+    },
+    "packages/db/migrations/0303_query_matches_round_wins.sql": {
+      "verdict": "no-side-read",
+      "hits": 5,
+      "why": "0284's view again, with each colour's round wins appended: projects each side's Registration and team columns and names whichever is set (COALESCE, `:50`-`:51`); it keys and compares no side, its readers key a side with `sideKey`"
     },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",

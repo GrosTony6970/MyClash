@@ -6,6 +6,8 @@
  * A round press is no hit and no clock press. With no words of its own a held
  * "Start round 2" would read "Queued entry" with "Discard this hit?".
  */
+import { createTranslator } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/staff';
 import { describe, expect, it } from 'vitest';
 import { canSendAgain } from '../offline/can-send-again';
 import { discardQuestion, heldRoundLabel, heldRowNotice, heldWhoLine } from './held-hit';
@@ -68,6 +70,8 @@ describe('why a round press is held', () => {
     ['pressed_before_reopen', 'scoring.quarantine.roundBeforeReopen'],
     ['time_not_finished', 'scoring.level.refusedTimeNotFinished'],
     ['event_results_frozen', 'scoring.quarantine.eventOver'],
+    ['duel_lost_not_duels', 'scoring.quarantine.duelLostNotDuels'],
+    ['duel_lost_both_extra', 'scoring.quarantine.duelLostBothExtra'],
   ])('%s is said in the pad’s words, as of a round', (code, key) => {
     expect(heldReason(held(code, 'round'), t)).toBe(key);
   });
@@ -96,6 +100,35 @@ describe('why a round press is held', () => {
     'Retry is offered for %s: another device may close or open the round meanwhile',
     (code) => {
       expect(canSendAgain({ rejectedReason: '', rejectedCode: code })).toBe(true);
+    },
+  );
+});
+
+describe('a "Duel lost" the server refused (slice 6 B4, correction 8)', () => {
+  const en = createTranslator(messages.en);
+  const fr = createTranslator(messages.fr);
+
+  it('says it in English and in French, and says to discard it', () => {
+    expect(en('scoring.quarantine.duelLostNotDuels')).toBe(
+      'This bout is not a series of duels, so the server did not apply this round action. Discard it, then check the bout with an organiser.',
+    );
+    expect(fr('scoring.quarantine.duelLostNotDuels')).toBe(
+      'Ce match n’est pas une série de duels : le serveur n’a pas appliqué cette action sur la manche. Supprimez-la, puis vérifiez le match avec un organisateur.',
+    );
+    expect(en('scoring.quarantine.duelLostBothExtra')).toBe(
+      'The extra duel cannot end with nobody, so the server did not apply this round action. Discard it. Each team picks a Fighter, or an organiser records a forfeit.',
+    );
+    expect(fr('scoring.quarantine.duelLostBothExtra')).toBe(
+      'Le duel supplémentaire ne peut pas finir sans combattant : le serveur n’a pas appliqué cette action sur la manche. Supprimez-la. Chaque équipe choisit un combattant, ou un organisateur enregistre un forfait.',
+    );
+  });
+
+  // Review B4, Minor 5: a resend gets the same answer (the format or the chain does not move with
+  // it), and the row holds back every later row of the bout: Discard alone, no Retry.
+  it.each(['duel_lost_not_duels', 'duel_lost_both_extra'])(
+    '%s offers no Retry: the row is discarded',
+    (code) => {
+      expect(canSendAgain({ rejectedReason: '', rejectedCode: code, kind: 'round' })).toBe(false);
     },
   );
 });

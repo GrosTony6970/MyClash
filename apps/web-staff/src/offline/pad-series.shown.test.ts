@@ -7,6 +7,7 @@
  * open. The screen must not keep "closed" for ever. (2) The official takes
  * back the hit that closed a round: the round is open again.
  */
+import { bestOfPlan } from '@myclash/types';
 import { describe, expect, it } from 'vitest';
 import { padSeries, type PadSeries } from './pad-series';
 import { ROUND_1, bout, closedRound, hit } from './pad-series.fixtures';
@@ -17,7 +18,7 @@ const READ_A = { read: 'a' };
 const READ_B = { read: 'b' };
 
 const draw = (now: PadSeries, memory: SeriesMemory | null, read: unknown, held = false) =>
-  showSeries(now, memory, { held, bestOf: 3, read });
+  showSeries(now, memory, { held, plan: bestOfPlan(3), read });
 
 /** Red reached the cap in round 1 on the tablet. */
 const closedOnTablet = padSeries(bout({ queued: [hit('red', 5, 1)] }));

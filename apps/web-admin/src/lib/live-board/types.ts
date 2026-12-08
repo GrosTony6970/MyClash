@@ -3,6 +3,8 @@
 // state. There is no shared package copy — diff the two files whenever either
 // side changes.
 
+import type { ListBoard } from '@myclash/types/screen-board';
+
 export interface BoardReferee {
   name: string;
   roleLabel: string | null;
@@ -15,7 +17,11 @@ export interface BoardReferee {
   status: string;
 }
 
-export interface BoardMatch {
+/**
+ * A bout on the board. Its board fields (`ListBoard`, slice 6): a running duel bout shows its open
+ * duel's points with the pill "Duel N of M · a–b", a finished one its duels won (call 44).
+ */
+export interface BoardMatch extends ListBoard {
   id: string;
   /** The Fighter's or the team's name; null while the side is not known. */
   redFighterName: string | null;
@@ -132,11 +138,17 @@ export interface LiveBoardPayload {
   eventSlug: string;
 }
 
-/** A realtime `matches` UPDATE, narrowed to the fields the board patches. */
+/**
+ * A realtime `matches` UPDATE, narrowed to the fields the board patches. A raw row carries no duel
+ * flag and no duel count: those stay the last poll's (race 6b-8).
+ */
 export interface MatchChange {
   id: string;
   redScore?: number;
   blueScore?: number;
+  redRoundWins?: number;
+  blueRoundWins?: number;
+  currentRound?: number;
   status?: string;
   round?: number | null;
 }

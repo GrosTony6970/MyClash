@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { sideStyle, TeamChip } from '@myclash/ui';
+import { DuelPill, sideStyle, TeamChip } from '@myclash/ui';
+import { liveBoardOf } from '@myclash/types/screen-board';
+import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceMatch } from '../../../../src/components/lice-match-types';
 import { isLiveStatus } from '../../../../src/components/partition-lice-matches';
 import { CornerDot } from '../../../../src/components/CornerDot';
@@ -67,6 +69,38 @@ function FighterLines({
 }
 
 /**
+ * The card's board, a live surface (call 44): a running duel bout shows its duel's points and the
+ * duel pill, a finished one its duels won. A list kept from before 6b has no board fields: its
+ * scores, as before.
+ */
+function CardBoard({ match, colors }: { match: LiceMatch; colors: { red: string; blue: string } }) {
+  const { t } = useI18n();
+  const board = liveBoardOf({
+    ...match,
+    currentRound: match.currentRound ?? null,
+    duelCount: match.duelCount ?? null,
+  });
+  return (
+    <>
+      <p className="flex items-center gap-1 font-mono text-lg font-bold leading-none tabular-nums text-foreground">
+        <CornerDot hex={colors.red} />
+        {board.red}
+        <span className="text-muted">–</span>
+        {board.blue}
+        <CornerDot hex={colors.blue} />
+      </p>
+      {board.pill && (
+        <DuelPill
+          pill={board.pill}
+          t={t}
+          className="font-mono text-xs font-bold tabular-nums text-foreground-secondary"
+        />
+      )}
+    </>
+  );
+}
+
+/**
  * One bout on the piste, as a tappable row.
  *
  * `compact` is the "all matches" variant — same information, tighter type, so a
@@ -104,15 +138,7 @@ export function LiceMatchCard({ match, compact = false }: { match: LiceMatch; co
           <RefereeChipLine referees={match.referees ?? []} />
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          {showScore && (
-            <p className="flex items-center gap-1 font-mono text-lg font-bold leading-none tabular-nums text-foreground">
-              <CornerDot hex={redColor} />
-              {match.redScore}
-              <span className="text-muted">–</span>
-              {match.blueScore}
-              <CornerDot hex={blueColor} />
-            </p>
-          )}
+          {showScore && <CardBoard match={match} colors={{ red: redColor, blue: blueColor }} />}
           {time && (
             <p className="font-mono text-sm tabular-nums text-foreground-secondary">{time}</p>
           )}

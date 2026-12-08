@@ -98,6 +98,8 @@ interface ScoringColumnProps {
   scoring: MatchScoringData;
   /** "Change fighter" of a team with a named member: it sits on the team's `OnPisteLine`. */
   changeFighter?: ReactNode;
+  /** "Duel lost" of a team side of a series of duels, named or not (`DuelLostButton`). */
+  duelLost?: ReactNode;
   /** "Swap done" of a team with no names, under its name (`SwapDoneButton`). */
   swapDone?: ReactNode;
 }
@@ -153,6 +155,7 @@ export function ScoringColumn({
   onPenaltyRecorded,
   scoring,
   changeFighter,
+  duelLost,
   swapDone,
 }: ScoringColumnProps) {
   const { t } = useI18n();
@@ -344,6 +347,7 @@ export function ScoringColumn({
       <OnPisteLine side={boutSide} rows={scoring.lineups}>
         {!readOnly && changeFighter}
       </OnPisteLine>
+      {!readOnly && duelLost}
       {!readOnly && swapDone}
 
       {/* Card-counter chips (ruleset-driven), then the protest button: the chips
@@ -608,7 +612,7 @@ function PenaltyEntryRow({
   groupLabel: string;
   disabled: boolean;
   onClick: () => void;
-  /** Resolved by the caller — see `resolveCard` in usePenalties. */
+  /** Resolved by the caller — see `resolveCard` in useMatchScoringData. */
   card: PenaltyCard | undefined;
 }) {
   return (

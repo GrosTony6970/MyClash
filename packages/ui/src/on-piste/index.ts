@@ -7,6 +7,7 @@
  * tree-shaking).
  */
 import type { OnPiste } from '@myclash/types/lineups';
+import type { DuelSide } from '@myclash/types/public-team';
 import type { Translator } from '../types/translator';
 
 /**
@@ -17,4 +18,15 @@ export function onPisteLabel(onPiste: OnPiste | null, t: Translator): string {
   if (onPiste === null) return '—';
   if (onPiste.removed) return t('scoring.onPiste.removedSeat', { position: onPiste.position });
   return onPiste.name ?? t('scoring.onPiste.emptySeat', { position: onPiste.position });
+}
+
+/**
+ * Who fought one side of a closed duel (slice 6 plan, call 23), by the same words: the name,
+ * "Fighter 2" on a seat with no name, "Seat 2 (removed)"; "—" for a side the reader does not know,
+ * and for a side with no number (past its seats, the extra duel, call 17). The TV's duel strip and
+ * the bout page's list of duels ask here.
+ */
+export function duelSideLabel(side: DuelSide | null, t: Translator): string {
+  if (side === null || side.position === null) return '—';
+  return onPisteLabel({ ...side, position: side.position, teamSlotId: null }, t);
 }

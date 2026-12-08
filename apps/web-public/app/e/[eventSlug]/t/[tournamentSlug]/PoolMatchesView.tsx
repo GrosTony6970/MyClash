@@ -28,6 +28,7 @@ import {
   resolveMatchWinner,
   type TournamentSideColor,
 } from '@myclash/types';
+import { knownBoardOf, type ListBoard } from '@myclash/types/screen-board';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -36,8 +37,11 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { naturalCompare } from './pool-matches-sort';
 import { matchesQuery } from './pool-matches-filter';
 
-/** One bout of the public Pool read (`publicPoolBoutSides`): a Fighter's or a team's. */
-interface PoolMatch {
+/**
+ * One bout of the public Pool read (`publicPoolBoutSides`): a Fighter's or a team's. Its board
+ * fields (`ListBoard`): the list prints a duel bout's duels won (call 37).
+ */
+interface PoolMatch extends Pick<ListBoard, 'redRoundWins' | 'blueRoundWins' | 'duels'> {
   matchId: string;
   roundCode: string;
   status: string;
@@ -367,6 +371,8 @@ export function PoolMatchesView({
                     const redIsYou = isOwnSide(m.redSideId, highlightSideId);
                     const blueIsYou = isOwnSide(m.blueSideId, highlightSideId);
                     const youRow = redIsYou || blueIsYou;
+                    // A list, not a live surface: a duel bout prints its duels won (call 37).
+                    const board = knownBoardOf(m);
                     return (
                       <tr
                         key={m.matchId}
@@ -423,14 +429,14 @@ export function PoolMatchesView({
                             winner === 'red' ? 'font-bold text-foreground' : ''
                           }`}
                         >
-                          {m.redScore ?? '—'}
+                          {board?.red ?? '—'}
                         </td>
                         <td
                           className={`px-2 py-2 text-center font-mono ${
                             winner === 'blue' ? 'font-bold text-foreground' : ''
                           }`}
                         >
-                          {m.blueScore ?? '—'}
+                          {board?.blue ?? '—'}
                         </td>
                         <td className="px-4 py-2">
                           <span className="flex min-w-0 items-center gap-2">

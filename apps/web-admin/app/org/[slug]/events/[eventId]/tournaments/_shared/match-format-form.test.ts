@@ -91,6 +91,29 @@ describe('the swap rule (slice 3a, call 6)', () => {
   });
 });
 
+describe('the series of duels (slice 6, B11b)', () => {
+  const DUELS = {
+    pool: { count: 4, fightAll: true },
+    bracket: { count: 3, fightAll: false },
+    finals: { count: 3, fightAll: false },
+  };
+  const WITH_DUELS = { ...RULES, matchFormat: normalizeMatchFormatConfig({ teamDuels: DUELS }) };
+
+  it('reads none as null, and a stored series as itself', () => {
+    expect(matchFormatForm(RULES).teamDuels).toBeNull();
+    expect(matchFormatForm(WITH_DUELS).teamDuels).toEqual(DUELS);
+  });
+
+  it('sends the series in the body, and "off" as null, which a JSON body keeps', () => {
+    const on = matchFormatBody(matchFormatForm(WITH_DUELS));
+    expect(on['rulesetConfig']).toMatchObject({ matchFormat: { teamDuels: DUELS } });
+    const off = matchFormatBody({ ...matchFormatForm(WITH_DUELS), teamDuels: null });
+    expect(JSON.parse(JSON.stringify(off))).toMatchObject({
+      rulesetConfig: { matchFormat: { teamDuels: null } },
+    });
+  });
+});
+
 describe('matchFormatBody', () => {
   it('sends the match format under the settings and the afterblow mode under the scoring', () => {
     const body = matchFormatBody(matchFormatForm(RULES));

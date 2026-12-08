@@ -9,12 +9,14 @@ import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
+import { DuelLostButton } from './DuelLostButton';
 import { SwapDueDialog } from './SwapDueDialog';
 import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
-import { ChangeFighterButton } from './ChangeFighterButton';
+import { ChangeFighterButton, fighterButtonLabel, fighterButtonLive } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
 import { changeFighterLive, namedCorners, type PickerCorner } from '../lib/fighter-picker';
+import { startOccasion } from '../lib/duel-picker';
 import { bothTeams, survivorEndOf, swapDoneCorners, type SwapTap } from '../lib/swap-cue';
 import { useSwapAnswers } from '../hooks/useSwapAnswers';
 import { useSwapCue } from '../hooks/useSwapCue';
@@ -22,6 +24,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useLevelStep } from '../hooks/useLevelStep';
 import { usePadClock } from '../hooks/usePadClock';
 import { useFighterPicker } from '../hooks/useFighterPicker';
+import { lossOutcomeOf, useDuelLost } from '../hooks/useDuelLost';
 import { useBlindOrders } from '../hooks/useBlindOrders';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
@@ -52,7 +55,7 @@ import { useMatchScoringData } from '../hooks/useMatchScoringData';
 import { usePadNeighbours } from '../hooks/usePadNeighbours';
 import type { ClockState } from './MatchClock';
 import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
-import { protestRulesOf } from '@myclash/types';
+import { boutPlanOf, protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { editionOf } from '../lib/bout-edition';
@@ -281,6 +284,20 @@ export function MatchView({
     matchFormat,
     stale: configStale,
   } = useMemo(() => rulesOnPad(match.rules, heldConfig), [match.rules, heldConfig]);
+  // The pad's one plan of the bout (slice 6, call 30): from its summary and the format above, so a
+  // series of duels comes from the bout's own copy only (call 42). Every pad reader takes this one.
+  const plan = useMemo(
+    () =>
+      boutPlanOf(
+        {
+          bestOf: match.bestOf ?? null,
+          phaseType: match.phaseType ?? null,
+          matchNumberLabel: match.matchNumberLabel,
+        },
+        matchFormat,
+      ),
+    [match.bestOf, match.phaseType, match.matchNumberLabel, matchFormat],
+  );
 
   /**
    * The score, plus what the tablet is still holding.
@@ -324,6 +341,7 @@ export function MatchView({
     tournamentId: match.tournamentId,
     cardKey: match.rules ? cardCatalogueKey(match.rules.cardRulesetId) : null,
     teams: match,
+    duelCards: plan.duels ? { plan, currentRound: match.currentRound ?? 1 } : null,
     refreshKey,
     config: scoringConfig,
     scoringUnit: matchFormat.scoringUnit,
@@ -337,6 +355,15 @@ export function MatchView({
   const swapTap = useRef<SwapTap | null>(null);
   // A blind line-up (slice 5): the Start asks both Orders, the first one hidden, then shows both.
   const blind = useBlindOrders({ match, syncEngine, setError: setClockError, t });
+  // "Duel lost" (slice 6): at a halt, and after the press of "Who fights?" ("no Fighter").
+  const duelLost = useDuelLost({
+    match,
+    matchFormat,
+    syncEngine,
+    pressed: clockPressed,
+    setError: setClockError,
+    t,
+  });
   const whoStarts = useFighterPicker({
     match,
     syncEngine,
@@ -345,6 +372,7 @@ export function MatchView({
     onAnswered: swapAnswers.reread,
     swapTap,
     openOrders: blind.open,
+    queueLoss: duelLost.queueLoss,
   });
   const askWhoStarts = whoStarts.ask;
   const askSwap = whoStarts.askSwap;
@@ -352,6 +380,7 @@ export function MatchView({
   // bout of one round is one round here, so the numerals have ONE source.
   const rounds = usePadRounds({
     askWhoStarts,
+    plan,
     match,
     matchFormat,
     afterblowMode: scoringConfig.afterblowMode,
@@ -442,6 +471,8 @@ export function MatchView({
         clockPressed,
       );
       if (written === 'not_saved') setClockError(t('scoring.lice.hitNotSaved'));
+      // "Duel lost: no Fighter" queues its loss behind a Start only when the Start was written.
+      return written;
     },
     // `bout` is three strings of the bout's row: its fields are the dependency. The copy and the
     // network are read at the tap: a stale closure would name the copy the screen no longer shows.
@@ -534,7 +565,7 @@ export function MatchView({
         return;
       }
       if (action === 'start')
-        return askWhoStarts({ kind: 'start' }, () => pressLatest.current(action));
+        return askWhoStarts(startOccasion(plan, 1, false), () => pressLatest.current(action));
       if (action === 'resume') return askSwap(() => pressLatest.current(action));
       if (action === 'reopen' || action === 'reset_clock') await askServerClock(action);
       else await pressClock(action, endScore);
@@ -547,6 +578,7 @@ export function MatchView({
       clockState?.activeMs,
       inSuddenDeath,
       askWhoStarts,
+      plan,
       askSwap,
       askServerClock,
       pressClock,
@@ -725,7 +757,7 @@ export function MatchView({
   // The oldest row of this bout the server refused that holds its bout (a
   // press, a hit, a card): said at the clock, with the way out. The rows of
   // this bout wait behind it until the inbox acts.
-  const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t);
+  const heldPressNotice = heldRowNotice(padClock.heldRows.find(holdsItsBout), t, plan.duels);
 
   // A hit or a card was written on the tablet. The press reads nothing from
   // the server (ruling 316): the engine says the new count, which shows the
@@ -749,6 +781,7 @@ export function MatchView({
     t,
     refreshExchanges: scoring.refreshExchanges,
     onUndone: handleExchangeVoided,
+    duels: plan.duels,
     scope: `${series.round}/${String(series.awaitingStart)}`,
     once: series.awaitingStart,
     describe: (entry) => entryLine(entry, { scoring, match, config: scoringConfig, t }),
@@ -846,11 +879,24 @@ export function MatchView({
     namedCorners(match).includes(corner) && (
       <ChangeFighterButton
         teamName={corner === 'red' ? redName : blueName}
-        live={changeLive}
+        live={fighterButtonLive(changeLive, plan, series.awaitingStart)}
         due={swapCue.light[corner] !== null}
-        onTap={() => void whoStarts.askChange(corner)}
+        label={fighterButtonLabel(plan)}
+        onTap={() => void whoStarts.askChange(corner, { plan, round: series.round })}
       />
     );
+  // "Duel lost" (call 40): every team side of a series of duels, named or not; live as the halt's
+  // other button is.
+  const duelLostOf = (corner: PickerCorner) =>
+    plan.duels && (corner === 'red' ? match.redTeamId : match.blueTeamId) ? (
+      <DuelLostButton
+        teamName={corner === 'red' ? redName : blueName}
+        duel={series.round}
+        outcome={lossOutcomeOf(corner, series, plan)}
+        live={fighterButtonLive(changeLive, plan, series.awaitingStart)}
+        onConfirm={() => duelLost.loseAtHalt(corner, series)}
+      />
+    ) : undefined;
   const swapDoneOf = (corner: PickerCorner) =>
     swapDoneCorners(match, matchFormat).includes(corner) && (
       <SwapDoneButton
@@ -866,7 +912,9 @@ export function MatchView({
   const closedRound = series.closed.find((round) => round.round === series.round) ?? null;
   // A round "End round" closed stays closed after an undo: the screen stays up, and says so.
   const undone =
-    undo.took && closedRound?.onTime ? roundStaysClosed(undo.took.label, series.round, t) : null;
+    undo.took && closedRound?.onTime
+      ? roundStaysClosed(undo.took.label, series.round, t, plan.duels)
+      : null;
   const roundWinner = closedRound?.winnerColor
     ? {
         name: closedRound.winnerColor === 'red' ? redName : blueName,
@@ -919,6 +967,8 @@ export function MatchView({
         previous={previousMatch}
         next={nextMatch}
         onOpenCorrections={() => setDrawerOpen(true)}
+        roundsRun={isBestOf}
+        plan={plan}
         bestOf={bestOf}
         currentRound={series.round}
         redRoundWins={series.redRoundWins}
@@ -1030,6 +1080,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('red')}
+          duelLost={duelLostOf('red')}
           swapDone={swapDoneOf('red')}
         />
 
@@ -1059,6 +1110,7 @@ export function MatchView({
           scoring={scoring}
           undo={undo}
           isBestOf={isBestOf}
+          duels={plan.duels}
           currentRound={series.round}
           redRoundWins={series.redRoundWins}
           blueRoundWins={series.blueRoundWins}
@@ -1097,6 +1149,7 @@ export function MatchView({
           onPenaltyRecorded={moveSequenceOn}
           scoring={scoring}
           changeFighter={changeFighterOf('blue')}
+          duelLost={duelLostOf('blue')}
           swapDone={swapDoneOf('blue')}
         />
       </div>
@@ -1139,6 +1192,7 @@ export function MatchView({
       <ResumeGuardDialog
         open={pendingResume !== null}
         endsRound={isBestOf}
+        duels={plan.duels}
         onClose={() => setPendingResume(null)}
         onContinue={() => {
           const action = pendingResume;
@@ -1174,6 +1228,7 @@ export function MatchView({
           bout once "Who starts?" over it is answered (Cancel leaves it up). */}
       <RoundBreakDialog
         open={isBestOf && series.awaitingStart && boutClock?.status !== 'ended'}
+        plan={plan}
         round={series.round}
         winner={roundWinner}
         redScore={redScore}
@@ -1208,10 +1263,11 @@ export function MatchView({
           redScore={shownResult.red}
           blueScore={shownResult.blue}
           rounds={seriesDecided ? series.closed : undefined}
+          duels={plan.duels}
           winnerSideId={sideIds.winnerSideId}
           endReason={match.endReason}
           resultReason={resultReason}
-          bestOf={bestOf}
+          roundsRun={isBestOf}
           currentRound={series.round}
           scoringConfig={scoringConfig}
           matchFormat={matchFormat}

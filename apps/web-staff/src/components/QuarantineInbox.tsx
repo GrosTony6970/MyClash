@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, useConfirm } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { boutPlanOf } from '@myclash/types';
 import {
   boutEntryCount,
   discardBoutQuestion,
@@ -14,6 +15,7 @@ import {
 } from '../lib/held-hit';
 import { heldReason } from '../lib/refusal-copy';
 import { canSendAgain } from '../offline/can-send-again';
+import { keptBout } from '../offline/kept-bout';
 import { getRejected } from '../offline/outbox';
 import type { RejectedEntry } from '../offline/db';
 import { waitingBehind } from '../offline/press-queue';
@@ -30,6 +32,38 @@ async function countWaiting(held: RejectedEntry[]): Promise<Map<number, number>>
 }
 
 /**
+ * The bouts of the held rows that run a series of duels: the plan of the copy the tablet keeps,
+ * by the bout screen's rule (`boutPlanOf` on the bout's own rules, call 42). A row's words then
+ * say "duel" (`heldReason`). A bout with no copy kept says "round", as before slice 6.
+ */
+async function duelBoutsOf(held: readonly RejectedEntry[]): Promise<Set<string>> {
+  const duels = new Set<string>();
+  for (const matchId of new Set(held.map((entry) => entry.matchId))) {
+    const match = (await keptBout(matchId))?.match;
+    if (!match) continue;
+    const bout = {
+      bestOf: match.bestOf ?? null,
+      phaseType: match.phaseType ?? null,
+      matchNumberLabel: match.matchNumberLabel,
+    };
+    if (boutPlanOf(bout, match.rules?.matchFormat).duels) duels.add(matchId);
+  }
+  return duels;
+}
+
+/** What the inbox reads beside the held rows: the rows behind each, and the bouts of duels. */
+interface Around {
+  behind: Map<number, number>;
+  duelBouts: Set<string>;
+}
+
+const NOTHING_AROUND: Around = { behind: new Map(), duelBouts: new Set() };
+
+async function aroundOf(held: RejectedEntry[]): Promise<Around> {
+  return { behind: await countWaiting(held), duelBouts: await duelBoutsOf(held) };
+}
+
+/**
  * Loading the held entries and acting on one.
  *
  * Both actions go through the SyncEngine rather than the Dexie store directly,
@@ -43,14 +77,14 @@ function useQuarantineActions(open: boolean, syncEngine: SyncEngine) {
   const { t } = useI18n();
   const { confirm, confirmDialog } = useConfirm();
   const [entries, setEntries] = useState<RejectedEntry[]>([]);
-  const [behind, setBehind] = useState<Map<number, number>>(new Map());
+  const [around, setAround] = useState<Around>(NOTHING_AROUND);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const held = await getRejected();
-    const waiting = await countWaiting(held);
+    const next = await aroundOf(held);
     setEntries(held);
-    setBehind(waiting);
+    setAround(next);
   }, []);
 
   useEffect(() => {
@@ -81,12 +115,12 @@ function useQuarantineActions(open: boolean, syncEngine: SyncEngine) {
   }
 
   async function handleDiscardBout(entry: RejectedEntry) {
-    const count = boutEntryCount(entry, entries, behind.get(entry.id ?? -1) ?? 0);
+    const count = boutEntryCount(entry, entries, around.behind.get(entry.id ?? -1) ?? 0);
     if (!(await confirm(discardBoutQuestion(count, t)))) return;
     await run(entry.id, (id) => syncEngine.discardRejectedBout(id));
   }
 
-  return { entries, behind, busyId, confirmDialog, handleRetry, handleDiscard, handleDiscardBout };
+  return { entries, around, busyId, confirmDialog, handleRetry, handleDiscard, handleDiscardBout };
 }
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -110,16 +144,19 @@ function HeldNames({ entry, t }: { entry: RejectedEntry; t: Translate }) {
 function HeldReason({
   entry,
   waiting,
+  duels,
   t,
 }: {
   entry: RejectedEntry;
   waiting: number;
+  /** Its bout runs a series of duels (`duelBoutsOf`). */
+  duels: boolean;
   t: Translate;
 }) {
   const behind = heldWaitingLine(waiting, t);
   return (
     <>
-      <p className="mt-1 text-sm text-danger">{heldReason(entry, t)}</p>
+      <p className="mt-1 text-sm text-danger">{heldReason(entry, t, duels)}</p>
       {behind && (
         <p data-testid="quarantine-waiting" className="mt-1 text-sm font-semibold">
           {behind}
@@ -133,6 +170,7 @@ function HeldReason({
 function QuarantineRow({
   entry,
   waiting,
+  duels,
   busy,
   onRetry,
   onDiscard,
@@ -142,6 +180,8 @@ function QuarantineRow({
   entry: RejectedEntry;
   /** The rows of its bout that wait behind it. */
   waiting: number;
+  /** Its bout runs a series of duels: its words say "duel". */
+  duels: boolean;
   busy: boolean;
   onRetry: () => void;
   onDiscard: () => void;
@@ -157,7 +197,7 @@ function QuarantineRow({
         </span>
       </div>
       <HeldNames entry={entry} t={t} />
-      <HeldReason entry={entry} waiting={waiting} t={t} />
+      <HeldReason entry={entry} waiting={waiting} duels={duels} t={t} />
       <RowActions
         retry={canSendAgain(entry)}
         discardBout={waiting > 0}
@@ -249,7 +289,7 @@ export function QuarantineInbox({
   syncEngine: SyncEngine;
 }) {
   const { t } = useI18n();
-  const { entries, behind, busyId, confirmDialog, handleRetry, handleDiscard, handleDiscardBout } =
+  const { entries, around, busyId, confirmDialog, handleRetry, handleDiscard, handleDiscardBout } =
     useQuarantineActions(open, syncEngine);
 
   return (
@@ -269,7 +309,8 @@ export function QuarantineInbox({
               <QuarantineRow
                 key={entry.id}
                 entry={entry}
-                waiting={behind.get(entry.id ?? -1) ?? 0}
+                waiting={around.behind.get(entry.id ?? -1) ?? 0}
+                duels={around.duelBouts.has(entry.matchId)}
                 busy={busyId === entry.id}
                 onRetry={() => void handleRetry(entry)}
                 onDiscard={() => void handleDiscard(entry)}

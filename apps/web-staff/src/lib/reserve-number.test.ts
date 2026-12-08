@@ -58,7 +58,7 @@ function dansNumber(rows: ReturnType<typeof on>[]) {
   const dan = side.entries.find((entry) => entry.key === 'reserve-slot-dan')!;
   return {
     shown: numberFor(side, dan),
-    written: reserveNumberOf(rows, LYON, 'slot-dan', DAN_AT_2),
+    written: reserveNumberOf(rows, LYON, 'slot-dan', DAN_AT_2, null),
   };
 }
 
@@ -67,7 +67,7 @@ describe('a Reserve’s number with an Order', () => {
     const rows = [on(1, 1, 'slot-anna')];
     expect(dansNumber(rows)).toEqual({ shown: 2, written: 2 });
     // Without the Order he takes the leaving Fighter's number.
-    expect(reserveNumberOf(rows, LYON, 'slot-dan', null)).toBe(1);
+    expect(reserveNumberOf(rows, LYON, 'slot-dan', null, null)).toBe(1);
   });
 
   it('Dan who took 1 earlier in this Match keeps 1 (ruling 1282 before the Order)', () => {
@@ -77,7 +77,27 @@ describe('a Reserve’s number with an Order', () => {
 
   it('a Reserve the Order does not name: the leaving Fighter’s number', () => {
     const rows = [on(1, 3, 'slot-chloe')];
-    expect(reserveNumberOf(rows, LYON, 'slot-eve', DAN_AT_2)).toBe(3);
+    expect(reserveNumberOf(rows, LYON, 'slot-eve', DAN_AT_2, null)).toBe(3);
+  });
+});
+
+describe('a Reserve’s number in a series of duels (Call 29)', () => {
+  /** Four regular duels; duel 5 is the extra one. */
+  const duel = (n: number) => ({ duel: n, rounds: 4 });
+
+  it('a regular duel: the duel’s number (place N of the Order, else N), never the leaving Fighter’s', () => {
+    // Dan took 1 earlier and Chloé (3) is on. The Order 3, 1, 2: duel 1 is fought as 3, duel 2 as 1.
+    const rows = [on(1, 1, 'slot-dan'), on(2, 3, 'slot-chloe')];
+    expect(reserveNumberOf(rows, LYON, 'slot-dan', DAN_AT_2, duel(1))).toBe(3);
+    expect(reserveNumberOf(rows, LYON, 'slot-eve', DAN_AT_2, duel(2))).toBe(1);
+    expect(reserveNumberOf(rows, LYON, 'slot-eve', null, duel(2))).toBe(2);
+  });
+
+  it('the extra duel: her first number, else the Order’s, else the leaving Fighter’s (1282)', () => {
+    const rows = [on(1, 1, 'slot-dan'), on(2, 3, 'slot-chloe')];
+    expect(reserveNumberOf(rows, LYON, 'slot-dan', null, duel(5))).toBe(1);
+    expect(reserveNumberOf([on(1, 3, 'slot-chloe')], LYON, 'slot-dan', DAN_AT_2, duel(5))).toBe(2);
+    expect(reserveNumberOf([on(1, 3, 'slot-chloe')], LYON, 'slot-eve', null, duel(5))).toBe(3);
   });
 });
 

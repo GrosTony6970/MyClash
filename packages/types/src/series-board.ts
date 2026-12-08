@@ -1,10 +1,13 @@
 /**
- * The board of a bout fought as a series of duels (slice 6 plan, D6; calls 19, 24, 25): what a
- * reader prints of it, read from its row. One owner for every reader: the Pool standings and the
- * team page in 6a, the lists in B10. On a subpath: it ships to no page through the package root.
- * Nothing here is stored (hard rule 1): a duel's score is its round's, snapshot in `rounds_json`
- * when it closed, and the Match's points are summed at read.
+ * The board of a bout fought as a series of duels (slice 6 plan, D6; calls 19, 24, 25), as the
+ * API reads it from its row: the Pool standings and the team page in 6a, the lists' round wins in
+ * B10. On a subpath the types root never reaches, and no screen imports it: what a screen prints
+ * (`boardOf`, `liveBoardOf`) is `@myclash/types/screen-board`'s, which ships to every page; this
+ * module is the server's, and `packages/ui`'s build scan keeps its root off it. Nothing here is
+ * stored (hard rule 1): a duel's score is its round's, snapshot in `rounds_json` when it closed,
+ * and the Match's points are summed at read.
  */
+import type { ColourPair } from './screen-board';
 
 /** The columns of a `matches` row these read. `rounds_json` and `current_round` are a series'. */
 export interface SeriesBoardRow {
@@ -14,12 +17,6 @@ export interface SeriesBoardRow {
   rounds_json?: unknown;
   /** `matches.end_reason`: `'override'` marks a row that holds a result override's score. */
   end_reason?: string | null;
-}
-
-/** One number per colour: points, or duels won. */
-export interface ColourPair {
-  red: number;
-  blue: number;
 }
 
 /** The forfeit policy that keeps the row as it stood: the last closed duel's score (call 24). */

@@ -5,7 +5,7 @@
  * team Tournament only: an individual Tournament that stores a rule its format refuses, and no
  * duels, still saves (the anti-goal).
  */
-import { BadRequestException } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { settingsOfSave } from './ruleset-move-config';
 import type { EntrantKind } from './tournament-kind';
@@ -29,12 +29,12 @@ const save = (entrant: EntrantKind, sent: Record<string, unknown>, stored = { po
     entrant,
   });
 
-/** The 400 `run` throws: its status and its body. */
+/** The refusal `run` throws: its status and its body. */
 function refusalOf(run: () => unknown): { status: number; body: unknown } {
   try {
     run();
   } catch (error) {
-    if (!(error instanceof BadRequestException)) throw error;
+    if (!(error instanceof HttpException)) throw error;
     return { status: error.getStatus(), body: error.getResponse() };
   }
   throw new Error('the save was not refused');
@@ -70,6 +70,56 @@ describe('a save of a series of duels', () => {
     const { status, body } = refusalOf(() => save('individual', { teamDuels: DUELS }));
     expect(status).toBe(400);
     expect(body).toMatchObject({ code: 'duels_on_individual' });
+  });
+
+  // The screens' PATCH (slice 6, B11b; correction 21): a change of one phase is sent alone.
+  const STORED = { pointCap: 7, teamDuels: DUELS };
+  /** The series a save writes. */
+  const duelsOf = (sent: Record<string, unknown>, stored?: typeof STORED) =>
+    (save('team', sent, stored)['matchFormat'] as { teamDuels?: unknown } | undefined)?.teamDuels;
+
+  it('stores a whole series sent from none, each phase as sent', () => {
+    expect(duelsOf({ teamDuels: DUELS })).toEqual(DUELS);
+  });
+
+  it('merges a change of the bracket’s count alone onto the stored series', () => {
+    expect(duelsOf({ teamDuels: { bracket: { count: 5 } } }, STORED)).toEqual({
+      ...DUELS,
+      bracket: { count: 5, fightAll: false },
+    });
+  });
+
+  it('removes the series on null: the format holds no key', () => {
+    const format = save('team', { teamDuels: null }, STORED)['matchFormat'];
+    expect(format).toMatchObject({ pointCap: 7 });
+    expect(format).not.toHaveProperty('teamDuels');
+  });
+
+  // A stale tab (B11b review, minor 3): it read a series another tab has since turned off, and
+  // sends the one phase it changed. Not the engine's English: the stale read, which the screen words.
+  it('refuses one phase alone onto no series as a stale read (409 `rules_changed_since_read`)', () => {
+    const { status, body } = refusalOf(() =>
+      save('team', { teamDuels: { bracket: { count: 5 } } }),
+    );
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ code: 'rules_changed_since_read' });
+  });
+
+  // An individual Tournament holds no series to have read (closing review, part 2 M2): one phase
+  // sent to it is refused for its kind, never as a stale read.
+  it('refuses one phase alone on an individual Tournament as `duels_on_individual` (400)', () => {
+    const { status, body } = refusalOf(() =>
+      save('individual', { teamDuels: { bracket: { count: 5 } } }),
+    );
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ code: 'duels_on_individual' });
+  });
+
+  it('refuses duels sent onto a stored best-of 3 (`duels_with_best_of`)', () => {
+    const stored = { pointCap: 7, bestOf: { pool: 3, bracket: 1, finals: 1 } };
+    const { status, body } = refusalOf(() => save('team', { teamDuels: DUELS }, stored));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ code: 'duels_with_best_of' });
   });
 });
 

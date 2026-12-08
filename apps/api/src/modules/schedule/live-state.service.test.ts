@@ -47,6 +47,7 @@ function match(over: Record<string, unknown>): Record<string, unknown> {
     lice_id: LICE_ID,
     red_score: 0,
     blue_score: 0,
+    match_rules: { ruleset_config: {} },
     red: null,
     blue: null,
     phases: null,
@@ -361,7 +362,7 @@ describe('LiveStateService — a bout of an unpublished Tournament', () => {
     expect(select).toContain('phases!inner(');
     expect(select).toMatch(/tournaments!inner\([^)]*\bstatus\b/);
     // The bout's code needs the weapon, the phase config and the three embeds.
-    expect(select).toMatch(/phases!inner\(config_json,/);
+    expect(select).toMatch(/phases!inner\(type,config_json,/);
     expect(select).toMatch(/tournaments!inner\([^)]*\bweapon\b/);
     expect(select).toContain('pools(sort_order),bracket_slots(round),swiss_rounds(round_number)');
     // Polled all day from the hall: no login, no membership read.

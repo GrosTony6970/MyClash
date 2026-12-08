@@ -2050,5 +2050,9 @@ export const publicApp = {
       forfeitBoard:
         'Fin par forfait : le score affiché est celui du forfait, pas celui des touches.',
     },
+    duels: {
+      lost: '{team} a perdu ce duel',
+      bothLost: 'Nul : perdu par les deux',
+    },
   },
 } as const satisfies DeepString<typeof enPublicApp>;

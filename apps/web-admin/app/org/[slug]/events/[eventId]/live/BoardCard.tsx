@@ -76,7 +76,7 @@ export function BoardCard({
           href={`/org/${slug}/events/${eventId}/matches/${cm.id}`}
           className="truncate text-foreground hover:underline"
         >
-          <BoardBoutLine match={cm} />
+          <BoardBoutLine match={cm} t={t} />
         </Link>
       ) : (
         <span className="text-muted">{t('organizer.live.state.idle')}</span>

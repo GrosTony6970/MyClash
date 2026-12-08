@@ -4,6 +4,7 @@ import {
   type RulesChange,
   type RulesChangeCode,
 } from '@myclash/types/rules-change';
+import type { DuelsRefusal } from '@myclash/types/team-duels';
 import type { SwapRuleRefusal } from '@myclash/types/team-swap';
 
 /**
@@ -69,6 +70,26 @@ export function swapRefusalMessage(failure: ApiFailure, t: (key: string) => stri
   return t(swapRefusalKey(code as SwapRuleRefusal['code']));
 }
 
+/**
+ * A series of duels the format or the kind refuses (`duelsRefusal`, slice 6 call 20): the settings
+ * save's 400 and the Basics tab's switch to individual while duels are set. Keyed by the code type:
+ * a code added there without words here does not compile.
+ */
+const DUELS_REFUSAL_KEY: Record<DuelsRefusal['code'], string> = {
+  duels_with_best_of: 'organizer.tournaments.settings.duels.withBestOf',
+  duels_on_individual: 'organizer.tournaments.settings.duels.onIndividual',
+};
+
+/** The words of the API's duels refusal, or null for any other failure. */
+export function duelsRefusalMessage(
+  failure: ApiFailure,
+  t: (key: string) => string,
+): string | null {
+  const code = failureCode(failure);
+  if (code === null || !Object.hasOwn(DUELS_REFUSAL_KEY, code)) return null;
+  return t(DUELS_REFUSAL_KEY[code as DuelsRefusal['code']]);
+}
+
 const detailsOf = (failure: ApiFailure) =>
   'details' in failure ? (failure.details ?? undefined) : undefined;
 
@@ -81,8 +102,8 @@ export function rulesChangeRefusal(failure: ApiFailure, t: (key: string) => stri
       details?.['cause'] === 'ruleset' ? FORFEIT_INVALID_KEY.ruleset : FORFEIT_INVALID_KEY.changes,
     );
   }
-  const swap = swapRefusalMessage(failure, t);
-  if (swap !== null) return swap;
+  const teamRule = swapRefusalMessage(failure, t) ?? duelsRefusalMessage(failure, t);
+  if (teamRule !== null) return teamRule;
   if (code === null || !Object.hasOwn(REFUSAL_KEY, code)) return null;
   if (code === RULES_CHANGE_CODES.closed && details?.['closedBy'] === 'event') {
     return t(CLOSED_BY_EVENT_KEY);

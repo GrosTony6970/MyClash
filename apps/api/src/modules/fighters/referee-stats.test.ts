@@ -75,11 +75,30 @@ describe('buildRefereeStats', () => {
       matchFightersByMatchId: new Map([
         [
           'match-1',
-          { redName: 'Red One', blueName: 'Blue One', redScore: 5, blueScore: 3, winner: 'red' },
+          {
+            redName: 'Red One',
+            blueName: 'Blue One',
+            redScore: 5,
+            blueScore: 3,
+            redRoundWins: 0,
+            blueRoundWins: 0,
+            duels: false,
+            winner: 'red',
+          },
         ],
         [
           'match-2',
-          { redName: 'Red Two', blueName: 'Blue Two', redScore: 2, blueScore: 2, winner: null },
+          // A series of duels Red Two won 2 duels to 1, its last duel 2–2.
+          {
+            redName: 'Red Two',
+            blueName: 'Blue Two',
+            redScore: 2,
+            blueScore: 2,
+            redRoundWins: 2,
+            blueRoundWins: 1,
+            duels: true,
+            winner: null,
+          },
         ],
       ]),
     });
@@ -142,12 +161,15 @@ describe('buildRefereeStats', () => {
         skillColor: 'blue',
       },
     ]);
-    // A draw carries both scores but no winning side.
+    // A draw carries both scores but no winning side. Its duels won and its flag pass through.
     expect(stats.history?.[1]).toMatchObject({
       redFighterName: 'Red Two',
       blueFighterName: 'Blue Two',
       redScore: 2,
       blueScore: 2,
+      redRoundWins: 2,
+      blueRoundWins: 1,
+      duels: true,
       winner: null,
     });
   });
@@ -204,6 +226,9 @@ describe('buildRefereeStats', () => {
       blueFighterName: null,
       redScore: null,
       blueScore: null,
+      redRoundWins: null,
+      blueRoundWins: null,
+      duels: false,
       winner: null,
     });
     // A co-referee with a custom (unmapped) skill still surfaces, name resolved,

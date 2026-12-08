@@ -63,12 +63,14 @@ export interface RefereeSkillInfo {
   skillColor: string;
 }
 
+/** A duel bout's duels won and its flag, for `boardOf` (call 37); none on an unresolved match. */
+type DuelBoard<Wins> = { redRoundWins: Wins; blueRoundWins: Wins; duels: boolean };
 /**
- * Per-match fighter identity and result. `winner` is resolved upstream from
- * `matches.winner_registration_id` — NOT by comparing the scores, which would
+ * Per-match side identity and result. `winner` is resolved upstream from the stored
+ * winner (`winner_registration_id` or `winner_team_id`) — NOT by comparing the scores, which would
  * mis-call forfeits (won on a lower score) and draws (equal, no winner).
  */
-export interface MatchFighters {
+export interface MatchFighters extends DuelBoard<number> {
   redName: string | null;
   blueName: string | null;
   redScore: number | null;
@@ -99,7 +101,7 @@ export interface RefereeCoRefereeEntry {
   skillColor: string | null;
 }
 
-export interface RefereeHistoryEntry {
+export interface RefereeHistoryEntry extends DuelBoard<number | null> {
   matchId: string;
   role: string | null;
   eventId: string | null;
@@ -258,6 +260,9 @@ export function buildRefereeStats(input: RefereeStatsInput): RefereeStats {
               blueFighterName: fighters?.blueName ?? null,
               redScore: fighters?.redScore ?? null,
               blueScore: fighters?.blueScore ?? null,
+              redRoundWins: fighters?.redRoundWins ?? null,
+              blueRoundWins: fighters?.blueRoundWins ?? null,
+              duels: fighters?.duels ?? false,
               winner: fighters?.winner ?? null,
             };
           }),

@@ -78,7 +78,10 @@ export function rulesOnPad(
   const stale = config !== undefined && (!rules || config === null || !config.fresh);
   const tournament = config ?? null;
   if (!rules) {
-    const matchFormat = wholeFormat(tournament?.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG);
+    // The pad reads a series of duels from the bout's own copy only (slice 6, call 42): a bout
+    // started before duels were turned on does not follow the Tournament's settings of now.
+    const { teamDuels: _duels, ...format } = tournament?.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG;
+    const matchFormat = wholeFormat(format);
     return {
       scoringConfig: inForce(tournament?.scoringConfig ?? DEFAULT_SCORING_CONFIG, matchFormat),
       matchFormat,

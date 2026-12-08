@@ -93,8 +93,12 @@ export interface BuildBoutFlowArgs {
   phaseType: PhaseType | null | undefined;
   /** `matches.end_reason` — 'max_doubles' is the double loss. */
   endReason?: string | null;
-  /** Best-of state. Filtering only kicks in when `bestOf > 1`. */
-  bestOf?: number;
+  /**
+   * The bout runs rounds (`runsRounds` of its plan: a best-of above 1, or any series of duels, even
+   * of one): only the open round is drawn. Required, so a caller cannot leave it out and chart
+   * every duel against the open duel's numerals (review B8 I3); a bout of one round passes false.
+   */
+  roundsRun: boolean;
   currentRound?: number;
   /** Omit to draw no pause markers (surfaces without the clock endpoint). */
   clockEvents?: BoutFlowClockEvent[];
@@ -303,20 +307,20 @@ export function buildBoutFlow({
   matchFormat,
   phaseType,
   endReason,
-  bestOf = 1,
+  roundsRun,
   currentRound = 1,
   clockEvents,
 }: BuildBoutFlowArgs): BoutFlowSeries {
   const reverse = matchFormat.scoringDirection === 'reverse_zero_loses';
   const cap = matchFormat.pointCap;
   const doubleLoss = endReason === 'max_doubles';
-  // Best-of: only the open round, matching the server's own filter. A single
-  // round match keeps every row, `round_number` unread.
+  // Rounds (a best-of, any series of duels): only the open round, as the server
+  // filters. A single round match keeps every row, `round_number` unread.
   //
   // Penalties go through the SAME filter since migration 0191 gave them a round.
   // They used not to, so a best-of chart re-applied every card from every round
   // to the open round and drifted from the score beside it.
-  const inRound = (round?: number | null) => bestOf <= 1 || (round ?? 1) === currentRound;
+  const inRound = (round?: number | null) => !roundsRun || (round ?? 1) === currentRound;
 
   const ordered = ascendingWithNumbers([
     ...exchangeDrafts(exchanges, inRound),

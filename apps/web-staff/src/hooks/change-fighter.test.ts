@@ -312,7 +312,9 @@ describe('the screens', () => {
     expect(view).toContain(
       'const changeLive = changeFighterLive(boutStatus, boutClock?.status, !!match.lockedAt);',
     );
-    expect(view).toContain('onTap={() => void whoStarts.askChange(corner)}');
+    expect(view).toContain(
+      'onTap={() => void whoStarts.askChange(corner, { plan, round: series.round })}',
+    );
     expect(view).toContain("changeFighter={changeFighterOf('red')}");
     expect(view).toContain("changeFighter={changeFighterOf('blue')}");
     expect(read('components', 'ScoringColumn.tsx')).toContain('{!readOnly && changeFighter}');

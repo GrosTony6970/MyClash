@@ -42,6 +42,10 @@ export interface RefereeHistoryEntry {
   blueFighterName: string | null;
   redScore: number | null;
   blueScore: number | null;
+  /** A series of duels' duels won, and whether the bout's own copy runs one (slice 6, call 37). */
+  redRoundWins?: number | null;
+  blueRoundWins?: number | null;
+  duels?: boolean;
   winner: 'red' | 'blue' | null;
 }
 
@@ -102,6 +106,10 @@ export interface RefereeMatchRow {
    *  than a 0 that would read as a genuine shutout. */
   redScore: number | null;
   blueScore: number | null;
+  /** A duel bout's duels won and its flag: the line prints `boardOf` (slice 6, call 37). */
+  redRoundWins?: number | null;
+  blueRoundWins?: number | null;
+  duels?: boolean;
   /** Winning side, from the match's recorded winner — null on a draw or an
    *  undecided match. Never inferred from the scores (forfeits invert them). */
   winner: 'red' | 'blue' | null;
@@ -160,6 +168,9 @@ function matchRowOf(entry: RefereeHistoryEntry, viewerRole: SkillRef | null): Re
     blueFighterName: entry.blueFighterName,
     redScore: entry.redScore,
     blueScore: entry.blueScore,
+    redRoundWins: entry.redRoundWins,
+    blueRoundWins: entry.blueRoundWins,
+    duels: entry.duels,
     winner: entry.winner,
     viewerRole,
     coReferees: (entry.coReferees ?? []).map((coRef) => ({

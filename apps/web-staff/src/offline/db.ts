@@ -216,6 +216,8 @@ export interface LineupChange {
   teamSlotId: string | null;
   name: string | null;
   rewrites: string | null;
+  /** The duel of a series of duels it is for (6b); absent or null: none (relay, before 6b). */
+  duel?: number | null;
 }
 
 /**
@@ -322,6 +324,8 @@ export interface OutboxEntry {
   // ── Round ──────────────────────────────────────────────────────────────────
   /** Round press only: "Start round N" or "End round". */
   roundAction?: RoundPress;
+  /** Of an "End round" only: "Duel lost" (slice 6, call 11), who lost the duel; sent as `lost`. */
+  lost?: 'red' | 'blue' | 'both';
   /**
    * The round this row belongs to on the tablet. Of a hit or a card: the round
    * open on the pad at the tap. Of a round press: the round an advance OPENS,

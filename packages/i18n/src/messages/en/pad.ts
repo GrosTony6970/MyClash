@@ -82,6 +82,34 @@ export const pad = {
     pickEach: 'Pick who starts for each team.',
     confirm: 'Confirm',
   },
+  // "Who fights?" at the Start of each duel of a series of duels (slice 6, rulings 1242, 1243,
+  // 1308). `{n}`: the duel's number; `{total}`: the regular duels of the bout.
+  duel: {
+    whoFights: 'Who fights? Duel {n} of {total}',
+    whoFightsExtra: 'Who fights the extra duel?',
+    // A member who fought another duel of this Match: she cannot fight this one (ruling 1243).
+    fought: 'fought duel {n}',
+    pickEach: 'Pick who fights for each team.',
+    // At a halt of a running duel, in place of "Change fighter" (ruling 1309). `{team}`: a team's
+    // name; `{n}`: the duel.
+    wrongFighter: 'Wrong Fighter',
+    wrongFighterFor: 'Wrong Fighter for {team}',
+    wrongFighterTitle: 'Wrong Fighter · {team} · duel {n}',
+    wrongFighterExtraTitle: 'Wrong Fighter · {team} · extra duel',
+    wrongFighterHelp: 'Only a member who has not fought.',
+    // The extra duel: any member may fight it, also one who fought (ruling 1308).
+    wrongFighterExtraHelp: 'Any member may fight the extra duel.',
+    // "Duel lost" (rulings 1243, 1310): at a halt of a running duel, a team loses it (`{team}`,
+    // duel `{n}`); in "Who fights?", a side with nobody to fight, or neither team. The Confirm
+    // says whether the loss ends the bout: the extra duel, a clinch, the last duel of a Pool.
+    lost: 'Duel lost',
+    lostFor: 'Duel lost for {team}',
+    lostConfirm: '{team} loses duel {n}. The bout goes on.',
+    lostConfirmEnds: '{team} loses duel {n}. The bout ends.',
+    lostConfirmExtra: '{team} loses the extra duel. The bout ends.',
+    noFighter: 'Duel lost: no Fighter',
+    bothMissing: 'Nobody for either team: drawn duel',
+  },
   // A blind line-up (slice 5, rulings 1252-1257): each team's Order entered at the Start, the
   // first one hidden until the second is entered, then both shown. `{team}`: a team's name;
   // `{position}`: a Slot number; `{name}`: a Fighter's name, or "Fighter 2" for an empty seat.

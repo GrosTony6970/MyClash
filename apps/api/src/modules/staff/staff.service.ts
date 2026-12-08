@@ -25,6 +25,7 @@ import {
   type BoutSideEmbeds,
 } from '../matches/bout-side-labels';
 import { sideKey } from '@myclash/types/side-key';
+import { LIST_BOARD_ROUNDS, LIST_BOARD_RULES } from '../matches/list-board';
 import {
   LICE_MATCH_SELECT,
   LICE_MATCH_STATUSES,
@@ -876,8 +877,11 @@ export class StaffService {
         // the embed is the only route to a pool name here.
         // `phases(type,tournaments(name))` mirrors live-state.service.ts;
         // `config_json`, `weapon` and `sort_order` are the bout code's inputs.
+        // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
         .select(
-          'id,lice_id,status,red_score,blue_score,match_number_label,scheduled_at,started_at,ended_at,pool_id,phase_id,planned_duration_override_minutes,bracket_slots(round),swiss_rounds(round_number),pools(name,sort_order),phases(type,config_json,tournaments(name,weapon)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),' +
+          'id,lice_id,status,red_score,blue_score,match_number_label,scheduled_at,started_at,ended_at,pool_id,phase_id,planned_duration_override_minutes,' +
+            `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
+            'bracket_slots(round),swiss_rounds(round_number),pools(name,sort_order),phases(type,config_json,tournaments(name,weapon)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),' +
             TEAM_SIDE_EMBEDS,
         )
         .in('lice_id', liceIds)

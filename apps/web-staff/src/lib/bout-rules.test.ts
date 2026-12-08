@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bestOfPlan,
+  boutPlanOf,
   DEFAULT_MATCH_FORMAT_CONFIG,
   DEFAULT_SCORING_CONFIG,
   type MatchFormatConfig,
   type TournamentScoringConfig,
 } from '@myclash/types';
+import { padSeries } from '../offline/pad-series';
+import { bout, closedRound, FORMAT, ROUND_1 } from '../offline/pad-series.fixtures';
 import type { PadBoutRules } from './bout-read';
 import { forfeitAsksOnPad, rulesOnPad, settledConfig, type HeldMatchConfig } from './bout-rules';
 
@@ -114,6 +118,43 @@ describe('rulesOnPad', () => {
   it('says nothing while the Tournament’s config is still asked', () => {
     expect(rulesOnPad(RULES, undefined)).toMatchObject({ stale: false });
     expect(rulesOnPad(undefined, undefined)).toMatchObject({ stale: false });
+  });
+});
+
+// Call 42: a series of duels is read from the bout's own copy only, never guessed from the
+// Tournament's settings of now, which a bout started before the switch does not follow.
+describe('rulesOnPad and a series of duels', () => {
+  const phase = { count: 3, fightAll: true };
+  const DUELS = { pool: phase, bracket: phase, finals: phase };
+  const POOL_BOUT = { bestOf: 3, phaseType: 'pool' as const, matchNumberLabel: 'L1-P1-M1' };
+
+  it('a bout read with no copy plays no duels, though its Tournament holds them', () => {
+    const tournament = { ...config(true), matchFormat: { ...FORMAT, teamDuels: DUELS } };
+
+    const on = rulesOnPad(undefined, tournament);
+
+    expect(on.matchFormat).not.toHaveProperty('teamDuels');
+    expect(on.stale).toBe(true);
+    expect(boutPlanOf(POOL_BOUT, on.matchFormat)).toEqual(bestOfPlan(3));
+    // A Pool bout at 2–0 of 3 reads as today: decided.
+    const server = {
+      ...ROUND_1,
+      currentRound: 2,
+      awaitingRoundAdvance: true,
+      roundsJson: [closedRound(1, 5, 0), closedRound(2, 5, 0)],
+    };
+    const plan = boutPlanOf(POOL_BOUT, on.matchFormat);
+    const series = padSeries(bout({ matchFormat: on.matchFormat, server, plan }));
+    expect(series.decided).toEqual({ winnerColor: 'red' });
+  });
+
+  it('a bout read whose copy holds duels keeps them', () => {
+    const copy = { ...RULES, matchFormat: { ...RULES.matchFormat, teamDuels: DUELS } };
+
+    const on = rulesOnPad(copy, config(true));
+
+    expect(on.matchFormat.teamDuels).toEqual(DUELS);
+    expect(boutPlanOf(POOL_BOUT, on.matchFormat)).toMatchObject({ duels: true, rounds: 3 });
   });
 });
 

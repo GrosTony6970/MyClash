@@ -134,6 +134,10 @@
       "types": "./dist/rules-change.d.ts",
       "default": "./dist/rules-change.js"
     },
+    "./screen-board": {
+      "types": "./dist/screen-board.d.ts",
+      "default": "./dist/screen-board.js"
+    },
     "./sentry-data-collection": {
       "types": "./dist/sentry-data-collection.d.ts",
       "default": "./dist/sentry-data-collection.js"

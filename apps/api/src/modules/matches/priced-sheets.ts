@@ -1,10 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PricedExchange } from '@myclash/rules';
 import type { Match as RulesetMatch } from '@myclash/rulesets';
-import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
-import { READ_PAGE } from '../../common/postgrest-in-list';
-import type { PageAnswer } from '../../common/read-every-row-by-id';
-import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import { databaseFailed } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { cardPoints } from './card-points';
 import type { ClosedRound } from './closed-round-correction';
 import { rowRound } from './sheet-round';
@@ -89,13 +87,13 @@ export async function readPricedSheets(
   // the Exchanges' gives one answer whose hits are new and whose boards are old. It heals: the
   // score is written after the Exchange, and the bout page reads again when the board changes
   // (`who-scored-read.ts`), the team page on its next refresh.
-  const bouts = await readByIds('the read of matches', ids, (piece) =>
+  const bouts = await readEveryRowOfListOrFault<Row>('the read of matches', ids, (piece) =>
     db.from('matches').select(boutSelect).in('id', piece),
   );
-  const exchanges = await readByIds('the read of exchanges', ids, (piece) =>
+  const exchanges = await readEveryRowOfListOrFault<Row>('the read of exchanges', ids, (piece) =>
     db.from('exchanges').select('*').in('match_id', piece).eq('voided', false),
   );
-  const cards = await readByIds('the read of match_penalties', ids, (piece) =>
+  const cards = await readEveryRowOfListOrFault<Row>('the read of match_penalties', ids, (piece) =>
     db.from('match_penalties').select(CARD_SELECT).in('match_id', piece).eq('voided', false),
   );
   const sheets: PricedSheet[] = [];
@@ -110,26 +108,6 @@ export async function readPricedSheets(
     sheets.push(sheetOf(bout, rawRows, penaltyRows, priced));
   }
   return sheets;
-}
-
-/** One read, every page of every piece of `ids`; a refused page is a fault in `what`'s words. */
-async function readByIds(
-  what: string,
-  ids: string[],
-  query: (piece: string[]) => {
-    order(column: string): {
-      gt(column: string, value: string): { limit(count: number): PromiseLike<unknown> };
-      limit(count: number): PromiseLike<unknown>;
-    };
-  },
-): Promise<Row[]> {
-  return pagedReadOrFault(what, () =>
-    readEveryRowInChunks<string, Row>(ids, (piece, after) => {
-      const page = query(piece).order('id');
-      const next = after === undefined ? page : page.gt('id', after);
-      return next.limit(READ_PAGE) as PromiseLike<PageAnswer<Row>>;
-    }),
-  );
 }
 
 function sheetOf(bout: Row, rawRows: Row[], penaltyRows: Row[], scored: PricedBout): PricedSheet {
