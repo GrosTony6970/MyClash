@@ -222,6 +222,19 @@ as a general option, used rarely.
 | 141 | **Any member may fight the extra duel, also one who fought, or a Reserve** (ruling 1308). Lyon and Paris end 2–2 of 4 duels, and every Fighter of both teams has fought. Lyon chooses Anna again for the extra duel. "Nobody fights twice" (ruling 1243) covers the series' own duels only. Slice 6b.                                                                                                                                                                            |
 | 142 | **"Wrong Fighter" at a halt in a running duel, to a member who has not fought** (ruling 1309). The official confirmed Ben for duel 2, but Chloé is on the piste; he sees it after the first hit. At a halt he taps "Wrong Fighter" and picks Chloé. Duel 2 is Chloé's, Ben can fight duel 3, and the first hit still names Ben (ruling 1178). Accepted risk: the tablet cannot tell it from a Reserve brought in mid-duel. Slice 6b.                                             |
 | 143 | **A lost duel keeps its hits; a duel never fought is 0–0 with its winner; with both Fighters missing, the duel is drawn 0–0** (ruling 1310). Ben is hurt at 3–3 in duel 2: duel 2 stays 3–3, and Paris wins it. Nantes has nobody for seat 3: the tablet offers "Duel lost: no Fighter", and Lyon wins duel 3, 0–0. A duel has no forfeit score. Slice 6. The extra duel differs: see 6a's "Calls made in review" (`duel_lost_both_extra`).                                      |
+| 144 | **Team rules come in parts: sizes, Reserves, Clubs and ratings first; women next; age is not built** (ruling 1218). Marc wants teams of 3, at most one Reserve, one Club, a total rating of at most 4500 and one woman. MyClash holds the sizes, Clubs and ratings already; the gender is almost always empty. Slice 7a builds the first four, slice 7b the women rule.                                                                                                          |
+| 145 | **Refuse only at the roster save, and only when no filling of the empty seats can fix it; elsewhere warn with the names; the pad never refuses** (ruling 1219). Nantes names two Fighters and leaves seat 3 empty: the save is taken, "Not complete". The Pools are drawn while Lyon breaks a rule: a banner names Lyon, and Generate still works. A Reserve who comes on is never refused. Slice 7a.                                                                            |
+| 146 | **"Accept as it is", per team and rule: recorded, shown as a chip, cancelled when the roster changes** (ruling 1220). Zoé's rating is wrong, and Paris is 40 over the cap. Marc accepts Paris: the chip says "Accepted by the organiser". He later swaps Yann for Victor: the acceptance was for the old roster, so the save is refused again. Slice 7a.                                                                                                                         |
+| 147 | **The organiser types what an unrated Fighter counts as, in the rule** (ruling 1221), also for a rating older than two years. Paul has no rating, and the rule says "an unrated Fighter counts as 1200": Paul adds 1200 to Lyon's total. Slice 7a.                                                                                                                                                                                                                               |
+| 148 | **The cap is judged ahead, on the strongest line-up the team could field; "at least N" rules read Slot holders only** (ruling 1222). David, Lyon's Reserve, may come on mid-Match on an offline tablet, so his rating counts in the cap before he fights. The rating range of each member reads Slot holders only too (slice 7 plan, call 32). Refined by rulings 1315 and 1316. Slice 7a.                                                                                       |
+| 149 | **The rating of the day the Fighter is named; "Refresh ratings" reads them again, off once there are Pools or a bracket** (ruling 1223). Anna is 1490 on Monday when Marc names her. HEMA Ratings moves her to 1520 on Friday: Lyon's total does not move until Marc presses "Refresh ratings". Once the Pools or the bracket hold teams, the ratings stay as they were. Slice 7a.                                                                                               |
+| 150 | **The women rule reads the gender of the Person of the Event; the Person form gets the field; the Fighter corrects it on her profile; unknown never counts and reads "cannot check"; privacy first** (ruling 1224). Zoé's entry holds no gender: Paris shows "Missing data", not "Breaks a rule". Slice 7b.                                                                                                                                                                      |
+| 151 | **A weapon per seat is a label, built after the series of duels** (ruling 1225). Marc wants seat 1 longsword and seat 2 rapier. Real scoring per weapon waited for slice 6. Ruling 1317 refines it. Slice 7c.                                                                                                                                                                                                                                                                    |
+| 152 | **The Club rules read Slot holders only, always** (ruling 1315). Under "3 of one Club on the seats", Lyon names Anna, Ben and Chloé of one Club on its 3 seats, and David of another Club as its Reserve. David may come on mid-Match, and the tablet never refuses him: Lyon stays legal. The Club rules never read Reserves, whatever N is. Slice 7a.                                                                                                                          |
+| 153 | **The cap counts the best `max(team size, most duels of any phase)` named members; the settings say how many** (ruling 1316, refines 1222). Lyon has 3 seats and a Reserve, and the bracket fights 4 duels: David fights duel 4. The cap adds Lyon's 4 best ratings, not 3, and the settings say "The cap adds each team's 4 best ratings". Slice 7a.                                                                                                                            |
+| 154 | **7c is the weapon label only; real scoring per weapon goes to "Later, on request"** (ruling 1317, refines 1225). Slice 6 shipped with no weapon per duel. Seat 2 reads "rapier" on the Teams screen, "Who starts?", "Who fights?" and the TV, but duel 2 is scored by the Tournament's one ruleset, and the rating rules read the Tournament's one weapon. Slice 7c.                                                                                                            |
+| 155 | **Gender is hidden on the public profile by default; the Fighter may show it** (ruling 1318). Zoé sets "woman" on her profile so that Paris meets the women rule. Her public profile shows it only if she turns it on, as for the birth date. The privacy text of slice 7b says so. Slice 7b.                                                                                                                                                                                    |
+| 156 | **The women rule reads the entry's gender, else the profile's, only through a claimed link; nothing is copied** (ruling 1319). Zoé corrects her gender on her profile; her entry holds none, and she claimed it: the rule reads her profile. An entry linked to a profile by name and Club alone never lends that profile's gender. Slice 7b.                                                                                                                                    |
 
 ```text
 Decision 4, drawn:
@@ -1415,9 +1428,58 @@ Each slice is usable alone and lands as several single-concern commits.
        view; the round wins are there since 0303).
      - Duels in HEMA Ratings (ruling 1245: after the first live test).
 
-7. **Composition rules.** Own design first; each rule needs a ruling.
+7. **Composition rules.** Own design first; each rule needs a ruling. The screens call them "Team
+   rules" (`docs/HIERARCHY.md`).
+
+   Three parts, three pull requests (rulings 1218, 1225, 1317): 7a, sizes, Reserves, Clubs,
+   ratings and the accepted team; then 7b, women; then 7c, a weapon label per seat. Each part goes
+   to a new draft pull request. 7b and 7c are detailed at their own base, after 7a merges.
+
+   7a's tasks, in order:
+   - T0: the rulings (1218-1225, 1315-1319), the words Team rule and Accepted team, and this list.
+   - T1: the team rules list and its one reader, `@myclash/types/team-rules`.
+   - T2: migration 0304: team rules on the Tournament, two closed tables, the roster write that
+     freezes ratings and keeps acceptances, and the refresh write; erasure deletes the frozen
+     ratings (rulings 1220, 1223).
+   - T3: the evaluator, one judge per kind, and the Zod schema of the list (rulings 1221, 1222,
+     1315, 1316).
+   - T4: the Teams list judges each team.
+   - T5: the Tournament takes its team rules.
+   - T6: the members write and the create judge the roster; ratings are frozen in the same call;
+     an acceptance rides with the save (rulings 1219, 1220, 1223).
+   - T7: "Accept as it is" on a team (ruling 1220).
+   - T8: "Refresh ratings" (ruling 1223).
+   - T9: the "Team rules" tab in the Tournament settings, and the line that names the teams a
+     settings save breaks.
+   - T10: the Teams screen shows each team's verdict, and "Refresh ratings".
+   - T11: a refused save says why and offers "Save and accept"; "Accept as it is" on a row.
+   - T12: the readiness row "Team rules" (ruling 1219).
+   - T13: the Pools and bracket pages name the teams that break a rule (ruling 1219).
+   - T14: the drafts name the teams that break a rule (ruling 1219).
+   - T15: team rules end to end, on the isolated stack; the offline set again.
+   - T16: close 7a.
+
+   7b's tasks (rulings 1224, 1265, 1318, 1319):
+   - B1: the words of 7b, and the privacy text drafted for the operator.
+   - B2: a fixed list of gender values; the women kind in the acceptances' check.
+   - B3: the gender field on the Person form and in the CSV import.
+   - B4: the Fighter sets her gender on her profile, hidden by default (ruling 1318).
+   - B5: the women rule reads the entry, else the claimed profile (ruling 1319).
+   - B6: who sees a women finding.
+   - B7: the privacy text and the new version (ruling 1265).
+   - B8: 7b end to end, the offline set, close 7b.
+
+   7c's tasks (rulings 1225, 1317):
+   - C1: the seat weapons list on the Tournament.
+   - C2: the seat weapons in the Team rules tab and on the Teams screen.
+   - C3: the label on "Who starts?" and "Who fights?".
+   - C4: the label on the hall TV.
+   - C5: 7c end to end, the offline set, close 7c.
+
 8. Later, each on request: a real "team is out" status with the automatic rules, Swiss and double
-   elimination, personal statistics, bout alerts for members, captain sign-up and captain powers.
+   elimination, personal statistics, bout alerts for members, captain sign-up and captain powers,
+   and real scoring per weapon on a seat: each duel's ruleset, buttons and rating weapon (ruling
+   1317).
 
 The captain mark and the reserves' data land in slice 1c, with the names (ruling 973); a reserve
 coming on lands in slice 2.

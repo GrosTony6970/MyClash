@@ -130,12 +130,17 @@ A person registers once per **event**, then holds a registration per **tournamen
 | **Survivor**         | A swap rule where each Fighter may take N points; a team whose every Fighter has taken N has lost the Match.                                              | "Each team on its own, 5 points"         |
 | **Order**            | The sequence in which a Team's numbers come on, declared before the Match. Its first number comes on at place 1.                                          | "Lyon: 3, 1, 2"                          |
 | **Duel**             | One round of a series-of-duels Match, with one Fighter fixed for each side.                                                                               | "Duel 2 of 3: Ben against Yann"          |
+| **Team rule**        | A condition the organiser sets on every Team of a team Tournament: its size, its Reserves, its Clubs or its ratings. Not a scoring rule.                  | "At most one Reserve"                    |
+| **Accepted team**    | A Team that breaks a Team rule and that the organiser accepted as it is, for its roster of now.                                                           | "Lyon, accepted over the rating cap"     |
 
 A **place** is a position in the Order (place 1 comes on first); a number stays the Slot number, so
 in "Lyon: 3, 1, 2" the Fighter at place 1 fights as number 3.
 
 "Round" stays the best-of word and "Leg" the relay word; the duel after a level series in a bracket
 is the **extra duel**.
+
+The screens say "Team rules" (FR « Règles d'équipe »); « Compositions sur la piste » is the
+line-ups.
 
 **The UI says "bout" and "piste".** On screen, in English, a Match is a "bout" and a Lice is a
 "piste". They are the same two things. Code, tables and docs say Match and Lice.
