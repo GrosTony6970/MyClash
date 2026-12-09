@@ -80,6 +80,25 @@ test('instrumentation-client.ts ships with no directive, and the walk starts the
   assert.deepEqual(findingsOf(appRoot), ['boot.ts']);
 });
 
+test('a directive after block comments full of stars and slashes still marks a browser module', () => {
+  const appRoot = fixtureApp({
+    'app/Live.tsx': `/* a */ /** b * c / d **/\n// e\n'use client';\n${ROOT_READ}`,
+  });
+  assert.deepEqual(findingsOf(appRoot), ['Live.tsx']);
+});
+
+test('a header of nested comment marks is read in linear time', () => {
+  // CodeQL js/redos: the lazy comment body could run across `*/` into the next comment, so
+  // `/*` then n times `*//*` took 2^n tries: n = 28 took about 8 s, n = 20,000 never ended.
+  for (const n of [28, 20_000]) {
+    const appRoot = fixtureApp({ 'app/Header.tsx': `/*${'*//*'.repeat(n)}\n${ROOT_READ}` });
+    const start = performance.now();
+    assert.deepEqual(findingsOf(appRoot), []);
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 1000, `n = ${n}: ${Math.round(elapsed)} ms`);
+  }
+});
+
 test('the walk follows @/ paths, import() and re-exports', () => {
   const appRoot = fixtureApp({
     'app/home/Live.tsx':

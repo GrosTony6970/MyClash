@@ -30,7 +30,10 @@ import ts from 'typescript';
 import { toRepoPath, walkRepoFiles } from './repo-scan.mjs';
 
 const ROOT = '@myclash/i18n';
-const USE_CLIENT = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*['"]use client['"]/;
+// A block comment is matched unrolled (`[^*]*\*+(?:[^*/][^*]*\*+)*\/`): its body cannot hold a
+// `*/`, so a header splits into comments one way only. The lazy `[\s\S]*?\*\/` could run across
+// a `*/` into the next comment, and `'/*' + '*//*'.repeat(n)` then took 2^n tries (CodeQL js/redos).
+const USE_CLIENT = /^(?:\s|\/\/[^\n]*\n|\/\*[^*]*\*+(?:[^*/][^*]*\*+)*\/)*['"]use client['"]/;
 const SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 const BROWSER_ENTRY = 'instrumentation-client.ts';
 
