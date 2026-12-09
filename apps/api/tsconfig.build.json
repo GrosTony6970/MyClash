@@ -101,6 +101,9 @@
     "src/modules/matches/team-scorers.fixtures.ts",
     // The team page's Event, Tournament, teams and bouts (slice 4, A4). It imports vitest.
     "src/modules/teams/public-teams.fixtures.ts",
+    // Teams as the team rules evaluator's stories need them (slice 7a, T3). Imported by tests and
+    // nothing else.
+    "src/modules/teams/composition/composition.fixtures.ts",
     // The real resolver over the built-ins, handed to the scorer by its tests
     // (ruleset versions slice). Imported by tests and nothing else.
     "src/modules/matches/built-in-resolver.fixtures.ts",
