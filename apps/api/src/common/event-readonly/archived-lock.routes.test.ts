@@ -185,7 +185,11 @@ describe('the archived-Event lock, API-wide', () => {
     // protest's is.
     // 210: a team bout's declared orders `POST matches/:id/orders` (0301), placed by its bout and
     // opted out as a line-up's is.
-    expect(placed).toHaveLength(210);
+    // 211: a team's "Accept as it is" `POST …/teams/:teamId/accept` (slice 7a T7), placed by its
+    // Tournament.
+    // 212: a team Tournament's "Refresh ratings" `POST …/teams/refresh-ratings` (slice 7a T8),
+    // placed by its Tournament.
+    expect(placed).toHaveLength(212);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

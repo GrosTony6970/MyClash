@@ -97,6 +97,25 @@ describe('danglingReferences', () => {
     expect(found).toEqual([{ table: 'team_slots', column: 'person_id', id: 'p-ghost' }]);
   });
 
+  // An edited archive would pass the preview, then fail the rating's key mid-restore (0304).
+  it.each(['event', 'tournament'] as const)(
+    'finds a roster person a frozen rating names and the archive does not contain (%s scope)',
+    (scope) => {
+      const found = danglingReferences(
+        archive(scope, 'structure', {
+          persons: [{ id: 'p-1' }],
+          teams: [{ id: 'tm-1' }],
+          teamMemberRatings: [
+            { id: 'r-1', team_id: 'tm-1', person_id: 'p-1' },
+            { id: 'r-2', team_id: 'tm-1', person_id: 'p-ghost' },
+          ],
+        }),
+      );
+
+      expect(found).toEqual([{ table: 'team_member_ratings', column: 'person_id', id: 'p-ghost' }]);
+    },
+  );
+
   it.each(['event', 'tournament'] as const)(
     'finds a Slot a stamp names and the archive does not contain (%s scope)',
     (scope) => {

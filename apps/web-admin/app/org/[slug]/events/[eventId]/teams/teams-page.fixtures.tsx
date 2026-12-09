@@ -23,6 +23,7 @@ export const LYON = {
   logoUrl: 'http://img.test/lyon.png',
   members: [],
   unchecked: true,
+  composition: null,
 };
 export const READS = {
   [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open 2026', status: 'published' },

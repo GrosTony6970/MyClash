@@ -75,7 +75,8 @@ function serve(kind: 'team' | 'individual', members: PoolMemberSeat[], waiting: 
         return { ok: true, data: {} } as never;
       }
       if (path === '/api/v1/events/ev1/tournaments') {
-        return { ok: true, data: [{ id: 't1', name: 'Team Longsword', entrant_kind: kind }] };
+        const row = { id: 't1', name: 'Team Longsword', entrant_kind: kind, team_rules: [] };
+        return { ok: true, data: [row] };
       }
       if (path === '/api/v1/tournaments/t1/pools') {
         const pools = members.length > 0 ? [{ id: 'p1', name: 'Pool 1', members }] : [];

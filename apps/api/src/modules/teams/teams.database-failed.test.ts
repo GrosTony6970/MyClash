@@ -34,13 +34,21 @@ const failed = (code: string | undefined, message: string): ChainResult => ({
 function setup(teams: ChainResult | ChainResult[]) {
   const db = mockSupabase({
     tournaments: {
-      rows: [{ id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team' }],
+      rows: [
+        {
+          id: T_A,
+          max_participants: null,
+          team_default_size: 3,
+          entrant_kind: 'team',
+          team_rules: [],
+        },
+      ],
     },
     teams,
     matches: { rows: [] },
     bracket_slots: { rows: [] },
   });
-  return new TeamsService({ service: db.service } as never);
+  return new TeamsService({ service: db.service } as never, {} as never);
 }
 
 const failureOf = (work: Promise<unknown>) => work.catch((e: unknown) => e);

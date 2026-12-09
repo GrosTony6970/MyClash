@@ -33,8 +33,8 @@ function seeded() {
     organization_ai_keys: { rows: [{ id: 'key-1', organization_id: 'org-1', is_active: true }] },
     tournaments: {
       rows: [
-        { id: OWN_TOURNAMENT, event_id: EVENT },
-        { id: FOREIGN_TOURNAMENT, event_id: 'event-2' },
+        { id: OWN_TOURNAMENT, event_id: EVENT, entrant_kind: 'individual' },
+        { id: FOREIGN_TOURNAMENT, event_id: 'event-2', entrant_kind: 'individual' },
       ],
     },
     organizer_ai_assistant_drafts: { rows: [], returning: { id: 'draft-1' } },
@@ -62,9 +62,12 @@ function expectOneTournamentRead(supabase: ReturnType<typeof seeded>, tournament
   expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([['id', [tournamentId]]]);
 }
 
+/** The answer's read of a draft's Tournaments: their names, kinds and team rules (call U, Call 25). */
+const NAME_READ = 'id, name, entrant_kind, team_rules';
+
 /** A stored draft: the membership check, then the answer's read of its name (call U). */
 function expectCheckThenNameRead(supabase: ReturnType<typeof seeded>, tournamentId: string) {
-  expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id', 'id, name']);
+  expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id', NAME_READ]);
   expect(filtersFor(supabase.from, 'tournaments', 'eq')).toEqual([
     ['event_id', EVENT],
     ['event_id', EVENT],
@@ -106,7 +109,7 @@ describe('createDraft', () => {
 
     // The form flow checks only the Tournament the organiser picked. The answer then reads the
     // name of the one the model's action names (the harness's answer), at this Event.
-    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id', 'id, name']);
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id', NAME_READ]);
     expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([
       ['id', [OWN_TOURNAMENT]],
       ['id', [TOURNAMENT_1]],

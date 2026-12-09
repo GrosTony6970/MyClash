@@ -52,8 +52,8 @@ export function seeded(overrides: Record<string, TableSeed> = {}) {
     events: { rows: [{ id: EVENT, timezone: 'Europe/Paris' }] },
     tournaments: {
       rows: [
-        { id: LONGSWORD, ...own },
-        { id: FOREIGN_TOURNAMENT, name: 'Sabre Cup', event_id: OTHER_EVENT },
+        { id: LONGSWORD, ...own, entrant_kind: 'individual' },
+        { id: FOREIGN_TOURNAMENT, ...elsewhere, entrant_kind: 'individual' },
       ],
     },
     matches: { rows: MATCH_ROWS },

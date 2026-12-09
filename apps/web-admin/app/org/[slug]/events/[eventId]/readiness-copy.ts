@@ -108,6 +108,8 @@ const FIX_ROUTE: Record<string, string> = {
   fighters: 'persons',
   // A team Tournament's entrants are its teams, made on the Teams page.
   teams: 'teams',
+  // The teams that break a team rule or miss data are judged, and accepted, on the Teams page.
+  teamRules: 'teams',
   format: 'pools',
   pools: 'pools',
   poolReferees: 'referees',

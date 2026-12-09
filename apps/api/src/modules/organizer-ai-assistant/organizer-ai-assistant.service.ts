@@ -24,6 +24,7 @@ import type {
 import { assertMatchesBelongToEvent, assertTournamentsBelongToEvent } from '../events/in-event';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
+import { draftsBreakingTeamRules } from './broken-teams';
 import { teamSpreadFields } from './team-spread-fields';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
@@ -963,7 +964,12 @@ export class OrganizerAIAssistantService {
    * The drafts as the API answers them: each row's fields, and its actions by name beside the
    * raw ones (call U). One batched read per kind of id for all the drafts, not one per draft.
    * A draft that assigns a referee to a team Pool or bout also carries `uncheckedFighters`
-   * (`draftsOfTeamFighters`, one read for all the drafts): the screen shows the rule-8 notice.
+   * (`draftsOfTeamFighters`, one read for all the drafts): the screen shows the rule-8 notice. A
+   * draft that generates a team Tournament's Pools or bracket carries `teamsBreakingRules`
+   * (`draftsBreakingTeamRules`, on the Tournament rows the names already read; Call 25), while it
+   * may still be applied: a closed draft (`closedReason`: applied, rejected, or an Apply that
+   * stopped) is not judged, and its rosters are not read. The two flags are independent of each
+   * other: they are asked together.
    */
   private async draftViews(eventId: string, rows: DraftRow[]) {
     const readable = await readableDraftActions(
@@ -971,10 +977,14 @@ export class OrganizerAIAssistantService {
       eventId,
       rows.map((row) => row.proposed_actions_json),
     );
-    const unchecked = await draftsOfTeamFighters(this.supabase.service, eventId, rows);
+    const open = rows.filter((row) => closedReason(row) === null);
+    const [unchecked, breaking] = await Promise.all([
+      draftsOfTeamFighters(this.supabase.service, eventId, rows),
+      draftsBreakingTeamRules(this.supabase.service, open, readable.tournaments),
+    ]);
     return rows.map((row, index) => ({
-      ...this.mapDraft(row, unchecked),
-      readable: readable[index]!,
+      ...this.mapDraft(row, unchecked, breaking),
+      readable: readable.actions[index]!,
     }));
   }
 
@@ -985,10 +995,18 @@ export class OrganizerAIAssistantService {
   /**
    * `unchecked` holds the drafts that assign a referee to a team Pool or bout. Those carry
    * `uncheckedFighters`, the flag the referee board uses: the screen shows the rule-8 notice.
+   * `breaking` holds the drafts of a team Tournament's Pools or bracket, with their
+   * `teamsBreakingRules` (null: not checked).
    */
-  private mapDraft(row: DraftRow, unchecked: ReadonlySet<string>) {
+  private mapDraft(
+    row: DraftRow,
+    unchecked: ReadonlySet<string>,
+    breaking: ReadonlyMap<string, string[] | null>,
+  ) {
+    const teamsBreakingRules = breaking.get(String(row['id']));
     return {
       ...(unchecked.has(String(row['id'])) ? { uncheckedFighters: true as const } : {}),
+      ...(teamsBreakingRules === undefined ? {} : { teamsBreakingRules }),
       id: row['id'],
       eventId: row['event_id'],
       tournamentId: row['tournament_id'] ?? null,

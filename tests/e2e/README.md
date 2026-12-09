@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`58` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`59` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -134,6 +134,7 @@ the pass/fail record.
 | `56` | team tv                  | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `57` | team blind lineup        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `58` | team duels               | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
+| `59` | team rules               | `E2E_CLEANUP`, `E2E_HEMA_SNAPSHOT`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                               |
 
 </div>
 
@@ -1545,6 +1546,56 @@ pad (`_duels.ts`). Each test names the break that turns it red.
 - Steps 1-5 and 10 run in Events of their own, published, then flipped to `test` (or deleted with
   `E2E_CLEANUP=1`), as `57` does.
 
+## Team rules, from the tab to the pad (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 E2E_HEMA_SNAPSHOT=seeded pnpm test:e2e:prod tests/e2e/59-team-rules.spec.ts`
+judges teams against team rules (slice 7a) on the real organiser screens. "Team Longsword" holds
+Lyon, Paris and Nantes; their Persons come from four invented Clubs (`_team-rules.ts`). Each step
+names the break that turns it red.
+
+| step | what it proves                                                                                                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------- |
+| 0    | with no HEMA Ratings snapshot, a roster save of a rated Tournament says "HEMA Ratings could not be read"         |
+| 1    | the "Team rules" tab saves size 3 to 3, Reserves at most 1, one Club at least 3, a total of at most 3400         |
+| 2    | Paris, a seat empty and a Reserve of its Club: "Not complete", the Reserve not counted by the Club rule (1315)   |
+| 3    | Nantes breaks the Club rule: the save is refused with the rule's line, "Save and accept" keeps it                |
+| 4    | a new member in Nantes' third seat: refused again, the acceptance was for the old roster                         |
+| 5    | Lyon meets the rules on frozen ratings (3 best: 3400); under a cap of 3200 it breaks, "Accept as it is" holds it |
+| 6    | the readiness row "Team rules": 2 teams break a rule, 0 miss data                                                |
+| 7    | the Pools page names Paris and Nantes, not Lyon, and Generate still draws the Pools                              |
+| 8    | on the pad a Reserve comes on in Lyon's Pool bout and nothing refuses: the pad reads no team rule (hard rule 3)  |
+
+- **HEMA Ratings.** A save with no snapshot takes no rating for a member who holds a HEMA Ratings
+  id (Call 42), so the story needs one; a member with no id is unrated whatever the snapshot says.
+  `E2E_HEMA_SNAPSHOT` names the stack's state: `none` runs step 0 only, `seeded` runs steps 1-8
+  only; unset, the spec skips. The seeded state is one snapshot, the latest, holding three invented
+  fighters at longsword: ids `9905901` (1250), `9905902` (1050) and `9905903` (900), last competed
+  30 days before the seed (`RATED` in `_team-rules.ts`). Step 0's Gil holds `9905904`, an invented
+  id in no snapshot. Every other Person has no HEMA Ratings id: unrated.
+- **The seeder**, `pnpm e2e:hema-59 <phase>` (`scripts/e2e-hema-59.mjs`), puts a local stack in
+  each state. It reads `E2E_DATABASE_URL` (`.env.e2e` or the environment) and refuses any host but
+  `localhost`, `127.0.0.1` or `::1`: never production, whose nightly sync writes the real
+  snapshot. A tunnel to another server can listen on `127.0.0.1` too, so the seeder also needs a
+  deliberate opt-in: `E2E_HEMA_SEED_DATABASE` names the test stack's database, and the first
+  statement of each phase reads `current_database()` on the connection. Unset, or a database of
+  another name, and the phase refuses before it writes anything. Each phase is one transaction
+  and can run twice.
+
+  ```bash
+  pnpm e2e:hema-59 none      # every snapshot set aside (schema e2e_hema_59_aside), none left
+  E2E_TEAM_TOURNAMENT=1 E2E_HEMA_SNAPSHOT=none pnpm test:e2e:prod tests/e2e/59-team-rules.spec.ts
+  pnpm e2e:hema-59 seed      # the invented snapshot, dated 2099, the latest one
+  E2E_TEAM_TOURNAMENT=1 E2E_HEMA_SNAPSHOT=seeded pnpm test:e2e:prod tests/e2e/59-team-rules.spec.ts
+  pnpm e2e:hema-59 restore   # the invented snapshot gone, the real rows back
+  ```
+
+- **A dead run.** After `none` the stack has no snapshot: every roster save of a rated
+  Tournament says "HEMA Ratings could not be read". After `seed` the invented snapshot stays in
+  front of every real one. In both cases run `pnpm e2e:hema-59 restore`: it deletes the invented
+  row, puts back the rows set aside, and drops the aside schema. A phase that died half-way left
+  nothing, because its transaction rolled back.
+- Each run makes its own Event, flipped to `test` after (or deleted with `E2E_CLEANUP=1`).
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1630,14 +1681,19 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 56  | The team lines on the hall TV           | `56-team-tv.spec.ts`                | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 57  | A blind line-up, entered and revealed   | `57-team-blind-lineup.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 58  | A series of duels, pad to public page   | `58-team-duels.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 59  | Team rules, from the tab to the pad     | `59-team-rules.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), `E2E_HEMA_SNAPSHOT` |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
-opt-in ones are gated purely on their env flag. The prod workflow
-(`.github/workflows/e2e-prod.yml`) is **manual dispatch only**: its nightly schedule has been off
-since 2026-11-01, so nothing runs these specs unless someone starts it. It sets every flag but
+opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
+of `31` and `32`, the fighter accounts of `46` and `47`, `E2E_HEMA_SNAPSHOT` of `59`.
+The prod workflow (`.github/workflows/e2e-prod.yml`) is **manual dispatch only**: its nightly
+schedule has been off since 2026-11-01, so nothing runs these specs unless someone starts it. It
+sets every flag but
 one: `07` is excluded on purpose. `41` also needs the repository variable `E2E_STAFF_URL`
-(the staff app's own address), and skips until it is set.
+(the staff app's own address), and skips until it is set. `59` also needs `E2E_HEMA_SNAPSHOT`
+besides its flag, and the workflow does not set it, so `59` skips there: it cannot pass against
+production, whose HEMA Ratings snapshot is the real one (see "Team rules, from the tab to the pad").
 
-`31` is the one exception to "gated purely on their env flag": it also needs
-`E2E_AI_PROVIDER` + `E2E_AI_KEY`, which are opt-in by **secret** rather than by
-flag precisely because setting them means every workflow run bills tokens.
+`31` also needs more than its flag: `E2E_AI_PROVIDER` + `E2E_AI_KEY`, which are opt-in by
+**secret** rather than by flag precisely because setting them means every workflow run bills
+tokens.

@@ -1,12 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { TeamWire } from '@myclash/types/team-view';
+import type { TeamMembersAnswer, TeamWire } from '@myclash/types/team-view';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import type { Upload } from '../../common/read-upload';
 import { storedKind } from '../events/tournament-kind';
 import { storeEventImage } from '../events/event-assets';
-import { FOUGHT_STATUSES } from '../matches/fought-match';
+import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { writeAcceptanceAudit } from './composition/accept-audit';
+import { compositionFor, compositionsOf } from './composition/composition-read';
+import { assertCreateSizeFits } from './composition/create-check';
+import { judgeMembersSave } from './composition/members-check';
 import {
   memberRows,
   type CreateTeamDto,
@@ -15,6 +19,7 @@ import {
 } from './dto/teams.dto';
 import { runningTeamBouts } from './team-bout-running';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
+import { isTeamSizeLocked } from './team-size-lock';
 import { pickTeamSlug } from './team-slug';
 import {
   isSlugTaken,
@@ -41,14 +46,16 @@ interface TeamRow {
   logo_url: string | null;
 }
 
-/** A team as a create or a save answers it: the list's team without its members. */
-export type TeamView = Omit<TeamWire, 'members' | 'unchecked'>;
+/** A team as a create or a save answers it: the list's team without its members or verdict. */
+export type TeamView = Omit<TeamWire, 'members' | 'unchecked' | 'composition'>;
 
 /** The Tournament columns a team create reads. */
 interface TournamentRow {
   max_participants: number | null;
   team_default_size: number | null;
   entrant_kind: unknown;
+  /** A `size` rule judges the create (slice 7a, Call 4). */
+  team_rules: unknown;
 }
 
 const toView = (row: TeamRow): TeamView => ({
@@ -83,12 +90,21 @@ function bySeedThenName(a: TeamRoster, b: TeamRoster): number {
  */
 @Injectable()
 export class TeamsService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly hemaRatings: HemaRatingsService,
+  ) {}
 
-  /** The Tournament's teams with their members, seeded first by seed, then by name. */
+  /**
+   * The Tournament's teams with their members and their verdict on its team rules, seeded first by
+   * seed, then by name.
+   */
   async list(tournamentId: string): Promise<TeamWire[]> {
     const rosters = await this.rosters({ tournamentIds: [tournamentId] });
-    return rosters.sort(bySeedThenName).map(teamWireOf);
+    const compositions = await compositionsOf(this.supabase.service, rosters);
+    return rosters
+      .sort(bySeedThenName)
+      .map((roster) => teamWireOf(roster, compositionFor(compositions, roster.teamId)));
   }
 
   /**
@@ -117,6 +133,7 @@ export class TeamsService {
         message: 'This Tournament has no default team size: send a size.',
       });
     }
+    assertCreateSizeFits(tournament.team_rules, size);
 
     const row = {
       tournament_id: tournamentId,
@@ -173,30 +190,62 @@ export class TeamsService {
    * pad names a member's row yet (slice 2b makes it): one that then holds the old ones will name a
    * retired row of the team, which a stamp takes (ruling 1183). Referee rule 8 reads them afresh at
    * each assignment.
+   *
+   * Then the roster is judged against the Tournament's team rules (slice 7a, Call 18,
+   * `judgeMembersSave`): a rule that breaks and is not accepted is a 409 `team_composition`. The
+   * ratings it takes and the acceptances the body asks for ride in the same call as the roster;
+   * an acceptance then writes the audit line "Accept as it is" writes (Call 45, best effort).
+   * The answer is judged on the rules the check read (Call 43): rules saved between the check and
+   * the answer show at the next read of the Teams list (the plan's race 6).
    */
   async replaceMembers(
     tournamentId: string,
     teamId: string,
     dto: ReplaceTeamMembersDto,
-  ): Promise<TeamWire> {
+    userId: string,
+  ): Promise<TeamMembersAnswer> {
     const team = await this.teamOf(tournamentId, teamId);
-    if (dto.size !== team.size && (await this.hasStartedBout(teamId))) throw teamSizeLocked();
     const db = this.supabase.service;
+    if (dto.size !== team.size && (await isTeamSizeLocked(db, teamId))) throw teamSizeLocked();
     if ((await runningTeamBouts(db, [teamId])).length > 0) throw teamBoutRunningRefusal();
+    const check = await judgeMembersSave(
+      { db, ratings: this.hemaRatings },
+      { tournamentId, team, dto, userId },
+    );
 
     const members = memberRows(dto);
     const { error } = await db.rpc('replace_team_members', {
       p_team_id: teamId,
       p_size: dto.size,
       p_members: members,
+      p_ratings: check.ratings,
+      p_accepts: check.accepts,
     });
     if (error) {
       const personIds = members.map((member) => member.person_id);
       throw await teamMembersRefusal({ db, tournamentId, teamId, personIds }, error);
     }
+    if (check.accepts.length > 0) {
+      await writeAcceptanceAudit(db, {
+        actorUserId: userId,
+        tournamentId,
+        teamId,
+        teamName: team.name,
+        kinds: check.accepts.map((sent) => sent.kind),
+      });
+    }
     const [saved] = await this.rosters({ teamIds: [teamId] });
     if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
-    return teamWireOf(saved);
+    // Judged on the Tournament the check read (Call 43): one Tournament read per save.
+    const compositions = await compositionsOf(
+      db,
+      [saved],
+      new Map([[tournamentId, check.tournament]]),
+    );
+    return {
+      ...teamWireOf(saved, compositionFor(compositions, teamId)),
+      ratingsNotRead: check.ratingsNotRead,
+    };
   }
 
   /** A team in a Pool with no bout leaves its Pool by cascade (`pool_members`, 0282). */
@@ -247,7 +296,7 @@ export class TeamsService {
   private async tournamentOf(tournamentId: string): Promise<TournamentRow> {
     const { data, error } = await this.supabase.service
       .from('tournaments')
-      .select('max_participants, team_default_size, entrant_kind')
+      .select('max_participants, team_default_size, entrant_kind, team_rules')
       .eq('id', tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of tournaments', error);
@@ -276,22 +325,6 @@ export class TeamsService {
     if (error) throw databaseFailed('the read of teams', error);
     if (!data) throw new NotFoundException(`Team ${teamId} not found`);
     return data as TeamRow;
-  }
-
-  /**
-   * Whether a bout naming the team has started: running, paused or completed
-   * (`FOUGHT_STATUSES`). A scheduled bout has not; a voided one counts for nothing, whether it ran
-   * or not.
-   */
-  private async hasStartedBout(teamId: string): Promise<boolean> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select('id')
-      .or(`red_team_id.eq.${teamId},blue_team_id.eq.${teamId}`)
-      .in('status', [...FOUGHT_STATUSES])
-      .limit(1);
-    if (error) throw databaseFailed('the read of matches', error);
-    return (data ?? []).length > 0;
   }
 
   /**

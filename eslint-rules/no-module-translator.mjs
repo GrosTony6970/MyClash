@@ -20,11 +20,12 @@
  * `await getServerT()` from @myclash/next-i18n/server, so the rule now reads
  * every module.
  *
- * `global-error.tsx` is exempt and always will be: it REPLACES the root layout,
- * so I18nProvider is not above it and useI18n() would read the context default
- * anyway. Escape any other deliberate case with a leading `// i18n-exempt`.
+ * `global-error.tsx` was exempt until 2026-12-09. It replaces the root layout,
+ * so it is English on purpose, but it now builds that English from its app's
+ * surface: the root's `t` put every app's dictionary in a chunk every page loads
+ * (scripts/lib/i18n-root-in-client.mjs). Escape a deliberate case with a leading
+ * `// i18n-exempt`.
  */
-const EXEMPT_FILENAMES = [/global-error\.tsx?$/];
 
 export default {
   meta: {
@@ -40,10 +41,6 @@ export default {
   },
   create(context) {
     const sourceCode = context.sourceCode ?? context.getSourceCode();
-    const filename = context.filename ?? context.getFilename();
-
-    if (EXEMPT_FILENAMES.some((pattern) => pattern.test(filename))) return {};
-
     return {
       ImportDeclaration(node) {
         if (node.source.value !== '@myclash/i18n') return;

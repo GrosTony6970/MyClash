@@ -1,3 +1,4 @@
+import { teamRulesOf, type TeamRule } from '@myclash/types/team-rules';
 import type { TeamMemberWire, TeamWire } from '@myclash/types/team-view';
 import { teamDuelsOf, type TeamDuels } from '@/lib/duel-seats';
 import { personName, rosterAddCandidates, type EventPerson } from '@/lib/event-person-search';
@@ -15,6 +16,10 @@ export interface TeamTournament {
   teamDefaultSize: number | null;
   /** Its series of duels, from its stored rules; null for none. */
   teamDuels: TeamDuels | null;
+  /** Its team rules (slice 7a); `[]` is no rule, null a stored list that cannot be read. */
+  teamRules: TeamRule[] | null;
+  /** Its weapon; null for none (an empty one is none). */
+  weapon: string | null;
 }
 
 /** The team dialog's fields, as typed. Blank is none. */
@@ -205,16 +210,21 @@ const objectOrNull = (value: unknown): Record<string, unknown> | null =>
 /**
  * A team Tournament of the Event's list (`GET /events/:id/tournaments`, every column), or null for
  * another. Its series of duels is its stored rules' (`ruleset_config.matchFormat.teamDuels`, whole:
- * the server's merge completes it); null when absent or not whole (`teamDuelsOf`).
+ * the server's merge completes it); null when absent or not whole (`teamDuelsOf`). Its team rules
+ * through their one reader (`teamRulesOf`), and its weapon: "Refresh ratings" needs a rating rule
+ * and a weapon (Call 7).
  */
 export function teamTournamentOf(row: Record<string, unknown>): TeamTournament | null {
   if (row['entrant_kind'] !== 'team') return null;
   const format = objectOrNull(objectOrNull(row['ruleset_config'])?.['matchFormat']);
+  const weapon = row['weapon'];
   return {
     id: String(row['id']),
     name: String(row['name'] ?? ''),
     color: typeof row['color'] === 'string' ? row['color'] : null,
     teamDefaultSize: typeof row['team_default_size'] === 'number' ? row['team_default_size'] : null,
     teamDuels: teamDuelsOf(format?.['teamDuels']),
+    teamRules: teamRulesOf(row['team_rules']),
+    weapon: typeof weapon === 'string' && weapon !== '' ? weapon : null,
   };
 }

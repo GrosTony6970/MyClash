@@ -1,11 +1,12 @@
 import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { FIGHTBOOK_ROWS } from './erasure-fightbook';
+import { ERASED_PERSON_ROWS } from './erasure-person-rows';
 import { ErasureService } from './erasure.service';
 
 /** The tables an erasure deletes from or updates beside the two these tests seed. */
 const OTHERS = [
-  'guest_sessions',
+  ...ERASED_PERSON_ROWS.map(([table]) => table),
   'global_person_claim_tokens',
   'global_person_claim_requests',
   'person_email_change_requests',
@@ -50,12 +51,17 @@ export interface Call {
   nth: number;
 }
 
-type Seed = { global_persons: SupabaseRow[]; persons: SupabaseRow[] };
+/** The two tables these tests seed, and any other table's rows (empty when not given). */
+type Seed = {
+  global_persons: SupabaseRow[];
+  persons: SupabaseRow[];
+  others?: Record<string, SupabaseRow[]>;
+};
 
 const tablesOf = (seed: Seed) =>
   mockSupabase(
     {
-      ...Object.fromEntries(OTHERS.map((table) => [table, { rows: [] }])),
+      ...Object.fromEntries(OTHERS.map((table) => [table, { rows: seed.others?.[table] ?? [] }])),
       global_persons: { rows: seed.global_persons },
       persons: { rows: seed.persons },
       // Canned: its read filters with `contains`, which the seeded double does not model.

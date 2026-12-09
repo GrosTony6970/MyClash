@@ -361,6 +361,91 @@ export const organizer = {
       boutRunning: 'A bout of this team is running: its members cannot change now.',
       teamGone: 'This team was deleted meanwhile: reload the page.',
     },
+    // The "Team rules" settings tab and the line a settings save gives (slice 7a, T9).
+    rules: {
+      intro: 'MyClash checks each team against these rules when its members are saved.',
+      size: 'Team size',
+      sizeMin: 'At least',
+      sizeMax: 'At most',
+      reserves: 'Reserves, at most',
+      clubSame: 'Fighters of one Club on the seats, at least',
+      clubMixed: 'Fighters of one Club on the seats, at most',
+      clubHelp: 'Only the Fighters on seats count. A Reserve never counts.',
+      memberRating: 'Rating of each member',
+      teamTotal: 'Total rating, at most',
+      unratedAs: 'An unrated Fighter counts as',
+      unratedHelp: 'Also a Fighter whose rating is older than two years.',
+      capCounts: "The cap adds each team's {count} best ratings.",
+      capCountsDuels:
+        "The cap adds each team's {count} best ratings: this series has {duels} duels, more than its {size} seats.",
+      capCountsSeats: "The cap adds each team's best ratings: as many as its seats.",
+      capCountsSeatsDuels:
+        "The cap adds each team's best ratings: as many as its seats, and at least {duels} for this series of duels.",
+      unreadable: 'The stored team rules cannot be read. Save new ones to replace them.',
+      nowBreak: 'These teams now break a rule or miss data: {names}.',
+      notChecked: 'Team rules could not be checked.',
+      refusal: {
+        defaultSizeOutside:
+          'The default team size is outside the size rule. Widen the size rule first, then change the default size.',
+        defaultSizeOutsideBasics:
+          'The size rule allows {min} to {max}. Widen the rule on the Team rules tab first, then change the default size.',
+        defaultSizeOutsideRule:
+          'The default team size is {size}: outside {min} to {max}. First save a size rule that also holds {size}, then change the default size on the Basics tab, then save this rule.',
+        range: '{rule}, "{field}": a whole number from {min} to {max}.',
+        order: '{rule}: "At least" is above "At most".',
+        noneSet: '{rule}: set at least one number.',
+        bounds:
+          'A number of a team rule is outside what MyClash allows. Check each rule and save again.',
+        needsWeapon:
+          'Ratings are per weapon, and this tournament has none. Choose its weapon on the Basics tab, or remove the rating rules.',
+      },
+    },
+    // Each team's verdict on the Teams screen, and "Refresh ratings" (slice 7a, T10).
+    composition: {
+      column: 'Team rules',
+      meets: 'Meets the rules',
+      incomplete: 'Not complete',
+      breaks: 'Breaks a rule',
+      missing: 'Missing data',
+      accepted: 'Accepted by the organiser',
+      size: 'Size {size}: from {min} to {max}.',
+      reserves: '{count} Reserves: at most {max}.',
+      clubSame: '{best} of one Club on the seats: at least {min}.',
+      clubMixed: '{best} of one Club on the seats: at most {max}.',
+      memberAbove: '{names}: rating above {max}.',
+      memberBelow: '{names}: rating below {min}.',
+      memberOutside: '{names}: rating outside {min} to {max}.',
+      total: 'Total rating {total} of the {count} best: at most {max}.',
+      ratingNotTaken: '{names}: no rating taken. Refresh the ratings.',
+      noWeapon: 'The tournament has no weapon: no rating can be read.',
+      ratingsWhenNamed: '(ratings when named)',
+      acceptedLine: '(accepted)',
+      refresh: 'Refresh ratings',
+      refreshed: '{count} rating(s) read again.',
+      acceptedMoved: 'Accepted teams whose numbers moved: {names}.',
+      refreshError: 'Could not refresh the ratings.',
+      // A refused save and "Accept as it is" (slice 7a, T11; Calls 15, 33, 36).
+      refused: 'This team breaks a team rule:',
+      refusedNoDetail: 'This team breaks a team rule.',
+      saveAndAccept: 'Save and accept',
+      accept: 'Accept as it is',
+      acceptHelp: 'For this roster only. A change of its members or of the rule cancels it.',
+      ratingsNotRead:
+        'HEMA Ratings could not be read. The new members have no rating taken: press "Refresh ratings" later.',
+      // The Generate banner of the Pools and bracket pages (slice 7a, T13; Call 23).
+      notice: 'These teams break a team rule or miss data: {names}. You can still generate.',
+      // The assistant's Pools and bracket drafts (slice 7a, T14; Call 25).
+      draftLine: 'Teams that break a team rule or miss data: {names}.',
+      refusal: {
+        frozen: 'The Pools or the bracket are drawn: the ratings stay as they were.',
+        noRating: 'This tournament has no rating rule or no weapon: there is no rating to read.',
+        notSynced:
+          'HEMA Ratings has not been read yet on this server. Try again after the nightly update.',
+        ruleHolds: 'This rule holds now: there is nothing to accept.',
+        notAcceptable: 'This team has not fought yet: change its size with "Edit".',
+        tournamentGone: 'This tournament was deleted meanwhile: reload the page.',
+      },
+    },
   },
   penaltyReviews: {
     title: 'Penalty reviews',
@@ -697,6 +782,12 @@ export const organizer = {
         ok: '{count} team(s) created.',
         critical: '{count} team(s) created. Pools need at least 2 before they can be generated.',
       },
+      // Slice 7a T12 (Call 24): only for a team Tournament that holds a team rule.
+      teamRules: {
+        label: 'Team rules',
+        ok: 'No team breaks a team rule or misses data.',
+        warn: '{broken} team(s) break a team rule, {missing} team(s) miss data.',
+      },
       format: {
         label: 'Format',
         warn: 'No pools or bracket generated yet — this tournament has no format.',
@@ -836,6 +927,7 @@ export const organizer = {
       backToList: 'Back to tournaments',
       basics: 'Basics',
       matchFormat: 'Match format',
+      teamRules: 'Team rules',
       display: 'Display',
       advanced: 'Advanced',
       locks: 'Auto-lock',
@@ -3488,6 +3580,7 @@ export const organizer = {
       registrations: 'Registrations',
       teams: 'Teams',
       teamSlots: 'Team slots',
+      teamMemberRatings: 'Team ratings when named',
       phases: 'Phases',
       pools: 'Pools',
       poolMembers: 'Pool members',

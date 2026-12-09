@@ -8221,9 +8221,43 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs) */
+    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs; 409 team_composition when it breaks a team rule not accepted) */
     put: operations['TeamsController_replaceMembers'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable) */
+    post: operations['TeamsController_accept'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/refresh-ratings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read every team member's rating again, before the draw (409 entrant_kind_mismatch, team_rules_unreadable, team_rule_no_rating, ratings_frozen_by_draw, hema_ratings_not_synced) */
+    post: operations['TeamsController_refreshRatings'];
     delete?: never;
     options?: never;
     head?: never;
@@ -12750,6 +12784,42 @@ export interface components {
       entrantKind?: 'individual' | 'team';
       teamDefaultSize?: number | null;
       blindLineUp?: boolean;
+      teamRules?: (
+        | {
+            /** @enum {string} */
+            kind: 'size';
+            min?: number;
+            max?: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'reserves';
+            max: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'club_same';
+            min: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'club_mixed';
+            max: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'member_rating';
+            min?: number;
+            max?: number;
+            unratedAs: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'team_rating_total';
+            max: number;
+            unratedAs: number;
+          }
+      )[];
       audit?: {
         justification: string;
         confirm: string;
@@ -13439,6 +13509,14 @@ export interface components {
       reserves: string[];
       /** Format: uuid */
       captainPersonId: string | null;
+      accept?: (
+        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+      )[];
+    };
+    AcceptTeamRulesDto: {
+      kinds: (
+        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+      )[];
     };
     SubscribeDto: {
       /** Format: uri */
@@ -26290,6 +26368,49 @@ export interface operations {
         'application/json': components['schemas']['ReplaceTeamMembersDto'];
       };
     };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_accept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptTeamRulesDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_refreshRatings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       200: {
         headers: {

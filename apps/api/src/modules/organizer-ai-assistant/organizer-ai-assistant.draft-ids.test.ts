@@ -32,7 +32,11 @@ function seeded(drafts: Array<Record<string, unknown>> = []) {
     events: {
       rows: [{ id: EVENT, organization_id: 'org-1', name: 'Spring Open', timezone: null }],
     },
-    tournaments: { rows: [{ id: TOURNAMENT, event_id: EVENT, name: 'Longsword Open' }] },
+    tournaments: {
+      rows: [
+        { id: TOURNAMENT, event_id: EVENT, name: 'Longsword Open', entrant_kind: 'individual' },
+      ],
+    },
     [DRAFTS]: { rows: drafts, returning: { id: 'draft-1' } },
     audit_log: { data: null, error: null },
     matches: { rows: [{ id: MATCH, phases: { tournaments: { event_id: EVENT } } }] },

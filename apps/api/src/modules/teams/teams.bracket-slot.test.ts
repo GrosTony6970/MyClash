@@ -27,7 +27,7 @@ function setup(slots: SupabaseRow[]) {
     matches: { rows: [] },
     bracket_slots: { rows: slots },
   });
-  return { db, teams: new TeamsService(db as never) };
+  return { db, teams: new TeamsService(db as never, {} as never) };
 }
 
 describe('remove — a team on a bracket slot', () => {

@@ -21,6 +21,7 @@ import {
   DRAFT_NEXT,
   draftGate,
   saveDraft,
+  TEAM_RULES_NEXT,
   type DraftAnswer,
   type DraftGate,
 } from './draft-gate';
@@ -285,6 +286,7 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
         'Tournament instead needs `teamSpread`: seed, rating (the average rating of its named ' +
         'seat-holders) or random, and takes neither of those two. ' +
         'Refuses a Tournament that already has Pools.' +
+        TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: poolsInput,
       annotations: DRAFT_ANNOTATIONS,
@@ -305,6 +307,7 @@ function registerDraftBracket(server: McpServer, caller: McpCaller, deps: McpToo
         '(the top fighters who go through, 2 or more; default every registered fighter) and ' +
         '`bracketSize` (a power of 2, up to 128). A team Tournament takes single_elim only. ' +
         'Refuses a Tournament that already has a bracket.' +
+        TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,

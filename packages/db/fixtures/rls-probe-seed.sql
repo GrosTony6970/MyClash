@@ -135,6 +135,13 @@ INSERT INTO team_slots (id, team_id, tournament_id, position, person_id, is_capt
    '77777777-0000-4000-8000-00000000007a', 1, 'bbbbbbbb-0000-4000-8000-00000000000a', true),
   ('75100000-0000-4000-8000-00000000000c', '7ea00000-0000-4000-8000-00000000000c',
    '77777777-0000-4000-8000-00000000007c', 1, 'bbbbbbbb-0000-4000-8000-00000000000a', false);
+-- The public team's frozen rating and an acceptance (0304): with RLS off, anon would see both.
+INSERT INTO team_member_ratings (id, team_id, person_id, weapon, rating) VALUES
+  ('7e700000-0000-4000-8000-00000000000a', '7ea00000-0000-4000-8000-00000000000a',
+   'bbbbbbbb-0000-4000-8000-00000000000a', 'longsword', 1490);
+INSERT INTO team_rule_exceptions (id, team_id, kind, status, roster_key, rule_key, accepted_by_user_id) VALUES
+  ('7e800000-0000-4000-8000-00000000000a', '7ea00000-0000-4000-8000-00000000000a', 'reserves',
+   'breaks', 'probe-roster', 'probe-rule', '11111111-1111-4111-8111-111111111111');
 -- A bout of each team Tournament, its team in red and nobody in blue yet, and who is on the piste
 -- for that team: the captain's slot on the public one, number 1 with nobody named on the draft one
 -- (0296).

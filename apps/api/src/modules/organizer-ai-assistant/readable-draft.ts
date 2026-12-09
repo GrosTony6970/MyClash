@@ -82,6 +82,26 @@ function idsOf(actions: readonly Action[], kinds: readonly string[], key: string
   return [...new Set(ids)];
 }
 
+/**
+ * The Tournament ids a draft's Pools and bracket actions name, by `idsOf`'s rule (a made-up id
+ * names none). `actions` is a draft's stored `proposed_actions_json`.
+ */
+export function generatedTournamentIdsOf(actions: unknown): string[] {
+  const list = Array.isArray(actions) ? (actions as unknown[]).filter(isAction) : [];
+  return idsOf(list, ['generate_pools', 'generate_bracket'], 'tournamentId');
+}
+
+/**
+ * A draft's Tournament at this Event, as the names read it: its name, and the kind and stored team
+ * rules the team rules line reads (Call 25) on the same read, so that line costs no read of its own.
+ */
+export interface DraftTournament {
+  id: string;
+  name: string;
+  entrant_kind: unknown;
+  team_rules: unknown;
+}
+
 /** The rows of `ids`, one read per `IN_LIST_MAX` ids; none when there is no id. Throws. */
 async function readByIds(
   ids: readonly string[],
@@ -106,9 +126,13 @@ function ownTournament(embed: unknown, eventId: string): string | null {
 
 async function readTournaments(db: SupabaseClient, eventId: string, ids: string[]) {
   const rows = await readByIds(ids, 'the read of tournaments', (chunk) =>
-    db.from('tournaments').select('id, name').eq('event_id', eventId).in('id', chunk),
+    db
+      .from('tournaments')
+      .select('id, name, entrant_kind, team_rules')
+      .eq('event_id', eventId)
+      .in('id', chunk),
   );
-  return new Map(rows.map((row) => [row['id'] as string, row['name'] as string]));
+  return rows as unknown as DraftTournament[];
 }
 
 async function readLices(db: SupabaseClient, eventId: string, ids: string[]) {
@@ -201,10 +225,14 @@ async function readZone(db: SupabaseClient, eventId: string, needed: boolean): P
   return eventZone((data as { timezone?: unknown } | null)?.timezone).zone;
 }
 
-async function readNames(db: SupabaseClient, eventId: string, actions: Action[]): Promise<Names> {
+async function readNames(
+  db: SupabaseClient,
+  eventId: string,
+  actions: Action[],
+): Promise<{ names: Names; tournaments: DraftTournament[] }> {
   const ids = (kinds: string[], key: string) => idsOf(actions, kinds, key);
   const [tournaments, matches, lices, pools, phases, referees, skills, zone] = await Promise.all([
-    readTournaments(db, eventId, ids(['generate_pools', 'generate_bracket'], 'tournamentId')),
+    readTournaments(db, eventId, generatedTournamentIdsOf(actions)),
     readMatches(db, eventId, ids(['schedule_match', 'assign_referee'], 'matchId')),
     readLices(db, eventId, ids(['schedule_match'], 'liceId')),
     readPools(db, eventId, ids(['assign_referee'], 'poolId')),
@@ -222,7 +250,11 @@ async function readNames(db: SupabaseClient, eventId: string, actions: Action[])
       actions.some((action) => action['kind'] === 'schedule_match'),
     ),
   ]);
-  return { tournaments, matches, lices, pools, phases, referees, skills, zone };
+  const names = new Map(tournaments.map((row) => [row.id, row.name]));
+  return {
+    names: { tournaments: names, matches, lices, pools, phases, referees, skills, zone },
+    tournaments,
+  };
 }
 
 /** The name `id` resolves to in `names`, or missing. A uuid matches whatever its case. */
@@ -311,16 +343,28 @@ function nameAction(action: unknown, names: Names): ReadableDraftAction {
   return namer ? namer(action, names) : { kind: 'unsupported' };
 }
 
+/** The drafts by name, and the drafts' Tournaments as that read found them. */
+export interface ReadableDrafts {
+  /** Each draft's actions by name, in the order given. */
+  actions: ReadableDraftAction[][];
+  /** The Tournaments the drafts' Pools and bracket actions name, at this Event only. */
+  tournaments: DraftTournament[];
+}
+
 /**
  * Each draft's actions by name, in the order given: `drafts[i]` is the i-th draft's
- * `proposed_actions_json`. One batched read per kind of id across all of them.
+ * `proposed_actions_json`. One batched read per kind of id across all of them. The Tournament
+ * rows of that read come back too: the team rules line reads them, not the table (Call 25).
  */
 export async function readableDraftActions(
   db: SupabaseClient,
   eventId: string,
   drafts: readonly unknown[],
-): Promise<ReadableDraftAction[][]> {
+): Promise<ReadableDrafts> {
   const lists = drafts.map((actions) => (Array.isArray(actions) ? (actions as unknown[]) : []));
-  const names = await readNames(db, eventId, lists.flat().filter(isAction));
-  return lists.map((actions) => actions.map((action) => nameAction(action, names)));
+  const { names, tournaments } = await readNames(db, eventId, lists.flat().filter(isAction));
+  return {
+    actions: lists.map((actions) => actions.map((action) => nameAction(action, names))),
+    tournaments,
+  };
 }

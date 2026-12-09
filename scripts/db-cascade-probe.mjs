@@ -60,6 +60,10 @@
  *     entry names, or of a team with a bout completed, in play, started or past its planned time, is
  *     retired; the others are deleted; what a
  *     force delete leaves; and a hit that names a row while a save or a force delete drops it;
+ *   - team rules (0304, `lib/team-rules-probe.mjs`): the ratings a save freezes and keeps, a weapon
+ *     change, the acceptances it stores, and what a team or a Person delete takes; "Refresh
+ *     ratings" (`lib/team-ratings-refresh-probe.mjs`) writes only members still on their team,
+ *     also against a save that removes one at once, or a force delete that releases one;
  *   - the colour swap (0294, 0295, `lib/swap-sides-probe.mjs`): a bout's Fighters, score, rounds, hits
  *     swap in one call, a second gives them back, a held (by no closed forfeit) or gone one refused;
  *     each hit's slot stamps swap with it (0297, `lib/swap-stamps-probe.mjs`);
@@ -115,6 +119,8 @@ import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
 import { teamRosterHistoryCases } from './lib/team-roster-history-probe.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
+import { teamRulesCases } from './lib/team-rules-probe.mjs';
+import { teamRatingsRefreshCases } from './lib/team-ratings-refresh-probe.mjs';
 import { swapSidesCases } from './lib/swap-sides-probe.mjs';
 import { swapStampsCases } from './lib/swap-stamps-probe.mjs';
 
@@ -136,7 +142,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 318;
+const EXPECTED_CHECKS = 348;
 
 let checks = 0;
 const failures = [];
@@ -208,6 +214,8 @@ try {
     await teamKindRaces({ databaseUrl, watch: sql, check, event: EVENT });
     await teamRosterCases({ databaseUrl, watch: sql, check, event: EVENT });
     await teamRosterHistoryCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await teamRulesCases({ watch: sql, check, event: EVENT });
+    await teamRatingsRefreshCases({ databaseUrl, watch: sql, check, event: EVENT });
     await swapSidesCases(probe);
     await swapStampsCases(probe);
     await lineupWriteCases({ databaseUrl, watch: sql, check, event: EVENT });

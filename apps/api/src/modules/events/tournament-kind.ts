@@ -13,8 +13,10 @@ import { databaseFailed } from '../../common/database-failed';
  *   `forfeitRules` is refused. The stored rules stay, unread.
  * - An individual Tournament has no team size: a non-null `teamDefaultSize` is refused.
  * - An individual Tournament has no blind line-up (0301): `blindLineUp: true` is refused.
- * - A switch to team clears `max_waitlist`; a switch to individual clears `team_default_size`, and
- *   turns `blind_line_up` off.
+ * - An individual Tournament has no team rule (0304): a non-empty `teamRules` is refused (`[]` is
+ *   accepted).
+ * - A switch to team clears `max_waitlist`; a switch to individual clears `team_default_size`,
+ *   turns `blind_line_up` off, and empties `team_rules`.
  *
  * Whether the kind may change at all is the database's (`entrant_kind_is_settled`, and
  * `entrant_kind_set_before_phases` since ruling 1101): the save is refused 409 once the Tournament
@@ -30,12 +32,13 @@ import { databaseFailed } from '../../common/database-failed';
  * Accepted because both saves come from the club's own admins on a Tournament with no entrant, the
  * damage is a number no write acts on, and any save that sends `maxWaitlist: null` clears it;
  * closing it would need a write conditional on `entrant_kind`, or a trigger over two more columns.
- * The same race reaches the two team columns the other way: save A sends `teamDefaultSize: 3` or
- * `blindLineUp: true`, judged against the stored `team`, while save B switches the Tournament to
- * `individual` (and clears both). If A writes last, its size and its switch land on an individual
- * Tournament, and no later individual save clears them (an individual body sends neither). Nothing
- * acts on them there: no individual bout has two teams, so no reader of the switch or the size
- * fires; they show again only if the Tournament is switched back to team.
+ * The same race reaches the three team columns the other way: save A sends `teamDefaultSize: 3`,
+ * `blindLineUp: true` or a list of `teamRules`, judged against the stored `team`, while save B
+ * switches the Tournament to `individual` (and clears all three). If A writes last, its size, its
+ * switch or its rules land on an individual Tournament, and no later individual save clears them
+ * (an individual body sends none of them). Nothing acts on them there: no individual bout has two
+ * teams and an individual Tournament has no team to judge, so no reader of the switch, the size or
+ * the rules fires; they show again only if the Tournament is switched back to team.
  *
  * A Side's kind is another word on purpose (ruling 1116): `registration` or `team` (`NamedSide`,
  * `matches/named-side.ts`), because a Side IS a Registration or a Team (`docs/HIERARCHY.md`) and a
@@ -51,6 +54,8 @@ export interface KindFields {
   teamDefaultSize?: number | null;
   /** Each team's Order entered blind at the Start of a bout (`tournaments.blind_line_up`). */
   blindLineUp?: boolean;
+  /** A team Tournament's team rules (`tournaments.team_rules`), validated by the DTO's schema. */
+  teamRules?: readonly unknown[];
   maxWaitlist?: number | null;
   forfeitRules?: unknown;
 }
@@ -71,6 +76,8 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     throw refused('teamDefaultSize', 'An individual Tournament has no team size.');
   } else if (body.blindLineUp === true) {
     throw refused('blindLineUp', 'An individual Tournament has no line-up.');
+  } else if (body.teamRules !== undefined && body.teamRules.length > 0) {
+    throw refused('teamRules', 'An individual Tournament has no team rule.');
   }
 }
 
@@ -98,9 +105,11 @@ export function kindColumnsOfSave(stored: unknown, body: KindFields): Record<str
   if (body.entrantKind !== undefined) columns['entrant_kind'] = body.entrantKind;
   if (body.teamDefaultSize !== undefined) columns['team_default_size'] = body.teamDefaultSize;
   if (body.blindLineUp !== undefined) columns['blind_line_up'] = body.blindLineUp;
+  if (body.teamRules !== undefined) columns['team_rules'] = body.teamRules;
   if (body.entrantKind === undefined || body.entrantKind === stored) return columns;
   if (body.entrantKind === 'team') columns['max_waitlist'] = null;
-  else Object.assign(columns, { team_default_size: null, blind_line_up: false });
+  // `[]` the array, never the string '[]': jsonb would store a string, which 0304's check refuses.
+  else Object.assign(columns, { team_default_size: null, blind_line_up: false, team_rules: [] });
   return columns;
 }
 

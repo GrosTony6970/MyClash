@@ -361,6 +361,97 @@ export const organizer = {
         'Un combat de cette équipe est en cours : ses membres ne peuvent pas changer maintenant.',
       teamGone: 'Cette équipe a été supprimée entre-temps : rechargez la page.',
     },
+    // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
+    rules: {
+      intro: 'MyClash vérifie chaque équipe selon ces règles quand ses membres sont enregistrés.',
+      size: "Taille de l'équipe",
+      sizeMin: 'Au moins',
+      sizeMax: 'Au plus',
+      reserves: 'Remplaçants, au plus',
+      clubSame: "Combattants d'un même club sur les places, au moins",
+      clubMixed: "Combattants d'un même club sur les places, au plus",
+      clubHelp: 'Seuls les combattants sur une place comptent. Un remplaçant ne compte jamais.',
+      memberRating: 'Note de chaque membre',
+      teamTotal: 'Note totale, au plus',
+      unratedAs: 'Un combattant sans note compte pour',
+      unratedHelp: 'Aussi un combattant dont la note a plus de deux ans.',
+      capCounts: 'Le plafond additionne les {count} meilleures notes de chaque équipe.',
+      capCountsDuels:
+        'Le plafond additionne les {count} meilleures notes de chaque équipe : cette série a {duels} duels, plus que ses {size} places.',
+      capCountsSeats:
+        'Le plafond additionne les meilleures notes de chaque équipe : autant que ses places.',
+      capCountsSeatsDuels:
+        'Le plafond additionne les meilleures notes de chaque équipe : autant que ses places, et au moins {duels} pour cette série de duels.',
+      unreadable:
+        "Les règles d'équipe enregistrées ne peuvent pas être lues. Enregistrez-en de nouvelles pour les remplacer.",
+      nowBreak: 'Ces équipes enfreignent maintenant une règle ou manquent de données : {names}.',
+      notChecked: "Les règles d'équipe n'ont pas pu être vérifiées.",
+      refusal: {
+        defaultSizeOutside:
+          "La taille d'équipe par défaut est hors de la règle de taille. Élargissez d'abord la règle de taille, puis changez la taille par défaut.",
+        defaultSizeOutsideBasics:
+          "La règle de taille permet de {min} à {max}. Élargissez d'abord la règle dans l'onglet Règles d'équipe, puis changez la taille par défaut.",
+        defaultSizeOutsideRule:
+          "La taille d'équipe par défaut est {size} : hors de {min} à {max}. Enregistrez d'abord une règle de taille qui inclut aussi {size}, puis changez la taille par défaut dans l'onglet Bases, puis enregistrez cette règle.",
+        range: '{rule}, « {field} » : un nombre entier de {min} à {max}.',
+        order: '{rule} : « Au moins » est au-dessus de « Au plus ».',
+        noneSet: '{rule} : indiquez au moins un nombre.',
+        bounds:
+          "Un nombre d'une règle d'équipe est hors de ce que MyClash permet. Vérifiez chaque règle et enregistrez à nouveau.",
+        needsWeapon:
+          "Les notes dépendent de l'arme, et ce tournoi n'en a pas. Choisissez son arme dans l'onglet Bases, ou retirez les règles de note.",
+      },
+    },
+    // Le verdict de chaque équipe sur l'écran Équipes, et « Relire les notes » (7a, T10).
+    composition: {
+      column: "Règles d'équipe",
+      meets: 'Respecte les règles',
+      incomplete: 'Incomplète',
+      breaks: 'Enfreint une règle',
+      missing: 'Données manquantes',
+      accepted: "Acceptée par l'organisateur",
+      size: 'Taille {size} : de {min} à {max}.',
+      reserves: '{count} remplaçant(s) : au plus {max}.',
+      clubSame: "{best} d'un même club sur les places : au moins {min}.",
+      clubMixed: "{best} d'un même club sur les places : au plus {max}.",
+      memberAbove: '{names} : note au-dessus de {max}.',
+      memberBelow: '{names} : note en dessous de {min}.',
+      memberOutside: '{names} : note hors de la plage de {min} à {max}.',
+      total: 'Note totale {total} des {count} meilleurs : au plus {max}.',
+      ratingNotTaken: '{names} : aucune note prise. Relisez les notes.',
+      noWeapon: "Le tournoi n'a pas d'arme : aucune note ne peut être lue.",
+      ratingsWhenNamed: '(notes prises à la nomination)',
+      acceptedLine: '(acceptée)',
+      refresh: 'Relire les notes',
+      refreshed: '{count} note(s) relue(s).',
+      acceptedMoved: 'Équipes acceptées dont les nombres ont changé : {names}.',
+      refreshError: 'Impossible de relire les notes.',
+      // Un enregistrement refusé et « Accepter telle quelle » (7a, T11 ; Calls 15, 33, 36).
+      refused: "Cette équipe enfreint une règle d'équipe :",
+      refusedNoDetail: "Cette équipe enfreint une règle d'équipe.",
+      saveAndAccept: 'Enregistrer et accepter',
+      accept: 'Accepter telle quelle',
+      acceptHelp:
+        "Pour cette composition seulement. Un changement de ses membres ou de la règle l'annule.",
+      ratingsNotRead:
+        "HEMA Ratings n'a pas pu être lu. Les nouveaux membres n'ont aucune note prise : appuyez plus tard sur « Relire les notes ».",
+      // Le bandeau de Générer des pages Poules et Tableau (7a, T13 ; Call 23).
+      notice:
+        "Ces équipes enfreignent une règle d'équipe ou manquent de données : {names}. Vous pouvez quand même générer.",
+      // Les brouillons de poules et de tableau de l'assistant (7a, T14 ; Call 25).
+      draftLine: "Équipes qui enfreignent une règle d'équipe ou manquent de données : {names}.",
+      refusal: {
+        frozen: 'Les poules ou le tableau sont tirés : les notes restent comme elles étaient.',
+        noRating:
+          "Ce tournoi n'a pas de règle de note ou pas d'arme : il n'y a aucune note à lire.",
+        notSynced:
+          "HEMA Ratings n'a pas encore été lu sur ce serveur. Réessayez après la mise à jour de la nuit.",
+        ruleHolds: "Cette règle est respectée maintenant : il n'y a rien à accepter.",
+        notAcceptable:
+          "Cette équipe n'a pas encore combattu : changez sa taille avec « Modifier ».",
+        tournamentGone: 'Ce tournoi a été supprimé entre-temps : rechargez la page.',
+      },
+    },
   },
   penaltyReviews: {
     title: 'Révisions de pénalités',
@@ -698,6 +789,12 @@ export const organizer = {
         ok: '{count} équipe(s) créées.',
         critical: '{count} équipe(s) créées. Il en faut au moins 2 pour générer les poules.',
       },
+      // 7a T12 (Call 24) : seulement pour un tournoi par équipes qui a une règle d'équipe.
+      teamRules: {
+        label: "Règles d'équipe",
+        ok: "Aucune équipe n'enfreint une règle d'équipe ni ne manque de données.",
+        warn: "{broken} équipe(s) enfreignent une règle d'équipe, {missing} équipe(s) ont des données manquantes.",
+      },
       format: {
         label: 'Format',
         warn: "Ni poules ni tableau générés - ce tournoi n'a pas encore de format.",
@@ -834,6 +931,7 @@ export const organizer = {
       backToList: 'Retour à la liste des tournois',
       basics: 'Bases',
       matchFormat: 'Format des matchs',
+      teamRules: "Règles d'équipe",
       display: 'Affichage',
       advanced: 'Avancé',
       locks: 'Verrouillage auto',
@@ -3465,6 +3563,7 @@ export const organizer = {
       registrations: 'Inscriptions',
       teams: 'Équipes',
       teamSlots: 'Places des équipes',
+      teamMemberRatings: 'Notes des équipes à la nomination',
       phases: 'Phases',
       pools: 'Poules',
       poolMembers: 'Membres des poules',

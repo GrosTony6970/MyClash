@@ -1,5 +1,6 @@
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TeamRuleFinding } from '@myclash/types/team-rules';
 import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { personName } from '../referees/referee-match-assignments';
@@ -85,6 +86,83 @@ export function teamBoutRunningRefusal(): ConflictException {
   return new ConflictException({
     reason: 'team_bout_running',
     message: 'A bout of this team is running, so its members cannot change now.',
+  });
+}
+
+/**
+ * The roster breaks a team rule that is not accepted (slice 7a, rulings 1219, 1220). `findings` are
+ * the rules it breaks, each with `acceptable`: the screen offers "Save and accept" for those only.
+ */
+export function teamCompositionRefusal(findings: readonly TeamRuleFinding[]): ConflictException {
+  return new ConflictException({
+    reason: 'team_composition',
+    message: 'This team breaks a team rule of its Tournament.',
+    findings,
+  });
+}
+
+// ── "Accept as it is" (slice 7a T7): the kind refused is named, nothing is written ──
+
+/** The team meets this rule now, or the Tournament holds no rule of this kind, or none at all. */
+export function teamRuleHolds(kind: string): ConflictException {
+  return new ConflictException({
+    reason: 'team_rule_holds',
+    message: 'This team breaks no team rule of this kind: there is nothing to accept.',
+    kind,
+  });
+}
+
+/** A `size` finding before a bout of the team started: the size changes in its dialog (Call 36). */
+export function teamRuleNotAcceptable(kind: string): ConflictException {
+  return new ConflictException({
+    reason: 'team_rule_not_acceptable',
+    message: 'This team has not fought yet: change its size in its dialog.',
+    kind,
+  });
+}
+
+// ── "Refresh ratings" (slice 7a T8, Call 7) ──────────────────────────────────────
+
+/** The Tournament holds no rating rule, or no weapon: there is no rating to read. */
+export function teamRuleNoRating(): ConflictException {
+  return new ConflictException({
+    reason: 'team_rule_no_rating',
+    message: 'This Tournament has no rating rule or no weapon: there is no rating to read.',
+  });
+}
+
+/** A Pool or the bracket holds a team: the ratings taken stay as they were (ruling 1223). */
+export function ratingsFrozenByDraw(): ConflictException {
+  return new ConflictException({
+    reason: 'ratings_frozen_by_draw',
+    message: 'The Pools or the bracket are drawn: the ratings stay as they were.',
+  });
+}
+
+/** No HEMA Ratings snapshot on this stack yet: nothing can be read, nothing is written (Call 42). */
+export function hemaRatingsNotSynced(): ConflictException {
+  return new ConflictException({
+    reason: 'hema_ratings_not_synced',
+    message: 'HEMA Ratings has not been read on this server yet: refresh the ratings after a sync.',
+  });
+}
+
+/**
+ * "Refresh ratings" on a Tournament deleted meanwhile (a screen left open): a 404 whose `code` a
+ * screen words, and a message with no id in it.
+ */
+export function tournamentGone(): NotFoundException {
+  return new NotFoundException({
+    code: 'tournament_not_found',
+    message: 'This Tournament no longer exists.',
+  });
+}
+
+/** The stored list cannot be read (Call 10): no finding can be accepted. */
+export function teamRulesUnreadable(): ConflictException {
+  return new ConflictException({
+    reason: 'team_rules_unreadable',
+    message: 'The stored team rules cannot be read. Save new ones to replace them.',
   });
 }
 

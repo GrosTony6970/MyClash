@@ -42,6 +42,8 @@ export function refusalKey(r: ApiFailure, keys: RefusalKeys): string | undefined
  * or once it has Pools or a bracket (ruling 1101). The one list: the creator's Step 1 and the
  * settings Basics tab name a refused change of kind through it.
  */
+const DEFAULT_SIZE_BASICS = 'organizer.teams.rules.refusal.defaultSizeOutsideBasics';
+
 const KIND_REFUSALS: RefusalKeys = {
   conflict: {
     team_tournament_not_supported: 'organizer.tournaments.kind.teamNotSupported',
@@ -53,11 +55,34 @@ const KIND_REFUSALS: RefusalKeys = {
   },
   code: {
     entrant_kind_field: 'organizer.tournaments.kind.fieldRefused',
+    // The default team size against the size rule, said from the Basics side (slice 7a, Call 39).
+    team_default_size_outside_rule: DEFAULT_SIZE_BASICS,
   },
 };
 
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/**
+ * The three numbers of a `team_default_size_outside_rule` refusal (Call 39): the size rule's
+ * bounds and the default size, each a whole number; null when one is missing. The one reader:
+ * the Basics side (`kindRefusal`) and the Team rules tab both read them here.
+ */
+export function defaultSizeValues(
+  r: ApiFailure,
+): { min: number; max: number; size: number } | null {
+  const details = r.kind === 'http' ? r.details : null;
+  const [min, max, size] = ['min', 'max', 'defaultSize'].map((name) => details?.[name]);
+  return Number.isInteger(min) && Number.isInteger(max) && Number.isInteger(size)
+    ? { min: min as number, max: max as number, size: size as number }
+    : null;
+}
+
 /** The sentence for a refusal of the Tournament's kind, in the reader's language; else null. */
-export function kindRefusal(r: ApiFailure, t: (key: string) => string): string | null {
+export function kindRefusal(r: ApiFailure, t: Translate): string | null {
   const key = refusalKey(r, KIND_REFUSALS);
+  if (key === DEFAULT_SIZE_BASICS) {
+    const values = defaultSizeValues(r);
+    return values ? t(key, values) : t('organizer.teams.rules.refusal.defaultSizeOutside');
+  }
   return key ? t(key) : null;
 }

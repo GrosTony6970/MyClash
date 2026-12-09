@@ -6,6 +6,7 @@
  * A member is a named Person of the Event: on a numbered Slot (`position`), or a Reserve (no
  * position). A Slot with nobody on it has no member (docs/HIERARCHY.md, Team).
  */
+import type { TeamComposition } from './team-rules';
 
 /** One named member of a team. */
 export interface TeamMemberWire {
@@ -36,6 +37,31 @@ export interface TeamWire {
    * with no Global Person.
    */
   unchecked: boolean;
+  /**
+   * The team judged against its Tournament's team rules (slice 7a); null when the Tournament holds
+   * no rule (Call 17): the screens then show nothing new.
+   */
+  composition: TeamComposition | null;
+}
+
+/**
+ * The members write's answer: the team as read after the save, and whether HEMA Ratings could not
+ * be read for the members it named (slice 7a, Call 33). Then those members have no rating taken,
+ * and "Refresh ratings" takes them later.
+ */
+export type TeamMembersAnswer = TeamWire & { ratingsNotRead: boolean };
+
+/**
+ * "Refresh ratings"' answer (`POST tournaments/:id/teams/refresh-ratings`, slice 7a, Call 7): how
+ * many ratings were written, and the teams accepted before and after whose numbers moved (C5). A
+ * team whose acceptance the refresh cancelled (Call 34) is not in that list: the Teams list shows
+ * it "Breaks a rule" again.
+ */
+export interface TeamRatingsRefreshAnswer {
+  /** The rows the database wrote: a member who left her team since the read gets none (Call 37). */
+  members: number;
+  /** Team names. */
+  acceptedMoved: string[];
 }
 
 /**

@@ -43,8 +43,8 @@ const paris = { ...lyon, id: PARIS, tournament_id: T_B, name: 'Paris Sabres', sl
 
 const tournaments = {
   rows: [
-    { id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team' },
-    { id: T_B, max_participants: null, team_default_size: 5, entrant_kind: 'team' },
+    { id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team', team_rules: [] },
+    { id: T_B, max_participants: null, team_default_size: 5, entrant_kind: 'team', team_rules: [] },
   ],
 };
 
@@ -79,7 +79,7 @@ function setup(seeds: Record<string, TableSeed> = {}) {
   });
   const files = storageDouble();
   const supabase = { service: { ...db.service, storage: files.storage } };
-  return { db, files, teams: new TeamsService(supabase as never) };
+  return { db, files, teams: new TeamsService(supabase as never, {} as never) };
 }
 
 async function refusalOf(promise: Promise<unknown>, kind: new (...args: never[]) => Error) {
@@ -108,6 +108,7 @@ describe('list', () => {
         logoUrl: null,
         members: [],
         unchecked: true,
+        composition: null,
       },
     ]);
     // One paged read through the roster reader: a page, then the empty one that ends it.
@@ -145,7 +146,7 @@ describe('create', () => {
     });
     expect(team).toMatchObject({ id: 'new-team', slug: 'lyon-blades-2', size: 3 });
     expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'max_participants, team_default_size, entrant_kind',
+      'max_participants, team_default_size, entrant_kind, team_rules',
     ]);
     expect(selectsFor(db.from, 'teams')).toEqual(['slug', TEAM_COLUMNS]);
   });

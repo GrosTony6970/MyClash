@@ -8,6 +8,7 @@ import {
 import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
 import { canonicalZone } from '@myclash/time';
 import { EVENT_KINDS, isCalendarDay, PHOTO_MODES } from '@myclash/types';
+import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
 import { settingsAuditSchema } from './rules-audit.schema';
 
 /**
@@ -466,6 +467,12 @@ const updateTournamentSchema = z
      * individual turns it off (`tournament-kind.ts`).
      */
     blindLineUp: z.boolean().optional(),
+    /**
+     * A team Tournament's team rules, the whole list (`[]`: no rule). A non-empty list is refused
+     * on an individual one, and a switch to individual empties it (`tournament-kind.ts`); the
+     * default size and the weapon must fit it (`rules-fit.ts`). A plain save: no audit (Call 14).
+     */
+    teamRules: teamRulesSchema.optional(),
     /** The audited form of a rules save: sent again by the dialog the lock opened. */
     audit: settingsAuditSchema.optional(),
   })

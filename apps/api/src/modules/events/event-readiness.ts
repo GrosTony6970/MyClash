@@ -34,6 +34,8 @@
  *   there is something for them to be about — the `pools` / `format` rows
  *   already say what is missing underneath.
  */
+import type { TeamRuleCounts } from '../teams/composition/composition-counts';
+import { teamRulesCheck } from './event-readiness-team-rules';
 
 export type ReadinessLevel = 'ok' | 'warn' | 'critical' | 'info';
 
@@ -70,6 +72,8 @@ export interface ReadinessTournamentSnapshot {
   poolMatchCount: number;
   /** Pool matches missing `lice_id` OR `scheduled_at` — both are required. */
   unscheduledPoolMatchCount: number;
+  /** The teams that break a team rule or miss data; absent: the Tournament holds no team rule. */
+  teamRules?: TeamRuleCounts;
 }
 
 /**
@@ -126,6 +130,8 @@ export interface ReadinessRows {
   }>;
   /** The teams of the event's team Tournaments. */
   teams: Array<{ tournament_id: string }>;
+  /** By Tournament id, the team Tournaments that hold a team rule (`compositionCountsOf`). */
+  teamRules: ReadonlyMap<string, TeamRuleCounts>;
   /**
    * `person_id` is what makes roster quality answerable without a second query
    * — the service has always fetched it, the type simply did not say so.
@@ -175,7 +181,10 @@ export function computeEventReadiness(snapshot: ReadinessSnapshot): ReadinessRep
   const checks: ReadinessCheck[] = [
     ...eventLevelChecks(snapshot),
     ...rosterQualityChecks(snapshot.roster),
-    ...snapshot.tournaments.flatMap((tournament) => tournamentChecks(tournament)),
+    ...snapshot.tournaments.flatMap((tournament) => [
+      ...tournamentChecks(tournament),
+      ...teamRulesCheck(tournament),
+    ]),
   ];
   return { checks, worst: worstLevel(checks), counts: countByLevel(checks) };
 }

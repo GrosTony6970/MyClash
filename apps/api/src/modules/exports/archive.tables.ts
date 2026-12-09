@@ -302,6 +302,14 @@ const TABLES = {
     collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT },
     idMap: 'teamSlots',
   },
+  // The ratings frozen when a member was named (0304), so a copy keeps its verdicts (Call 26).
+  team_member_ratings: {
+    key: 'teamMemberRatings',
+    collect: {
+      event: { from: 'teams', local: 'team_id' },
+      tournament: { from: 'teams', local: 'team_id' },
+    },
+  },
 
   phases: {
     key: 'phases',
@@ -686,6 +694,9 @@ export const ARCHIVE_EXCLUDED_TABLES = new Set<string>([
   'exchange_edit_requests',
   'deletion_requests',
   'tournament_ruleset_repins', // mid-event re-pin audit; governance log, not archived event data
+  // "Accept as it is" (0304, Call 26): an act on a live roster by a user of this database. A copy
+  // is judged afresh, and its organiser accepts again.
+  'team_rule_exceptions',
   // Per-device sync heartbeat: describes the TABLETS that ran the event, not
   // the event. Restoring it into a copy would claim devices that never synced
   // to that copy, and its whole value is being current rather than historical.

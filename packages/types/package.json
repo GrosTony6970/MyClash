@@ -170,6 +170,10 @@
       "types": "./dist/team-duels.d.ts",
       "default": "./dist/team-duels.js"
     },
+    "./team-rules": {
+      "types": "./dist/team-rules.d.ts",
+      "default": "./dist/team-rules.js"
+    },
     "./team-swap": {
       "types": "./dist/team-swap.d.ts",
       "default": "./dist/team-swap.js"

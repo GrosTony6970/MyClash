@@ -42,6 +42,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { teamListUnchecked, useTeamList } from '../teams/useTeams';
+import { TeamRulesNotice } from '../teams/_components/TeamRulesNotice';
 import {
   generateBody,
   mayBeHalfDone,
@@ -118,7 +119,13 @@ export default function PoolsPage() {
   const { isReadOnly } = useEventStatus(eventId);
 
   const [tournaments, setTournaments] = useState<
-    Array<{ id: string; name: string; color?: string | null; entrant_kind?: string | null }>
+    Array<{
+      id: string;
+      name: string;
+      color?: string | null;
+      entrant_kind?: string | null;
+      team_rules?: unknown;
+    }>
   >([]);
   const [selectedTournament, setSelectedTournament] = useTournamentChoice(
     eventId,
@@ -681,6 +688,10 @@ export default function PoolsPage() {
         <div className="mb-4">
           <UncheckedFightersNotice />
         </div>
+      )}
+      {/* The teams that break a team rule (Call 23), on the tab that generates: it blocks nothing. */}
+      {activeTab === 'configure' && seatKind === 'team' && (
+        <TeamRulesNotice rules={selectedTournamentObj?.team_rules} list={teamList} />
       )}
 
       {activeTab === 'configure' && (

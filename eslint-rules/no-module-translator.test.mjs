@@ -1,7 +1,7 @@
 /**
  * no-module-translator: the English-bound `t` is refused in client AND server modules of the
- * three apps, `global-error` and a marked exemption pass, and the rule is switched on in each
- * app. Runs under `pnpm test:scripts`, like its siblings: no new CI step.
+ * three apps, `global-error` included; a marked exemption passes, and the rule is switched on in
+ * each app. Runs under `pnpm test:scripts`, like its siblings: no new CI step.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,10 +23,6 @@ test('the English-bound t is refused on the client and on the server', () => {
     valid: [
       { code: "import { getMessages } from '@myclash/i18n';" },
       { code: "import { t } from 'elsewhere';" },
-      {
-        code: "'use client';\nimport { t } from '@myclash/i18n';",
-        filename: 'app/global-error.tsx',
-      },
       { code: "// i18n-exempt: a test fixture\nimport { t } from '@myclash/i18n';" },
     ],
     invalid: [
@@ -38,6 +34,12 @@ test('the English-bound t is refused on the client and on the server', () => {
         // A server loading screen: the case the client-only rule let through.
         code: "import { t } from '@myclash/i18n';",
         filename: 'app/me/loading.tsx',
+        errors: [{ messageId: 'moduleTranslator' }],
+      },
+      {
+        // No longer exempt: the root's `t` put every app's dictionary on every page.
+        code: "'use client';\nimport { t } from '@myclash/i18n';",
+        filename: 'app/global-error.tsx',
         errors: [{ messageId: 'moduleTranslator' }],
       },
     ],

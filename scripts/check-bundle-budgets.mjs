@@ -20,6 +20,13 @@
  *
  * So `page-load` budgets weigh the UNION. That is the figure a visitor pays.
  *
+ * The union has a third half: the global error page's own `entryJSFiles`. Next
+ * puts that page in every route's payload, so every HTML page names its chunks.
+ * The budget weighed only the shell and the layout, and missed one: each
+ * app's `app/global-error.tsx` imported the `@myclash/i18n` root, so every page
+ * of web-public loaded ~188 KB gzip and every pad page ~235 KB gzip of
+ * dictionary while both budgets stayed green.
+ *
  * ── Why there is no separate shell budget ───────────────────────────────────
  * There were three, one per app, and they are gone. A page-load budget already
  * contains every chunk a shell budget weighed, so the shell figure could only
@@ -42,7 +49,7 @@
  * a smaller number, and both are exported so their shape is asserted in a test.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { walkAllFiles } from './lib/repo-scan.mjs';
@@ -54,7 +61,7 @@ export const budgets = [
     root: join('apps', 'web-marketing', 'dist'),
     budgetBytes: 200 * 1024,
   },
-  // Shell + root-layout entry: everything a page load pulls. Re-baselined after
+  // Shell + root-layout entry + global error page: everything a page load pulls. Re-baselined after
   // the dictionary was split per surface — measured 331,091 / 297,379 / 428,811,
   // budgeted with ~8% headroom. Per app, because they now differ by a lot: the
   // pad reads 480 of 6,418 keys and the organiser workspace 5,257, so one shared
@@ -182,9 +189,9 @@ export function checkStaticBudget(budget, { requireBuild = false } = {}) {
 }
 
 /**
- * The client chunks a route's client-reference manifest lists under the ROOT
- * LAYOUT's `entryJSFiles` — what every page of the app loads on top of the
- * shell.
+ * The client chunks a route's client-reference manifest lists under one root
+ * module's `entryJSFiles`: `layout` (the ROOT LAYOUT) or `global-error` (the
+ * global error page). Every page of the app loads both on top of the shell.
  *
  * Takes the manifest's SOURCE TEXT, not parsed JSON: Next emits this file as a
  * JS assignment whose payload is sometimes an escaped string literal and
@@ -192,12 +199,12 @@ export function checkStaticBudget(budget, { requireBuild = false } = {}) {
  * shape is asserted in a test rather than discovered the next time Next renames
  * a field — the same reason `rootMainJsFiles` is.
  */
-export function layoutEntryJsFiles(source, app) {
+export function entryJsFiles(source, app, entry) {
   const start = source.indexOf('entryJSFiles');
   if (start === -1) return [];
-  const layout = source.indexOf(`/apps/${app}/app/layout`, start);
-  if (layout === -1) return [];
-  const segment = source.slice(layout, source.indexOf(']', layout) + 1);
+  const at = source.indexOf(`/apps/${app}/app/${entry}`, start);
+  if (at === -1) return [];
+  const segment = source.slice(at, source.indexOf(']', at) + 1);
   const chunks = [...segment.matchAll(/static\/chunks\/([\w.-]+\.js)/g)].map((match) => match[1]);
   return [...new Set(chunks)];
 }
@@ -208,19 +215,36 @@ function clientReferenceManifests(dir) {
   );
 }
 
-/** The layout entry from whichever route manifest names it first. */
-function findLayoutEntry(root, app) {
-  for (const manifest of clientReferenceManifests(join(root, '.next', 'server', 'app'))) {
-    const entry = layoutEntryJsFiles(readFileSync(manifest, 'utf8'), app);
-    if (entry.length > 0) return entry;
+/**
+ * The root layout's and the global error page's entries, both read from ONE page route's
+ * manifest: the first, in path order, that names the root layout.
+ *
+ * Not "whichever manifest names each entry first". Next also builds the global error page as a
+ * route of its own, `/_global-error`, served when a render fails. That route has no root layout,
+ * so its manifest lists the global error page with Next's router code in a ~7 KB chunk; every
+ * page names a ~535 B chunk instead and has the router in its shell. The walk follows the
+ * OS's directory order: Windows reached a page first, Linux reached `_global-error` first, and
+ * CI weighed ~6.6 KB per app that no page loads.
+ *
+ * Takes the manifests' source texts in order, read lazily, so the choice is tested without a build.
+ */
+export function pageEntries(sources, app) {
+  for (const source of sources) {
+    const layout = entryJsFiles(source, app, 'layout');
+    if (layout.length > 0) {
+      return { layout, 'global-error': entryJsFiles(source, app, 'global-error') };
+    }
   }
-  return [];
+  return { layout: [], 'global-error': [] };
 }
 
+const byPosixPath = (a, b) => (a.split(sep).join('/') < b.split(sep).join('/') ? -1 : 1);
+
 /**
- * Both halves of a page load, or the reason neither can be weighed.
+ * The three parts of a page load (shell, layout, the global error page's own
+ * chunks), or the reason they cannot be weighed.
  *
- * Each half fails loudly when it comes back empty. A half that silently
+ * Each part fails loudly when it comes back empty. A part that silently
  * resolves to nothing turns the budget into a smaller one that still passes,
  * which is the exact failure the static budget's anti-vacuity assertion exists
  * to prevent — and the reason the shell-only budget never saw the icon barrel.
@@ -242,21 +266,29 @@ function pageLoadChunks(budget, requireBuild) {
     };
   }
 
-  const entry = findLayoutEntry(budget.root, budget.app);
-  if (entry.length === 0) {
-    return {
-      failures: [
-        `${budget.name}: no route names "[project]/apps/${budget.app}/app/layout" under ` +
-          'entryJSFiles. Next has changed the client-reference manifest shape, and this budget ' +
-          'would silently fall back to measuring the shell alone.',
-      ],
-    };
+  const manifests = clientReferenceManifests(join(budget.root, '.next', 'server', 'app'));
+  const sources = manifests
+    .sort(byPosixPath)
+    .values()
+    .map((path) => readFileSync(path, 'utf8'));
+  const entries = pageEntries(sources, budget.app);
+  for (const entry of ['layout', 'global-error']) {
+    if (entries[entry].length === 0) {
+      return {
+        failures: [
+          `${budget.name}: no page route names "[project]/apps/${budget.app}/app/${entry}" under ` +
+            `entryJSFiles. Either the app has no app/${entry}.tsx, or Next has changed the ` +
+            'client-reference manifest shape; either way this budget would silently stop ' +
+            `weighing what app/${entry} loads on every page.`,
+        ],
+      };
+    }
   }
 
-  return { shell, entry };
+  return { shell, layout: entries.layout, globalError: entries['global-error'] };
 }
 
-/** Shell + root-layout entry, gzipped: what a visitor pays on every page. */
+/** Shell + root-layout entry + global error page, gzipped: what a visitor pays on every page. */
 export function checkPageLoadBudget(budget, { includeNext = false, requireBuild = false } = {}) {
   if (!includeNext) {
     return {
@@ -266,18 +298,38 @@ export function checkPageLoadBudget(budget, { includeNext = false, requireBuild 
     };
   }
 
-  const { shell, entry, failures, warnings } = pageLoadChunks(budget, requireBuild);
+  const { shell, layout, globalError, failures, warnings } = pageLoadChunks(budget, requireBuild);
   if (failures || warnings) return { failures, warnings };
 
-  const files = [
-    ...shell.map((asset) => join(budget.root, '.next', asset)),
-    ...entry.map((chunk) => join(budget.root, '.next', 'static', 'chunks', chunk)),
-  ].filter(existsSync);
+  // One chunk is weighed once, whichever parts name it: the global error page repeats the
+  // layout's chunks, and Next may list a shell chunk in either entry. Each part counts only
+  // the chunks no earlier part named.
+  const weighed = new Set();
+  const newPaths = (paths) => paths.filter((path) => !weighed.has(path) && weighed.add(path));
+  const chunkPath = (chunk) => join(budget.root, '.next', 'static', 'chunks', chunk);
+  const parts = {
+    shell: newPaths(shell.map((asset) => join(budget.root, '.next', asset))),
+    layout: newPaths(layout.map(chunkPath)),
+    globalError: newPaths(globalError.map(chunkPath)),
+  };
+  // A chunk a manifest names and the build did not write would weigh 0 bytes and pass: a stale
+  // or half-written build. Said, never skipped.
+  const missing = [...weighed].filter((path) => !existsSync(path));
+  if (missing.length > 0) {
+    return {
+      failures: [
+        `${budget.name}: the manifests name ${missing.length} chunk(s) the build did not write ` +
+          `(${missing.map((path) => relative(budget.root, path)).join(', ')}). Build again.`,
+      ],
+    };
+  }
+  const files = [...weighed];
 
   const total = gzipSize(files);
   const logs = [
     `${budget.name}: ${total} bytes gzip across ${files.length} chunk(s) ` +
-      `(${shell.length} shell + ${entry.length} layout, budget ${budget.budgetBytes}).`,
+      `(${parts.shell.length} shell + ${parts.layout.length} layout + ` +
+      `${parts.globalError.length} global-error, budget ${budget.budgetBytes}).`,
   ];
   if (total > budget.budgetBytes) {
     return {

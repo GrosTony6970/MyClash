@@ -1,7 +1,7 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
-import { databaseReason, unreadable } from './log-reason';
+import { databaseReason, OwnWordsError, unreadable } from './log-reason';
 import { captureApiException } from './observability/sentry';
 import { PageReadFailed } from './read-every-row-by-id';
 
@@ -50,6 +50,14 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
   logger.error(`${what} failed: ${reason}`);
   return unreadable(what, { code });
 }
+
+/**
+ * Whether `error` is what `databaseFailed` answers: a fault (`OwnWordsError`) or a refusal (its
+ * 400). The one test for a caller that may go on without the rows (a best-effort line, a save that
+ * takes no rating, Call 33): every other throw is a bug and stays a 500.
+ */
+export const isFailedRead = (error: unknown): error is OwnWordsError | BadRequestException =>
+  error instanceof OwnWordsError || error instanceof BadRequestException;
 
 /**
  * A paged read (`readEveryRowById`, `readEveryRowInChunks`) whose refused page is answered as

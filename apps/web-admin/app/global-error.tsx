@@ -1,12 +1,17 @@
 'use client';
 
 import * as Sentry from '@sentry/nextjs';
-// The EN-bound module `t`, on purpose — and the only place it is still the
-// right call in a client component. global-error replaces the ROOT LAYOUT, so
-// I18nProvider is not above it and useI18n() would read the context default
-// anyway. The hard-coded <html lang="en"> below says the same thing.
-import { t } from '@myclash/i18n';
+import { createTranslator } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/admin';
 import { useEffect } from 'react';
+
+// English on purpose: global-error replaces the ROOT LAYOUT, so I18nProvider is
+// not above it and useI18n() would read the context default anyway. The
+// hard-coded <html lang="en"> below says the same thing. The words come from
+// this app's surface, never the package root: Next names this page's chunks in
+// every page's HTML, and the root carries every app's dictionary in both
+// languages (scripts/lib/i18n-root-in-client.mjs).
+const t = createTranslator(messages.en);
 
 export default function GlobalError({
   error,

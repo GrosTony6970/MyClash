@@ -6,6 +6,7 @@ import {
   DATABASE_REFUSED_MESSAGE,
   SEQUENCE_TAKEN_MESSAGE,
   databaseFailed,
+  isFailedRead,
   logUniqueRefusal,
   pagedReadOrFault,
   sequenceTaken,
@@ -205,5 +206,23 @@ describe('pagedReadOrFault: a paged read whose page was refused', () => {
         throw other;
       }),
     ).rejects.toBe(other);
+  });
+});
+
+describe('isFailedRead: what databaseFailed answers, and nothing else', () => {
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('a fault and a refusal are failed reads; a bug is not', () => {
+    expect(isFailedRead(databaseFailed('the read of teams', { code: '57014' }))).toBe(true);
+    expect(isFailedRead(databaseFailed('the read of teams', { code: '23505' }))).toBe(true);
+    expect(isFailedRead(new TypeError('x is undefined'))).toBe(false);
+    expect(isFailedRead(new Error('a bug'))).toBe(false);
   });
 });

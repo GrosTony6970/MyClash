@@ -94,6 +94,13 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
   },
   // A seat or a reserve place on a team of a team Tournament (0281).
   team_slots: { reaches: [{ column: 'person_id', reach: 'person' }], file: 'events.csv' },
+  // The rating of the day a Person was named on a team (0304).
+  team_member_ratings: { reaches: [{ column: 'person_id', reach: 'person' }], file: 'events.csv' },
+  team_rule_exceptions: {
+    reaches: [{ column: 'accepted_by_user_id', reach: 'uid' }],
+    file: 'events.csv',
+    note: 'who ACCEPTED a team as it is; the team is not the subject',
+  },
   event_gear_checks: {
     // A judgement recorded about the subject's own equipment, including a
     // free-text reason someone else wrote about them. Art. 15 covers opinions

@@ -14,7 +14,12 @@ import { BLOCK_ON_COMPLETED_EVENT_KEY } from '../../common/event-readonly/block-
 import { NO_UPLOAD } from '../../common/read-upload';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { CreateTeamDto, ReplaceTeamMembersDto, UpdateTeamDto } from './dto/teams.dto';
+import {
+  CreateTeamDto,
+  ReplaceTeamMembersDto,
+  UpdateTeamDto,
+  type AcceptTeamRulesDto,
+} from './dto/teams.dto';
 import { TeamsController } from './teams.controller';
 
 const EVENT_A = '11111111-1111-4111-8111-111111111111';
@@ -58,6 +63,10 @@ beforeEach(() => {
     replaceMembers: vi.fn(async () => ({})),
     remove: vi.fn(async () => undefined),
     uploadLogo: vi.fn(async () => ({ url: 'u' })),
+    // `TeamCompositionService.accept` and `.refreshRatings`: the same record stands in for both
+    // services.
+    accept: vi.fn(async () => ({})),
+    refreshRatings: vi.fn(async () => ({ members: 0, acceptedMoved: [] })),
   };
   // The token IS the user id here; no token at all is the anonymous caller.
   const supabase = {
@@ -68,6 +77,7 @@ beforeEach(() => {
     teams as never,
     supabase as never,
     new OrganizationsService(db as never),
+    teams as never,
   );
 });
 
@@ -88,6 +98,7 @@ const MEMBERS = {
   reserves: [],
   captainPersonId: null,
 } as ReplaceTeamMembersDto;
+const ACCEPT = { kinds: ['team_rating_total'] } as AcceptTeamRulesDto;
 
 interface Route {
   name: string;
@@ -119,7 +130,23 @@ const ROUTES: Route[] = [
     name: 'replaceMembers',
     bar: 'change',
     call: (r, t = TOURNAMENT_A) => controller.replaceMembers(t, LYON, MEMBERS, r),
-    handed: [TOURNAMENT_A, LYON, MEMBERS],
+    // The editor's own id: an acceptance the save carries is stored as hers.
+    handed: [TOURNAMENT_A, LYON, MEMBERS, 'u-editor-a'],
+  },
+  {
+    name: 'accept',
+    bar: 'change',
+    call: (r, t = TOURNAMENT_A) => controller.accept(t, LYON, ACCEPT, r),
+    // The editor's own id: the acceptance is stored as hers.
+    handed: [TOURNAMENT_A, LYON, ['team_rating_total'], 'u-editor-a'],
+  },
+  {
+    // "Refresh ratings": a read-only member is refused here, so no snapshot is read and nothing
+    // is written (the service is never reached).
+    name: 'refreshRatings',
+    bar: 'change',
+    call: (r, t = TOURNAMENT_A) => controller.refreshRatings(t, r),
+    handed: [TOURNAMENT_A],
   },
   {
     name: 'remove',

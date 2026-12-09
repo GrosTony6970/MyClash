@@ -1,0 +1,91 @@
+import type { TeamComposition, TeamRuleFinding, TeamRuleKind } from '@myclash/types/team-rules';
+import { teamRuleHolds, teamRuleNotAcceptable, teamRulesUnreadable } from '../team-refusals';
+import type { TeamJudgement } from './composition-read';
+import { compositionOf } from './evaluate';
+import { acceptanceKeysOf } from './keys';
+import { acceptanceOf } from './stored-rows';
+
+/**
+ * "Accept as it is" on a team (slice 7a T7, ruling 1220, Calls 15, 34, 36): which acceptances a
+ * team's judgement allows, and the composition once they are stored. Pure: the service reads and
+ * writes.
+ */
+
+/** One row of `team_rule_exceptions`, as the upsert writes it. */
+export interface AcceptanceWrite {
+  team_id: string;
+  kind: TeamRuleKind;
+  /** The status accepted (Call 34): the acceptance holds only while the finding keeps it. */
+  status: 'breaks' | 'missing';
+  roster_key: string;
+  rule_key: string;
+  accepted_by_user_id: string;
+  /** As the roster write sets it on a new acceptance (0304 `accepted_at = now()`). */
+  accepted_at: string;
+}
+
+const isOpen = (
+  found: TeamRuleFinding | undefined,
+): found is TeamRuleFinding & { status: 'breaks' | 'missing' } =>
+  found?.status === 'breaks' || found?.status === 'missing';
+
+/**
+ * What is left to accept, for both doors (this route and the members write's `accept`): a finding
+ * that may be accepted now and is not accepted yet. One whose acceptance still holds this roster,
+ * this rule and this status is accepted already: nothing is written for it again.
+ */
+export const isLeftToAccept = (found: TeamRuleFinding): boolean =>
+  found.acceptable && !found.accepted;
+
+/**
+ * One row per kind left to accept, with the keys and the status of this judgement. Refused, before
+ * any row, when the stored rules cannot be read (409 `team_rules_unreadable`, Call 10: "this rule
+ * holds" would be false); then, kind by kind: a finding that breaks or misses data but may not be
+ * accepted now (a `size` finding before the team fought, 409 `team_rule_not_acceptable`), and a
+ * kind with no such finding, the team meeting the rule or the Tournament holding none of that kind
+ * (409 `team_rule_holds`). A kind accepted already gives no row (`isLeftToAccept`).
+ */
+export function acceptanceRowsOf(
+  judgement: TeamJudgement,
+  kinds: readonly TeamRuleKind[],
+  by: { teamId: string; userId: string; at: string },
+): AcceptanceWrite[] {
+  const { rules, facts, composition } = judgement;
+  if (rules === null) throw teamRulesUnreadable();
+  return kinds.flatMap((kind) => {
+    const found = composition?.findings.find((finding) => finding.kind === kind);
+    if (!isOpen(found)) throw teamRuleHolds(kind);
+    if (!found.acceptable) throw teamRuleNotAcceptable(kind);
+    if (!isLeftToAccept(found)) return [];
+    // One rule per kind (`teamRulesOf`), and a finding is judged from its own rule.
+    const keys = acceptanceKeysOf(
+      rules.find((held) => held.kind === kind)!,
+      facts,
+    );
+    return [
+      {
+        team_id: by.teamId,
+        kind,
+        status: found.status,
+        roster_key: keys.rosterKey,
+        rule_key: keys.ruleKey,
+        accepted_by_user_id: by.userId,
+        accepted_at: by.at,
+      },
+    ];
+  });
+}
+
+/** The composition once `rows` are stored: the upsert replaces the team's row of each kind. */
+export function acceptedComposition(
+  judgement: TeamJudgement,
+  rows: readonly AcceptanceWrite[],
+): TeamComposition | null {
+  const kept = judgement.acceptances.filter((held) => !rows.some((row) => row.kind === held.kind));
+  return compositionOf(
+    judgement.rules,
+    judgement.facts,
+    [...kept, ...rows.map(acceptanceOf)],
+    judgement.sizeLocked,
+  );
+}

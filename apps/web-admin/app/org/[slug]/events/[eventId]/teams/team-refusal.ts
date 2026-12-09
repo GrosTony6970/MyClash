@@ -1,4 +1,9 @@
 import { failureMessage, type ApiFailure } from '@myclash/api-client';
+import {
+  TEAM_RULE_KINDS,
+  type TeamRuleFinding,
+  type TeamRuleKind,
+} from '@myclash/types/team-rules';
 import { conflictReason, refusalKey, type RefusalKeys } from '@/lib/named-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -21,6 +26,18 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_members_cap: 'organizer.teams.refusal.membersCap',
     team_member_elsewhere: 'organizer.teams.refusal.memberElsewhere',
     team_bout_running: 'organizer.teams.refusal.boutRunning',
+    // "Refresh ratings" (slice 7a, Calls 7, 10, 42). `team_rule_no_rating` too, though the button
+    // hides then: the weapon cleared in another tab still reaches it.
+    ratings_frozen_by_draw: 'organizer.teams.composition.refusal.frozen',
+    team_rule_no_rating: 'organizer.teams.composition.refusal.noRating',
+    hema_ratings_not_synced: 'organizer.teams.composition.refusal.notSynced',
+    team_rules_unreadable: 'organizer.teams.rules.unreadable',
+    // "Accept as it is" (slice 7a T11; Call 36). `team_rules_unreadable` above answers it too.
+    team_rule_holds: 'organizer.teams.composition.refusal.ruleHolds',
+    team_rule_not_acceptable: 'organizer.teams.composition.refusal.notAcceptable',
+    // A roster that breaks a team rule: the dialog words its findings after its own lead-in
+    // (`compositionRefusal`); this full sentence when none can be read.
+    team_composition: 'organizer.teams.composition.refusedNoDetail',
   },
   code: {
     team_size_required: 'organizer.teams.refusal.sizeRequired',
@@ -56,6 +73,45 @@ function namedRefusal(r: ApiFailure, t: Translate): string | null {
   return t(named.key, values);
 }
 
+const objectOf = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+
+/** One finding of a `team_composition` body; null for an entry of no known kind. */
+function findingOf(value: unknown): TeamRuleFinding | null {
+  const sent = objectOf(value);
+  const kind = sent?.['kind'];
+  if (!sent || !(TEAM_RULE_KINDS as readonly unknown[]).includes(kind)) return null;
+  const numbers = Object.entries(objectOf(sent['numbers']) ?? {}).filter(
+    (entry): entry is [string, number] => typeof entry[1] === 'number',
+  );
+  const personIds = sent['personIds'];
+  const reason = sent['reason'];
+  return {
+    kind: kind as TeamRuleKind,
+    // The refusal lists the rules the roster breaks (the API's members and create checks).
+    status: 'breaks',
+    numbers: Object.fromEntries(numbers),
+    personIds: Array.isArray(personIds)
+      ? personIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    reason: reason === 'no_weapon' || reason === 'rating_not_taken' ? reason : null,
+    acceptable: sent['acceptable'] === true,
+    accepted: false,
+  };
+}
+
+/**
+ * The findings of a `team_composition` refusal (slice 7a, Calls 15 and 36), as the API sent them;
+ * null for any other answer. Read leniently, never a crash: a body with no list gives none (the
+ * screen then says `TEAM_REFUSALS`' sentence alone), an entry of no known kind is left out, and a
+ * finding is acceptable only when the API says `true`: the web never decides it.
+ */
+export function compositionRefusal(r: ApiFailure): TeamRuleFinding[] | null {
+  if (conflictReason(r) !== 'team_composition') return null;
+  const sent = r.kind === 'http' ? r.details?.['findings'] : undefined;
+  return Array.isArray(sent) ? sent.flatMap((value) => findingOf(value) ?? []) : [];
+}
+
 /**
  * The sentence for a refused team write: a named refusal in the reader's language, with its names
  * when it carries them, else the API's own reason or `fallback` (`failureMessage`). Null for an
@@ -75,5 +131,22 @@ export function teamRefusal(r: ApiFailure, t: Translate, fallback: string): stri
  */
 export function teamWriteRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
   if (r.kind === 'http' && r.status === 404) return t('organizer.teams.refusal.teamGone');
+  return teamRefusal(r, t, fallback);
+}
+
+/**
+ * The sentence for a refused "Refresh ratings" (slice 7a, Call 7): any 404 is the Tournament
+ * deleted meanwhile, said by its status, never the API's English. The editor check before the
+ * route answers a 404 with the Tournament's id in its line; the route's own `tournament_not_found`
+ * comes only in a race. Else `teamRefusal`.
+ */
+export function ratingsRefreshRefusal(
+  r: ApiFailure,
+  t: Translate,
+  fallback: string,
+): string | null {
+  if (r.kind === 'http' && r.status === 404) {
+    return t('organizer.teams.composition.refusal.tournamentGone');
+  }
   return teamRefusal(r, t, fallback);
 }

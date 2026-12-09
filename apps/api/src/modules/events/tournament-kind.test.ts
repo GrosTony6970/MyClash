@@ -68,6 +68,16 @@ describe('assertFitsKind', () => {
     expect(refusalOf('team', { blindLineUp: true })).toBeNull();
   });
 
+  it('refuses a team rule on an individual Tournament, and accepts an empty list', () => {
+    expect(refusalOf('individual', { teamRules: [{ kind: 'reserves', max: 1 }] })).toEqual({
+      code: 'entrant_kind_field',
+      field: 'teamRules',
+      message: 'An individual Tournament has no team rule.',
+    });
+    expect(refusalOf('individual', { teamRules: [] })).toBeNull();
+    expect(refusalOf('team', { teamRules: [{ kind: 'reserves', max: 1 }] })).toBeNull();
+  });
+
   it("accepts an individual Tournament's waitlist and forfeit rules, and a team's size", () => {
     expect(refusalOf('individual', { maxWaitlist: 4, forfeitRules: {} })).toBeNull();
     expect(refusalOf('team', { teamDefaultSize: 3 })).toBeNull();
@@ -92,12 +102,19 @@ describe('kindColumnsOfSave', () => {
     });
   });
 
-  it('clears the team size and the blind line-up on a switch to individual', () => {
+  it('clears the team size, the blind line-up and the team rules on a switch to individual', () => {
     expect(kindColumnsOfSave('team', { entrantKind: 'individual' })).toEqual({
       entrant_kind: 'individual',
       team_default_size: null,
       blind_line_up: false,
+      team_rules: [],
     });
+  });
+
+  it('writes the team rules when sent, and nothing of them when not', () => {
+    const rules = [{ kind: 'reserves', max: 1 }];
+    expect(kindColumnsOfSave('team', { teamRules: rules })).toEqual({ team_rules: rules });
+    expect(kindColumnsOfSave('team', { teamDefaultSize: 3 })).not.toHaveProperty('team_rules');
   });
 
   it('writes the blind line-up when sent, and nothing of it when not', () => {

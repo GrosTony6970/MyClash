@@ -8,8 +8,10 @@ import {
   DataTableRow,
   TournamentColorDot,
 } from '@myclash/ui';
+import type { TeamRuleKind } from '@myclash/types/team-rules';
 import type { Team } from '../team-form';
 import { TeamLogo } from './TeamLogoField';
+import { TeamRulesCell } from './TeamRulesCell';
 
 interface TeamsTableProps {
   teams: Team[];
@@ -17,11 +19,18 @@ interface TeamsTableProps {
   readOnly: boolean;
   onEdit: (team: Team) => void;
   onDelete: (team: Team) => void;
+  /** "Accept as it is" on a row (slice 7a, Call 15). */
+  onAccept: (team: Team, kinds: TeamRuleKind[]) => Promise<void>;
 }
 
-/** The teams of a Tournament: colour, logo, name, size, seed, and the row's two actions. */
-export function TeamsTable({ teams, readOnly, onEdit, onDelete }: TeamsTableProps) {
+/**
+ * The teams of a Tournament: colour, logo, name, size, seed, the verdict on the team rules, and the
+ * row's two actions. The "Team rules" column shows only when the list judges the teams: a
+ * Tournament with no rule answers `composition: null` and looks as before (slice 7a, Call 17).
+ */
+export function TeamsTable({ teams, readOnly, onEdit, onDelete, onAccept }: TeamsTableProps) {
   const { t } = useI18n();
+  const judged = teams.some((team) => team.composition !== null);
   return (
     <DataTable>
       <DataTableHead>
@@ -30,6 +39,7 @@ export function TeamsTable({ teams, readOnly, onEdit, onDelete }: TeamsTableProp
         <DataTableCell as="th">{t('organizer.teams.colName')}</DataTableCell>
         <DataTableCell as="th">{t('organizer.teams.colSize')}</DataTableCell>
         <DataTableCell as="th">{t('organizer.teams.colSeed')}</DataTableCell>
+        {judged && <DataTableCell as="th">{t('organizer.teams.composition.column')}</DataTableCell>}
         {!readOnly && <DataTableCell as="th">{t('organizer.teams.colActions')}</DataTableCell>}
       </DataTableHead>
       <tbody>
@@ -48,6 +58,14 @@ export function TeamsTable({ teams, readOnly, onEdit, onDelete }: TeamsTableProp
             <DataTableCell className="font-semibold text-foreground">{team.name}</DataTableCell>
             <DataTableCell className="tabular-nums">{team.size}</DataTableCell>
             <DataTableCell className="tabular-nums">{team.seed ?? '—'}</DataTableCell>
+            {judged && (
+              <DataTableCell>
+                <TeamRulesCell
+                  team={team}
+                  onAccept={readOnly ? undefined : (kinds) => onAccept(team, kinds)}
+                />
+              </DataTableCell>
+            )}
             {!readOnly && (
               <DataTableCell>
                 <RowActions onEdit={() => onEdit(team)} onDelete={() => onDelete(team)} />

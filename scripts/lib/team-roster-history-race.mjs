@@ -11,7 +11,8 @@
  *   - a line-up that names Ben during the save: its insert waits, on the team row (its key on `teams`
  *     is checked at once), then the same end. It shows what the team lock does, and stays green
  *     without the lock on the rows;
- *   - a hit during a force delete, which takes no team lock: as the hit during the save.
+ *   - a hit during a force delete: as the hit during the save. The force delete locks the Person's
+ *     teams (0304), but a hit has no key on `teams`: the lock on the rows is all it waits on.
  *
  * The overlap is made certain by a probe-only trigger: in a transaction that set
  * `roster_history.pause`, an UPDATE of `team_slots` waits on the advisory lock the probe's own

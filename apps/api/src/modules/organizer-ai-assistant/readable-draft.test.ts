@@ -39,7 +39,7 @@ describe('readableDraftActions', () => {
   it('names each kind of action, with one read per kind of id across the drafts', async () => {
     const db = seeded();
 
-    const readable = await readableDraftActions(db.service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(db.service as never, EVENT, [
       TOURNAMENT_DRAFT,
       POOLS_DRAFT,
       BRACKET_DRAFT,
@@ -117,7 +117,8 @@ describe('readableDraftActions', () => {
     const select = (table: string) => selectsFor(db.from, table);
     const filters = (table: string, method: 'eq' | 'in' | 'or') =>
       filtersFor(db.from, table, method);
-    expect(select('tournaments')).toEqual(['id, name']);
+    // The kind and stored team rules ride on the name read: the team rules line reads no more.
+    expect(select('tournaments')).toEqual(['id, name, entrant_kind, team_rules']);
     expect(filters('tournaments', 'eq')).toEqual([['event_id', EVENT]]);
     expect(filters('tournaments', 'in')).toEqual([['id', [LONGSWORD]]]);
     expect(select('matches')).toEqual([
@@ -147,7 +148,7 @@ describe('readableDraftActions', () => {
       { kind: 'generate_pools', tournamentId: LONGSWORD, poolCount: 2, teamSpread },
     ];
 
-    const readable = await readableDraftActions(seeded().service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(seeded().service as never, EVENT, [
       draft('seed'),
       draft('random'),
       draft('rating'),
@@ -163,14 +164,20 @@ describe('readableDraftActions', () => {
   });
 
   it("reads another Event's Tournament, Match, Pool, phase and role as missing", async () => {
-    const readable = await readableDraftActions(seeded().service as never, EVENT, [
-      [{ kind: 'generate_pools', tournamentId: FOREIGN_TOURNAMENT, poolCount: 2 }],
-      [{ kind: 'schedule_match', matchId: FOREIGN_MATCH, liceId: LICE, scheduledAt: 'x' }],
-      [{ kind: 'assign_referee', userId: PERSON, role: FOREIGN_SKILL, matchId: FOREIGN_MATCH }],
-      [{ kind: 'assign_referee', userId: PERSON, role: SKILL, poolId: FOREIGN_POOL }],
-      [{ kind: 'generate_bracket', tournamentId: LONGSWORD, poolPhaseId: FOREIGN_PHASE }],
-    ]);
+    const { actions: readable, tournaments } = await readableDraftActions(
+      seeded().service as never,
+      EVENT,
+      [
+        [{ kind: 'generate_pools', tournamentId: FOREIGN_TOURNAMENT, poolCount: 2 }],
+        [{ kind: 'schedule_match', matchId: FOREIGN_MATCH, liceId: LICE, scheduledAt: 'x' }],
+        [{ kind: 'assign_referee', userId: PERSON, role: FOREIGN_SKILL, matchId: FOREIGN_MATCH }],
+        [{ kind: 'assign_referee', userId: PERSON, role: SKILL, poolId: FOREIGN_POOL }],
+        [{ kind: 'generate_bracket', tournamentId: LONGSWORD, poolPhaseId: FOREIGN_PHASE }],
+      ],
+    );
 
+    // The Tournament rows the team rules line reads: this Event's only.
+    expect(tournaments.map((row) => row.id)).toEqual([LONGSWORD]);
     expect(readable).toEqual([
       [{ kind: 'generate_pools', tournament: MISSING, poolCount: 2 }],
       [
@@ -203,7 +210,7 @@ describe('readableDraftActions', () => {
   });
 
   it('reads a Match, piste, Pool, phase, referee and role deleted since as missing', async () => {
-    const readable = await readableDraftActions(seeded().service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(seeded().service as never, EVENT, [
       [{ kind: 'generate_bracket', tournamentId: LONGSWORD, poolPhaseId: GONE }],
       [{ kind: 'schedule_match', matchId: GONE, liceId: GONE, scheduledAt: '2026-12-05T13:30Z' }],
       [{ kind: 'assign_referee', userId: GONE, role: GONE, poolId: GONE }],
@@ -228,7 +235,7 @@ describe('readableDraftActions', () => {
   it('answers an action of no known kind as unsupported, without echoing it', async () => {
     const db = seeded();
 
-    const readable = await readableDraftActions(db.service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(db.service as never, EVENT, [
       [{ kind: 'constructor' }, { kind: GONE, tournamentId: LONGSWORD }, null, 'set_pools'],
       'not a list',
     ]);
@@ -251,7 +258,7 @@ describe('readableDraftActions', () => {
     // and the chat answered 500, and the page that could reject the draft could not show it.
     const db = seeded();
 
-    const readable = await readableDraftActions(db.service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(db.service as never, EVENT, [
       [{ kind: 'schedule_match', matchId: 'LSW-P2-M04', liceId: 'Piste 2', scheduledAt: 'x' }],
       [{ kind: 'assign_referee', userId: 'Paul Martin', role: SKILL, poolId: 'P2' }],
       [{ kind: 'generate_bracket', tournamentId: 'longsword-open', poolPhaseId: 'pools' }],
@@ -277,7 +284,7 @@ describe('readableDraftActions', () => {
   });
 
   it("leaves out a uuid the model wrote in a new Tournament's text", async () => {
-    const readable = await readableDraftActions(seeded().service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(seeded().service as never, EVENT, [
       [
         {
           kind: 'create_tournament',
@@ -298,7 +305,7 @@ describe('readableDraftActions', () => {
   });
 
   it("leaves out a new Tournament's text that holds a uuid among other words", async () => {
-    const readable = await readableDraftActions(seeded().service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(seeded().service as never, EVENT, [
       [
         {
           kind: 'create_tournament',
@@ -320,7 +327,7 @@ describe('readableDraftActions', () => {
     const rapier = 'abcdef12-3456-4789-8abc-def123456789';
     const db = seeded({ tournaments: { data: [{ id: rapier, name: 'Rapier Cup' }], error: null } });
 
-    const readable = await readableDraftActions(db.service as never, EVENT, [
+    const { actions: readable } = await readableDraftActions(db.service as never, EVENT, [
       [{ kind: 'generate_pools', tournamentId: rapier.toUpperCase(), poolCount: 2 }],
     ]);
 

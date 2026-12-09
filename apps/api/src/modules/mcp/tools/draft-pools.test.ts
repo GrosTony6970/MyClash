@@ -60,6 +60,38 @@ describe('draft_pools saves one draft', () => {
     expect(filtersFor(h.supabase.from, 'phases', 'in')).toEqual([['type', ['pool']]]);
   });
 
+  // Call 25: the saved draft's own answer, the line the assistant page shows. No team id.
+  it.each([
+    ['names the teams that break a team rule', ['Lyon']],
+    ['says the team rules were not checked', null],
+    ['holds rules and says no team breaks one', []],
+  ])("of a team Tournament %s, from the saved draft's answer", async (_story, teams) => {
+    world.entrantKind = 'team';
+    createDraftFromAction.mockResolvedValue(savedDraft({ teamsBreakingRules: teams }));
+    const { result } = run({ poolCount: 4, teamSpread: 'seed' });
+    const answer = await result;
+    expect(answer).toStrictEqual({
+      draft: [{ kind: 'generate_pools', tournament: { name: 'Longsword Open' }, poolCount: 4 }],
+      link: LINK,
+      status: 'ready',
+      teamsBreakingRules: teams,
+    });
+    expectNoRawIds(withoutLink(answer));
+  });
+
+  it('of an individual Tournament carries no team rules line', async () => {
+    const { result } = run();
+    expect(await result).not.toHaveProperty('teamsBreakingRules');
+  });
+
+  // Call 44: a team Tournament with no team rule has no line, never `[]` ("no team breaks one").
+  it('of a team Tournament with no team rule carries no team rules line', async () => {
+    world.entrantKind = 'team';
+    createDraftFromAction.mockResolvedValue(savedDraft({}));
+    const { result } = run({ poolCount: 4, teamSpread: 'seed' });
+    expect(await result).not.toHaveProperty('teamsBreakingRules');
+  });
+
   it('by target size, naming no setting Claude did not give', async () => {
     const { result } = run({ poolCount: undefined, targetSize: 6 });
     await result;

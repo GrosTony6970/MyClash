@@ -70,7 +70,8 @@ function serve(answer: () => unknown, kind: PoolSeat['kind'] = 'individual') {
     async (_base: string, path: string, init?: { method?: string }) => {
       if (init?.method) return (await answer()) as never;
       if (path === '/api/v1/events/ev1/tournaments') {
-        return { ok: true, data: [{ id: 't1', name: 'Longsword', entrant_kind: kind }] };
+        const row = { id: 't1', name: 'Longsword', entrant_kind: kind, team_rules: [] };
+        return { ok: true, data: [row] };
       }
       if (path === '/api/v1/tournaments/t1/pools') {
         const pools = [

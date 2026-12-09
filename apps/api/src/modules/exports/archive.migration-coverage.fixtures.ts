@@ -37,6 +37,8 @@ export const JSON_COLUMNS_WITHOUT_IDS = new Set<string>([
   'tournaments.lock_config_json',
   // The organiser's changes of the forfeit rules (0236): numbers, booleans and words, no id.
   'tournaments.forfeit_rules',
+  // A team Tournament's team rules (0304): whitelisted kinds with numbers, no id.
+  'tournaments.team_rules',
   'referee_assignments.conflicts_jsonb',
 ]);
 

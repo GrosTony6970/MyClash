@@ -54,3 +54,12 @@ describe('RestorePreviewCard: the images of the copy', () => {
     expect(html).toContain('1 image garde son ancien lien.');
   });
 });
+
+// Slice 7a: a frozen rating is a « note » on every French screen; « classement » is a ranking.
+describe('RestorePreviewCard: the counts by table', () => {
+  it('names the frozen ratings of the teams « notes » in French', () => {
+    const html = render({ ...preview(0, 0), counts: { teamMemberRatings: 3 } }, 'fr');
+    expect(html).toContain('Notes des équipes à la nomination');
+    expect(html).not.toContain('Classements');
+  });
+});

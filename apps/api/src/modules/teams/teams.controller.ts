@@ -29,7 +29,13 @@ import { NO_UPLOAD, readUpload } from '../../common/read-upload';
 import { EVENT_LOGO_UPLOAD } from '../events/event-assets';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { CreateTeamDto, ReplaceTeamMembersDto, UpdateTeamDto } from './dto/teams.dto';
+import {
+  AcceptTeamRulesDto,
+  CreateTeamDto,
+  ReplaceTeamMembersDto,
+  UpdateTeamDto,
+} from './dto/teams.dto';
+import { TeamCompositionService } from './team-composition.service';
 import { TeamsService } from './teams.service';
 
 /**
@@ -47,6 +53,7 @@ export class TeamsController {
     private readonly teams: TeamsService,
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
+    private readonly composition: TeamCompositionService,
   ) {}
 
   /** Deps in the shape `event-authz` takes. */
@@ -54,9 +61,11 @@ export class TeamsController {
     return { supabase: this.supabase, orgs: this.organizations };
   }
 
-  private async assertEditor(req: FastifyRequest, tournamentId: string): Promise<void> {
+  /** The editor's user id: the members write and "Accept as it is" store it on an acceptance. */
+  private async assertEditor(req: FastifyRequest, tournamentId: string): Promise<string> {
     const userId = await requireRequestUserId(req, this.supabase);
     await assertCanManageTournament(this.authz, tournamentId, userId);
+    return userId;
   }
 
   /** GET /api/v1/tournaments/:tournamentId/teams */
@@ -108,7 +117,7 @@ export class TeamsController {
   @Put('tournaments/:tournamentId/teams/:teamId/members')
   @ApiOperation({
     summary:
-      "Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs)",
+      "Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs; 409 team_composition when it breaks a team rule not accepted)",
   })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
@@ -118,8 +127,45 @@ export class TeamsController {
     @Body() dto: ReplaceTeamMembersDto,
     @Req() req: FastifyRequest,
   ) {
+    const userId = await this.assertEditor(req, tournamentId);
+    return this.teams.replaceMembers(tournamentId, teamId, dto, userId);
+  }
+
+  /** POST /api/v1/tournaments/:tournamentId/teams/:teamId/accept */
+  @BlockOnCompletedEvent()
+  @Post('tournaments/:tournamentId/teams/:teamId/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
+  async accept(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Param('teamId', ParseUUIDPipe) teamId: string,
+    @Body() dto: AcceptTeamRulesDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await this.assertEditor(req, tournamentId);
+    return this.composition.accept(tournamentId, teamId, dto.kinds, userId);
+  }
+
+  /** POST /api/v1/tournaments/:tournamentId/teams/refresh-ratings */
+  @BlockOnCompletedEvent()
+  @Post('tournaments/:tournamentId/teams/refresh-ratings')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Read every team member's rating again, before the draw (409 entrant_kind_mismatch, team_rules_unreadable, team_rule_no_rating, ratings_frozen_by_draw, hema_ratings_not_synced)",
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  async refreshRatings(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Req() req: FastifyRequest,
+  ) {
     await this.assertEditor(req, tournamentId);
-    return this.teams.replaceMembers(tournamentId, teamId, dto);
+    return this.composition.refreshRatings(tournamentId);
   }
 
   /** DELETE /api/v1/tournaments/:tournamentId/teams/:teamId */

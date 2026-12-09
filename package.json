@@ -71,7 +71,8 @@
     "gen:api-client": "tsx scripts/gen-api-client.ts",
     "prepare": "simple-git-hooks",
     "docs:mermaid": "node scripts/check-mermaid.mjs",
-    "e2e:cleanup": "node scripts/e2e-cleanup.mjs"
+    "e2e:cleanup": "node scripts/e2e-cleanup.mjs",
+    "e2e:hema-59": "node scripts/e2e-hema-59.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm exec lint-staged",

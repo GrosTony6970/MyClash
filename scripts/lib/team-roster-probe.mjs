@@ -285,7 +285,7 @@ async function sameTeamRace(conns, check) {
 
 /** Only the service role executes the function: a web role is refused (42501). */
 async function webRolesRefused(watch, check) {
-  const signature = 'public.replace_team_members(uuid, integer, jsonb)';
+  const signature = 'public.replace_team_members(uuid, integer, jsonb, jsonb, jsonb)';
   const [row] = await watch`
     SELECT has_function_privilege('anon', ${signature}::regprocedure, 'EXECUTE') AS anon,
            has_function_privilege('authenticated', ${signature}::regprocedure, 'EXECUTE') AS authed,

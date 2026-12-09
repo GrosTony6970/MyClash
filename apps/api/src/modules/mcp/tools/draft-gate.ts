@@ -37,7 +37,19 @@ export interface DraftAnswer {
   draft: ReadableDraftAction[];
   link: string;
   status: string;
+  /**
+   * A draft of a team Tournament's Pools or bracket (Call 25): the teams that break a team rule or
+   * miss data, `[]` when the Tournament holds rules and every team meets them, null when MyClash
+   * could not check them. Absent for a Tournament with no team rule (Call 44). It blocks nothing.
+   */
+  teamsBreakingRules?: string[] | null;
 }
+
+/** What the Pools and bracket tools add to a team Tournament's answer (Call 25). */
+export const TEAM_RULES_NEXT =
+  ' For a team Tournament the answer adds `teamsBreakingRules`: the teams that break a team rule ' +
+  'or miss data (null: MyClash could not check them; absent: the Tournament has no team rule). ' +
+  'Name them to the person; they block nothing.';
 
 /** The draft tools write a draft row and nothing in the Event (call Z). */
 export const DRAFT_ANNOTATIONS = {
@@ -132,5 +144,8 @@ export async function saveDraft(
     draft: draft.readable,
     link: draftLink(deps.domain, gate, draft.id),
     status: draft.status,
+    ...(draft.teamsBreakingRules === undefined
+      ? {}
+      : { teamsBreakingRules: draft.teamsBreakingRules }),
   };
 }

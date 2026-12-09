@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiRequest, type ApiFailure } from '@myclash/api-client';
+import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
+import type { TeamRuleKind } from '@myclash/types/team-rules';
+import type { TeamMembersAnswer, TeamRatingsRefreshAnswer } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
 import {
   membersBody,
@@ -19,10 +21,24 @@ const apiUrl = getPublicApiUrl();
 export type TeamWrite = { ok: true } | { ok: false; failure: ApiFailure };
 
 /**
- * A save's answer. A save refused after its members write was taken carries the team as that write
- * left it: the dialog compares its next save with it.
+ * A save's answer. A taken save that wrote members says whether HEMA Ratings could be read for them
+ * (`ratingsNotRead`, Call 33; absent when it wrote none). A save refused after its members write
+ * was taken carries that write's answer: the team as it left it, which the dialog compares its next
+ * save with, and its `ratingsNotRead`.
  */
-export type TeamSave = TeamWrite | { ok: false; failure: ApiFailure; membersSaved: Team };
+export type TeamSave =
+  | { ok: true; ratingsNotRead?: boolean }
+  | { ok: false; failure: ApiFailure }
+  | { ok: false; failure: ApiFailure; membersSaved: TeamMembersAnswer };
+
+/**
+ * Whether the members write a save took could not read HEMA Ratings (Call 33), taken or refused
+ * after it (a refused second write); undefined when the save took no members write.
+ */
+export function ratingsNotReadOf(save: TeamSave): boolean | undefined {
+  if (save.ok) return save.ratingsNotRead;
+  return 'membersSaved' in save ? save.membersSaved.ratingsNotRead === true : undefined;
+}
 
 /** The Event's team Tournaments, in list order; null until the list lands. */
 export function useTeamTournaments(eventId: string) {
@@ -111,6 +127,39 @@ export function boutTeamsUnchecked(
   });
 }
 
+type Init = Parameters<typeof apiRequest>[2];
+
+/** The two writes a save sends, each followed by a read of the list (`useTeams`). */
+interface SaveWrites {
+  send: (path: string, init: Init) => Promise<ApiResult<TeamMembersAnswer>>;
+  write: (path: string, init: Init) => Promise<TeamWrite>;
+}
+
+/**
+ * An existing team's save (slice 1c-2a, call 19): its members first, only when they changed
+ * against `loaded` (the team as the dialog loaded it), then its other fields, only once the
+ * members write was taken. Two writes, each whole: a refused second one leaves the members saved,
+ * and its answer carries the team as that first write left it. `accept`: the kinds of team rule
+ * the organiser accepts as they are ("Save and accept", Call 15), sent with the members.
+ */
+async function saveTeam(
+  { send, write }: SaveWrites,
+  loaded: Team,
+  form: TeamForm,
+  accept?: TeamRuleKind[],
+): Promise<TeamSave> {
+  let membersSaved: TeamMembersAnswer | undefined;
+  if (membersChanged(loaded, form)) {
+    const body = { ...membersBody(loaded, form), ...(accept ? { accept } : {}) };
+    const r = await send(`/${loaded.id}/members`, { method: 'PUT', body });
+    if (!r.ok) return { ok: false, failure: r };
+    membersSaved = r.data;
+  }
+  const done = await write(`/${loaded.id}`, { method: 'PATCH', body: updateBody(form) });
+  if (!done.ok) return membersSaved ? { ...done, membersSaved } : done;
+  return membersSaved ? { ok: true, ratingsNotRead: membersSaved.ratingsNotRead === true } : done;
+}
+
 /**
  * The teams of one team Tournament, and the writes on them (`tournaments/:id/teams`, T3). The list
  * is read again after every write, taken or refused: a refused write after a taken one must not
@@ -119,9 +168,8 @@ export function boutTeamsUnchecked(
 export function useTeams(tournamentId: string) {
   const list = useTeamList(tournamentId);
   const base = `/api/v1/tournaments/${tournamentId}/teams`;
-  type Init = Parameters<typeof apiRequest>[2];
-  const send = async (path: string, init: Init) => {
-    const r = await apiRequest<Team>(apiUrl, `${base}${path}`, init);
+  const send = async <T = Team>(path: string, init: Init) => {
+    const r = await apiRequest<T>(apiUrl, `${base}${path}`, init);
     await list.reload();
     return r;
   };
@@ -130,29 +178,17 @@ export function useTeams(tournamentId: string) {
     return r.ok ? { ok: true } : { ok: false, failure: r };
   };
 
-  /**
-   * An existing team's save (slice 1c-2a, call 19): its members first, only when they changed
-   * against `loaded` (the team as the dialog loaded it), then its other fields, only once the
-   * members write was taken. Two writes, each whole: a refused second one leaves the members saved,
-   * and its answer carries the team as that first write left it.
-   */
-  async function save(loaded: Team, form: TeamForm): Promise<TeamSave> {
-    let membersSaved: Team | undefined;
-    if (membersChanged(loaded, form)) {
-      const body = membersBody(loaded, form);
-      const r = await send(`/${loaded.id}/members`, { method: 'PUT', body });
-      if (!r.ok) return { ok: false, failure: r };
-      membersSaved = r.data;
-    }
-    const done = await write(`/${loaded.id}`, { method: 'PATCH', body: updateBody(form) });
-    return done.ok || !membersSaved ? done : { ...done, membersSaved };
-  }
-
   return {
     ...list,
     create: (body: Record<string, unknown>) => write('', { method: 'POST', body }),
-    save,
+    save: (loaded: Team, form: TeamForm, accept?: TeamRuleKind[]) =>
+      saveTeam({ send, write }, loaded, form, accept),
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
+    /** "Refresh ratings" (slice 7a, Call 7): its answer, and the list read again. */
+    refreshRatings: () => send<TeamRatingsRefreshAnswer>('/refresh-ratings', { method: 'POST' }),
+    /** "Accept as it is" (slice 7a, Call 15): the kinds accepted for the roster of now. */
+    accept: (teamId: string, kinds: TeamRuleKind[]) =>
+      write(`/${teamId}/accept`, { method: 'POST', body: { kinds } }),
     /** A team's logo: an upload (multipart, as the Tournament logo), or a removal (null). */
     logoOf: (teamId: string) => ({
       upload: (file: File) => {

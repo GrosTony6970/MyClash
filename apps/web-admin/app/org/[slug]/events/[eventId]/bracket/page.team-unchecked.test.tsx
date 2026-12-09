@@ -85,7 +85,7 @@ function serve(teams: TeamsRead) {
     }
     const answers: Record<string, unknown> = {
       '/api/v1/events/ev1/tournaments': [
-        { id: 't1', name: 'Team Longsword', entrant_kind: 'team' },
+        { id: 't1', name: 'Team Longsword', entrant_kind: 'team', team_rules: [] },
       ],
       '/api/v1/tournaments/t1': { weapon: 'longsword' },
       '/api/v1/tournaments/t1/bracket': BRACKET,
