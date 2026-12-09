@@ -5,6 +5,7 @@ import * as blind from './_blind';
 import { FIGHTERS_MISSING, FIGHTER_LOGINS, signInFighter, type Fighter } from './_fighters';
 import {
   aClubPerson,
+  aPersonInANewClub,
   aTeamTournament,
   CLUBS,
   dialogSave,
@@ -35,6 +36,10 @@ import * as women from './_team-women';
  *   0. Fighter A's profile: its gender, Club and visibility map read; ONE save clears the gender
  *      and takes the `gender` key out of the map (step 7 reads the default); it reads null.
  *      `afterAll` puts both back with her kept sign-in, and removes the membership step 8 added.
+ *  0b. Ruling 1329, before any Lille Person: beside "Lyon AMHE" (Odile), Marc adds Léa on
+ *      Participants and picks "+ Create new club Lille AMHE": her Club is "Lille AMHE". Break: the
+ *      old resolver, fuzzy match first → "Lyon AMHE", red. A Club already named "Lille AMHE" (a
+ *      rerun) gets no create row: the step picks it and says so in the run's annotations.
  *   1. Marc turns on "Women on the seats, at least" 1 and saves: stored. Break: the women rule
  *      made unparseable (a required key no client sends in its Zod variant; taking the variant out
  *      does not compile, the kinds pin) → the save refused, red.
@@ -157,6 +162,17 @@ test.describe('team women', () => {
       const familyName = `Tw${Date.now().toString(36)}`;
       const of = (givenName: string, club: string, genderCategory?: 'man') =>
         aClubPerson(api, event.id, { givenName, familyName, club, genderCategory });
+      await test.step('step 0b: "+ Create new club Lille AMHE" makes Lille AMHE', async () => {
+        await of('Odile', CLUBS.lyon);
+        const club = await aPersonInANewClub(
+          page,
+          api,
+          event.id,
+          { givenName: 'Léa', familyName },
+          CLUBS.lille,
+        );
+        expect(club, 'step 0b: the Club typed, not a look-alike (ruling 1329)').toBe(CLUBS.lille);
+      });
       const xavier = await of('Xavier', CLUBS.paris);
       const yann = await of('Yann', CLUBS.paris);
       const ugo = await of('Ugo', CLUBS.lille, 'man');

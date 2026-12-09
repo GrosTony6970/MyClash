@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Api } from './_api';
 import { runContext } from './_context';
 import type { Team } from './_team';
@@ -64,6 +64,56 @@ export async function aClubPerson(
     }),
   );
   return { id: made.id, name: `${person.givenName} ${person.familyName}` };
+}
+
+/**
+ * Ruling 1329 on the Participants page: Marc adds `person` and types `club` in the add dialog's
+ * Club field, then picks "+ Create new club". Answers the roster's Club name for the new Person.
+ * The field offers no create row when a Club of that very name exists (a rerun on the same stack,
+ * or production after its first run): the Person then takes that Club, and the run's annotations
+ * say the create row was not offered (the API's unit case is the proof of the create path).
+ */
+export async function aPersonInANewClub(
+  page: Page,
+  api: Api,
+  eventId: string,
+  person: { givenName: string; familyName: string },
+  club: string,
+): Promise<string | null> {
+  const { orgSlug } = runContext();
+  await page.goto(`/org/${orgSlug}/events/${eventId}/persons`);
+  await page.getByTestId('persons-add').click({ timeout: 30_000 });
+  const dialog = page.getByRole('dialog', { name: 'Add participant' });
+  await dialog.getByTestId('person-given-name').fill(person.givenName);
+  await dialog.getByTestId('person-family-name').fill(person.familyName);
+  const searched = page.waitForResponse(
+    (res) => res.url().includes('/api/v1/clubs?q=') && res.url().includes(encodeURIComponent(club)),
+  );
+  await dialog.getByRole('searchbox', { name: /^Search by name or abbreviation/ }).fill(club);
+  const offered = (await (await searched).json()) as { name: string }[];
+  const fold = (name: string) => name.trim().toLowerCase();
+  if (offered.some((found) => fold(found.name) === fold(club))) {
+    test.info().annotations.push({
+      type: 'skip',
+      description: `ruling 1329: a Club named "${club}" exists, so the field offers it, not "+ Create new club"`,
+    });
+    // An existing Club's row is named by its name, then its abbreviation if it has one.
+    const literal = club.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    await dialog.getByRole('button', { name: new RegExp(`^${literal}( |$)`) }).click();
+  } else {
+    await dialog.getByTestId('new-club-create-row').click();
+    await expect(dialog.getByTestId('new-club-chip')).toContainText(club);
+  }
+  const saved = page.waitForResponse(
+    (res) => res.request().method() === 'POST' && res.url().endsWith(`/events/${eventId}/persons`),
+  );
+  await dialog.getByTestId('persons-add-submit').click();
+  const made = (await (await saved).json()) as { id: string };
+  await expect(dialog).toHaveCount(0);
+  const rows = await api.json<{ id: string; clubLabel: string | null }[]>(
+    await api.get(`events/${eventId}/persons`),
+  );
+  return rows.find((row) => row.id === made.id)?.clubLabel ?? null;
 }
 
 /** Marc's team Tournament of the Event: longsword, default size 3, no Pools yet. */

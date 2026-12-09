@@ -1612,6 +1612,7 @@ break that turns it red.
 | step | what it proves                                                                                            |
 | ---- | --------------------------------------------------------------------------------------------------------- |
 | 0    | fighter A's gender, Club and visibility map read; one save clears the gender and the map's `gender` key   |
+| 0b   | ruling 1329: beside Lyon AMHE, "+ Create new club Lille AMHE" gives Léa the Club Lille AMHE               |
 | 1    | the "Team rules" tab saves "Women on the seats, at least" 1                                               |
 | 2    | the Participants edit dialog sets Xavier and Yann "Man"                                                   |
 | 3    | Paris (Xavier, Yann, Zoé): "Missing data", the line names Zoé only: a gender not known is no woman (1224) |
