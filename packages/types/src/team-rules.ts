@@ -112,6 +112,26 @@ function numberSpecsOf(kind: TeamRuleKind): [TeamRuleField, NumberSpec][] {
   return Object.entries(RULE_NUMBERS[kind]) as [TeamRuleField, NumberSpec][];
 }
 
+/** A number of a kind, for a form: its field, whether the kind needs it, and its bounds. */
+export interface TeamRuleNumber {
+  field: TeamRuleField;
+  required: boolean;
+  min: number;
+  max: number;
+}
+
+/**
+ * A kind's numbers in the order the settings form shows them, read from the one table above: the
+ * form types no field list and no bound of its own (Call 40).
+ */
+export function teamRuleNumbersOf(kind: TeamRuleKind): TeamRuleNumber[] {
+  return numberSpecsOf(kind).map(([field, { bounds, required }]) => ({
+    field,
+    required,
+    ...bounds,
+  }));
+}
+
 /** An object of a known kind, whole numbers in its own keys only, each required key there. */
 function isTeamRule(entry: unknown): entry is TeamRule {
   if (typeof entry !== 'object' || entry === null) return false;
@@ -156,17 +176,13 @@ export function holdsRatingRule(rules: readonly TeamRule[]): boolean {
 }
 
 /**
- * What is wrong with a rule's numbers. `field` is the number it is about, so the form prints it
- * under that input; null for the rule as a whole (`order`, `none_set`). `min` and `max` are the
- * bounds, for the words.
+ * What is wrong with a rule's numbers. `field` is the number a `range` issue is about, so the form
+ * prints it under that input with that number's own bounds; null for the rule as a whole (`order`,
+ * `none_set`). `min` and `max` are the bounds, for the words.
  */
-export interface TeamRuleIssue {
-  kind: TeamRuleKind;
-  issue: 'range' | 'order' | 'none_set';
-  field: TeamRuleField | null;
-  min: number;
-  max: number;
-}
+export type TeamRuleIssue = { kind: TeamRuleKind; min: number; max: number } & (
+  { issue: 'range'; field: TeamRuleField } | { issue: 'order' | 'none_set'; field: null }
+);
 
 function issuesOfRule(rule: TeamRule): TeamRuleIssue[] {
   const values = rule as Partial<Record<TeamRuleField, number>>;

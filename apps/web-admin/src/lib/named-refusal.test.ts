@@ -89,3 +89,32 @@ describe('refusalKey reads the top-level code at any status', () => {
     expect(refusalKey(conflict('constructor'), keys)).toBeUndefined();
   });
 });
+
+describe("Call 39, the Basics side: Marc's default size 4 against a size rule of 3 to 3", () => {
+  /** The 400 the Basics save gets, with the numbers the server sends and its English line. */
+  const outside = (details: Record<string, unknown>): ApiFailure => ({
+    kind: 'http',
+    status: 400,
+    detail: 'The default team size is outside the size rule.',
+    code: 'team_default_size_outside_rule',
+    details,
+    validationErrors: null,
+  });
+  const NUMBERS = { min: 3, max: 3, defaultSize: 4 };
+
+  it('names the rule and the way out, with its numbers', () => {
+    expect(kindRefusal(outside(NUMBERS), en)).toBe(
+      'The size rule allows 3 to 3. Widen the rule on the Team rules tab first, then change the default size.',
+    );
+    expect(kindRefusal(outside(NUMBERS), fr)).toBe(
+      "La règle de taille permet de 3 à 3. Élargissez d'abord la règle dans l'onglet Règles d'équipe, puis changez la taille par défaut.",
+    );
+  });
+
+  it('a body without a number says the plain sentence, never "{max}"', () => {
+    expect(kindRefusal(outside({ min: 3, defaultSize: 4 }), en)).toBe(
+      'The default team size is outside the size rule. Widen the size rule first, then change the default size.',
+    );
+    expect(kindRefusal(outside({ ...NUMBERS, max: '3' }), en)).not.toContain('{');
+  });
+});

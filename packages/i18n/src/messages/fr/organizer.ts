@@ -361,6 +361,47 @@ export const organizer = {
         'Un combat de cette équipe est en cours : ses membres ne peuvent pas changer maintenant.',
       teamGone: 'Cette équipe a été supprimée entre-temps : rechargez la page.',
     },
+    // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
+    rules: {
+      intro: 'MyClash vérifie chaque équipe selon ces règles quand ses membres sont enregistrés.',
+      size: "Taille de l'équipe",
+      sizeMin: 'Au moins',
+      sizeMax: 'Au plus',
+      reserves: 'Remplaçants, au plus',
+      clubSame: "Combattants d'un même club sur les places, au moins",
+      clubMixed: "Combattants d'un même club sur les places, au plus",
+      clubHelp: 'Seuls les combattants sur une place comptent. Un remplaçant ne compte jamais.',
+      memberRating: 'Note de chaque membre',
+      teamTotal: 'Note totale, au plus',
+      unratedAs: 'Un combattant sans note compte pour',
+      unratedHelp: 'Aussi un combattant dont la note a plus de deux ans.',
+      capCounts: 'Le plafond additionne les {count} meilleures notes de chaque équipe.',
+      capCountsDuels:
+        'Le plafond additionne les {count} meilleures notes de chaque équipe : cette série a {duels} duels, plus que ses {size} places.',
+      capCountsSeats:
+        'Le plafond additionne les meilleures notes de chaque équipe : autant que ses places.',
+      capCountsSeatsDuels:
+        'Le plafond additionne les meilleures notes de chaque équipe : autant que ses places, et au moins {duels} pour cette série de duels.',
+      unreadable:
+        "Les règles d'équipe enregistrées ne peuvent pas être lues. Enregistrez-en de nouvelles pour les remplacer.",
+      nowBreak: 'Ces équipes enfreignent maintenant une règle ou manquent de données : {names}.',
+      notChecked: "Règles d'équipe non vérifiées : les équipes n'ont pas pu être lues.",
+      refusal: {
+        defaultSizeOutside:
+          "La taille d'équipe par défaut est hors de la règle de taille. Élargissez d'abord la règle de taille, puis changez la taille par défaut.",
+        defaultSizeOutsideBasics:
+          "La règle de taille permet de {min} à {max}. Élargissez d'abord la règle dans l'onglet Règles d'équipe, puis changez la taille par défaut.",
+        defaultSizeOutsideRule:
+          "La taille d'équipe par défaut est {size} : hors de {min} à {max}. Enregistrez d'abord une règle de taille qui inclut aussi {size}, puis changez la taille par défaut dans l'onglet Bases, puis enregistrez cette règle.",
+        range: '{rule}, « {field} » : un nombre entier de {min} à {max}.',
+        order: '{rule} : « Au moins » est au-dessus de « Au plus ».',
+        noneSet: '{rule} : indiquez au moins un nombre.',
+        bounds:
+          "Un nombre d'une règle d'équipe est hors de ce que MyClash permet. Vérifiez chaque règle et enregistrez à nouveau.",
+        needsWeapon:
+          "Les notes dépendent de l'arme, et ce tournoi n'en a pas. Choisissez son arme dans l'onglet Bases, ou retirez les règles de note.",
+      },
+    },
   },
   penaltyReviews: {
     title: 'Révisions de pénalités',
@@ -834,6 +875,7 @@ export const organizer = {
       backToList: 'Retour à la liste des tournois',
       basics: 'Bases',
       matchFormat: 'Format des matchs',
+      teamRules: "Règles d'équipe",
       display: 'Affichage',
       advanced: 'Avancé',
       locks: 'Verrouillage auto',

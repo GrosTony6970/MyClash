@@ -5,6 +5,7 @@ import {
   breakingVerdictOf,
   holdsRatingRule,
   teamRuleIssuesOf,
+  teamRuleNumbersOf,
   teamRulesOf,
   type TeamComposition,
   type TeamRule,
@@ -162,6 +163,29 @@ describe('teamRuleIssuesOf, the one check of the numbers (Call 40)', () => {
       { kind: 'member_rating', issue: 'range', field: 'min', min: 0, max: 5000 },
       { kind: 'member_rating', issue: 'range', field: 'max', min: 0, max: 5000 },
     ]);
+  });
+});
+
+describe('teamRuleNumbersOf, the numbers a form shows (Call 40)', () => {
+  it('gives each kind its fields in order, whether it needs them, and their bounds', () => {
+    expect(teamRuleNumbersOf('size')).toEqual([
+      { field: 'min', required: false, min: 1, max: 10 },
+      { field: 'max', required: false, min: 1, max: 10 },
+    ]);
+    expect(teamRuleNumbersOf('reserves')).toEqual([
+      { field: 'max', required: true, min: 0, max: 9 },
+    ]);
+    expect(teamRuleNumbersOf('team_rating_total')).toEqual([
+      { field: 'max', required: true, min: 0, max: 50000 },
+      { field: 'unratedAs', required: true, min: 0, max: 5000 },
+    ]);
+  });
+
+  it('names exactly the keys of each kind the reader takes', () => {
+    for (const rule of ALL_SIX) {
+      const keys = Object.keys(rule).filter((key) => key !== 'kind');
+      expect(teamRuleNumbersOf(rule.kind).map((n) => n.field)).toEqual(keys);
+    }
   });
 });
 
