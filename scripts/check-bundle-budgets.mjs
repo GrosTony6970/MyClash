@@ -49,7 +49,7 @@
  * a smaller number, and both are exported so their shape is asserted in a test.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { walkAllFiles } from './lib/repo-scan.mjs';
@@ -215,14 +215,30 @@ function clientReferenceManifests(dir) {
   );
 }
 
-/** One root module's entry from whichever route manifest names it first. */
-function findEntry(root, app, entry) {
-  for (const manifest of clientReferenceManifests(join(root, '.next', 'server', 'app'))) {
-    const chunks = entryJsFiles(readFileSync(manifest, 'utf8'), app, entry);
-    if (chunks.length > 0) return chunks;
+/**
+ * The root layout's and the global error page's entries, both read from ONE page route's
+ * manifest: the first, in path order, that names the root layout.
+ *
+ * Not "whichever manifest names each entry first". Next also builds the global error page as a
+ * route of its own, `/_global-error`, served when a render fails. That route has no root layout,
+ * so its manifest lists the global error page with Next's router code in a ~7 KB chunk; every
+ * page names a ~535 B chunk instead and has the router in its shell. The walk follows the
+ * OS's directory order: Windows reached a page first, Linux reached `_global-error` first, and
+ * CI weighed ~6.6 KB per app that no page loads.
+ *
+ * Takes the manifests' source texts in order, read lazily, so the choice is tested without a build.
+ */
+export function pageEntries(sources, app) {
+  for (const source of sources) {
+    const layout = entryJsFiles(source, app, 'layout');
+    if (layout.length > 0) {
+      return { layout, 'global-error': entryJsFiles(source, app, 'global-error') };
+    }
   }
-  return [];
+  return { layout: [], 'global-error': [] };
 }
+
+const byPosixPath = (a, b) => (a.split(sep).join('/') < b.split(sep).join('/') ? -1 : 1);
 
 /**
  * The three parts of a page load (shell, layout, the global error page's own
@@ -250,13 +266,17 @@ function pageLoadChunks(budget, requireBuild) {
     };
   }
 
-  const entries = {};
+  const manifests = clientReferenceManifests(join(budget.root, '.next', 'server', 'app'));
+  const sources = manifests
+    .sort(byPosixPath)
+    .values()
+    .map((path) => readFileSync(path, 'utf8'));
+  const entries = pageEntries(sources, budget.app);
   for (const entry of ['layout', 'global-error']) {
-    entries[entry] = findEntry(budget.root, budget.app, entry);
     if (entries[entry].length === 0) {
       return {
         failures: [
-          `${budget.name}: no route names "[project]/apps/${budget.app}/app/${entry}" under ` +
+          `${budget.name}: no page route names "[project]/apps/${budget.app}/app/${entry}" under ` +
             `entryJSFiles. Either the app has no app/${entry}.tsx, or Next has changed the ` +
             'client-reference manifest shape; either way this budget would silently stop ' +
             `weighing what app/${entry} loads on every page.`,

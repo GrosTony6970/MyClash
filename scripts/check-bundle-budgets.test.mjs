@@ -10,6 +10,7 @@ import {
   checkPageLoadBudget,
   checkStaticBudget,
   entryJsFiles,
+  pageEntries,
   rootMainJsFiles,
 } from './check-bundle-budgets.mjs';
 
@@ -196,6 +197,49 @@ test('a chunk the manifest names and the build did not write fails, never weighs
   assert.equal(result.failures?.length, 1);
   assert.match(result.failures[0], /name 1 chunk\(s\) the build did not write/);
   assert.match(result.failures[0], /error\.js/);
+});
+
+// The `/_global-error` route's own manifest, as Next writes it: no root layout, and the global
+// error page in a chunk of its own that also holds Next's router code.
+const STANDALONE_ERROR_ROUTE = (app) =>
+  `self.__RSC_MANIFEST=...{"entryJSFiles":{"[project]/apps/${app}/app/global-error":` +
+  '["static/chunks/runtime.js","static/chunks/standalone-error.js"]}};';
+
+test("the global error entry is the one a page names, not the error route's own", () => {
+  // Linux listed `_global-error` first, Windows a page: the figure followed the OS.
+  const app = 'web-staff';
+  for (const sources of [
+    [STANDALONE_ERROR_ROUTE(app), MANIFEST(app)],
+    [MANIFEST(app), STANDALONE_ERROR_ROUTE(app)],
+  ]) {
+    assert.deepEqual(pageEntries(sources, app), {
+      layout: ['runtime.js', 'layout.js'],
+      'global-error': ['runtime.js', 'layout.js', 'error.js'],
+    });
+  }
+});
+
+test("the error route's own chunk is not weighed as every page's", () => {
+  const appRoot = tempRoot();
+  const app = 'web-staff';
+  writePageLoadBuild(appRoot, app, {
+    chunks: {
+      'runtime.js': 'a',
+      'layout.js': 'b',
+      'error.js': 'c',
+      'standalone-error.js': randomBytes(150_000).toString('base64'),
+    },
+  });
+  const route = join(appRoot, '.next', 'server', 'app', '_global-error');
+  mkdirSync(route, { recursive: true });
+  writeFileSync(join(route, 'page_client-reference-manifest.js'), STANDALONE_ERROR_ROUTE(app));
+
+  const result = checkPageLoadBudget(
+    { name: 'app', type: 'page-load', root: appRoot, app, budgetBytes: 100 * 1024 },
+    { includeNext: true },
+  );
+  assert.equal(result.failures, undefined);
+  assert.match(result.logs[0], /across 4 chunk\(s\) \(1 shell \+ 2 layout \+ 1 global-error/);
 });
 
 test('the whole dictionary in the global error page breaks the budget', () => {
