@@ -27,7 +27,7 @@ vi.mock('./workshop-totals', () => ({
 const assertOrgRole = vi.fn();
 
 const TOURNAMENT_SELECT =
-  'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind';
+  'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules';
 
 const tournament = (id: string, event_id: string, kind: string, max: number, sort: number) => ({
   id,
@@ -41,6 +41,8 @@ const tournament = (id: string, event_id: string, kind: string, max: number, sor
   max_waitlist: null,
   entrant_kind: kind,
   sort_order: sort,
+  // The column's default (0304): no team rule.
+  team_rules: [],
 });
 
 const registration = (n: number, status: string) => ({
@@ -144,6 +146,8 @@ describe('the readiness checklist counts a team Tournament by its teams', () => 
       { key: 'fighters', level: 'ok', values: { count: 3 }, tournamentId: 't-ind' },
       { key: 'teams', level: 'ok', values: { count: 3 }, tournamentId: 't-team' },
     ]);
+    // One Tournaments read: its rules ride on it (slice 7a T12). The team Tournament holds none,
+    // so nothing more is read for the row "Team rules" (Call 17), and no roster.
     expect(selectsFor(db.from, 'tournaments')).toEqual([TOURNAMENT_SELECT]);
     expect(selectsFor(db.from, 'teams')).toEqual(['tournament_id']);
   });

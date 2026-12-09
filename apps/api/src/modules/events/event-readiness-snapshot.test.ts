@@ -25,6 +25,7 @@ function baseRows(overrides: Partial<ReadinessRows> = {}): ReadinessRows {
       { id: 't1', name: 'Longsword', ruleset_code: 'TF_v1', entrant_kind: 'individual' },
     ],
     teams: [],
+    teamRules: new Map(),
     registrations: [
       { tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
       { tournament_id: 't1', person_id: 'per2', status: 'confirmed' },
@@ -215,6 +216,7 @@ describe('buildReadinessSnapshot — several tournaments', () => {
         { id: 't2', name: 'Rapier', ruleset_code: null, entrant_kind: 'individual' },
       ],
       teams: [],
+      teamRules: new Map(),
       registrations: [
         { tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
         { tournament_id: 't1', person_id: 'per2', status: 'confirmed' },

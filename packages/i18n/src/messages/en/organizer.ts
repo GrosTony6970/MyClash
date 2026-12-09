@@ -439,6 +439,7 @@ export const organizer = {
           'HEMA Ratings has not been read yet on this server. Try again after the nightly update.',
         ruleHolds: 'This rule holds now: there is nothing to accept.',
         notAcceptable: 'This team has not fought yet: change its size with "Edit".',
+        tournamentGone: 'This tournament was deleted meanwhile: reload the page.',
       },
     },
   },
@@ -776,6 +777,12 @@ export const organizer = {
         label: 'Teams',
         ok: '{count} team(s) created.',
         critical: '{count} team(s) created. Pools need at least 2 before they can be generated.',
+      },
+      // Slice 7a T12 (Call 24): only for a team Tournament that holds a team rule.
+      teamRules: {
+        label: 'Team rules',
+        ok: 'No team breaks a team rule or misses data.',
+        warn: '{broken} team(s) break a team rule, {missing} team(s) miss data.',
       },
       format: {
         label: 'Format',

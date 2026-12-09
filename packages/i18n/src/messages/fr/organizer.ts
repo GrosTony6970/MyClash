@@ -444,6 +444,7 @@ export const organizer = {
         ruleHolds: "Cette règle est respectée maintenant : il n'y a rien à accepter.",
         notAcceptable:
           "Cette équipe n'a pas encore combattu : changez sa taille avec « Modifier ».",
+        tournamentGone: 'Ce tournoi a été supprimé entre-temps : rechargez la page.',
       },
     },
   },
@@ -782,6 +783,12 @@ export const organizer = {
         label: 'Équipes',
         ok: '{count} équipe(s) créées.',
         critical: '{count} équipe(s) créées. Il en faut au moins 2 pour générer les poules.',
+      },
+      // 7a T12 (Call 24) : seulement pour un tournoi par équipes qui a une règle d'équipe.
+      teamRules: {
+        label: "Règles d'équipe",
+        ok: "Aucune équipe n'enfreint une règle d'équipe ni ne manque de données.",
+        warn: "{broken} équipe(s) enfreignent une règle d'équipe, {missing} équipe(s) ont des données manquantes.",
       },
       format: {
         label: 'Format',

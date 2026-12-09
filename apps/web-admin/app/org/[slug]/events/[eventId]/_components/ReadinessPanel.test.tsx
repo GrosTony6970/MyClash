@@ -81,6 +81,42 @@ describe('ReadinessRow', () => {
     expect(render(POOLS_OK)).not.toContain('Rapier');
   });
 
+  // Slice 7a T12 (Call 24): two counts, said in both languages, and Fix opens the Teams page.
+  it.each([
+    ['en', 'Team rules', '1 team(s) break a team rule, 2 team(s) miss data.'],
+    [
+      'fr',
+      "Règles d'équipe",
+      "1 équipe(s) enfreignent une règle d'équipe, 2 équipe(s) ont des données manquantes.",
+    ],
+  ] as const)('the "Team rules" row, in %s', (locale, label, message) => {
+    const check: ReadinessCheck = {
+      key: 'teamRules',
+      level: 'warn',
+      tournamentId: 'tt',
+      values: { broken: 1, missing: 2 },
+    };
+    const html = render(check, locale).replaceAll('&#x27;', "'");
+    expect(html).toContain(label);
+    expect(html).toContain(message);
+    expect(html).toContain('href="/org/club/events/ev1/teams?tournamentId=tt"');
+  });
+
+  // The row is ok with accepted and "Not complete" teams too: its words claim no more than that.
+  it.each([
+    ['en', 'No team breaks a team rule or misses data.'],
+    ['fr', "Aucune équipe n'enfreint une règle d'équipe ni ne manque de données."],
+  ] as const)('the "Team rules" row when ok, in %s', (locale, message) => {
+    const check: ReadinessCheck = {
+      key: 'teamRules',
+      level: 'ok',
+      tournamentId: 'tt',
+      values: { broken: 0, missing: 0 },
+    };
+    const html = render(check, locale).replaceAll('&#x27;', "'");
+    expect(html).toContain(message);
+  });
+
   it('leaves a cleared row unflagged, with a plain View link', () => {
     const html = render(POOLS_OK);
     expect(html).not.toContain('border-l-4');

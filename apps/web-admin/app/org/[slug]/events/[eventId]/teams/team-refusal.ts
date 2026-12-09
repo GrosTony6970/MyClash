@@ -133,3 +133,20 @@ export function teamWriteRefusal(r: ApiFailure, t: Translate, fallback: string):
   if (r.kind === 'http' && r.status === 404) return t('organizer.teams.refusal.teamGone');
   return teamRefusal(r, t, fallback);
 }
+
+/**
+ * The sentence for a refused "Refresh ratings" (slice 7a, Call 7): any 404 is the Tournament
+ * deleted meanwhile, said by its status, never the API's English. The editor check before the
+ * route answers a 404 with the Tournament's id in its line; the route's own `tournament_not_found`
+ * comes only in a race. Else `teamRefusal`.
+ */
+export function ratingsRefreshRefusal(
+  r: ApiFailure,
+  t: Translate,
+  fallback: string,
+): string | null {
+  if (r.kind === 'http' && r.status === 404) {
+    return t('organizer.teams.composition.refusal.tournamentGone');
+  }
+  return teamRefusal(r, t, fallback);
+}

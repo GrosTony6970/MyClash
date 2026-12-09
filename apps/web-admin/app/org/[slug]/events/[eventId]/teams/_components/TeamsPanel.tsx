@@ -7,7 +7,7 @@ import { holdsRatingRule, type TeamRuleKind } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
 import { DuelSeatsLines } from '../../tournaments/_shared/DuelSeatsWarning';
 import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
-import { teamRefusal, teamWriteRefusal } from '../team-refusal';
+import { ratingsRefreshRefusal, teamRefusal, teamWriteRefusal } from '../team-refusal';
 import { ratingsNotReadOf, useTeams, type TeamSave } from '../useTeams';
 import { TeamDialog } from './TeamDialog';
 import { TeamsTable } from './TeamsTable';
@@ -98,7 +98,7 @@ function useTeamActions(tournamentId: string, say: Say) {
 
 /**
  * "Refresh ratings" (slice 7a, Call 7): how many ratings were read, and the accepted teams whose
- * numbers moved; a refusal in the reader's words (`TEAM_REFUSALS`). A team whose acceptance it
+ * numbers moved; a refusal in the reader's words (`ratingsRefreshRefusal`). A team whose acceptance it
  * cancelled (Call 34) says so from the list read again. One press at a time.
  */
 function useRatingsRefresh(teams: Pick<ReturnType<typeof useTeams>, 'refreshRatings'>, say: Say) {
@@ -108,7 +108,7 @@ function useRatingsRefresh(teams: Pick<ReturnType<typeof useTeams>, 'refreshRati
     setRefreshing(true);
     const r = await teams.refreshRatings().finally(() => setRefreshing(false));
     if (!r.ok) {
-      const refused = teamRefusal(r, t, t('organizer.teams.composition.refreshError'));
+      const refused = ratingsRefreshRefusal(r, t, t('organizer.teams.composition.refreshError'));
       if (refused) say(errorOutcome(refused));
       return;
     }

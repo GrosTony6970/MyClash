@@ -244,8 +244,9 @@ export interface TeamComposition {
 /**
  * The verdict a warning counts: a broken rule or missing data; null for an accepted, open or met
  * team, or no composition. The one owner of "breaks or misses data", on both sides of the wire.
- * Callers test `rulesUnreadable` first: an unreadable list reads `missing` here (Call 10), and
- * its words are "Team rules not checked", not a count.
+ * An unreadable list reads `missing` here (Call 10). The screens find it first (`rulesUnreadable`,
+ * or `teamRulesOf` null) and say "Team rules not checked"; the readiness row counts it as missing
+ * data on purpose (T12), so it never reads as an all-clear.
  */
 export function breakingVerdictOf(
   composition: TeamComposition | null,

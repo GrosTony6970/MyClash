@@ -53,6 +53,7 @@ export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
       const types = phaseTypesByTournament.get(tournament.id) ?? new Set<string>();
       const poolIds = poolIdsByTournament.get(tournament.id) ?? [];
       const stats = poolStats.get(tournament.id);
+      const teamRules = rows.teamRules.get(tournament.id);
       return {
         id: tournament.id,
         name: tournament.name,
@@ -68,6 +69,8 @@ export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
         poolsWithoutReferee: poolIds.filter((poolId) => !refereedPoolIds.has(poolId)).length,
         poolMatchCount: stats?.total ?? 0,
         unscheduledPoolMatchCount: stats?.unscheduled ?? 0,
+        // Absent, not zeros, for a Tournament with no team rule: its row is omitted (Call 24).
+        ...(teamRules && { teamRules }),
       };
     }),
   };

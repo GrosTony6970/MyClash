@@ -135,6 +135,7 @@ import {
   type EntrantKind,
 } from './tournament-kind';
 import { assertTeamRulesFit } from '../teams/composition/rules-fit';
+import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import {
   appliedRow,
@@ -1215,7 +1216,7 @@ export class EventsService {
   private async loadReadinessRows(eventId: string): Promise<ReadinessRows> {
     const tournaments = await this.getEventTournaments(eventId);
     const tournamentIds = tournaments.map((tournament) => tournament.id);
-    const [registrations, phases, liceCount, persons, teams] = await Promise.all([
+    const [registrations, phases, liceCount, persons, teams, teamRules] = await Promise.all([
       this.getRegistrationsForTournaments(tournamentIds),
       this.getPhasesForTournaments(tournamentIds),
       this.countEventLices(eventId),
@@ -1224,6 +1225,7 @@ export class EventsService {
       // themselves, and this would be a round trip for an answer nothing reads.
       tournamentIds.length === 0 ? [] : this.getRosterQualityRows(eventId),
       this.getTeamsOfTeamTournaments(tournaments),
+      compositionCountsOf(this.supabase.service, tournaments),
     ]);
 
     // Nothing hangs off an event with no phases, and assignments can only
@@ -1250,6 +1252,7 @@ export class EventsService {
       })),
       registrations,
       teams,
+      teamRules,
       persons,
       phases,
       pools,
@@ -2547,7 +2550,7 @@ export class EventsService {
     const { data, error } = await this.supabase.service
       .from('tournaments')
       .select(
-        'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind',
+        'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules',
       )
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
@@ -2562,6 +2565,8 @@ export class EventsService {
       max_participants: number | null;
       max_waitlist: number | null;
       entrant_kind: EntrantKind;
+      /** Read for the readiness row "Team rules" (`compositionCountsOf`); no reader sends it on. */
+      team_rules: unknown;
     }>;
   }
 

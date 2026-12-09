@@ -79,6 +79,7 @@ describe('readinessFixHref', () => {
     ['pistes', `${base}/schedule`],
     ['fighters', `${base}/persons`],
     ['teams', `${base}/teams`],
+    ['teamRules', `${base}/teams`],
     ['format', `${base}/pools`],
     ['pools', `${base}/pools`],
     ['poolReferees', `${base}/referees`],
@@ -88,6 +89,13 @@ describe('readinessFixHref', () => {
     expect(readinessFixHref(check({ key, tournamentId: null }), 'my-club', 'event-1')).toBe(
       expected,
     );
+  });
+
+  // Slice 7a T12: the row of a team Tournament opens its own Teams list.
+  it('sends teamRules to the Teams page of its Tournament', () => {
+    expect(
+      readinessFixHref(check({ key: 'teamRules', tournamentId: 'tt' }), 'my-club', 'event-1'),
+    ).toBe(`${base}/teams?tournamentId=tt`);
   });
 
   it("opens the page on the check's own Tournament (O7)", () => {
@@ -127,6 +135,7 @@ describe('readinessFixHref', () => {
       'ruleset',
       'fighters',
       'teams',
+      'teamRules',
       'format',
       'pools',
       'poolReferees',

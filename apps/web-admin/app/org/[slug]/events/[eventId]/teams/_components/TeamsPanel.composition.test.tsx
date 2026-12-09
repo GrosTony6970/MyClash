@@ -122,6 +122,7 @@ const hasButton = (label: string) =>
   [...body().querySelectorAll('button')].some((b) => b.textContent === label);
 const refreshes = () => sent.filter((write) => write.path === REFRESH);
 const conflict = (reason: string) => refused(409, 'CONFLICT', { reason });
+const GONE_ID = '3f2a9c1e-0b7d-4e55-9a10-5c2b8e7d4f61';
 
 describe('each team’s verdict on the Teams screen', () => {
   it('Lyon over the cap: "Breaks a rule", and the cap’s line with its numbers', async () => {
@@ -282,6 +283,26 @@ describe('a refused refresh, in the reader’s words, never the server’s Engli
     expect(body().textContent).not.toContain('An English reason the screen must not show.');
   });
 
+  // The Tournament deleted in another tab: the editor check's 404 names its id in English.
+  it('a 404 says the tournament was deleted, never the server’s line with the id', async () => {
+    const gone = { ...refused(404, null, null), detail: `Tournament ${GONE_ID} not found` };
+    await open(reads([CAP], 'Longsword', [LYON_OVER]), gone as Answer);
+    await press('Refresh ratings');
+    expect(body().textContent).toContain('This tournament was deleted meanwhile: reload the page.');
+    expect(body().textContent).not.toContain(GONE_ID);
+  });
+
+  // The route's own 404 (the Tournament gone between the check and the read), read in French.
+  it('the route’s worded 404, read in French', async () => {
+    const gone = { ...refused(404, 'tournament_not_found', null), detail: 'Gone.' };
+    await open(reads([CAP], 'Longsword', [LYON_OVER]), gone as Answer, 'fr');
+    await press('Relire les notes');
+    expect(body().textContent).toContain(
+      'Ce tournoi a été supprimé entre-temps : rechargez la page.',
+    );
+    expect(body().textContent).not.toContain('Gone.');
+  });
+
   // The rules broken in another tab (an archive restored raw): never "no rule".
   it('stored rules that cannot be read', async () => {
     await open(reads([CAP], 'Longsword', [LYON_OVER]), conflict('team_rules_unreadable'));
@@ -342,6 +363,15 @@ describe('"Accept as it is" on Lyon’s row', () => {
     if (reason !== 'team_rule_holds') {
       expect(body().textContent).not.toContain('This rule holds now');
     }
+  });
+
+  // The team, or its Tournament, deleted in another tab: any 404 is said by its status.
+  it('a 404 says the team was deleted, never the server’s line with the id', async () => {
+    const gone = { ...refused(404, null, null), detail: `Tournament ${GONE_ID} not found` };
+    await open(reads([CAP], 'Longsword', [LYON_OVER]), gone as Answer);
+    await press('Accept as it is', rowOf('Lyon'));
+    expect(body().textContent).toContain('This team was deleted meanwhile: reload the page.');
+    expect(body().textContent).not.toContain(GONE_ID);
   });
 
   // The French names the button the row shows, « Modifier ».
