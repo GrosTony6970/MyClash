@@ -432,6 +432,8 @@ export const organizer = {
       acceptHelp: 'For this roster only. A change of its members or of the rule cancels it.',
       ratingsNotRead:
         'HEMA Ratings could not be read. The new members have no rating taken: press "Refresh ratings" later.',
+      // The Generate banner of the Pools and bracket pages (slice 7a, T13; Call 23).
+      notice: 'These teams break a team rule or miss data: {names}. You can still generate.',
       refusal: {
         frozen: 'The Pools or the bracket are drawn: the ratings stay as they were.',
         noRating: 'This tournament has no rating rule or no weapon: there is no rating to read.',

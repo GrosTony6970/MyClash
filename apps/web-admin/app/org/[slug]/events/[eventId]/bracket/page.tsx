@@ -70,12 +70,14 @@ import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
 import { saveRoleChanges } from './save-role-changes';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { boutTeamsUnchecked, useTeamList } from '../teams/useTeams';
+import { TeamRulesNotice } from '../teams/_components/TeamRulesNotice';
 
 interface Tournament {
   id: string;
   name: string;
   color?: string | null;
   entrant_kind?: string | null;
+  team_rules?: unknown;
 }
 
 interface BracketResult {
@@ -1221,6 +1223,14 @@ export default function BracketPage() {
               );
             })}
           </nav>
+        )}
+
+        {/* The teams that break a team rule (Call 23), above Generate: it blocks nothing. */}
+        {entrantKind === 'team' && (
+          <TeamRulesNotice
+            rules={tournaments.find((tour) => tour.id === selectedTournament)?.team_rules}
+            list={teamList}
+          />
         )}
 
         {/* Generate config */}

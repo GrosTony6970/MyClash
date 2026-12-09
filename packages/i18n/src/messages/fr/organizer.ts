@@ -435,6 +435,9 @@ export const organizer = {
         "Pour cette composition seulement. Un changement de ses membres ou de la règle l'annule.",
       ratingsNotRead:
         "HEMA Ratings n'a pas pu être lu. Les nouveaux membres n'ont aucune note prise : appuyez plus tard sur « Relire les notes ».",
+      // Le bandeau de Générer des pages Poules et Tableau (7a, T13 ; Call 23).
+      notice:
+        "Ces équipes enfreignent une règle d'équipe ou manquent de données : {names}. Vous pouvez quand même générer.",
       refusal: {
         frozen: 'Les poules ou le tableau sont tirés : les notes restent comme elles étaient.',
         noRating:

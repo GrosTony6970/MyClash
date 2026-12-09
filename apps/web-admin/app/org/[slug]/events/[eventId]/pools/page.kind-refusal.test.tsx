@@ -71,7 +71,8 @@ function serve(members: PoolMemberSeat[], waiting: PoolSeat[], refusal: unknown)
     async (_base: string, path: string, init?: { method?: string }) => {
       if (init?.method) return refusal as never;
       if (path === '/api/v1/events/ev1/tournaments') {
-        return { ok: true, data: [{ id: 't1', name: 'Team Longsword', entrant_kind: 'team' }] };
+        const row = { id: 't1', name: 'Team Longsword', entrant_kind: 'team', team_rules: [] };
+        return { ok: true, data: [row] };
       }
       if (path === '/api/v1/tournaments/t1/pools') {
         const pools = members.length > 0 ? [{ id: 'p1', name: 'Pool 1', members }] : [];

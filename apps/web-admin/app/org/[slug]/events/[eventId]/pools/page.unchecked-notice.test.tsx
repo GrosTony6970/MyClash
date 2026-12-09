@@ -79,6 +79,14 @@ function teamsAnswer(read: TeamsRead) {
   } as never;
 }
 
+/** A Tournament row as the API lists it: every row carries `team_rules` (the column's default). */
+const tournamentRow = (id: string, kind: string) => ({
+  id,
+  name: id,
+  entrant_kind: kind,
+  team_rules: [],
+});
+
 /**
  * Serves t1 (Longsword, of `kind`) and, when `second` is given, t2 of that kind. Each
  * Tournament's Pools seat entrants of its own kind; `reads` says how each `/pools` read answers.
@@ -107,7 +115,7 @@ function serve(
     if (path === '/api/v1/events/ev1/tournaments') {
       return {
         ok: true,
-        data: Object.entries(kinds).map(([id, k]) => ({ id, name: id, entrant_kind: k })),
+        data: Object.entries(kinds).map(([id, k]) => tournamentRow(id, k)),
       };
     }
     const [, tournament, what] = /^\/api\/v1\/tournaments\/(t\d)\/(.+)$/.exec(path) ?? [];

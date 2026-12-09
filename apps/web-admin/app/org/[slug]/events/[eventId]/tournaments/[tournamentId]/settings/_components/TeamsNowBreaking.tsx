@@ -3,35 +3,39 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
-import { teamRulesOf } from '@myclash/types/team-rules';
 import type { TeamWire } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { breakingTeamNames } from '../../../../teams/breaking-teams';
+import {
+  TEAM_LIST_UNREAD,
+  teamRulesLineNeedsTeams,
+  teamRulesLineOf,
+  type TeamRulesLine,
+} from '../../../../teams/breaking-teams';
 
 const apiUrl = getPublicApiUrl();
 
-/** What the last save left to say: nothing, the teams that now break, or "not checked". */
-type Said = { names: string[] } | 'notChecked' | null;
-
 /**
- * After a taken save: an individual Tournament, or one with no team rule, reads nothing more and
- * says nothing (Call 17). Else the Teams list, read again. A failed read, or stored rules that
- * cannot be read, is "not checked", never silence (Call 22).
+ * After a taken save: the Tournament read again. A failed read is "not checked", never silence
+ * (Call 22); an individual Tournament says nothing. Then `teamRulesLineOf` decides, the Teams
+ * list read again only when it needs it: no rule, or rules that cannot be read, read no team
+ * (Call 17).
  */
-async function breakingAfterSave(tournamentId: string): Promise<Said> {
+async function breakingAfterSave(tournamentId: string): Promise<TeamRulesLine> {
   const read = await apiRequest<{ entrant_kind?: unknown; team_rules?: unknown }>(
     apiUrl,
     `/api/v1/tournaments/${tournamentId}`,
   );
   if (!read.ok) return 'notChecked';
   if (read.data.entrant_kind !== 'team') return null;
-  const rules = teamRulesOf(read.data.team_rules);
-  if (rules === null) return 'notChecked';
-  if (rules.length === 0) return null;
+  const rules = read.data.team_rules;
+  if (!teamRulesLineNeedsTeams(rules)) return teamRulesLineOf(rules, TEAM_LIST_UNREAD);
   const teams = await apiRequest<TeamWire[]>(apiUrl, `/api/v1/tournaments/${tournamentId}/teams`);
-  if (!teams.ok) return 'notChecked';
-  const names = breakingTeamNames(teams.data);
-  return names.length > 0 ? { names } : null;
+  return teamRulesLineOf(
+    rules,
+    teams.ok
+      ? { loaded: true, loadFailure: null, teams: teams.data }
+      : { loaded: false, loadFailure: teams, teams: [] },
+  );
 }
 
 /**
@@ -58,7 +62,7 @@ export function TeamsNowBreaking({
   kind: string | null;
 }) {
   const { t } = useI18n();
-  const [said, setSaid] = useState<Said>(null);
+  const [said, setSaid] = useState<TeamRulesLine>(null);
   const generation = useRef(0);
   const individual = kind === 'individual';
 
@@ -78,7 +82,7 @@ export function TeamsNowBreaking({
     >
       {said === 'notChecked'
         ? t('organizer.teams.rules.notChecked')
-        : t('organizer.teams.rules.nowBreak', { names: said.names.join(', ') })}
+        : t('organizer.teams.rules.nowBreak', { names: said.join(', ') })}
     </p>
   );
 }
