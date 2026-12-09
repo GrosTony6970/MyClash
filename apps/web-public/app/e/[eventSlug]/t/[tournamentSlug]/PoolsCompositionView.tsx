@@ -20,7 +20,8 @@ import {
   tintTextClassFor,
   statusLabel,
 } from '@myclash/ui';
-import { createTranslator, getMessages, type Locale } from '@myclash/i18n';
+import { createTranslator, type Locale } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/public';
 import { localeToBcp47 } from '@myclash/time';
 import type { SideSeat } from '@myclash/types/pool-standings';
 import { groupPoolsByStart } from './pool-sections';
@@ -140,7 +141,7 @@ export function PoolsCompositionView({
   teams,
   locale,
 }: Props) {
-  const t = createTranslator(getMessages(locale));
+  const t = createTranslator(messages[locale]);
   const titleClass = colorToken ? tintTextClassFor(colorToken) : 'text-foreground';
   const ringIds = new Set(ringPoolIds ?? []);
   const refRowKeys = new Set(refereeRowKeys ?? []);

@@ -1,0 +1,111 @@
+/**
+ * No module that ships to a browser imports the `@myclash/i18n` root: the fixture rules of the
+ * walk, then the three real apps. Runs under `pnpm test:scripts`.
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { i18nRootInClient } from './i18n-root-in-client.mjs';
+
+const ROOT_READ = "import { createTranslator, getMessages } from '@myclash/i18n';\n";
+
+function fixtureApp(files) {
+  const appRoot = mkdtempSync(join(tmpdir(), 'myclash-i18n-root-'));
+  for (const [path, body] of Object.entries(files)) {
+    const absolute = join(appRoot, ...path.split('/'));
+    mkdirSync(join(absolute, '..'), { recursive: true });
+    writeFileSync(absolute, body);
+  }
+  return appRoot;
+}
+
+const findingsOf = (appRoot) =>
+  i18nRootInClient(appRoot).findings.map((path) => path.split('/').pop());
+
+test('a module with no directive that a client page imports is a browser module', () => {
+  const appRoot = fixtureApp({
+    'app/people/page.tsx': "'use client';\nimport { Header } from '../_components/Header';\n",
+    'app/_components/Header.tsx': `/** A header. */\n${ROOT_READ}export const Header = 1;\n`,
+  });
+  assert.deepEqual(findingsOf(appRoot), ['Header.tsx']);
+});
+
+test('a server-only module may read the root', () => {
+  const appRoot = fixtureApp({
+    'app/page.tsx': `${ROOT_READ}import { Card } from './Card';\n`,
+    'app/Card.tsx': ROOT_READ,
+    'app/global-error.tsx': "'use client';\nexport default function GlobalError() {}\n",
+  });
+  assert.deepEqual(findingsOf(appRoot), []);
+});
+
+test('type-only imports, /runtime and a surface pass in a browser module', () => {
+  const appRoot = fixtureApp({
+    'app/global-error.tsx':
+      "'use client';\n" +
+      "import type { Locale } from '@myclash/i18n';\n" +
+      "import { type TranslationValues } from '@myclash/i18n';\n" +
+      "import { createTranslator } from '@myclash/i18n/runtime';\n" +
+      "import { messages } from '@myclash/i18n/public';\n",
+  });
+  assert.deepEqual(findingsOf(appRoot), []);
+});
+
+test('type-only re-exports of the root pass in a browser module', () => {
+  const appRoot = fixtureApp({
+    'app/global-error.tsx':
+      "'use client';\n" +
+      "export { type Locale, type TranslationValues } from '@myclash/i18n';\n" +
+      "export type { Messages } from '@myclash/i18n';\n",
+  });
+  assert.deepEqual(findingsOf(appRoot), []);
+});
+
+test('a value re-export of the root is a finding', () => {
+  const appRoot = fixtureApp({
+    'app/global-error.tsx': "'use client';\nexport { type Locale, t } from '@myclash/i18n';\n",
+  });
+  assert.deepEqual(findingsOf(appRoot), ['global-error.tsx']);
+});
+
+test('instrumentation-client.ts ships with no directive, and the walk starts there too', () => {
+  const appRoot = fixtureApp({
+    'instrumentation-client.ts': "import { Boot } from './src/boot';\n",
+    'src/boot.ts': ROOT_READ,
+    'app/global-error.tsx': "'use client';\nexport default function GlobalError() {}\n",
+  });
+  assert.deepEqual(findingsOf(appRoot), ['boot.ts']);
+});
+
+test('the walk follows @/ paths, import() and re-exports', () => {
+  const appRoot = fixtureApp({
+    'app/home/Live.tsx':
+      "'use client';\nconst Lazy = dynamic(() => import('@/lib/lazy'));\nimport './styles.css';\n",
+    'src/lib/lazy/index.ts': "export { Deep } from './deep.js';\n",
+    'src/lib/lazy/deep.tsx': ROOT_READ,
+    'src/lib/lazy/deep.test.tsx': ROOT_READ,
+  });
+  assert.deepEqual(findingsOf(appRoot), ['deep.tsx']);
+});
+
+test('no browser module of the three apps imports the @myclash/i18n root', () => {
+  const apps = ['web-admin', 'web-public', 'web-staff'];
+  const found = {};
+  for (const app of apps) {
+    const { reached, findings } = i18nRootInClient(join(process.cwd(), 'apps', app));
+    // Anti-vacuity: the walk reached the page every route of the app ships.
+    assert.ok(
+      reached.includes(`apps/${app}/app/global-error.tsx`),
+      `${app}: global-error not reached`,
+    );
+    assert.ok(
+      reached.includes(`apps/${app}/instrumentation-client.ts`),
+      `${app}: instrumentation-client not reached`,
+    );
+    found[app] = findings;
+  }
+  assert.deepEqual(found, Object.fromEntries(apps.map((app) => [app, []])));
+});

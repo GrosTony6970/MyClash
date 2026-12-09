@@ -10,7 +10,8 @@
  * in both server (PublicHome) and client (workshop detail) components.
  */
 import Link from 'next/link';
-import { createTranslator, getMessages, type Locale } from '@myclash/i18n';
+import { createTranslator, type Locale } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/public';
 import { localeToBcp47 } from '@myclash/time';
 import { EventKindBadge, formatCountryName } from '@myclash/ui';
 import { asEventKind, asPhotoMode, type EventKind, type PhotoMode } from '@myclash/types';
@@ -147,7 +148,7 @@ export function EventHeader({
   // Pure translator from the passed locale — EventHeader renders in both server
   // (event pages) and client (workshop detail) contexts, so it can use neither
   // the async server `t` nor the useI18n() hook.
-  const t = createTranslator(getMessages(locale));
+  const t = createTranslator(messages[locale]);
   const place = formatEventPlace(event, locale);
   return (
     <>

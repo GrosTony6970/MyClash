@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import {
   budgets,
   checkPageLoadBudget,
   checkStaticBudget,
-  layoutEntryJsFiles,
+  entryJsFiles,
   rootMainJsFiles,
 } from './check-bundle-budgets.mjs';
 
@@ -46,10 +47,15 @@ test('an app-build-manifest-shaped payload yields nothing', () => {
 // ── The root-layout entry, the half rootMainFiles cannot see ─────────────────
 
 // Shape taken from a real apps/web-staff/.next/server/app/lices/page
-// client-reference manifest.
-const MANIFEST = (app) =>
-  `self.__RSC_MANIFEST=...{"entryJSFiles":{"[project]/apps/${app}/app/layout":` +
-  `["static/chunks/runtime.js","static/chunks/layout.js"],` +
+// client-reference manifest. The global error page's entry repeats the
+// layout's chunks and adds its own, as Next writes it.
+const LAYOUT = (app) =>
+  `"[project]/apps/${app}/app/layout":["static/chunks/runtime.js","static/chunks/layout.js"],`;
+const GLOBAL_ERROR = (app) =>
+  `"[project]/apps/${app}/app/global-error":` +
+  `["static/chunks/runtime.js","static/chunks/layout.js","static/chunks/error.js"],`;
+const MANIFEST = (app, entries = LAYOUT(app) + GLOBAL_ERROR(app)) =>
+  `self.__RSC_MANIFEST=...{"entryJSFiles":{${entries}` +
   `"[project]/apps/${app}/app/lices/page":["static/chunks/runtime.js","static/chunks/page.js"]}};`;
 
 function writePageLoadBuild(appRoot, app, { manifest = MANIFEST(app), chunks = {} } = {}) {
@@ -67,14 +73,22 @@ function writePageLoadBuild(appRoot, app, { manifest = MANIFEST(app), chunks = {
 }
 
 test('reads the root layout entry, not the route entry', () => {
-  assert.deepEqual(layoutEntryJsFiles(MANIFEST('web-staff'), 'web-staff'), [
+  assert.deepEqual(entryJsFiles(MANIFEST('web-staff'), 'web-staff', 'layout'), [
     'runtime.js',
     'layout.js',
   ]);
 });
 
+test('reads the global error page entry', () => {
+  assert.deepEqual(entryJsFiles(MANIFEST('web-staff'), 'web-staff', 'global-error'), [
+    'runtime.js',
+    'layout.js',
+    'error.js',
+  ]);
+});
+
 test('a manifest for another app yields nothing', () => {
-  assert.deepEqual(layoutEntryJsFiles(MANIFEST('web-staff'), 'web-admin'), []);
+  assert.deepEqual(entryJsFiles(MANIFEST('web-staff'), 'web-admin', 'layout'), []);
 });
 
 test('an escaped manifest payload reads the same', () => {
@@ -82,7 +96,7 @@ test('an escaped manifest payload reads the same', () => {
   // escaped string literal in others. Only the quotes differ; the chunk paths
   // do not, and the reader must not care which it got.
   const escaped = MANIFEST('web-staff').replace(/"/g, '\\"');
-  assert.deepEqual(layoutEntryJsFiles(escaped, 'web-staff'), ['runtime.js', 'layout.js']);
+  assert.deepEqual(entryJsFiles(escaped, 'web-staff', 'layout'), ['runtime.js', 'layout.js']);
 });
 
 test('a layout entry that cannot be found fails instead of weighing the shell alone', () => {
@@ -100,10 +114,59 @@ test('a layout entry that cannot be found fails instead of weighing the shell al
   assert.match(result.failures[0], /entryJSFiles/);
 });
 
-test('the page-load figure is the shell plus the layout entry', () => {
+test('a global error entry that cannot be found fails instead of being left out', () => {
   const appRoot = tempRoot();
   writePageLoadBuild(appRoot, 'web-staff', {
-    chunks: { 'runtime.js': 'a'.repeat(40_000), 'layout.js': 'b'.repeat(40_000) },
+    manifest: MANIFEST('web-staff', LAYOUT('web-staff')),
+  });
+
+  const result = checkPageLoadBudget(
+    { name: 'app', type: 'page-load', root: appRoot, app: 'web-staff', budgetBytes: 1024 },
+    { includeNext: true },
+  );
+  assert.equal(result.failures?.length, 1);
+  assert.match(result.failures[0], /app\/global-error" under entryJSFiles/);
+  // Both causes are named: a deliberately dropped page is not a Next manifest change.
+  assert.match(result.failures[0], /no app\/global-error\.tsx, or Next has changed/);
+});
+
+test('a chunk the shell and the global error page both name is weighed once', () => {
+  // Next may list a root-main chunk in the global error page's entry too. Random bytes
+  // stand in for a big shell chunk (gzip cannot shrink them): weighed twice, it would
+  // break the budget.
+  const appRoot = tempRoot();
+  const app = 'web-staff';
+  writePageLoadBuild(appRoot, app, {
+    manifest: MANIFEST(
+      app,
+      LAYOUT(app) +
+        `"[project]/apps/${app}/app/global-error":` +
+        '["static/chunks/shell.js","static/chunks/layout.js","static/chunks/error.js"],',
+    ),
+    chunks: {
+      'shell.js': randomBytes(60_000).toString('base64'),
+      'runtime.js': 'a',
+      'layout.js': 'b',
+      'error.js': 'c',
+    },
+  });
+
+  const result = checkPageLoadBudget(
+    { name: 'app', type: 'page-load', root: appRoot, app, budgetBytes: 100 * 1024 },
+    { includeNext: true },
+  );
+  assert.equal(result.failures, undefined);
+  assert.match(result.logs[0], /across 4 chunk\(s\) \(1 shell \+ 2 layout \+ 1 global-error/);
+});
+
+test('the page-load figure is the shell plus the layout entry plus the global error page', () => {
+  const appRoot = tempRoot();
+  writePageLoadBuild(appRoot, 'web-staff', {
+    chunks: {
+      'runtime.js': 'a'.repeat(40_000),
+      'layout.js': 'b'.repeat(40_000),
+      'error.js': 'c',
+    },
   });
   const budget = { name: 'app', type: 'page-load', root: appRoot, app: 'web-staff' };
 
@@ -112,10 +175,47 @@ test('the page-load figure is the shell plus the layout entry', () => {
     { includeNext: true },
   );
   assert.equal(passing.failures, undefined);
-  assert.match(passing.logs[0], /1 shell \+ 2 layout/);
+  // The layout's chunks the global error page repeats are weighed once.
+  assert.match(passing.logs[0], /across 4 chunk\(s\) \(1 shell \+ 2 layout \+ 1 global-error/);
 
   const failing = checkPageLoadBudget({ ...budget, budgetBytes: 10 }, { includeNext: true });
   assert.match(failing.failures[0], /above 10/);
+});
+
+test('a chunk the manifest names and the build did not write fails, never weighs 0', () => {
+  // The global error page's own chunk is named and absent: weighed as 0 bytes, it would pass.
+  const appRoot = tempRoot();
+  writePageLoadBuild(appRoot, 'web-staff', {
+    chunks: { 'runtime.js': 'a', 'layout.js': 'b' },
+  });
+
+  const result = checkPageLoadBudget(
+    { name: 'app', type: 'page-load', root: appRoot, app: 'web-staff', budgetBytes: 100 * 1024 },
+    { includeNext: true },
+  );
+  assert.equal(result.failures?.length, 1);
+  assert.match(result.failures[0], /name 1 chunk\(s\) the build did not write/);
+  assert.match(result.failures[0], /error\.js/);
+});
+
+test('the whole dictionary in the global error page breaks the budget', () => {
+  // What every app's app/global-error.tsx did with `import { t } from '@myclash/i18n'`:
+  // the dictionary, EN and FR, in a chunk only that page's entry names. Next names it in
+  // every page's HTML. Random bytes stand in for it: gzip cannot shrink them.
+  const appRoot = tempRoot();
+  writePageLoadBuild(appRoot, 'web-staff', {
+    chunks: {
+      'runtime.js': 'a'.repeat(40_000),
+      'layout.js': 'b'.repeat(40_000),
+      'error.js': randomBytes(150_000).toString('base64'),
+    },
+  });
+
+  const result = checkPageLoadBudget(
+    { name: 'app', type: 'page-load', root: appRoot, app: 'web-staff', budgetBytes: 100 * 1024 },
+    { includeNext: true },
+  );
+  assert.match(result.failures?.[0] ?? '', /above 102400/);
 });
 
 test('page-load budgets stay off unless --include-next asked for them', () => {

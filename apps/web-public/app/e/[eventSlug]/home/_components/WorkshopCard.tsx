@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { createTranslator, getMessages, type Locale } from '@myclash/i18n';
+import { createTranslator, type Locale } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/public';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { accentClassFor } from '@myclash/ui';
 import { cardSessions } from '@/components/workshops/card-sessions';
@@ -23,7 +24,7 @@ export function WorkshopCard({
   locale: Locale;
   className?: string;
 }) {
-  const t = createTranslator(getMessages(locale));
+  const t = createTranslator(messages[locale]);
   const tag = localeToBcp47(locale);
   // The earliest dated session that runs drives the time line; a Workshop that runs several
   // (ruling 515) says how many more. A cancelled one has its own struck-through line (526).
