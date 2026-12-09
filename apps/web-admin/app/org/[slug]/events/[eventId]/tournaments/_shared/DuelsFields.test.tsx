@@ -55,6 +55,7 @@ const team = (id: string, name: string, size: number) => ({
   logoUrl: null,
   members: [],
   unchecked: true,
+  composition: null,
 });
 const DUELS_4 = {
   pool: { count: 4, fightAll: true },

@@ -5,8 +5,8 @@ import { PageReadFailed } from '../../common/read-every-row-by-id';
 import type { Upload } from '../../common/read-upload';
 import { storedKind } from '../events/tournament-kind';
 import { storeEventImage } from '../events/event-assets';
-import { FOUGHT_STATUSES } from '../matches/fought-match';
 import { SupabaseService } from '../supabase/supabase.service';
+import { compositionFor, compositionsOf } from './composition/composition-read';
 import {
   memberRows,
   type CreateTeamDto,
@@ -15,6 +15,7 @@ import {
 } from './dto/teams.dto';
 import { runningTeamBouts } from './team-bout-running';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
+import { isTeamSizeLocked } from './team-size-lock';
 import { pickTeamSlug } from './team-slug';
 import {
   isSlugTaken,
@@ -41,8 +42,8 @@ interface TeamRow {
   logo_url: string | null;
 }
 
-/** A team as a create or a save answers it: the list's team without its members. */
-export type TeamView = Omit<TeamWire, 'members' | 'unchecked'>;
+/** A team as a create or a save answers it: the list's team without its members or verdict. */
+export type TeamView = Omit<TeamWire, 'members' | 'unchecked' | 'composition'>;
 
 /** The Tournament columns a team create reads. */
 interface TournamentRow {
@@ -85,10 +86,16 @@ function bySeedThenName(a: TeamRoster, b: TeamRoster): number {
 export class TeamsService {
   constructor(private readonly supabase: SupabaseService) {}
 
-  /** The Tournament's teams with their members, seeded first by seed, then by name. */
+  /**
+   * The Tournament's teams with their members and their verdict on its team rules, seeded first by
+   * seed, then by name.
+   */
   async list(tournamentId: string): Promise<TeamWire[]> {
     const rosters = await this.rosters({ tournamentIds: [tournamentId] });
-    return rosters.sort(bySeedThenName).map(teamWireOf);
+    const compositions = await compositionsOf(this.supabase.service, rosters);
+    return rosters
+      .sort(bySeedThenName)
+      .map((roster) => teamWireOf(roster, compositionFor(compositions, roster.teamId)));
   }
 
   /**
@@ -180,8 +187,8 @@ export class TeamsService {
     dto: ReplaceTeamMembersDto,
   ): Promise<TeamWire> {
     const team = await this.teamOf(tournamentId, teamId);
-    if (dto.size !== team.size && (await this.hasStartedBout(teamId))) throw teamSizeLocked();
     const db = this.supabase.service;
+    if (dto.size !== team.size && (await isTeamSizeLocked(db, teamId))) throw teamSizeLocked();
     if ((await runningTeamBouts(db, [teamId])).length > 0) throw teamBoutRunningRefusal();
 
     const members = memberRows(dto);
@@ -198,7 +205,8 @@ export class TeamsService {
     }
     const [saved] = await this.rosters({ teamIds: [teamId] });
     if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
-    return teamWireOf(saved);
+    const compositions = await compositionsOf(db, [saved]);
+    return teamWireOf(saved, compositionFor(compositions, teamId));
   }
 
   /** A team in a Pool with no bout leaves its Pool by cascade (`pool_members`, 0282). */
@@ -278,22 +286,6 @@ export class TeamsService {
     if (error) throw databaseFailed('the read of teams', error);
     if (!data) throw new NotFoundException(`Team ${teamId} not found`);
     return data as TeamRow;
-  }
-
-  /**
-   * Whether a bout naming the team has started: running, paused or completed
-   * (`FOUGHT_STATUSES`). A scheduled bout has not; a voided one counts for nothing, whether it ran
-   * or not.
-   */
-  private async hasStartedBout(teamId: string): Promise<boolean> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select('id')
-      .or(`red_team_id.eq.${teamId},blue_team_id.eq.${teamId}`)
-      .in('status', [...FOUGHT_STATUSES])
-      .limit(1);
-    if (error) throw databaseFailed('the read of matches', error);
-    return (data ?? []).length > 0;
   }
 
   /**

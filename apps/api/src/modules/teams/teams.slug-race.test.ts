@@ -30,7 +30,15 @@ const slugRace: ChainResult = {
 function setup(teamAnswers: ChainResult[]) {
   const db = mockSupabase({
     tournaments: {
-      rows: [{ id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team' }],
+      rows: [
+        {
+          id: T_A,
+          max_participants: null,
+          team_default_size: 3,
+          entrant_kind: 'team',
+          team_rules: [],
+        },
+      ],
     },
     teams: teamAnswers,
   });

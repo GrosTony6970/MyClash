@@ -43,8 +43,8 @@ const paris = { ...lyon, id: PARIS, tournament_id: T_B, name: 'Paris Sabres', sl
 
 const tournaments = {
   rows: [
-    { id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team' },
-    { id: T_B, max_participants: null, team_default_size: 5, entrant_kind: 'team' },
+    { id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team', team_rules: [] },
+    { id: T_B, max_participants: null, team_default_size: 5, entrant_kind: 'team', team_rules: [] },
   ],
 };
 
@@ -108,6 +108,7 @@ describe('list', () => {
         logoUrl: null,
         members: [],
         unchecked: true,
+        composition: null,
       },
     ]);
     // One paged read through the roster reader: a page, then the empty one that ends it.

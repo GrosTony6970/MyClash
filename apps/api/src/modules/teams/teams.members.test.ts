@@ -86,8 +86,8 @@ function setup(seeds: Record<string, TableSeed> = {}, answer: ChainResult = ok) 
     {
       tournaments: {
         rows: [
-          { id: T_A, event_id: EV_A },
-          { id: T_B, event_id: EV_B },
+          { id: T_A, event_id: EV_A, team_rules: [] },
+          { id: T_B, event_id: EV_B, team_rules: [] },
         ],
       },
       teams: { rows: [paris, lyon] },
@@ -144,6 +144,20 @@ describe('replaceMembers', () => {
       ['id', [LYON]],
       ['id', [LYON]],
     ]);
+  });
+
+  it("answers the team's verdict on its Tournament's team rules, as judged after the save", async () => {
+    const ruled = { id: T_A, weapon: 'longsword', team_rules: [{ kind: 'reserves', max: 0 }] };
+    const { teams } = setup({
+      tournaments: { rows: [ruled] },
+      team_member_ratings: { rows: [] },
+      team_rule_exceptions: { rows: [] },
+    });
+    const saved = await teams.replaceMembers(T_A, LYON, BODY);
+    expect(saved.composition).toMatchObject({
+      verdict: 'meets',
+      findings: [{ kind: 'reserves', status: 'meets', numbers: { count: 0, max: 0 } }],
+    });
   });
 
   // The double ignores an rpc payload: its keys are held to the function's own parameters.

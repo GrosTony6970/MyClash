@@ -34,7 +34,15 @@ const failed = (code: string | undefined, message: string): ChainResult => ({
 function setup(teams: ChainResult | ChainResult[]) {
   const db = mockSupabase({
     tournaments: {
-      rows: [{ id: T_A, max_participants: null, team_default_size: 3, entrant_kind: 'team' }],
+      rows: [
+        {
+          id: T_A,
+          max_participants: null,
+          team_default_size: 3,
+          entrant_kind: 'team',
+          team_rules: [],
+        },
+      ],
     },
     teams,
     matches: { rows: [] },

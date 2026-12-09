@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TeamComposition } from '@myclash/types/team-rules';
 import type { TeamWire } from '@myclash/types/team-view';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowById } from '../../common/read-every-row-by-id';
@@ -238,8 +239,8 @@ export function uncheckedTeamIdsOf(
   return unchecked;
 }
 
-/** A roster as the API answers it. */
-export function teamWireOf(roster: TeamRoster): TeamWire {
+/** A roster as the API answers it, with its verdict on the team rules (`compositionsOf`). */
+export function teamWireOf(roster: TeamRoster, composition: TeamComposition | null): TeamWire {
   return {
     id: roster.teamId,
     tournamentId: roster.tournamentId,
@@ -257,5 +258,6 @@ export function teamWireOf(roster: TeamRoster): TeamWire {
       checked: member.globalPersonId !== null,
     })),
     unchecked: uncheckedTeam(roster),
+    composition,
   };
 }

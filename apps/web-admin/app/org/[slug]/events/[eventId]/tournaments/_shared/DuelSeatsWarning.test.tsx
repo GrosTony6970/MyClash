@@ -26,6 +26,7 @@ const team = (id: string, name: string, size: number) => ({
   logoUrl: null,
   members: [],
   unchecked: true,
+  composition: null,
 });
 const READS = {
   '/api/v1/tournaments/tt-1/teams': [

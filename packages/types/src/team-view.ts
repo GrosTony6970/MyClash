@@ -6,6 +6,7 @@
  * A member is a named Person of the Event: on a numbered Slot (`position`), or a Reserve (no
  * position). A Slot with nobody on it has no member (docs/HIERARCHY.md, Team).
  */
+import type { TeamComposition } from './team-rules';
 
 /** One named member of a team. */
 export interface TeamMemberWire {
@@ -36,6 +37,11 @@ export interface TeamWire {
    * with no Global Person.
    */
   unchecked: boolean;
+  /**
+   * The team judged against its Tournament's team rules (slice 7a); null when the Tournament holds
+   * no rule (Call 17): the screens then show nothing new.
+   */
+  composition: TeamComposition | null;
 }
 
 /**

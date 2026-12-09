@@ -299,7 +299,7 @@ describe('teamWireOf', () => {
   it('answers each member checked or not, never their Global Person', async () => {
     const db = mockSupabase({ teams: { rows: [lyon] } });
     const [roster] = await teamRostersOf(db.service as never, { teamIds: [LYON] });
-    const wire = teamWireOf(roster!);
+    const wire = teamWireOf(roster!, null);
     expect(wire).toMatchObject({ id: LYON, tournamentId: T_A, size: 3, unchecked: true });
     expect(wire.members).toEqual([
       { personId: 'p-ben', name: 'Ben Petit', position: 1, captain: false, checked: false },
