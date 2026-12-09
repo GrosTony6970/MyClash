@@ -1,13 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { normalizeMatchFormatConfig } from '@myclash/rulesets';
 import { mostDuelsOf } from '@myclash/types';
+import type { GenderCategory } from '@myclash/types/gender';
 
 /**
  * The facts a team's roster is judged on (slice 7a, Calls 2 and 6): who sits where, each named
- * member's Club and the rating taken for her, the Tournament's weapon, and the most duels a bout
- * of a series fights. Pure but for one warning (a format that does not parse): the readers (the
- * Teams list, the members check) read the rows and hand them here, and neither builds facts of its
- * own.
+ * member's Club and the rating taken for her, each Slot holder's gender (slice 7b), the
+ * Tournament's weapon, and the most duels a bout of a series fights. Pure but for one warning (a
+ * format that does not parse): the readers (the Teams list, the members check) read the rows and
+ * hand them here, and neither builds facts of its own.
  */
 
 const logger = new Logger('TeamFacts');
@@ -30,6 +31,11 @@ export interface MemberFact {
   /** Null: no Club, which matches nobody (ruling 1315). */
   clubId: string | null;
   rating: RatingFact;
+  /**
+   * Her gender at the Event (`eventGenderOf`, ruling 1319); null: not known, never a woman. Always
+   * null for a Reserve: her gender is never read (ruling 1222).
+   */
+  gender: GenderCategory | null;
 }
 
 export interface TeamFacts {
@@ -56,6 +62,8 @@ export interface TeamFactsInput {
   reserves: readonly string[];
   /** Each named member's Club. Absent: every Club is null (no Club rule asked for them). */
   clubs?: ReadonlyMap<string, string | null>;
+  /** Each Slot holder's gender. Absent: every gender is null (no women rule asked for them). */
+  genders?: ReadonlyMap<string, GenderCategory | null>;
   /** The team's stored rows. */
   frozen: readonly FrozenRating[];
   /** The ratings this save sends; empty for the list. */
@@ -115,6 +123,7 @@ export function teamFactsOf(input: TeamFactsInput): TeamFacts {
     position,
     clubId: input.clubs?.get(personId) ?? null,
     rating: ratingFactOf(personId, weapon, input.frozen, input.fresh),
+    gender: input.genders?.get(personId) ?? null,
   });
   const seats = [...input.seats].sort((a, b) => a.position - b.position);
   return {

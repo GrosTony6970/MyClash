@@ -371,6 +371,9 @@ export const organizer = {
       clubSame: 'Fighters of one Club on the seats, at least',
       clubMixed: 'Fighters of one Club on the seats, at most',
       clubHelp: 'Only the Fighters on seats count. A Reserve never counts.',
+      women: 'Women on the seats, at least',
+      womenHelp:
+        'Only the Fighters on seats count. A Fighter whose gender is not known is missing data, never a woman.',
       memberRating: 'Rating of each member',
       teamTotal: 'Total rating, at most',
       unratedAs: 'An unrated Fighter counts as',
@@ -412,6 +415,9 @@ export const organizer = {
       reserves: '{count} Reserves: at most {max}.',
       clubSame: '{best} of one Club on the seats: at least {min}.',
       clubMixed: '{best} of one Club on the seats: at most {max}.',
+      women: 'Women on the seats: {count}; at least {min}.',
+      genderUnknown:
+        '{names}: gender not known. Set it on the Person, or ask them to set it on their profile.',
       memberAbove: '{names}: rating above {max}.',
       memberBelow: '{names}: rating below {min}.',
       memberOutside: '{names}: rating outside {min} to {max}.',

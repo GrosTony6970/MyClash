@@ -26,6 +26,7 @@ import {
   bout,
   frozen,
   LYON,
+  NANTES,
   P,
   PARIS,
   rejectionOf,
@@ -41,6 +42,9 @@ const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1000 };
 const CLUB_SAME_3 = { kind: 'club_same', min: 3 };
 const SIZE_3 = { kind: 'size', min: 3, max: 3 };
 const FAILED: ChainResult = { data: null, error: { code: '57014', message: 'secret' } as never };
+/** The API's own pipe over the accept body, as the controller's route runs it. */
+const PIPE = new ZodOrClassValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
+const BODY = { type: 'body', metatype: AcceptTeamRulesDto } as const;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -236,19 +240,48 @@ describe('Call 34: Paul has no rating taken, so the cap misses data', () => {
   });
 });
 
+describe('a women rule (slice 7b): Nantes names three men under "at least 1 woman"', () => {
+  const MAN = { gender_category: 'man' };
+  const nantes: World = {
+    tournament: { team_rules: [{ kind: 'women', min: 1 }] },
+    teams: [{ id: NANTES, size: 3, seats: ['hugo', 'ines', 'farid'] }],
+    people: { hugo: MAN, ines: MAN, farid: MAN },
+  };
+
+  it('the body passes the pipe, and the acceptance of what breaks is stored', async () => {
+    const body = (await PIPE.transform({ kinds: ['women'] }, BODY)) as AcceptTeamRulesDto;
+    const { db, accepted } = accept(nantes, body.kinds, T, NANTES);
+    expect((await accepted).composition?.verdict).toBe('accepted');
+    expect(upsertsOf(db)).toEqual([
+      [
+        [
+          {
+            team_id: NANTES,
+            kind: 'women',
+            status: 'breaks',
+            roster_key: rosterKeyOfBody(bodyOf(3, ['hugo', 'ines', 'farid'])),
+            rule_key: 'women|min=1',
+            accepted_by_user_id: USER,
+            accepted_at: NOW,
+          },
+        ],
+        { onConflict: 'team_id,kind' },
+      ],
+    ]);
+  });
+});
+
 describe('what cannot be accepted', () => {
-  it('a kind outside the closed list, none, or seven: 400 through the API’s own pipe', async () => {
-    const pipe = new ZodOrClassValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
-    const meta = { type: 'body', metatype: AcceptTeamRulesDto } as const;
+  it('a kind outside the closed list, none, or eight: 400 through the API’s own pipe', async () => {
     const answerOf = (kinds: string[]) =>
-      Promise.resolve(pipe.transform({ kinds }, meta)).then(
+      Promise.resolve(PIPE.transform({ kinds }, BODY)).then(
         () => 'taken',
         (error: unknown) => problemOf(error).statusCode,
       );
     expect(await answerOf(['club_same'])).toBe('taken');
-    expect(await answerOf(['women'])).toBe(400);
+    expect(await answerOf(['age'])).toBe(400);
     expect(await answerOf([])).toBe(400);
-    expect(await answerOf(Array.from({ length: 7 }, () => 'size'))).toBe(400);
+    expect(await answerOf(Array.from({ length: 8 }, () => 'size'))).toBe(400);
   });
 
   it('a rule Lyon meets: 409 team_rule_holds, nothing written', async () => {

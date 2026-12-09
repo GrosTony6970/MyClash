@@ -14,11 +14,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import { teamRulesSchema } from './team-rules.schema';
 
-const ALL_SIX: TeamRule[] = [
+const ALL_KINDS: TeamRule[] = [
   { kind: 'size', min: 3, max: 4 },
   { kind: 'reserves', max: 2 },
   { kind: 'club_same', min: 2 },
   { kind: 'club_mixed', max: 3 },
+  { kind: 'women', min: 1 },
   { kind: 'member_rating', min: 1000, max: 1800, unratedAs: 1200 },
   { kind: 'team_rating_total', max: 6000, unratedAs: 1200 },
 ];
@@ -26,7 +27,7 @@ const ALL_SIX: TeamRule[] = [
 describe('what Zod takes, the reader reads the same (Call 9)', () => {
   it.each<[string, unknown[]]>([
     ['no rule', []],
-    ['all six kinds', ALL_SIX],
+    ['all seven kinds', ALL_KINDS],
     ['a size with only a floor', [{ kind: 'size', min: 2 }]],
     ['a rating range with only a ceiling', [{ kind: 'member_rating', max: 1700, unratedAs: 0 }]],
   ])('%s', (_, list) => {
@@ -38,7 +39,15 @@ describe('what Zod takes, the reader reads the same (Call 9)', () => {
 
 describe('what the reader refuses, Zod refuses too (Call 9)', () => {
   it.each<[string, unknown]>([
-    ['an unknown kind', [{ kind: 'women', min: 1 }]],
+    ['an unknown kind', [{ kind: 'age', min: 1 }]],
+    ['a women rule with no floor', [{ kind: 'women' }]],
+    [
+      'two women rules',
+      [
+        { kind: 'women', min: 1 },
+        { kind: 'women', min: 2 },
+      ],
+    ],
     ['a fraction', [{ kind: 'reserves', max: 1.5 }]],
     [
       'two rules of one kind',
@@ -70,6 +79,7 @@ const RULES_AT: Record<
     { kind: 'club_same', min: value },
     { kind: 'club_mixed', max: value },
   ],
+  women: (value) => [{ kind: 'women', min: value }],
   memberRating: (value) => [{ kind: 'member_rating', min: value, max: value, unratedAs: 1000 }],
   teamTotal: (value) => [{ kind: 'team_rating_total', max: value, unratedAs: 1000 }],
   unratedAs: (value) => [
@@ -97,8 +107,8 @@ describe('the bounds have one owner (Call 40)', () => {
   });
 
   it('a list of as many rules as the bound allows is taken', () => {
-    expect(ALL_SIX).toHaveLength(TEAM_RULE_BOUNDS.rules.max);
-    expect(teamRulesSchema.safeParse(ALL_SIX).success).toBe(true);
+    expect(ALL_KINDS).toHaveLength(TEAM_RULE_BOUNDS.rules.max);
+    expect(teamRulesSchema.safeParse(ALL_KINDS).success).toBe(true);
   });
 
   it('"Au moins 4, au plus 3" in Team size: both refuse it, as an order issue', () => {

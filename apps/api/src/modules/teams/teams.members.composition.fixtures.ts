@@ -188,16 +188,21 @@ export interface World {
   slotted?: Row[];
   /** A database function's answer in place of the one played on the rows. */
   rpc?: Record<string, RpcAnswer>;
+  /** Columns of a Person's row over the default (no gender, not claimed, no profile; slice 7b). */
+  people?: Partial<Record<Name, Row>>;
 }
 
 /** The Event's Persons: their Club and their HEMA Ratings id. */
-const personRows = () =>
+const personRows = (people: World['people'] = {}) =>
   Object.entries(PEOPLE).map(([name, person]) => ({
     id: person.id,
     event_id: EV,
     club_id: person.club,
     hema_ratings_id: hemaIdOf(name),
+    gender_category: null,
+    claimed_by_user_id: null,
     global_persons: null,
+    ...people[name as Name],
   }));
 
 export function setup(world: World) {
@@ -220,7 +225,7 @@ export function setup(world: World) {
         ],
       },
       teams: { rows: teams },
-      persons: { rows: personRows() },
+      persons: { rows: personRows(world.people) },
       team_member_ratings: { rows: ratings },
       team_rule_exceptions: { rows: exceptions },
       matches: { rows: world.matches ?? [] },

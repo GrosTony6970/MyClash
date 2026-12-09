@@ -142,7 +142,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 348;
+const EXPECTED_CHECKS = 349;
 
 let checks = 0;
 const failures = [];

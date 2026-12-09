@@ -71,6 +71,26 @@ function judgeClubMixed(rule: RuleOf<'club_mixed'>, facts: TeamFacts): Judged {
 }
 
 /**
+ * Women on the seats (slice 7b, Call 54): Slot holders only (ruling 1222), a Reserve never counts.
+ * `other` is known and is not a woman; a gender not known is missing data, never a woman (ruling
+ * 1224). W women, U not known, E empty seats: W >= min meets; W + U + E < min breaks (no filling
+ * and no knowing can fix it); else U > 0 is missing, naming the members not known; else only an
+ * empty seat can fix it, not complete.
+ */
+function judgeWomen(rule: RuleOf<'women'>, facts: TeamFacts): Judged {
+  const holders = slotHolders(facts);
+  const count = holders.filter((member) => member.gender === 'woman').length;
+  const unknown = holders.filter((member) => member.gender === null);
+  const empty = Math.max(0, facts.size - holders.length);
+  const numbers = { count, min: rule.min };
+  if (count >= rule.min) return finding('women', 'meets', numbers);
+  if (count + unknown.length + empty < rule.min) return finding('women', 'breaks', numbers);
+  return unknown.length > 0
+    ? finding('women', 'missing', numbers, idsOf(unknown), 'gender_unknown')
+    : finding('women', 'incomplete', numbers);
+}
+
+/**
  * Slot holders only (Call 32): a Reserve out of the range breaks nothing until she holds a seat.
  * A finding that breaks names every member out of the range, above and below, and sends the
  * bounds they crossed (`max` above, `min` below, both when both are crossed): a save that fixes
@@ -132,6 +152,7 @@ export const JUDGES: { [K in TeamRuleKind]: (rule: RuleOf<K>, facts: TeamFacts) 
   reserves: judgeReserves,
   club_same: judgeClubSame,
   club_mixed: judgeClubMixed,
+  women: judgeWomen,
   member_rating: judgeMemberRating,
   team_rating_total: judgeTeamRatingTotal,
 };

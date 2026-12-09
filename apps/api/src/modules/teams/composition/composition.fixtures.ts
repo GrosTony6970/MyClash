@@ -1,3 +1,4 @@
+import type { GenderCategory } from '@myclash/types/gender';
 import type { MemberFact, RatingFact, TeamFacts } from './facts';
 
 /**
@@ -12,6 +13,8 @@ export interface Named {
   name: string;
   club?: string;
   rated?: Rated;
+  /** Absent: not known (null). */
+  gender?: GenderCategory;
 }
 
 const ratingOf = (rated: Rated): RatingFact =>
@@ -22,6 +25,7 @@ const memberOf = (named: Named, position: number | null): MemberFact => ({
   position,
   clubId: named.club ?? null,
   rating: ratingOf(named.rated ?? 'none'),
+  gender: named.gender ?? null,
 });
 
 /**

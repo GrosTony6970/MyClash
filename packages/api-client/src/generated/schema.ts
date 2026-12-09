@@ -12808,6 +12808,11 @@ export interface components {
           }
         | {
             /** @enum {string} */
+            kind: 'women';
+            min: number;
+          }
+        | {
+            /** @enum {string} */
             kind: 'member_rating';
             min?: number;
             max?: number;
@@ -13518,12 +13523,24 @@ export interface components {
       /** Format: uuid */
       captainPersonId: string | null;
       accept?: (
-        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+        | 'size'
+        | 'reserves'
+        | 'club_same'
+        | 'club_mixed'
+        | 'women'
+        | 'member_rating'
+        | 'team_rating_total'
       )[];
     };
     AcceptTeamRulesDto: {
       kinds: (
-        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+        | 'size'
+        | 'reserves'
+        | 'club_same'
+        | 'club_mixed'
+        | 'women'
+        | 'member_rating'
+        | 'team_rating_total'
       )[];
     };
     SubscribeDto: {

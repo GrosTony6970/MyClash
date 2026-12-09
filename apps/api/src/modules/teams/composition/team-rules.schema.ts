@@ -28,6 +28,7 @@ const teamRuleSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('reserves'), max: whole(B.reserves) }).strict(),
   z.object({ kind: z.literal('club_same'), min: whole(B.clubCount) }).strict(),
   z.object({ kind: z.literal('club_mixed'), max: whole(B.clubCount) }).strict(),
+  z.object({ kind: z.literal('women'), min: whole(B.women) }).strict(),
   z
     .object({
       kind: z.literal('member_rating'),
@@ -58,7 +59,7 @@ export type TeamRuleSchemaMatchesTheKinds = [
 
 export const teamRulesSchema: z.ZodType<TeamRule[]> = z
   .array(teamRuleSchema)
-  // Never alone: seven rules repeat a kind, which the refine below refuses first. Kept as defence.
+  // Never alone: eight rules repeat a kind, which the refine below refuses first. Kept as defence.
   .max(B.rules.max)
   .superRefine((rules, ctx) => {
     const seen = new Set<string>();

@@ -371,6 +371,9 @@ export const organizer = {
       clubSame: "Combattants d'un même club sur les places, au moins",
       clubMixed: "Combattants d'un même club sur les places, au plus",
       clubHelp: 'Seuls les combattants sur une place comptent. Un remplaçant ne compte jamais.',
+      women: 'Femmes sur les places, au moins',
+      womenHelp:
+        'Seuls les combattants sur une place comptent. Un genre non connu est une donnée manquante, jamais une femme.',
       memberRating: 'Note de chaque membre',
       teamTotal: 'Note totale, au plus',
       unratedAs: 'Un combattant sans note compte pour',
@@ -414,6 +417,9 @@ export const organizer = {
       reserves: '{count} remplaçant(s) : au plus {max}.',
       clubSame: "{best} d'un même club sur les places : au moins {min}.",
       clubMixed: "{best} d'un même club sur les places : au plus {max}.",
+      women: 'Femmes sur les places : {count} ; au moins {min}.',
+      genderUnknown:
+        '{names} : genre non connu. Renseignez-le sur la personne, ou demandez-lui de le renseigner sur son profil.',
       memberAbove: '{names} : note au-dessus de {max}.',
       memberBelow: '{names} : note en dessous de {min}.',
       memberOutside: '{names} : note hors de la plage de {min} à {max}.',

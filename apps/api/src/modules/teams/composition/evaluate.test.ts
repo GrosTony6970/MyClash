@@ -245,4 +245,21 @@ describe('an acceptance holds only while its finding is what was accepted (Call 
       findings: [{ status: 'breaks', acceptable: true, accepted: false }],
     });
   });
+
+  it('Paris accepted while Zoé was not known; her entry now says man: breaks, not held (slice 7b)', () => {
+    const women: TeamRule = { kind: 'women', min: 1 };
+    const paris = (zoe: Named) =>
+      factsOf({
+        size: 3,
+        seats: [{ name: 'Xavier', gender: 'man' }, { name: 'Yann', gender: 'man' }, zoe],
+      });
+    const before = paris({ name: 'Zoe' });
+    const missing = acceptance(women, before, 'missing');
+    expect(compositionOf([women], before, [missing], false)?.verdict).toBe('accepted');
+    const after = paris({ name: 'Zoe', gender: 'man' });
+    expect(compositionOf([women], after, [missing], false)).toMatchObject({
+      verdict: 'breaks',
+      findings: [{ kind: 'women', status: 'breaks', acceptable: true, accepted: false }],
+    });
+  });
 });

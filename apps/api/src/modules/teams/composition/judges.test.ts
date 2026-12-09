@@ -92,6 +92,83 @@ describe('the Club rules read the Slot holders only (ruling 1315)', () => {
   });
 });
 
+describe('women on the seats (slice 7b, Call 54; rulings 1222, 1224)', () => {
+  const atLeast = (min: number) => ({ kind: 'women', min }) as const;
+  const MAN = { gender: 'man' } as const;
+
+  it('Paris: Xavier and Yann men, Zoé not known, Reserve Wendy a woman: missing, naming Zoé', () => {
+    const paris = factsOf({
+      size: 3,
+      seats: [{ name: 'Xavier', ...MAN }, { name: 'Yann', ...MAN }, { name: 'Zoe' }],
+      reserves: [{ name: 'Wendy', gender: 'woman' }],
+    });
+    expect(JUDGES.women(atLeast(1), paris)).toEqual({
+      kind: 'women',
+      status: 'missing',
+      numbers: { count: 0, min: 1 },
+      personIds: ['zoe'],
+      reason: 'gender_unknown',
+    });
+  });
+
+  it('Zoé a woman: meets', () => {
+    const paris = factsOf({
+      size: 3,
+      seats: [
+        { name: 'Xavier', ...MAN },
+        { name: 'Yann', ...MAN },
+        { name: 'Zoe', gender: 'woman' },
+      ],
+    });
+    expect(JUDGES.women(atLeast(1), paris)).toMatchObject({
+      status: 'meets',
+      numbers: { count: 1, min: 1 },
+      personIds: [],
+      reason: null,
+    });
+  });
+
+  it('Sam says "other": known, not a woman; no seat empty: breaks', () => {
+    const team = factsOf({
+      size: 3,
+      seats: [
+        { name: 'Xavier', ...MAN },
+        { name: 'Yann', ...MAN },
+        { name: 'Sam', gender: 'other' },
+      ],
+    });
+    expect(JUDGES.women(atLeast(1), team)).toMatchObject({
+      status: 'breaks',
+      numbers: { count: 0, min: 1 },
+      personIds: [],
+      reason: null,
+    });
+  });
+
+  it('at least 2: Emma a woman, Farid a man, seat 3 empty: not complete', () => {
+    const team = factsOf({
+      size: 3,
+      seats: [{ name: 'Emma', gender: 'woman' }, { name: 'Farid', ...MAN }, null],
+    });
+    expect(JUDGES.women(atLeast(2), team)).toMatchObject({
+      status: 'incomplete',
+      numbers: { count: 1, min: 2 },
+    });
+  });
+
+  it('at least 2: two men and one not known: breaks, no knowing can fix it', () => {
+    const team = factsOf({
+      size: 3,
+      seats: [{ name: 'Xavier', ...MAN }, { name: 'Yann', ...MAN }, { name: 'Zoe' }],
+    });
+    expect(JUDGES.women(atLeast(2), team)).toMatchObject({
+      status: 'breaks',
+      numbers: { count: 0, min: 2 },
+      personIds: [],
+    });
+  });
+});
+
 describe('the size and the Reserves', () => {
   it('a size outside the rule breaks it; an absent bound is no number', () => {
     expect(JUDGES.size({ kind: 'size', min: 3, max: 3 }, factsOf({ size: 4 }))).toEqual({

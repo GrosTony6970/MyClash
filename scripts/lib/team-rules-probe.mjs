@@ -177,8 +177,19 @@ async function acceptances(watch, check) {
     JSON.stringify(rows),
   );
 
+  // Slice 7b (0306): the women rule's acceptance is a known kind.
+  const women = await rolledBack(watch, async (tx) => {
+    await save(tx, 3, members, [], [accept('women', 'breaks', 6)]);
+    return acceptsOf(tx);
+  });
+  check(
+    'an acceptance of the women rule is stored',
+    women.value?.some((row) => row[0] === 'women' && row[1] === 'breaks') === true,
+    JSON.stringify(women.value ?? women.error?.message),
+  );
+
   for (const [what, sent, constraint] of [
-    ['an unknown kind', accept('women', 'breaks', 4), 'team_rule_exceptions_kind_known'],
+    ['an unknown kind', accept('age', 'breaks', 4), 'team_rule_exceptions_kind_known'],
     ['an unknown status', accept('reserves', 'meets', 5), 'team_rule_exceptions_status_known'],
   ]) {
     const { error } = await rolledBack(watch, (tx) => save(tx, 3, members, [], [sent]));

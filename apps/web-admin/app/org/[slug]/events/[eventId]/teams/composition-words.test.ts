@@ -93,6 +93,29 @@ describe('findingLine', () => {
       );
     }
   });
+
+  it('the women rule (slice 7b): the count and the floor; a gender not known names Zoé', () => {
+    expect(line({ kind: 'women', numbers: { count: 0, min: 1 } })).toBe(
+      'Women on the seats: 0; at least 1.',
+    );
+    const paris = [
+      { personId: 'p-xavier', name: 'Xavier', position: 1, captain: false, checked: true },
+      { personId: 'p-zoe', name: 'Zoé', position: 2, captain: false, checked: true },
+    ];
+    const unknown = finding({
+      kind: 'women',
+      status: 'missing',
+      numbers: { count: 0, min: 1 },
+      personIds: ['p-zoe'],
+      reason: 'gender_unknown',
+    });
+    expect(findingLine(unknown, paris, fr)).toBe(
+      'Zoé : genre non connu. Renseignez-le sur la personne, ou demandez-lui de le renseigner sur son profil.',
+    );
+    expect(findingLine(unknown, paris, en)).toBe(
+      'Zoé: gender not known. Set it on the Person, or ask them to set it on their profile.',
+    );
+  });
 });
 
 describe('the chips (Call 8)', () => {

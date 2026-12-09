@@ -32,10 +32,11 @@ import {
 
 const apiUrl = getPublicApiUrl();
 
-/** The help line under a kind's numbers (ruling 1315); the cap's count line is its own. */
+/** The help line under a kind's numbers (rulings 1315, 1224); the cap's count line is its own. */
 const HELP: Partial<Record<TeamRuleKind, string>> = {
   club_same: 'organizer.teams.rules.clubHelp',
   club_mixed: 'organizer.teams.rules.clubHelp',
+  women: 'organizer.teams.rules.womenHelp',
 };
 
 /** The tab's read of the Tournament: its rules as a form, and what the cap's line reads. */
