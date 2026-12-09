@@ -189,6 +189,8 @@ export class TeamsService {
       p_team_id: teamId,
       p_size: dto.size,
       p_members: members,
+      p_ratings: [],
+      p_accepts: [],
     });
     if (error) {
       const personIds = members.map((member) => member.person_id);

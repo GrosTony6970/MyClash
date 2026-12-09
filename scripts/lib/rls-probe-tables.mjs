@@ -54,6 +54,19 @@ export const VERDICTS = [
     visible: ['75100000-0000-4000-8000-00000000000a'],
     hidden: ['75100000-0000-4000-8000-00000000000c'],
   },
+  // A frozen rating and an acceptance have no rule (0304): hidden even on the public team.
+  {
+    table: 'team_member_ratings',
+    key: 'id',
+    visible: [],
+    hidden: ['7e700000-0000-4000-8000-00000000000a'],
+  },
+  {
+    table: 'team_rule_exceptions',
+    key: 'id',
+    visible: [],
+    hidden: ['7e800000-0000-4000-8000-00000000000a'],
+  },
   {
     table: 'referee_assignments',
     key: 'id',
@@ -305,6 +318,9 @@ export const API_ONLY_WRITES = [
   // A team and its slot, past the API's checks of a team's seats (0281).
   { table: 'teams', key: 'id', row: '7ea00000-0000-4000-8000-00000000000a' },
   { table: 'team_slots', key: 'id', row: '75100000-0000-4000-8000-00000000000a' },
+  // A frozen rating and an acceptance, past the API's composition check (0304).
+  { table: 'team_member_ratings', key: 'id', row: '7e700000-0000-4000-8000-00000000000a' },
+  { table: 'team_rule_exceptions', key: 'id', row: '7e800000-0000-4000-8000-00000000000a' },
 ];
 /** The seeded organisation admin of the probe club (rls-probe-seed.sql). */
 export const ORG_ADMIN = '11111111-1111-4111-8111-111111111111';

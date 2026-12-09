@@ -8,6 +8,7 @@ const TABLES = [
   'global_persons',
   'persons',
   'guest_sessions',
+  'team_member_ratings',
   'global_person_claim_tokens',
   'global_person_claim_requests',
   'person_email_change_requests',

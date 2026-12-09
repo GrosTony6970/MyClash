@@ -26,6 +26,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-photo';
 import { redactAuditAbout, redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
+import { erasePersonRows } from './erasure-person-rows';
 import {
   addReach,
   assertPassLeft,
@@ -113,6 +114,7 @@ export class ErasureService {
     // What landed after the last read, and only these two writes met.
     const late = beyond(wrote, { globalPersonIds: profiles, personIds: rows });
     counts = addCounts(counts, await redactAuditAbout(db, late));
+    counts = addCounts(counts, await erasePersonRows(db, late.personIds));
     addReach(wrote, late);
     return {
       ...counts,
@@ -140,8 +142,8 @@ export class ErasureService {
     const clear = (ids: string[], patch: Record<string, unknown>) =>
       updateUnlessAnotherHolds(db, 'persons', ids, uid, patch, addresses);
     const rows = await clear(personIds, cleared);
-    // Device telemetry: no historical value, delete outright.
-    const sessions = await this.deleteIn('guest_sessions', 'person_id', rows);
+    // Device telemetry and frozen team ratings: deleted outright (ERASED_PERSON_ROWS).
+    const personRows = await erasePersonRows(db, rows);
     const audit = await redactAuditAbout(db, { globalPersonIds: [], personIds: rows });
     await clear(rows, { email });
     const erased = deletedAccountProfile();
@@ -152,7 +154,7 @@ export class ErasureService {
       uid,
       erased,
     );
-    const own = { workshop_instructors: workshopLines, guest_sessions: sessions, ...audit };
+    const own = { workshop_instructors: workshopLines, ...personRows, ...audit };
     return {
       counts: addCounts(addCounts(own, aimed), fightBook),
       wrote: { globalPersonIds: profiles, personIds: rows },
@@ -277,7 +279,7 @@ export class ErasureService {
       fresh = reached.filter((id) => !globalPersonIds.includes(id));
     }
     counts['persons'] = personIds.length;
-    counts['guest_sessions'] = await this.deleteIn('guest_sessions', 'person_id', personIds);
+    Object.assign(counts, await erasePersonRows(this.supabase.service, personIds));
     counts['workshop_instructors'] = await this.redactWorkshopLines(globalPersonIds, pseudonym);
     Object.assign(counts, await this.deleteRowsAimedAt(globalPersonIds));
     // Her personal-space photos carry the old name (ruling 462). The account link survives the

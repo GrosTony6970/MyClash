@@ -130,6 +130,8 @@ describe('replaceMembers', () => {
             { person_id: ANNA, position: 1, is_captain: true },
             { person_id: BEN, position: null, is_captain: false },
           ],
+          p_ratings: [],
+          p_accepts: [],
         },
       ],
     ]);

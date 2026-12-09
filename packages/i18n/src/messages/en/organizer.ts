@@ -3488,6 +3488,7 @@ export const organizer = {
       registrations: 'Registrations',
       teams: 'Teams',
       teamSlots: 'Team slots',
+      teamMemberRatings: 'Team ratings when named',
       phases: 'Phases',
       pools: 'Pools',
       poolMembers: 'Pool members',

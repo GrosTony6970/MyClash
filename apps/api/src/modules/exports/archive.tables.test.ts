@@ -349,6 +349,8 @@ describe('the ordering notes are load-bearing', () => {
     ['tournaments', 'teams', 'teams.tournament_id'],
     ['teams', 'team_slots', 'team_slots.team_id'],
     ['persons', 'team_slots', 'team_slots.person_id'],
+    ['teams', 'team_member_ratings', 'team_member_ratings.team_id'],
+    ['persons', 'team_member_ratings', 'team_member_ratings.person_id'],
     ['tournaments', 'phases', 'phases.tournament_id'],
     ['phases', 'pools', 'pools.phase_id'],
     ['pools', 'pool_members', 'pool_members.pool_id'],
