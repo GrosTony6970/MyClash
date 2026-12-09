@@ -54,7 +54,7 @@ export function databaseFailed(what: string, error: { code?: string | null }): E
 /**
  * Whether `error` is what `databaseFailed` answers: a fault (`OwnWordsError`) or a refusal (its
  * 400). The one test for a caller that may go on without the rows (a best-effort line, a save that
- * takes no rating, Call 33): any other throw is a bug and stays a 500.
+ * takes no rating, Call 33): every other throw is a bug and stays a 500.
  */
 export const isFailedRead = (error: unknown): error is OwnWordsError | BadRequestException =>
   error instanceof OwnWordsError || error instanceof BadRequestException;
