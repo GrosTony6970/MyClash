@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Api } from './_api';
 import { runContext } from './_context';
+import type { Team } from './_team';
 
 /**
  * Team rules (slice 7a) on the real organiser screens, for `59-team-rules.spec.ts`: the Persons
@@ -36,13 +37,20 @@ export interface ClubPerson {
 }
 
 /**
- * A Person of the Event in `club` (made by name the first time), with a HEMA Ratings id or none.
- * The family name carries the run's token: a rerun matches no earlier profile by name.
+ * A Person of the Event in `club` (made by name the first time), with a HEMA Ratings id or none,
+ * and a gender or none (slice 7b). The family name carries the run's token: a rerun matches no
+ * earlier profile by name.
  */
 export async function aClubPerson(
   api: Api,
   eventId: string,
-  person: { givenName: string; familyName: string; club: string; hemaRatingsId?: string },
+  person: {
+    givenName: string;
+    familyName: string;
+    club: string;
+    hemaRatingsId?: string;
+    genderCategory?: 'woman' | 'man' | 'other';
+  },
 ): Promise<ClubPerson> {
   const made = await api.json<{ id: string }>(
     await api.post(`events/${eventId}/persons`, {
@@ -51,10 +59,41 @@ export async function aClubPerson(
         familyName: person.familyName,
         newClubName: person.club,
         hemaRatingsId: person.hemaRatingsId ?? null,
+        ...(person.genderCategory ? { genderCategory: person.genderCategory } : {}),
       },
     }),
   );
   return { id: made.id, name: `${person.givenName} ${person.familyName}` };
+}
+
+/** Marc's team Tournament of the Event: longsword, default size 3, no Pools yet. */
+export async function aTeamTournament(
+  api: Api,
+  eventId: string,
+  teamNames: string[],
+): Promise<{ id: string; teams: Team[] }> {
+  const token = Date.now().toString(36);
+  const tournament = await api.json<{ id: string }>(
+    await api.post(`events/${eventId}/tournaments`, {
+      data: {
+        name: 'Team Longsword',
+        slug: `team-longsword-${token}`,
+        weapon: 'longsword',
+        color: 'red',
+        entrantKind: 'team',
+        teamDefaultSize: 3,
+      },
+    }),
+  );
+  const teams: Team[] = [];
+  for (const [index, name] of teamNames.entries()) {
+    teams.push(
+      await api.json<Team>(
+        await api.post(`tournaments/${tournament.id}/teams`, { data: { name, seed: index + 1 } }),
+      ),
+    );
+  }
+  return { id: tournament.id, teams };
 }
 
 /** A team Tournament's stored rules, as `GET /tournaments/:id` answers them. */

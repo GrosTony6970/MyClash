@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`59` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`60` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -135,6 +135,7 @@ the pass/fail record.
 | `57` | team blind lineup        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `58` | team duels               | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `59` | team rules               | `E2E_CLEANUP`, `E2E_HEMA_SNAPSHOT`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                               |
+| `60` | team women               | `E2E_CLEANUP`, `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_FIGHTER_B_EMAIL`, `E2E_FIGHTER_B_PASSWORD`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                 |
 
 </div>
 
@@ -1300,7 +1301,7 @@ The default injury rule keeps the score as it stood, so a forfeit under it on a
 bout with no hits would read 0 – 0: a 0 – 7 can come only from the saved rule.
 Written from the code, not yet seen passing: read its first run as a first run.
 
-## The fighter accounts (`46`, `47`, `48`)
+## The fighter accounts (`46`, `47`, `48`, `60`)
 
 Every other spec runs as the organisation's owner. The fighter-side specs need
 **personal accounts holding a claimed fighter profile**, and FightBook needs two.
@@ -1310,10 +1311,13 @@ The operator provisions them once and sets `E2E_FIGHTER_A_EMAIL`/`_PASSWORD` and
 - each account's claim on a fighter profile is **approved** (a claim waits for
   a super admin's review);
 - neither is a member of the E2E organisation, and neither holds a platform role;
+- each holds an organiser role in a club of its own: the password login the specs use lets in
+  only an account with such a role somewhere (`hasAdminAccess`);
 - FightBook sends real push/email notices to both, through the worker.
 
-Without all four, `46` and `47` skip and say which variables are missing. `48`
-needs fighter A only.
+Without all four, `46`, `47` and `60` skip and say which variables are missing. `48`
+needs fighter A only. `60` changes fighter A's profile gender and makes fighter B a `read_only`
+member of the E2E organisation for one step; its `afterAll` puts both back.
 `_fighters.ts` signs each in once per spec, in a context with no organizer
 cookie, and reads its profile id from `me/personal-space`.
 
@@ -1596,6 +1600,40 @@ names the break that turns it red.
   nothing, because its transaction rolled back.
 - Each run makes its own Event, flipped to `test` after (or deleted with `E2E_CLEANUP=1`).
 
+## The women rule, a claimed link and who may read it (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/60-team-women.spec.ts`, with the two fighter
+accounts (see "The fighter accounts"), judges teams against the women rule (slice 7b) on the real
+organiser screens and fighter A's own profile page. "Team Longsword" holds Paris, Lille and Nantes.
+"Zoé" of the story is fighter A: Marc adds her entry with her address and her profile, so the save
+claims it for her account. Every other Person is invented (`_team-women.ts`). Each step names the
+break that turns it red.
+
+| step | what it proves                                                                                            |
+| ---- | --------------------------------------------------------------------------------------------------------- |
+| 0    | fighter A's gender, Club and visibility map read; one save clears the gender and the map's `gender` key   |
+| 1    | the "Team rules" tab saves "Women on the seats, at least" 1                                               |
+| 2    | the Participants edit dialog sets Xavier and Yann "Man"                                                   |
+| 3    | Paris (Xavier, Yann, Zoé): "Missing data", the line names Zoé only: a gender not known is no woman (1224) |
+| 4    | fighter A says "Woman" on her profile page: Paris meets the rule through the claimed link (1319)          |
+| 5    | Lille seats her namesake, linked to her profile by name and Club and claimed by nobody: "Missing data"    |
+| 6    | Nantes, three men: refused with "Women on the seats: 0; at least 1.", "Save and accept" keeps it          |
+| 7    | her public profile, read with no cookie, carries no `gender_category` (1318)                              |
+| 8    | fighter B, a `read_only` member, sees Lille's chip and "Another team rule needs…", no name (C12)          |
+| 9    | the readiness row "Team rules": 0 teams break a rule, 1 misses data (Lille)                               |
+
+- **Fighter A's own values are put back.** Step 0 reads her profile gender and visibility map
+  before it changes them; `afterAll` writes both back with the sign-in step 0 kept
+  (`tests/e2e/.auth/fighter-a-60.json`), not a second password login. It also removes the
+  membership step 8 added (his account id read from his own `/me`; a 404 says he was not added).
+  Step 8 first reads the organisation's members: the add is an upsert that would demote a member,
+  so a fighter B already listed fails the step, nothing is added and nothing is removed.
+  Each clean-up runs even when another failed.
+- **Her profile with no Club.** The namesake reaches her profile only by name and Club, so step
+  5 then seats an invented Wanda instead and says so in the run's annotations; the API's unit
+  case of the claim check is the proof.
+- Each run makes its own Event, flipped to `test` after (or deleted with `E2E_CLEANUP=1`).
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1682,10 +1720,11 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 57  | A blind line-up, entered and revealed   | `57-team-blind-lineup.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 58  | A series of duels, pad to public page   | `58-team-duels.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 59  | Team rules, from the tab to the pad     | `59-team-rules.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), `E2E_HEMA_SNAPSHOT` |
+| 60  | The women rule and who may read it      | `60-team-women.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), fighter accounts    |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
-of `31` and `32`, the fighter accounts of `46` and `47`, `E2E_HEMA_SNAPSHOT` of `59`.
+of `31` and `32`, the fighter accounts of `46`, `47` and `60`, `E2E_HEMA_SNAPSHOT` of `59`.
 The prod workflow (`.github/workflows/e2e-prod.yml`) is **manual dispatch only**: its nightly
 schedule has been off since 2026-11-01, so nothing runs these specs unless someone starts it. It
 sets every flag but
