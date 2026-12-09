@@ -1535,14 +1535,20 @@ Each slice is usable alone and lands as several single-concern commits.
      - A rating rule added after the draw, and a HEMA Ratings outage at a save after the draw,
        leave members "Missing data": "Refresh ratings" is refused then, and the organiser accepts.
 
-   7b's tasks (rulings 1224, 1265, 1318, 1319):
-   - B1: the words of 7b, and the privacy text drafted for the operator.
-   - B2: a fixed list of gender values; the women kind in the acceptances' check.
-   - B3: the gender field on the Person form and in the CSV import.
-   - B4: the Fighter sets her gender on her profile, hidden by default (ruling 1318).
-   - B5: the women rule reads the entry, else the claimed profile (ruling 1319).
-   - B6: who sees a women finding.
-   - B7: the privacy text and the new version (ruling 1265).
+   7b's tasks (rulings 1224, 1265, 1318, 1319, 1322-1327), detailed at `1f14732fd`; two
+   migrations, 0305 and 0306 (Call 46):
+   - B1: 7b's words and task list; the privacy text drafted as a spec for the operator.
+   - B2: migration 0305, gender is one of three values; one owner of the spellings; every writer
+     and the archive restore send one (rulings 1323, 1326, 1327).
+   - B3: the gender field on the Person form; the super admin's card words the value (rulings
+     1324, 1325).
+   - B4: the Fighter sets her gender on her profile, hidden from the public by default (ruling
+     1318).
+   - B5: migration 0306, the women rule, its judge, the gender read through a claimed link, its
+     block and its words (ruling 1319).
+   - B6: a women finding only for the organisers (Call 12).
+   - B7: the privacy text published and its version bumped (ruling 1265), once the operator
+     approves the text.
    - B8: 7b end to end, the offline set, close 7b.
 
    7c's tasks (rulings 1225, 1317):
