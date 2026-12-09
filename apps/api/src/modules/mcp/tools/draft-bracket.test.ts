@@ -93,6 +93,23 @@ describe('draft_bracket saves one draft', () => {
       { kind: 'generate_bracket', tournamentId: TOURNAMENT, bracketSize: 12 },
     ]);
   });
+
+  // Call 25: the saved draft's own answer, the line the assistant page shows. No team id.
+  it("of a team Tournament names the teams that break a team rule, from the saved draft's answer", async () => {
+    world.entrantKind = 'team';
+    createDraftFromAction.mockResolvedValue(
+      savedDraft({ draftType: 'bracket_plan', readable: READABLE, teamsBreakingRules: ['Lyon'] }),
+    );
+    const { result } = run({ phaseType: 'single_elim' });
+    const answer = await result;
+    expect(answer).toStrictEqual({
+      draft: READABLE,
+      link: LINK,
+      status: 'ready',
+      teamsBreakingRules: ['Lyon'],
+    });
+    expectNoRawIds(withoutLink(answer));
+  });
 });
 
 describe('draft_bracket refuses', () => {

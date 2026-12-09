@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   holdsRatingRule,
@@ -6,7 +6,8 @@ import {
   type TeamRule,
   type TeamRuleFinding,
 } from '@myclash/types/team-rules';
-import { OwnWordsError, storedReason } from '../../../common/log-reason';
+import { isFailedRead } from '../../../common/database-failed';
+import { storedReason } from '../../../common/log-reason';
 import { eventHemaRatingsId } from '../../hema-ratings/event-hema-ratings-id';
 import type { HemaRatingsService } from '../../hema-ratings/hema-ratings.service';
 import type { ReplaceTeamMembersDto } from '../dto/teams.dto';
@@ -135,13 +136,9 @@ interface Rated {
 }
 
 /**
- * A snapshot read that failed, as `databaseFailed` answers it: a fault (`OwnWordsError`) or a
- * refusal (its 400). Call 33 takes the save then; any other throw is a bug and stays a 500.
+ * The ratings this save takes: none without a rating rule or a weapon (Call 6). A snapshot read
+ * that failed (`isFailedRead`) takes the save with no rating (Call 33); any other throw is a 500.
  */
-const isFailedRead = (error: unknown) =>
-  error instanceof OwnWordsError || error instanceof BadRequestException;
-
-/** The ratings this save takes: none without a rating rule or a weapon (Call 6). */
 async function ratingsOf(
   deps: MembersCheckDeps,
   rules: readonly TeamRule[],

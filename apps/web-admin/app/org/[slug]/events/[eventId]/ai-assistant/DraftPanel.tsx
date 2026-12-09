@@ -4,6 +4,7 @@ import { statusLabel } from '@myclash/ui';
 import type { Translator } from '@myclash/next-i18n/client';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { DraftActionsView } from '@/components/ai/DraftActionsView';
+import { DraftTeamRulesLine } from '@/components/ai/DraftTeamRulesLine';
 import { partlyApplied, type AssistantDraft } from '@/components/ai/assistant-draft';
 
 interface Props {
@@ -36,6 +37,7 @@ export function DraftPanel({ draft, busy, isReadOnly, onApply, onReject, t }: Pr
       </div>
 
       {draft.uncheckedFighters && <UncheckedFightersNotice />}
+      <DraftTeamRulesLine teamsBreakingRules={draft.teamsBreakingRules} />
 
       {draft.validationState.errors?.length ? (
         <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">

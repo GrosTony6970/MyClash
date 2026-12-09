@@ -15,7 +15,7 @@ import { TeamRulesNotice } from './TeamRulesNotice';
  */
 
 const RULES: TeamRule[] = [{ kind: 'club_same', min: 2 }];
-const NOT_CHECKED = 'Team rules not checked: the teams could not be read.';
+const NOT_CHECKED = 'Team rules could not be checked.';
 
 const team = (name: string, verdict: TeamComposition['verdict']): TeamWire => ({
   id: `team-${name}`,
@@ -94,7 +94,7 @@ describe('TeamRulesNotice', () => {
     );
   });
 
-  it('a team list read that failed: "Team rules not checked"', async () => {
+  it('a team list read that failed: "Team rules could not be checked"', async () => {
     expect(await show(RULES, failed)).toBe(NOT_CHECKED);
   });
 
@@ -108,7 +108,7 @@ describe('TeamRulesNotice', () => {
   });
 
   // Call 10: stored rules that cannot be read are never "no rule".
-  it('stored rules {}: "Team rules not checked"', async () => {
+  it('stored rules {}: "Team rules could not be checked"', async () => {
     expect(await show({}, loaded())).toBe(NOT_CHECKED);
   });
 });

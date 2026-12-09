@@ -2,6 +2,7 @@
 
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { DraftActionsView } from '@/components/ai/DraftActionsView';
+import { DraftTeamRulesLine } from '@/components/ai/DraftTeamRulesLine';
 import { partlyApplied, type AssistantDraft } from '@/components/ai/assistant-draft';
 
 /** A chat proposal is the assistant's draft answer (call U): the card reads these of it. */
@@ -15,6 +16,7 @@ export type ChatProposal = Pick<
   | 'validationState'
   | 'applyStarted'
   | 'uncheckedFighters'
+  | 'teamsBreakingRules'
 >;
 
 interface Props {
@@ -48,6 +50,7 @@ export function ProposalCard({ proposal, busy, onConfirm, onReject, t }: Props) 
           <UncheckedFightersNotice compact />
         </div>
       )}
+      <DraftTeamRulesLine teamsBreakingRules={proposal.teamsBreakingRules} compact />
 
       <div className="mt-2">
         <DraftActionsView actions={proposal.readable} />

@@ -25,7 +25,7 @@ const DRAFTS = 'organizer_ai_assistant_drafts';
 function seeded() {
   const supabase = mockSupabase({
     events: { rows: [{ id: EVENT, organization_id: 'org-1', name: 'Spring Open' }] },
-    tournaments: { rows: [{ id: TOURNAMENT, event_id: EVENT }] },
+    tournaments: { rows: [{ id: TOURNAMENT, event_id: EVENT, entrant_kind: 'individual' }] },
     [DRAFTS]: { rows: [], returning: { id: 'draft-1' } },
     audit_log: { data: null, error: null },
     // The answer names the placements' Matches and pistes (call U); this suite is about the row.

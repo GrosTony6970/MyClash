@@ -383,7 +383,7 @@ export const organizer = {
         "The cap adds each team's best ratings: as many as its seats, and at least {duels} for this series of duels.",
       unreadable: 'The stored team rules cannot be read. Save new ones to replace them.',
       nowBreak: 'These teams now break a rule or miss data: {names}.',
-      notChecked: 'Team rules not checked: the teams could not be read.',
+      notChecked: 'Team rules could not be checked.',
       refusal: {
         defaultSizeOutside:
           'The default team size is outside the size rule. Widen the size rule first, then change the default size.',
@@ -434,6 +434,8 @@ export const organizer = {
         'HEMA Ratings could not be read. The new members have no rating taken: press "Refresh ratings" later.',
       // The Generate banner of the Pools and bracket pages (slice 7a, T13; Call 23).
       notice: 'These teams break a team rule or miss data: {names}. You can still generate.',
+      // The assistant's Pools and bracket drafts (slice 7a, T14; Call 25).
+      draftLine: 'Teams that break a team rule or miss data: {names}.',
       refusal: {
         frozen: 'The Pools or the bracket are drawn: the ratings stay as they were.',
         noRating: 'This tournament has no rating rule or no weapon: there is no rating to read.',

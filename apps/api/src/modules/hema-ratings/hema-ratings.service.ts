@@ -7,8 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import { databaseFailed } from '../../common/database-failed';
-import { OwnWordsError } from '../../common/log-reason';
+import { databaseFailed, isFailedRead } from '../../common/database-failed';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
 import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -847,12 +846,11 @@ export class HemaRatingsService {
       if (error instanceof NotFoundException) return { fighters: [], syncedAt: '' };
       if (!bestEffort) throw error;
       // Our own words only (`databaseFailed`'s message or its fixed refusal), never the database's.
-      const reason =
-        error instanceof OwnWordsError || error instanceof BadRequestException
-          ? error.message
-          : error instanceof Error
-            ? error.name
-            : 'unknown';
+      const reason = isFailedRead(error)
+        ? error.message
+        : error instanceof Error
+          ? error.name
+          : 'unknown';
       this.logger.warn(`ratings shown unrated, the snapshot could not be read: ${reason}`);
       return { fighters: [], syncedAt: '' };
     }

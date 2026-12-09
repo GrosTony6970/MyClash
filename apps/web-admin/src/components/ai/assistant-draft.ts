@@ -23,6 +23,11 @@ export interface AssistantDraft {
   createdAt?: string;
   /** A referee draft of a team Pool or bout, whose Fighters rule 8 cannot check. */
   uncheckedFighters?: true;
+  /**
+   * A draft of a team Tournament's Pools or bracket (Call 25): the teams that break a team rule or
+   * miss data, `[]` for none, null when MyClash could not check them (`DraftTeamRulesLine`).
+   */
+  teamsBreakingRules?: string[] | null;
 }
 
 /** A `failed` draft whose Apply started: part of it may have run, and it stays as it is. */

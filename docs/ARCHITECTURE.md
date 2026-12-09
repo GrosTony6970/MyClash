@@ -7739,7 +7739,12 @@ raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
 The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
 `generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
 answers `{ draft, link, status }`: `draft` is the draft's actions by name (`readable`, §26.4),
-`link` opens it, and `status` is `ready`. Every description ends with the same words: the tool
+`link` opens it, and `status` is `ready`. A `draft_pools` or `draft_bracket` answer of a team
+Tournament adds `teamsBreakingRules` (slice 7a, Call 25): the names of the teams that break a team
+rule or miss data, `[]` for none or a Tournament with no rule, `null` when MyClash could not check
+them (`organizer-ai-assistant/broken-teams.ts`, the line the assistant page and the chat's proposal
+card show). It blocks nothing. Slice 7a raised `MCP_SERVER_VERSION` to `1.5.0` for it
+(`mcp-server.ts:63`). Every description ends with the same words: the tool
 changes nothing in the Event, Claude tells the person what the draft does and gives them the
 link, and the tools are for the organisation's admins (`DRAFT_NEXT`).
 

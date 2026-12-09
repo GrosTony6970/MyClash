@@ -385,7 +385,7 @@ export const organizer = {
       unreadable:
         "Les règles d'équipe enregistrées ne peuvent pas être lues. Enregistrez-en de nouvelles pour les remplacer.",
       nowBreak: 'Ces équipes enfreignent maintenant une règle ou manquent de données : {names}.',
-      notChecked: "Règles d'équipe non vérifiées : les équipes n'ont pas pu être lues.",
+      notChecked: "Les règles d'équipe n'ont pas pu être vérifiées.",
       refusal: {
         defaultSizeOutside:
           "La taille d'équipe par défaut est hors de la règle de taille. Élargissez d'abord la règle de taille, puis changez la taille par défaut.",
@@ -438,6 +438,8 @@ export const organizer = {
       // Le bandeau de Générer des pages Poules et Tableau (7a, T13 ; Call 23).
       notice:
         "Ces équipes enfreignent une règle d'équipe ou manquent de données : {names}. Vous pouvez quand même générer.",
+      // Les brouillons de poules et de tableau de l'assistant (7a, T14 ; Call 25).
+      draftLine: "Équipes qui enfreignent une règle d'équipe ou manquent de données : {names}.",
       refusal: {
         frozen: 'Les poules ou le tableau sont tirés : les notes restent comme elles étaient.',
         noRating:

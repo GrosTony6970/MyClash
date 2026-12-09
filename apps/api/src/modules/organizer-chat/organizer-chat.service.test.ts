@@ -290,7 +290,16 @@ describe('OrganizerChatService.getConversation', () => {
           },
         ],
       },
-      tournaments: { rows: [{ id: OWN_TOURNAMENT, event_id: EVENT, name: 'Longsword Open' }] },
+      tournaments: {
+        rows: [
+          {
+            id: OWN_TOURNAMENT,
+            event_id: EVENT,
+            name: 'Longsword Open',
+            entrant_kind: 'individual',
+          },
+        ],
+      },
     });
     const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
     const none = {} as never;

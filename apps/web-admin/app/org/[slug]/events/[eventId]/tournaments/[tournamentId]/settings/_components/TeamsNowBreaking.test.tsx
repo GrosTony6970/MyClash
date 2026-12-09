@@ -107,16 +107,16 @@ describe('after a taken save', () => {
     expect(line()).toBeNull();
   });
 
-  it('the Teams read fails: "Team rules not checked", never silence', async () => {
+  it('the Teams read fails: "Team rules could not be checked", never silence', async () => {
     await open({ [TOURNAMENT]: tournament({ team_rules: [CAP] }), [TEAMS]: FAILED_READ });
     await saveOnce();
-    expect(line()).toBe('Team rules not checked: the teams could not be read.');
+    expect(line()).toBe('Team rules could not be checked.');
   });
 
   it('stored rules that cannot be read: not checked, and no Teams list read', async () => {
     await open({ [TOURNAMENT]: tournament({ team_rules: {} }), [TEAMS]: MARC_TEAMS });
     await saveOnce();
-    expect(line()).toBe('Team rules not checked: the teams could not be read.');
+    expect(line()).toBe('Team rules could not be checked.');
     expect(readsOf(TEAMS)).toBe(0);
   });
 
