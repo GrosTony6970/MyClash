@@ -149,6 +149,24 @@ describe('LegalAcceptanceService', () => {
       expect(await service.pendingFor('user-1')).toEqual(['terms']);
     });
 
+    it('asks again for the privacy text of 2026-11-11, not for the terms (ruling 1265)', async () => {
+      // Slice 7b's privacy text supersedes 2026-11-11; the terms did not move.
+      fromMock.mockReturnValue(
+        readChain({
+          data: [
+            { document_kind: 'terms', version: CURRENT.terms, accepted_at: '2026-11-20T00:00:00Z' },
+            {
+              document_kind: 'privacy',
+              version: '2026-11-11',
+              accepted_at: '2026-11-20T00:00:00Z',
+            },
+          ],
+          error: null,
+        }),
+      );
+      expect(await service.pendingFor('user-1')).toEqual(['privacy']);
+    });
+
     it('uses the NEWEST row per document, not the first one seen', async () => {
       // Append-only: an old acceptance always sits beside the new one. Reading
       // the wrong one would nag a user who has already re-accepted.

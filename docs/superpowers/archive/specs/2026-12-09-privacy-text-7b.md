@@ -1,18 +1,21 @@
 # Privacy text for slice 7b (team rules, women): draft for the operator
 
-Date: 2026-12-09. Status: **DRAFT, not approved, not published.** Ruling 1265 says the privacy text
-is corrected once, with slice 7b. This file holds the new sentences, in English and in French, for
-the operator to read and approve (Call 57). Nothing is published yet: the two pages
+Date: 2026-12-09. Status: **approved (ruling 1328) and published by task B7 on 2026-12-09**; the
+text below is the draft as the operator approved it. Ruling 1265 says the privacy text
+is corrected once, with slice 7b. This file held the new sentences, in English and in French, for
+the operator to read and approve (Call 57). Until the approval nothing was published: the two pages
 (`apps/web-marketing/src/pages/en/privacypolicy.astro`, `apps/web-marketing/src/pages/privacypolicy.astro`)
-and the privacy version (`packages/types/src/legal.ts:118`, `'2026-11-11'`) do not move until the
-operator approves. Task B7 then publishes the approved sentences word for word, bumps the version
-to the publishing day, and moves this file to `docs/superpowers/archive/specs/`.
+and the privacy version (`packages/types/src/legal.ts`, then `'2026-11-11'`) did not move. Task B7
+then published the approved sentences word for word, bumped the version to the publishing day
+(`'2026-12-09'`), and moved this file to `docs/superpowers/archive/specs/`.
 
 ## Approved by the operator
 
-Date: (empty). Ruling: (empty).
+Date: 2026-12-09. Ruling: 1328. Approved as written: §4's legal basis is "Performance of a contract (the
+organiser's)"; the three "Draft choice" marks are kept (the platform team in the birth-date row and in the §5 row;
+"and again when the organiser refreshes the ratings" in §7.2).
 
-B7 reads this line. While it says "(empty)", B7 edits nothing and waits.
+B7 read this line. While it said "(empty)", B7 edited nothing and waited.
 
 ## Why the text changes
 

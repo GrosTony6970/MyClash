@@ -8,7 +8,7 @@ import Legal from '../../layouts/Legal.astro';
   title={"Privacy Policy — MyClash"}
   description={"MyClash privacy policy — how we collect, use and protect your personal data in accordance with the GDPR."}
   heading={"Privacy Policy"}
-  updated={"Last updated: 11 November 2026"}
+  updated={"Last updated: 9 December 2026"}
 >
 <!-- 1 -->
 <h2>1. Who we are, and who is responsible for your data</h2>
@@ -55,7 +55,8 @@ import Legal from '../../layouts/Legal.astro';
     <tr><td>First name, last name, display name, alias</td><td>Required to appear on a roster and on results</td></tr>
     <tr><td>Email address</td><td>Required on an event roster; used for login and notifications. <strong>Never published.</strong></td></tr>
     <tr><td>Password</td><td>Never stored in clear text — only a cryptographic hash held by our authentication service</td></tr>
-    <tr><td>Date of birth, gender category</td><td>Optional; used for age and category eligibility</td></tr>
+    <tr><td>Date of birth</td><td>Optional. The organisers of your events see it, and so does the MyClash platform team. Hidden on your public profile unless you show it.</td></tr>
+    <tr><td>Gender ("Woman", "Man", "Other" or "Not said")</td><td>Optional. Set by the organiser on your entry for an event, or by you on your profile. A value an organiser sets never reaches your profile; the genders that profiles held before this version of the policy were cleared. Used to check a team rule such as "at least one woman on the seats", and carried by the results file an organiser may send to HEMA Ratings (the gender on your entry only). The organisers of your events see it, and so does the MyClash platform team; the platform's administrators may also set it on your profile. Hidden on your public profile unless you show it. When your entry for an event holds no gender and is linked to your account (you claimed it, or the organiser typed your account's email address on it), the check reads the gender on your profile; nothing is copied onto your entry.</td></tr>
     <tr><td>Club, country</td><td>Displayed alongside results, as at the venue</td></tr>
     <tr><td>Profile photo</td><td>Optional, uploaded by you or by the organiser</td></tr>
     <tr><td>HEMA Ratings identifier</td><td>Optional; links your MyClash profile to your public HEMA Ratings profile</td></tr>
@@ -66,7 +67,7 @@ import Legal from '../../layouts/Legal.astro';
 </table>
 
 <h3>2.2 Competition record</h3>
-<p>Registrations, pools, brackets, Swiss rounds, seeding, bouts fought, exchange-by-exchange scoring, penalties and cards received, forfeits, rankings, league standings and placements.</p>
+<p>Registrations, pools, brackets, Swiss rounds, seeding, bouts fought, exchange-by-exchange scoring, penalties and cards received, forfeits, rankings, league standings and placements; the HEMA Ratings rating taken when you are named on a team whose tournament has a rating rule, and an organiser's acceptance of a team as it is.</p>
 
 <h3>2.3 Roles at an event</h3>
 <p>Referee qualifications and per-role ratings, availability, assignments to pistes and bouts, referee compensation and payment records, workshop instruction and enrolment, feedback given on workshops.</p>
@@ -141,6 +142,7 @@ import Legal from '../../layouts/Legal.astro';
   <thead><tr><th>Purpose</th><th>Legal basis (Art. 6 GDPR)</th></tr></thead>
   <tbody>
     <tr><td>Running the competition: registrations, draws, scoring, rankings, results</td><td>Performance of a contract (the organiser's), and our legitimate interest in operating the platform</td></tr>
+    <tr><td>Checking the team rules an organiser sets (size, Reserves, Clubs, ratings, women on the seats)</td><td>Performance of a contract (the organiser's)</td></tr>
     <tr><td>Creating and managing your account</td><td>Performance of a contract (the Terms of Service)</td></tr>
     <tr><td>Publishing results (see §5)</td><td>Legitimate interest: a competition is public, and its results are its purpose</td></tr>
     <tr><td>Showing an event's photos sent by people at the venue, letting the organiser moderate and download them</td><td>The organiser's and our legitimate interest in sharing their event; sending is voluntary, and every public photo can be reported</td></tr>
@@ -168,7 +170,8 @@ import Legal from '../../layouts/Legal.astro';
     <tr><td>Reports of a photo and their comments</td><td>Visible to the moderators only</td></tr>
     <tr><td>Your personal schedule, your workshop attendance</td><td>Visible only to you and to the organiser</td></tr>
     <tr><td><strong>Email address</strong></td><td><strong>Never public.</strong> No public interface returns it; the database itself enforces this</td></tr>
-    <tr><td>Date of birth, notes, technical data</td><td>Never public</td></tr>
+    <tr><td>Date of birth, gender</td><td>Hidden on your public profile unless you show them; the organisers of your events and the MyClash platform team see them</td></tr>
+    <tr><td>Notes, technical data</td><td>Never public</td></tr>
   </tbody>
 </table>
 <p>You can restrict some of this yourself in your settings: hide your workshops (you then no longer appear on the pages of the workshops you teach), refuse to be followed, keep your email hidden from the people who follow you. <strong>Publication of your results is not currently a self-service setting</strong> — if you want your name withdrawn from public results, ask us and we will anonymise it (see §11).</p>
@@ -194,7 +197,8 @@ import Legal from '../../layouts/Legal.astro';
 <p><strong>Deletion is immediate. There is no waiting period and no way to reverse it.</strong> The moment you confirm:</p>
 <ul>
   <li>your login credentials are destroyed and you can no longer sign in;</li>
-  <li>your profile details — email, date of birth, photo, links, notes — are erased;</li>
+  <li>your profile details — email, date of birth, gender, photo, links, notes — are erased;</li>
+  <li>the ratings taken when you were named on a team are deleted;</li>
   <li>your guest sessions, push subscriptions, follows and preferences are deleted;</li>
   <li>the photos you sent from your personal space are deleted;</li>
   <li>personal data inside the audit trail is redacted in place.</li>
@@ -233,7 +237,7 @@ import Legal from '../../layouts/Legal.astro';
 <p>One detail, for completeness: an error log contains the <strong>address of the page</strong> where it occurred, and some MyClash addresses include the name of a public profile — for instance <code>/fighters/jean-dupont</code>. That information is the same as what the page itself displays publicly. Nothing private travels with it.</p>
 
 <h3>7.2 HEMA Ratings</h3>
-<p>MyClash <strong>reads</strong> public ratings from <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> to enrich fighter profiles. We send nothing automatically. An organiser may export their results in the HEMA Ratings format, but it is <strong>the organiser</strong> who chooses to submit that file, under their own responsibility.</p>
+<p>MyClash <strong>reads</strong> public ratings from <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> to enrich fighter profiles, and to check a team's rating rule: on the day a member is named on the team, and again when the organiser refreshes the ratings. We send nothing automatically. An organiser may export their results in the HEMA Ratings format, but it is <strong>the organiser</strong> who chooses to submit that file, under their own responsibility.</p>
 
 <h3>7.3 Legal authorities</h3>
 <p>We may have to disclose data to the competent authorities upon lawful request, or to defend our rights.</p>
