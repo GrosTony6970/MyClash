@@ -6,6 +6,12 @@ import type { TeamRoster } from '../team-roster-read';
 import { isTeamSizeLocked } from '../team-size-lock';
 import { compositionOf, sizeBreaksOf, type TeamRuleAcceptance } from './evaluate';
 import { teamFactsOf, type FrozenRating } from './facts';
+import {
+  acceptanceOf,
+  frozenRatingOf,
+  type AcceptanceRow as StoredAcceptanceRow,
+  type FrozenRatingRow,
+} from './stored-rows';
 
 /**
  * Each team judged against its Tournament's team rules, for the Teams list and the members
@@ -32,21 +38,14 @@ interface TournamentRow {
   ruleset_config: unknown;
 }
 
-interface RatingRow extends Record<string, unknown> {
+interface RatingRow extends FrozenRatingRow, Record<string, unknown> {
   id: string;
   team_id: string;
-  person_id: string;
-  weapon: string;
-  rating: number | string | null;
 }
 
-interface AcceptanceRow extends Record<string, unknown> {
+interface AcceptanceRow extends StoredAcceptanceRow, Record<string, unknown> {
   id: string;
   team_id: string;
-  kind: string;
-  status: string;
-  roster_key: string;
-  rule_key: string;
 }
 
 interface ClubRow extends Record<string, unknown> {
@@ -119,17 +118,8 @@ async function storedOf(
     (piece) => db.from('persons').select(CLUB_SELECT).in('id', piece),
   );
   return {
-    frozen: byTeam(ratings, (row) => ({
-      personId: row.person_id,
-      weapon: row.weapon,
-      rating: row.rating === null ? null : Number(row.rating),
-    })),
-    acceptances: byTeam(accepted, (row) => ({
-      kind: row.kind,
-      status: row.status,
-      rosterKey: row.roster_key,
-      ruleKey: row.rule_key,
-    })),
+    frozen: byTeam(ratings, frozenRatingOf),
+    acceptances: byTeam(accepted, acceptanceOf),
     clubs: new Map(clubRows.map((row) => [row.id, row.club_id])),
   };
 }

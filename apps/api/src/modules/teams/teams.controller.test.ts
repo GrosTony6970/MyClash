@@ -119,7 +119,8 @@ const ROUTES: Route[] = [
     name: 'replaceMembers',
     bar: 'change',
     call: (r, t = TOURNAMENT_A) => controller.replaceMembers(t, LYON, MEMBERS, r),
-    handed: [TOURNAMENT_A, LYON, MEMBERS],
+    // The editor's own id: an acceptance the save carries is stored as hers.
+    handed: [TOURNAMENT_A, LYON, MEMBERS, 'u-editor-a'],
   },
   {
     name: 'remove',

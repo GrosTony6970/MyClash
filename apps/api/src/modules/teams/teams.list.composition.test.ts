@@ -59,7 +59,7 @@ function setup() {
     team_rule_exceptions: { rows: [] },
     matches: { rows: [] },
   });
-  return new TeamsService({ service: db.service } as never);
+  return new TeamsService({ service: db.service } as never, {} as never);
 }
 
 describe('the Teams list carries the composition (Call 41)', () => {

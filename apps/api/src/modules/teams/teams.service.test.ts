@@ -79,7 +79,7 @@ function setup(seeds: Record<string, TableSeed> = {}) {
   });
   const files = storageDouble();
   const supabase = { service: { ...db.service, storage: files.storage } };
-  return { db, files, teams: new TeamsService(supabase as never) };
+  return { db, files, teams: new TeamsService(supabase as never, {} as never) };
 }
 
 async function refusalOf(promise: Promise<unknown>, kind: new (...args: never[]) => Error) {
@@ -146,7 +146,7 @@ describe('create', () => {
     });
     expect(team).toMatchObject({ id: 'new-team', slug: 'lyon-blades-2', size: 3 });
     expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'max_participants, team_default_size, entrant_kind',
+      'max_participants, team_default_size, entrant_kind, team_rules',
     ]);
     expect(selectsFor(db.from, 'teams')).toEqual(['slug', TEAM_COLUMNS]);
   });

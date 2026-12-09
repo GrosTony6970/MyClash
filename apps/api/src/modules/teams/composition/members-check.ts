@@ -1,0 +1,207 @@
+import { BadRequestException, Logger } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  holdsRatingRule,
+  teamRulesOf,
+  type TeamRule,
+  type TeamRuleFinding,
+} from '@myclash/types/team-rules';
+import { OwnWordsError, storedReason } from '../../../common/log-reason';
+import { eventHemaRatingsId } from '../../hema-ratings/event-hema-ratings-id';
+import type { HemaRatingsService } from '../../hema-ratings/hema-ratings.service';
+import type { ReplaceTeamMembersDto } from '../dto/teams.dto';
+import { teamCompositionRefusal } from '../team-refusals';
+import { isTeamSizeLocked } from '../team-size-lock';
+import { compositionOf, sizeBreaksOf } from './evaluate';
+import {
+  capCountOf,
+  teamFactsOf,
+  toRateOf,
+  type FrozenRating,
+  type TeamFacts,
+  type TeamFactsInput,
+} from './facts';
+import { rosterKeyOf, ruleKeyOf } from './keys';
+import { acceptancesOf, frozenOf, personsOf, tournamentOf, type PersonRow } from './members-reads';
+import { snapshotHeld } from './snapshot-held';
+
+/**
+ * A team's roster judged at its save, before the write (slice 7a, rulings 1219-1223, Calls 6, 15,
+ * 18, 33, 36). The members write calls it after its two bout refusals, then sends its ratings and
+ * acceptances in the same database call as the roster (0304 `replace_team_members`).
+ *
+ * - No rule, or a stored list that cannot be read: nothing more is read, nothing is sent (Calls 10,
+ *   17). An unreadable list holds no rule, so it refuses nothing.
+ * - The sent Persons are read within the Tournament's Event only (Call 18): a Person of another
+ *   Event counts as no Club and unrated, and the function then refuses her by name.
+ * - With a rating rule and a weapon: the members not taken (`teamFactsOf`'s one rule: no row of
+ *   the weapon in force) are rated strictly, and exactly those rows are sent. A kept member keeps
+ *   her frozen rating (1223). A snapshot that cannot be read sends no row: those members stay "not
+ *   taken" and the answer says `ratingsNotRead` (Call 33). So does no snapshot row at all, before
+ *   the first sync on this stack (Call 42): "unrated" would be false. With nobody to rate, no
+ *   snapshot is read.
+ * - A finding that breaks refuses the save (409 `team_composition`), unless it is accepted, or the
+ *   body accepts it and it may be accepted now (`acceptable`, Call 36). `missing` and `incomplete`
+ *   never refuse (1219).
+ *
+ * THE RACE, named (the plan's races 1, 9, 10): the check reads, then the function writes. A rule
+ * saved in between does not stop this roster; the function's own refusals come after this one.
+ */
+
+const logger = new Logger('TeamMembersCheck');
+
+/** One row of `p_ratings`: the rating taken for a member today (null: unrated). */
+export interface RatingSent {
+  person_id: string;
+  weapon: string;
+  rating: number | null;
+}
+
+/** One row of `p_accepts`: the status accepted, for this roster and this rule. */
+export interface AcceptanceSent {
+  kind: TeamRuleFinding['kind'];
+  status: TeamRuleFinding['status'];
+  roster_key: string;
+  rule_key: string;
+  accepted_by_user_id: string;
+}
+
+export interface MembersCheck {
+  ratings: RatingSent[];
+  accepts: AcceptanceSent[];
+  /** The snapshot could not be read: the members to rate have no rating taken (Call 33). */
+  ratingsNotRead: boolean;
+}
+
+export interface MembersCheckDeps {
+  db: SupabaseClient;
+  ratings: Pick<HemaRatingsService, 'resolveWeightedRatings' | 'getSyncHistory'>;
+}
+
+export interface MembersSaveToJudge {
+  tournamentId: string;
+  team: { id: string; size: number };
+  dto: ReplaceTeamMembersDto;
+  userId: string;
+}
+
+export async function judgeMembersSave(
+  deps: MembersCheckDeps,
+  save: MembersSaveToJudge,
+): Promise<MembersCheck> {
+  const tournament = await tournamentOf(deps.db, save.tournamentId);
+  const rules = teamRulesOf(tournament.team_rules);
+  if (rules === null || rules.length === 0) {
+    return { ratings: [], accepts: [], ratingsNotRead: false };
+  }
+  const { dto } = save;
+  const persons = await personsOf(deps.db, tournament.event_id, [
+    ...dto.seats.map((seat) => seat.personId),
+    ...dto.reserves,
+  ]);
+  const input: TeamFactsInput = {
+    tournament,
+    size: dto.size,
+    seats: dto.seats,
+    reserves: dto.reserves,
+    clubs: new Map(persons.map((person) => [person.id, person.club_id])),
+    frozen: [],
+    fresh: new Map(),
+  };
+  const rated = await ratingsOf(deps, rules, input, save.team.id, persons);
+  const facts = teamFactsOf({ ...input, frozen: rated.frozen, fresh: rated.fresh });
+  const accepts = await acceptsOf(deps.db, rules, facts, save);
+  return { ratings: rated.sent, accepts, ratingsNotRead: rated.notRead };
+}
+
+interface Rated {
+  frozen: FrozenRating[];
+  fresh: Map<string, number | null>;
+  sent: RatingSent[];
+  notRead: boolean;
+}
+
+/**
+ * A snapshot read that failed, as `databaseFailed` answers it: a fault (`OwnWordsError`) or a
+ * refusal (its 400). Call 33 takes the save then; any other throw is a bug and stays a 500.
+ */
+const isFailedRead = (error: unknown) =>
+  error instanceof OwnWordsError || error instanceof BadRequestException;
+
+/** The ratings this save takes: none without a rating rule or a weapon (Call 6). */
+async function ratingsOf(
+  deps: MembersCheckDeps,
+  rules: readonly TeamRule[],
+  input: TeamFactsInput,
+  teamId: string,
+  persons: readonly PersonRow[],
+): Promise<Rated> {
+  const { weapon } = teamFactsOf(input);
+  if (!holdsRatingRule(rules) || weapon === null) {
+    return { frozen: [], fresh: new Map(), sent: [], notRead: false };
+  }
+  const frozen = await frozenOf(deps.db, teamId);
+  // One row per member (0304 upserts on (team, person): a second row in one call fails it).
+  const toRate = [...new Set(toRateOf(teamFactsOf({ ...input, frozen })))];
+  if (toRate.length === 0) return { frozen, fresh: new Map(), sent: [], notRead: false };
+  const hemaIdOf = new Map(persons.map((person) => [person.id, eventHemaRatingsId(person)]));
+  const hemaIds = toRate.flatMap((personId) => hemaIdOf.get(personId) ?? []);
+  const notRead = (why: string): Rated => {
+    logger.warn(`ratings not taken at a team roster save, ${why}`);
+    return { frozen, fresh: new Map(), sent: [], notRead: true };
+  };
+  let byHemaId: Map<string, number>;
+  try {
+    if (!(await snapshotHeld(deps.ratings))) return notRead('no HEMA Ratings snapshot yet');
+    byHemaId = await deps.ratings.resolveWeightedRatings([...new Set(hemaIds)], weapon);
+  } catch (error) {
+    if (!isFailedRead(error)) throw error;
+    return notRead(`the snapshot could not be read: ${storedReason(error)}`);
+  }
+  const ratingOf = (personId: string) => {
+    const hemaId = hemaIdOf.get(personId);
+    return (hemaId ? byHemaId.get(hemaId) : undefined) ?? null;
+  };
+  const fresh = new Map(toRate.map((personId) => [personId, ratingOf(personId)]));
+  const sent = toRate.map((personId) => ({
+    person_id: personId,
+    weapon,
+    rating: ratingOf(personId),
+  }));
+  return { frozen, fresh, sent, notRead: false };
+}
+
+/**
+ * The acceptances this save sends, or the 409 when a rule breaks and is not accepted. The size
+ * lock is read only when the body keeps the stored size and a `size` rule breaks (Call 36): a
+ * save that changes the size reached here only because no bout of the team has started.
+ */
+async function acceptsOf(
+  db: SupabaseClient,
+  rules: readonly TeamRule[],
+  facts: TeamFacts,
+  save: MembersSaveToJudge,
+): Promise<AcceptanceSent[]> {
+  const held = await acceptancesOf(db, save.team.id);
+  const sizeLocked =
+    save.dto.size === save.team.size &&
+    sizeBreaksOf(rules, facts) &&
+    (await isTeamSizeLocked(db, save.team.id));
+  const { findings } = compositionOf(rules, facts, held, sizeLocked)!;
+  const asked = new Set<string>(save.dto.accept ?? []);
+  const takes = (found: TeamRuleFinding) =>
+    found.acceptable && !found.accepted && asked.has(found.kind);
+  const breaking = findings.filter((found) => found.status === 'breaks' && !found.accepted);
+  if (breaking.some((found) => !takes(found))) throw teamCompositionRefusal(breaking);
+  const rosterKey = rosterKeyOf(facts);
+  const count = capCountOf(facts);
+  // One rule per kind (`teamRulesOf`): the finding's own rule, by its kind.
+  const ruleOf = (found: TeamRuleFinding) => rules.find((rule) => rule.kind === found.kind)!;
+  return findings.filter(takes).map((found) => ({
+    kind: found.kind,
+    status: found.status,
+    roster_key: rosterKey,
+    rule_key: ruleKeyOf(ruleOf(found), { count }),
+    accepted_by_user_id: save.userId,
+  }));
+}

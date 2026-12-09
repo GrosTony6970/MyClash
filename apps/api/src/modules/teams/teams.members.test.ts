@@ -31,6 +31,7 @@ const OTHER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const ANNA = '77777777-7777-4777-8777-777777777777';
 const BEN = '88888888-8888-4888-8888-888888888888';
 const ZOE = '99999999-9999-4999-8999-999999999999';
+const USER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'; // the editor who saves
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
 const ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, ' +
@@ -103,7 +104,7 @@ function setup(seeds: Record<string, TableSeed> = {}, answer: ChainResult = ok) 
     },
     { replace_team_members: () => answer },
   );
-  return { db, teams: new TeamsService({ service: db.service } as never) };
+  return { db, teams: new TeamsService({ service: db.service } as never, {} as never) };
 }
 
 async function refusalOf(promise: Promise<unknown>, kind: new (...args: never[]) => Error) {
@@ -118,7 +119,7 @@ async function refusalOf(promise: Promise<unknown>, kind: new (...args: never[])
 describe('replaceMembers', () => {
   it('sends the whole roster in one call, a Reserve with no seat, and answers the team as read after', async () => {
     const { db, teams } = setup();
-    const saved = await teams.replaceMembers(T_A, LYON, BODY);
+    const saved = await teams.replaceMembers(T_A, LYON, BODY, USER);
 
     expect(db.rpc.mock.calls).toEqual([
       [
@@ -147,23 +148,26 @@ describe('replaceMembers', () => {
   });
 
   it("answers the team's verdict on its Tournament's team rules, as judged after the save", async () => {
-    const ruled = { id: T_A, weapon: 'longsword', team_rules: [{ kind: 'reserves', max: 0 }] };
+    // The body's one Reserve meets the rule; the roster read after holds none (the double).
+    const rules = [{ kind: 'reserves', max: 1 }];
+    const ruled = { id: T_A, event_id: EV_A, weapon: 'longsword', team_rules: rules };
     const { teams } = setup({
       tournaments: { rows: [ruled] },
       team_member_ratings: { rows: [] },
       team_rule_exceptions: { rows: [] },
     });
-    const saved = await teams.replaceMembers(T_A, LYON, BODY);
+    const saved = await teams.replaceMembers(T_A, LYON, BODY, USER);
     expect(saved.composition).toMatchObject({
       verdict: 'meets',
-      findings: [{ kind: 'reserves', status: 'meets', numbers: { count: 0, max: 0 } }],
+      findings: [{ kind: 'reserves', status: 'meets', numbers: { count: 0, max: 1 } }],
     });
+    expect(saved.ratingsNotRead).toBe(false);
   });
 
   // The double ignores an rpc payload: its keys are held to the function's own parameters.
   it("names the function's own parameters (0291)", async () => {
     const { db, teams } = setup();
-    await teams.replaceMembers(T_A, LYON, BODY);
+    await teams.replaceMembers(T_A, LYON, BODY, USER);
     const [, args] = db.rpc.mock.calls[0]!;
     expect(Object.keys(args ?? {}).sort()).toEqual(
       lastFunctionParams('replace_team_members').sort(),
@@ -172,7 +176,7 @@ describe('replaceMembers', () => {
 
   it("answers 404 for another Tournament's team, and calls nothing", async () => {
     const { db, teams } = setup();
-    await refusalOf(teams.replaceMembers(T_A, PARIS, BODY), NotFoundException);
+    await refusalOf(teams.replaceMembers(T_A, PARIS, BODY, USER), NotFoundException);
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
@@ -185,8 +189,9 @@ describe('replaceMembers', () => {
       blue,
     ]) {
       const { db, teams } = setup({ matches: { rows: [started] } });
+      const bigger = { ...BODY, size: 4 };
       expect(
-        await refusalOf(teams.replaceMembers(T_A, LYON, { ...BODY, size: 4 }), ConflictException),
+        await refusalOf(teams.replaceMembers(T_A, LYON, bigger, USER), ConflictException),
         started.id,
       ).toMatchObject({ reason: 'team_size_locked' });
       expect(db.rpc).not.toHaveBeenCalled();
@@ -196,7 +201,7 @@ describe('replaceMembers', () => {
   it('changes the size while its bouts are scheduled or voided, or another team runs', async () => {
     const rows = [bout(LYON, 'scheduled'), bout(LYON, 'voided'), bout(PARIS, 'running')];
     const { db, teams } = setup({ matches: { rows } });
-    await teams.replaceMembers(T_A, LYON, { ...BODY, size: 4 });
+    await teams.replaceMembers(T_A, LYON, { ...BODY, size: 4 }, USER);
     expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_size: 4 });
   });
 
@@ -206,7 +211,7 @@ describe('replaceMembers', () => {
     for (const running of [bout(LYON, 'running'), bout(LYON, 'paused'), blue]) {
       const { db, teams } = setup({ matches: { rows: [running] } });
       expect(
-        await refusalOf(teams.replaceMembers(T_A, LYON, BODY), ConflictException),
+        await refusalOf(teams.replaceMembers(T_A, LYON, BODY, USER), ConflictException),
         running.id,
       ).toEqual({
         reason: 'team_bout_running',
@@ -224,7 +229,7 @@ describe('replaceMembers', () => {
 
   it('changes the members between bouts: a completed bout does not stop it', async () => {
     const { db, teams } = setup({ matches: { rows: [bout(LYON, 'completed')] } });
-    await teams.replaceMembers(T_A, LYON, BODY);
+    await teams.replaceMembers(T_A, LYON, BODY, USER);
     expect(db.rpc).toHaveBeenCalledTimes(1);
   });
 });
@@ -232,7 +237,7 @@ describe('replaceMembers', () => {
 describe('replaceMembers refusals, by name with their params', () => {
   const refused = async (answer: ChainResult, seeds: Record<string, TableSeed> = {}) => {
     const { db, teams } = setup(seeds, answer);
-    const body = await refusalOf(teams.replaceMembers(T_A, LYON, BODY), ConflictException);
+    const body = await refusalOf(teams.replaceMembers(T_A, LYON, BODY, USER), ConflictException);
     return { db, body };
   };
 
@@ -246,7 +251,11 @@ describe('replaceMembers refusals, by name with their params', () => {
       message: 'A named seat is above the size: empty it first.',
       params: { seat: 4, size: 3, personName: 'Ben Petit' },
     });
-    expect(selectsFor(db.from, 'tournaments')).toEqual(['event_id']);
+    // The members check's read (no rule: nothing more), then the refusal's own.
+    expect(selectsFor(db.from, 'tournaments')).toEqual([
+      'event_id, weapon, team_rules, ruleset_config',
+      'event_id',
+    ]);
     expect(selectsFor(db.from, 'persons')).toEqual(['given_name, family_name']);
     expect(filtersFor(db.from, 'persons', 'eq')).toEqual([
       ['id', BEN],
@@ -363,13 +372,15 @@ describe('replaceMembers refusals, by name with their params', () => {
         JSON.stringify({ teamId: LYON }),
       ),
     );
-    await refusalOf(teams.replaceMembers(T_A, LYON, BODY), NotFoundException);
+    await refusalOf(teams.replaceMembers(T_A, LYON, BODY, USER), NotFoundException);
   });
 
   it('any other refusal is the 400 database_refused, never the database text', async () => {
     quietFailedCalls();
     const { teams } = setup({}, raised('23514', 'some_other_check: something else'));
-    expect(await refusalOf(teams.replaceMembers(T_A, LYON, BODY), BadRequestException)).toEqual({
+    expect(
+      await refusalOf(teams.replaceMembers(T_A, LYON, BODY, USER), BadRequestException),
+    ).toEqual({
       code: 'database_refused',
       message: 'The database refused this request.',
     });
@@ -378,7 +389,7 @@ describe('replaceMembers refusals, by name with their params', () => {
   it('a fault of the call is a 500 in our words', async () => {
     quietFailedCalls();
     const { teams } = setup({}, raised('XX000', 'something else'));
-    const error = await teams.replaceMembers(T_A, LYON, BODY).catch((e: unknown) => e);
+    const error = await teams.replaceMembers(T_A, LYON, BODY, USER).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toMatch(/^the call of replace_team_members: .*XX000/);
   });

@@ -45,6 +45,13 @@ export interface TeamWire {
 }
 
 /**
+ * The members write's answer: the team as read after the save, and whether HEMA Ratings could not
+ * be read for the members it named (slice 7a, Call 33). Then those members have no rating taken,
+ * and "Refresh ratings" takes them later.
+ */
+export type TeamMembersAnswer = TeamWire & { ratingsNotRead: boolean };
+
+/**
  * One named member of a team, as referee rule 8 reads the schedule board's input
  * (`GET events/:eventId/referee-match-assignments`, `teamMembers`). A member with no Global Person
  * is not in the list: two of them would be one person.

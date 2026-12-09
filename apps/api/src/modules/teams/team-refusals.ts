@@ -1,5 +1,6 @@
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TeamRuleFinding } from '@myclash/types/team-rules';
 import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { personName } from '../referees/referee-match-assignments';
@@ -85,6 +86,18 @@ export function teamBoutRunningRefusal(): ConflictException {
   return new ConflictException({
     reason: 'team_bout_running',
     message: 'A bout of this team is running, so its members cannot change now.',
+  });
+}
+
+/**
+ * The roster breaks a team rule that is not accepted (slice 7a, rulings 1219, 1220). `findings` are
+ * the rules it breaks, each with `acceptable`: the screen offers "Save and accept" for those only.
+ */
+export function teamCompositionRefusal(findings: readonly TeamRuleFinding[]): ConflictException {
+  return new ConflictException({
+    reason: 'team_composition',
+    message: 'This team breaks a team rule of its Tournament.',
+    findings,
   });
 }
 

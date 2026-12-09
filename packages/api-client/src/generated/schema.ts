@@ -8221,7 +8221,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs) */
+    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs; 409 team_composition when it breaks a team rule not accepted) */
     put: operations['TeamsController_replaceMembers'];
     post?: never;
     delete?: never;
@@ -13475,6 +13475,9 @@ export interface components {
       reserves: string[];
       /** Format: uuid */
       captainPersonId: string | null;
+      accept?: (
+        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+      )[];
     };
     SubscribeDto: {
       /** Format: uri */

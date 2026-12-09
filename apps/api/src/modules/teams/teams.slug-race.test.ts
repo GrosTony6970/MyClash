@@ -42,7 +42,7 @@ function setup(teamAnswers: ChainResult[]) {
     },
     teams: teamAnswers,
   });
-  return { db, teams: new TeamsService({ service: db.service } as never) };
+  return { db, teams: new TeamsService({ service: db.service } as never, {} as never) };
 }
 
 const slugsOfInserts = (db: ReturnType<typeof mockSupabase>) =>

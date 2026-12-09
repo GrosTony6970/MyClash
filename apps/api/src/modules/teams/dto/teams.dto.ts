@@ -1,3 +1,4 @@
+import { acceptableKindsFor } from '@myclash/types/team-rules';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -54,6 +55,15 @@ const replaceTeamMembersSchema = z
     reserves: z.array(z.uuid()).max(10),
     /** Null for no Captain. */
     captainPersonId: z.uuid().nullable(),
+    /**
+     * The kinds of team rule the organiser accepts as they are ("Save and accept", slice 7a Call
+     * 15). The widest set: the save takes a kind only when its finding is acceptable for this team
+     * now (Call 36).
+     */
+    accept: z
+      .array(z.enum(acceptableKindsFor(true)))
+      .max(TEAM_RULE_BOUNDS.rules.max)
+      .optional(),
   })
   .strict()
   .superRefine((body, ctx) => {

@@ -54,9 +54,11 @@ export class TeamsController {
     return { supabase: this.supabase, orgs: this.organizations };
   }
 
-  private async assertEditor(req: FastifyRequest, tournamentId: string): Promise<void> {
+  /** The editor's user id: the members write stores it on an acceptance. */
+  private async assertEditor(req: FastifyRequest, tournamentId: string): Promise<string> {
     const userId = await requireRequestUserId(req, this.supabase);
     await assertCanManageTournament(this.authz, tournamentId, userId);
+    return userId;
   }
 
   /** GET /api/v1/tournaments/:tournamentId/teams */
@@ -108,7 +110,7 @@ export class TeamsController {
   @Put('tournaments/:tournamentId/teams/:teamId/members')
   @ApiOperation({
     summary:
-      "Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs)",
+      "Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs; 409 team_composition when it breaks a team rule not accepted)",
   })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
@@ -118,8 +120,8 @@ export class TeamsController {
     @Body() dto: ReplaceTeamMembersDto,
     @Req() req: FastifyRequest,
   ) {
-    await this.assertEditor(req, tournamentId);
-    return this.teams.replaceMembers(tournamentId, teamId, dto);
+    const userId = await this.assertEditor(req, tournamentId);
+    return this.teams.replaceMembers(tournamentId, teamId, dto, userId);
   }
 
   /** DELETE /api/v1/tournaments/:tournamentId/teams/:teamId */

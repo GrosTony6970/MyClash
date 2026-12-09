@@ -48,7 +48,7 @@ function setup(teams: ChainResult | ChainResult[]) {
     matches: { rows: [] },
     bracket_slots: { rows: [] },
   });
-  return new TeamsService({ service: db.service } as never);
+  return new TeamsService({ service: db.service } as never, {} as never);
 }
 
 const failureOf = (work: Promise<unknown>) => work.catch((e: unknown) => e);

@@ -1,12 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { TeamWire } from '@myclash/types/team-view';
+import type { TeamMembersAnswer, TeamWire } from '@myclash/types/team-view';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import type { Upload } from '../../common/read-upload';
 import { storedKind } from '../events/tournament-kind';
 import { storeEventImage } from '../events/event-assets';
+import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { compositionFor, compositionsOf } from './composition/composition-read';
+import { assertCreateSizeFits } from './composition/create-check';
+import { judgeMembersSave } from './composition/members-check';
 import {
   memberRows,
   type CreateTeamDto,
@@ -50,6 +53,8 @@ interface TournamentRow {
   max_participants: number | null;
   team_default_size: number | null;
   entrant_kind: unknown;
+  /** A `size` rule judges the create (slice 7a, Call 4). */
+  team_rules: unknown;
 }
 
 const toView = (row: TeamRow): TeamView => ({
@@ -84,7 +89,10 @@ function bySeedThenName(a: TeamRoster, b: TeamRoster): number {
  */
 @Injectable()
 export class TeamsService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly hemaRatings: HemaRatingsService,
+  ) {}
 
   /**
    * The Tournament's teams with their members and their verdict on its team rules, seeded first by
@@ -124,6 +132,7 @@ export class TeamsService {
         message: 'This Tournament has no default team size: send a size.',
       });
     }
+    assertCreateSizeFits(tournament.team_rules, size);
 
     const row = {
       tournament_id: tournamentId,
@@ -180,24 +189,33 @@ export class TeamsService {
    * pad names a member's row yet (slice 2b makes it): one that then holds the old ones will name a
    * retired row of the team, which a stamp takes (ruling 1183). Referee rule 8 reads them afresh at
    * each assignment.
+   *
+   * Then the roster is judged against the Tournament's team rules (slice 7a, Call 18,
+   * `judgeMembersSave`): a rule that breaks and is not accepted is a 409 `team_composition`. The
+   * ratings it takes and the acceptances the body asks for ride in the same call as the roster.
    */
   async replaceMembers(
     tournamentId: string,
     teamId: string,
     dto: ReplaceTeamMembersDto,
-  ): Promise<TeamWire> {
+    userId: string,
+  ): Promise<TeamMembersAnswer> {
     const team = await this.teamOf(tournamentId, teamId);
     const db = this.supabase.service;
     if (dto.size !== team.size && (await isTeamSizeLocked(db, teamId))) throw teamSizeLocked();
     if ((await runningTeamBouts(db, [teamId])).length > 0) throw teamBoutRunningRefusal();
+    const check = await judgeMembersSave(
+      { db, ratings: this.hemaRatings },
+      { tournamentId, team, dto, userId },
+    );
 
     const members = memberRows(dto);
     const { error } = await db.rpc('replace_team_members', {
       p_team_id: teamId,
       p_size: dto.size,
       p_members: members,
-      p_ratings: [],
-      p_accepts: [],
+      p_ratings: check.ratings,
+      p_accepts: check.accepts,
     });
     if (error) {
       const personIds = members.map((member) => member.person_id);
@@ -206,7 +224,10 @@ export class TeamsService {
     const [saved] = await this.rosters({ teamIds: [teamId] });
     if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
     const compositions = await compositionsOf(db, [saved]);
-    return teamWireOf(saved, compositionFor(compositions, teamId));
+    return {
+      ...teamWireOf(saved, compositionFor(compositions, teamId)),
+      ratingsNotRead: check.ratingsNotRead,
+    };
   }
 
   /** A team in a Pool with no bout leaves its Pool by cascade (`pool_members`, 0282). */
@@ -257,7 +278,7 @@ export class TeamsService {
   private async tournamentOf(tournamentId: string): Promise<TournamentRow> {
     const { data, error } = await this.supabase.service
       .from('tournaments')
-      .select('max_participants, team_default_size, entrant_kind')
+      .select('max_participants, team_default_size, entrant_kind, team_rules')
       .eq('id', tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of tournaments', error);
