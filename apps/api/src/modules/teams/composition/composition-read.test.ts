@@ -161,7 +161,7 @@ describe('compositionFor: one team of the answer', () => {
 
   it('a team the answer does not hold: a fault, never "no rule"', () => {
     expect(() => compositionFor(new Map([[LYON, null]]), PARIS)).toThrow(
-      `compositionsOf did not judge team ${PARIS}`,
+      `The team rules' judgement holds no team ${PARIS}`,
     );
   });
 });

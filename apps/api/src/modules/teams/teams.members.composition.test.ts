@@ -41,6 +41,7 @@ const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1000 };
 const CLUB_SAME_3 = { kind: 'club_same', min: 3 };
 const SIZE_3 = { kind: 'size', min: 3, max: 3 };
 const RUNNING_SELECT = 'id, match_number_label, status, red_team_id, blue_team_id';
+const TOURNAMENT_READ = 'event_id, weapon, team_rules, ruleset_config';
 const FAILED: ChainResult = {
   data: null,
   error: { code: '57014', message: 'secret db text' } as never,
@@ -82,6 +83,8 @@ describe('a Tournament with no rule (Call 17)', () => {
     expect(await saved).toMatchObject({ composition: null, ratingsNotRead: false });
     expect(argsOf(db)).toMatchObject({ p_ratings: [], p_accepts: [] });
     for (const table of NOT_READ) expect(queriedTables(db.from)).not.toContain(table);
+    // One Tournament read: the answer judges on the check's (Call 43).
+    expect(selectsFor(db.from, 'tournaments')).toEqual([TOURNAMENT_READ]);
   });
 
   it('stored rules that cannot be read: saved, nothing sent, nothing more read (Call 10)', async () => {
@@ -116,11 +119,8 @@ describe('ruling 1223: a kept member keeps the rating taken when she was named',
   it('reads each row by its whole select string and its filters', async () => {
     const { db, saved } = save(LYON_KEPT, LYON, WITH_BEN);
     await saved;
-    // The check's reads first, then the answer's (`compositionsOf`, T4).
-    expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'event_id, weapon, team_rules, ruleset_config',
-      'id, weapon, team_rules, ruleset_config',
-    ]);
+    // The check's reads first, then the answer's (`compositionsOf`, T4), on the check's Tournament.
+    expect(selectsFor(db.from, 'tournaments')).toEqual([TOURNAMENT_READ]);
     expect(filtersFor(db.from, 'tournaments', 'eq')).toEqual([['id', T]]);
     expect(selectsFor(db.from, 'persons')).toEqual([
       'id, club_id, hema_ratings_id, global_persons(hema_ratings_id)',
@@ -205,6 +205,17 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
       },
     ]);
     expect(answer.composition?.verdict).toBe('accepted');
+  });
+
+  it('accepted already, for this roster: the same save sends no second acceptance', async () => {
+    const key = { roster_key: rosterKeyOfBody(PARIS_BODY), rule_key: 'club_same|min=3' };
+    const held = { id: 'x', team_id: PARIS, kind: 'club_same', status: 'breaks', ...key };
+    const { db, saved } = save({ ...clubs, exceptions: [held] }, PARIS, {
+      ...PARIS_BODY,
+      accept: ['club_same'],
+    });
+    expect((await saved).composition?.verdict).toBe('accepted');
+    expect(argsOf(db)?.['p_accepts']).toEqual([]);
   });
 
   it('the acceptance carries the key of its own rule, wherever the list holds it', async () => {

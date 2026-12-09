@@ -5,9 +5,9 @@ import {
   type TeamRuleFinding,
   type TeamVerdict,
 } from '@myclash/types/team-rules';
-import { capCountOf, type TeamFacts } from './facts';
+import type { TeamFacts } from './facts';
 import { JUDGES, judgeRule } from './judges';
-import { rosterKeyOf, ruleKeyOf } from './keys';
+import { acceptanceKeysOf } from './keys';
 
 /**
  * A team's roster judged against its Tournament's team rules (slice 7a, Call 3). The API owns the
@@ -47,14 +47,12 @@ export function compositionOf(
 ): TeamComposition | null {
   if (rules === null) return { verdict: 'missing', findings: [], rulesUnreadable: true };
   if (rules.length === 0) return null;
-  const rosterKey = rosterKeyOf(facts);
-  const count = capCountOf(facts);
   const kinds = acceptableKindsFor(sizeLocked);
   const findings = rules.map((rule): TeamRuleFinding => {
     const judged = judgeRule(rule, facts);
     const acceptable =
       (judged.status === 'breaks' || judged.status === 'missing') && kinds.includes(rule.kind);
-    const ruleKey = ruleKeyOf(rule, { count });
+    const { rosterKey, ruleKey } = acceptanceKeysOf(rule, facts);
     const accepted =
       acceptable &&
       exceptions.some(

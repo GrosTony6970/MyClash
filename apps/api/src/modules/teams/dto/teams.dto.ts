@@ -1,4 +1,4 @@
-import { acceptableKindsFor } from '@myclash/types/team-rules';
+import { acceptableKindsFor, TEAM_RULE_BOUNDS } from '@myclash/types/team-rules';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -84,6 +84,21 @@ const replaceTeamMembersSchema = z
     }
   });
 export class ReplaceTeamMembersDto extends createZodDto(replaceTeamMembersSchema) {}
+
+/**
+ * "Accept as it is" (slice 7a T7, Call 15): the kinds of team rule the organiser accepts for the
+ * team's roster of now, at least one. The widest set (Call 36): the service takes a kind only when
+ * its finding is acceptable for this team now.
+ */
+const acceptTeamRulesSchema = z
+  .object({
+    kinds: z
+      .array(z.enum(acceptableKindsFor(true)))
+      .min(1)
+      .max(TEAM_RULE_BOUNDS.rules.max),
+  })
+  .strict();
+export class AcceptTeamRulesDto extends createZodDto(acceptTeamRulesSchema) {}
 
 /** The body as 0291's `p_members` takes it: one row per named member, a Reserve with no position. */
 export function memberRows(body: ReplaceTeamMembersDto) {

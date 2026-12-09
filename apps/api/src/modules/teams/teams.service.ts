@@ -193,6 +193,8 @@ export class TeamsService {
    * Then the roster is judged against the Tournament's team rules (slice 7a, Call 18,
    * `judgeMembersSave`): a rule that breaks and is not accepted is a 409 `team_composition`. The
    * ratings it takes and the acceptances the body asks for ride in the same call as the roster.
+   * The answer is judged on the rules the check read (Call 43): rules saved between the check and
+   * the answer show at the next read of the Teams list (the plan's race 6).
    */
   async replaceMembers(
     tournamentId: string,
@@ -223,7 +225,12 @@ export class TeamsService {
     }
     const [saved] = await this.rosters({ teamIds: [teamId] });
     if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
-    const compositions = await compositionsOf(db, [saved]);
+    // Judged on the Tournament the check read (Call 43): one Tournament read per save.
+    const compositions = await compositionsOf(
+      db,
+      [saved],
+      new Map([[tournamentId, check.tournament]]),
+    );
     return {
       ...teamWireOf(saved, compositionFor(compositions, teamId)),
       ratingsNotRead: check.ratingsNotRead,

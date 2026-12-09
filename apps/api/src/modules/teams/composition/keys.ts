@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { TeamRule, TeamRuleField } from '@myclash/types/team-rules';
+import { capCountOf, type TeamFacts } from './facts';
 
 /**
  * What an acceptance was given for (slice 7a, Call 5): a change of either cancels it.
@@ -45,4 +46,20 @@ export function ruleKeyOf(rule: TeamRule, { count }: { count: number }): string 
   ];
   if (rule.kind === 'team_rating_total') parts.push(`count=${count}`);
   return parts.join('|');
+}
+
+/**
+ * The two keys of an acceptance of `rule` for the roster `facts` describe: the one pairing of
+ * `rosterKeyOf` and `ruleKeyOf` with the cap's count (`capCountOf`). The evaluator compares with
+ * them, and both doors that store an acceptance ("Accept as it is", "Save and accept") write them:
+ * a count read one way here and another there would void every acceptance in silence.
+ */
+export function acceptanceKeysOf(
+  rule: TeamRule,
+  facts: TeamFacts,
+): { rosterKey: string; ruleKey: string } {
+  return {
+    rosterKey: rosterKeyOf(facts),
+    ruleKey: ruleKeyOf(rule, { count: capCountOf(facts) }),
+  };
 }

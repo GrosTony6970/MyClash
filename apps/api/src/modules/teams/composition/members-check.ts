@@ -12,16 +12,17 @@ import type { HemaRatingsService } from '../../hema-ratings/hema-ratings.service
 import type { ReplaceTeamMembersDto } from '../dto/teams.dto';
 import { teamCompositionRefusal } from '../team-refusals';
 import { isTeamSizeLocked } from '../team-size-lock';
+import { isLeftToAccept } from './accept';
 import { compositionOf, sizeBreaksOf } from './evaluate';
 import {
-  capCountOf,
   teamFactsOf,
   toRateOf,
   type FrozenRating,
   type TeamFacts,
   type TeamFactsInput,
 } from './facts';
-import { rosterKeyOf, ruleKeyOf } from './keys';
+import { acceptanceKeysOf } from './keys';
+import type { RulesOf } from './composition-read';
 import { acceptancesOf, frozenOf, personsOf, tournamentOf, type PersonRow } from './members-reads';
 import { snapshotHeld } from './snapshot-held';
 
@@ -71,6 +72,8 @@ export interface MembersCheck {
   accepts: AcceptanceSent[];
   /** The snapshot could not be read: the members to rate have no rating taken (Call 33). */
   ratingsNotRead: boolean;
+  /** The Tournament as the check read it: the answer judges on it, with no read of its own (Call 43). */
+  tournament: RulesOf;
 }
 
 export interface MembersCheckDeps {
@@ -91,8 +94,12 @@ export async function judgeMembersSave(
 ): Promise<MembersCheck> {
   const tournament = await tournamentOf(deps.db, save.tournamentId);
   const rules = teamRulesOf(tournament.team_rules);
+  const read: RulesOf = {
+    rules,
+    tournament: { weapon: tournament.weapon, ruleset_config: tournament.ruleset_config },
+  };
   if (rules === null || rules.length === 0) {
-    return { ratings: [], accepts: [], ratingsNotRead: false };
+    return { ratings: [], accepts: [], ratingsNotRead: false, tournament: read };
   }
   const { dto } = save;
   const persons = await personsOf(deps.db, tournament.event_id, [
@@ -111,7 +118,7 @@ export async function judgeMembersSave(
   const rated = await ratingsOf(deps, rules, input, save.team.id, persons);
   const facts = teamFactsOf({ ...input, frozen: rated.frozen, fresh: rated.fresh });
   const accepts = await acceptsOf(deps.db, rules, facts, save);
-  return { ratings: rated.sent, accepts, ratingsNotRead: rated.notRead };
+  return { ratings: rated.sent, accepts, ratingsNotRead: rated.notRead, tournament: read };
 }
 
 interface Rated {
@@ -189,19 +196,19 @@ async function acceptsOf(
     (await isTeamSizeLocked(db, save.team.id));
   const { findings } = compositionOf(rules, facts, held, sizeLocked)!;
   const asked = new Set<string>(save.dto.accept ?? []);
-  const takes = (found: TeamRuleFinding) =>
-    found.acceptable && !found.accepted && asked.has(found.kind);
+  const takes = (found: TeamRuleFinding) => isLeftToAccept(found) && asked.has(found.kind);
   const breaking = findings.filter((found) => found.status === 'breaks' && !found.accepted);
   if (breaking.some((found) => !takes(found))) throw teamCompositionRefusal(breaking);
-  const rosterKey = rosterKeyOf(facts);
-  const count = capCountOf(facts);
   // One rule per kind (`teamRulesOf`): the finding's own rule, by its kind.
   const ruleOf = (found: TeamRuleFinding) => rules.find((rule) => rule.kind === found.kind)!;
-  return findings.filter(takes).map((found) => ({
-    kind: found.kind,
-    status: found.status,
-    roster_key: rosterKey,
-    rule_key: ruleKeyOf(ruleOf(found), { count }),
-    accepted_by_user_id: save.userId,
-  }));
+  return findings.filter(takes).map((found) => {
+    const keys = acceptanceKeysOf(ruleOf(found), facts);
+    return {
+      kind: found.kind,
+      status: found.status,
+      roster_key: keys.rosterKey,
+      rule_key: keys.ruleKey,
+      accepted_by_user_id: save.userId,
+    };
+  });
 }

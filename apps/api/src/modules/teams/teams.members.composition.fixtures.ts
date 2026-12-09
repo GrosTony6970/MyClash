@@ -145,6 +145,8 @@ export interface World {
   exceptions?: Row[];
   matches?: Row[];
   snapshot?: TableSeed;
+  /** What a write of `audit_log` answers ("Accept as it is", T7); taken by default. */
+  audit?: ChainResult;
 }
 
 export function setup(world: World) {
@@ -178,6 +180,7 @@ export function setup(world: World) {
       team_rule_exceptions: { rows: exceptions },
       matches: { rows: world.matches ?? [] },
       hema_ratings_snapshots: world.snapshot ?? snapshotOf({}),
+      audit_log: world.audit ?? { data: null, error: null },
     },
     { replace_team_members: rosterWrite(teams, ratings, exceptions) },
   );

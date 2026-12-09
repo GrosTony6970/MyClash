@@ -5,17 +5,18 @@ import { readEveryRowOfListOrFault } from '../../../common/read-every-row-in-chu
 import type { TeamRoster } from '../team-roster-read';
 import { isTeamSizeLocked } from '../team-size-lock';
 import { compositionOf, sizeBreaksOf, type TeamRuleAcceptance } from './evaluate';
-import { teamFactsOf, type FrozenRating } from './facts';
+import { teamFactsOf, type FrozenRating, type TeamFacts } from './facts';
 import {
   acceptanceOf,
   frozenRatingOf,
-  type AcceptanceRow as StoredAcceptanceRow,
+  type AcceptanceRow,
   type FrozenRatingRow,
 } from './stored-rows';
 
 /**
  * Each team judged against its Tournament's team rules, for the Teams list and the members
- * write's answer (slice 7a, T4). One read of the Tournaments; then, only for the teams of a
+ * write's answer (slice 7a, T4). One read of the Tournaments (none for the members write's answer:
+ * its check read the Tournament, Call 43); then, only for the teams of a
  * Tournament that holds a rule (Call 17), their frozen ratings and their acceptances, and only
  * for a Tournament that holds a Club rule, the members' Clubs. A Tournament with no rule reads
  * nothing more, and its teams answer null. A stored list that cannot be read reads nothing more
@@ -43,7 +44,7 @@ interface RatingRow extends FrozenRatingRow, Record<string, unknown> {
   team_id: string;
 }
 
-interface AcceptanceRow extends StoredAcceptanceRow, Record<string, unknown> {
+interface ExceptionRow extends AcceptanceRow, Record<string, unknown> {
   id: string;
   team_id: string;
 }
@@ -54,7 +55,7 @@ interface ClubRow extends Record<string, unknown> {
 }
 
 /** A Tournament as the judge reads it: its rules (null: cannot be read) and the facts' columns. */
-interface RulesOf {
+export interface RulesOf {
   rules: TeamRule[] | null;
   tournament: { weapon: string | null; ruleset_config: unknown };
 }
@@ -104,7 +105,7 @@ async function storedOf(
     teamIds,
     (piece) => db.from('team_member_ratings').select(RATING_SELECT).in('team_id', piece),
   );
-  const accepted = await readEveryRowOfListOrFault<AcceptanceRow>(
+  const accepted = await readEveryRowOfListOrFault<ExceptionRow>(
     'a paged read of team_rule_exceptions',
     teamIds,
     (piece) => db.from('team_rule_exceptions').select(ACCEPTANCE_SELECT).in('team_id', piece),
@@ -124,18 +125,44 @@ async function storedOf(
   };
 }
 
+/** A team judged: its composition, and what it was judged on ("Accept as it is" keys on it, T7). */
+export interface TeamJudgement {
+  /** Null: the stored list cannot be read (Call 10). */
+  rules: TeamRule[] | null;
+  facts: TeamFacts;
+  /** The team's stored acceptances. */
+  acceptances: TeamRuleAcceptance[];
+  sizeLocked: boolean;
+  /** Null for a team of a Tournament with no rule (Call 17). */
+  composition: TeamComposition | null;
+}
+
 /**
  * The composition of each roster, by team id: null for a team of a Tournament with no rule. The
  * size lock (Call 36) is read only for a team whose `size` rule breaks: one `matches` read for it.
  * A failed read is `databaseFailed`'s answer, never "no rule".
+ *
+ * `read`: the rosters' Tournaments as a caller already read them (the members write's answer, Call
+ * 43: its check read the Tournament, so the answer does not read it again). Absent, they are read.
  */
 export async function compositionsOf(
   db: SupabaseClient,
   rosters: readonly TeamRoster[],
+  read?: ReadonlyMap<string, RulesOf>,
 ): Promise<Map<string, TeamComposition | null>> {
-  const compositions = new Map<string, TeamComposition | null>();
-  if (rosters.length === 0) return compositions;
-  const tournaments = await tournamentsOf(db, rosters);
+  const judgements = await judgementsOf(db, rosters, read);
+  return new Map([...judgements].map(([teamId, judged]) => [teamId, judged.composition]));
+}
+
+/** `compositionsOf`'s reads and judge, with what each team was judged on. */
+export async function judgementsOf(
+  db: SupabaseClient,
+  rosters: readonly TeamRoster[],
+  read?: ReadonlyMap<string, RulesOf>,
+): Promise<Map<string, TeamJudgement>> {
+  const judgements = new Map<string, TeamJudgement>();
+  if (rosters.length === 0) return judgements;
+  const tournaments = read ?? (await tournamentsOf(db, rosters));
   const rulesOf = (roster: TeamRoster) => tournaments.get(roster.tournamentId)?.rules ?? null;
   const ruled = rosters.filter((roster) => (rulesOf(roster)?.length ?? 0) > 0);
   // A list that cannot be read (null) holds no Club rule: nothing more is read for it (Call 10).
@@ -160,24 +187,20 @@ export async function compositionsOf(
       fresh: new Map(),
     });
     const sizeLocked = sizeBreaksOf(rules, facts) && (await isTeamSizeLocked(db, roster.teamId));
-    compositions.set(
-      roster.teamId,
-      compositionOf(rules, facts, stored.acceptances.get(roster.teamId) ?? [], sizeLocked),
-    );
+    const acceptances = stored.acceptances.get(roster.teamId) ?? [];
+    const composition = compositionOf(rules, facts, acceptances, sizeLocked);
+    judgements.set(roster.teamId, { rules, facts, acceptances, sizeLocked, composition });
   }
-  return compositions;
+  return judgements;
 }
 
 /**
- * One team's composition from `compositionsOf`'s answer. A team missing from it is a fault, said
- * aloud: read as null it would say "this Tournament has no rule", and a team that breaks one
- * would show no finding.
+ * One team's entry of `compositionsOf`'s (or `judgementsOf`'s) answer. A team missing from it is a
+ * fault, said aloud: read as null it would say "this Tournament has no rule", and a team that
+ * breaks one would show no finding.
  */
-export function compositionFor(
-  compositions: ReadonlyMap<string, TeamComposition | null>,
-  teamId: string,
-): TeamComposition | null {
-  const composition = compositions.get(teamId);
-  if (composition === undefined) throw new Error(`compositionsOf did not judge team ${teamId}`);
-  return composition;
+export function compositionFor<T>(judged: ReadonlyMap<string, T>, teamId: string): T {
+  const entry = judged.get(teamId);
+  if (entry === undefined) throw new Error(`The team rules' judgement holds no team ${teamId}`);
+  return entry;
 }

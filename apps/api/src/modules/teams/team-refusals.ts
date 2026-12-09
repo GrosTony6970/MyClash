@@ -101,6 +101,34 @@ export function teamCompositionRefusal(findings: readonly TeamRuleFinding[]): Co
   });
 }
 
+// ── "Accept as it is" (slice 7a T7): the kind refused is named, nothing is written ──
+
+/** The team meets this rule now, or the Tournament holds no rule of this kind, or none at all. */
+export function teamRuleHolds(kind: string): ConflictException {
+  return new ConflictException({
+    reason: 'team_rule_holds',
+    message: 'This team breaks no team rule of this kind: there is nothing to accept.',
+    kind,
+  });
+}
+
+/** A `size` finding before a bout of the team started: the size changes in its dialog (Call 36). */
+export function teamRuleNotAcceptable(kind: string): ConflictException {
+  return new ConflictException({
+    reason: 'team_rule_not_acceptable',
+    message: 'This team has not fought yet: change its size in its dialog.',
+    kind,
+  });
+}
+
+/** The stored list cannot be read (Call 10): no finding can be accepted. */
+export function teamRulesUnreadable(): ConflictException {
+  return new ConflictException({
+    reason: 'team_rules_unreadable',
+    message: 'The stored team rules cannot be read. Save new ones to replace them.',
+  });
+}
+
 /**
  * 0291's refusals, each raised as `check_violation` with the reason first in the message and its
  * names in `details` (a JSON object). `team_not_found:` is not here: it is a 404.

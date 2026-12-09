@@ -4,6 +4,7 @@ import { MatchesModule } from '../matches/matches.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PublicTeamsController } from './public-teams.controller';
 import { PublicTeamsService } from './public-teams.service';
+import { TeamCompositionService } from './team-composition.service';
 import { TeamsController } from './teams.controller';
 import { TeamsService } from './teams.service';
 
@@ -14,6 +15,6 @@ import { TeamsService } from './teams.service';
   // it imports BullMQ's queue and OrganizationsModule only.
   imports: [OrganizationsModule, MatchesModule, HemaRatingsModule],
   controllers: [TeamsController, PublicTeamsController],
-  providers: [TeamsService, PublicTeamsService],
+  providers: [TeamsService, TeamCompositionService, PublicTeamsService],
 })
 export class TeamsModule {}

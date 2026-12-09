@@ -8230,6 +8230,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable) */
+    post: operations['TeamsController_accept'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/teams/{teamId}/logo': {
     parameters: {
       query?: never;
@@ -13476,6 +13493,11 @@ export interface components {
       /** Format: uuid */
       captainPersonId: string | null;
       accept?: (
+        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+      )[];
+    };
+    AcceptTeamRulesDto: {
+      kinds: (
         'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
       )[];
     };
@@ -26327,6 +26349,30 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['ReplaceTeamMembersDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_accept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptTeamRulesDto'];
       };
     };
     responses: {

@@ -29,7 +29,13 @@ import { NO_UPLOAD, readUpload } from '../../common/read-upload';
 import { EVENT_LOGO_UPLOAD } from '../events/event-assets';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { CreateTeamDto, ReplaceTeamMembersDto, UpdateTeamDto } from './dto/teams.dto';
+import {
+  AcceptTeamRulesDto,
+  CreateTeamDto,
+  ReplaceTeamMembersDto,
+  UpdateTeamDto,
+} from './dto/teams.dto';
+import { TeamCompositionService } from './team-composition.service';
 import { TeamsService } from './teams.service';
 
 /**
@@ -47,6 +53,7 @@ export class TeamsController {
     private readonly teams: TeamsService,
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
+    private readonly composition: TeamCompositionService,
   ) {}
 
   /** Deps in the shape `event-authz` takes. */
@@ -54,7 +61,7 @@ export class TeamsController {
     return { supabase: this.supabase, orgs: this.organizations };
   }
 
-  /** The editor's user id: the members write stores it on an acceptance. */
+  /** The editor's user id: the members write and "Accept as it is" store it on an acceptance. */
   private async assertEditor(req: FastifyRequest, tournamentId: string): Promise<string> {
     const userId = await requireRequestUserId(req, this.supabase);
     await assertCanManageTournament(this.authz, tournamentId, userId);
@@ -122,6 +129,26 @@ export class TeamsController {
   ) {
     const userId = await this.assertEditor(req, tournamentId);
     return this.teams.replaceMembers(tournamentId, teamId, dto, userId);
+  }
+
+  /** POST /api/v1/tournaments/:tournamentId/teams/:teamId/accept */
+  @BlockOnCompletedEvent()
+  @Post('tournaments/:tournamentId/teams/:teamId/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
+  async accept(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Param('teamId', ParseUUIDPipe) teamId: string,
+    @Body() dto: AcceptTeamRulesDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await this.assertEditor(req, tournamentId);
+    return this.composition.accept(tournamentId, teamId, dto.kinds, userId);
   }
 
   /** DELETE /api/v1/tournaments/:tournamentId/teams/:teamId */
