@@ -19,7 +19,7 @@ import { firstPubliclyKnown, publiclyKnownProfileIds } from '../../common/auth/h
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
 import { SupabaseService } from '../supabase/supabase.service';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
-import { CsvImportService } from '../persons/csv-import.service';
+import { CsvImportService, type CsvRow } from '../persons/csv-import.service';
 import { GLOBAL_IMPORT_COLUMNS } from '../persons/csv-columns';
 import { DIRECTORY_WEAPONS_SHOWN, readFighterWeaponNames } from './fighter-weapon-names';
 import {
@@ -2362,7 +2362,7 @@ export class FightersService {
         clubLabel: string | null;
         clubAbbreviation: string | null;
         clubCity: string | null;
-        genderCategory: string | null;
+        genderCategory: NonNullable<CsvRow['gender_category']> | null;
         weapons: string | null;
         isFighter: boolean;
         isReferee: boolean;
@@ -2569,7 +2569,11 @@ export class FightersService {
         hema_ratings_id: storedHemaRatingsId(decision.hemaRatingsId),
         email: emailRaw,
         date_of_birth: dobRaw,
-        gender_category: decision.genderCategory?.trim() || null,
+        // Only when the file says one: an overwrite from a file with no gender keeps the one the
+        // Fighter set on her profile (closing review 7b, part 1 m2).
+        ...(decision.genderCategory === undefined
+          ? {}
+          : { gender_category: decision.genderCategory }),
         is_fighter: decision.isFighter ? 'true' : 'false',
         is_referee: decision.isReferee ? 'true' : 'false',
         is_workshop_participant: decision.isWorkshopParticipant ? 'true' : 'false',

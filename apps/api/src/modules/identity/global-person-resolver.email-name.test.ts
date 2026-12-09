@@ -53,7 +53,6 @@ function resolve(
     hemaRatingsId: identifiers.hemaRatingsId ?? null,
     dateOfBirth: null,
     email: ADDRESS,
-    genderCategory: null,
   });
   const inserted = () => writesTo(db, 'global_persons').map((write) => write.row);
   return { db, answer, inserted };

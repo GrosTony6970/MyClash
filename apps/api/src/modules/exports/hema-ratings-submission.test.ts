@@ -70,12 +70,10 @@ describe('tournamentFileName', () => {
 // ── hemaGender ────────────────────────────────────────────────────────────────
 
 describe('hemaGender', () => {
-  it('maps persons.gender_category to the HEMA M/F token (blank for mixed/unknown)', () => {
-    expect(hemaGender('M')).toBe('M');
-    expect(hemaGender('female')).toBe('F');
-    expect(hemaGender('homme')).toBe('M');
-    expect(hemaGender('femme')).toBe('F');
-    expect(hemaGender('mixed')).toBe('');
+  it('maps the three values to the HEMA M/F token (blank for other and not said, Call 51)', () => {
+    expect(hemaGender('woman')).toBe('F');
+    expect(hemaGender('man')).toBe('M');
+    expect(hemaGender('other')).toBe('');
     expect(hemaGender(null)).toBe('');
   });
 });

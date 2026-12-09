@@ -6,6 +6,7 @@
  * read on its own.
  */
 
+import type { GenderCategory } from '@myclash/types/gender';
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
 import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from '../matches/forfeit-replaced';
 import type { SubmissionClub, SubmissionFighter, SubmissionMatch } from './hema-ratings-submission';
@@ -94,7 +95,7 @@ export function toSubmissionFighter(
     familyName: (row['family_name'] as string | null) ?? '',
     clubId,
     nationality: nationality ?? null,
-    genderCategory: (row['gender_category'] as string | null) ?? null,
+    genderCategory: (row['gender_category'] as GenderCategory | null) ?? null,
     // The roster row's id, else the profile's (operator ruling 42): a fighter
     // who set their own id on their profile is not submitted without one.
     hemaRatingsId: eventHemaRatingsId(row as RatedPerson),

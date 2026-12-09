@@ -19,7 +19,6 @@ export interface ResolveGlobalPersonInput {
   hemaRatingsId: string | null;
   dateOfBirth: string | null;
   email: string | null;
-  genderCategory: string | null;
 }
 
 /**
@@ -79,7 +78,8 @@ interface MintFields {
   club_id: string | null;
   hema_ratings_id: string | null;
   date_of_birth: string | null;
-  gender_category: string | null;
+  /** None: a profile minted from an entry carries no gender (ruling 1326). The Fighter sets it. */
+  gender_category: null;
   is_fighter: true;
 }
 
@@ -224,7 +224,7 @@ export class GlobalPersonResolverService {
         club_id: input.clubId,
         hema_ratings_id: numbered ? null : hemaRatingsId,
         date_of_birth: dateOfBirth,
-        gender_category: input.genderCategory ?? null,
+        gender_category: null,
         is_fighter: true,
       },
       holder ? null : email,

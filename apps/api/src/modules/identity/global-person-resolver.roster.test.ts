@@ -76,7 +76,6 @@ describe('a match writes nothing onto the profile it links to', () => {
       ...identifiers,
       dateOfBirth: '1990-01-01',
       email: 'mallory@example.com',
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-anna', created: false, mintReason: null });
@@ -101,7 +100,6 @@ describe('a match writes nothing onto the profile it links to', () => {
       hemaRatingsId: '1234',
       dateOfBirth: '1990-01-01',
       email: 'Anna@Example.com',
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-new', created: true, mintReason: 'first_sighting' });
@@ -150,7 +148,6 @@ describe('the roster rows, as the last resort', () => {
         hemaRatingsId: '1234',
         dateOfBirth: null,
         email,
-        genderCategory: null,
       }),
     };
   };

@@ -27,6 +27,8 @@ export function importProblemText(t: Translate, { reason, value = '' }: ImportRo
       return t('organizer.personsImport.reasons.invalid_email', v);
     case 'invalid_date_of_birth':
       return t('organizer.personsImport.reasons.invalid_date_of_birth', v);
+    case 'invalid_gender_category':
+      return t('organizer.personsImport.reasons.invalid_gender_category', v);
     case 'already_on_roster':
       return t('organizer.personsImport.reasons.already_on_roster');
     case 'repeated_in_file':

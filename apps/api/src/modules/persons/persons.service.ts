@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
+import type { GenderCategory } from '@myclash/types/gender';
 import type {
   ClubResolution,
   CsvImportReport,
@@ -212,7 +213,6 @@ export class PersonsService {
         hemaRatingsId: dto.hemaRatingsId ?? null,
         dateOfBirth: dto.dateOfBirth ?? null,
         email,
-        genderCategory: dto.genderCategory ?? null,
       });
       globalPersonId = resolved.id;
       mintedIdentity = resolved.mintReason;
@@ -1084,7 +1084,6 @@ export class PersonsService {
       hemaRatingsId: row.hema_ratings_id ?? null,
       dateOfBirth: row.date_of_birth ?? null,
       email: row.email ?? null,
-      genderCategory: row.gender_category ?? null,
     });
 
     // Before the link, which may throw: a profile found later is no fresh one. Set weapons on a
@@ -1121,7 +1120,7 @@ export class PersonsService {
       clubLabel: club?.name ?? null,
       hemaRatingsId: (p['hema_ratings_id'] as string | null) ?? null,
       dateOfBirth: (p['date_of_birth'] as string | null) ?? null,
-      genderCategory: (p['gender_category'] as string | null) ?? null,
+      genderCategory: (p['gender_category'] as GenderCategory | null) ?? null,
       notes: (p['notes'] as string | null) ?? null,
       claimStatus: (p['claim_status'] as 'unclaimed' | 'guest_active' | 'claimed') ?? 'unclaimed',
       claimedByUserId: (p['claimed_by_user_id'] as string | null) ?? null,

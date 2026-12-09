@@ -43,7 +43,7 @@ async function checkProfiles(q) {
   check('survivor bio kept (source blank)', survivor.bio, 'b bio');
   check("survivor '' country filled", survivor.country_code, 'FR');
   check("survivor '' HEMA Ratings id filled", survivor.hema_ratings_id, '123');
-  check('survivor NULL gender category filled', survivor.gender_category, 'open');
+  check('survivor NULL gender category filled', survivor.gender_category, 'woman');
   check('survivor hides workshops (stricter)', survivor.hide, true);
   check('survivor refuses followers (stricter)', survivor.allow, false);
   check('survivor took the account link', survivor.claim, U.lea);

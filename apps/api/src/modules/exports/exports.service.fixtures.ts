@@ -99,7 +99,7 @@ export const BASE: TableData = {
       family_name: 'Berg',
       club_id: 'c1',
       hema_ratings_id: '10',
-      gender_category: 'F',
+      gender_category: 'woman',
       global_persons: { country_code: 'SE' },
     },
     {
@@ -108,7 +108,7 @@ export const BASE: TableData = {
       family_name: 'Dahl',
       club_id: 'c1',
       hema_ratings_id: null,
-      gender_category: 'M',
+      gender_category: 'man',
       global_persons: null,
     },
   ],

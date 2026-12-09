@@ -42,9 +42,10 @@ Une personne sans club, sans e-mail et sans identifiant HEMA Ratings ne pourra p
 
 Les colonnes que l'import lit (séparées par une virgule ou un point-virgule) :
 `given_name`, `family_name` (obligatoires), `email`, `club`, `club_abv`, `club_city`,
-`hema_ratings_id`, `date_of_birth` (JJ/MM/AAAA ou AAAA-MM-JJ), `gender_category`, `notes` et
-`weapons`. Les en-têtes en français marchent aussi (`prenom`, `nom`, `courriel`…). Un club que
-MyClash ne connaît pas encore est créé.
+`hema_ratings_id`, `date_of_birth` (JJ/MM/AAAA ou AAAA-MM-JJ), `gender_category` (femme, homme
+ou autre ; F, H, M, woman, man, other sont lus aussi), `notes` et `weapons`. Les en-têtes en
+français marchent aussi (`prenom`, `nom`, `courriel`…). Un club que MyClash ne connaît pas encore
+est créé.
 
 ## Les inscrire à un tournoi
 

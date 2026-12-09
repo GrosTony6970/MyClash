@@ -2916,6 +2916,8 @@ export const organizer = {
       invalid_email: 'Cet e-mail n’est pas valide : {value}',
       invalid_date_of_birth:
         'Cette date de naissance est illisible : {value} (écrivez JJ/MM/AAAA).',
+      invalid_gender_category:
+        'Genre non compris : « {value} ». Écrivez femme, homme ou autre, ou laissez la case vide.',
       already_on_roster: 'Déjà sur la liste.',
       repeated_in_file: 'Même personne qu’une ligne plus haut dans ce fichier.',
       not_saved: 'Non enregistrée : le serveur a refusé cette ligne.',

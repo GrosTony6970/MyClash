@@ -2940,6 +2940,8 @@ export const organizer = {
       missing_family_name: 'No family name.',
       invalid_email: 'This email is not valid: {value}',
       invalid_date_of_birth: 'This date of birth cannot be read: {value} (write DD/MM/YYYY).',
+      invalid_gender_category:
+        'Gender not understood: "{value}". Write woman, man or other, or leave it empty.',
       already_on_roster: 'Already on the roster.',
       repeated_in_file: 'Same person as a row above in this file.',
       not_saved: 'Not saved: the server refused this row.',

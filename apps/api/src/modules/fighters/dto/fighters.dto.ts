@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { GENDER_CATEGORIES } from '@myclash/types/gender';
 import { MAX_FIGHTER_WEAPONS } from '../fighter-weapon-names';
 
 const createFighterSchema = z
@@ -13,7 +14,7 @@ const createFighterSchema = z
     photoUrl: z.string().optional(),
     bio: z.string().max(2000).optional(),
     dateOfBirth: z.string().optional(),
-    genderCategory: z.string().optional(),
+    genderCategory: z.enum(GENDER_CATEGORIES).optional(),
   })
   .strict();
 export class CreateFighterDto extends createZodDto(createFighterSchema) {}
@@ -275,7 +276,7 @@ const importDecisionSchema = z
     clubLabel: z.string().optional(),
     clubAbbreviation: z.string().optional(),
     clubCity: z.string().optional(),
-    genderCategory: z.string().optional(),
+    genderCategory: z.enum(GENDER_CATEGORIES).optional(),
     // Pipe-separated weapons, first = favorite, optional level:
     // "Longsword:intermediate|Rapier". Set only on freshly created profiles.
     weapons: z.string().optional(),

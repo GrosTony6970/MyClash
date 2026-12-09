@@ -30,6 +30,7 @@ import {
   toCsv,
   tournamentFileName,
 } from './hema-ratings-format';
+import type { GenderCategory } from '@myclash/types/gender';
 
 // ── Input shapes ──────────────────────────────────────────────────────────────
 
@@ -48,7 +49,7 @@ export interface SubmissionFighter {
   clubId: string | null;
   /** global_persons.country_code, falling back to the club's country. */
   nationality: string | null;
-  genderCategory: string | null;
+  genderCategory: GenderCategory | null;
   hemaRatingsId: string | null;
 }
 

@@ -56,7 +56,7 @@ export async function seed(tx) {
        hema_ratings_id, gender_category, hide_workshops_publicly, allow_being_followed,
        claimed_by_user_id)
     VALUES
-      (${P.source}, 'lea-a', 'Lea A', 'Lea', 'A', 'a.jpg', '', 'FR', '123', 'open', true, true, ${U.lea}),
+      (${P.source}, 'lea-a', 'Lea A', 'Lea', 'A', 'a.jpg', '', 'FR', '123', 'woman', true, true, ${U.lea}),
       (${P.target}, 'lea-b', 'Lea B', 'Lea', 'B', NULL, 'b bio', '', '', NULL, false, false, NULL),
       (${P.third}, 'lea-c', 'Lea C', 'Lea', 'C', NULL, NULL, NULL, NULL, NULL, false, true, NULL)`;
   await tx`INSERT INTO persons (id, event_id, given_name, family_name, global_person_id) VALUES

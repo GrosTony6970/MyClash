@@ -25,7 +25,7 @@ export const PERSONAL = {
   email: 'lea@example.test',
   notes: 'left knee',
   date_of_birth: '1990-01-01',
-  gender_category: 'F',
+  gender_category: 'woman',
   hema_ratings_id: '1234',
 };
 

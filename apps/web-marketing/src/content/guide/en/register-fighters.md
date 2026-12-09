@@ -40,9 +40,9 @@ Give at least one of them.
 
 The columns the import reads (a comma or a semicolon between them both work):
 `given_name`, `family_name` (both required), `email`, `club`, `club_abv`, `club_city`,
-`hema_ratings_id`, `date_of_birth` (DD/MM/YYYY or YYYY-MM-DD), `gender_category`, `notes` and
-`weapons`. French headers work too (`prenom`, `nom`, `courriel`…). A club MyClash does not know
-yet is created.
+`hema_ratings_id`, `date_of_birth` (DD/MM/YYYY or YYYY-MM-DD), `gender_category` (woman, man or
+other; F, M, H, femme, homme, autre are read too), `notes` and `weapons`. French headers work too
+(`prenom`, `nom`, `courriel`…). A club MyClash does not know yet is created.
 
 ## Enter them in a tournament
 

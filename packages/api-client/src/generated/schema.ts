@@ -12958,7 +12958,8 @@ export interface components {
       photoUrl?: string;
       bio?: string;
       dateOfBirth?: string;
-      genderCategory?: string;
+      /** @enum {string} */
+      genderCategory?: 'woman' | 'man' | 'other';
     };
     UpdateFighterDto: {
       givenName?: string;
@@ -13044,7 +13045,8 @@ export interface components {
         clubLabel?: string;
         clubAbbreviation?: string;
         clubCity?: string;
-        genderCategory?: string;
+        /** @enum {string} */
+        genderCategory?: 'woman' | 'man' | 'other';
         weapons?: string;
         isFighter: boolean;
         isReferee: boolean;
@@ -13088,7 +13090,8 @@ export interface components {
       newClubName?: string | null;
       hemaRatingsId?: string | null;
       dateOfBirth?: string | null;
-      genderCategory?: string | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       notes?: string | null;
       /** Format: uuid */
       globalPersonId?: string | null;
@@ -13103,7 +13106,8 @@ export interface components {
       clubId?: string | null;
       hemaRatingsId?: string | null;
       dateOfBirth?: string | null;
-      genderCategory?: string | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       notes?: string | null;
     };
     UpdatePrivacyDto: {

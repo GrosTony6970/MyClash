@@ -41,7 +41,6 @@ function resolve(
     hemaRatingsId: null,
     dateOfBirth,
     email: null,
-    genderCategory: null,
   });
   return { db, answer };
 }

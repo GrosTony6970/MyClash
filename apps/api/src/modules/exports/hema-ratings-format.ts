@@ -12,6 +12,7 @@
  */
 
 import { escapeCsvField } from '@myclash/types';
+import type { GenderCategory } from '@myclash/types/gender';
 import type { SubmissionMatch } from './hema-ratings-submission';
 
 export type HemaResult = 'Win' | 'Loss' | 'Draw' | 'NoData';
@@ -213,17 +214,18 @@ export function tournamentFileName(name: string): string {
 // ── Gender token ──────────────────────────────────────────────────────────────
 
 /**
- * Map a free-text persons.gender_category to the HEMA Ratings gender token.
- * They expect 'M' or 'F'; mixed/open/unknown categories export blank.
- * Recognizes English + French spellings (male/homme/masculin, female/femme…).
+ * The HEMA Ratings gender token of a Person's gender (Call 51). They expect 'M' or 'F'; `other`
+ * and not said export blank. The column holds one of the three values (0305), so this reads no
+ * spelling: the spellings have one owner, `genderCategoryOf`.
  */
-export function hemaGender(genderCategory: string | null | undefined): string {
-  const value = (genderCategory ?? '').trim().toLowerCase();
-  if (!value) return '';
-  if (/^(m|male|man|men|homme|masculin|h)\b/.test(value) || value === 'm') return 'M';
-  if (/^(f|female|woman|women|w|femme|feminin|féminin)\b/.test(value) || value === 'f') return 'F';
-  return '';
-}
+const HEMA_GENDER: Readonly<Record<GenderCategory, 'M' | 'F' | ''>> = {
+  woman: 'F',
+  man: 'M',
+  other: '',
+};
+
+export const hemaGender = (gender: GenderCategory | null): 'M' | 'F' | '' =>
+  gender ? HEMA_GENDER[gender] : '';
 
 // ── CSV serialisation ─────────────────────────────────────────
 
