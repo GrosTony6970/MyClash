@@ -1459,6 +1459,82 @@ Each slice is usable alone and lands as several single-concern commits.
    - T15: team rules end to end, on the isolated stack; the offline set again.
    - T16: close 7a.
 
+   **7a is BUILT** (rulings 1218-1223, 1315, 1316), 2026-12-09, branch `feat/team-tournaments`,
+   from "docs(team): slice 7's rulings in the design, the words team rule and accepted team, the
+   task list" to the commit that wrote this line, migration 0304. `docs/ARCHITECTURE.md` §5.2
+   ("Team rules"), §7.4 and §11quinquies.1 say what the code does; `docs/design/web-admin.md` the
+   look of the Team rules tab, the chips and the dialog. What shipped differs from the plan in
+   these places:
+   - **A side fix, P1, between T4 and T5.** The error page of each app (`app/global-error.tsx`)
+     imported the root of `@myclash/i18n`. So every app's dictionary, EN and FR, loaded on every
+     page: about 188 KB gzip on each public page and 235 KB on each pad page. The budget did not
+     weigh that chunk. Now each error page loads its own words, the budget weighs the error page's
+     chunks, and a check refuses a value import of the root in a client module
+     (`scripts/lib/i18n-root-in-client.mjs`). So 7a edits web-public and web-staff after all:
+     their error pages, and three public modules that now import `@myclash/i18n/runtime`. The
+     budgets were then measured again (gzip, every page): web-public 370,464, web-staff 335,234,
+     web-admin 492,880. At the close: web-public 370,460, web-staff 335,233 (chunk noise; no
+     organiser word in their chunks), web-admin 495,414 of 512,000.
+   - **The controller's calls of review pass 3, as the plan made them**: "Refresh ratings" writes
+     through one database function that writes only members still on their team (call 37); the
+     five chips use the existing `StatusBadge` tones (call 38); the refusal of a default size
+     outside the size rule names the way out on each tab (call 39); the bounds have one owner,
+     `TEAM_RULE_BOUNDS`, and a refused bound is never the server's English (call 40); the Teams
+     list's wire test runs the real service (call 41).
+   - **Call 42, made in the T8 review: "no snapshot" is "ratings not read", on both doors.** The
+     plan had named it: before the first HEMA Ratings sync of a stack, a save froze every member
+     "unrated". The review found that "Refresh ratings" then wrote "unrated" over every frozen
+     rating, answered success, and could not be undone after the draw. Now the refresh answers
+     409 `hema_ratings_not_synced`, and a save writes no rating and says `ratingsNotRead`. The
+     named item is closed. The end-to-end story seeds a snapshot (`E2E_HEMA_SNAPSHOT`,
+     `tests/e2e/README.md`).
+   - **Calls made in the task reviews**:
+     - The force delete's release locks the Person's teams `for update`, in id order, then
+       deletes her frozen ratings in its own transaction (T2, T3). A step that failed between the
+       release and the Person delete left a rating of a Person on no team, and a Tournament
+       archive taken then could not be restored.
+     - An acceptance that still holds is not written again, on both doors: no row, no audit line
+       (T7).
+     - The settings page of an individual Tournament reads no team list after a save (T9).
+     - "Save and accept" goes away at any edit of the dialog's form (T11): an acceptance is sent
+       only for the roster whose findings the organiser saw. "Accept as it is" sends the kinds
+       the API marks `acceptable` and not yet accepted.
+     - The readiness row reads `team_rules` with the Event's Tournament rows and adds no read; it
+       is omitted for a Tournament with no team (T12).
+     - The drafts read `team_rules` with the Tournament rows the draft reader already reads: no
+       read more for any draft, individual or team (T14). The MCP server is version 1.5.0.
+     - A Basics save always sends the default size, so a stored default size outside the size
+       rule refuses a Basics save of the name too; the words name the way out (T5, accepted).
+   - **Calls of the closing review** (2026-12-09):
+     - Call 43: one Tournament read stays on the Teams list and one on a roster save, also with
+       no rule: the rules must be read to know there are none (Call 17 as designed). The roster
+       save's second read, for its answer, is gone: the answer is judged on the check's own read.
+     - Call 44: a team Tournament with no rule gets no `teamsBreakingRules` key in the drafts and
+       the MCP answer (amends Call 25). An absent key means "no rule"; `[]` means "rules exist and
+       every team meets them".
+     - Call 45: both accept doors write the same audit line, "Save and accept" on the roster save
+       and "Accept as it is", through one helper, `{ team, kinds }`, best effort, no person.
+   - **Each task's review fixes landed as `fixup!` commits of that task.**
+   - **Named, not fixed** (beside the plan's list):
+     - When the judgement after "Refresh ratings" fails once the database call has committed, the
+       route answers 500 though the ratings were written. A retry is harmless, but it answers
+       `acceptedMoved: []` (T8).
+     - The reads 7a adds, accepted (T9, T10, Call 43). The Teams list reads the Tournament once,
+       and so does a roster save, with no rule too. Each taken settings save reads the
+       Tournament again for the page header, on any Tournament, individual too. On a team
+       Tournament, the line that names the teams a save now breaks (`TeamsNowBreaking`) reads it
+       once more. Only a Tournament with a rule then reads its Teams list.
+     - A failed read of the rosters, ratings or acceptances fails the whole readiness panel, as
+       its other reads do (closing review).
+     - The shared editor check answers a deleted Tournament with a 404 whose English line holds
+       its id, on every Tournament route; older than 7a. The Teams screen words a 404 of "Refresh
+       ratings" and "Accept as it is" by its status (closing review).
+     - A force delete, a save on a team of another Tournament and a refresh, within the same
+       milliseconds, can put a deleted rating back (0304's header).
+     - The rules ride in the public Tournament JSON; they name no person.
+     - A rating rule added after the draw, and a HEMA Ratings outage at a save after the draw,
+       leave members "Missing data": "Refresh ratings" is refused then, and the organiser accepts.
+
    7b's tasks (rulings 1224, 1265, 1318, 1319):
    - B1: the words of 7b, and the privacy text drafted for the operator.
    - B2: a fixed list of gender values; the women kind in the acceptances' check.

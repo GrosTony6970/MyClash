@@ -504,15 +504,163 @@ What is **not** derivable from the DDL, and so belongs here:
   1277 widens ruling 1197's "finished a bout" to these); if not, it is deleted. It refuses in named 409s: `team_member_gone`, `team_member_of_event`, `team_seat_above_size` (a cut below a named Slot, ruling 1115),
   `team_members_cap` (Slots plus Reserves above 10) and `team_member_elsewhere` (a Person already
   on another team of the Tournament). The API adds `team_bout_running`
-  (`apps/api/src/modules/teams/team-bout-running.ts`). `release_person_team_rows` (0298) is the
+  (`apps/api/src/modules/teams/team-bout-running.ts`). Migration 0304 drops the function and
+  makes it again with two more parameters, `p_ratings` and `p_accepts`, each `[]` by default (a
+  caller that sends three still runs; the old signature is gone). After 0298's body, in the same
+  transaction, it deletes the frozen rating of each member who left, inserts each rating sent for a
+  member it names, and inserts each acceptance sent or replaces the stored one of its team and kind
+  ("Team rules" below). A rating goes in with `on conflict (team_id, person_id) do update … where`
+  the stored weapon differs from the sent one: a member keeps the rating of the day she was named,
+  and a row of another weapon is replaced. `release_person_team_rows` (0298, again in 0304) is the
   force delete's: a row that a hit, a card, a protest, a line-up or an Order names stays,
-  retired, with no Person (ruling 1181), and the Person's other rows go. A Person on two teams of
+  retired, with no Person (ruling 1181), and the Person's other rows go. Since 0304 it first locks
+  the Person's teams `for update`, in id order, and it deletes her frozen ratings. A Person on two teams of
   one Tournament at once is caught by a unique index, so two saves that race cannot both win. The index is per
   Tournament: a Person may hold a place in two team Tournaments (ruling 1112). The Team wire is
   the type in `@myclash/types/team-view`. One reader builds every roster, `teamRostersOf`, and one
   function, `uncheckedTeam`, says that rule 8 cannot see a team: a Slot has no name, or a named
   member has no Global Person. A team the roster read does not return counts as unchecked too
   (`uncheckedTeamIdsOf`, `apps/api/src/modules/teams/team-roster-read.ts`).
+- **Team rules** (slice 7a; rulings 1218-1223, 1315, 1316; `docs/HIERARCHY.md`, Team rule and
+  Accepted team). The organiser sets what a legal team is. MyClash judges each team's roster, and
+  it refuses a roster save that breaks a rule, unless the organiser accepts the team as it is
+  (ruling 1219). Everywhere else it warns, with the names where a screen lists teams; the
+  readiness row gives counts. No ruleset reads a team rule (hard
+  rule 1), and the pad reads none (hard rule 3): a Reserve who comes on is never refused. The code
+  is in `apps/api/src/modules/teams/composition/` and on the subpath `@myclash/types/team-rules`.
+  - **The list**, `tournaments.team_rules` (migration 0304): a JSON array, `[]` (no rule) by
+    default. One rule per kind, whole numbers, no code (hard rule 5). The Tournament save takes
+    the whole list (`PATCH tournaments/:id { teamRules }`), checked by the API's Zod schema
+    (`teams/composition/team-rules.schema.ts`). The bounds of every number have one owner,
+    `TEAM_RULE_BOUNDS`, and one check, `teamRuleIssuesOf` (Call 40); the settings form runs the
+    same check before it sends. An individual Tournament refuses a list that is not empty, and a
+    switch to individual empties it (`apps/api/src/modules/events/tournament-kind.ts`). The save
+    also refuses 400 `team_default_size_outside_rule` (the default team size outside the size
+    rule, from either tab; the body carries `min`, `max` and `defaultSize`, so each tab names the
+    way out, Call 39) and 400 `team_rule_needs_weapon` (a rating rule sent while the weapon in
+    force is empty) (`teams/composition/rules-fit.ts`). A rule save is a plain settings save: no
+    audit line, no rules lock, no public notice. The public Tournament list reads every column, so
+    the rules reach public JSON; they name no person, and no page draws them (named).
+  - **One reader of a stored list**, `teamRulesOf`. `[]` is no rule. Null is a list that cannot be
+    read: not an array, an unknown kind, a stray key, a number that is not whole, two rules of one
+    kind (an archive restored raw, a hand edit). Null is never "no rule" (Call 10). Every team's
+    composition is then `{ verdict: 'missing', findings: [], rulesUnreadable: true }`, and the
+    screens say "The stored team rules cannot be read".
+  - **The six kinds, and what each reads** (Calls 1, 2). `size`: the team's size, a min, a max or
+    both. `reserves`: the Reserves, at most N. `club_same` (at least N of one Club on the seats)
+    and `club_mixed` (at most N of one Club on the seats): the Slot holders only, never a Reserve
+    (ruling 1315). `member_rating` (a min, a max or both, per member): the Slot holders only (Call
+    32). `team_rating_total` (a cap): the sum of the best `max(team size, most duels of any phase)`
+    named members, Reserves included (rulings 1222, 1316; `capCountOf` with 6b's `mostDuelsOf`).
+    The two rating kinds carry `unratedAs`, what an unrated Fighter counts as, also one whose
+    rating is older than two years (ruling 1221). An empty seat counts nothing.
+  - **The evaluator.** One facts builder, `teamFactsOf` (`facts.ts`). One judge per kind in a
+    closed record, `JUDGES` (`judges.ts`): a kind with no judge does not compile. One verdict,
+    `compositionOf` (`evaluate.ts`). A finding is `meets`, `incomplete` (a floor that the empty
+    seats can still fix: `club_same` only), `breaks` (no filling of the empty seats can fix it) or
+    `missing` (a fact is not there: reason `rating_not_taken` or `no_weapon`). A team's verdict is
+    the worst finding not accepted, in the order `breaks`, `missing`, `incomplete`, `meets`. It is
+    `accepted` when every finding that is not met is accepted. One owner says "breaks or misses
+    data" on both sides of the wire, `breakingVerdictOf`. The API owns the verdict; web-admin only
+    words it. `TeamWire.composition` is null for a Tournament with no rule, and its Teams list then
+    reads no rating, no acceptance and no Club (Call 17). The list reads the Tournament once for
+    its rules, with no rule too (Call 43). The Clubs are read only for a Tournament
+    that holds a Club rule. The draw's team rating (ruling 1109, "Pools of teams") is another
+    number, and 7a does not change it.
+  - **The frozen rating**, `team_member_ratings` (0304): one row per team and Person (`team_id`,
+    `person_id`, `weapon`, `rating`, `rated_at`; `rating` null is unrated). It holds no HEMA
+    Ratings id. It is the rating of the day the member was named (ruling 1223). The roster write
+    stores it only when the Tournament holds a rating rule and a weapon. A member is "taken" when
+    she has a row of the weapon in force (`teamFactsOf`, the one rule for the list and the save).
+    The members check rates exactly the members not taken, strictly (`resolveWeightedRatings`),
+    and the roster write stores exactly those; a row of another weapon is replaced. When the
+    snapshot read fails (Call 33), or before the first HEMA Ratings sync of a stack (no snapshot
+    row, Call 42, `composition/snapshot-held.ts`), the save writes no rating row. Those members
+    stay "no rating taken" (`missing`), the save is taken, and the answer carries
+    `ratingsNotRead: true`. A row that said "unrated" would be false then.
+  - **"Refresh ratings"**: `POST tournaments/:tournamentId/teams/refresh-ratings`, `editor` and up
+    (`TeamCompositionService`, `composition/refresh.ts`). It refuses, in this order, 409
+    `entrant_kind_mismatch`, `team_rules_unreadable`, `team_rule_no_rating` (no rating rule or no
+    weapon), `ratings_frozen_by_draw` (a Pool or a bracket slot of the Tournament holds a team,
+    ruling 1223) and `hema_ratings_not_synced` (no snapshot yet, Call 42). Then it reads every
+    named member's rating strictly and makes one call of
+    `refresh_team_member_ratings(p_tournament_id, p_ratings)` (0304, Call 37). The function locks
+    the Tournament's teams `for share`, in id order. Then, in one statement, it writes only the
+    rows whose Person holds a live row of that team, and it answers how many rows it wrote. The
+    route answers `{ members, acceptedMoved }`: `acceptedMoved` names the accepted teams whose
+    numbers moved. A team whose acceptance the refresh cancelled shows "Breaks a rule" again at
+    the next read.
+  - **The acceptance**, `team_rule_exceptions` (0304): one row per team and kind. It keeps the
+    status accepted (`breaks` or `missing`), the roster key, the rule key, who
+    (`accepted_by_user_id`, no key, as `match_lineups.by_user_id`) and when. The roster key is a
+    sha-256 of the size and the sorted `position:personId` pairs; the Captain is not in it (ruling
+    1121). The rule key is the kind and its numbers in a fixed order, and for the cap also the
+    count it adds (`composition/keys.ts`). An acceptance holds only while the kind, the status and
+    both keys are unchanged (ruling 1220, Call 34). A stale row is not deleted: it counts for
+    nothing, and the next acceptance of its kind replaces it. Only `breaks` and `missing` can be
+    accepted. `size` can be accepted only once the team's size is locked, when a Match of the team
+    has started (Call 36). One owner says which kinds can be accepted, `acceptableKindsFor`
+    (`@myclash/types/team-rules`). One owner says whether the size is locked, `isTeamSizeLocked`
+    (`apps/api/src/modules/teams/team-size-lock.ts`), which `team_size_locked` reads too. The lock
+    is read only for a team whose size breaks. Each finding carries `acceptable`, the API's answer;
+    the web never decides it. Two doors write an acceptance. The members write's `accept` rides in
+    the same database call as the roster (`p_accepts`). "Accept as it is" is
+    `POST tournaments/:tournamentId/teams/:teamId/accept { kinds }`: it refuses 409
+    `team_rules_unreadable`, then, kind by kind, `team_rule_holds` (no open finding of that kind)
+    and `team_rule_not_acceptable` (a `size` finding before the lock). On both doors a kind whose
+    acceptance still holds writes nothing (`isLeftToAccept`). Both doors write the same audit
+    line, `tournament.team_rules.accept`, through one helper, `writeAcceptanceAudit`
+    (`composition/accept-audit.ts`, Call 45). Its payload is `{ team, kinds }`: the team's name and
+    the kinds, no person. It is best effort: an acceptance never fails because the line was not
+    written. The members write writes it after the roster is stored, only when it accepted a kind.
+  - **The roster save** (`composition/members-check.ts`). The members write asks
+    `team_size_locked` and `team_bout_running` first, then the team rules check, then
+    `replace_team_members` (Call 18). The check reads the sent Persons within the Tournament's
+    Event only: a Person of another Event counts as no Club and unrated, and the function then
+    refuses her by name. A finding that `breaks`, is not accepted and is not in the body's
+    `accept` refuses 409 `team_composition` with the findings that break, each with its
+    `acceptable`. `missing` and `incomplete` never refuse (ruling 1219). A create is judged on its
+    size alone, and never as acceptable (`composition/create-check.ts`). The save reads the
+    Tournament once, with no rule too: the rules must be read to know there are none (Call 17).
+    Its answer is judged on that same read, not on a second one (Call 43).
+  - **Both tables are closed** (hard rule 4): RLS on, no read rule, every write revoked from
+    `anon`, `authenticated` and PUBLIC by 0304 itself, proven by its DO block and by the RLS
+    probe (`API_ONLY_WRITES`). The three functions of 0304 (`replace_team_members`,
+    `refresh_team_member_ratings`, `release_person_team_rows`) are SECURITY INVOKER with a pinned
+    `search_path`, and no web role runs them. Every key CASCADEs: a team delete takes its ratings
+    and its acceptances, a Person delete her ratings.
+  - **Where the verdicts show** (web-admin; `docs/design/web-admin.md`, "Team rules"). The "Team
+    rules" settings tab; the Teams screen's column, "Refresh ratings", "Save and accept" and
+    "Accept as it is"; the line that names the teams a settings save now breaks
+    (`TeamsNowBreaking`, Calls 22 and 35); the readiness row `teamRules` (two counts, omitted with
+    no rule or no team; `compositionCountsOf`, Call 24); the banner above Generate on the Pools
+    and bracket pages (`TeamRulesNotice`, Call 23); and the drafts' `teamsBreakingRules` (§26.4, §28.5d,
+    `organizer-ai-assistant/broken-teams.ts`, Calls 25 and 44). Each warns and never blocks.
+    - Three places say "Team rules could not be checked" when a read fails or the stored list
+      cannot be read, never silence: the banner, the line after a settings save (one decision
+      for both, `teamRulesLineOf` in the Teams folder of web-admin) and the drafts (`null`).
+    - The Teams screen says something else. A list that cannot be read gives each team "Missing
+      data" and one line above the table, "The stored team rules cannot be read". A failed Teams
+      read is the screen's load error.
+    - The readiness row counts each team of a list that cannot be read as missing data. A failed
+      read of the rosters, ratings or acceptances fails the whole readiness answer, as the
+      panel's other reads do (named).
+    - The readiness row and the drafts reuse the Tournament rows they already read, so a
+      Tournament with no rule costs no read more.
+    - The reads 7a adds, accepted (Call 43, named). The Teams list reads the Tournament once, and
+      so does a roster save, with no rule too. Each taken settings save reads the Tournament
+      again for the page header, on any Tournament. On a team Tournament, `TeamsNowBreaking`
+      reads it once more. Only a Tournament with a rule then reads its Teams list.
+  - **Races, named** (the slice plan's list). A rule saved between the members check and the
+    roster write does not stop that roster. Two saves of one team: the later wins the roster, the
+    first named wins the rating. A refresh and a roster save: the save holds its team
+    `for update` and the refresh takes `for share`, so one waits; the refresh never writes a member
+    who left. An acceptance and a roster save: the save wins, and the acceptance counts for
+    nothing. The list's four reads are not one transaction: the next read is whole. A refresh and
+    a draw at once: the refresh wins. An erasure and a roster save at once can leave one rating
+    row of the erased Person. A voided Match unlocks the size, so its size acceptance counts for
+    nothing. A force delete, a save on a team of another Tournament and a refresh in the same
+    milliseconds can put a deleted rating back (0304's header).
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
@@ -1825,6 +1973,10 @@ Tournament column, not a key of the match format, so it moves no fingerprint
 and no rules lock reads it (§5.2, `match_orders`). No ruleset reads an Order: it
 changes who is proposed to come on, and the line-ups stay the record of who was
 on.
+
+**A team rule changes no score** (slice 7a). `team_rules` is a Tournament column,
+not a key of the match format: it moves no fingerprint, and the rules lock does
+not read it (§5.2, "Team rules").
 
 ---
 
@@ -4291,6 +4443,20 @@ Three categories of information, three different defaults:
 
 Persons can opt out of being followed entirely (`global_persons.allow_being_followed = false`). When that flag is set, their public profile remains visible (you can still find them and see their schedule) but the Follow button is hidden, and a follow — of one Event's person or of the whole profile from the People hub — is refused. Switching it off also removes the people who already follow them: the follows on them in every Event, their place in each follower's "Following" tab, and each follower's waiting alerts about them (`followers-removal.ts`); switched on again, people must follow them again. A fighter merge keeps the stricter choice of its two profiles (migration 0212); when the surviving profile ends "off", the merge removes its followers the same way, the ones it just moved onto it included, and a revert does not bring them back. That step is best effort: the merge cannot be run again, so a failure is logged and the merge still answers done (`merge.service.ts` says what each failure leaves). Both privacy choices (`allow_being_followed`, `hide_workshops_publicly`) live on the global person (migration 0211): one answer for every Event, past and future.
 
+**Team rules** (slice 7a, §5.2) add two closed tables. No web role reads them.
+
+- `team_member_ratings` holds the rating of the day a member was named on a team.
+- A person's data export carries her rows of it (`person_id`, `events.csv`).
+- A Tournament archive collects them from their team (Call 26). So a restored copy keeps its verdicts.
+- `team_rule_exceptions` holds who accepted a team as it is.
+- The export carries the rows the subject accepted (`accepted_by_user_id`).
+- The archive leaves that table out (`ARCHIVE_EXCLUDED_TABLES`). An acceptance is an act on a live roster by a user of this database, so the copy's organiser accepts again.
+- **Erasure deletes the erased Person's frozen ratings**, at both doors: an account deletion and an anonymisation (`ERASED_PERSON_ROWS`, `apps/api/src/modules/privacy/erasure-person-rows.ts`; Call 31).
+- The reason is ruling 1260's. The number is a HEMA Ratings weighted rating of one weapon on one day. On the public leaderboard it finds the same person again.
+- After the erasure her team reads her as "no rating taken". Its next save or "Refresh ratings" rates her unrated, because erasure nulls her HEMA Ratings id.
+- An archive made after the erasure carries no rating of her.
+- An acceptance's `accepted_by_user_id` has no key. After that account's erasure the id stays and points at nobody (named).
+
 ### 11quinquies.2 Following capabilities by tier
 
 | Capability                                            | Anonymous                | Guest                    | Claimed                  |
@@ -6009,7 +6175,7 @@ Custom `@myclash/i18n` package (`packages/i18n/`) — not `next-intl` or `i18nex
 - `packages/i18n/src/messages/{en,fr}/<namespace>.ts` — **the data**, one module per namespace per locale (fr is a **full French translation**, not an `fr = en` alias). Each `fr` module is `satisfies DeepString<typeof en<Ns>>`, so a missing or extra key is a tsc error.
 - `packages/i18n/src/runtime.ts` — **the implementation, with none of the data**: `createTranslator`, `negotiateLocale`, `defaultLocale`, `LOCALE_COOKIE`, `SUPPORTED_LOCALES`. Anything that ships to a browser imports `@myclash/i18n/runtime`, because importing them from the package root drags every namespace along behind them.
 - `packages/i18n/src/surfaces/{staff,public,admin}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public` / `/admin`. Each app's client provider imports its own; that is what stops all 6,418 keys reaching every bundle. Of 6,418: staff resolves 480, public 1,765, admin 5,257.
-- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. `scripts/lib/i18n-root-in-client.test.mjs` refuses a value import of the root in every module a `'use client'` module of the three apps reaches, `app/global-error.tsx` included (it builds its English from the app's surface).
+- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface).
 - `apps/{web-public,web-admin,web-staff}/src/i18n/I18nProvider.tsx` — the React context provider is **per-app** (one copy in each Next.js app), not in the package.
 
 ### ESLint enforcement
@@ -6977,6 +7143,8 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
 
+**The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
+
 **A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed`. A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
@@ -7740,10 +7908,10 @@ The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSc
 `generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
 answers `{ draft, link, status }`: `draft` is the draft's actions by name (`readable`, §26.4),
 `link` opens it, and `status` is `ready`. A `draft_pools` or `draft_bracket` answer of a team
-Tournament adds `teamsBreakingRules` (slice 7a, Call 25): the names of the teams that break a team
-rule or miss data, `[]` for none or a Tournament with no rule, `null` when MyClash could not check
+Tournament with team rules adds `teamsBreakingRules` (slice 7a, Calls 25 and 44): the names of
+the teams that break a team rule or miss data, `[]` for none, `null` when MyClash could not check
 them (`organizer-ai-assistant/broken-teams.ts`, the line the assistant page and the chat's proposal
-card show). It blocks nothing. Slice 7a raised `MCP_SERVER_VERSION` to `1.5.0` for it
+card show). A Tournament with no rule has no such key. It blocks nothing. Slice 7a raised `MCP_SERVER_VERSION` to `1.5.0` for it
 (`mcp-server.ts:63`). Every description ends with the same words: the tool
 changes nothing in the Event, Claude tells the person what the draft does and gives them the
 link, and the tools are for the organisation's admins (`DRAFT_NEXT`).
