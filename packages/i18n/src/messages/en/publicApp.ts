@@ -656,6 +656,12 @@ export const publicApp = {
     nationality: 'Nationality',
     dateOfBirth: 'Date of birth',
     gender: 'Gender category',
+    genderNotSaid: 'Not said',
+    genderWoman: 'Woman',
+    genderMan: 'Man',
+    genderOther: 'Other',
+    genderHint:
+      'Used by an organiser’s team rule, such as "at least one woman on the seats", at an event where your entry is linked to this account and the organiser set no gender on it. The organisers of your events and the MyClash platform team see it; it is hidden on your public profile unless you show it below.',
     directoryTitle: 'Directory and search',
     directoryHint:
       'These two decide whether people can find you. They are separate from the field-by-field choices below.',

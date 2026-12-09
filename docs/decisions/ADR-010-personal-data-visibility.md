@@ -23,9 +23,9 @@ Specifically:
 - **Email addresses** → never public; internal only
 - **Fighter profile photos** → **public by default, with no per-field opt-out.** The seven
   opt-outs that exist are the keys of `VISIBILITY_FIELDS`
-  (`apps/api/src/modules/fighters/fighters.service.ts:107-115`): dateOfBirth (the only one
-  defaulting private), nationality, gender, bio, alias, links, practicingSince. `photo_url` is not
-  among them.
+  (`apps/api/src/modules/fighters/public-visibility.ts:9-17`): dateOfBirth, nationality, gender,
+  bio, alias, links, practicingSince. dateOfBirth and gender (ruling 1318) default private.
+  `photo_url` is not among them.
 - **Workshop attendance, personal schedule** → public by default; a person can hide their workshops
   with the `hideWorkshopsPublicly` preference (`GET`/`PATCH /api/v1/persons/me/privacy`)
 - **Detailed exchange data** (which hit landed where) → public at the event level; aggregated in public stats

@@ -16,8 +16,15 @@ import { getDateFormat } from '@myclash/types';
 import { Avatar, Button, Card, ClubCombobox, type ClubOption, type ClubValue } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { AvatarCropper } from './AvatarCropper';
+import { GenderField } from './GenderField';
 import { InsightCard } from './InsightCard';
 import { NoLinkedProfile } from './NoLinkedProfile';
+import {
+  formFromProfile,
+  type FighterProfile,
+  type FormState,
+  type MedalFormRow,
+} from './profile-form';
 import { ShareProfile } from '@/components/fighter/ShareProfile';
 import { matchHemaRating, medalGlyph, placeHeadline, weaponKey } from '@/lib/weapon-stats';
 import {
@@ -25,6 +32,7 @@ import {
   medalRowIsEmpty,
   PROFILE_YEAR_MIN,
   profileFormProblems,
+  VISIBILITY_DEFAULTS,
   type MedalProblem,
 } from '@/lib/fighter-profile-checks';
 import { weaponsToSave, type WeaponLevel } from '@/lib/profile-weapons';
@@ -52,52 +60,9 @@ const HEMA_STYLE_SUGGESTIONS = [
   'Smallsword',
 ];
 
-interface ClubLink {
-  role?: string;
-  clubs?: { id?: string | null; name?: string | null } | null;
-}
-
-interface WeaponLink {
-  favorite?: boolean;
-  level?: string | null;
-  style?: string | null;
-  weapon_catalog?: { id?: string; name?: string | null } | null;
-}
-
 interface WeaponCatalogEntry {
   id: string;
   name: string;
-}
-
-/** A manually imported podium from a tournament not run in the app. */
-interface FighterMedal {
-  competition: string;
-  year: number;
-  rank: number;
-  weapon: string;
-}
-
-interface FighterProfile {
-  id: string;
-  slug?: string;
-  display_name?: string;
-  given_name?: string;
-  family_name?: string;
-  country_code?: string | null;
-  dateOfBirth?: string | null;
-  bio?: string | null;
-  alias?: string | null;
-  website_url?: string | null;
-  instagram_url?: string | null;
-  youtube_url?: string | null;
-  practicing_since_year?: number | null;
-  public_visibility?: Record<string, boolean> | null;
-  listed_in_directory?: boolean | null;
-  search_indexable?: boolean | null;
-  photo_url?: string | null;
-  clubs?: ClubLink[];
-  weapons?: WeaponLink[];
-  medals?: FighterMedal[];
 }
 
 /** Per-scope combat stats (overall or one weapon), as returned by
@@ -238,60 +203,13 @@ interface RefereeStats {
   }>;
 }
 
-/** An editable imported-medal row. `year` is kept as a string for the input;
- *  it is parsed to a number on save. */
-interface MedalFormRow {
-  competition: string;
-  year: string;
-  rank: 1 | 2 | 3;
-  weapon: string;
-}
-
-interface FormState {
-  displayName: string;
-  givenName: string;
-  familyName: string;
-  nationality: string;
-  dateOfBirth: string;
-  bio: string;
-  alias: string;
-  websiteUrl: string;
-  instagramUrl: string;
-  youtubeUrl: string;
-  practicingSince: string;
-  visibility: Record<string, boolean>;
-  listedInDirectory: boolean;
-  searchIndexable: boolean;
-  photoUrl: string;
-  mainClub: ClubValue | null;
-  secondaryClubs: ClubValue[];
-  previousClubs: ClubValue[];
-  selectedWeapons: Record<
-    string,
-    { name: string; favorite: boolean; level: WeaponLevel | null; style: string }
-  >;
-  medals: MedalFormRow[];
-}
-
-/**
- * Server-side defaults for the per-field visibility map, mirroring
- * VISIBILITY_FIELDS in the API.
- *
- * A blanket `?? true` was correct only while dateOfBirth had no control here:
- * the server defaults that one to HIDDEN, so an unset value rendered as a
- * ticked box would have told a fighter their birth date was public when it was
- * not, and ticking it "off" would have written the value it already had.
- */
-const VISIBILITY_DEFAULTS: Record<string, boolean> = {
-  dateOfBirth: false,
-};
-
 const emptyForm: FormState = {
   displayName: '',
   givenName: '',
   familyName: '',
   nationality: '',
   dateOfBirth: '',
+  gender: '',
   bio: '',
   alias: '',
   websiteUrl: '',
@@ -311,62 +229,10 @@ const emptyForm: FormState = {
   medals: [],
 };
 
-/** Build the ClubCombobox values for a given role from the profile club links,
- *  carrying the club id so an existing club re-saves by id (never duplicated). */
-function clubValuesByRole(clubs: ClubLink[] | undefined, role: string): ClubValue[] {
-  return (clubs ?? [])
-    .filter((club) => club.role === role && club.clubs?.name)
-    .map((club) => ({ clubId: club.clubs?.id ?? null, clubName: club.clubs?.name ?? '' }));
-}
-
 /** A picked club re-saves by id; a typed-but-new one saves by name (the API
  *  resolves the name → an unverified club). */
 function toClubInput(value: ClubValue): { clubId: string } | { clubName: string } {
   return value.clubId ? { clubId: value.clubId } : { clubName: value.clubName };
-}
-
-function formFromProfile(profile: FighterProfile, formatDob: (iso: string) => string): FormState {
-  const selectedWeapons: FormState['selectedWeapons'] = {};
-  for (const weapon of profile.weapons ?? []) {
-    const id = weapon.weapon_catalog?.id;
-    const name = weapon.weapon_catalog?.name;
-    if (!id || !name) continue;
-    selectedWeapons[id] = {
-      name,
-      favorite: Boolean(weapon.favorite),
-      level: (weapon.level as WeaponLevel | null) ?? null,
-      style: weapon.style ?? '',
-    };
-  }
-
-  const mainClubs = clubValuesByRole(profile.clubs, 'main');
-  return {
-    displayName: profile.display_name ?? '',
-    givenName: profile.given_name ?? '',
-    familyName: profile.family_name ?? '',
-    nationality: profile.country_code ?? '',
-    dateOfBirth: formatDob(profile.dateOfBirth ?? ''),
-    bio: profile.bio ?? '',
-    alias: profile.alias ?? '',
-    websiteUrl: profile.website_url ?? '',
-    instagramUrl: profile.instagram_url ?? '',
-    youtubeUrl: profile.youtube_url ?? '',
-    practicingSince: profile.practicing_since_year ? String(profile.practicing_since_year) : '',
-    visibility: profile.public_visibility ?? {},
-    listedInDirectory: profile.listed_in_directory ?? true,
-    searchIndexable: profile.search_indexable ?? false,
-    photoUrl: profile.photo_url ?? '',
-    mainClub: mainClubs[0] ?? null,
-    secondaryClubs: clubValuesByRole(profile.clubs, 'secondary'),
-    previousClubs: clubValuesByRole(profile.clubs, 'previous'),
-    selectedWeapons,
-    medals: (profile.medals ?? []).map((medal) => ({
-      competition: medal.competition,
-      year: String(medal.year),
-      rank: (medal.rank === 2 || medal.rank === 3 ? medal.rank : 1) as 1 | 2 | 3,
-      weapon: medal.weapon,
-    })),
-  };
 }
 
 /** The form differs from what the server last gave. The photo saves at once: it never counts. */
@@ -568,8 +434,8 @@ export function FighterProfileClient({
     });
   };
 
-  // Toggle a field's public visibility. Every toggle here defaults to public, so
-  // store the flipped explicit boolean.
+  // Toggle a field's public visibility: store the flipped explicit boolean of what
+  // the box shows (the stored choice, else the server's default).
   const toggleVisibility = (key: string, currentlyVisible: boolean) => {
     setForm((current) => ({
       ...current,
@@ -718,6 +584,7 @@ export function FighterProfileClient({
         familyName: form.familyName,
         countryCode: form.nationality || undefined,
         dateOfBirth: dateOfBirthIso,
+        genderCategory: form.gender || null,
         bio: form.bio || undefined,
         // null-to-clear for the new identity fields (see project_zod_null_to_clear).
         alias: form.alias.trim() || null,
@@ -886,6 +753,10 @@ export function FighterProfileClient({
                 ? t('publicApp.fighterProfile.errors.dobFormat')
                 : undefined
             }
+          />
+          <GenderField
+            value={form.gender}
+            onChange={(gender) => setForm((current) => ({ ...current, gender }))}
           />
           <Field
             label={t('publicApp.fighterProfile.practicingSince')}
@@ -1199,9 +1070,9 @@ export function FighterProfileClient({
             {[
               // dateOfBirth, nationality and gender are server-supported
               // visibility keys (VISIBILITY_FIELDS) that had no control here at
-              // all — reachable only by hand-crafting a PATCH. dateOfBirth is
-              // the one that defaults HIDDEN, so its row is the only place the
-              // grid's "everything here defaults to public" hint is not true.
+              // all — reachable only by hand-crafting a PATCH. dateOfBirth and
+              // gender (ruling 1318) default HIDDEN (VISIBILITY_DEFAULTS), so
+              // their rows are where "everything here defaults to public" is not true.
               { key: 'dateOfBirth', label: t('publicApp.fighterProfile.dateOfBirth') },
               { key: 'nationality', label: t('publicApp.fighterProfile.nationality') },
               { key: 'gender', label: t('publicApp.fighterProfile.gender') },

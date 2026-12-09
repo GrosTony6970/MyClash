@@ -713,6 +713,7 @@ export class FightersService {
     if (dto.photoUrl !== undefined) updates['photo_url'] = dto.photoUrl;
     if (dto.bio !== undefined) updates['bio'] = dto.bio;
     if (dto.dateOfBirth !== undefined) updates['date_of_birth'] = dto.dateOfBirth;
+    if (dto.genderCategory !== undefined) updates['gender_category'] = dto.genderCategory;
     // Public-profile identity fields: trim and coerce blank → null so an emptied
     // input clears the column rather than storing '' (null-to-clear).
     if (dto.alias !== undefined) updates['alias'] = dto.alias?.trim() || null;
@@ -841,6 +842,7 @@ export class FightersService {
       instagramUrl: dto.instagramUrl,
       youtubeUrl: dto.youtubeUrl,
       practicingSinceYear: dto.practicingSinceYear,
+      genderCategory: dto.genderCategory,
       publicVisibility: dto.publicVisibility,
     };
     await this.update(dto.fighterId, updateDto);
@@ -1340,7 +1342,7 @@ export class FightersService {
    *     fields a property of this file.
    *  2. Apply the fighter's own `public_visibility` map on top, dropping any
    *     column they marked hidden. Defaults: everything public except
-   *     date_of_birth.
+   *     date_of_birth and gender_category (ruling 1318).
    *
    * The `clubs(...)` embed and the relations added by
    * `withPublicProfileRelations` are attached by the caller, AFTER this runs.

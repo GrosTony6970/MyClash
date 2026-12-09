@@ -198,6 +198,10 @@ field helper local to one feature, written since the entry was opened:
   smallest text on screen".
 - **The instructor's "my details"** — `apps/web-public/app/me/instructor/MyDetailsPanel.tsx:21`,
   a local `INPUT` on `bg-background`.
+- **The Fighter's gender select** — `apps/web-public/app/profile/fighter/GenderField.tsx`
+  (slice 7b, 2026-12-09), on the tokens of the profile page's own local `Field`
+  (`FighterProfileClient.tsx`). Hand-rolled on purpose: `FormField` on the public app is this
+  entry's open decision.
 - **The runtime-health alert settings** —
   `apps/web-admin/app/admin/system-versions/RuntimeHealthCard.tsx:444`, a local `inputClass`.
 

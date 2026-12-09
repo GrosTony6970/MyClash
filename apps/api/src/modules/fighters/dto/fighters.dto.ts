@@ -54,6 +54,8 @@ const updateFighterSchema = z
     instagramUrl: z.string().max(300).nullable().optional(),
     youtubeUrl: z.string().max(300).nullable().optional(),
     practicingSinceYear: profileYear.nullable().optional(),
+    // One of the three values; null clears it, "not said" (slice 7b, Call 53).
+    genderCategory: z.enum(GENDER_CATEGORIES).nullable().optional(),
     // Per-field public visibility map ({ fieldKey: boolean }). Unknown keys are
     // dropped server-side; only whitelisted fields are persisted.
     publicVisibility: z.record(z.string(), z.boolean()).optional(),

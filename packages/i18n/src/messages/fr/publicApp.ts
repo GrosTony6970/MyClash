@@ -652,6 +652,12 @@ export const publicApp = {
     nationality: 'Nationalité',
     dateOfBirth: 'Date de naissance',
     gender: 'Catégorie de genre',
+    genderNotSaid: 'Non précisé',
+    genderWoman: 'Femme',
+    genderMan: 'Homme',
+    genderOther: 'Autre',
+    genderHint:
+      'Sert à la règle d’équipe d’un organisateur, comme « au moins une femme sur les places », lors d’un événement où votre inscription est liée à ce compte et où l’organisateur n’a indiqué aucun genre. Les organisateurs de vos événements et l’équipe de la plateforme MyClash le voient ; il est masqué sur votre profil public, sauf si vous l’affichez ci-dessous.',
     directoryTitle: 'Annuaire et recherche',
     directoryHint:
       'Ces deux réglages déterminent si l’on peut vous trouver. Ils sont indépendants des choix champ par champ ci-dessous.',

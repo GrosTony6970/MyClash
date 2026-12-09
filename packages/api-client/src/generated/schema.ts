@@ -12910,6 +12910,8 @@ export interface components {
       instagramUrl?: string | null;
       youtubeUrl?: string | null;
       practicingSinceYear?: number | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       publicVisibility?: {
         [key: string]: boolean;
       };
@@ -12977,6 +12979,8 @@ export interface components {
       instagramUrl?: string | null;
       youtubeUrl?: string | null;
       practicingSinceYear?: number | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       publicVisibility?: {
         [key: string]: boolean;
       };

@@ -105,7 +105,7 @@ need '^packages/types/src/legal\.ts$' @myclash/web-marketing
 need '^apps/api/src/modules/(penalties/dto/penalties\.dto|matches/matches\.service)\.ts$' @myclash/web-staff
 # web-public tests read the API (hub-follow-switch, security-requests, fighter-profile-checks,
 # share-link) and the organiser's display page (display-href.test.ts).
-need '^apps/api/src/(modules/(people-context/me-people\.controller|auth/dto/security\.dto|fighters/dto/fighters\.dto)|common/auth/competition-visibility)\.ts$' @myclash/web-public
+need '^apps/api/src/(modules/(people-context/me-people\.controller|auth/dto/security\.dto|fighters/(dto/fighters\.dto|public-visibility))|common/auth/competition-visibility)\.ts$' @myclash/web-public
 need '^apps/web-admin/app/display/' @myclash/web-public
 # web-admin's standings-column-words.test.ts reads the Swiss standings service.
 need '^apps/api/src/modules/swiss/swiss-standings\.service\.ts$' @myclash/web-admin
