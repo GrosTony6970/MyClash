@@ -416,21 +416,34 @@ export const organizer = {
       clubMixed: "{best} d'un même club sur les places : au plus {max}.",
       memberAbove: '{names} : note au-dessus de {max}.',
       memberBelow: '{names} : note en dessous de {min}.',
-      memberOutside: '{names} : note hors de la plage {min} à {max}.',
+      memberOutside: '{names} : note hors de la plage de {min} à {max}.',
       total: 'Note totale {total} des {count} meilleurs : au plus {max}.',
       ratingNotTaken: '{names} : aucune note prise. Relisez les notes.',
       noWeapon: "Le tournoi n'a pas d'arme : aucune note ne peut être lue.",
       ratingsWhenNamed: '(notes prises à la nomination)',
+      acceptedLine: '(acceptée)',
       refresh: 'Relire les notes',
       refreshed: '{count} note(s) relue(s).',
       acceptedMoved: 'Équipes acceptées dont les nombres ont changé : {names}.',
       refreshError: 'Impossible de relire les notes.',
+      // Un enregistrement refusé et « Accepter telle quelle » (7a, T11 ; Calls 15, 33, 36).
+      refused: "Cette équipe enfreint une règle d'équipe :",
+      refusedNoDetail: "Cette équipe enfreint une règle d'équipe.",
+      saveAndAccept: 'Enregistrer et accepter',
+      accept: 'Accepter telle quelle',
+      acceptHelp:
+        "Pour cette composition seulement. Un changement de ses membres ou de la règle l'annule.",
+      ratingsNotRead:
+        "HEMA Ratings n'a pas pu être lu. Les nouveaux membres n'ont aucune note prise : appuyez plus tard sur « Relire les notes ».",
       refusal: {
         frozen: 'Les poules ou le tableau sont tirés : les notes restent comme elles étaient.',
         noRating:
           "Ce tournoi n'a pas de règle de note ou pas d'arme : il n'y a aucune note à lire.",
         notSynced:
           "HEMA Ratings n'a pas encore été lu sur ce serveur. Réessayez après la mise à jour de la nuit.",
+        ruleHolds: "Cette règle est respectée maintenant : il n'y a rien à accepter.",
+        notAcceptable:
+          "Cette équipe n'a pas encore combattu : changez sa taille avec « Modifier ».",
       },
     },
   },

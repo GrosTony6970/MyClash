@@ -3,12 +3,18 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { Button, Modal } from '@myclash/ui';
 import { useState } from 'react';
+import type { ApiFailure } from '@myclash/api-client';
+import type { TeamRuleKind } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
+import { findingLine } from '../composition-words';
 import { formOf, type Team, type TeamForm } from '../team-form';
+import { compositionRefusal } from '../team-refusal';
 import type { TeamSave, TeamWrite } from '../useTeams';
 import { SeatList, TeamFields } from './TeamFields';
 import { TeamLogoField } from './TeamLogoField';
 import { TeamMembers } from './TeamMembers';
+
+type Translate = ReturnType<typeof useI18n>['t'];
 
 interface TeamDialogProps {
   /** The team to edit, as the list now holds it; null for a new one. */
@@ -19,15 +25,54 @@ interface TeamDialogProps {
   defaultSize: number | null;
   onClose: () => void;
   /**
-   * Sends the form, with the team as the dialog loaded it (null for a new one); the dialog closes
-   * once it is taken.
+   * Sends the form, with the team as the dialog loaded it (null for a new one) and the kinds of
+   * team rule accepted as they are ("Save and accept"); the dialog closes once it is taken.
    */
-  onSubmit: (form: TeamForm, loaded: Team | null) => Promise<TeamSave>;
+  onSubmit: (form: TeamForm, loaded: Team | null, accept?: TeamRuleKind[]) => Promise<TeamSave>;
   /** An existing team's logo writes; none for a new team, which takes its logo once it exists. */
   onLogo:
     { upload: (file: File) => Promise<TeamWrite>; remove: () => Promise<TeamWrite> } | undefined;
   /** Words a refused write; `ofTeam` for a write on an existing team (its 404: the team is gone). */
   refusalOf: (write: TeamSave, ofTeam: boolean) => string | null;
+}
+
+/**
+ * What a refused write says, and the kinds "Save and accept" sends (none: no such button) for the
+ * form those findings judged (`form`). An edit makes a new form, so the offer goes with it (Calls
+ * 15, 34): an acceptance is only ever sent for the roster whose findings the organiser saw.
+ */
+interface Refused {
+  text: string | null;
+  accept?: TeamRuleKind[] | null;
+  form?: TeamForm;
+}
+
+const titleOf = (team: Team | null, t: Translate) =>
+  team ? t('organizer.teams.editTitle', { name: team.name }) : t('organizer.teams.createTitle');
+
+/**
+ * A refused save in words (slice 7a, Calls 15 and 36). A roster that breaks a team rule says so,
+ * then each broken rule's line (`findingLine`, its members named from the form as typed). "Save
+ * and accept" is offered on a members save (`ofTeam`) only, and only when the API says each of
+ * those rules may be accepted: the web never decides it. A create is never offered it: it takes no
+ * `accept`, and its size, the one rule it is judged on, is changed in this dialog.
+ */
+function refusedSave(
+  failure: ApiFailure,
+  said: string | null,
+  form: TeamForm,
+  ofTeam: boolean,
+  t: Translate,
+): Refused {
+  const findings = compositionRefusal(failure);
+  if (!findings?.length) return { text: said, accept: null };
+  const lines = findings.map((finding) => findingLine(finding, form.members, t));
+  const acceptable = ofTeam && findings.every((finding) => finding.acceptable);
+  return {
+    text: [t('organizer.teams.composition.refused'), ...lines].join(' '),
+    accept: acceptable ? findings.map((finding) => finding.kind) : null,
+    form,
+  };
 }
 
 /**
@@ -45,32 +90,30 @@ export function TeamDialog(props: TeamDialogProps) {
   const [form, setForm] = useState<TeamForm>(() => formOf(team, defaultSize));
   const [loaded, setLoaded] = useState<Team | null>(team);
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Refused | null>(null);
 
-  async function submit() {
+  async function submit(accept?: TeamRuleKind[]) {
     setBusy(true);
-    const done = await onSubmit(form, loaded);
+    const done = await onSubmit(form, loaded, accept);
     setBusy(false);
     if (!done.ok && 'membersSaved' in done) setLoaded(done.membersSaved);
-    if (done.ok) onClose();
-    else setRefusal(refusalOf(done, loaded !== null));
+    if (done.ok) return onClose();
+    const ofTeam = loaded !== null;
+    setRefused(refusedSave(done.failure, refusalOf(done, ofTeam), form, ofTeam, t));
   }
 
   const footer = (
-    <>
-      <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
-        {t('actions.cancel')}
-      </Button>
-      <Button size="sm" onClick={() => void submit()} disabled={busy || !form.name.trim()}>
-        {team ? t('actions.save') : t('actions.add')}
-      </Button>
-    </>
+    <DialogFooter
+      busy={busy}
+      isNew={!team}
+      canSave={Boolean(form.name.trim())}
+      accept={refused?.form === form ? (refused.accept ?? null) : null}
+      onCancel={onClose}
+      onSave={(accept) => void submit(accept)}
+    />
   );
-  const title = team
-    ? t('organizer.teams.editTitle', { name: team.name })
-    : t('organizer.teams.createTitle');
   return (
-    <Modal open onClose={onClose} busy={busy} title={title} footer={footer}>
+    <Modal open onClose={onClose} busy={busy} title={titleOf(team, t)} footer={footer}>
       <div className="space-y-4">
         <TeamFields form={form} onChange={setForm} />
         <Seats loaded={loaded} teams={teams} form={form} onChange={setForm} />
@@ -81,12 +124,47 @@ export function TeamDialog(props: TeamDialogProps) {
             readOnly={busy}
             onUpload={onLogo.upload}
             onRemove={onLogo.remove}
-            onRefused={(r) => setRefusal(typeof r === 'string' ? t(r) : refusalOf(r, true))}
+            onRefused={(r) =>
+              setRefused({ text: typeof r === 'string' ? t(r) : refusalOf(r, true) })
+            }
           />
         )}
-        <PageAlert outcome={refusal ? errorOutcome(refusal) : null} />
+        <PageAlert outcome={refused?.text ? errorOutcome(refused.text) : null} />
       </div>
     </Modal>
+  );
+}
+
+/** Cancel, "Save and accept" after a refusal that offers it (`accept`), and Save. */
+function DialogFooter(props: {
+  busy: boolean;
+  isNew: boolean;
+  canSave: boolean;
+  accept: TeamRuleKind[] | null;
+  onCancel: () => void;
+  onSave: (accept?: TeamRuleKind[]) => void;
+}) {
+  const { busy, accept, onSave } = props;
+  const { t } = useI18n();
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={props.onCancel} disabled={busy}>
+        {t('actions.cancel')}
+      </Button>
+      {accept && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onSave(accept)}
+          disabled={busy || !props.canSave}
+        >
+          {t('organizer.teams.composition.saveAndAccept')}
+        </Button>
+      )}
+      <Button size="sm" onClick={() => onSave()} disabled={busy || !props.canSave}>
+        {props.isNew ? t('actions.add') : t('actions.save')}
+      </Button>
+    </>
   );
 }
 

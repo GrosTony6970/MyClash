@@ -74,7 +74,7 @@ describe('findingLine', () => {
     };
     expect(line(both)).toBe('Ben, Chloé: rating outside 1400 to 1700.');
     expect(findingLine(finding(both), LYON, fr)).toBe(
-      'Ben, Chloé : note hors de la plage 1400 à 1700.',
+      'Ben, Chloé : note hors de la plage de 1400 à 1700.',
     );
   });
 

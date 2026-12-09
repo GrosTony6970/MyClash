@@ -419,15 +419,26 @@ export const organizer = {
       ratingNotTaken: '{names}: no rating taken. Refresh the ratings.',
       noWeapon: 'The tournament has no weapon: no rating can be read.',
       ratingsWhenNamed: '(ratings when named)',
+      acceptedLine: '(accepted)',
       refresh: 'Refresh ratings',
       refreshed: '{count} rating(s) read again.',
       acceptedMoved: 'Accepted teams whose numbers moved: {names}.',
       refreshError: 'Could not refresh the ratings.',
+      // A refused save and "Accept as it is" (slice 7a, T11; Calls 15, 33, 36).
+      refused: 'This team breaks a team rule:',
+      refusedNoDetail: 'This team breaks a team rule.',
+      saveAndAccept: 'Save and accept',
+      accept: 'Accept as it is',
+      acceptHelp: 'For this roster only. A change of its members or of the rule cancels it.',
+      ratingsNotRead:
+        'HEMA Ratings could not be read. The new members have no rating taken: press "Refresh ratings" later.',
       refusal: {
         frozen: 'The Pools or the bracket are drawn: the ratings stay as they were.',
         noRating: 'This tournament has no rating rule or no weapon: there is no rating to read.',
         notSynced:
           'HEMA Ratings has not been read yet on this server. Try again after the nightly update.',
+        ruleHolds: 'This rule holds now: there is nothing to accept.',
+        notAcceptable: 'This team has not fought yet: change its size with "Edit".',
       },
     },
   },

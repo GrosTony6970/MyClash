@@ -215,8 +215,10 @@ describe('"Refresh ratings" (Call 7)', () => {
       answer,
     );
     expect(rowOf('Nantes').textContent).toContain('Accepted by the organiser');
+    expect(rowOf('Nantes').textContent).not.toContain('Accept as it is');
     await press('Refresh ratings');
     expect(rowOf('Nantes').textContent).toContain('Breaks a rule');
+    expect(rowOf('Nantes').textContent).toContain('Accept as it is');
     expect(body().textContent).toContain('2 rating(s) read again.');
     expect(body().textContent).not.toContain('Accepted teams whose numbers moved');
   });
@@ -288,5 +290,76 @@ describe('a refused refresh, in the reader’s words, never the server’s Engli
       'The stored team rules cannot be read. Save new ones to replace them.',
     );
     expect(body().textContent).not.toContain('An English reason the screen must not show.');
+  });
+});
+
+/** "Accept as it is" on a row (slice 7a T11; Calls 15, 34, 36). */
+describe('"Accept as it is" on Lyon’s row', () => {
+  const ACCEPT = `${TEAMS}/team-1/accept`;
+
+  it('sends the kinds of the rules it breaks, then reads the list again: "Accepted"', async () => {
+    let accepted = false;
+    const lyon = () => ({
+      ...LYON_OVER,
+      composition: accepted
+        ? judged('accepted', [{ ...OVER_CAP, accepted: true }])
+        : LYON_OVER.composition,
+    });
+    const answer = () => {
+      accepted = true;
+      return { ok: true, data: lyon() } as Answer;
+    };
+    await open(
+      reads([CAP], 'Longsword', () => [lyon()]),
+      answer,
+    );
+    const before = listReads();
+    await press('Accept as it is', rowOf('Lyon'));
+    expect(sent).toEqual([
+      { method: 'POST', path: ACCEPT, body: { kinds: ['team_rating_total'] } },
+    ]);
+    expect(listReads()).toBe(before + 1);
+    expect(rowOf('Lyon').textContent).toContain('Accepted by the organiser');
+    expect(hasButton('Accept as it is')).toBe(false);
+  });
+
+  // A refused acceptance in the reader's words, never the server's English.
+  it.each([
+    // The team fought no bout yet: its size changes with its row's "Edit" (Call 36).
+    ['team_rule_not_acceptable', 'This team has not fought yet: change its size with "Edit".'],
+    // The roster or the rules changed in another tab: the rule holds now.
+    ['team_rule_holds', 'This rule holds now: there is nothing to accept.'],
+    // The rules broken in another tab: said as such, not as "the rule holds".
+    [
+      'team_rules_unreadable',
+      'The stored team rules cannot be read. Save new ones to replace them.',
+    ],
+  ])('a 409 %s says "%s"', async (reason, sentence) => {
+    await open(reads([CAP], 'Longsword', [LYON_OVER]), conflict(reason));
+    await press('Accept as it is', rowOf('Lyon'));
+    expect(body().textContent).toContain(sentence);
+    expect(body().textContent).not.toContain('An English reason the screen must not show.');
+    if (reason !== 'team_rule_holds') {
+      expect(body().textContent).not.toContain('This rule holds now');
+    }
+  });
+
+  // The French names the button the row shows, « Modifier ».
+  it('a size not acceptable yet, read in French', async () => {
+    await open(reads([CAP], 'Longsword', [LYON_OVER]), conflict('team_rule_not_acceptable'), 'fr');
+    await press('Accepter telle quelle', rowOf('Lyon'));
+    expect(body().textContent).toContain(
+      "Cette équipe n'a pas encore combattu : changez sa taille avec « Modifier ».",
+    );
+    expect(hasButton('Modifier')).toBe(true);
+  });
+
+  it('is not offered on an archived Event', async () => {
+    await open({
+      ...reads([CAP], 'Longsword', [LYON_OVER]),
+      [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open 2026', status: 'archived' },
+    });
+    expect(rowOf('Lyon').textContent).toContain('Breaks a rule');
+    expect(hasButton('Accept as it is')).toBe(false);
   });
 });

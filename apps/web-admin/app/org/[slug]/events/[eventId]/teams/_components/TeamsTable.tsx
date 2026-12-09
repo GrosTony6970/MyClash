@@ -8,6 +8,7 @@ import {
   DataTableRow,
   TournamentColorDot,
 } from '@myclash/ui';
+import type { TeamRuleKind } from '@myclash/types/team-rules';
 import type { Team } from '../team-form';
 import { TeamLogo } from './TeamLogoField';
 import { TeamRulesCell } from './TeamRulesCell';
@@ -18,6 +19,8 @@ interface TeamsTableProps {
   readOnly: boolean;
   onEdit: (team: Team) => void;
   onDelete: (team: Team) => void;
+  /** "Accept as it is" on a row (slice 7a, Call 15). */
+  onAccept: (team: Team, kinds: TeamRuleKind[]) => Promise<void>;
 }
 
 /**
@@ -25,7 +28,7 @@ interface TeamsTableProps {
  * row's two actions. The "Team rules" column shows only when the list judges the teams: a
  * Tournament with no rule answers `composition: null` and looks as before (slice 7a, Call 17).
  */
-export function TeamsTable({ teams, readOnly, onEdit, onDelete }: TeamsTableProps) {
+export function TeamsTable({ teams, readOnly, onEdit, onDelete, onAccept }: TeamsTableProps) {
   const { t } = useI18n();
   const judged = teams.some((team) => team.composition !== null);
   return (
@@ -57,7 +60,10 @@ export function TeamsTable({ teams, readOnly, onEdit, onDelete }: TeamsTableProp
             <DataTableCell className="tabular-nums">{team.seed ?? '—'}</DataTableCell>
             {judged && (
               <DataTableCell>
-                <TeamRulesCell team={team} />
+                <TeamRulesCell
+                  team={team}
+                  onAccept={readOnly ? undefined : (kinds) => onAccept(team, kinds)}
+                />
               </DataTableCell>
             )}
             {!readOnly && (
