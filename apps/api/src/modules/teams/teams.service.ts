@@ -11,6 +11,7 @@ import { writeAcceptanceAudit } from './composition/accept-audit';
 import { compositionFor, compositionsOf } from './composition/composition-read';
 import { assertCreateSizeFits } from './composition/create-check';
 import { judgeMembersSave } from './composition/members-check';
+import { listForReader, type ContactQuestion } from './composition/withhold';
 import {
   memberRows,
   type CreateTeamDto,
@@ -97,14 +98,16 @@ export class TeamsService {
 
   /**
    * The Tournament's teams with their members and their verdict on its team rules, seeded first by
-   * seed, then by name.
+   * seed, then by name. A women finding reaches only a reader who may read contact fields: `contact`
+   * asks, at most once, and only when a team holds one (C12, `listForReader`).
    */
-  async list(tournamentId: string): Promise<TeamWire[]> {
+  async list(tournamentId: string, contact: ContactQuestion): Promise<TeamWire[]> {
     const rosters = await this.rosters({ tournamentIds: [tournamentId] });
     const compositions = await compositionsOf(this.supabase.service, rosters);
-    return rosters
+    const wires = rosters
       .sort(bySeedThenName)
       .map((roster) => teamWireOf(roster, compositionFor(compositions, roster.teamId)));
+    return listForReader(wires, contact);
   }
 
   /**

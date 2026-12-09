@@ -419,7 +419,9 @@ export const organizer = {
       clubMixed: "{best} d'un même club sur les places : au plus {max}.",
       women: 'Femmes sur les places : {count} ; au moins {min}.',
       genderUnknown:
-        '{names} : genre non connu. Renseignez-le sur la personne, ou demandez-lui de le renseigner sur son profil.',
+        "{names} : genre non connu. Renseignez-le sur la personne ; si l'inscription est liée à un compte, la personne titulaire du compte peut aussi le renseigner sur son profil.",
+      // Une constatation « femmes » retirée pour un membre qui ne peut pas lire un genre (7b, C12).
+      withheld: "Une autre règle d'équipe est à vérifier. Seuls les organisateurs voient laquelle.",
       memberAbove: '{names} : note au-dessus de {max}.',
       memberBelow: '{names} : note en dessous de {min}.',
       memberOutside: '{names} : note hors de la plage de {min} à {max}.',

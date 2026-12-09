@@ -110,10 +110,10 @@ describe('findingLine', () => {
       reason: 'gender_unknown',
     });
     expect(findingLine(unknown, paris, fr)).toBe(
-      'Zoé : genre non connu. Renseignez-le sur la personne, ou demandez-lui de le renseigner sur son profil.',
+      "Zoé : genre non connu. Renseignez-le sur la personne ; si l'inscription est liée à un compte, la personne titulaire du compte peut aussi le renseigner sur son profil.",
     );
     expect(findingLine(unknown, paris, en)).toBe(
-      'Zoé: gender not known. Set it on the Person, or ask them to set it on their profile.',
+      'Zoé: gender not known. Set it on the Person; a Fighter whose entry is linked to their account can also set it on their profile.',
     );
   });
 });

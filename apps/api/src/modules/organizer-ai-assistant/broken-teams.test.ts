@@ -250,6 +250,48 @@ describe('the team rules line of the drafts', () => {
     },
   );
 
+  // C12 (slice 7b): one of the doors a women finding could take. The draft names the team, and
+  // carries no kind and no gender. Lyon: Anna and Ben, two men; Paris: Eve, a woman, and Fay.
+  const WOMEN_T = id(6);
+  const women = tournament(WOMEN_T, 'team', [{ kind: 'women', min: 1 }]);
+  const entry = (pid: string, gender: string) => ({
+    id: pid,
+    gender_category: gender,
+    claimed_by_user_id: null,
+    global_persons: null,
+  });
+  const PEOPLE: TableSeed = {
+    rows: [entry('anna', 'man'), entry('ben', 'man'), entry('eve', 'woman'), entry('fay', 'man')],
+  };
+  const womenFlagsOf = (persons: TableSeed) => {
+    const db = seeded({
+      tournaments: { rows: [women] },
+      teams: {
+        rows: [team('Lyon', WOMEN_T, ['anna', 'ben']), team('Paris', WOMEN_T, ['eve', 'fay'])],
+      },
+      persons,
+    });
+    const named = [
+      { id: WOMEN_T, name: WOMEN_T, entrant_kind: 'team', team_rules: women.team_rules },
+    ];
+    return draftsBreakingTeamRules(
+      db.service as never,
+      [draft('d-women', [pools(WOMEN_T)])],
+      named,
+    );
+  };
+
+  it('names Lyon, broken by the women rule (two men), by its name alone; not Paris', async () => {
+    expect(await womenFlagsOf(PEOPLE)).toEqual(new Map([['d-women', ['Lyon']]]));
+  });
+
+  // Closing review 7b, part 2 m4: read as "nobody known", a failed gender read named both teams
+  // for missing data.
+  it('answers null when the genders cannot be read', async () => {
+    const failed: TableSeed = { data: null, error: { code: '08006', message: 'gone' } };
+    expect(await womenFlagsOf(failed)).toEqual(new Map([['d-women', null]]));
+  });
+
   it('answers null for a draft of two team Tournaments when one of them is not checked', async () => {
     const db = seeded();
 

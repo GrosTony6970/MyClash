@@ -246,6 +246,31 @@ export interface TeamComposition {
   findings: TeamRuleFinding[];
   /** The stored rules could not be read (`teamRulesOf` gave null). */
   rulesUnreadable: boolean;
+  /**
+   * A finding of a contact kind was taken out for this reader while it was open (C12, Call 56):
+   * the verdict still counts it. Absent: nothing was withheld.
+   */
+  withheld?: true;
+}
+
+/**
+ * Whether a kind's finding speaks of a contact field, the gender of a Person (rulings 1259, 1267):
+ * only a reader who may read contact fields receives such a finding (C12, Call 56). A closed
+ * record, as the judges are: a new kind does not compile until it says whether it does (a rule on
+ * the birth date would).
+ */
+export const CONTACT_RULE_KINDS: Readonly<Record<TeamRuleKind, boolean>> = {
+  size: false,
+  reserves: false,
+  club_same: false,
+  club_mixed: false,
+  women: true,
+  member_rating: false,
+  team_rating_total: false,
+};
+
+export function isContactRuleKind(kind: TeamRuleKind): boolean {
+  return CONTACT_RULE_KINDS[kind];
 }
 
 /**

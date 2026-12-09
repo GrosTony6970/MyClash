@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONTACT_RULE_KINDS,
   TEAM_RULE_KINDS,
   acceptableKindsFor,
   breakingVerdictOf,
   holdsRatingRule,
+  isContactRuleKind,
   teamRuleIssuesOf,
   teamRuleNumbersOf,
   teamRulesOf,
@@ -224,5 +226,15 @@ describe('breakingVerdictOf, the verdict a warning counts', () => {
     expect(breakingVerdictOf(of('incomplete'))).toBeNull();
     expect(breakingVerdictOf(of('meets'))).toBeNull();
     expect(breakingVerdictOf(null)).toBeNull();
+  });
+});
+
+describe('the contact kinds (C12, Call 56)', () => {
+  it('are the women rule alone: no other kind speaks of a contact field', () => {
+    expect(TEAM_RULE_KINDS.filter(isContactRuleKind)).toEqual(['women']);
+  });
+
+  it('decide for every kind, and for nothing else (closing review 7b, part 2 m1)', () => {
+    expect(Object.keys(CONTACT_RULE_KINDS).sort()).toEqual([...TEAM_RULE_KINDS].sort());
   });
 });

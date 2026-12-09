@@ -24,6 +24,8 @@ const lyon = {
   color: 'red',
   logo_url: null,
 };
+/** The list as an organiser reads it: every finding (C12). */
+const ORGANISER = async () => true;
 const REFUSED_BODY = { code: 'database_refused', message: 'The database refused this request.' };
 
 const failed = (code: string | undefined, message: string): ChainResult => ({
@@ -56,7 +58,9 @@ const failureOf = (work: Promise<unknown>) => work.catch((e: unknown) => e);
 describe('a team door the database fails', () => {
   it('a failed page of the rosters is a fault in our words, never an empty list', async () => {
     quietFailedCalls();
-    const error = await failureOf(setup(failed(undefined, 'connection reset')).list(T_A));
+    const error = await failureOf(
+      setup(failed(undefined, 'connection reset')).list(T_A, ORGANISER),
+    );
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe('a paged read of the team rosters: no code');
   });
@@ -64,7 +68,7 @@ describe('a team door the database fails', () => {
   it('a page of the rosters the database refused is the 400 database_refused', async () => {
     quietFailedCalls();
     const teams = setup(failed('22P02', 'invalid input syntax for type uuid: "x"'));
-    const error = await failureOf(teams.list(T_A));
+    const error = await failureOf(teams.list(T_A, ORGANISER));
     expect(error).toBeInstanceOf(BadRequestException);
     expect((error as BadRequestException).getResponse()).toEqual(REFUSED_BODY);
   });
