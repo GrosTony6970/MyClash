@@ -11,6 +11,7 @@ export const EVENT = '6f9619ff-8b86-4011-b42d-00c04fc964ff';
 export const OTHER_EVENT = '0b5e2c1a-3d4f-4e6a-9b8c-7d6e5f4a3b2c';
 export const ORG = 'org-1';
 export const USER = 'user-7';
+const DURING_EVENT = new Date('2026-11-07T15:02:00Z');
 
 /** When photo `n` arrived, in PostgREST's own shape: photo 0 is the newest, one second apart. */
 export function arrivedAt(n: number): string {
@@ -97,6 +98,9 @@ export function moderation(options: ModerationSetup = {}) {
     store,
     queue as never,
   );
+  // The Event's first day. The real clock passed the photos' deletion instant (2026-12-08 23:00
+  // UTC) and then every queue read came back empty; a test that moves the clock sets it again.
+  service.now = () => DURING_EVENT;
   return { service, organiser: asOrganiser(service), supabase, orgs, staff, store, queue };
 }
 
