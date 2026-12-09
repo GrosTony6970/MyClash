@@ -402,6 +402,37 @@ export const organizer = {
           "Les notes dépendent de l'arme, et ce tournoi n'en a pas. Choisissez son arme dans l'onglet Bases, ou retirez les règles de note.",
       },
     },
+    // Le verdict de chaque équipe sur l'écran Équipes, et « Relire les notes » (7a, T10).
+    composition: {
+      column: "Règles d'équipe",
+      meets: 'Respecte les règles',
+      incomplete: 'Incomplète',
+      breaks: 'Enfreint une règle',
+      missing: 'Données manquantes',
+      accepted: "Acceptée par l'organisateur",
+      size: 'Taille {size} : de {min} à {max}.',
+      reserves: '{count} remplaçant(s) : au plus {max}.',
+      clubSame: "{best} d'un même club sur les places : au moins {min}.",
+      clubMixed: "{best} d'un même club sur les places : au plus {max}.",
+      memberAbove: '{names} : note au-dessus de {max}.',
+      memberBelow: '{names} : note en dessous de {min}.',
+      memberOutside: '{names} : note hors de la plage {min} à {max}.',
+      total: 'Note totale {total} des {count} meilleurs : au plus {max}.',
+      ratingNotTaken: '{names} : aucune note prise. Relisez les notes.',
+      noWeapon: "Le tournoi n'a pas d'arme : aucune note ne peut être lue.",
+      ratingsWhenNamed: '(notes prises à la nomination)',
+      refresh: 'Relire les notes',
+      refreshed: '{count} note(s) relue(s).',
+      acceptedMoved: 'Équipes acceptées dont les nombres ont changé : {names}.',
+      refreshError: 'Impossible de relire les notes.',
+      refusal: {
+        frozen: 'Les poules ou le tableau sont tirés : les notes restent comme elles étaient.',
+        noRating:
+          "Ce tournoi n'a pas de règle de note ou pas d'arme : il n'y a aucune note à lire.",
+        notSynced:
+          "HEMA Ratings n'a pas encore été lu sur ce serveur. Réessayez après la mise à jour de la nuit.",
+      },
+    },
   },
   penaltyReviews: {
     title: 'Révisions de pénalités',

@@ -21,6 +21,12 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_members_cap: 'organizer.teams.refusal.membersCap',
     team_member_elsewhere: 'organizer.teams.refusal.memberElsewhere',
     team_bout_running: 'organizer.teams.refusal.boutRunning',
+    // "Refresh ratings" (slice 7a, Calls 7, 10, 42). `team_rule_no_rating` too, though the button
+    // hides then: the weapon cleared in another tab still reaches it.
+    ratings_frozen_by_draw: 'organizer.teams.composition.refusal.frozen',
+    team_rule_no_rating: 'organizer.teams.composition.refusal.noRating',
+    hema_ratings_not_synced: 'organizer.teams.composition.refusal.notSynced',
+    team_rules_unreadable: 'organizer.teams.rules.unreadable',
   },
   code: {
     team_size_required: 'organizer.teams.refusal.sizeRequired',

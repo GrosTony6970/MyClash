@@ -76,7 +76,26 @@ describe('the team bodies', () => {
     );
     expect(
       teamTournamentOf({ id: 'tt-1', name: 'Team', entrant_kind: 'team', team_default_size: 3 }),
-    ).toEqual({ id: 'tt-1', name: 'Team', color: null, teamDefaultSize: 3, teamDuels: null });
+    ).toEqual({
+      id: 'tt-1',
+      name: 'Team',
+      color: null,
+      teamDefaultSize: 3,
+      teamDuels: null,
+      teamRules: null,
+      weapon: null,
+    });
+  });
+
+  // "Refresh ratings" needs a rating rule and a weapon (slice 7a, Call 7).
+  it('reads a team Tournament’s team rules and weapon; an empty weapon is none', () => {
+    const cap = { kind: 'team_rating_total', max: 4500, unratedAs: 1200 };
+    const row = { id: 'tt-1', name: 'Team', entrant_kind: 'team', team_rules: [cap] };
+    expect(teamTournamentOf({ ...row, weapon: 'Longsword' })).toMatchObject({
+      teamRules: [cap],
+      weapon: 'Longsword',
+    });
+    expect(teamTournamentOf({ ...row, weapon: '' })?.weapon).toBeNull();
   });
 
   // The Teams screen's "Paris has 3 seats for 4 duels" (slice 6 plan, Q2, B11a).

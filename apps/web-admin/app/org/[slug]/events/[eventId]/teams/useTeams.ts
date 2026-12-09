@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiFailure } from '@myclash/api-client';
+import type { TeamRatingsRefreshAnswer } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
 import {
   membersBody,
@@ -120,8 +121,8 @@ export function useTeams(tournamentId: string) {
   const list = useTeamList(tournamentId);
   const base = `/api/v1/tournaments/${tournamentId}/teams`;
   type Init = Parameters<typeof apiRequest>[2];
-  const send = async (path: string, init: Init) => {
-    const r = await apiRequest<Team>(apiUrl, `${base}${path}`, init);
+  const send = async <T = Team>(path: string, init: Init) => {
+    const r = await apiRequest<T>(apiUrl, `${base}${path}`, init);
     await list.reload();
     return r;
   };
@@ -153,6 +154,8 @@ export function useTeams(tournamentId: string) {
     create: (body: Record<string, unknown>) => write('', { method: 'POST', body }),
     save,
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
+    /** "Refresh ratings" (slice 7a, Call 7): its answer, and the list read again. */
+    refreshRatings: () => send<TeamRatingsRefreshAnswer>('/refresh-ratings', { method: 'POST' }),
     /** A team's logo: an upload (multipart, as the Tournament logo), or a removal (null). */
     logoOf: (teamId: string) => ({
       upload: (file: File) => {
