@@ -137,6 +137,28 @@ describe('adding walk-ins', () => {
     expect(document.body.textContent).toContain('Added Ana Red.');
   });
 
+  // Slice 7b: before it, Marc could set a gender on an entry only through a CSV.
+  it('sends the gender Marc chose for Yann: its stored value, not its words', async () => {
+    await openAdd();
+    typeName('Yann', 'Morel');
+    act(() => type(inWindow<HTMLSelectElement>('select[aria-label="Gender"]'), 'man'));
+    await press('persons-add-another');
+    expect(page.writes()).toEqual([ADD_PERSON]);
+    const post = vi
+      .mocked(apiRequest)
+      .mock.calls.find(([, path, init]) => init?.method === 'POST' && path.endsWith('/persons'));
+    expect(post![2]!.body).toMatchObject({ givenName: 'Yann', genderCategory: 'man' });
+  });
+
+  it('"Save and add another" clears the gender: the next walk-in starts at "Not said"', async () => {
+    await openAdd();
+    typeName('Yann', 'Morel');
+    act(() => type(inWindow<HTMLSelectElement>('select[aria-label="Gender"]'), 'man'));
+    await press('persons-add-another');
+    expect(dialogs()).toHaveLength(1);
+    expect(inWindow<HTMLSelectElement>('select[aria-label="Gender"]').value).toBe('');
+  });
+
   it('"Save and add another" keeps the Tournaments ticked and clears the person', async () => {
     await openAdd();
     act(() => tick().click());

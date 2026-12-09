@@ -182,11 +182,11 @@ It shares the product palette **by copy, not by import**. Of the thirteen colour
 
 **Rule broken:** Components — build from `@myclash/ui`.
 
-| Style                     | What                                                                                                                                                                | Where                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `@myclash/ui` `Input`     | **Dark** field (`bg-gray-900 border-gray-700 text-white`, red-600 focus). Uses `gray-*` while the whole system uses `slate-*`/`stone-*`. Predates the token system. | **Nowhere.** Exported from the barrel, rendered by no app or package (2026-11-17). This row used to say "~15 uses in light admin pages". |
-| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                                                                                                        | The design-system page and three organiser Workshops panels (five call sites; see D5). Every other admin form hand-rolls its field.      |
-| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent`                                                                              | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached      |
+| Style                     | What                                                                                                                                                                | Where                                                                                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@myclash/ui` `Input`     | **Dark** field (`bg-gray-900 border-gray-700 text-white`, red-600 focus). Uses `gray-*` while the whole system uses `slate-*`/`stone-*`. Predates the token system. | **Nowhere.** Exported from the barrel, rendered by no app or package (2026-11-17). This row used to say "~15 uses in light admin pages".                                                                                                                           |
+| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                                                                                                        | 17 call sites in 8 files (2026-12-09; see D5): the design-system page, three organiser Workshops panels, the Teams screen's team fields and members, the Team rules tab, and the gender select of the Person dialogs. Every other admin form hand-rolls its field. |
+| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent`                                                                              | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached                                                                                                                                |
 
 The third row keeps growing, which is the cost of leaving the decision open. Each of these is a
 field helper local to one feature, written since the entry was opened:
@@ -200,6 +200,12 @@ field helper local to one feature, written since the entry was opened:
   a local `INPUT` on `bg-background`.
 - **The runtime-health alert settings** —
   `apps/web-admin/app/admin/system-versions/RuntimeHealthCard.tsx:444`, a local `inputClass`.
+
+One form now mixes the two. The add and edit dialogs of a Person
+(`apps/web-admin/app/org/[slug]/events/[eventId]/persons/page.tsx`) hand-roll every label as
+sentence-case `text-xs`, except the gender select (slice 7b, 2026-12-09), which sits on `FormField`
+(`persons/_components/GenderSelect.tsx`) with its uppercase label. The select's box matches its
+neighbours' (`rounded-lg py-1.5 focus:ring-accent`); only the label differs.
 
 **Why not fixed:** needs a real decision (extend `FormField` to cover dark and the public app? retire `Input`?), not a sweep.
 
