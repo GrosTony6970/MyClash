@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { teamRulesOf, type TeamComposition, type TeamRule } from '@myclash/types/team-rules';
 import { databaseFailed } from '../../../common/database-failed';
@@ -25,6 +26,8 @@ import {
  * The reads are not one transaction: a save between two of them shows a mixed verdict for one
  * read, and the next read is whole (the plan's race 6).
  */
+
+const logger = new Logger('TeamCompositionRead');
 
 const TOURNAMENT_SELECT = 'id, weapon, team_rules, ruleset_config';
 /** `id` for the paging by id (`readEveryRowById`). */
@@ -78,7 +81,9 @@ async function tournamentsOf(
   );
 }
 
-const isClubRule = (rule: TeamRule) => rule.kind === 'club_same' || rule.kind === 'club_mixed';
+/** A rule that reads the members' Clubs: the Clubs are read only for one (here and at a save). */
+export const isClubRule = (rule: TeamRule) =>
+  rule.kind === 'club_same' || rule.kind === 'club_mixed';
 
 /** Rows grouped by their team. */
 function byTeam<R extends { team_id: string }, T>(rows: readonly R[], map: (row: R) => T) {
@@ -163,6 +168,13 @@ export async function judgementsOf(
   const judgements = new Map<string, TeamJudgement>();
   if (rosters.length === 0) return judgements;
   const tournaments = read ?? (await tournamentsOf(db, rosters));
+  // A Tournament deleted between the rosters' read and its own: its teams cannot be judged.
+  const lost = rosters.filter((roster) => !tournaments.has(roster.tournamentId));
+  if (lost.length > 0) {
+    logger.warn(
+      `the team rules of ${lost.length} team(s) were not checked: their Tournament was not read`,
+    );
+  }
   const rulesOf = (roster: TeamRoster) => tournaments.get(roster.tournamentId)?.rules ?? null;
   const ruled = rosters.filter((roster) => (rulesOf(roster)?.length ?? 0) > 0);
   // A list that cannot be read (null) holds no Club rule: nothing more is read for it (Call 10).

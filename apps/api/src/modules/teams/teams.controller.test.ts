@@ -63,8 +63,10 @@ beforeEach(() => {
     replaceMembers: vi.fn(async () => ({})),
     remove: vi.fn(async () => undefined),
     uploadLogo: vi.fn(async () => ({ url: 'u' })),
-    // `TeamCompositionService.accept`: the same record stands in for both services.
+    // `TeamCompositionService.accept` and `.refreshRatings`: the same record stands in for both
+    // services.
     accept: vi.fn(async () => ({})),
+    refreshRatings: vi.fn(async () => ({ members: 0, acceptedMoved: [] })),
   };
   // The token IS the user id here; no token at all is the anonymous caller.
   const supabase = {
@@ -137,6 +139,14 @@ const ROUTES: Route[] = [
     call: (r, t = TOURNAMENT_A) => controller.accept(t, LYON, ACCEPT, r),
     // The editor's own id: the acceptance is stored as hers.
     handed: [TOURNAMENT_A, LYON, ['team_rating_total'], 'u-editor-a'],
+  },
+  {
+    // "Refresh ratings": a read-only member is refused here, so no snapshot is read and nothing
+    // is written (the service is never reached).
+    name: 'refreshRatings',
+    bar: 'change',
+    call: (r, t = TOURNAMENT_A) => controller.refreshRatings(t, r),
+    handed: [TOURNAMENT_A],
   },
   {
     name: 'remove',

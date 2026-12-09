@@ -187,7 +187,9 @@ describe('the archived-Event lock, API-wide', () => {
     // opted out as a line-up's is.
     // 211: a team's "Accept as it is" `POST …/teams/:teamId/accept` (slice 7a T7), placed by its
     // Tournament.
-    expect(placed).toHaveLength(211);
+    // 212: a team Tournament's "Refresh ratings" `POST …/teams/refresh-ratings` (slice 7a T8),
+    // placed by its Tournament.
+    expect(placed).toHaveLength(212);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

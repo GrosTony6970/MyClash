@@ -22,7 +22,7 @@ import {
   type TeamFactsInput,
 } from './facts';
 import { acceptanceKeysOf } from './keys';
-import type { RulesOf } from './composition-read';
+import { isClubRule, type RulesOf } from './composition-read';
 import { acceptancesOf, frozenOf, personsOf, tournamentOf, type PersonRow } from './members-reads';
 import { snapshotHeld } from './snapshot-held';
 
@@ -34,13 +34,15 @@ import { snapshotHeld } from './snapshot-held';
  * - No rule, or a stored list that cannot be read: nothing more is read, nothing is sent (Calls 10,
  *   17). An unreadable list holds no rule, so it refuses nothing.
  * - The sent Persons are read within the Tournament's Event only (Call 18): a Person of another
- *   Event counts as no Club and unrated, and the function then refuses her by name.
+ *   Event counts as no Club and unrated, and the function then refuses her by name. They are read
+ *   only for a Club rule or a rating rule: size and Reserves rules need neither.
  * - With a rating rule and a weapon: the members not taken (`teamFactsOf`'s one rule: no row of
  *   the weapon in force) are rated strictly, and exactly those rows are sent. A kept member keeps
  *   her frozen rating (1223). A snapshot that cannot be read sends no row: those members stay "not
  *   taken" and the answer says `ratingsNotRead` (Call 33). So does no snapshot row at all, before
- *   the first sync on this stack (Call 42): "unrated" would be false. With nobody to rate, no
- *   snapshot is read.
+ *   the first sync on this stack (Call 42): "unrated" would be false. A member with no HEMA
+ *   Ratings id is unrated whatever the snapshot says: her row is sent in every case. With nobody
+ *   to rate, or nobody with an id, no snapshot is read.
  * - A finding that breaks refuses the save (409 `team_composition`), unless it is accepted, or the
  *   body accepts it and it may be accepted now (`acceptable`, Call 36). `missing` and `incomplete`
  *   never refuse (1219).
@@ -102,10 +104,14 @@ export async function judgeMembersSave(
     return { ratings: [], accepts: [], ratingsNotRead: false, tournament: read };
   }
   const { dto } = save;
-  const persons = await personsOf(deps.db, tournament.event_id, [
-    ...dto.seats.map((seat) => seat.personId),
-    ...dto.reserves,
-  ]);
+  // The Persons hold the Clubs and the HEMA Ratings ids: a size or Reserves rule needs neither.
+  const needsPersons = rules.some(isClubRule) || holdsRatingRule(rules);
+  const persons = needsPersons
+    ? await personsOf(deps.db, tournament.event_id, [
+        ...dto.seats.map((seat) => seat.personId),
+        ...dto.reserves,
+      ])
+    : [];
   const input: TeamFactsInput = {
     tournament,
     size: dto.size,
@@ -153,9 +159,27 @@ async function ratingsOf(
   if (toRate.length === 0) return { frozen, fresh: new Map(), sent: [], notRead: false };
   const hemaIdOf = new Map(persons.map((person) => [person.id, eventHemaRatingsId(person)]));
   const hemaIds = toRate.flatMap((personId) => hemaIdOf.get(personId) ?? []);
+  /** `personIds` rated from `byHemaId`: a member with no HEMA Ratings id is unrated (null). */
+  const takenOf = (personIds: string[], byHemaId: ReadonlyMap<string, number>): Rated => {
+    const ratingOf = (personId: string) => {
+      const hemaId = hemaIdOf.get(personId);
+      return (hemaId ? byHemaId.get(hemaId) : undefined) ?? null;
+    };
+    const sent = personIds.map((personId) => ({
+      person_id: personId,
+      weapon,
+      rating: ratingOf(personId),
+    }));
+    const fresh = new Map(sent.map((row) => [row.person_id, row.rating]));
+    return { frozen, fresh, sent, notRead: false };
+  };
+  // Nobody to rate has an id: each is unrated whatever the snapshot says, and none is read.
+  if (hemaIds.length === 0) return takenOf(toRate, new Map());
   const notRead = (why: string): Rated => {
     logger.warn(`ratings not taken at a team roster save, ${why}`);
-    return { frozen, fresh: new Map(), sent: [], notRead: true };
+    // Only the members with an id wait for the snapshot; those with none are unrated already.
+    const noId = toRate.filter((personId) => !hemaIdOf.get(personId));
+    return { ...takenOf(noId, new Map()), notRead: true };
   };
   let byHemaId: Map<string, number>;
   try {
@@ -165,17 +189,7 @@ async function ratingsOf(
     if (!isFailedRead(error)) throw error;
     return notRead(`the snapshot could not be read: ${storedReason(error)}`);
   }
-  const ratingOf = (personId: string) => {
-    const hemaId = hemaIdOf.get(personId);
-    return (hemaId ? byHemaId.get(hemaId) : undefined) ?? null;
-  };
-  const fresh = new Map(toRate.map((personId) => [personId, ratingOf(personId)]));
-  const sent = toRate.map((personId) => ({
-    person_id: personId,
-    weapon,
-    rating: ratingOf(personId),
-  }));
-  return { frozen, fresh, sent, notRead: false };
+  return takenOf(toRate, byHemaId);
 }
 
 /**

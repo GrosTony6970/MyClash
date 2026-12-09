@@ -128,6 +128,18 @@ describe('the most duels of the series (ruling 1316)', () => {
     ]);
   });
 
+  it('one read, four builds of its facts (a roster save): one warning; the next read warns again', () => {
+    const said = warningsOf('TeamFacts');
+    const read = { weapon: 'rapier', ruleset_config: { matchFormat: { teamDuels: 'x' } } };
+    for (let build = 0; build < 4; build += 1) {
+      expect(teamFactsOf(lyon({ tournament: read })).mostDuels).toBeNull();
+    }
+    expect(said()).toHaveLength(1);
+    // The next read fetches the same stored format as a new object.
+    teamFactsOf(lyon({ tournament: structuredClone(read) }));
+    expect(said()).toHaveLength(2);
+  });
+
   it('no series of duels: null, and the most duels are never asked', () => {
     // A format that parses: the null below is not the `catch`'s.
     expect(normalizeMatchFormatConfig({ pointCap: 5 }).teamDuels).toBeUndefined();

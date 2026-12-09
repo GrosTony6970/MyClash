@@ -52,6 +52,19 @@ export interface TeamWire {
 export type TeamMembersAnswer = TeamWire & { ratingsNotRead: boolean };
 
 /**
+ * "Refresh ratings"' answer (`POST tournaments/:id/teams/refresh-ratings`, slice 7a, Call 7): how
+ * many ratings were written, and the teams accepted before and after whose numbers moved (C5). A
+ * team whose acceptance the refresh cancelled (Call 34) is not in that list: the Teams list shows
+ * it "Breaks a rule" again.
+ */
+export interface TeamRatingsRefreshAnswer {
+  /** The rows the database wrote: a member who left her team since the read gets none (Call 37). */
+  members: number;
+  /** Team names. */
+  acceptedMoved: string[];
+}
+
+/**
  * One named member of a team, as referee rule 8 reads the schedule board's input
  * (`GET events/:eventId/referee-match-assignments`, `teamMembers`). A member with no Global Person
  * is not in the list: two of them would be one person.

@@ -121,6 +121,43 @@ export function teamRuleNotAcceptable(kind: string): ConflictException {
   });
 }
 
+// ── "Refresh ratings" (slice 7a T8, Call 7) ──────────────────────────────────────
+
+/** The Tournament holds no rating rule, or no weapon: there is no rating to read. */
+export function teamRuleNoRating(): ConflictException {
+  return new ConflictException({
+    reason: 'team_rule_no_rating',
+    message: 'This Tournament has no rating rule or no weapon: there is no rating to read.',
+  });
+}
+
+/** A Pool or the bracket holds a team: the ratings taken stay as they were (ruling 1223). */
+export function ratingsFrozenByDraw(): ConflictException {
+  return new ConflictException({
+    reason: 'ratings_frozen_by_draw',
+    message: 'The Pools or the bracket are drawn: the ratings stay as they were.',
+  });
+}
+
+/** No HEMA Ratings snapshot on this stack yet: nothing can be read, nothing is written (Call 42). */
+export function hemaRatingsNotSynced(): ConflictException {
+  return new ConflictException({
+    reason: 'hema_ratings_not_synced',
+    message: 'HEMA Ratings has not been read on this server yet: refresh the ratings after a sync.',
+  });
+}
+
+/**
+ * "Refresh ratings" on a Tournament deleted meanwhile (a screen left open): a 404 whose `code` a
+ * screen words, and a message with no id in it.
+ */
+export function tournamentGone(): NotFoundException {
+  return new NotFoundException({
+    code: 'tournament_not_found',
+    message: 'This Tournament no longer exists.',
+  });
+}
+
 /** The stored list cannot be read (Call 10): no finding can be accepted. */
 export function teamRulesUnreadable(): ConflictException {
   return new ConflictException({

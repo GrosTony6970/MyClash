@@ -383,11 +383,12 @@ describe('the ratings a save takes', () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
-  it('a rule that reads no rating reads no snapshot at all', async () => {
+  it('a rule that reads no rating and no Club reads no snapshot and no Person', async () => {
     const reserves = { ...LYON_KEPT, tournament: { team_rules: [{ kind: 'reserves', max: 1 }] } };
     const { db, saved } = save({ ...reserves, snapshot: FAILED }, LYON, WITH_BEN);
     expect((await saved).ratingsNotRead).toBe(false);
     expect(argsOf(db)?.['p_ratings']).toEqual([]);
     expect(queriedTables(db.from)).not.toContain('hema_ratings_snapshots');
+    expect(queriedTables(db.from)).not.toContain('persons');
   });
 });

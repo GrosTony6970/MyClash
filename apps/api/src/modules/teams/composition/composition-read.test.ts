@@ -11,7 +11,7 @@ import type { TeamRule } from '@myclash/types/team-rules';
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../../common/log-reason';
 import { failCall, lostOf } from '../../../common/testing/failing-call';
-import { quietFailedCalls } from '../../../common/testing/quiet-failed-calls';
+import { quietFailedCalls, warningsOf } from '../../../common/testing/quiet-failed-calls';
 import {
   filtersFor,
   mockSupabase,
@@ -143,6 +143,16 @@ describe('what the judge reads', () => {
     expect(queriedTables(db.from)).toEqual(['tournaments']);
   });
 
+  it('a Tournament deleted after its rosters were read: missing data, said aloud', async () => {
+    const said = warningsOf('TeamCompositionRead');
+    const db = setup({ tournaments: { rows: [] } });
+    const compositions = await compositionsOf(db.service as never, [lyon(), paris]);
+    expect(compositions.get(LYON)).toMatchObject({ verdict: 'missing', rulesUnreadable: true });
+    expect(said()).toEqual([
+      'the team rules of 2 team(s) were not checked: their Tournament was not read',
+    ]);
+  });
+
   it('a failed read of the ratings is a fault in our words, never "no composition"', async () => {
     quietFailedCalls();
     const db = setup({ tournaments: tournament([cap(9000)]) });
@@ -191,6 +201,18 @@ describe('what the judge is handed', () => {
     });
     const composition = (await compositionsOf(db.service as never, [lyon()])).get(LYON);
     expect(composition?.findings[0]?.numbers).toEqual({ total: 4000, max: 9000, count: 4 });
+  });
+
+  it('a damaged format: the cap counts the seats, said once for the whole list, not per team', async () => {
+    const said = warningsOf('TeamFacts');
+    const db = setup({
+      tournaments: tournament([cap(9000)], { matchFormat: { teamDuels: 'x' } }),
+    });
+    const compositions = await compositionsOf(db.service as never, [lyon(), paris]);
+    expect(compositions.get(PARIS)?.findings[0]?.numbers).toMatchObject({ count: 3 });
+    expect(said()).toEqual([
+      "a Tournament's stored match format does not parse: the team rating cap counts the seats only",
+    ]);
   });
 
   it("Lyon's Reserve David of Paris Escrime: the Clubs reach the judge, and the seats meet", async () => {

@@ -1,17 +1,20 @@
 import {
   mockSupabase,
   type ChainResult,
+  type RpcAnswer,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { rosterKeyOf } from './composition/keys';
 import type { ReplaceTeamMembersDto } from './dto/teams.dto';
+import { TeamCompositionService } from './team-composition.service';
 import { TeamsService } from './teams.service';
 
 /**
- * A team Tournament for the members write's composition stories (slice 7a, T6): its Persons, their
- * Clubs and HEMA Ratings ids, a ratings snapshot, and `replace_team_members` played on the seeded
- * rows as 0304 writes them, so the answer read after the save shows what the save stored.
+ * A team Tournament for the composition stories (slice 7a: the members write T6, "Accept as it is"
+ * T7, "Refresh ratings" T8): its Persons, their Clubs and HEMA Ratings ids, a ratings snapshot, and
+ * `replace_team_members` and `refresh_team_member_ratings` played on the seeded rows as 0304 writes
+ * them, so the answer read after a write shows what it stored.
  * Invented first names; a HEMA Ratings id is `h-` and the name.
  */
 
@@ -41,6 +44,8 @@ const PEOPLE = {
   victor: { id: uuid('9'), club: 'club-lille' },
   hugo: { id: uuid('a'), club: 'club-nantes' },
   ines: { id: uuid('b'), club: 'club-nantes' },
+  farid: { id: uuid('c'), club: 'club-nantes' },
+  zoe: { id: uuid('f'), club: 'club-lyon' },
 } as const;
 export type Name = keyof typeof PEOPLE;
 export const P = Object.fromEntries(
@@ -48,6 +53,8 @@ export const P = Object.fromEntries(
 ) as Record<Name, string>;
 const nameOf = (personId: string) =>
   Object.keys(PEOPLE).find((name) => P[name as Name] === personId) ?? 'Nobody';
+/** Zoé has no HEMA Ratings id: she is unrated whatever the snapshot says. */
+const hemaIdOf = (name: string) => (name === 'zoe' ? null : `h-${name}`);
 
 const slotOf = (personId: string, position: number | null) => ({
   id: `slot-${personId}`,
@@ -55,7 +62,12 @@ const slotOf = (personId: string, position: number | null) => ({
   person_id: personId,
   is_captain: false,
   retired_at: null,
-  persons: { given_name: nameOf(personId), family_name: 'Test', global_person_id: null },
+  persons: {
+    given_name: nameOf(personId),
+    family_name: 'Test',
+    global_person_id: null,
+    hema_ratings_id: hemaIdOf(nameOf(personId)),
+  },
 });
 
 /** A team: its size, its Slot holders (`seats[i]` holds seat `i + 1`) and its Reserves. */
@@ -137,6 +149,30 @@ function rosterWrite(teams: Row[], ratings: Row[], exceptions: Row[]) {
   };
 }
 
+/**
+ * `refresh_team_member_ratings` as 0304 writes (Call 37): a row only for a Person on a live row of
+ * a team of the Tournament, a rating of one already there replaced; it answers how many it wrote.
+ */
+function refreshWrite(teams: Row[], ratings: Row[]) {
+  return (args: Record<string, unknown>): ChainResult => {
+    let written = 0;
+    for (const sent of args['p_ratings'] as Row[]) {
+      const team = teams.find(
+        (row) => row['id'] === sent['team_id'] && row['tournament_id'] === args['p_tournament_id'],
+      );
+      const slots = (team?.['team_slots'] ?? []) as Row[];
+      if (!slots.some((slot) => slot['person_id'] === sent['person_id'])) continue;
+      const own = (r: Row) =>
+        r['team_id'] === sent['team_id'] && r['person_id'] === sent['person_id'];
+      const row = ratings.find(own);
+      if (row) Object.assign(row, { weapon: sent['weapon'], rating: sent['rating'] });
+      else ratings.push({ id: `r-new-${String(sent['person_id'])}`, ...sent });
+      written += 1;
+    }
+    return { data: written, error: null };
+  };
+}
+
 export interface World {
   /** The Tournament's columns over the default: longsword, no rule, no series. */
   tournament?: Row;
@@ -147,19 +183,27 @@ export interface World {
   snapshot?: TableSeed;
   /** What a write of `audit_log` answers ("Accept as it is", T7); taken by default. */
   audit?: ChainResult;
+  /** `pool_members` and `bracket_slots` rows ("Refresh ratings" is refused once drawn, T8). */
+  pooled?: Row[];
+  slotted?: Row[];
+  /** A database function's answer in place of the one played on the rows. */
+  rpc?: Record<string, RpcAnswer>;
 }
+
+/** The Event's Persons: their Club and their HEMA Ratings id. */
+const personRows = () =>
+  Object.entries(PEOPLE).map(([name, person]) => ({
+    id: person.id,
+    event_id: EV,
+    club_id: person.club,
+    hema_ratings_id: hemaIdOf(name),
+    global_persons: null,
+  }));
 
 export function setup(world: World) {
   const teams = world.teams.map(teamRow) as Row[];
   const ratings = [...(world.ratings ?? [])];
   const exceptions = [...(world.exceptions ?? [])];
-  const persons = Object.entries(PEOPLE).map(([name, person]) => ({
-    id: person.id,
-    event_id: EV,
-    club_id: person.club,
-    hema_ratings_id: `h-${name}`,
-    global_persons: null,
-  }));
   const db = mockSupabase(
     {
       tournaments: {
@@ -167,6 +211,7 @@ export function setup(world: World) {
           {
             id: T,
             event_id: EV,
+            entrant_kind: 'team',
             weapon: 'longsword',
             team_rules: [],
             ruleset_config: {},
@@ -175,17 +220,29 @@ export function setup(world: World) {
         ],
       },
       teams: { rows: teams },
-      persons: { rows: persons },
+      persons: { rows: personRows() },
       team_member_ratings: { rows: ratings },
       team_rule_exceptions: { rows: exceptions },
       matches: { rows: world.matches ?? [] },
+      pool_members: { rows: world.pooled ?? [] },
+      bracket_slots: { rows: world.slotted ?? [] },
       hema_ratings_snapshots: world.snapshot ?? snapshotOf({}),
       audit_log: world.audit ?? { data: null, error: null },
     },
-    { replace_team_members: rosterWrite(teams, ratings, exceptions) },
+    {
+      replace_team_members: rosterWrite(teams, ratings, exceptions),
+      refresh_team_member_ratings: refreshWrite(teams, ratings),
+      ...world.rpc,
+    },
   );
   const service = { service: db.service } as never;
-  return { db, teams: new TeamsService(service, new HemaRatingsService(service)), exceptions };
+  const ratingsRead = new HemaRatingsService(service);
+  return {
+    db,
+    teams: new TeamsService(service, ratingsRead),
+    composition: new TeamCompositionService(service, ratingsRead),
+    exceptions,
+  };
 }
 
 /** A members body: `seats[i]` on seat `i + 1`, then the Reserves; no Captain. */

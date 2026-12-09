@@ -12,6 +12,14 @@ import { mostDuelsOf } from '@myclash/types';
 
 const logger = new Logger('TeamFacts');
 
+/**
+ * The damaged formats already said aloud, keyed by the stored format object of one read. A read
+ * fetches its Tournament once, and every facts build of that read shares that object: one per team
+ * on the Teams list, up to four at a roster save. So a read warns once, and the next read, which
+ * fetches a new object, warns again. A caller that copied the format would warn twice, never zero.
+ */
+const saidAloud = new WeakSet<object>();
+
 /** A rating taken for a member (`rating` null: unrated), or none taken yet. */
 export type RatingFact = { taken: true; rating: number | null } | { taken: false };
 
@@ -59,7 +67,8 @@ export interface TeamFactsInput {
  * (`pool-standings.service.ts`). A Tournament with no series never reaches `mostDuelsOf`. A stored
  * format that does not parse (an archive restored raw, a hand edit) gives null, never a throw: the
  * Teams list must answer, and the cap then counts the seats only. That count is in the cap's rule
- * key, so it is said aloud: every cap acceptance of the Tournament may stop holding.
+ * key, so it is said aloud, once per read (`saidAloud`): every cap acceptance of the Tournament
+ * may stop holding.
  */
 function mostDuelsIn(rulesetConfig: unknown): number | null {
   const config =
@@ -70,9 +79,12 @@ function mostDuelsIn(rulesetConfig: unknown): number | null {
   try {
     duels = normalizeMatchFormatConfig(config['matchFormat'] ?? {}).teamDuels;
   } catch {
-    logger.warn(
-      "a Tournament's stored match format does not parse: the team rating cap counts the seats only",
-    );
+    if (!saidAloud.has(config)) {
+      saidAloud.add(config);
+      logger.warn(
+        "a Tournament's stored match format does not parse: the team rating cap counts the seats only",
+      );
+    }
     return null;
   }
   return duels === undefined ? null : mostDuelsOf(duels);

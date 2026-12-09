@@ -67,3 +67,31 @@ describe('Call 42: no snapshot row yet at a members save', () => {
     expect(queriedTables(db.from)).not.toContain('hema_ratings_snapshots');
   });
 });
+
+describe('a member with no HEMA Ratings id is unrated, snapshot or not', () => {
+  it('Zoé on seat 3: her unrated row is sent, nothing asked, the cap meets', async () => {
+    const { db, saved } = save(NO_SNAPSHOT, bodyOf(3, ['anna', 'chloe', 'zoe']));
+    const answer = await saved;
+    expect(db.rpc.mock.calls[0]?.[1]?.['p_ratings']).toEqual([
+      { person_id: P.zoe, weapon: 'longsword', rating: null },
+    ]);
+    expect(answer.ratingsNotRead).toBe(false);
+    expect(queriedTables(db.from)).not.toContain('hema_ratings_snapshots');
+    // 1490 + 1500 + 1000 (unrated counts 1000) = 3990.
+    expect(answer.composition?.findings).toMatchObject([
+      { status: 'meets', numbers: { total: 3990 } },
+    ]);
+  });
+
+  it('Zoé and Ben new: Zoé is sent unrated, Ben waits for the snapshot', async () => {
+    const { db, saved } = save(NO_SNAPSHOT, bodyOf(3, ['anna', 'zoe', 'ben']));
+    const answer = await saved;
+    expect(db.rpc.mock.calls[0]?.[1]?.['p_ratings']).toEqual([
+      { person_id: P.zoe, weapon: 'longsword', rating: null },
+    ]);
+    expect(answer.ratingsNotRead).toBe(true);
+    expect(answer.composition?.findings).toMatchObject([
+      { status: 'missing', reason: 'rating_not_taken', personIds: [P.ben] },
+    ]);
+  });
+});

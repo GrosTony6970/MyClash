@@ -21,7 +21,6 @@ import { quietFailedCalls, warningsOf } from '../../common/testing/quiet-failed-
 import { OwnWordsError } from '../../common/log-reason';
 import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
 import { AcceptTeamRulesDto } from './dto/teams.dto';
-import { TeamCompositionService } from './team-composition.service';
 import {
   bodyOf,
   bout,
@@ -52,9 +51,8 @@ afterEach(() => {
 });
 
 function accept(world: World, kinds: string[], tournamentId = T, team = LYON) {
-  const { db } = setup(world);
-  const service = new TeamCompositionService({ service: db.service } as never);
-  return { db, accepted: service.accept(tournamentId, team, kinds as never, USER) };
+  const { db, composition } = setup(world);
+  return { db, accepted: composition.accept(tournamentId, team, kinds as never, USER) };
 }
 
 type Db = ReturnType<typeof setup>['db'];
@@ -198,10 +196,9 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
 
   it('a failed write of the acceptance: the database failure, no audit line', async () => {
     quietFailedCalls();
-    const { db } = setup(LYON_OVER);
+    const { db, composition } = setup(LYON_OVER);
     const made = failCall(db.from, { table: 'team_rule_exceptions', verb: 'upsert' });
-    const service = new TeamCompositionService({ service: db.service } as never);
-    const error = await rejectionOf(service.accept(T, LYON, ['team_rating_total'], USER));
+    const error = await rejectionOf(composition.accept(T, LYON, ['team_rating_total'], USER));
     expect(made()).toBe(true);
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe(lostOf('the write of team_rule_exceptions'));
@@ -209,7 +206,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
   });
 
   it('a failed audit write: the acceptance stands, and the log says so in words', async () => {
-    const said = warningsOf('TeamCompositionService');
+    const said = warningsOf('TeamAcceptanceAudit');
     const { db, accepted } = accept({ ...LYON_OVER, audit: FAILED }, ['team_rating_total']);
     expect((await accepted).composition?.verdict).toBe('accepted');
     expect(upsertsOf(db)).toHaveLength(1);

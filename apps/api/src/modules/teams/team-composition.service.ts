@@ -1,12 +1,20 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
-import type { TeamWire } from '@myclash/types/team-view';
-import { insertAuditLog } from '../../common/audit-log';
+import type { TeamRatingsRefreshAnswer, TeamWire } from '@myclash/types/team-view';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
-import { databaseReason } from '../../common/log-reason';
+import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { acceptanceRowsOf, acceptedComposition } from './composition/accept';
+import { writeAcceptanceAudit } from './composition/accept-audit';
 import { compositionFor, judgementsOf } from './composition/composition-read';
+import {
+  acceptedMovedOf,
+  assertNotDrawn,
+  ratedWeaponOf,
+  ratingsToSend,
+} from './composition/refresh';
+import { snapshotHeld } from './composition/snapshot-held';
+import { hemaRatingsNotSynced } from './team-refusals';
 import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
 
 /**
@@ -17,7 +25,8 @@ import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
  *
  * The team is judged by the Teams list's own reader (`judgementsOf`), so each finding carries
  * `acceptable` (Call 36) and the keys stored are those of this read (`acceptanceRowsOf`). One
- * upsert on `(team_id, kind)` writes every kind accepted; then the audit line, best effort.
+ * upsert on `(team_id, kind)` writes every kind accepted; then the audit line, best effort, the
+ * same line "Save and accept" writes (`writeAcceptanceAudit`, Call 45).
  *
  * A kind accepted already, whose acceptance still holds, is left as it is (`isLeftToAccept`, as the
  * members write does): no write, no audit line. When nothing is left, the answer is the team judged.
@@ -28,12 +37,67 @@ import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
  * "Save and accept" of the same kind that lands between this read and this upsert loses its fresh
  * acceptance: this upsert writes it over with the old roster key, and the team shows "Breaks a
  * rule" though the organiser accepted twice. Recoverable: accept it again.
+ *
+ * And "Refresh ratings" (T8; Calls 7, 30, 34, 37; ruling 1223): every named member's rating read
+ * again, before the draw, and written in one database call.
  */
 @Injectable()
 export class TeamCompositionService {
-  private readonly logger = new Logger(TeamCompositionService.name);
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly hemaRatings: HemaRatingsService,
+  ) {}
 
-  constructor(private readonly supabase: SupabaseService) {}
+  /**
+   * Refused for a Tournament of individuals, with stored rules that cannot be read, with no rating
+   * rule or no weapon, or once drawn (`ratedWeaponOf`, `assertNotDrawn`), and before any HEMA
+   * Ratings sync on this stack (409 `hema_ratings_not_synced`, Call 42: with no snapshot every
+   * member would be written "unrated" over the ratings taken) when a named member has a HEMA
+   * Ratings id: one with none is unrated whatever the snapshot says. Else every named member is
+   * rated strictly (a snapshot that cannot be read is the 500 of `databaseFailed`, and nothing is
+   * written), and one call of `refresh_team_member_ratings` writes them all or none. It answers
+   * the rows it wrote, never the rows sent, and the accepted teams whose numbers moved.
+   *
+   * THE RACE, named (the plan's race 3, Call 37): a save that removes Ben between the roster read
+   * and the call has deleted his row; the function writes only the members on a live row of their
+   * team, read in the same statement, so Ben gets none and `members` does not count him. The
+   * judgement after reads the rosters of before: a roster changed in between shows whole at the
+   * next read of the Teams list (race 6).
+   *
+   * Named, not fixed: when the judgement after fails once the call has committed, the route
+   * answers 500 though the ratings were written. A retry is harmless (the same ratings again), but
+   * it answers `acceptedMoved: []`: the list of accepted teams to look at again is lost.
+   *
+   * Named, not fixed: a fighter whose profile fetch failed in the nightly sync is stored in that
+   * snapshot with no ratings, so a refresh writes her unrated over the rating taken when she was
+   * named. The draw and the seeding read the same snapshot. A later refresh, after a sync that
+   * fetched her, repairs it before the draw.
+   */
+  async refreshRatings(tournamentId: string): Promise<TeamRatingsRefreshAnswer> {
+    const db = this.supabase.service;
+    const weapon = await ratedWeaponOf(db, tournamentId);
+    await assertNotDrawn(db, tournamentId);
+    const rosters = await pagedReadOrFault('a paged read of the team rosters', () =>
+      teamRostersOf(db, { tournamentIds: [tournamentId] }),
+    );
+    const hemaIds = rosters.flatMap((roster) =>
+      roster.members.flatMap((member) => member.hemaRatingsId ?? []),
+    );
+    // A member with no HEMA Ratings id is unrated whatever the snapshot says: with nobody holding
+    // an id, no snapshot is asked for.
+    if (hemaIds.length > 0 && !(await snapshotHeld(this.hemaRatings))) {
+      throw hemaRatingsNotSynced();
+    }
+    const byHemaId = await this.hemaRatings.resolveWeightedRatings([...new Set(hemaIds)], weapon);
+    const before = await judgementsOf(db, rosters);
+    const { data, error } = await db.rpc('refresh_team_member_ratings', {
+      p_tournament_id: tournamentId,
+      p_ratings: ratingsToSend(rosters, weapon, byHemaId),
+    });
+    if (error) throw databaseFailed('the call of refresh_team_member_ratings', error);
+    const after = await judgementsOf(db, rosters);
+    return { members: data as number, acceptedMoved: acceptedMovedOf(rosters, before, after) };
+  }
 
   /** The team, its composition as these acceptances leave it. */
   async accept(
@@ -55,12 +119,13 @@ export class TeamCompositionService {
         .from('team_rule_exceptions')
         .upsert(rows, { onConflict: 'team_id,kind' });
       if (error) throw databaseFailed('the write of team_rule_exceptions', error);
-      await this.writeAudit(
-        userId,
+      await writeAcceptanceAudit(db, {
+        actorUserId: userId,
         tournamentId,
-        roster,
-        rows.map((row) => row.kind),
-      );
+        teamId,
+        teamName: roster.name,
+        kinds: rows.map((row) => row.kind),
+      });
     }
     return teamWireOf(roster, acceptedComposition(judgement, rows));
   }
@@ -73,33 +138,5 @@ export class TeamCompositionService {
     const roster = rosters.find((read) => read.tournamentId === tournamentId);
     if (!roster) throw new NotFoundException(`Team ${teamId} not found`);
     return roster;
-  }
-
-  /**
-   * Best effort, as the fork's audit (`writeForkAudit`): an acceptance must not fail because
-   * logging did. A write that fails is said in our words, with the ids and the kinds.
-   */
-  private async writeAudit(
-    actorUserId: string,
-    tournamentId: string,
-    roster: TeamRoster,
-    kinds: readonly string[],
-  ): Promise<void> {
-    const notWritten = (reason: string) =>
-      this.logger.warn(
-        `The acceptance audit of team ${roster.teamId} of Tournament ${tournamentId} was not written (${reason}): kinds ${kinds.join(', ')}`,
-      );
-    try {
-      const { error } = await insertAuditLog(this.supabase.service, {
-        actorUserId,
-        action: 'tournament.team_rules.accept',
-        entityType: 'tournament',
-        entityId: tournamentId,
-        payload: { team: roster.name, kinds },
-      });
-      if (error) notWritten(databaseReason(error));
-    } catch {
-      notWritten('the write threw');
-    }
   }
 }

@@ -151,6 +151,23 @@ export class TeamsController {
     return this.composition.accept(tournamentId, teamId, dto.kinds, userId);
   }
 
+  /** POST /api/v1/tournaments/:tournamentId/teams/refresh-ratings */
+  @BlockOnCompletedEvent()
+  @Post('tournaments/:tournamentId/teams/refresh-ratings')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Read every team member's rating again, before the draw (409 entrant_kind_mismatch, team_rules_unreadable, team_rule_no_rating, ratings_frozen_by_draw, hema_ratings_not_synced)",
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  async refreshRatings(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Req() req: FastifyRequest,
+  ) {
+    await this.assertEditor(req, tournamentId);
+    return this.composition.refreshRatings(tournamentId);
+  }
+
   /** DELETE /api/v1/tournaments/:tournamentId/teams/:teamId */
   @BlockOnCompletedEvent()
   @Delete('tournaments/:tournamentId/teams/:teamId')

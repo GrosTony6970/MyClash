@@ -7,6 +7,7 @@ import { storedKind } from '../events/tournament-kind';
 import { storeEventImage } from '../events/event-assets';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { writeAcceptanceAudit } from './composition/accept-audit';
 import { compositionFor, compositionsOf } from './composition/composition-read';
 import { assertCreateSizeFits } from './composition/create-check';
 import { judgeMembersSave } from './composition/members-check';
@@ -192,7 +193,8 @@ export class TeamsService {
    *
    * Then the roster is judged against the Tournament's team rules (slice 7a, Call 18,
    * `judgeMembersSave`): a rule that breaks and is not accepted is a 409 `team_composition`. The
-   * ratings it takes and the acceptances the body asks for ride in the same call as the roster.
+   * ratings it takes and the acceptances the body asks for ride in the same call as the roster;
+   * an acceptance then writes the audit line "Accept as it is" writes (Call 45, best effort).
    * The answer is judged on the rules the check read (Call 43): rules saved between the check and
    * the answer show at the next read of the Teams list (the plan's race 6).
    */
@@ -222,6 +224,15 @@ export class TeamsService {
     if (error) {
       const personIds = members.map((member) => member.person_id);
       throw await teamMembersRefusal({ db, tournamentId, teamId, personIds }, error);
+    }
+    if (check.accepts.length > 0) {
+      await writeAcceptanceAudit(db, {
+        actorUserId: userId,
+        tournamentId,
+        teamId,
+        teamName: team.name,
+        kinds: check.accepts.map((sent) => sent.kind),
+      });
     }
     const [saved] = await this.rosters({ teamIds: [teamId] });
     if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
