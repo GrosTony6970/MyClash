@@ -1569,7 +1569,9 @@ Each slice is usable alone and lands as several single-concern commits.
      Call 58 rewritten) and 1327 (0305 clears every profile gender), then 1328 (the privacy text
      approved as written; B7 published it word for word, version 2026-12-09). In the closing fix
      wave, 1329: an organiser's "+ Create new club X" makes Club X unless a Club of the same name
-     exists (trimmed, no case, no accents); a look-alike is another Club. The CSV import keeps its
+     exists (trimmed, no case, no accents, and since 1330 each run of white space inside the name
+     one space) or, since 1331, a Club whose abbreviation is exactly the typed text; a look-alike
+     is another Club. The CSV import keeps its
      fuzzy match.
    - **Calls made in the task reviews**: the web-admin `GenderSelect` carries its own `aria-label`
      (B3); the hint names the platform team (B3, B4); the web-public form moved into
