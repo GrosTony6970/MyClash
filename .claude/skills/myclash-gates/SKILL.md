@@ -137,7 +137,11 @@ that depends on them (`--filter="...[BASE]"`).
   `scripts/`, `infra/`, `.github/`).
 - It runs the repo's script tests (`pnpm test:scripts`) when `scripts/`, `infra/ops-runner/`,
   `eslint-rules/` or any `package.json` changed. Otherwise, when a test in `apps/*` or
-  `packages/*`, or the script itself, changed, it runs the readers check alone.
+  `packages/*`, or the script itself, changed, it runs the script's own tests alone
+  (`scripts/gates-select-*.test.mjs`).
+- It runs `quality:shared-types` when a `.ts` file under `apps/api/src/` or `packages/` changed: the
+  check reads comments too (ruling 1321). `scripts/gates-select-shared-types.test.mjs` holds the
+  pattern to the check's own file list.
 - It always runs `quality:complexity`. The other gates run when their area changed: `docs-drift`
   also on a deleted or renamed file. Prettier checks the changed files only.
 

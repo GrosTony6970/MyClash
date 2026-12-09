@@ -17,6 +17,17 @@ const ignoredFilePatterns = [
 ];
 const anyLeakPattern = /(^|[^\w])((as|:)\s+any\b|<any>|\bany\[\])/;
 
+/**
+ * The files the rule reads: every `.ts` under scannedRoots, before ignoredFilePatterns. The
+ * selective gates (`.claude/skills/myclash-gates/gates-select.sh`) run this check when a diff
+ * reaches one of them; `scripts/gates-select-shared-types.test.mjs` holds its pattern to this list.
+ */
+export function scannedFiles(repoRoot = root) {
+  return scannedRoots.flatMap((scannedRoot) =>
+    walkRepoFiles(join(repoRoot, scannedRoot), { extensions: ['.ts'] }),
+  );
+}
+
 /** Every explicit `any` in one file. */
 export function findAnyLeaks(source, repoPath) {
   const found = [];
@@ -51,10 +62,7 @@ export const gate = defineGate({
   name: 'Explicit any leaks in shared and API production code',
   entry: import.meta.url,
   run: () => {
-    const paths = scannedRoots.flatMap((scannedRoot) =>
-      walkRepoFiles(join(root, scannedRoot), { extensions: ['.ts'] }),
-    );
-    const { findings, scanned } = scanForAnyLeaks(paths);
+    const { findings, scanned } = scanForAnyLeaks(scannedFiles());
     return {
       findings,
       scanned,

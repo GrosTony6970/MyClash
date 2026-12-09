@@ -144,6 +144,11 @@ gate complexity pnpm quality:complexity
 if [ -s "$OUT/changed-workspaces.txt" ]; then gate side-readers pnpm quality:side-readers; else skip side-readers "no workspace changed"; fi
 if has '^(packages/(types|rules|ui)|apps/web-staff)/|^docs/ARCHITECTURE.md|check-package-purity'; then gate package-purity pnpm quality:package-purity; else skip package-purity "unchanged"; fi
 if has '^apps/api/'; then gate test-code-leak pnpm quality:test-code-leak; else skip test-code-leak "unchanged"; fi
+# The explicit-any check reads every .ts under its roots, comments included (`scannedFiles` in
+# scripts/check-shared-type-leaks.mjs); scripts/gates-select-shared-types.test.mjs holds this
+# pattern to that list.
+SHARED_TYPES='^(apps/api/src|packages)/.*\.ts$|^scripts/check-shared-type-leaks\.mjs$'
+if has "$SHARED_TYPES"; then gate shared-types pnpm quality:shared-types; else skip shared-types "no file it scans changed"; fi
 # The docs name repo paths, so a deleted or renamed file can turn the check red too.
 if has '^docs/|\.md$' || git diff --name-status "$BASE" | grep -qE '^(D|R)'; then
   gate docs-drift pnpm quality:docs-drift
@@ -161,11 +166,12 @@ else
   skip openapi-drift "no DTO, controller or embedded schema changed"
 fi
 # The repo's own script tests, with CI's runner and loader (`node --import tsx --test`).
-# Otherwise, a changed test or this script runs the check of the readers list alone.
+# Otherwise, a changed test or this script runs this script's own tests alone (the readers list,
+# the shared-types pattern).
 if has '^(scripts|infra/ops-runner|eslint-rules)/|(^|/)package\.json$'; then
   gate script-tests pnpm test:scripts
 elif has '^(apps|packages)/.*\.test\.(ts|tsx|mjs)$|^\.claude/skills/myclash-gates/gates-select\.sh$'; then
-  gate readers-list node --import tsx --test scripts/gates-select-readers.test.mjs
+  gate gates-select-tests node --import tsx --test "scripts/gates-select-*.test.mjs"
 else
   skip script-tests "no script, rule, manifest, test or readers list changed"
 fi
