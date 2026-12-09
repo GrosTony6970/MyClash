@@ -12750,6 +12750,42 @@ export interface components {
       entrantKind?: 'individual' | 'team';
       teamDefaultSize?: number | null;
       blindLineUp?: boolean;
+      teamRules?: (
+        | {
+            /** @enum {string} */
+            kind: 'size';
+            min?: number;
+            max?: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'reserves';
+            max: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'club_same';
+            min: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'club_mixed';
+            max: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'member_rating';
+            min?: number;
+            max?: number;
+            unratedAs: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'team_rating_total';
+            max: number;
+            unratedAs: number;
+          }
+      )[];
       audit?: {
         justification: string;
         confirm: string;

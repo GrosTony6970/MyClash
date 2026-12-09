@@ -134,6 +134,7 @@ import {
   storedKind,
   type EntrantKind,
 } from './tournament-kind';
+import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import {
   appliedRow,
@@ -3369,6 +3370,7 @@ export class EventsService {
     // Strict: a row read without its kind is not an individual Tournament (call 8).
     const entrant = kindInForce(storedKind(currentJson['entrant_kind']), dto);
     assertFitsKind(entrant, dto);
+    assertTeamRulesFit(entrant, currentJson, dto);
     // Does this save move the pair: the ONE answer, asked by the audited form and the switch.
     const currentCode = currentJson['ruleset_code'] as string | undefined;
     const currentVersionRaw = currentJson['ruleset_version'] as string | undefined;
