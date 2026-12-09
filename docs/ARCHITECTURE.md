@@ -521,14 +521,16 @@ What is **not** derivable from the DDL, and so belongs here:
   function, `uncheckedTeam`, says that rule 8 cannot see a team: a Slot has no name, or a named
   member has no Global Person. A team the roster read does not return counts as unchecked too
   (`uncheckedTeamIdsOf`, `apps/api/src/modules/teams/team-roster-read.ts`).
-- **Team rules** (slice 7a; rulings 1218-1223, 1315, 1316; `docs/HIERARCHY.md`, Team rule and
-  Accepted team). The organiser sets what a legal team is. MyClash judges each team's roster, and
+- **Team rules** (slice 7a; rulings 1218-1223, 1315, 1316; slice 7b, the women rule: rulings 1224,
+  1319, 1322-1327; `docs/HIERARCHY.md`, Team rule and Accepted team). The organiser sets what a
+  legal team is. MyClash judges each team's roster, and
   it refuses a roster save that breaks a rule, unless the organiser accepts the team as it is
   (ruling 1219). Everywhere else it warns, with the names where a screen lists teams; the
   readiness row gives counts. No ruleset reads a team rule (hard
   rule 1), and the pad reads none (hard rule 3): a Reserve who comes on is never refused. The code
   is in `apps/api/src/modules/teams/composition/` and on the subpath `@myclash/types/team-rules`.
-  - **The list**, `tournaments.team_rules` (migration 0304): a JSON array, `[]` (no rule) by
+  - **The list**, `tournaments.team_rules` (migration 0304; 0306 adds `women` to the kinds an
+    acceptance may name, `team_rule_exceptions_kind_known`, Call 46): a JSON array, `[]` (no rule) by
     default. One rule per kind, whole numbers, no code (hard rule 5). The Tournament save takes
     the whole list (`PATCH tournaments/:id { teamRules }`), checked by the API's Zod schema
     (`teams/composition/team-rules.schema.ts`). The bounds of every number have one owner,
@@ -546,27 +548,58 @@ What is **not** derivable from the DDL, and so belongs here:
     kind (an archive restored raw, a hand edit). Null is never "no rule" (Call 10). Every team's
     composition is then `{ verdict: 'missing', findings: [], rulesUnreadable: true }`, and the
     screens say "The stored team rules cannot be read".
-  - **The six kinds, and what each reads** (Calls 1, 2). `size`: the team's size, a min, a max or
+  - **The seven kinds, and what each reads** (Calls 1, 2). `size`: the team's size, a min, a max or
     both. `reserves`: the Reserves, at most N. `club_same` (at least N of one Club on the seats)
     and `club_mixed` (at most N of one Club on the seats): the Slot holders only, never a Reserve
-    (ruling 1315). `member_rating` (a min, a max or both, per member): the Slot holders only (Call
-    32). `team_rating_total` (a cap): the sum of the best `max(team size, most duels of any phase)`
+    (ruling 1315). `women` (at least N women on the seats, N from 1 to 10; slice 7b, Call 54): the
+    Slot holders only (ruling 1222). With W the women on the seats, U the Slot holders whose gender
+    is not known and E the empty seats, it `meets` when W ≥ N, `breaks` when W + U + E < N (no
+    filling and no knowing can fix it), is `missing` (reason `gender_unknown`, naming the U) when
+    U > 0, else `incomplete`. `other` is known and is no woman (ruling 1322); a gender not known is
+    never a woman (ruling 1224). `member_rating` (a min, a max or both, per member): the Slot holders
+    only (Call 32). `team_rating_total` (a cap): the sum of the best `max(team size, most duels of any phase)`
     named members, Reserves included (rulings 1222, 1316; `capCountOf` with 6b's `mostDuelsOf`).
     The two rating kinds carry `unratedAs`, what an unrated Fighter counts as, also one whose
     rating is older than two years (ruling 1221). An empty seat counts nothing.
   - **The evaluator.** One facts builder, `teamFactsOf` (`facts.ts`). One judge per kind in a
     closed record, `JUDGES` (`judges.ts`): a kind with no judge does not compile. One verdict,
     `compositionOf` (`evaluate.ts`). A finding is `meets`, `incomplete` (a floor that the empty
-    seats can still fix: `club_same` only), `breaks` (no filling of the empty seats can fix it) or
-    `missing` (a fact is not there: reason `rating_not_taken` or `no_weapon`). A team's verdict is
+    seats can still fix: `club_same` and `women`), `breaks` (no filling of the empty seats can fix
+    it) or `missing` (a fact is not there: reason `rating_not_taken`, `no_weapon` or
+    `gender_unknown`). A team's verdict is
     the worst finding not accepted, in the order `breaks`, `missing`, `incomplete`, `meets`. It is
     `accepted` when every finding that is not met is accepted. One owner says "breaks or misses
     data" on both sides of the wire, `breakingVerdictOf`. The API owns the verdict; web-admin only
     words it. `TeamWire.composition` is null for a Tournament with no rule, and its Teams list then
     reads no rating, no acceptance and no Club (Call 17). The list reads the Tournament once for
     its rules, with no rule too (Call 43). The Clubs are read only for a Tournament
-    that holds a Club rule. The draw's team rating (ruling 1109, "Pools of teams") is another
-    number, and 7a does not change it.
+    that holds a Club rule, and the genders only for one that holds a women rule. The draw's team
+    rating (ruling 1109, "Pools of teams") is another number, and 7a does not change it.
+  - **The gender a women rule reads** (slice 7b, ruling 1319, Call 55), one owner, `eventGenderOf`
+    (`composition/gender-facts.ts`). It is the entry's own value (`persons.gender_category`). Else
+    it is the linked profile's (`global_persons.gender_category`), only when the entry is claimed
+    and the account that claimed it holds that profile. Else it is not known. A link nobody claimed
+    (a namesake linked by name and Club, a profile minted from another Event's entry) lends
+    nothing: two missing claims are no match. Nothing is copied onto the entry. The read
+    (`GENDER_SELECT`, whose select string is
+    `'id, gender_category, claimed_by_user_id, global_persons(gender_category, claimed_by_user_id)'`)
+    is its own, separate from the Club read: a Tournament with no women rule
+    reads no gender, on the list, at a save or anywhere (7b's anti-goal). A save reads the sent
+    Slot holders within the Tournament's Event (Call 18). A Fighter's profile edit can move a
+    team's verdict with no notice to the organiser, as a Club edit does (named). The Person dialog
+    shows the entry's own value, not the profile's (ruling 1324).
+  - **A women finding reaches only a reader of contact fields** (C12, Call 56; rulings 1259, 1267).
+    At the Teams list's wire, `compositionForReader` (`composition/withhold.ts`) takes out every
+    finding of a contact kind for a reader who may not read contact fields
+    (`mayReadContactFields`: a member below `editor` who is not platform staff; platform staff
+    still read it), and sets `withheld: true` when one of them was open. `CONTACT_RULE_KINDS` is a
+    closed record keyed by every kind (`women: true`, every other kind `false`), so a new kind must
+    say whether it is one. The verdict stays whole: the chip still says "Missing data" or "Breaks a
+    rule", and the row says "Another team rule needs attention. Only the organisers see which."
+    `listForReader` asks `mayReadContactFields` at most once, and only when a team holds a contact
+    finding. The readiness row gives counts and the drafts give team
+    names, so neither names a gender. The chip and the public Tournament list (its rules) still
+    let a member infer which rule breaks (named).
   - **The frozen rating**, `team_member_ratings` (0304): one row per team and Person (`team_id`,
     `person_id`, `weapon`, `rating`, `rated_at`; `rating` null is unrated). It holds no HEMA
     Ratings id. It is the rating of the day the member was named (ruling 1223). The roster write
@@ -4457,6 +4490,15 @@ Persons can opt out of being followed entirely (`global_persons.allow_being_foll
 - An archive made after the erasure carries no rating of her.
 - An acceptance's `accepted_by_user_id` has no key. After that account's erasure the id stays and points at nobody (named).
 
+**Gender** (slice 7b, the women rule; rulings 1224, 1259, 1267, 1318, 1319, 1322-1327).
+
+- A Person's gender is one of three values, `woman`, `man` or `other`, or not said (null), on the entry (`persons.gender_category`) and on the profile (`global_persons.gender_category`). Migration 0305 holds both columns to the list with a CHECK each. It mapped the entries' old free text through one list of spellings (`GENDER_SPELLINGS`, Call 48; a value no spelling reads became not said) and cleared every profile gender (ruling 1327): before 7b no Fighter could type one, so each was someone else's.
+- Who sets it: the organiser on the Person form or by CSV import (an entry, §12.8), the Fighter on her profile, and a super admin. A profile MyClash mints from an entry carries no gender (ruling 1326): an organiser's value never becomes a profile's.
+- Who reads it: on an Event, members from `editor` up and platform staff (`mayReadContactFields`, rulings 1259, 1267); a member below reads no value and no women finding (C12, §5.2). The Fighter reads her own. Her public profile hides it unless she shows it (`VISIBILITY_FIELDS.gender`, `defaultPublic: false`, ruling 1318).
+- The women rule reads the entry's value, else the profile's only through a claimed link, and copies nothing (ruling 1319, §5.2).
+- A person's data export carries it with the rest of her rows. A Tournament archive keeps the entry's value; the restore of an archive made before 0305 maps its free text through the same spellings (`exports/archive-gender.ts`, Call 50), a value no spelling reads restoring as not said. Erasure already nulls it on the entries and the profile it reaches, at both doors (`PERSON_NULLED`, `GLOBAL_PERSON_NULLED`, `privacy/erasure-redaction.ts`). Merge records in the audit log keep the profile genders from before 7b until an account is erased; the rule never reads the audit log (named).
+- The privacy text says so (ruling 1265; its version bumped with 7b, so every account accepts again).
+
 ### 11quinquies.2 Following capabilities by tier
 
 | Capability                                            | Anonymous                | Guest                    | Claimed                  |
@@ -5914,6 +5956,7 @@ Marie,Lefèvre,,,Cercle PRMD,CPRMD,,,,,
 - The other way: a CSV downloaded from an organiser page (Pool and Swiss standings, final ranking, pay, bout and workshop schedules, roster) is made by one owner, `csvFile` (`packages/types/src/csv.ts`), and its button asks which file (`CsvExportMenu`, `packages/ui`; operator, 2026-10-15): **Excel (French)**, `;` between cells and a decimal written `12,50`, or **Excel (English), other apps**, `,` and `12.50`. The file of the page's language is offered first; nothing is remembered. A cell holding the file's separator is quoted (`packages/types/src/csv.ts`). Five of the server's own CSVs take the same choice (operator, 2026-10-15): the Archive page's Matches, Exchanges and Rankings of a Tournament and its Full event file, and the League final report (league edit page and public league page). The link names the file, `?csv=excel-fr` or `?csv=standard`, none meaning standard (`CsvDownloadQueryDto`, `apps/api/src/common/csv-download.ts`), and the server writes it with `csvFile`. Not covered: the archive zip's own copies of the reports (kept byte for byte), the audit log, a person's data export, and the HEMA Ratings feed.
 - `email` is **optional**; when absent, duplicate detection falls back to case-insensitive full-name match.
 - `date_of_birth` is `DD/MM/YYYY` (ISO `YYYY-MM-DD` also accepted).
+- `gender_category` takes `woman`, `man`, `other` or one of their spellings (`F`, `Homme`, `Dames`, …: `GENDER_SPELLINGS`, `apps/api/src/modules/persons/gender-category.ts`, exact after trim and lower case; slice 7b, Call 48). An empty cell is "not said". Any other value refuses the row, `invalid_gender_category` with the cell's value, as an unreadable birth date does (Call 49, ruling 1323).
 - `club_abv` — short abbreviation (e.g. `DFDA`). Club lookup: exact abbreviation match > trigram name similarity ≥ 0.85 (`high`) > ≥ 0.40 (`medium`) > auto-create unverified.
 - `club_city` — stored on auto-created clubs.
 

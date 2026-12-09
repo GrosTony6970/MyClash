@@ -235,6 +235,13 @@ as a general option, used rarely.
 | 154 | **7c is the weapon label only; real scoring per weapon goes to "Later, on request"** (ruling 1317, refines 1225). Slice 6 shipped with no weapon per duel. Seat 2 reads "rapier" on the Teams screen, "Who starts?", "Who fights?" and the TV, but duel 2 is scored by the Tournament's one ruleset, and the rating rules read the Tournament's one weapon. Slice 7c.                                                                                                            |
 | 155 | **Gender is hidden on the public profile by default; the Fighter may show it** (ruling 1318). Zoé sets "woman" on her profile so that Paris meets the women rule. Her public profile shows it only if she turns it on, as for the birth date. The privacy text of slice 7b says so. Slice 7b.                                                                                                                                                                                    |
 | 156 | **The women rule reads the entry's gender, else the profile's, only through a claimed link; nothing is copied** (ruling 1319). Zoé corrects her gender on her profile; her entry holds none, and she claimed it: the rule reads her profile. An entry linked to a profile by name and Club alone never lends that profile's gender. Slice 7b.                                                                                                                                    |
+| 157 | **Keep "Other"** (ruling 1322). Sam is non-binary and fights for Paris. Marc marks Sam "Other": Sam is known and counts as no woman, so Paris with two men and Sam, under "at least 1 woman", breaks the rule. A gender has three values and "not said". Slice 7b.                                                                                                                                                                                                               |
+| 158 | **The CSV import refuses a gender it cannot read** (ruling 1323). Marc imports 40 people; three rows say "Mixte" in the gender column. Those three rows are refused until he fixes the file, as a birth date the import cannot read. An empty cell is "not said". Slice 7b.                                                                                                                                                                                                      |
+| 159 | **No profile line in the Person dialog** (ruling 1324). Zoé's entry says "Not said"; her claimed profile says "Woman", so Paris meets the rule. Marc opens her Person dialog and sees "Not said": the dialog shows the entry's own value, never the profile's. Slice 7b.                                                                                                                                                                                                         |
+| 160 | **The French words: « Femme », « Homme », « Autre », « Non précisé »** (ruling 1325). The stored values stay `woman`, `man`, `other` and null; a screen words them. Slice 7b.                                                                                                                                                                                                                                                                                                    |
+| 161 | **A profile MyClash mints from an entry carries no gender** (ruling 1326). Marc types "Woman" on Zoé's entry, and MyClash makes her a profile from it. The profile holds no gender: one organiser's value never counts at another organiser's Event. Only the Fighter or a super admin sets a profile's gender. Slice 7b.                                                                                                                                                        |
+| 162 | **Migration 0305 clears every profile gender stored before 7b** (ruling 1327). No Fighter could type one before 7b, so each was typed by an organiser, a super admin or a merge; kept, it would lend after her sign-in. Zoé sets hers again on her profile. Slice 7b.                                                                                                                                                                                                            |
+| 163 | **The privacy text of 7b, approved as written** (ruling 1328). The operator approved the draft spec; it was published word for word and the privacy version bumped, so every account accepts again (ruling 1265). Slice 7b.                                                                                                                                                                                                                                                      |
 
 ```text
 Decision 4, drawn:
@@ -1550,6 +1557,69 @@ Each slice is usable alone and lands as several single-concern commits.
    - B7: the privacy text published and its version bumped (ruling 1265), once the operator
      approves the text.
    - B8: 7b end to end, the offline set, close 7b.
+
+   **7b is BUILT** (rulings 1224, 1265, 1318, 1319, 1322-1332), 2026-12-09, branch
+   `feat/team-tournaments`, from "docs(team): 7b's words and task list; the privacy text drafted as
+   a spec for the operator" to the commit that wrote this line, migrations 0305 and 0306. `docs/ARCHITECTURE.md` §5.2 ("Team rules": the women kind,
+   the gender a women rule reads, C12), §11quinquies.1 ("Gender") and §12.8 (the gender cell) say
+   what the code does; `docs/design/web-admin.md` the women block, the gender select and the
+   withheld line; `docs/design/web-public.md` the Fighter's gender field. What shipped differs from
+   the plan in these places:
+   - **The operator's rulings of the review passes**: 1326 (a minted profile carries no gender,
+     Call 58 rewritten) and 1327 (0305 clears every profile gender), then 1328 (the privacy text
+     approved as written; B7 published it word for word, version 2026-12-09). In the closing fix
+     wave, 1329: an organiser's "+ Create new club X" makes Club X unless a Club of the same name
+     exists (trimmed, no case, no accents); a look-alike is another Club. The CSV import keeps its
+     fuzzy match.
+   - **Calls made in the task reviews**: the web-admin `GenderSelect` carries its own `aria-label`
+     (B3); the hint names the platform team (B3, B4); the web-public form moved into
+     `profile-form.ts` with its fill tested (B4); the women judge's gender read takes the Slot
+     holders only (B7 fixup of B5); a women case of "Accept as it is" (B7 fixup of B5).
+   - **The isolated stack, for spec 60 (B8).** The stack had no fighter accounts: two invented
+     ones were made on it, each with a claimed profile and a club organisation of its own (the
+     API's password login lets in only an account with an organiser role somewhere). Its public
+     app called the API cross-origin, and the API's CORS allows GET, HEAD and POST only, so the
+     profile save (a PATCH) failed there. The stack now serves `/api/v1` on the public host, as
+     production does (`app.${DOMAIN}`). The development stack (`infra/docker-compose.dev.yml`)
+     still points the public app at `api.myclash.localhost`: its profile save fails the same way
+     (named).
+   - **Each task's review fixes landed as `fixup!` commits of that task.**
+   - **Named, not fixed** (beside the plan's list):
+     - `FormField` gives its hint no id, so a screen reader does not read the Person dialog's
+       gender hint (B3).
+     - The public profile page never draws a gender, even one the Fighter shows (B4; older than
+       7b).
+     - A member below `editor` sees empty contact fields, now the gender too, in the Person
+       dialog (Call 52; older than 7b).
+     - Between 0305 and the new API's start, the old API refuses a free-text gender, and the old
+       resolver can still copy an entry's value onto a profile it mints (Race 17). The operator's
+       wipe and redeploy avoids both; an in-place deploy does not.
+     - C12 hides the kind and the numbers, not the fact: the chip and the public Tournament list
+       (its rules) let a member infer which rule breaks. Sharper under a rule equal to the number
+       of seats ("3 women on 3 seats"): "Meets the rules" tells a scorekeeper that every Slot
+       holder is recorded as a woman (B6 review m1).
+     - A super admin's Global Profiles import with "overwrite" can replace a Fighter's own profile
+       gender, never clear it: a file with no gender column, or a blank gender cell, leaves it as
+       it is (FW7b A3). That is the operator's ruling 1332, not a limit: no import clears a
+       gender, while a blank birth date, address or Club in the same row still clears. Merge
+       records in the audit log keep the profile genders from before 7b until an account is
+       erased.
+     - A reverted Fighter merge leaves the source profile's gender on the surviving profile: the
+       revert gives back the HEMA Ratings number only (0299).
+     - The public hint under the Fighter's gender and the privacy text say the organisers "see"
+       it. For a profile's value no organiser screen carries it; an organiser only infers it from
+       a team rule's verdict. The words err toward disclosure, and the privacy text is approved
+       (ruling 1328).
+     - The "no extra read" checks of a Tournament with no women rule count `from()` calls, not
+       `.rpc()` ones; 7b adds no `.rpc()` (counted by reading).
+     - Ruling 1329's same-name test does not unfold ligatures as `unaccent` does ("Cœur" and
+       "Coeur" make two Clubs), and it reads the five best rows of `find_club_by_name`: five or
+       more Clubs tying at score 1.0 could push the same name out of them, and a second Club of
+       that name is made.
+     - The add dialog's Club field hides archived Clubs, but `find_club_by_name` does not filter
+       them out: "+ Create new club X" beside an archived Club named X (or abbreviated X) puts the
+       Person in that archived Club. Older than 7b: the fuzzy resolver did the same with any
+       look-alike (re-review N3).
 
    7c's tasks (rulings 1225, 1317):
    - C1: the seat weapons list on the Tournament.
