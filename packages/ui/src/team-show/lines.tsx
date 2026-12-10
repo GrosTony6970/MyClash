@@ -2,12 +2,12 @@
 
 /**
  * The TV's team lines (slice 4b; calls 10, 11, 24, 25; rulings 1251, 1304), as `TVScoreboard`
- * mounts them: in a side's corner under its on-piste line, "next: Ben" and survivor's "1 of 3
- * out"; in the centre under the clock, the leg ("Anna 3 – 1 Xavier") and the swap countdown
- * ("swap in 0:12", "Lyon: swap in 0:12", "swap in 2 exchanges", "swap at 10", "Swap now",
- * survivor's "Anna 3/5" and "4/15 taken"), and before the Start the declared pair (slice 5,
- * `declared-orders.tsx`); on a series of duels, its last three duels in the leg's place (slice 6,
- * `duel-strip.tsx`); under the verdict, the top scorer of each team (B6).
+ * mounts them: in a side's corner under its on-piste line, its number's weapon label (slice 7c),
+ * "next: Ben" and survivor's "1 of 3 out"; in the centre under the clock, the leg ("Anna 3 – 1
+ * Xavier") and the swap countdown ("swap in 0:12", "Lyon: swap in 0:12", "swap in 2 exchanges",
+ * "swap at 10", "Swap now", survivor's "Anna 3/5" and "4/15 taken"), and before the Start the
+ * declared pair (slice 5, `declared-orders.tsx`); on a series of duels, its last three duels in the
+ * leg's place (slice 6, `duel-strip.tsx`); under the verdict, the top scorer of each team (B6).
  * An individual bout draws nothing. No hover, no tooltip: the stage has no pointer.
  *
  * Every line is worked out from what the board read at this render (B4's pure functions): the TV
@@ -20,6 +20,7 @@ import * as React from 'react';
 import { useMemo } from 'react';
 import type { TopScorer } from '@myclash/types/public-team';
 import { onPisteOf, type OnPiste } from '@myclash/types/lineups';
+import { seatWeaponOf } from '@myclash/types/seat-weapons';
 import {
   pointsRead,
   ruleInForce,
@@ -96,10 +97,16 @@ function topWords(top: TopScorer, t: Translator): string {
 /** A side's corner, under its on-piste line (the board draws them only while someone is on). */
 function CornerLines({ board, color }: { board: TeamShowBoard; color: TvColor }) {
   const { match, exchanges, t } = board;
+  const weapon = seatWeaponOnTv(match, color);
   const next = nextOnTv(match, exchanges, color);
   const out = outOf(match, exchanges, color);
   return (
     <>
+      {weapon && (
+        <p data-testid="tv-seat-weapon" className={`text-stage-club max-w-full truncate ${QUIET}`}>
+          {weapon}
+        </p>
+      )}
       {next && (
         <p data-testid="tv-next" className={`text-stage-club max-w-full truncate ${QUIET}`}>
           {t('tv.next', { name: onPisteLabel(next, t) })}
@@ -112,6 +119,17 @@ function CornerLines({ board, color }: { board: TeamShowBoard; color: TvColor })
       )}
     </>
   );
+}
+
+/**
+ * The weapon label of the person on the piste (slice 7c; rulings 1282, 1334; Calls 64, 68): the
+ * label of the number her on-piste row says she fights as, never the duel's nor "next"'s. None
+ * while who is on is not known. A label only: the TV decides nothing from it.
+ */
+function seatWeaponOnTv(match: DisplayMatch, color: TvColor): string | null {
+  const on = color === 'red' ? match.redOnPiste : match.blueOnPiste;
+  if (!on || on === 'unknown') return null;
+  return seatWeaponOf(match.seatWeapons, on.position);
 }
 
 /** Survivor's numbers used up on a side, of its size (call 11); null before the first. */
