@@ -191,6 +191,25 @@ describe('the team rules line of the drafts', () => {
     expect(selectsFor(db.from, 'team_rule_exceptions')).toEqual(paged(ACCEPTANCE_SELECT));
   });
 
+  // Ruling 1347, as the readiness row: Marc withdrew Lyon. A generation leaves it out; so does the line.
+  it('does not name Lyon, out and breaking a rule; names Rennes still', async () => {
+    const db = seeded({
+      teams: {
+        rows: [
+          { ...team('Lyon', LONGSWORD, ['anna', 'ben']), out_status: 'withdrawn' },
+          team('Paris', LONGSWORD, ['eve', 'fay']),
+          team('Nantes', LONGSWORD, ['chloe']),
+          team('Rennes', LONGSWORD, ['gil', 'hugo']),
+        ],
+      },
+    });
+
+    // Base: ['Lyon', 'Rennes'].
+    expect(await flagsOf(db, [POOLS_DRAFT])).toEqual(new Map([['d-pools', ['Rennes']]]));
+    // No new read: the roster read already holds `out_status`.
+    expect(selectsFor(db.from, 'teams')).toEqual(paged(TEAM_ROSTER_SELECT));
+  });
+
   it("gives no line to a referee draft, an individual Tournament's, another Event's, or a made-up id", async () => {
     const db = seeded();
 

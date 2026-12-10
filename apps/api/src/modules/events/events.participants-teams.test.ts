@@ -184,7 +184,11 @@ type Row = {
   personId: string | null;
   globalPersonId: string;
   isReferee: boolean;
-  tournaments: Array<{ id: string; team: { name: string; slug: string } | null }>;
+  tournaments: Array<{
+    id: string;
+    registrationState: string;
+    team: { name: string; slug: string } | null;
+  }>;
 };
 
 const list = async (slug: string, user?: string, includeStaff?: 'true') =>
@@ -313,6 +317,52 @@ describe('GET /events/:eventSlug/participants lists the team members (ruling 124
     });
     await list('open');
     expect(selectsFor(db.from, 'teams')).toEqual([]);
+  });
+
+  // Ruling 1367: Marc withdrew Lyon. Its members leave the list and the count, as a withdrawn
+  // Fighter does; Paris's stay. The Teams tab and the team page still show Lyon, marked (1343):
+  // `teams/public-teams.out-status.test.ts`.
+  it("leaves an out team's members out of the list and the count; a team still in stays", async () => {
+    build({
+      persons: {
+        rows: [
+          person('p-anna', EVENT_OPEN, 'Anna', 'gp-anna'),
+          person('p-ben', EVENT_OPEN, 'Ben', 'gp-ben'),
+          person('p-rex', EVENT_OPEN, 'Rex', 'gp-rex'),
+          person('p-paul', EVENT_OPEN, 'Paul', 'gp-paul'),
+          person('p-pia', EVENT_OPEN, 'Pia', 'gp-pia'),
+        ],
+      },
+      teams: {
+        rows: [
+          {
+            ...team('lyon', 't-team', 'Lyon', [
+              slot('p-anna', 1),
+              slot('p-ben', 2),
+              slot('p-rex', null),
+            ]),
+            out_status: 'withdrawn',
+          },
+          team('paris', 't-team', 'Paris', [slot('p-paul', 1), slot('p-pia', 2)]),
+        ],
+      },
+    });
+
+    const rows = await list('open');
+
+    // Base: Anna with t-team/lyon too, Ben and Rex listed.
+    expect(roster(rows)).toEqual(['gp-anna:t-long', 'gp-paul:t-team/paris', 'gp-pia:t-team/paris']);
+    // The Event home counts a row with an active entry. Base: 5.
+    const active = rows.filter((row) =>
+      row.tournaments.some((t) => t.registrationState === 'active'),
+    );
+    expect(active).toHaveLength(3);
+    // No new read: the one roster read, as before.
+    expect(new Set(selectsFor(db.from, 'teams'))).toEqual(
+      new Set([
+        'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))',
+      ]),
+    );
   });
 
   it('fails a failed team read loudly, never as no member', async () => {

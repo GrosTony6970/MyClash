@@ -2571,7 +2571,10 @@ export class EventsService {
     }>;
   }
 
-  /** The teams of the team Tournaments among `tournaments`; no read when there is none. */
+  /**
+   * The teams still in of the team Tournaments among `tournaments`; no read when there is none. An
+   * out team counts nowhere: not in the Event's counts, not in its readiness (ruling 1347).
+   */
   private async getTeamsOfTeamTournaments(
     tournaments: Array<{ id: string; entrant_kind: EntrantKind }>,
   ): Promise<Array<{ tournament_id: string }>> {
@@ -2580,7 +2583,8 @@ export class EventsService {
     const { data, error } = await this.supabase.service
       .from('teams')
       .select('tournament_id')
-      .in('tournament_id', ids);
+      .in('tournament_id', ids)
+      .is('out_status', null);
     if (error) throw databaseFailed('the read of teams', error);
     return (data ?? []) as Array<{ tournament_id: string }>;
   }

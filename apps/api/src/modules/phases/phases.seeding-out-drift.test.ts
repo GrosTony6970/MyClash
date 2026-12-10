@@ -27,7 +27,7 @@ async function driftOf(world: ReturnType<typeof seedingWorld>) {
   return bracket!.seedingDrift;
 }
 
-/** The out read: the one `registrations` read that selects only the id. */
+/** The out read: the one `registrations` read that selects the id and the out time. */
 const outReads = (world: ReturnType<typeof seedingWorld>) =>
   selectsFor(world.db.from, 'registrations').filter((select) => select === 'id, out_since');
 

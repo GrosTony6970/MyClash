@@ -241,6 +241,20 @@ describe('the readiness row "Team rules" of an Event', () => {
     ]);
   });
 
+  // Ruling 1347: Marc withdrew Lyon. It still breaks the cap, but an out team is not counted.
+  it('Lyon withdrawn and breaking a rule: not counted, ok', async () => {
+    const lyonOut = { ...team('lyon', T, ['anna', 'ben']), out_status: 'withdrawn' };
+    const others = [team('nantes', T, ['chloe']), team('paris', T, ['eve', 'fay'])];
+    const { db, rows } = await teamRulesRows({ teams: { rows: [lyonOut, ...others] } });
+    // Base: broken 1, warn.
+    expect(rows).toEqual([
+      { key: 'teamRules', level: 'ok', values: { broken: 0, missing: 0 }, tournamentId: T },
+    ]);
+    // No new read: the roster read already holds `out_status` (a page, then the empty one).
+    const roster = [TEAM_ROSTER_SELECT, TEAM_ROSTER_SELECT];
+    expect(selectsFor(db.from, 'teams')).toEqual(['tournament_id', ...roster]);
+  });
+
   // Call 10: an archive restored raw. Never an all-clear: each team misses data.
   it('stored rules that cannot be read: each team counted missing', async () => {
     const { rows } = await teamRulesRows({

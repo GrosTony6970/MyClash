@@ -39,7 +39,8 @@ export interface TeamSeat {
  * The live team seats of these Tournaments (slice 4 plan, call 22): the members of each team of a
  * team Tournament among them. The caller passes the Tournaments the reader may see, so a draft one
  * is already left out; `teamRostersOf` drops a retired member. An individual Tournament holds no
- * team and is not read. A refused page fails the read (`databaseFailed`), never "no member".
+ * team and is not read. An out team gives no seat (ruling 1367). A refused page fails the read
+ * (`databaseFailed`), never "no member".
  */
 export async function readTeamSeats(
   db: SupabaseClient,
@@ -49,8 +50,10 @@ export async function readTeamSeats(
   const rosters = await pagedReadOrFault('the read of teams', () =>
     teamRostersOf(db, { tournamentIds }),
   );
+  // An out team's members are not participants, as a withdrawn Fighter is not (ruling 1367).
+  // The Teams tab and the team page still show the team, marked (1343): they read it elsewhere.
   return rosters.flatMap((roster) =>
-    roster.members.map((member) => ({
+    (roster.outStatus === null ? roster.members : []).map((member) => ({
       personId: member.personId,
       tournamentId: roster.tournamentId,
       team: { name: roster.name, slug: roster.slug },

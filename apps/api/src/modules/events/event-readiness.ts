@@ -58,7 +58,7 @@ export interface ReadinessTournamentSnapshot {
   activeFighterCount: number;
   /** `tournaments.entrant_kind`: a team Tournament's entrants are its teams. */
   entrantKind: 'individual' | 'team';
-  /** The Tournament's teams (none for an individual one). A team has no status. */
+  /** The Tournament's teams still in (none for an individual one); an out team is not one (1347). */
   teamCount: number;
   hasPoolPhase: boolean;
   hasSwissPhase: boolean;
@@ -128,7 +128,7 @@ export interface ReadinessRows {
     ruleset_code: string | null;
     entrant_kind: 'individual' | 'team';
   }>;
-  /** The teams of the event's team Tournaments. */
+  /** The teams still in of the event's team Tournaments: the read leaves an out team out (1347). */
   teams: Array<{ tournament_id: string }>;
   /** By Tournament id, the team Tournaments that hold a team rule (`compositionCountsOf`). */
   teamRules: ReadonlyMap<string, TeamRuleCounts>;

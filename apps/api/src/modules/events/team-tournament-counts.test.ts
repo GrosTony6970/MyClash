@@ -15,6 +15,7 @@ import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import {
   filtersFor,
   mockSupabase,
+  queriedTables,
   selectsFor,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
@@ -161,6 +162,67 @@ describe('the readiness checklist counts a team Tournament by its teams', () => 
       level: 'critical',
       values: { count: 1 },
     });
+  });
+});
+
+describe('an out team counts nowhere (ruling 1347)', () => {
+  // Lyon, the fourth team, withdrew: "Team Longsword" holds 3 teams still in.
+  const withLyonOut = () =>
+    seeded({
+      teams: {
+        rows: [
+          { id: 'tm1', tournament_id: 't-team', out_status: null },
+          { id: 'tm2', tournament_id: 't-team', out_status: null },
+          { id: 'tm3', tournament_id: 't-team', out_status: null },
+          { id: 'lyon', tournament_id: 't-team', out_status: 'withdrawn' },
+          { id: 'tm4', tournament_id: 't-elsewhere', out_status: null },
+        ],
+      },
+    });
+  /** `tables`: every read, in order, as before the out filter: no read is new. */
+  const teamRead = (db: ReturnType<typeof seeded>['db'], tables: string[]) => {
+    // The one read of teams, as before; only its filter is new.
+    expect(queriedTables(db.from)).toEqual(tables);
+    expect(selectsFor(db.from, 'teams')).toEqual(['tournament_id']);
+    expect(filtersFor(db.from, 'teams', 'in')).toEqual([['tournament_id', ['t-team']]]);
+    expect(filtersFor(db.from, 'teams', 'is')).toEqual([['out_status', null]]);
+  };
+
+  it('the overview: 3 teams against the cap of 8', async () => {
+    const { db, service } = withLyonOut();
+
+    const stats = await service.getEventDashboardStats('e1', 'u1');
+
+    // Base: 4.
+    expect(stats.tournaments).toMatchObject([
+      { id: 't-ind', entrantCount: 3 },
+      { id: 't-team', entrantKind: 'team', entrantCount: 3, maxParticipants: 8 },
+    ]);
+    teamRead(db, [
+      'events',
+      'tournaments',
+      'registrations',
+      'persons',
+      'referee_qualifications',
+      'phases',
+      'phases',
+      'teams',
+    ]);
+  });
+
+  it('the readiness checklist: the teams check counts 3', async () => {
+    const { db, service } = withLyonOut();
+
+    const { checks } = await service.getEventReadiness('e1', 'u1');
+
+    // Base: 4.
+    expect(checks.find((c) => c.key === 'teams')).toEqual({
+      key: 'teams',
+      level: 'ok',
+      values: { count: 3 },
+      tournamentId: 't-team',
+    });
+    teamRead(db, ['events', 'tournaments', 'registrations', 'phases', 'lices', 'persons', 'teams']);
   });
 });
 

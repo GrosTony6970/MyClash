@@ -67,8 +67,11 @@ async function breakingNamesOf(
       teamRostersOf(db, { tournamentIds: ruled }),
     );
     const compositions = await compositionsOf(db, rosters);
+    // An out team is not named (ruling 1347, as the readiness row): a generation leaves it out.
     const breaking = rosters.filter(
-      (roster) => breakingVerdictOf(compositionFor(compositions, roster.teamId)) !== null,
+      (roster) =>
+        roster.outStatus === null &&
+        breakingVerdictOf(compositionFor(compositions, roster.teamId)) !== null,
     );
     return new Map(
       ruled.map((id) => [

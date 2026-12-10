@@ -144,7 +144,7 @@ function collectRefereedPoolIds(
   return refereed;
 }
 
-/** Every team counts: a team has no status (no waitlist, no withdrawal). */
+/** Every team read counts: the read leaves an out team out (ruling 1347); a team has no waitlist. */
 function countTeams(teams: ReadinessRows['teams']): Map<string, number> {
   const counts = new Map<string, number>();
   for (const team of teams) {
