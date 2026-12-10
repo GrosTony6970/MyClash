@@ -60,8 +60,6 @@ export const queryAnswers = {
     memberMatches: "{name} combat pour {team} : voici les combats de l'équipe.",
     teamNoClub:
       "Dans un tournoi par équipes, une équipe n'a ni club ni pays : posez la question sur les équipes.",
-    teamNoStatus:
-      "Dans un tournoi par équipes, une équipe n'a pas de statut : posez la question sans statut.",
   },
   column: {
     match: 'Combat',
@@ -124,6 +122,9 @@ export const queryAnswers = {
     seat: 'Place {n}',
     reserve: 'Remplaçant',
     captain: '{place} · Capitaine',
+    teamOut: '{team} ({status})',
+    teamWithdrawn: 'retirée',
+    teamDisqualified: 'disqualifiée',
   },
   check: {
     unknownTool: 'Outil inconnu : {name}',

@@ -110,7 +110,6 @@ describe('find_fighters in a team Tournament', () => {
   it.each([
     ['a club', { club_name: 'Alpha' }, 'In a team tournament a team has no club or country'],
     ['a country', { country: 'FR' }, 'In a team tournament a team has no club or country'],
-    ['the eliminated', { status: 'eliminated' }, 'In a team tournament a team has no status'],
   ])('answers %s empty, and says why', async (_what, args, why) => {
     const result = await run('find_fighters', args);
 
@@ -131,8 +130,89 @@ describe('find_fighters in a team Tournament', () => {
     expect(result.rows?.[1]).toEqual({ Team: 'Lyon', Member: 'Unknown person', Place: 'Seat 2' });
   });
 
-  it('lists every team for the status active', async () => {
+  it('lists every team for the status active when no team is out', async () => {
     expect((await run('find_fighters', { status: 'active' })).rows).toHaveLength(6);
+  });
+});
+
+// Call 96, rulings 1337, 1343: a team out of the Tournament stays listed, its team cell marked.
+describe('find_fighters in a team Tournament with Lyon out', () => {
+  const lyonOut = (outStatus: unknown) => {
+    const [lyon, ...others] = teamRows();
+    world({ ...teamToolTables(), teams: [{ ...lyon!, out_status: outStatus }, ...others] });
+  };
+  const teamsOf = (rows: Array<Record<string, unknown>> | undefined) =>
+    rows?.map((row) => [row['Team'], row['Member']]);
+
+  it("answers the status eliminated with Lyon's rows only, marked withdrawn", async () => {
+    lyonOut('withdrawn');
+
+    const result = await run('find_fighters', { status: 'eliminated' });
+
+    expect(result.title).toBe('Matching teams');
+    expect(teamsOf(result.rows)).toEqual([
+      ['Lyon (withdrawn)', 'Anna Petit'],
+      ['Lyon (withdrawn)', 'Bea Roux'],
+      ['Lyon (withdrawn)', 'Chloé Blanc'],
+    ]);
+  });
+
+  it('answers the status active with the teams still in', async () => {
+    lyonOut('withdrawn');
+
+    const result = await run('find_fighters', { status: 'active' });
+
+    expect(teamsOf(result.rows)).toEqual([
+      ['Nantes', ''],
+      ['Paris', 'Dora Noir'],
+      ['Paris', 'Anna Vidal'],
+    ]);
+  });
+
+  it.each([{ status: 'any' }, {}])('answers %j with every team, Lyon marked', async (args) => {
+    lyonOut('withdrawn');
+
+    const result = await run('find_fighters', args);
+
+    expect(teamsOf(result.rows)).toEqual([
+      ['Lyon (withdrawn)', 'Anna Petit'],
+      ['Lyon (withdrawn)', 'Bea Roux'],
+      ['Lyon (withdrawn)', 'Chloé Blanc'],
+      ['Nantes', ''],
+      ['Paris', 'Dora Noir'],
+      ['Paris', 'Anna Vidal'],
+    ]);
+  });
+
+  it('names a disqualified team, and in French as a team (feminine)', async () => {
+    lyonOut('disqualified');
+    const english = await run('find_fighters', { status: 'eliminated' });
+    const french = await service.execute(
+      teamTournament,
+      'find_fighters',
+      { status: 'eliminated', name_contains: 'Bea' },
+      queryWords('fr'),
+    );
+    lyonOut('withdrawn');
+    const frenchWithdrawn = await service.execute(
+      teamTournament,
+      'find_fighters',
+      { status: 'eliminated', name_contains: 'Bea' },
+      queryWords('fr'),
+    );
+
+    expect(english.rows?.[0]?.['Team']).toBe('Lyon (disqualified)');
+    expect(french.rows?.[0]?.['Équipe']).toBe('Lyon (disqualifiée)');
+    expect(frenchWithdrawn.rows?.[0]?.['Équipe']).toBe('Lyon (retirée)');
+  });
+
+  it('reads a stored value that is neither word as in', async () => {
+    lyonOut('gone');
+
+    const result = await run('find_fighters', { status: 'eliminated' });
+
+    expect(result.render_hint).toBe('empty');
+    expect(result.metadata.notes?.[0]).toContain('No matching teams');
   });
 });
 

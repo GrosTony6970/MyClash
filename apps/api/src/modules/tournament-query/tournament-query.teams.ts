@@ -1,3 +1,4 @@
+import type { TeamOutStatus } from '@myclash/types/team-out';
 import type { RosterMember, TeamRoster } from '../teams/team-roster-read';
 import { contains, namedBest } from './tournament-query.names';
 import { formatMetric, ranked, type RankOptions, type StatLine } from './tournament-query.stats';
@@ -9,15 +10,23 @@ import {
   metricWords,
   severalPeople,
   table,
+  type QueryKey,
   type QueryWords,
 } from './tournament-query.words';
 
 /**
  * The query tools' answers in a team Tournament (ruling 1110): the team is the entrant. A team has
- * a name and named members (`teamRostersOf`: a Seat or a Reserve, one Captain); it has no club, no
- * country and no status. A team Match gives no personal stats, so a member is never answered with
- * her team's numbers: she leads to her team.
+ * a name and named members (`teamRostersOf`: a Seat or a Reserve, one Captain); it has no club and
+ * no country. Its status is in or out of the Tournament (`outStatus`, read by the roster reader
+ * through `teamOutStatusOf`; rulings 1337, 1341). A team Match gives no personal stats, so a member
+ * is never answered with her team's numbers: she leads to her team.
  */
+
+/** The word of an out team's status in its cell: French words it for « une équipe ». */
+const OUT_WORDS = {
+  withdrawn: 'queryAnswers.cell.teamWithdrawn',
+  disqualified: 'queryAnswers.cell.teamDisqualified',
+} as const satisfies Record<TeamOutStatus, QueryKey>;
 
 /** The entrant a tool's text names, its side key and name, or the answer that says why not. */
 export type NamedEntrant =
@@ -32,8 +41,10 @@ interface Seated {
 /**
  * `find_fighters` in a team Tournament: one row per named member under her team (Team, Member,
  * Place), a team with no named member one row of its own. `name_contains` matches a team (all its
- * members) or a member (her row, which shows her team). A club, a country or the status
- * `eliminated` is asked of a team that has none: the answer is empty and says so.
+ * members) or a member (her row, which shows her team). The status `eliminated` keeps the teams out
+ * of the Tournament, `active` the others; an out team stays listed otherwise, its cell marked with
+ * its word (Call 96, ruling 1343). A club or a country is asked of a team that has none: the answer
+ * is empty and says so.
  */
 export function teamListing(
   rosters: TeamRoster[],
@@ -44,12 +55,10 @@ export function teamListing(
   if (args['club_name'] || args['country']) {
     return empty(t, 'queryAnswers.note.teamNoClub', 'find_fighters', args);
   }
-  if (args['status'] === 'eliminated') {
-    return empty(t, 'queryAnswers.note.teamNoStatus', 'find_fighters', args);
-  }
   const text = String(args['name_contains'] ?? '').trim();
   const col = columnWords(t);
-  const rows = [...rosters]
+  const rows = rosters
+    .filter((team) => hasStatus(team, args['status']))
     .sort((a, b) => a.name.localeCompare(b.name))
     .flatMap((team) => listedRows(team, text, t))
     .slice(0, max)
@@ -64,16 +73,30 @@ export function teamListing(
   );
 }
 
+/** `find_fighters`' `status` of a team: `eliminated` = out, `active` = in, else any. */
+function hasStatus(team: TeamRoster, status: unknown): boolean {
+  if (status === 'eliminated') return team.outStatus !== null;
+  if (status === 'active') return team.outStatus === null;
+  return true;
+}
+
 function listedRows(team: TeamRoster, text: string, t: QueryWords) {
   const whole = text === '' || contains(team.name, text);
   const members = whole ? team.members : team.members.filter((m) => contains(m.name, text));
-  if (whole && members.length === 0) return [{ team: team.name, member: '', place: '' }];
+  const cell = teamCell(team, t);
+  if (whole && members.length === 0) return [{ team: cell, member: '', place: '' }];
   const unnamed = entrantWords(t, 'team').unnamed;
   return members.map((member) => ({
-    team: team.name,
+    team: cell,
     member: member.name || unnamed,
     place: placeOf(member, t),
   }));
+}
+
+/** A team's cell: its name, and its word when it is out ("Lyon Blades (withdrawn)"). */
+function teamCell(team: TeamRoster, t: QueryWords): string {
+  if (team.outStatus === null) return team.name;
+  return t('queryAnswers.cell.teamOut', { team: team.name, status: t(OUT_WORDS[team.outStatus]) });
 }
 
 /** A member's place on her team: her Seat or Reserve, and Captain when she is. */

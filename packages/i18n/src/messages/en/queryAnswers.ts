@@ -70,7 +70,6 @@ export const queryAnswers = {
       '{name} fights for {team}: a team match gives no personal stats. Ask about the team.',
     memberMatches: "{name} fights for {team}: these are the team's matches.",
     teamNoClub: 'In a team tournament a team has no club or country: ask about the teams.',
-    teamNoStatus: 'In a team tournament a team has no status: ask without one.',
   },
   // A table's column, a card's line, an item's or a metric's label.
   column: {
@@ -137,6 +136,10 @@ export const queryAnswers = {
     seat: 'Seat {n}',
     reserve: 'Reserve',
     captain: '{place} · Captain',
+    // A team out of the Tournament stays listed, marked (rulings 1337, 1343). French: « une équipe ».
+    teamOut: '{team} ({status})',
+    teamWithdrawn: 'withdrawn',
+    teamDisqualified: 'disqualified',
   },
   // Why a tool call is refused before it runs. `{known}` lists the values the Tournament has.
   check: {

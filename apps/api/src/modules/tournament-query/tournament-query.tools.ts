@@ -68,7 +68,9 @@ export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
     name: 'find_fighters',
     description:
       'Find fighters in this tournament matching filters. In a team tournament: its teams and ' +
-      'their named members, each under her team (a team has no club, country or status).',
+      'their named members, each under her team (a team has no club or country). `status` ' +
+      '`eliminated` lists the teams out of the tournament (withdrawn or disqualified), `active` ' +
+      'the others; an out team stays listed, marked.',
     args: {
       club_name: TEXT,
       country: TEXT,

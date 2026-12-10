@@ -7347,8 +7347,9 @@ sentence. The shared AI refusals of every AI feature (`ai-usage.service.ts`) car
 The context read carries the Tournament's kind (`storedKind`: a row read without it throws), and the
 model is told it (`entrant_kind`). The teams come from the one roster reader (`teamRostersOf`).
 `find_fighters` lists each named member under her team (Team, Member, Place: Seat n or Reserve, and
-Captain); a club, a country or the status `eliminated` answers empty with a note, since a team has
-none. `get_fighter_stats` counts a team's bouts; a member's name gives no card and a note naming her
+Captain); a club or a country answers empty with a note, since a team has none. The status
+`eliminated` keeps the teams out of the Tournament, `active` the others; an out team stays listed,
+its team cell marked "Lyon Blades (withdrawn)" (slice 8, Call 96; ruling 1343). `get_fighter_stats` counts a team's bouts; a member's name gives no card and a note naming her
 team, because a team Match gives no personal stats. `find_matches` finds a team's Matches, or a
 member's team's with a note. `rank_fighters` ranks the teams (`teamRanking`); `compare_clubs` answers
 empty with a note; the summary counts teams; the standings, bracket and match tables head the sides
