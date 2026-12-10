@@ -29,7 +29,7 @@ async function driftOf(world: ReturnType<typeof seedingWorld>) {
 
 /** The out read: the one `registrations` read that selects only the id. */
 const outReads = (world: ReturnType<typeof seedingWorld>) =>
-  selectsFor(world.db.from, 'registrations').filter((select) => select === 'id');
+  selectsFor(world.db.from, 'registrations').filter((select) => select === 'id, out_since');
 
 describe('the drift check ranks a seated out Fighter as in (ruling 1349)', () => {
   it('(a) Anna withdrawn before the fill, replaced (Ben 1 … Ivan 8): fresh', async () => {
@@ -96,7 +96,7 @@ describe('the drift check ranks a seated out Fighter as in (ruling 1349)', () =>
       changedSlotIds: ['slot-3', 'slot-4'],
       blockingMatchIds: ['m-1'],
     });
-    expect(outReads(world)).toEqual(['id']);
+    expect(outReads(world)).toEqual(['id, out_since']);
   });
 
   it('a reserve on Anna’s slot, Anna out by her no-show: stale, as at the base', async () => {
@@ -149,6 +149,6 @@ describe('the bracket read with the Pools completed and nobody out (Call 90)', (
       'phases', // the Pool gate
       'registrations', // NEW: who is out, how "nobody" is known
     ]);
-    expect(outReads(world)).toEqual(['id']);
+    expect(outReads(world)).toEqual(['id, out_since']);
   });
 });

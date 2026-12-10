@@ -5,6 +5,7 @@ import {
   scopedTo,
   writesTo,
   type SupabaseRow,
+  type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
@@ -14,7 +15,8 @@ import { PhasesService } from './phases.service';
  * (slice 8, D5; rulings 1342, 1349, 1351, 1354, 1364; Call 90). The overall standings rank Anna
  * 1st … Lena 12th. The slots are the generator's (`singleElimBracket`, `doubleElimBracket`): a
  * bracket of 8 pairs 1 v 8, 4 v 5, 2 v 7, 3 v 6 (slots 1 to 4); a bracket of 4, 1 v 4, 2 v 3.
- * Every table is seeded: `registrations` answers both the out read and the names.
+ * Every table is seeded: `registrations` answers both the out read and the names. With
+ * `kind: 'team'` (D7) the field are teams and `teams` answers both instead.
  */
 
 export const T = 't-longsword';
@@ -81,8 +83,8 @@ const boutsOf = (slots: readonly SupabaseRow[], running: readonly string[]): Sup
     status: running.includes(String(slot['id'])) ? 'running' : 'scheduled',
     red_registration_id: slot['registration_a_id'],
     blue_registration_id: slot['registration_b_id'],
-    red_team_id: null,
-    blue_team_id: null,
+    red_team_id: slot['team_a_id'] ?? null,
+    blue_team_id: slot['team_b_id'] ?? null,
     red_score: 0,
     blue_score: 0,
   }));
@@ -115,14 +117,28 @@ interface Setup {
   noPools?: boolean;
   /** Registrations of the Tournament outside the field, by status (a waitlist entry). */
   others?: Readonly<Record<string, string>>;
+  /**
+   * A team Tournament (D7): the field are teams, seeded in field order, each with one rated Slot
+   * holder; the slots and bouts hold them in the team columns, with the bracket read's embeds.
+   */
+  kind?: 'team';
+  /** When each out entrant went out (ruling 1365); by default `OUT_SINCE`, after the bracket. */
+  outSince?: Readonly<Record<string, string>>;
 }
 
-const TOURNAMENT = {
+/** When the bracket phase was created (ruling 1365). */
+export const MADE_AT = '2026-11-01T12:00:00.000Z';
+/** A time after the bracket was made: an out entrant's by default. */
+export const OUT_SINCE = '2026-11-01T14:00:00.000Z';
+/** A time before the bracket was made. */
+export const BEFORE_MADE = '2026-11-01T09:00:00.000Z';
+
+const tournamentOf = (setup: Setup) => ({
   event_id: 'event-1',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.1.0',
-  entrant_kind: 'individual',
-};
+  entrant_kind: setup.kind ?? 'individual',
+});
 
 /** The Pool phase, and the bracket with its Tournament as the populate embeds it. */
 const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] => [
@@ -130,25 +146,77 @@ const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] 
   {
     id: 'bracket-1',
     tournament_id: T,
+    created_at: MADE_AT,
     type,
     config_json: {
       bracketSize: size,
       seedingStrategy: setup.strategy ?? 'snake',
       ...(setup.randomSeed === undefined ? {} : { seedingRandomSeed: setup.randomSeed }),
     },
-    tournaments: { ...TOURNAMENT, events: { organization_id: 'org-1' } },
+    tournaments: { ...tournamentOf(setup), events: { organization_id: 'org-1' } },
   },
 ];
 
-/** A Registration of the field: seeded and rated in field order, Anna seed 1 and the best. */
-const registrationOf = (id: string, index: number, status: string): SupabaseRow => ({
+/**
+ * A Registration of the field: seeded and rated in field order, Anna seed 1 and the best; out with
+ * its time when `status` is an out one (0240).
+ */
+const registrationOf = (
+  id: string,
+  index: number,
+  status: string,
+  outSince?: string,
+): SupabaseRow => ({
   id,
   tournament_id: T,
   status,
+  out_since: status === 'withdrawn' || status === 'disqualified' ? (outSince ?? OUT_SINCE) : null,
   seed: index + 1,
   bib_number: null,
   persons: { hema_ratings_id: `h-${id}`, global_persons: null },
 });
+
+/**
+ * A team of the field: seeded in field order, its one Slot holder rated as `registrationOf`'s
+ * Fighter; out with its time when `status` names it.
+ */
+const teamOf = (id: string, index: number, status: string, outSince?: string): SupabaseRow => ({
+  id,
+  tournament_id: T,
+  seed: index + 1,
+  created_at: '2026-11-01T08:00:00.000Z',
+  out_status: status === 'registered' ? null : status,
+  out_since: status === 'registered' ? null : (outSince ?? OUT_SINCE),
+  name: id,
+  slug: id,
+  size: 1,
+  color: null,
+  logo_url: null,
+  team_slots: [
+    {
+      id: `seat-${id}`,
+      position: 1,
+      person_id: `p-${id}`,
+      is_captain: false,
+      retired_at: null,
+      persons: {
+        given_name: id,
+        family_name: 'X',
+        global_person_id: null,
+        hema_ratings_id: `h-${id}`,
+      },
+    },
+  ],
+});
+
+/** A team bracket's slot: its holders in the team columns, and the embeds the bracket read reads. */
+function asTeamSlot(slot: SupabaseRow): SupabaseRow {
+  const a = (slot['team_a_id'] ?? slot['registration_a_id'] ?? null) as string | null;
+  const b = (slot['team_b_id'] ?? slot['registration_b_id'] ?? null) as string | null;
+  const embed = (id: string | null) => (id ? { id, name: id, color: null, logo_url: null } : null);
+  const sides = { team_a_id: a, team_b_id: b, team_a: embed(a), team_b: embed(b) };
+  return { ...slot, registration_a_id: null, registration_b_id: null, ...sides };
+}
 
 /** HEMA Ratings: the field's, best first (2000, 1990, …). */
 const hemaRatingsOf = (field: readonly string[]) => ({
@@ -188,25 +256,41 @@ function standingsOf(field: readonly string[], setup: Setup) {
   };
 }
 
+/**
+ * The field's table: a team Tournament's teams, else the Registrations (and `others`). A team
+ * Tournament has no Registration: a read of one is a fault of the story.
+ */
+function entrantTables(setup: Setup, field: readonly string[]): Record<string, TableSeed> {
+  const statusOf = (id: string) => setup.out?.[id] ?? 'registered';
+  if (setup.kind === 'team') {
+    return {
+      teams: { rows: field.map((id, i) => teamOf(id, i, statusOf(id), setup.outSince?.[id])) },
+    };
+  }
+  const others = Object.entries(setup.others ?? {});
+  return {
+    registrations: {
+      rows: [
+        ...field.map((id, i) => registrationOf(id, i, statusOf(id), setup.outSince?.[id])),
+        ...others.map(([id, status]) => registrationOf(id, field.length, status)),
+      ],
+    },
+  };
+}
+
 /** The world of one story: its tables, the service over them, and the standings it reads. */
 export function seedingWorld(setup: Setup) {
   const type = setup.type ?? 'single_elim';
   const field = setup.field ?? (setup.pools ? setup.pools.flat() : FIELD);
-  const slots = setup.slots ?? r1Slots(setup.size, setup.stored ?? [], type);
+  const held = setup.slots ?? r1Slots(setup.size, setup.stored ?? [], type);
+  const slots = setup.kind === 'team' ? held.map(asTeamSlot) : held;
   const db = mockSupabase(
     ...withStampedRules({
       phases: { rows: phasesOf(type, setup.size, setup) },
       bracket_slots: { rows: slots },
       matches: { rows: boutsOf(slots, setup.running ?? []) },
-      registrations: {
-        rows: [
-          ...field.map((id, i) => registrationOf(id, i, setup.out?.[id] ?? 'registered')),
-          ...Object.entries(setup.others ?? {}).map(([id, status]) =>
-            registrationOf(id, field.length, status),
-          ),
-        ],
-      },
-      tournaments: { rows: [{ id: T, weapon: 'longsword', ...TOURNAMENT }] },
+      ...entrantTables(setup, field),
+      tournaments: { rows: [{ id: T, weapon: 'longsword', ...tournamentOf(setup) }] },
       audit_log: { rows: [] },
       // The bracket read's pistes and referees: none assigned.
       lices: { rows: [] },
@@ -277,5 +361,11 @@ export const CHLOE_REPLACED = [
   seat('slot-3', 'ben', 'hana'),
   seat('slot-4', 'dan', 'gus'),
 ];
+/** One slot write of a team bracket: the team columns, the Registration ones cleared. */
+export const teamSeat = (slotId: string, a: string | null, b: string | null) => [
+  slotId,
+  { registration_a_id: null, team_a_id: a, registration_b_id: null, team_b_id: b },
+];
+
 /** A bracket of 4 for Anna, Ben, Chloé, Dan: the base's plan. */
 export const BASE_4 = [seat('slot-1', 'anna', 'dan'), seat('slot-2', 'ben', 'chloe')];

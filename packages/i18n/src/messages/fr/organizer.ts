@@ -360,6 +360,8 @@ export const organizer = {
       boutRunning:
         'Un combat de cette équipe est en cours : ses membres ne peuvent pas changer maintenant.',
       teamGone: 'Cette équipe a été supprimée entre-temps : rechargez la page.',
+      teamIsOut:
+        'Cette équipe est sortie du tournoi : réintégrez-la avant de la placer dans une poule.',
     },
     // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
     rules: {

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RankedEntrant } from '@myclash/rules/results';
 import { replacedOut } from '@myclash/types/team-out';
+import type { EntrantKind } from '../events/tournament-kind';
+import { OwnWordsError } from '../../common/log-reason';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowById } from '../../common/read-every-row-by-id';
 import { orRefused } from './entrant-reads';
@@ -11,36 +13,96 @@ import { orRefused } from './entrant-reads';
  * still in when one is left over (`replacedOut`), else it is seated at its rank's seed, so no seed
  * is left empty by it. An out entrant that holds a seeded slot is ranked as in by the drift check
  * and the automatic re-fill (`seatedSidesOf`); the organiser's button and the reseed rank every
- * out entrant as movable. Single elimination only (`skipAppliesTo`).
+ * out entrant as movable. An entrant out before the bracket was made gives its seat before one out
+ * since (ruling 1365, `outTiersOf`). Single elimination only (`skipAppliesTo`).
  */
 
 type Row = Record<string, unknown>;
 
-/** The Registrations of the Tournament that are out: Withdrawn or Disqualified. Every one, by id. */
-export async function outRegistrationIdsOf(
+/**
+ * The entrants of the Tournament that are out, every one, by id, each with when its spell out
+ * began (`out_since`, ruling 1365): an individual Tournament's Withdrawn or Disqualified
+ * Registrations, a team Tournament's teams with an `out_status`.
+ */
+export async function outSinceByEntrantOf(
   db: SupabaseClient,
   tournamentId: string,
-): Promise<Set<string>> {
+  kind: EntrantKind,
+): Promise<Map<string, string | null>> {
+  const team = kind === 'team';
   const { rows } = await orRefused(
     readEveryRowById<Row>((after) => {
-      const query = db
-        .from('registrations')
-        .select('id')
-        .eq('tournament_id', tournamentId)
-        .in('status', ['withdrawn', 'disqualified'])
-        .order('id', { ascending: true });
+      const scoped = db
+        .from(team ? 'teams' : 'registrations')
+        .select<string, Row>('id, out_since')
+        .eq('tournament_id', tournamentId);
+      const query = (
+        team
+          ? scoped.not('out_status', 'is', null)
+          : scoped.in('status', ['withdrawn', 'disqualified'])
+      ).order('id', { ascending: true });
       return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
     }),
   );
-  return new Set(rows.map((row) => String(row['id'])));
+  return new Map(
+    rows.map((row) => [String(row['id']), (row['out_since'] as string | null | undefined) ?? null]),
+  );
 }
 
 /** The out entrants a fill may replace: those `seated` does not hold (`'drop-all'`: every one). */
-export function movableOf(
-  out: Iterable<string>,
-  seated: ReadonlySet<string> | 'drop-all',
-): Set<string> {
+function movableOf(out: Iterable<string>, seated: ReadonlySet<string> | 'drop-all'): Set<string> {
   return new Set([...out].filter((id) => seated === 'drop-all' || !seated.has(id)));
+}
+
+/**
+ * The out entrants a fill may replace, in the order they give their seat (ruling 1365): those out
+ * already when the bracket phase was created (`outBefore`, never in the field it was made for)
+ * give theirs first, then those out since (`madeWith`), each tier by rank.
+ */
+export interface OutTiers {
+  madeWith: ReadonlySet<string>;
+  outBefore: ReadonlySet<string>;
+}
+
+/** Nothing movable: a double-elimination bracket (ruling 1354). */
+export const NONE_MOVABLE: OutTiers = { madeWith: new Set(), outBefore: new Set() };
+
+/**
+ * The movable out entrants (`movableOf`) split by `madeAt`, the bracket phase's `created_at`: out
+ * strictly after it → `madeWith`, else `outBefore`. With an entrant to split, a `madeAt` that is
+ * no time throws (a 500): `created_at` is NOT NULL, so only a read that lost the column sends one,
+ * and silently it would put every out entrant "before". With nobody to split it decides nothing.
+ */
+export function outTiersOf(
+  out: ReadonlyMap<string, string | null>,
+  seated: ReadonlySet<string> | 'drop-all',
+  madeAt: string,
+): OutTiers {
+  const movable = movableOf(out.keys(), seated);
+  const made = Date.parse(madeAt);
+  if (movable.size > 0 && Number.isNaN(made)) {
+    throw new OwnWordsError('the bracket phase came without its creation time');
+  }
+  const before = (id: string) => !(Date.parse(out.get(id) ?? '') > made);
+  return {
+    madeWith: new Set([...movable].filter((id) => !before(id))),
+    outBefore: new Set([...movable].filter(before)),
+  };
+}
+
+/**
+ * `seatRanking` over the two tiers: the `outBefore` rows keep only the seats every other row leaves
+ * them, then the `madeWith` rows the seats the rows still ranked leave them. So an entrant out
+ * before the bracket was made is seated only once every one out since is; the ranks are closed up
+ * twice, which keeps them dense. An empty `outBefore` is one `seatRanking` (the first is the same
+ * rows).
+ */
+export function seatRankingInTiers(
+  rows: RankedEntrant[],
+  tiers: OutTiers,
+  seatCount: number,
+): RankedEntrant[] {
+  return seatRanking(seatRanking(rows, tiers.outBefore, seatCount), tiers.madeWith, seatCount);
 }
 
 /**

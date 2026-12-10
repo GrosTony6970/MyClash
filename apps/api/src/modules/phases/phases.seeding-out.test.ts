@@ -2,8 +2,9 @@
  * A bracket filled by Pool rank while a Fighter is out (slice 8, D5; rulings 1342, 1351, 1354,
  * 1364; Call 90): an out Fighter gives her seat only when a Fighter still in can take it; the
  * seats keep the rank order; the automatic re-fill keeps a seated out Fighter, the organiser's
- * button and the reseed do not; a double-elimination bracket moves nobody. Each case where the
- * base answered otherwise says what it answered.
+ * button and the reseed do not; a double-elimination bracket moves nobody; one out before the
+ * bracket was made gives her seat first (ruling 1365). Each case where the base answered otherwise
+ * says what it answered.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -16,6 +17,7 @@ import {
   ANNA_REPLACED,
   BASE_4,
   BASE_8,
+  BEFORE_MADE,
   BEN_REPLACED,
   CHLOE_REPLACED,
   FIELD,
@@ -67,6 +69,38 @@ describe('the fill gives an out Fighter’s seat to a Fighter still in (ruling 1
     await refill(world);
     expect(slotWrites(world.db)).toEqual(BASE_8);
   });
+});
+
+describe('ruling 1365: out before the bracket was made gives the seat first', () => {
+  it('9 for a bracket of 8, Anna (1st) out before it was made, Ben (2nd) since: Ben keeps the one seat', async () => {
+    const world = seedingWorld({
+      size: 8,
+      field: FIELD.slice(0, 9),
+      out: { anna: 'withdrawn', ben: 'withdrawn' },
+      outSince: { anna: BEFORE_MADE },
+    });
+    await refill(world);
+    // By rank alone (D5): BEN_REPLACED, Anna at seed 1.
+    expect(slotWrites(world.db)).toEqual(ANNA_REPLACED);
+  });
+
+  it.each([
+    ['12 for 8, Chloé', 12, 8, 'chloe', CHLOE_REPLACED],
+    ['4 for 4, Anna', 4, 4, 'anna', BASE_4],
+  ] as const)(
+    'one out only (%s) before it was made: the answer of one out since',
+    async (...story) => {
+      const [, registered, size, name, plan] = story;
+      const world = seedingWorld({
+        size,
+        field: FIELD.slice(0, registered),
+        out: { [name]: 'withdrawn' },
+        outSince: { [name]: BEFORE_MADE },
+      });
+      await refill(world);
+      expect(slotWrites(world.db)).toEqual(plan);
+    },
+  );
 });
 
 describe('top 2 of each Pool: an out Fighter is replaced inside her Pool', () => {
@@ -284,7 +318,7 @@ describe('the out read (Call 90)', () => {
       ...eachSlot,
       'audit_log',
     ]);
-    expect(selectsFor(world.db.from, 'registrations')).toEqual(['id']);
+    expect(selectsFor(world.db.from, 'registrations')).toEqual(['id, out_since']);
     expect(filtersFor(world.db.from, 'registrations', 'eq')).toEqual([['tournament_id', T]]);
     expect(filtersFor(world.db.from, 'registrations', 'in')).toEqual([
       ['status', ['withdrawn', 'disqualified']],

@@ -75,12 +75,14 @@ import {
   type SlotSides,
 } from './seat-columns';
 import {
-  movableOf,
-  outRegistrationIdsOf,
+  NONE_MOVABLE,
+  outSinceByEntrantOf,
+  outTiersOf,
   seatCountOf,
   seatedSidesOf,
-  seatRanking,
+  seatRankingInTiers,
   skipAppliesTo,
+  type OutTiers,
 } from './out-entrants';
 import { OrganizationsService } from '../organizations/organizations.service';
 // Value import: a DI dependency (see di-wiring.regression.test.ts).
@@ -206,13 +208,15 @@ type EntrantRanking = {
 /**
  * What a ranking by rating, draw or stored seed needs to seat an out Fighter (ruling 1364, Call
  * 90): the bracket's type (`skipAppliesTo`), its seats (`seatCountOf`), and who holds one
- * (`'drop-all'`: nobody kept). `randomSeed` replays a draw.
+ * (`'drop-all'`: nobody kept). `randomSeed` replays a draw. `madeAt`, the bracket phase's
+ * `created_at`: an entrant out before it gives its seat before one out since (ruling 1365).
  */
 type StaticSeats = {
   randomSeed?: number;
   phaseType: string;
   seatCount: number;
   seated: ReadonlySet<string> | 'drop-all';
+  madeAt: string;
 };
 
 /** Either the Round-1 rank order, or the gate that is not met yet. */
@@ -340,8 +344,8 @@ export class PhasesService {
     // below has passed.
     const replaced = existing && force ? (existing as { id: string }).id : null;
 
-    // Fetch the entrants: the teams of a team Tournament (a team has no status: every one), else
-    // the active registrations.
+    // Fetch the entrants: the teams of a team Tournament that are in (ruling 1338), else the
+    // active registrations.
     const teams = teamDraw ? await readTeamsForDraw(this.supabase.service, tournamentId) : [];
     const allRegs: unknown[] = teamDraw
       ? []
@@ -784,8 +788,8 @@ export class PhasesService {
   }
 
   /**
-   * How many entrants a bracket takes when the organiser names no count: every team of a team
-   * Tournament (a team has no status), else the active Registrations.
+   * How many entrants a bracket takes when the organiser names no count: the teams of a team
+   * Tournament that are in (ruling 1338), else the active Registrations.
    */
   private async countBracketEntrants(tournamentId: string, kind: EntrantKind): Promise<number> {
     if (kind === 'team') {
@@ -1070,15 +1074,22 @@ export class PhasesService {
     const seatCount = seatCountOf(
       slots.map((s) => ({ seedA: parseSeed(s.source_a_ref), seedB: parseSeed(s.source_b_ref) })),
     );
+    const madeAt = phase['created_at'] as string;
     if (dto.strategy === 'by-pool-rank') {
-      rankings = await this.rankFromCompletedPools(tournamentId, { kind, phaseType, seatCount });
+      rankings = await this.rankFromCompletedPools(tournamentId, {
+        kind,
+        phaseType,
+        seatCount,
+        madeAt,
+      });
     } else {
-      // No stored seed passed on purpose: a reseed is a new draw. Every out Fighter is movable
+      // No stored seed passed on purpose: a reseed is a new draw. Every out entrant is movable
       // (ruling 1364), as in `rankFromCompletedPools`.
       const resolved = await this.resolveRegistrationRanking(tournamentId, kind, dto.strategy, {
         phaseType,
         seatCount,
         seated: 'drop-all',
+        madeAt,
       });
       rankings = resolved.rankings;
       usedRandomSeed = resolved.randomSeed;
@@ -1229,7 +1240,7 @@ export class PhasesService {
     const { data: bracketPhase, error: bracketPhaseErr } = await this.supabase.service
       .from('phases')
       .select(
-        'id, type, config_json, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))',
+        'id, type, config_json, created_at, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))',
       )
       .eq('tournament_id', tournamentId)
       .in('type', ['single_elim', 'double_elim'])
@@ -1360,6 +1371,7 @@ export class PhasesService {
       phaseType: phaseRow['type'] as string,
       seatCount: seatCountOf(slots),
       seated: options.seats === 'keep-seated' ? seatedSidesOf(storedSides) : 'drop-all',
+      madeAt: phaseRow['created_at'] as string,
     });
     if (!resolved.ok) {
       if (options.silentIfGateNotMet) {
@@ -1564,6 +1576,8 @@ export class PhasesService {
        * ranks every out entrant as movable (the button, ruling 1364).
        */
       seated: ReadonlySet<string> | 'drop-all';
+      /** The bracket phase's `created_at`: who went out before it was made (ruling 1365). */
+      madeAt: string;
     },
   ): Promise<SeedingResolution> {
     const { strategy, perPool } = input;
@@ -1626,8 +1640,8 @@ export class PhasesService {
         rankings: buildCrossPoolSnakeRanking(
           perPool.map((p) => ({
             poolId: p.poolId,
-            // An out Fighter is replaced inside her Pool, by its next one (ruling 1364).
-            rows: seatRanking(
+            // An out entrant is replaced inside its Pool, by its next one (ruling 1364).
+            rows: seatRankingInTiers(
               p.rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
               movable,
               topN,
@@ -1645,7 +1659,7 @@ export class PhasesService {
       ok: true,
       source: 'pool-standings',
       warnings: [],
-      rankings: seatRanking(
+      rankings: seatRankingInTiers(
         rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
         movable,
         input.seatCount,
@@ -1654,16 +1668,22 @@ export class PhasesService {
   }
 
   /**
-   * The out entrants a fill by Pool rank may replace (Call 90): the Tournament's out Fighters,
-   * less those `seated` (`'drop-all'`: none kept). An individual single-elimination bracket only:
-   * a double-elimination one moves nobody (ruling 1354), and a team bracket reads nothing here.
+   * The out entrants a fill by Pool rank may replace (Call 90): the Tournament's out Fighters or
+   * teams, less those `seated` (`'drop-all'`: none kept), in ruling 1365's tiers. A single-
+   * elimination bracket only: a double-elimination one moves nobody (ruling 1354).
    */
   private async movableOut(
     tournamentId: string,
-    input: { kind: EntrantKind; phaseType: string; seated: ReadonlySet<string> | 'drop-all' },
-  ): Promise<ReadonlySet<string>> {
-    if (input.kind !== 'individual' || !skipAppliesTo(input.phaseType)) return new Set();
-    return movableOf(await outRegistrationIdsOf(this.supabase.service, tournamentId), input.seated);
+    input: {
+      kind: EntrantKind;
+      phaseType: string;
+      seated: ReadonlySet<string> | 'drop-all';
+      madeAt: string;
+    },
+  ): Promise<OutTiers> {
+    if (!skipAppliesTo(input.phaseType)) return NONE_MOVABLE;
+    const out = await outSinceByEntrantOf(this.supabase.service, tournamentId, input.kind);
+    return outTiersOf(out, input.seated, input.madeAt);
   }
 
   /** `resolveRegistrationRanking`, its Swiss gate as the Pool gates are: "not yet", not a throw. */
@@ -1738,12 +1758,12 @@ export class PhasesService {
    * to assert "seed from how they placed in pools", so incomplete pools are an
    * error, not a cue to fall back to registration order.
    *
-   * Every out Fighter is movable here (ruling 1364): the reseed gives a seated one's seat away too,
-   * when a Fighter still in can take it.
+   * Every out entrant is movable here (ruling 1364): the reseed gives a seated one's seat away too,
+   * when an entrant still in can take it.
    */
   private async rankFromCompletedPools(
     tournamentId: string,
-    bracket: { kind: EntrantKind; phaseType: string; seatCount: number },
+    bracket: { kind: EntrantKind; phaseType: string; seatCount: number; madeAt: string },
   ): Promise<RankedEntrant[]> {
     if (!this.poolStandings) {
       throw new BadRequestException('Pool standings are unavailable — cannot seed by pool rank.');
@@ -1761,7 +1781,7 @@ export class PhasesService {
     const movable = await this.movableOut(tournamentId, { ...bracket, seated: 'drop-all' });
     const overallResponse = await this.poolStandings.getPoolStandings(tournamentId, 'overall');
     const rows = 'rows' in overallResponse ? overallResponse.rows : [];
-    return seatRanking(
+    return seatRankingInTiers(
       rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
       movable,
       bracket.seatCount,
@@ -1776,16 +1796,17 @@ export class PhasesService {
    * case doesn't pay for a two-level join. The rating is the roster row's,
    * else the profile's (eventHemaRatingsId).
    *
-   * An out Fighter (Withdrawn, Disqualified) is read too, marked `out`: she is ranked, and seated
-   * when nobody still in can take her seat (ruling 1364), so no seed is left empty by her.
+   * An out Fighter (Withdrawn, Disqualified) is read too, marked `out`, with when she went out
+   * (`outSince`, ruling 1365): she is ranked, and seated when nobody still in can take her seat
+   * (ruling 1364), so no seed is left empty by her.
    */
   private async loadSeedableRegistrations(
     tournamentId: string,
     opts: { withRatings: boolean },
-  ): Promise<Array<SeedableEntrant & { out: boolean }>> {
+  ): Promise<Array<SeedableEntrant & { out: boolean; outSince: string | null }>> {
     const select = opts.withRatings
-      ? 'id, seed, bib_number, status, persons(hema_ratings_id, global_persons(hema_ratings_id))'
-      : 'id, seed, bib_number, status';
+      ? 'id, seed, bib_number, status, out_since, persons(hema_ratings_id, global_persons(hema_ratings_id))'
+      : 'id, seed, bib_number, status, out_since';
     const { data, error } = await this.supabase.service
       .from('registrations')
       .select(select)
@@ -1803,6 +1824,7 @@ export class PhasesService {
         bibNumber: (row['bib_number'] as number | null) ?? null,
         hemaRatingsId: eventHemaRatingsId(row['persons'] as RatedPerson | null),
         out: row['status'] === 'withdrawn' || row['status'] === 'disqualified',
+        outSince: (row['out_since'] as string | null) ?? null,
       };
     });
   }
@@ -1818,10 +1840,11 @@ export class PhasesService {
    * Returns the PRNG seed actually used for `random` so the caller can persist
    * it. A draw nobody can replay is not defensible when someone contests it.
    *
-   * The ranker ranks the out Fighters too, then `seatRanking` replaces those an entrant still in
-   * can stand for (ruling 1364, Call 90). A draw runs over the whole list, so a re-fill with
-   * nothing else changed draws the same. A double-elimination bracket ranks the Fighters still in
-   * only (ruling 1354), as before 1364. `by-swiss-rank` ranks from the Swiss standings.
+   * The ranker ranks the out Fighters too, then `seatRankingInTiers` replaces those an entrant
+   * still in can stand for (ruling 1364, Call 90), one out before the bracket was made first
+   * (ruling 1365). A draw runs over the whole list, so a re-fill with nothing else changed draws
+   * the same. A double-elimination bracket ranks the Fighters still in only (ruling 1354), as
+   * before 1364. `by-swiss-rank` ranks from the Swiss standings.
    */
   private async resolveRegistrationRanking(
     tournamentId: string,
@@ -1834,11 +1857,13 @@ export class PhasesService {
       withRatings: strategy === 'by-rating',
     });
     const regs = skipAppliesTo(opts.phaseType) ? listed : listed.filter((reg) => !reg.out);
-    const movable = movableOf(
-      regs.filter((reg) => reg.out).map((reg) => reg.id),
+    const tiers = outTiersOf(
+      new Map(regs.filter((reg) => reg.out).map((reg) => [reg.id, reg.outSince])),
       opts.seated,
+      opts.madeAt,
     );
-    const toSeats = (rankings: RankedEntrant[]) => seatRanking(rankings, movable, opts.seatCount);
+    const toSeats = (rankings: RankedEntrant[]) =>
+      seatRankingInTiers(rankings, tiers, opts.seatCount);
 
     if (strategy === 'by-rating') {
       const ratings = await this.weightedRatingsForTournament(tournamentId);
@@ -1860,24 +1885,43 @@ export class PhasesService {
    * The Round-1 order of a team Tournament's teams (ruling 982, call 3): by seed, ranked 1..N in
    * that order; by the teams' rating (ruling 1109), the unrated last; or a draw its seed replays.
    * A strategy a team does not take is refused before the read.
+   *
+   * Every team is ranked, out ones too, then `seatRankingInTiers` replaces an out team only when a
+   * team still in can take its seat (ruling 1364), one out before the bracket was made first
+   * (ruling 1365). A team bracket is single elimination only (0290). A draw runs over every team,
+   * so a re-fill with nothing else changed draws the same.
    */
   private async resolveTeamRanking(
     tournamentId: string,
     strategy: SeedingStrategy,
-    opts: { randomSeed?: number },
+    opts: StaticSeats,
   ): Promise<EntrantRanking> {
     assertTeamSeeding(strategy);
-    const teams = await readTeamsForDraw(this.supabase.service, tournamentId);
+    const teams = await readTeamsForDraw(this.supabase.service, tournamentId, { withOut: true });
+    const out = new Map(
+      teams.filter((team) => team.out_status != null).map((team) => [team.id, team.out_since]),
+    );
+    const tiers = outTiersOf(out, opts.seated, opts.madeAt);
+    const toSeats = (rankings: RankedEntrant[]) =>
+      seatRankingInTiers(rankings, tiers, opts.seatCount);
     if (strategy === 'by-rating') {
       const ratings = await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId));
-      return { rankings: rankTeamsByRating(teams, ratings), source: 'rating', warnings: [] };
+      return {
+        rankings: toSeats(rankTeamsByRating(teams, ratings)),
+        source: 'rating',
+        warnings: [],
+      };
     }
     if (strategy !== 'random') {
-      return { rankings: rankTeamsBySeed(teams), source: 'registration-seed', warnings: [] };
+      return {
+        rankings: toSeats(rankTeamsBySeed(teams)),
+        source: 'registration-seed',
+        warnings: [],
+      };
     }
     const randomSeed = opts.randomSeed ?? Math.floor(Math.random() * 0x7fffffff);
     return {
-      rankings: rankTeamsRandom(teams, randomSeed),
+      rankings: toSeats(rankTeamsRandom(teams, randomSeed)),
       source: 'random',
       randomSeed,
       warnings: [],
@@ -2130,7 +2174,7 @@ export class PhasesService {
   async getTournamentBracket(tournamentId: string) {
     const { data: phase, error: phaseError } = await this.supabase.service
       .from('phases')
-      .select('id, type, config_json')
+      .select('id, type, config_json, created_at')
       .eq('tournament_id', tournamentId)
       .in('type', ['single_elim', 'double_elim'])
       .maybeSingle();
@@ -2407,6 +2451,7 @@ export class PhasesService {
     const seedingDrift = await this.computeSeedingDrift(tournamentId, {
       entrantKind,
       phaseType,
+      madeAt: (phase as { created_at: string }).created_at,
       strategy: (config.seedingStrategy as SeedingStrategy | undefined) ?? 'snake',
       seedingMode: config.populateSeedingMode ?? 'overall',
       topNPerPool: config.populateTopNPerPool,
@@ -2475,6 +2520,8 @@ export class PhasesService {
       entrantKind: unknown;
       /** The bracket's type (ruling 1354: a double-elimination bracket moves nobody). */
       phaseType: string;
+      /** The bracket phase's `created_at` (ruling 1365). */
+      madeAt: string;
       strategy: SeedingStrategy;
       seedingMode: 'overall' | 'top-n-per-pool';
       topNPerPool?: number;
@@ -2552,6 +2599,7 @@ export class PhasesService {
       // An out entrant still seated is ranked as in: no bracket is stale because someone went
       // out after the fill (ruling 1349).
       seated: seatedSidesOf(seedSlots),
+      madeAt: input.madeAt,
     });
     // The pool gates come back here, not as a throw — a bout back in play, or
     // no pools at all. Both mean "the source is not final", never a drift
@@ -2637,7 +2685,7 @@ export class PhasesService {
     const { data, error } = await this.supabase.service
       .from('phases')
       .select(
-        'id, tournament_id, type, tournaments(event_id, entrant_kind, events(organization_id))',
+        'id, tournament_id, type, created_at, tournaments(event_id, entrant_kind, events(organization_id))',
       )
       .eq('id', phaseId)
       .maybeSingle();
@@ -3015,12 +3063,21 @@ export class PhasesService {
     // The team must be of the Pool's own Tournament; another's is refused as a missing id.
     const { data: team, error } = await this.supabase.service
       .from('teams')
-      .select('id')
+      .select('id, out_status')
       .eq('id', teamId)
       .eq('tournament_id', dst.tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of teams', error);
     if (!team) throw new BadRequestException(`Team ${teamId} not found`);
+    // An out team takes no Pool seat, as an out Fighter (ruling 1338). The race, not closed: a
+    // take-out that lands between this read and the seat write seats a team that is out, and its
+    // new bouts miss the take-out's forfeits. `addPoolMember` has the same window for a Fighter.
+    if ((team as { out_status: string | null }).out_status != null) {
+      throw new BadRequestException({
+        code: 'team_is_out',
+        message: 'This team is out of the Tournament: bring it back first.',
+      });
+    }
 
     const moved = await this.seatEntrant(dst, poolId, 'team_id', teamId);
     return { poolId, teamId, moved };
@@ -3390,12 +3447,13 @@ export class PhasesService {
     return storedKind((data as { entrant_kind?: unknown } | null)?.entrant_kind);
   }
 
-  /** A team Tournament's teams not yet in a Pool. A team has no status: every team is offered. */
+  /** A team Tournament's teams not yet in a Pool. An out team is not offered (ruling 1338). */
   private async listUnassignedTeams(tournamentId: string) {
     const { data: teams, error: teamErr } = await this.supabase.service
       .from('teams')
       .select('id, name, color, logo_url')
       .eq('tournament_id', tournamentId)
+      .is('out_status', null)
       .order('name', { ascending: true });
     if (teamErr) throw databaseFailed('the read of teams', teamErr);
 

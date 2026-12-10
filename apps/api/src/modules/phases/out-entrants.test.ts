@@ -13,10 +13,13 @@ import {
 } from '../../common/testing/supabase-chain';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
-  outRegistrationIdsOf,
+  NONE_MOVABLE,
+  outSinceByEntrantOf,
+  outTiersOf,
   seatCountOf,
   seatedSidesOf,
   seatRanking,
+  seatRankingInTiers,
   skipAppliesTo,
 } from './out-entrants';
 
@@ -58,6 +61,59 @@ describe('seatRanking', () => {
   });
 });
 
+describe('ruling 1365: out before the bracket was made gives its seat first', () => {
+  const MADE_AT = '2026-11-01T12:00:00.000Z';
+  // Anna out at 09:00, before the bracket; Ben out at 14:00, since; Chloé out but seated.
+  const OUT = new Map<string, string | null>([
+    ['anna', '2026-11-01T09:00:00.000Z'],
+    ['ben', '2026-11-01T14:00:00.000Z'],
+    ['chloe', '2026-11-01T14:00:00.000Z'],
+  ]);
+  const tiers = outTiersOf(OUT, new Set(['chloe']), MADE_AT);
+
+  it('splits the movable ones by the bracket time; the seated one is in neither', () => {
+    expect(tiers).toEqual({ madeWith: new Set(['ben']), outBefore: new Set(['anna']) });
+  });
+
+  it.each([[undefined], [''], ['not a time']])(
+    'a bracket time that is no time (%j): a fault, not every one "before"',
+    (madeAt) => {
+      expect(() => outTiersOf(OUT, 'drop-all', madeAt as never)).toThrow(
+        new OwnWordsError('the bracket phase came without its creation time'),
+      );
+      // Nobody to split: it decides nothing, so nothing to refuse.
+      expect(outTiersOf(new Map(), 'drop-all', madeAt as never)).toEqual(NONE_MOVABLE);
+      expect(outTiersOf(OUT, new Set(OUT.keys()), madeAt as never)).toEqual(NONE_MOVABLE);
+    },
+  );
+
+  it('a time equal to the bracket’s is before it', () => {
+    const atTheTime = new Map([['ben', MADE_AT]]);
+    expect(outTiersOf(atTheTime, 'drop-all', MADE_AT).outBefore).toEqual(new Set(['ben']));
+  });
+
+  it('four seats for Anna (out before), Ben (out since) and three still in: Ben keeps one, Anna none', () => {
+    const rows = [...ROWS.slice(0, 3), { rank: 4, entrantId: 'dan' }, ROWS[4]!];
+    // Rank alone would keep Anna (`seatRanking`, above).
+    expect(seatRankingInTiers(rows, tiers, 4)).toEqual([
+      { rank: 1, entrantId: 'ben' },
+      { rank: 2, entrantId: 'chloe' },
+      { rank: 3, entrantId: 'dan' },
+      { rank: 4, entrantId: 'eve' },
+    ]);
+  });
+
+  it('five seats: both kept, the rows as they were; three: both replaced', () => {
+    const rows = [...ROWS.slice(0, 3), { rank: 4, entrantId: 'dan' }, ROWS[4]!];
+    expect(seatRankingInTiers(rows, tiers, 5)).toBe(rows);
+    expect(seatRankingInTiers(rows, tiers, 3)).toEqual([
+      { rank: 1, entrantId: 'chloe' },
+      { rank: 2, entrantId: 'dan' },
+      { rank: 3, entrantId: 'eve' },
+    ]);
+  });
+});
+
 describe('seatCountOf and seatedSidesOf', () => {
   const SLOTS = [
     { seedA: 1, seedB: 4, entrantAId: 'anna', entrantBId: 'dan' },
@@ -85,24 +141,29 @@ describe('skipAppliesTo (ruling 1354)', () => {
   });
 });
 
-describe('outRegistrationIdsOf', () => {
-  it('reads the Withdrawn and Disqualified Registrations of the Tournament, by id', async () => {
+describe('outSinceByEntrantOf, an individual Tournament', () => {
+  it('reads the Withdrawn and Disqualified Registrations of the Tournament, by id, with their time', async () => {
+    const outSince = (time: string) => ({ out_since: `2026-11-01T${time}:00.000Z` });
     const db = mockSupabase({
       registrations: {
         rows: [
-          { id: 'anna', tournament_id: 't-1', status: 'withdrawn' },
-          { id: 'ben', tournament_id: 't-1', status: 'disqualified' },
-          { id: 'chloe', tournament_id: 't-1', status: 'registered' },
-          { id: 'dan', tournament_id: 't-1', status: 'checked_in' },
-          { id: 'eve', tournament_id: 't-2', status: 'withdrawn' },
+          { id: 'anna', tournament_id: 't-1', status: 'withdrawn', ...outSince('09:00') },
+          { id: 'ben', tournament_id: 't-1', status: 'disqualified', ...outSince('14:00') },
+          { id: 'chloe', tournament_id: 't-1', status: 'registered', out_since: null },
+          { id: 'dan', tournament_id: 't-1', status: 'checked_in', out_since: null },
+          { id: 'eve', tournament_id: 't-2', status: 'withdrawn', ...outSince('10:00') },
         ],
       },
     });
 
-    expect([...(await outRegistrationIdsOf(db.service as never, 't-1'))]).toEqual(['anna', 'ben']);
+    // When each went out (ruling 1365).
+    expect([...(await outSinceByEntrantOf(db.service as never, 't-1', 'individual'))]).toEqual([
+      ['anna', '2026-11-01T09:00:00.000Z'],
+      ['ben', '2026-11-01T14:00:00.000Z'],
+    ]);
     // Paged by id: a second page asked after the last id, empty.
     expect(queriedTables(db.from)).toEqual(['registrations', 'registrations']);
-    expect(selectsFor(db.from, 'registrations')).toEqual(['id', 'id']);
+    expect(selectsFor(db.from, 'registrations')).toEqual(['id, out_since', 'id, out_since']);
     expect(filtersFor(db.from, 'registrations', 'eq')).toEqual([
       ['tournament_id', 't-1'],
       ['tournament_id', 't-1'],
@@ -124,8 +185,60 @@ describe('outRegistrationIdsOf', () => {
     const db = mockSupabase({
       registrations: { data: null, error: { code: '57014', message: 'statement timeout' } },
     });
-    await expect(outRegistrationIdsOf(db.service as never, 't-1')).rejects.toThrow(
+    await expect(outSinceByEntrantOf(db.service as never, 't-1', 'individual')).rejects.toThrow(
       new OwnWordsError('a paged read of the entrants: query_canceled (57014)'),
     );
+  });
+});
+
+describe('outSinceByEntrantOf, a team Tournament', () => {
+  it('reads the teams with an out status, by id, with when each went out', async () => {
+    const db = mockSupabase({
+      teams: {
+        rows: [
+          {
+            id: 'lyon',
+            tournament_id: 't-1',
+            out_status: 'withdrawn',
+            out_since: '2026-11-01T09:00Z',
+          },
+          {
+            id: 'nice',
+            tournament_id: 't-1',
+            out_status: 'disqualified',
+            out_since: '2026-11-01T14:00Z',
+          },
+          { id: 'paris', tournament_id: 't-1', out_status: null, out_since: null },
+          {
+            id: 'metz',
+            tournament_id: 't-2',
+            out_status: 'withdrawn',
+            out_since: '2026-11-01T09:00Z',
+          },
+        ],
+      },
+    });
+
+    expect([...(await outSinceByEntrantOf(db.service as never, 't-1', 'team'))]).toEqual([
+      ['lyon', '2026-11-01T09:00Z'],
+      ['nice', '2026-11-01T14:00Z'],
+    ]);
+    expect(queriedTables(db.from)).toEqual(['teams', 'teams']);
+    expect(selectsFor(db.from, 'teams')).toEqual(['id, out_since', 'id, out_since']);
+    expect(filtersFor(db.from, 'teams', 'eq')).toEqual([
+      ['tournament_id', 't-1'],
+      ['tournament_id', 't-1'],
+    ]);
+    expect(filtersFor(db.from, 'teams', 'not')).toEqual([
+      ['out_status', 'is', null],
+      ['out_status', 'is', null],
+    ]);
+    expect(filtersFor(db.from, 'teams', 'in')).toEqual([]);
+    expect(filtersFor(db.from, 'teams', 'gt')).toEqual([['id', 'nice']]);
+    expect(filtersFor(db.from, 'teams', 'order')).toEqual([
+      ['id', { ascending: true }],
+      ['id', { ascending: true }],
+    ]);
+    expect(filtersFor(db.from, 'teams', 'limit')).toEqual([[READ_PAGE], [READ_PAGE]]);
   });
 });

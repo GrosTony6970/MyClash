@@ -24,18 +24,41 @@ export async function orRefused<T>(read: Promise<T>): Promise<T> {
   }
 }
 
-/** A team Tournament's teams as the draw reads them, every one (a team has no status), by id. */
+/** A team as the bracket's ranking reads it: whether it is out, and since when (ruling 1365). */
+export type RankedDrawTeam = DrawTeam & { out_status: string | null; out_since: string | null };
+
+/**
+ * A team Tournament's teams as the draw reads them, by id: every team that is in (ruling 1338), for
+ * a Pool generation and the bracket size. `withOut`: every team, out ones too, with `out_status`
+ * and `out_since`, for the bracket's ranking (ruling 1364 ranks an out team, then replaces it only
+ * when a team still in can take its seat).
+ */
 export async function readTeamsForDraw(
   db: SupabaseClient,
   tournamentId: string,
+): Promise<DrawTeam[]>;
+export async function readTeamsForDraw(
+  db: SupabaseClient,
+  tournamentId: string,
+  opts: { withOut: true },
+): Promise<RankedDrawTeam[]>;
+export async function readTeamsForDraw(
+  db: SupabaseClient,
+  tournamentId: string,
+  opts?: { withOut: true },
 ): Promise<DrawTeam[]> {
+  const columns: string = opts
+    ? 'id, seed, created_at, out_status, out_since'
+    : 'id, seed, created_at';
   const { rows } = await orRefused(
     readEveryRowById<DrawTeam & Row>((after) => {
-      const query = db
+      const scoped = db
         .from('teams')
-        .select('id, seed, created_at')
-        .eq('tournament_id', tournamentId)
-        .order('id', { ascending: true });
+        .select<string, DrawTeam & Row>(columns)
+        .eq('tournament_id', tournamentId);
+      const query = (opts ? scoped : scoped.is('out_status', null)).order('id', {
+        ascending: true,
+      });
       return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
     }),
   );

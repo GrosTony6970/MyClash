@@ -360,6 +360,7 @@ export const organizer = {
       memberElsewhereNamed: '{personName} is already on {teamName}.',
       boutRunning: 'A bout of this team is running: its members cannot change now.',
       teamGone: 'This team was deleted meanwhile: reload the page.',
+      teamIsOut: 'This team is out of the tournament: bring it back before placing it in a Pool.',
     },
     // The "Team rules" settings tab and the line a settings save gives (slice 7a, T9).
     rules: {

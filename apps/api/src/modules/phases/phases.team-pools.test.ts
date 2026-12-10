@@ -233,7 +233,7 @@ describe('addPoolTeam', () => {
     const result = await service.addPoolTeam('pool-1', 'team-a', 'user-1');
 
     expect(result).toEqual({ poolId: 'pool-1', teamId: 'team-a', moved: true });
-    expect(selectsFor(supabase.from, 'teams')).toEqual(['id']);
+    expect(selectsFor(supabase.from, 'teams')).toEqual(['id, out_status']);
     // The Pool's context names its Tournament's kind, which picks the column each seat and
     // bout is written in: read by the door, then by each Pool's bouts made again.
     expect(selectsFor(supabase.from, 'pools')).toEqual([POOL_CONTEXT, POOL_CONTEXT, POOL_CONTEXT]);

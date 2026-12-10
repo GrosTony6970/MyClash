@@ -76,6 +76,11 @@ const team = (id: string, seed: number | null, hour: string, tournamentId = TEAM
 const OTHER_TEAM = team('team-other', 1, '06', 't-other');
 /** The draw's team read, paged by id: the page, then the empty one after it. */
 const TEAMS_READ = ['id, seed, created_at', 'id, seed, created_at'];
+/**
+ * The bracket ranking's team read (rulings 1364, 1365): every team, out ones too, with whether it
+ * is out and since when.
+ */
+const TEAMS_RANKING_READ = Array(2).fill('id, seed, created_at, out_status, out_since');
 
 const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
@@ -120,7 +125,7 @@ const teamBout = (red: string | null, blue: string | null) => ({
 });
 
 const POPULATE_PHASE_SELECT =
-  'id, type, config_json, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))';
+  'id, type, config_json, created_at, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))';
 
 describe('populateBracket — a team Tournament', () => {
   it('places the teams of the Pool standings in the team columns of slots and bouts', async () => {
@@ -143,6 +148,8 @@ describe('populateBracket — a team Tournament', () => {
         phases: { rows: [POOL_PHASE, BRACKET] },
         bracket_slots: { rows: R1_SLOTS },
         matches: { rows: [SLOT_1_BOUT] },
+        // No team is out: the out read (slice 8) finds none.
+        teams: { rows: [] },
       },
       standings,
     );
@@ -202,7 +209,7 @@ describe('populateBracket — a team Tournament', () => {
 
       expect(result).toMatchObject({ source: 'registration-seed', slotsSeeded: 2 });
       expect(slotWrites(supabase)).toEqual(placed);
-      expect(selectsFor(supabase.from, 'teams')).toEqual(TEAMS_READ);
+      expect(selectsFor(supabase.from, 'teams')).toEqual(TEAMS_RANKING_READ);
       expect(queriedTables(supabase.from)).not.toContain('registrations');
     },
   );
@@ -308,7 +315,7 @@ describe('reseedBracketRoundOne — a team Tournament', () => {
       ...teamBout('team-c', 'team-b'),
     });
     expect(selectsFor(supabase.from, 'phases')).toContain(
-      'id, tournament_id, type, tournaments(event_id, entrant_kind, events(organization_id))',
+      'id, tournament_id, type, created_at, tournaments(event_id, entrant_kind, events(organization_id))',
     );
   });
 

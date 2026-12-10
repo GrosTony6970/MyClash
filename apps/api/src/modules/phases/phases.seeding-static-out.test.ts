@@ -2,13 +2,23 @@
  * A bracket seeded by rating, by draw or by stored seed while a Fighter is out (slice 8, D6;
  * rulings 1351, 1354, 1364; Call 90). Before 1364 the read left an out Fighter out, so a bracket
  * of 4 generated for four kept an empty seed and a one-sided bout that waited. Now she is ranked:
- * seated when nobody still in can take her seat, replaced when someone can. Each case where the
- * base answered otherwise says what it answered.
+ * seated when nobody still in can take her seat, replaced when someone can; one out before the
+ * bracket was made gives her seat before one out since (ruling 1365). Each case where the base
+ * answered otherwise says what it answered.
  */
-import { describe, expect, it } from 'vitest';
-import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  filtersFor,
+  mockSupabase,
+  selectsFor,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
+import { withStampedRules } from './match-rules.fixtures';
+import { PhasesService } from './phases.service';
 import {
   BASE_4,
+  BEFORE_MADE,
   FIELD,
   FOUR,
   seat,
@@ -34,6 +44,44 @@ const button = ({ service }: World) =>
   service.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
 const reseed = ({ service }: World, strategy: 'by-rating' | 'snake') =>
   service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy });
+
+/**
+ * The first-round slots Generate Bracket writes for `qualifyCount` (its sizing, not the count of
+ * the Registrations: the story seeds none, so a count would throw), keyed as `r1Slots` keys them.
+ */
+async function generatedSlots(qualifyCount: number): Promise<SupabaseRow[]> {
+  const tournament = {
+    id: T,
+    weapon: 'longsword',
+    event_id: 'event-1',
+    entrant_kind: 'individual',
+    events: { organization_id: 'org-1' },
+    ruleset_code: 'TF_v1',
+    ruleset_version: '1.1.0',
+  };
+  const db = mockSupabase(
+    ...withStampedRules({
+      tournaments: { rows: [tournament] },
+      phases: { rows: [], returning: { id: 'bracket-1' } },
+      bracket_slots: { rows: [], returning: (_row, i) => ({ id: `new-${i}` }) },
+      matches: { rows: [] },
+    }),
+  );
+  const service = new PhasesService(
+    db as never,
+    { placeMatches: vi.fn(() => Promise.resolve()) } as never,
+    undefined,
+    { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
+  );
+  await service.generateBracket(T, { qualifyCount, seedingStrategy: 'by-rating' }, false, 'user-1');
+  const written = writesTo(db, 'bracket_slots').find((write) => write.op === 'insert');
+  return (written?.row as SupabaseRow[])
+    .filter((slot) => (slot['round'] as number) <= 1)
+    .map((slot) => ({
+      ...slot,
+      id: `${slot['round'] === 0 ? 'r0-' : ''}slot-${String(slot['position'])}`,
+    }));
+}
 
 /** Straight to the bracket, no Pool phase: by rating or by stored seed. */
 const straight = (strategy: 'by-rating' | 'snake', field: readonly string[], out?: string) =>
@@ -68,6 +116,20 @@ describe('someone can replace her: she gives her seat (ruling 1364)', () => {
     await button(world);
     expect(slotWrites(world.db)).toEqual(ANNA_REPLACED_4);
   });
+
+  it('a bracket Generate Bracket made for qualifyCount 4, five registered: the same', async () => {
+    const slots = await generatedSlots(4);
+    const world = seedingWorld({
+      strategy: 'by-rating',
+      noPools: true,
+      size: 4,
+      field: FIVE,
+      out: { anna: 'withdrawn' },
+      slots,
+    });
+    await button(world);
+    expect(slotWrites(world.db)).toEqual(ANNA_REPLACED_4);
+  });
 });
 
 describe('the reseed ranks as the populate', () => {
@@ -85,15 +147,12 @@ describe('the reseed ranks as the populate', () => {
   });
 });
 
-describe('Dan withdrawn after the fill, a Pool bout completed again (by rating)', () => {
+describe.each([
+  ['by rating', { strategy: 'by-rating' }],
+  ['by stored seed', { strategy: 'snake', noPools: true }],
+] as const)('Dan withdrawn after the fill, the bracket filled again (%s)', (_, how) => {
   const afterFill = (field: readonly string[]) =>
-    seedingWorld({
-      strategy: 'by-rating',
-      size: 4,
-      field,
-      stored: FOUR,
-      out: { dan: 'withdrawn' },
-    });
+    seedingWorld({ ...how, size: 4, field, stored: FOUR, out: { dan: 'withdrawn' } });
 
   it('the automatic re-fill keeps Dan at seed 4, four for a bracket of 4 (1351)', async () => {
     const world = afterFill(FOUR);
@@ -137,6 +196,66 @@ describe('a draw runs over the whole list, in and out', () => {
     await refill(again);
     // Base: a draw over three, so another plan and one seed empty.
     expect(slotWrites(again.db)).toEqual(slotWrites(first.db));
+  });
+
+  it('five for four, Anna withdrawn: the draw runs over five, then Anna gives her seat', async () => {
+    const world = seedingWorld({
+      strategy: 'random',
+      randomSeed: 7,
+      size: 4,
+      field: FIVE,
+      out: { anna: 'withdrawn' },
+    });
+    await button(world);
+    // Seed 7 over five: Dan, Ben, Chloé, Eve, Anna; Anna replaced. Base, a draw over four:
+    // Dan, Chloé, Eve, Ben, so R1P1 Dan v Ben and R1P2 Chloé v Eve.
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'dan', 'eve'),
+      seat('slot-2', 'ben', 'chloe'),
+    ]);
+  });
+});
+
+describe('ruling 1365: an entrant out before the bracket was made gives the seat first', () => {
+  // Xena, rated best and seed 1, withdrew before the bracket of 4 was made for Anna … Dan. Dan
+  // withdrew after the fill. Nobody still in can take Dan's seat.
+  const xenaAndDan = (strategy: 'by-rating' | 'snake') =>
+    seedingWorld({
+      strategy,
+      noPools: true,
+      size: 4,
+      field: ['xena', ...FOUR],
+      stored: FOUR,
+      out: { xena: 'withdrawn', dan: 'withdrawn' },
+      outSince: { xena: BEFORE_MADE },
+    });
+  it.each([
+    ['by rating', 'by-rating'],
+    ['by stored seed', 'snake'],
+  ] as const)('%s, the button: R1P1 Anna v Dan, Xena not seated', async (_, strategy) => {
+    const world = xenaAndDan(strategy);
+    await button(world);
+    // By rank alone (D6): Xena seed 1 and Dan dropped, R1P1 Xena v Chloé, R1P2 Anna v Ben.
+    expect(slotWrites(world.db)).toEqual(BASE_4);
+  });
+
+  it('the reseed by rating: the same', async () => {
+    const world = xenaAndDan('by-rating');
+    await reseed(world, 'by-rating');
+    expect(slotWrites(world.db)).toEqual(BASE_4);
+  });
+
+  it('one out only, out before the bracket was made: the answer of one out since', async () => {
+    const world = seedingWorld({
+      strategy: 'by-rating',
+      noPools: true,
+      size: 4,
+      field: FIVE,
+      out: { anna: 'withdrawn' },
+      outSince: { anna: BEFORE_MADE },
+    });
+    await button(world);
+    expect(slotWrites(world.db)).toEqual(ANNA_REPLACED_4);
   });
 });
 
@@ -194,7 +313,7 @@ describe('nobody out: the base', () => {
     // `readRatedRegistrations`).
     const RATED = 'id, persons(hema_ratings_id, global_persons(hema_ratings_id))';
     expect(selectsFor(world.db.from, 'registrations')).toEqual([
-      'id, seed, bib_number, status, persons(hema_ratings_id, global_persons(hema_ratings_id))',
+      'id, seed, bib_number, status, out_since, persons(hema_ratings_id, global_persons(hema_ratings_id))',
       RATED,
       RATED,
     ]);
@@ -209,7 +328,9 @@ describe('nobody out: the base', () => {
     await button(world);
 
     expect(slotWrites(world.db)).toEqual(BASE_4);
-    expect(selectsFor(world.db.from, 'registrations')).toEqual(['id, seed, bib_number, status']);
+    expect(selectsFor(world.db.from, 'registrations')).toEqual([
+      'id, seed, bib_number, status, out_since',
+    ]);
     expect(filtersFor(world.db.from, 'registrations', 'eq')).toEqual([['tournament_id', T]]);
     expect(filtersFor(world.db.from, 'registrations', 'in')).toEqual([['status', ALL_STATUSES]]);
     expect(filtersFor(world.db.from, 'registrations', 'order')).toEqual([
