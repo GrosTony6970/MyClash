@@ -116,6 +116,8 @@ describe('readBout', () => {
         rules: ROW.rules,
         // A summary with no switch (a server before slice 5) says it is off (Call 24).
         blindLineUp: false,
+        // A summary with no list says none (slice 7c, Call 66).
+        seatWeapons: [],
       },
     });
   });

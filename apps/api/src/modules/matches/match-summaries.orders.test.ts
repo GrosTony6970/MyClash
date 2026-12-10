@@ -194,7 +194,7 @@ describe('the blind line-up switch on the summary', () => {
     expect(summaries.get('bracket')?.blindLineUp).toBe(false);
     expect(selectsFor(db.from, 'tournaments')).toEqual([SUMMARY_TOURNAMENT_SELECT]);
     expect(SUMMARY_TOURNAMENT_SELECT).toBe(
-      'id, weapon, name, slug, scoring_config_json, blind_line_up',
+      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons',
     );
   });
 
