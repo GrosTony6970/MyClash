@@ -4,12 +4,10 @@ import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { Button, Modal } from '@myclash/ui';
 import type { TeamOutStatus } from '@myclash/types/team-out';
+import { TEAM_OUT_WORD } from './TeamOutBadge';
 
-/** The two words of ruling 1341, Withdrawn first (checked when the dialog opens). */
-const CHOICES: Array<{ value: TeamOutStatus; labelKey: string }> = [
-  { value: 'withdrawn', labelKey: 'organizer.teams.out.withdrawn' },
-  { value: 'disqualified', labelKey: 'organizer.teams.out.disqualified' },
-];
+/** The two words of ruling 1341, the badge's own, Withdrawn first (checked when the dialog opens). */
+const CHOICES = Object.entries(TEAM_OUT_WORD) as Array<[TeamOutStatus, string]>;
 
 /**
  * "Take out" asked first (Calls 84, 85): what it does to the team's Matches, and the word the team
@@ -33,28 +31,28 @@ export function TeamOutDialog(props: {
       title={t('organizer.teams.out.title', { name })}
       description={t('organizer.teams.out.body')}
       footer={
-        <div className="flex justify-end gap-2">
+        <>
           <Button variant="outline" onClick={onCancel} disabled={busy}>
             {t('actions.cancel')}
           </Button>
           <Button variant="danger" onClick={() => onConfirm(outStatus)} disabled={busy}>
             {t('organizer.teams.out.confirm')}
           </Button>
-        </div>
+        </>
       }
     >
       <fieldset className="space-y-1.5 text-sm text-foreground">
         <legend className="mb-1 font-semibold">{t('organizer.teams.out.legend')}</legend>
-        {CHOICES.map((choice) => (
-          <label key={choice.value} className="flex items-center gap-2">
+        {CHOICES.map(([value, labelKey]) => (
+          <label key={value} className="flex items-center gap-2">
             <input
               type="radio"
               name="team-out-status"
-              value={choice.value}
-              checked={outStatus === choice.value}
-              onChange={() => setOutStatus(choice.value)}
+              value={value}
+              checked={outStatus === value}
+              onChange={() => setOutStatus(value)}
             />
-            {t(choice.labelKey)}
+            {t(labelKey)}
           </label>
         ))}
       </fieldset>

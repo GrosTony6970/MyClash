@@ -252,6 +252,7 @@ describe('what the undo leaves alone', () => {
       'events',
       'penalty_rulesets',
       'penalty_rulesets',
+      'tournaments', // the cap (ruling 1366): none here, so no count read
       'teams', // the status write (no Match-in-play read: 1344 names Withdraw only)
       'audit_log', // right after the write
       'match_forfeits', // the live status records

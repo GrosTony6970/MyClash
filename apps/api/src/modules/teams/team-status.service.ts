@@ -13,6 +13,7 @@ import { bringBackRecords, takeOutBouts, type TakenOut } from '../matches/out-bo
 import { forfeitRulesRefusal, teamForfeitRules } from '../penalties/forfeit-rules-in-force';
 import type { SetTeamOutDto } from './dto/teams.dto';
 import { runningTeamBouts } from './team-bout-running';
+import { refuseBackWhileFull } from './team-cap';
 import {
   liveStatusRecords,
   outOpponentTeams,
@@ -101,13 +102,18 @@ export class TeamStatusService {
     };
   }
 
-  /** Call 84 steps 3 to 6, before any write. */
+  /** Call 84 steps 3 to 6, and Bring back's place under the cap (ruling 1366), before any write. */
   private async refuseStaleOrBlocked(team: TeamOut, dto: SetTeamOutDto): Promise<void> {
     // No retry path: a press for the stored status is a press from a stale list.
     if (team.outStatus === dto.outStatus || team.outStatus !== dto.expected) {
       throw teamStatusChanged();
     }
-    if (dto.outStatus === null) return;
+    // Bring back takes a place again (ruling 1366): after the stale checks, so a stale list is
+    // told to read again before it is told the Tournament is full; before any write.
+    if (dto.outStatus === null) {
+      await refuseBackWhileFull(this.supabase.service, team.tournamentId);
+      return;
+    }
     // Stored as `expected`, out, and another word asked: the other word.
     if (team.outStatus !== null) throw teamOutSwitch();
     // Ruling 1344 names Withdraw only: a running Match does not refuse the undo.

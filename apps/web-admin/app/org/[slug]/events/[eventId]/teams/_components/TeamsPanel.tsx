@@ -52,24 +52,25 @@ function useAcceptAsItIs(teams: Pick<ReturnType<typeof useTeams>, 'accept'>, say
  * (Call 84). `expected` is the team's status as the list read it. The answer said through `say`,
  * a refusal in words (`teamOutRefusal`); the list is read again either way (`useTeams`), so after a
  * fault that came after the status write the row shows the team out and offers Bring back. One
- * press at a time.
+ * press at a time; `sending`: the team whose press waits for its answer. The answer closes that
+ * team's dialog only: a Bring back on Lyon answering while Paris's dialog is open leaves it open.
  */
 function useTeamOut(teams: Pick<ReturnType<typeof useTeams>, 'setOut'>, say: Say) {
   const { t } = useI18n();
   const [asking, setAsking] = useState<Team | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
   // The guard of one press at a time: a second click before the re-render still sees it.
   const pressing = useRef(false);
   async function send(team: Team, outStatus: TeamOutStatus | null) {
     if (pressing.current) return;
     pressing.current = true;
-    setBusy(true);
+    setSending(team.id);
     const body = { outStatus, expected: team.outStatus };
     const r = await teams.setOut(team.id, body).finally(() => {
       pressing.current = false;
-      setBusy(false);
+      setSending(null);
     });
-    setAsking(null);
+    setAsking((open) => (open?.id === team.id ? null : open));
     if (!r.ok) {
       const refused = teamOutRefusal(r, t, t('organizer.teams.saveError'));
       say(refused ? errorOutcome(refused) : null);
@@ -86,7 +87,8 @@ function useTeamOut(teams: Pick<ReturnType<typeof useTeams>, 'setOut'>, say: Say
   }
   return {
     asking,
-    busy,
+    busy: sending !== null,
+    sending,
     takeOut: setAsking,
     cancel: () => setAsking(null),
     confirm: (outStatus: TeamOutStatus) => {
@@ -285,6 +287,7 @@ function TeamsList(props: {
         onAccept={actions.accept}
         onTakeOut={out.takeOut}
         onBringBack={out.bringBack}
+        sendingOut={out.sending}
       />
       {out.asking && (
         <TeamOutDialog

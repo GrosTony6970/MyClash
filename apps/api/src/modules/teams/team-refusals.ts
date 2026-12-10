@@ -26,7 +26,7 @@ export function isSlugTaken(error: NonNullable<DbError>): boolean {
   return error.code === UNIQUE_VIOLATION && Boolean(error.message?.includes(SLUG_KEY));
 }
 
-/** The Tournament holds `max_participants` teams already. */
+/** The Tournament holds `max_participants` teams still in already (ruling 1366). */
 export function tournamentFull(teamCount: number, maxParticipants: number): ConflictException {
   return new ConflictException({
     reason: 'tournament_full',
@@ -127,6 +127,19 @@ export function teamOutSwitch(): ConflictException {
   return new ConflictException({
     reason: 'team_out_switch',
     message: 'Bring this team back first, then take it out with the other word.',
+  });
+}
+
+/**
+ * Bring back while the teams still in fill `max_participants` (ruling 1366): the team takes a place
+ * again, as a Fighter's undo does.
+ */
+export function teamBackFull(teamCount: number, maxParticipants: number): ConflictException {
+  return new ConflictException({
+    reason: 'team_back_full',
+    message: 'This Tournament has its maximum number of teams: this team cannot come back now.',
+    teamCount,
+    maxParticipants,
   });
 }
 

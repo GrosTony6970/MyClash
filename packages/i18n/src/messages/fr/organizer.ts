@@ -379,6 +379,10 @@ export const organizer = {
         "Un combat de cette équipe est en cours : terminez-le ou déclarez-le forfait, puis sortez l'équipe.",
       statusChanged: 'Cette équipe a changé entre-temps. La liste a été relue.',
       outSwitch: "Réintégrez d'abord l'équipe, puis sortez-la avec l'autre mot.",
+      backFull:
+        "Ce tournoi a atteint son nombre maximum d'équipes : augmentez le maximum ou sortez une autre équipe, puis réintégrez celle-ci.",
+      forfeitRulesInvalid:
+        'Les règles de forfait de ce tournoi sont illisibles. Corrigez son règlement de pénalités, puis appuyez de nouveau.',
     },
     // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
     rules: {

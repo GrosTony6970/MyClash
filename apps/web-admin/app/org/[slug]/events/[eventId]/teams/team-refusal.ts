@@ -1,4 +1,4 @@
-import { failureMessage, type ApiFailure } from '@myclash/api-client';
+import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import {
   TEAM_RULE_KINDS,
   type TeamRuleFinding,
@@ -43,6 +43,8 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_withdraw_bout_running: 'organizer.teams.refusal.withdrawBoutRunning',
     team_status_changed: 'organizer.teams.refusal.statusChanged',
     team_out_switch: 'organizer.teams.refusal.outSwitch',
+    // Bring back while the teams still in fill the cap (ruling 1366).
+    team_back_full: 'organizer.teams.refusal.backFull',
   },
   code: {
     team_size_required: 'organizer.teams.refusal.sizeRequired',
@@ -142,11 +144,15 @@ export function teamWriteRefusal(r: ApiFailure, t: Translate, fallback: string):
 }
 
 /**
- * The sentence for a refused Take out or Bring back (Call 84): an Event over (`event_results_frozen`)
- * and forfeit rules that cannot be read (`forfeit_rules_invalid`) as a correction words them, as the
- * Fighter's Withdraw does; else `teamWriteRefusal`.
+ * The sentence for a refused Take out or Bring back (Call 84): forfeit rules that cannot be read
+ * (`forfeit_rules_invalid`) in the team's own words, as no forfeit was recorded here; an Event over
+ * (`event_results_frozen`) as a correction words it, as the Fighter's Withdraw does; else
+ * `teamWriteRefusal`.
  */
 export function teamOutRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
+  if (failureCode(r) === 'forfeit_rules_invalid') {
+    return t('organizer.teams.refusal.forfeitRulesInvalid');
+  }
   return correctionRefusal(r, t) ?? teamWriteRefusal(r, t, fallback);
 }
 

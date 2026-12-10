@@ -19,6 +19,7 @@ import {
   type UpdateTeamDto,
 } from './dto/teams.dto';
 import { runningTeamBouts } from './team-bout-running';
+import { teamsUnderCap } from './team-cap';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
 import { isTeamSizeLocked } from './team-size-lock';
 import { pickTeamSlug } from './team-slug';
@@ -115,8 +116,8 @@ export class TeamsService {
   }
 
   /**
-   * The cap is `tournaments.max_participants`, counted over the Tournament's teams before the
-   * insert. Two creates at once can both pass the count and overrun the cap by one: the
+   * The cap is `tournaments.max_participants`, counted over the Tournament's teams still in before
+   * the insert: an out team frees its place (ruling 1366, `teamsUnderCap`). Two creates at once can both pass the count and overrun the cap by one: the
    * count-then-insert race the Registrations accept (`registrations.service.ts`,
    * `assertCapacityForCreate`). Named, accepted.
    *
@@ -130,9 +131,9 @@ export class TeamsService {
     // An individual Tournament takes no team. Said first, as a Pool seat says it
     // (`assertSeatFitsKind`): its missing team size is not the cause.
     if (storedKind(tournament.entrant_kind) !== 'team') throw entrantKindMismatch();
-    const slugs = await this.slugsOf(tournamentId);
+    const { slugs, inCount } = await teamsUnderCap(this.supabase.service, tournamentId);
     const cap = tournament.max_participants;
-    if (cap != null && slugs.length >= cap) throw tournamentFull(slugs.length, cap);
+    if (cap != null && inCount >= cap) throw tournamentFull(inCount, cap);
     const size = dto.size ?? tournament.team_default_size;
     if (size == null) {
       throw new BadRequestException({
@@ -151,8 +152,8 @@ export class TeamsService {
     };
     let written = await this.insertTeam({ ...row, slug: pickTeamSlug(dto.name, new Set(slugs)) });
     if (written.error && isSlugTaken(written.error)) {
-      const now = await this.slugsOf(tournamentId);
-      written = await this.insertTeam({ ...row, slug: pickTeamSlug(dto.name, new Set(now)) });
+      const now = await teamsUnderCap(this.supabase.service, tournamentId);
+      written = await this.insertTeam({ ...row, slug: pickTeamSlug(dto.name, new Set(now.slugs)) });
     }
     // A Tournament made individual since the read above: the kind trigger (0281) refuses it.
     if (written.error) throw teamWriteRefusal(written.error);
@@ -309,16 +310,6 @@ export class TeamsService {
     if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     return data as TournamentRow;
-  }
-
-  /** The slugs of the Tournament's teams: one per team, so also their count. */
-  private async slugsOf(tournamentId: string): Promise<string[]> {
-    const { data, error } = await this.supabase.service
-      .from('teams')
-      .select('slug')
-      .eq('tournament_id', tournamentId);
-    if (error) throw databaseFailed('the read of teams', error);
-    return ((data ?? []) as Array<{ slug: string }>).map((row) => row.slug);
   }
 
   /** The team, when it is one of the Tournament's; else 404. */

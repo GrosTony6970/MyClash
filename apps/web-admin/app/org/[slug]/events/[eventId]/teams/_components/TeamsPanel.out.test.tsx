@@ -14,6 +14,7 @@ import {
   press,
   refused,
   sent,
+  settle,
   type Answer,
 } from '../teams-page.fixtures';
 
@@ -111,6 +112,28 @@ describe('Bring back', () => {
     ]);
     expect(body().textContent).toContain('Lyon Blades is back in. Pool Matches given back: 2.');
   });
+
+  // Ruling 1366: the teams still in fill the cap. A team is feminine in French.
+  it.each([
+    [
+      'en',
+      'Bring back',
+      'This tournament has its maximum number of teams: raise the maximum or take another team out, then bring this team back.',
+    ],
+    [
+      'fr',
+      'Réintégrer',
+      "Ce tournoi a atteint son nombre maximum d'équipes : augmentez le maximum ou sortez une autre équipe, puis réintégrez celle-ci.",
+    ],
+  ] as const)(
+    'the Tournament full: team_back_full in words (%s)',
+    async (locale, label, sentence) => {
+      const full = refused(409, 'CONFLICT', { reason: 'team_back_full' });
+      await open({ ...READS, [TEAMS]: [LYON_WITHDRAWN] }, full, locale);
+      await press(label);
+      expect(body().textContent).toContain(sentence);
+    },
+  );
 });
 
 describe('the refusals, in words', () => {
@@ -144,7 +167,8 @@ describe('the refusals, in words', () => {
     [
       'forfeit_rules_invalid',
       refused(409, 'forfeit_rules_invalid', null),
-      'The forfeit rules of this tournament cannot be read.',
+      // The team's own words: no forfeit was recorded on this page (review D9, M1).
+      'The forfeit rules of this tournament cannot be read. Fix its penalty ruleset, then press again.',
     ],
   ])('%s', async (_, answer, sentence) => {
     await open(READS, answer);
@@ -164,6 +188,78 @@ describe('the refusals, in words', () => {
     expect(body().textContent).toContain(
       "Réintégrez d'abord l'équipe, puis sortez-la avec l'autre mot.",
     );
+  });
+
+  // The door reads the forfeit rules on Bring back too (Call 84 step 2b); never "record the
+  // forfeit again", which no button of this page does.
+  it.each([
+    [
+      'en',
+      'Bring back',
+      'The forfeit rules of this tournament cannot be read. Fix its penalty ruleset, then press again.',
+    ],
+    [
+      'fr',
+      'Réintégrer',
+      'Les règles de forfait de ce tournoi sont illisibles. Corrigez son règlement de pénalités, puis appuyez de nouveau.',
+    ],
+  ] as const)('forfeit_rules_invalid on Bring back (%s)', async (locale, label, sentence) => {
+    const unreadable = refused(409, 'forfeit_rules_invalid', null);
+    await open({ ...READS, [TEAMS]: [LYON_WITHDRAWN] }, unreadable, locale);
+    await press(label);
+    expect(body().textContent).toContain(sentence);
+    expect(body().textContent).not.toContain('record the forfeit again');
+  });
+});
+
+describe('one press at a time', () => {
+  const PARIS = { ...LYON, id: 'team-2', name: 'Paris Swords', slug: 'paris-swords', seed: 2 };
+  const buttonOf = (row: number, label: string) =>
+    [...body().querySelectorAll('[data-testid="team-row"]')[row]!.querySelectorAll('button')].find(
+      (b) => b.textContent === label,
+    )!;
+  /** Every write waits until the test answers it. */
+  function waiting() {
+    let answer: (a: Answer) => void = () => undefined;
+    const pending = new Promise<Answer>((resolve) => (answer = resolve));
+    return { reply: () => pending as unknown as Answer, answer };
+  }
+
+  it('two clicks on Bring back before the re-render send one write', async () => {
+    await open(
+      { ...READS, [TEAMS]: [LYON_WITHDRAWN] },
+      answered({ outStatus: null, forfeited: 0, broughtBack: 2 }),
+    );
+    const bringBack = buttonOf(0, 'Bring back');
+    await act(async () => {
+      bringBack.click();
+      bringBack.click();
+    });
+    await settle();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("Lyon's Bring back waiting: its button is off and busy; Paris's dialog stays when Lyon answers", async () => {
+    const write = waiting();
+    await open({ ...READS, [TEAMS]: [LYON_WITHDRAWN, PARIS] }, write.reply);
+    await press('Bring back');
+    expect(buttonOf(0, 'Bring back').disabled).toBe(true);
+    expect(buttonOf(0, 'Bring back').getAttribute('aria-busy')).toBe('true');
+    expect(buttonOf(1, 'Take out').disabled).toBe(false);
+
+    await press('Take out');
+    expect(dialog()?.textContent).toContain('Take Paris Swords out of the tournament?');
+    await act(async () =>
+      write.answer(answered({ outStatus: null, forfeited: 0, broughtBack: 2 })),
+    );
+    await settle();
+
+    expect(body().textContent).toContain('Lyon Blades is back in. Pool Matches given back: 2.');
+    expect(dialog()?.textContent).toContain('Take Paris Swords out of the tournament?');
+    expect(buttonOf(0, 'Bring back').disabled).toBe(false);
+    expect(sent).toEqual([
+      { method: 'PATCH', path: OUT, body: { outStatus: null, expected: 'withdrawn' } },
+    ]);
   });
 });
 
@@ -185,5 +281,21 @@ describe('the badge and an archived Event', () => {
     await open();
     expect(rowText()).not.toContain('Withdrawn');
     expect(rowText()).not.toContain('Disqualified');
+  });
+
+  // Review D10, Important 1: an API older than the page sends no `outStatus`; the row still draws.
+  it('a team with no outStatus in the answer: its row, no badge, no crash', async () => {
+    const { outStatus: _none, ...lyonOfAnOlderApi } = LYON;
+    await open({ ...READS, [TEAMS]: [lyonOfAnOlderApi] });
+    expect(rowText()).toContain('Lyon Blades');
+    expect(body().querySelectorAll('[data-testid="team-row"]')).toHaveLength(1);
+    expect(rowText()).not.toContain('organizer.teams.out');
+  });
+
+  it('a word the page does not know draws no badge', async () => {
+    await open({ ...READS, [TEAMS]: [{ ...LYON, outStatus: 'excluded' }] });
+    expect(rowText()).toContain('Lyon Blades');
+    expect(rowText()).not.toContain('organizer.teams.out');
+    expect(rowText()).not.toContain('excluded');
   });
 });

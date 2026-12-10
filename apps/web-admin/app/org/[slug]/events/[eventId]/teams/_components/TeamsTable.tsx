@@ -25,6 +25,8 @@ interface TeamsTableProps {
   /** "Take out" on a team still in, "Bring back" on one out (slice 8, Call 84). */
   onTakeOut: (team: Team) => void;
   onBringBack: (team: Team) => void;
+  /** The team whose Take out or Bring back waits for its answer: its button is off. */
+  sendingOut: string | null;
 }
 
 /**
@@ -92,6 +94,7 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
         <DataTableCell>
           <RowActions
             out={team.outStatus !== null}
+            sending={props.sendingOut === team.id}
             onEdit={() => onEdit(team)}
             onOut={() => (team.outStatus ? props.onBringBack(team) : props.onTakeOut(team))}
             onDelete={() => onDelete(team)}
@@ -105,21 +108,31 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
 const OUTLINED =
   'rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background';
 
-/** Edit, then "Take out" (a team in) or "Bring back" (a team out), then Delete. */
+/**
+ * Edit, then "Take out" (a team in) or "Bring back" (a team out), then Delete. `sending`: the out
+ * press waits for its answer, so its button is off and busy.
+ */
 function RowActions(props: {
   out: boolean;
+  sending: boolean;
   onEdit: () => void;
   onOut: () => void;
   onDelete: () => void;
 }) {
-  const { out, onEdit, onOut, onDelete } = props;
+  const { out, sending, onEdit, onOut, onDelete } = props;
   const { t } = useI18n();
   return (
     <span className="flex items-center gap-2">
       <button type="button" onClick={onEdit} className={OUTLINED}>
         {t('actions.edit')}
       </button>
-      <button type="button" onClick={onOut} className={OUTLINED}>
+      <button
+        type="button"
+        onClick={onOut}
+        disabled={sending}
+        aria-busy={sending || undefined}
+        className={`${OUTLINED} disabled:cursor-not-allowed disabled:opacity-50`}
+      >
         {out ? t('organizer.teams.out.bringBack') : t('organizer.teams.out.takeOut')}
       </button>
       <button

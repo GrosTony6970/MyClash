@@ -378,6 +378,10 @@ export const organizer = {
         'A Match of this team is running: end it or forfeit it first, then take the team out.',
       statusChanged: 'This team changed meanwhile. The list was read again.',
       outSwitch: 'Bring the team back first, then take it out with the other word.',
+      backFull:
+        'This tournament has its maximum number of teams: raise the maximum or take another team out, then bring this team back.',
+      forfeitRulesInvalid:
+        'The forfeit rules of this tournament cannot be read. Fix its penalty ruleset, then press again.',
     },
     // The "Team rules" settings tab and the line a settings save gives (slice 7a, T9).
     rules: {

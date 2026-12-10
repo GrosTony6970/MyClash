@@ -161,7 +161,7 @@ describe('create', () => {
     expect(selectsFor(db.from, 'tournaments')).toEqual([
       'max_participants, team_default_size, entrant_kind, team_rules',
     ]);
-    expect(selectsFor(db.from, 'teams')).toEqual(['slug', TEAM_COLUMNS]);
+    expect(selectsFor(db.from, 'teams')).toEqual(['slug, out_status', TEAM_COLUMNS]);
   });
 
   it('falls back to team-N for a name that slugs to one character, and takes the size sent', async () => {

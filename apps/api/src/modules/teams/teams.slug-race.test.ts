@@ -69,7 +69,12 @@ describe('a create that loses its slug to a team saved meanwhile', () => {
     const team = await teams.create(T_A, { name: 'Lyon-Blades' });
     expect(slugsOfInserts(db)).toEqual(['lyon-blades', 'lyon-blades-2']);
     expect(team).toMatchObject({ id: 'new-team', slug: 'lyon-blades-2' });
-    expect(selectsFor(db.from, 'teams')).toEqual(['slug', TEAM_COLUMNS, 'slug', TEAM_COLUMNS]);
+    expect(selectsFor(db.from, 'teams')).toEqual([
+      'slug, out_status',
+      TEAM_COLUMNS,
+      'slug, out_status',
+      TEAM_COLUMNS,
+    ]);
   });
 
   it('tries once only: a slug lost twice is the 400 database_refused, not its text', async () => {
