@@ -330,6 +330,11 @@ export interface DisplayMatch {
   event?: { name?: string } | null;
   tournament?: { name?: string; weapon?: string } | null;
   scoringConfig?: TournamentScoringConfig | null;
+  /**
+   * The Tournament's weapon per number (slice 7c, a label only): entry N is number N's. Absent: no
+   * label, or an API of before 7c. Read only through `@myclash/types/seat-weapons`.
+   */
+  seatWeapons?: (string | null)[];
   matchFormat?: MatchFormatConfig | null;
   // Best-of-N round state. `bestOf` is the EFFECTIVE number for this match's
   // phase, resolved server-side (a series of duels: its count). The round UI

@@ -5,8 +5,8 @@ import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { FighterPicker } from '../hooks/useFighterPicker';
 import { NO_FIGHTER, lossAllowed } from '../lib/duel-picker';
+import { entryMarkOf, type EntryMark } from '../lib/entry-mark';
 import {
-  numberFor,
   pickerEntryLabel,
   reserveMark,
   type PickerCorner,
@@ -14,6 +14,7 @@ import {
   type SideQuestion,
   type WhoStartsQuestion,
 } from '../lib/fighter-picker';
+import { WeaponMark } from './WeaponMark';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -237,7 +238,7 @@ export function SideList({
           <EntryButton
             key={entry.key}
             entry={entry}
-            number={numberFor(side, entry)}
+            mark={entryMarkOf(side, entry)}
             fought={side.fought?.[entry.key] ?? null}
             selected={entry.key === chosen}
             tabStop={entry.key === stop}
@@ -301,7 +302,7 @@ export function freeTarget(key: string, at: number, free: readonly boolean[]): n
 
 function EntryButton({
   entry,
-  number,
+  mark,
   fought,
   selected,
   tabStop,
@@ -309,7 +310,8 @@ function EntryButton({
   onKeyDown,
 }: {
   entry: PickerEntry;
-  number: number;
+  /** The number the entry goes on as, and its label (`entryMarkOf`). */
+  mark: EntryMark;
   /** The duel this member fought, or null: one who fought is shown so, and cannot be picked. */
   fought: number | null;
   selected: boolean;
@@ -339,11 +341,35 @@ function EntryButton({
     >
       {entry.seat !== null && <span className="w-6 font-mono font-bold">{entry.seat}</span>}
       <span className="font-bold">{pickerEntryLabel(entry, t)}</span>
+      <EntryMarks entry={entry} mark={mark} fought={fought} selected={selected} />
+    </button>
+  );
+}
+
+/**
+ * The marks after an entry's name: a Reserve's number ("goes on as number 1") or "fought duel N",
+ * then the label of the number it goes on as (slice 7c; `WeaponMark`).
+ */
+function EntryMarks({
+  entry,
+  mark,
+  fought,
+  selected,
+}: {
+  entry: PickerEntry;
+  mark: EntryMark;
+  fought: number | null;
+  selected: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
       {(entry.seat === null || fought !== null) && (
         <span className={selected ? 'text-sm' : 'text-sm text-foreground-secondary'}>
-          {fought !== null ? t('pad.duel.fought', { n: fought }) : reserveMark(number, t)}
+          {fought !== null ? t('pad.duel.fought', { n: fought }) : reserveMark(mark.number, t)}
         </span>
       )}
-    </button>
+      <WeaponMark weapon={mark.weapon} column={mark.column} selected={selected} />
+    </>
   );
 }

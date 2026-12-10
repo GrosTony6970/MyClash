@@ -71,6 +71,11 @@ describe('check-scan-subpath: the root never reaches the team lines', () => {
     ['the swap rules', 'require("@myclash/types/team-swap");', 'requires @myclash/types/team-swap'],
     ['the line-ups', 'require("@myclash/types/lineups");', 'requires @myclash/types/lineups'],
     ['the subpath by name', 'require("@myclash/ui/team-show");', 'requires @myclash/ui/team-show'],
+    [
+      'the seat weapons',
+      'require("@myclash/types/seat-weapons");',
+      'requires @myclash/types/seat-weapons',
+    ],
   ])('names a root module two requires deep that reaches %s', (_, body, said) => {
     const result = run(LAZY, ROOT, tv(body));
     expect(result.status).toBe(1);

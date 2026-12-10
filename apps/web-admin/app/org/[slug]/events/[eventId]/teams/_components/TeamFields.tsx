@@ -1,9 +1,11 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
+import { seatWeaponOf, type SeatWeapons } from '@myclash/types/seat-weapons';
 import { FormField, TournamentColorDot, statusLabel } from '@myclash/ui';
 import { TOURNAMENT_COLORS } from '../../tournaments/_lib/tournament-colors';
 import { seatSize, type TeamForm } from '../team-form';
+import { SeatWeapon } from './SeatWeapon';
 
 /** The seat list's heading: the FormField eyebrow, for a list that is not a field. */
 export const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-muted';
@@ -80,10 +82,10 @@ function ColorField({ value, onChange }: { value: string; onChange: (color: stri
 }
 
 /**
- * A new team's seats, numbered by its size and empty: the team names its members once it exists
- * (slice 1c-2a, call 22; `TeamMembers`). Read-only.
+ * A new team's seats, numbered by its size and empty, each with its number's weapon label (slice
+ * 7c): the team names its members once it exists (slice 1c-2a, call 22; `TeamMembers`). Read-only.
  */
-export function SeatList({ size }: { size: string }) {
+export function SeatList({ size, weapons }: { size: string; weapons: SeatWeapons }) {
   const { t } = useI18n();
   const seats = seatSize(size, 0);
   return (
@@ -93,9 +95,10 @@ export function SeatList({ size }: { size: string }) {
         {Array.from({ length: seats }, (_, i) => (
           <li
             key={i}
-            className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground-secondary"
+            className="flex gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground-secondary"
           >
             {t('organizer.teams.seat', { n: i + 1 })}
+            <SeatWeapon name={seatWeaponOf(weapons, i + 1)} />
           </li>
         ))}
       </ol>

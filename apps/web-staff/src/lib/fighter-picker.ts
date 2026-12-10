@@ -38,6 +38,7 @@ import {
   type OnPiste,
   type TeamOrder,
 } from '@myclash/types/lineups';
+import { seatWeaponsField, type SeatWeapons } from '@myclash/types/seat-weapons';
 import type { SwapDue, UsedUp } from '@myclash/types/team-swap';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
@@ -82,6 +83,8 @@ export interface SideQuestion {
   taken: Record<string, number>;
   /** By entry key, the duel a member fought: she cannot fight this one (ruling 1243). Duels only. */
   fought?: Record<string, number>;
+  /** The weapon per number, only when it holds a label (slice 7c): shown, never read to decide. */
+  weapons?: readonly (string | null)[];
 }
 
 /** "Swap due" at Resume (slice 3a, call 17): each side a swap is due on, with the swap it answers. */
@@ -241,6 +244,13 @@ function namedSides(match: MatchInfo) {
   );
 }
 
+/** The bout's weapon per number for a side, only when it holds a label (slice 7c, Calls 65, 75). */
+export function weaponsOf(match: MatchInfo): { weapons?: SeatWeapons } {
+  // Through the one reader: the kept copy's body is not checked, so a damaged value gives none.
+  const { seatWeapons: weapons } = seatWeaponsField(match.seatWeapons);
+  return weapons ? { weapons } : {};
+}
+
 /** The corners a picker may ask: a team with a named member known ("Change fighter" shows there). */
 export const namedCorners = (match: MatchInfo): PickerCorner[] =>
   namedSides(match).map((side) => side.corner);
@@ -268,7 +278,7 @@ export function questionOf(
     const order = orderOf(orders, teamId);
     const duel = 'duel' in occasion ? occasion : null;
     const taken = takenBy(entries, before, teamId, order, duel);
-    const side = { corner, teamId, teamName, entries, taken };
+    const side = { corner, teamId, teamName, entries, taken, ...weaponsOf(match) };
     if (occasion.kind === 'wrong') return wrongSideOf(side, union, order, occasion);
     if (duel) return [duelSideOf(side, team, union, order, duel)];
     // "Swap due" asks each due side as "Change fighter" asks its one: on the next Fighter.

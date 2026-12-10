@@ -15,6 +15,7 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bracketToken } from '@myclash/types';
+import { seatWeaponsField } from '@myclash/types/seat-weapons';
 import { getEffectiveBestOf, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import type { Ruleset } from '@myclash/rulesets';
 import { isOver } from '../../common/live-status';
@@ -32,9 +33,12 @@ import {
 
 type Row = Record<string, unknown>;
 
-/** The bout's Tournament: its name, weapon and page, and the blind line-up switch (slice 5). */
+/**
+ * The bout's Tournament: its name, weapon and page, the blind line-up switch (slice 5), and its
+ * weapon per number (slice 7c, a label only).
+ */
 export const SUMMARY_TOURNAMENT_SELECT =
-  'id, weapon, name, slug, scoring_config_json, blind_line_up';
+  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons';
 
 /** The view names a team side by its team, with its colour and no club (0284). */
 const VIEW_SELECT =
@@ -290,7 +294,8 @@ export function boutMatchFormat(
 /**
  * A team side's colour chip and logo (call 6): the colour from the view, the logo from the bout's
  * team embed. A Fighter's side has neither. And the slugs of a team's page (`teamLinksOf`), and
- * the Tournament's blind line-up switch (slice 5): off when the Tournament says nothing.
+ * the Tournament's blind line-up switch (slice 5): off when the Tournament says nothing. And its
+ * weapon per number, `seatWeapons`, only when the list holds a label (slice 7c, Call 66).
  */
 function teamLooksOf(row: ViewRow, bout: Row | undefined, tournament: Row | undefined) {
   return {
@@ -300,6 +305,7 @@ function teamLooksOf(row: ViewRow, bout: Row | undefined, tournament: Row | unde
     blueLogoUrl: teamLogoOf(bout, 'blue_team'),
     ...teamLinksOf(bout, tournament),
     blindLineUp: tournament?.['blind_line_up'] === true,
+    ...seatWeaponsField(tournament?.['seat_weapons']),
   };
 }
 

@@ -4,7 +4,9 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { FormField, Switch, useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
+import type { SeatWeapons } from '@myclash/types/seat-weapons';
 import {
+  holdsRatingRule,
   TEAM_RULE_KINDS,
   teamRuleNumbersOf,
   teamRulesOf,
@@ -12,10 +14,18 @@ import {
 } from '@myclash/types/team-rules';
 import { getPublicApiUrl } from '@/lib/api-url';
 import type { TeamDuels } from '@/lib/duel-seats';
-import { teamTournamentOf } from '../../../../teams/team-form';
+import { teamTournamentOf, type TeamTournament } from '../../../../teams/team-form';
 import { RulesFormState } from '../../../_shared/RulesFormState';
 import type { RulesStatus } from '../../../_shared/useEffectiveRules';
-import { useSavedSnapshot } from '../../../_shared/useSavedSnapshot';
+import { sameForm, useDirtyReport } from '../../../_shared/useSavedSnapshot';
+import { SeatWeaponsBlock } from './SeatWeaponsBlock';
+import {
+  saveBodyOf,
+  seatsReadOf,
+  type SeatIssue,
+  type SeatsRead,
+  type TabValues,
+} from './seat-weapons-form';
 import type { TabProps } from './tab-props';
 import {
   capCountWords,
@@ -24,6 +34,7 @@ import {
   issuesOf,
   RULE_TITLE,
   rulesOf,
+  seatWeaponUnknownOf,
   teamRulesRefusal,
   type IssueLine,
   type RuleBlock,
@@ -39,16 +50,20 @@ const HELP: Partial<Record<TeamRuleKind, string>> = {
   women: 'organizer.teams.rules.womenHelp',
 };
 
-/** The tab's read of the Tournament: its rules as a form, and what the cap's line reads. */
+/** The tab's read of the Tournament: its rules as a form, its labels, and what the cap's line reads. */
 interface TeamRulesRead {
   status: RulesStatus;
   form: TeamRulesForm | null;
   setForm: Dispatch<SetStateAction<TeamRulesForm | null>>;
-  /** The stored list cannot be read (Call 10): the banner, until a save replaces it. */
+  /** The stored list cannot be read (Call 10): the banner, until a save sends rules. */
   unreadable: boolean;
   teamDuels: TeamDuels | null;
-  /** A save took `form`: the dirty guard compares against it, and the banner goes. */
-  saved: (form: TeamRulesForm) => void;
+  /** The "Weapon per seat" block's part (slice 7c). */
+  seats: SeatsRead;
+  /** The rules and labels as last read or saved: the dirty guard and the Save compare with it. */
+  stored: TabValues | null;
+  /** A save took `sent`; the banner goes: unreadable rules are always sent (`saveBodyOf`). */
+  saved: (sent: TabValues) => void;
   retry: () => void;
 }
 
@@ -58,9 +73,12 @@ function useTeamRulesRead(
 ): TeamRulesRead {
   const [status, setStatus] = useState<RulesStatus>('loading');
   const [form, setForm] = useState<TeamRulesForm | null>(null);
+  const [seatList, setSeatList] = useState<SeatWeapons>([]);
+  const [stored, setStored] = useState<TabValues | null>(null);
   const [unreadable, setUnreadable] = useState(false);
-  const [teamDuels, setTeamDuels] = useState<TeamDuels | null>(null);
-  const markSaved = useSavedSnapshot(form, onDirtyChange);
+  const [tournament, setTournament] = useState<TeamTournament | null>(null);
+  const now = form && { form, seats: seatList };
+  useDirtyReport(now !== null && stored !== null && !sameForm(now, stored), onDirtyChange);
   // Each Retry reads again.
   const [reads, setReads] = useState(0);
   useEffect(() => {
@@ -70,63 +88,77 @@ function useTeamRulesRead(
       if (!current) return;
       if (!r.ok) return setStatus('failed');
       const rules = teamRulesOf(r.data['team_rules']);
-      setForm(formOf(rules));
-      markSaved(formOf(rules));
+      const read = teamTournamentOf(r.data);
+      const values = { form: formOf(rules), seats: read?.seatWeapons ?? [] };
+      setForm(values.form);
+      setSeatList(values.seats);
+      setStored(values);
       setUnreadable(rules === null);
-      setTeamDuels(teamTournamentOf(r.data)?.teamDuels ?? null);
+      setTournament(read);
       setStatus('ready');
     });
     return () => {
       current = false;
     };
-  }, [tournamentId, reads, markSaved]);
-  const saved = (sent: TeamRulesForm) => {
-    markSaved(sent);
+  }, [tournamentId, reads]);
+  const saved = (sent: TabValues) => {
+    setStored(sent);
     setUnreadable(false);
   };
   const retry = () => {
     setStatus('loading');
     setReads((n) => n + 1);
   };
-  return { status, form, setForm, unreadable, teamDuels, saved, retry };
+  const seats = seatsReadOf(seatList, setSeatList, stored, tournament);
+  const teamDuels = tournament?.teamDuels ?? null;
+  return { status, form, setForm, unreadable, teamDuels, seats, stored, saved, retry };
 }
 
 /**
- * The tab's Save: the bounds checked first (Call 40), with an issue nothing is sent; else
- * `PATCH tournaments/:id { teamRules }` alone, its refusals in the tab's own words (Call 39).
+ * The tab's Save: `PATCH tournaments/:id` with what moved (`saveBodyOf`, Call 69); the bounds of
+ * the rules sent checked first (Call 40), with an issue nothing is sent; its refusals in the tab's
+ * own words (Call 39), a refused label also under its picker. Only a save that sent the rules
+ * tells the page (`onRulesSaved`): a label moves no team's verdict (review pass 2).
  */
 function useTeamRulesSave(tournamentId: string, read: TeamRulesRead, onRulesSaved?: () => void) {
   const { t } = useI18n();
   const toast = useToast();
   const [issues, setIssues] = useState<Map<TeamRuleKind, IssueLine[]>>(new Map());
+  const [seatIssue, setSeatIssue] = useState<SeatIssue | null>(null);
   const [saving, setSaving] = useState(false);
   async function save() {
-    const sent = read.form;
-    if (!sent) return;
-    const rules = rulesOf(sent);
-    const found = issuesOf(rules, t);
+    if (!read.form || !read.stored) return;
+    const sent = { form: read.form, seats: read.seats.list };
+    const body = saveBodyOf(sent, read.stored, read.unreadable);
+    // A save that sends no rules checks no bound.
+    const found = body.teamRules
+      ? issuesOf(body.teamRules, t)
+      : new Map<TeamRuleKind, IssueLine[]>();
     setIssues(found);
+    setSeatIssue(null);
     if (found.size > 0) return;
     setSaving(true);
     try {
       const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
         method: 'PATCH',
-        body: { teamRules: rules },
+        body,
       });
       if (!r.ok) {
         const message =
           teamRulesRefusal(r, t) ?? failureMessage(r, t, t('admin.common.saveFailed'));
         if (message) toast.error(message);
+        const unknown = seatWeaponUnknownOf(r);
+        if (unknown && message) setSeatIssue({ ...unknown, sentence: message });
         return;
       }
       read.saved(sent);
-      onRulesSaved?.();
+      if (body.teamRules) onRulesSaved?.();
       toast.success(t('organizer.tournaments.settings.saved'));
     } finally {
       setSaving(false);
     }
   }
-  return { save, saving, issues, clearIssues: () => setIssues(new Map()) };
+  return { save, saving, issues, seatIssue, clearIssues: () => setIssues(new Map()) };
 }
 
 /**
@@ -151,7 +183,7 @@ export function TeamRulesTab({
   };
   return (
     <div className="space-y-4">
-      <TeamRulesHeading unreadable={read.unreadable} />
+      <TeamRulesHeading read={read} />
       {form ? (
         <>
           <fieldset disabled={readOnly} className="space-y-3">
@@ -165,6 +197,7 @@ export function TeamRulesTab({
                 capLine={kind === 'team_rating_total' ? capCountWords(form, read.teamDuels) : null}
               />
             ))}
+            <SeatWeaponsBlock read={read} issue={saver.seatIssue} />
           </fieldset>
           <button
             type="button"
@@ -183,9 +216,16 @@ export function TeamRulesTab({
   );
 }
 
-/** The tab's title and intro, and the banner of a stored list that cannot be read (Call 10). */
-function TeamRulesHeading({ unreadable }: { unreadable: boolean }) {
+/**
+ * The tab's title and intro, the banner of a stored list that cannot be read (Call 10), and, while
+ * the stored rules hold a rating rule and the Tournament has no weapon, the way out (slice 7c, Call
+ * 73): a save of labels alone is taken, so the tab says what is still wrong.
+ */
+function TeamRulesHeading({ read }: { read: TeamRulesRead }) {
   const { t } = useI18n();
+  const { unreadable, stored } = read;
+  const needsWeapon =
+    stored !== null && read.seats.weapon === null && holdsRatingRule(rulesOf(stored.form));
   return (
     <>
       <div>
@@ -200,6 +240,14 @@ function TeamRulesHeading({ unreadable }: { unreadable: boolean }) {
           className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground"
         >
           {t('organizer.teams.rules.unreadable')}
+        </p>
+      )}
+      {needsWeapon && (
+        <p
+          role="status"
+          className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground"
+        >
+          {t('organizer.teams.rules.refusal.needsWeapon')}
         </p>
       )}
     </>

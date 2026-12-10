@@ -158,11 +158,16 @@ function TeamsToolbar(props: {
   );
 }
 
+/** "1 Longsword · 2 Rapier": each number with a label, a number with none left out (slice 7c). */
+const seatWeaponItems = (list: readonly (string | null)[]) =>
+  list.flatMap((name, i) => (name ? [`${i + 1} ${name}`] : [])).join(' · ');
+
 /**
- * The lines above the table: the teams short of seats for the series of duels; stored team rules
- * that cannot be read, a fact of the Tournament said once, not on each row (Call 10); and, after a
- * taken members write, that HEMA Ratings could not be read for its new members (Call 33), until
- * the next members write or a reload.
+ * The lines above the table: the Tournament's weapon label per number, when it holds one (slice
+ * 7c); the teams short of seats for the series of duels; stored team rules that cannot be read, a
+ * fact of the Tournament said once, not on each row (Call 10); and, after a taken members write,
+ * that HEMA Ratings could not be read for its new members (Call 33), until the next members write
+ * or a reload.
  */
 function TeamsNotices(props: {
   teams: Team[];
@@ -172,8 +177,14 @@ function TeamsNotices(props: {
   const { teams, tournament, ratingsNotRead } = props;
   const { t } = useI18n();
   const unreadable = teams.some((team) => team.composition?.rulesUnreadable);
+  const { seatWeapons } = tournament;
   return (
     <>
+      {seatWeapons.length > 0 && (
+        <p className="text-sm text-foreground-secondary" data-testid="seat-weapons-line">
+          {t('organizer.teams.seatWeapons.line', { list: seatWeaponItems(seatWeapons) })}
+        </p>
+      )}
       <DuelSeatsLines teams={teams} teamDuels={tournament.teamDuels} />
       {unreadable && (
         <p role="status" className="text-xs font-medium text-warning">
@@ -249,6 +260,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
           team={edited}
           teams={teams.teams}
           defaultSize={tournament.teamDefaultSize}
+          seatWeapons={tournament.seatWeapons}
           onClose={() => setEditing(null)}
           onSubmit={(form, loaded, accept) => actions.submit(loaded, form, accept)}
           onLogo={edited ? teams.logoOf(edited.id) : undefined}

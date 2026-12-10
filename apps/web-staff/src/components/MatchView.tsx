@@ -93,6 +93,8 @@ export interface MatchInfo {
   blueTeam?: SummaryTeam;
   /** The Tournament's "Blind line-up" switch; undefined while no summary said it (Call 24). */
   blindLineUp?: boolean;
+  /** The weapon per number (slice 7c): undefined while no summary said it; `[]` none. */
+  seatWeapons?: readonly (string | null)[];
   /** The summary's pair, carried to `keepBoutsAskedAt` only: no screen reads it (Call 25). */
   orders?: DeclaredOrdersAnswer;
   redScore: number;

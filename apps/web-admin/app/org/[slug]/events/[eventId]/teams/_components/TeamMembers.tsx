@@ -2,6 +2,7 @@
 
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
+import { seatWeaponOf, type SeatWeapons } from '@myclash/types/seat-weapons';
 import type { TeamMemberWire } from '@myclash/types/team-view';
 import { Button, FormField, StatusBadge } from '@myclash/ui';
 import { useParams } from 'next/navigation';
@@ -22,6 +23,7 @@ import {
   type Team,
   type TeamForm,
 } from '../team-form';
+import { SeatWeapon } from './SeatWeapon';
 import { EYEBROW } from './TeamFields';
 
 const apiUrl = getPublicApiUrl();
@@ -90,6 +92,8 @@ interface TeamMembersProps {
   teams: readonly Team[];
   form: TeamForm;
   onChange: (form: TeamForm) => void;
+  /** The Tournament's weapon label per number (slice 7c): each seat shows its own. */
+  weapons: SeatWeapons;
 }
 
 /**
@@ -114,6 +118,7 @@ export function TeamMembers(props: TeamMembersProps) {
           <MemberRow
             key={n}
             label={t('organizer.teams.seat', { n })}
+            weapon={seatWeaponOf(props.weapons, n)}
             member={holder(n)}
             aboveSize={n > size}
             onAdd={(from) => open(n, from)}
@@ -186,6 +191,8 @@ function MemberList(props: {
 interface MemberRowProps {
   /** The seat's label; none for a Reserve. */
   label?: string;
+  /** The seat's weapon label; none for a Reserve: she has no number until she fights. */
+  weapon?: string | null;
   member: TeamMemberWire | undefined;
   aboveSize: boolean;
   /** Opens the picker on this seat, from the button pressed. */
@@ -211,13 +218,15 @@ function rowButtonName(
  * A seat or a Reserve: who holds it, its marks, and Remove, or Add for an empty seat. One button,
  * the same element either way: the picker gives the focus back to it after a pick.
  */
-function MemberRow({ label, member, aboveSize, onAdd, onRemove, children }: MemberRowProps) {
+function MemberRow(props: MemberRowProps) {
+  const { label, weapon, member, aboveSize, onAdd, onRemove, children } = props;
   const { t } = useI18n();
   const add = !member && !aboveSize ? onAdd : undefined;
   return (
     <li className="space-y-2 rounded-md border border-border bg-background px-3 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {label && <span className="text-xs text-foreground-secondary">{label}</span>}
+        <SeatWeapon name={weapon ?? null} />
         {member && <span className="font-semibold text-foreground">{member.name}</span>}
         {member && aboveSize && (
           <span className="text-xs font-semibold text-warning">

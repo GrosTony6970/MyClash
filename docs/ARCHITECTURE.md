@@ -694,6 +694,62 @@ What is **not** derivable from the DDL, and so belongs here:
     row of the erased Person. A voided Match unlocks the size, so its size acceptance counts for
     nothing. A force delete, a save on a team of another Tournament and a refresh in the same
     milliseconds can put a deleted rating back (0304's header).
+- **Seat weapons** (migration 0307, slice 7c "a weapon label per seat", rulings 1225, 1317,
+  1334): `tournaments.seat_weapons text[]`, a list by number. Entry N is number N's label, null
+  is no label for that number, and `{}` (the default) is no label. A Tournament column, not a key
+  of `team_rules` (a label is no rule and has no judge) nor of `ruleset_config` (it moves no
+  fingerprint). Its CHECK `tournaments_seat_weapons_shape` holds the shape only: at most 10
+  entries (ruling 1115), one dimension, no empty string. A label decides nothing (§7).
+  - **One reader**, `@myclash/types/seat-weapons` (a subpath on no root barrel, listed in
+    `TEAM_SHOW_ONLY` of `packages/ui/scripts/check-scan-subpath.mjs`): `seatWeaponsOf(raw)` (not
+    an array → `[]`; an entry that is no non-empty string → null; trimmed; at most 10; trailing
+    nulls dropped), `seatWeaponOf(list, number)` (one number's label, null for none, total over
+    any first argument) and `seatWeaponsField(raw)` (`{ seatWeapons }` when the list holds a
+    label, else `{}`). The API, web-admin, the pad and the TV lines read the list through it.
+  - **The save** (`PATCH tournaments/:id`, field `seatWeapons`: who may save the Tournament; a
+    plain settings save, no audit line, no rules lock). `events/seat-weapons.ts` stores the list
+    in `seatWeaponsOf`'s shape. Each label that differs from the stored label of its number must
+    be an active `weapon_catalog` name, stored in the catalog's spelling, through one read for
+    the whole list (`catalogWeaponNames`, `fighters/weapon-catalog.util.ts`: the one match rule,
+    which FightBook's `catalogWeapons` calls too); a name not in it is 400 `seat_weapon_unknown`
+    `{ seat, value }`. A label equal to the stored one of its number is kept even when its
+    weapon left the catalog: the hatch of the Tournament's own weapon. No label changed, no read.
+    A failed catalog read is a scrubbed 500 (`databaseFailed`), never a 503, which the pad reads
+    as offline.
+  - **The kind** (`events/tournament-kind.ts`, the 7a pattern): a list that holds a label is
+    refused on an individual Tournament (400 `entrant_kind_field`, field `seatWeapons`), a list
+    of nulls only is taken, and a switch to individual writes `seat_weapons: []`.
+  - **Who carries it**, each through a select it already makes (no reader gains a `from()` or an
+    `.rpc()`): the pad's bout summary (`matches/match-summaries.ts`) and the hall TV's payload
+    (`staff/staff.service.ts`, the Tournament embed), both through `seatWeaponsField`, so the
+    field is absent when the list holds no label and a bout with no label reads as before 7c;
+    the Teams page and the Team rules tab, from the Tournament row (`seatWeaponsOf`). The public
+    Tournament JSON carries it too: a label names no person. The TV payload's raw `tournament`
+    object also holds the raw `seat_weapons`. Nothing reads it there: a reader uses the shaped
+    `seatWeapons` only, never `tournament.seat_weapons`, which has not gone through
+    `seatWeaponsOf`. The label is the Tournament's of now, not a copy in the bout's
+    `match_rules`: a change shows at the bout's next read, mid-bout too.
+  - **The label of the number a Fighter fights as** (ruling 1334), read where that number is
+    decided: on the pad `numberFor(side, entry)` (`entryMarkOf`,
+    `apps/web-staff/src/lib/entry-mark.ts`); on the TV the position of the side's on-piste row
+    (`seatWeaponOnTv`, `packages/ui/src/team-show/lines.tsx`). A Reserve shows the label of the
+    number she fights as (rulings 1180, 1282), never her leaving teammate's. A seat holder shows
+    her own seat's, so one duel of a blind line-up may show two weapons; no screen warns about
+    it (ruling 1334). A team bigger than the list shows no label past its end.
+  - **Where it shows.** The Teams screen: one line, "Weapon per seat: 1 Longsword · 2 Rapier ·
+    3 Sabre.", and each seat row of the team dialog (a Reserve row shows none). The pad: every
+    list `SideList` draws ("Who starts?", "Who fights?", "Change fighter"; `WeaponMark`;
+    `weaponsOf`, `fighter-picker.ts`, gives a side the list only when it holds a label; on such a
+    side a number with none draws the label's column empty). The blind Order dialog: beside
+    "Number N" on each entry line and under it on each reveal line (`BlindSide.weapons`,
+    `weaponMarkOf(side.weapons, place.position)`, `apps/web-staff/src/lib/entry-mark.ts`). The
+    TV's corner (§10.2, "The team lines on the TV"). Not on the pad's on-piste line, the gear
+    panel, the TV's "next" or duel strip, the public bout page or the public live page (ruling
+    1317 names the screens).
+  - **The Team rules tab reads the weapon list only when needed.** The block "Weapon per seat"
+    stays closed while no label is stored. Its pickers, the tab's only caller of
+    `useWeaponOptions()`, mount once a label is stored or "Name a weapon per seat" is pressed. So
+    a Tournament with no label makes the reads of before 7c on every door, the tab included.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
@@ -2011,6 +2067,11 @@ on.
 not a key of the match format: it moves no fingerprint, and the rules lock does
 not read it (§5.2, "Team rules").
 
+**A seat weapon changes no score** (slice 7c). `seat_weapons` is a Tournament
+column, not a key of the match format: no ruleset, no rules lock and no rating
+rule reads it (§5.2, "Seat weapons"). Each duel is scored by the Tournament's
+one ruleset, and the rating rules read the Tournament's one weapon (ruling 1317).
+
 ---
 
 ## 7bis. Ruleset authoring, sharing and pinning
@@ -3277,7 +3338,8 @@ bouts is where an official sees that entries still wait.
 >   display page (`apps/web-admin/app/display/[matchId]/page.tsx`) pass `TeamShowLines`; a test
 >   passes null. The build guard (`packages/ui/scripts/check-scan-subpath.mjs`) walks the root's
 >   `require` graph and refuses any file reached that requires `dist/team-show/`, the subpath by
->   its name, `@myclash/types/team-swap` or `@myclash/types/lineups`. The words are the namespace `tv`, on the public and admin surfaces
+>   its name, `@myclash/types/team-swap`, `@myclash/types/lineups`, `@myclash/types/duels` or
+>   `@myclash/types/seat-weapons`. The words are the namespace `tv`, on the public and admin surfaces
 >   only.
 > - **The points the TV counts** (call 23). A hit counts the points the server stored on it
 >   (`red_score_delta`, `blue_score_delta`), which the scorer's pricer wrote. The pad prices the
@@ -3319,7 +3381,12 @@ bouts is where an official sees that entries still wait.
 >   named member, and none while the pair could not be read; at a round break, for a team with an
 >   Order, place 1 of it, whom "Start round N" puts on with nobody asked, ruling 1256, unless she
 >   is on already), and
->   under survivor "1 of 3 out". Under the clock, the leg, then the countdown. The leg (`legOf`,
+>   under survivor "1 of 3 out". Above "next", when the Tournament names a weapon per number
+>   (slice 7c, §5.2 "Seat weapons"), the label of the number the side's on-piste row fights as
+>   (`seatWeaponOnTv`: the row's `position`, never "next"'s number nor the duel's): the stored
+>   name alone, no word, in the quiet ink, cut on one line with "…". None for a number past the
+>   list, for a side the server could not read (`'unknown'`), or on a completed or voided bout.
+>   Under the clock, the leg, then the countdown. The leg (`legOf`,
 >   call 30) is "Anna 3 – 1 Xavier": the points each side scored since the last change of either
 >   side, on the hits stamped with the pair on the piste now, from the later of the two line-up
 >   times (in that time's segment, a hit nearer the start than the stop before it, `leg.ts`).
@@ -3346,7 +3413,10 @@ bouts is where an official sees that entries still wait.
 >   a 1080p screen. So the on-piste line, "next", "1 of 3 out", the leg's two names, the
 >   countdown's team name and survivor's name are each cut on one line with "…", each on its own,
 >   so a score or a count is never cut away; and on a team bout the Match history is shorter
->   (`MatchTimeline`). The design: `docs/design/display-kiosk.md`.
+>   (`MatchTimeline`). The weapon label (slice 7c) is one more such line. With short team names
+>   and the fullest corner (label, "next" and "1 of 3 out"), the board fits a 1080p screen
+>   (asserted by `tests/e2e/61-team-seat-weapons.spec.ts`; 5 px to spare on 2026-12-10). The design:
+>   `docs/design/display-kiosk.md`.
 > - **The declared pair before the Start** (slice 5;
 >   `packages/ui/src/team-show/declared-orders.tsx`). While the bout is `scheduled` (before its
 >   Start, and again after a reset until the new Start, ruling 1306) and the payload holds a pair
@@ -3727,7 +3797,15 @@ bouts is where an official sees that entries still wait.
   score is one hit low until the network is back. A score that lags is the
   smaller lie (the same choice as on a live screen). The clock the server last gave is kept with the bout
   (`keepClock`), so a copy opens at the time the bout had, and the presses the
-  tablet holds are added to it (§10.2, "The clock on the tablet").
+  tablet holds are added to it (§10.2, "The clock on the tablet"). The
+  weapon labels of a team bout (slice 7c, §5.2 "Seat weapons") ride the kept
+  copy as a field of the bout (`seatWeapons`), so "Who starts?", "Who fights?"
+  and the blind Order dialog show them with no network. A failed summary keeps
+  the list the tablet holds (`withHeldMembers`); a summary with no field
+  (no label, or an API of before 7c) clears it. A copy kept before 7c has no
+  field, and a damaged field reads as none (`weaponsOf` reads through
+  `seatWeaponsField`): the copy shows no label, and nothing else changes. No
+  Dexie version: the field is not indexed.
 - **What no gate runs.** The stubbed browser suite blocks service workers, so
   the worker has its unit tests (`src/offline/sw.test.ts` runs `public/sw.js`
   over a made-up cache and network) and one probe with the REAL worker, run by

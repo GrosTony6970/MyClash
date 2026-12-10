@@ -15,8 +15,11 @@ import { databaseFailed } from '../../common/database-failed';
  * - An individual Tournament has no blind line-up (0301): `blindLineUp: true` is refused.
  * - An individual Tournament has no team rule (0304): a non-empty `teamRules` is refused (`[]` is
  *   accepted).
+ * - An individual Tournament has no seat (0307): a `seatWeapons` holding a label is refused (a list
+ *   of nulls only is accepted). The list itself is written by `seat-weapons.ts`, which reads the
+ *   weapon list.
  * - A switch to team clears `max_waitlist`; a switch to individual clears `team_default_size`,
- *   turns `blind_line_up` off, and empties `team_rules`.
+ *   turns `blind_line_up` off, and empties `team_rules` and `seat_weapons`.
  *
  * Whether the kind may change at all is the database's (`entrant_kind_is_settled`, and
  * `entrant_kind_set_before_phases` since ruling 1101): the save is refused 409 once the Tournament
@@ -32,13 +35,14 @@ import { databaseFailed } from '../../common/database-failed';
  * Accepted because both saves come from the club's own admins on a Tournament with no entrant, the
  * damage is a number no write acts on, and any save that sends `maxWaitlist: null` clears it;
  * closing it would need a write conditional on `entrant_kind`, or a trigger over two more columns.
- * The same race reaches the three team columns the other way: save A sends `teamDefaultSize: 3`,
- * `blindLineUp: true` or a list of `teamRules`, judged against the stored `team`, while save B
- * switches the Tournament to `individual` (and clears all three). If A writes last, its size, its
- * switch or its rules land on an individual Tournament, and no later individual save clears them
- * (an individual body sends none of them). Nothing acts on them there: no individual bout has two
- * teams and an individual Tournament has no team to judge, so no reader of the switch, the size or
- * the rules fires; they show again only if the Tournament is switched back to team.
+ * The same race reaches the four team columns the other way: save A sends `teamDefaultSize: 3`,
+ * `blindLineUp: true`, a list of `teamRules` or a label in `seatWeapons`, judged against the stored
+ * `team`, while save B switches the Tournament to `individual` (and clears all four). If A writes
+ * last, its size, its switch, its rules or its labels land on an individual Tournament, and no
+ * later individual save clears them (an individual body sends none of them). Nothing acts on them
+ * there: no individual bout has two teams and an individual Tournament has no team to judge, so no
+ * reader of the switch, the size, the rules or the labels fires; they show again only if the
+ * Tournament is switched back to team.
  *
  * A Side's kind is another word on purpose (ruling 1116): `registration` or `team` (`NamedSide`,
  * `matches/named-side.ts`), because a Side IS a Registration or a Team (`docs/HIERARCHY.md`) and a
@@ -56,6 +60,8 @@ export interface KindFields {
   blindLineUp?: boolean;
   /** A team Tournament's team rules (`tournaments.team_rules`), validated by the DTO's schema. */
   teamRules?: readonly unknown[];
+  /** A team Tournament's weapon per number (`tournaments.seat_weapons`), null for no label. */
+  seatWeapons?: readonly (string | null)[];
   maxWaitlist?: number | null;
   forfeitRules?: unknown;
 }
@@ -78,6 +84,8 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     throw refused('blindLineUp', 'An individual Tournament has no line-up.');
   } else if (body.teamRules !== undefined && body.teamRules.length > 0) {
     throw refused('teamRules', 'An individual Tournament has no team rule.');
+  } else if (body.seatWeapons?.some((label) => label !== null)) {
+    throw refused('seatWeapons', 'An individual Tournament has no seat.');
   }
 }
 
@@ -109,7 +117,14 @@ export function kindColumnsOfSave(stored: unknown, body: KindFields): Record<str
   if (body.entrantKind === undefined || body.entrantKind === stored) return columns;
   if (body.entrantKind === 'team') columns['max_waitlist'] = null;
   // `[]` the array, never the string '[]': jsonb would store a string, which 0304's check refuses.
-  else Object.assign(columns, { team_default_size: null, blind_line_up: false, team_rules: [] });
+  // `seat_weapons` (text[]) takes the array too, as `seat-weapons.ts` writes it.
+  else
+    Object.assign(columns, {
+      team_default_size: null,
+      blind_line_up: false,
+      team_rules: [],
+      seat_weapons: [],
+    });
   return columns;
 }
 

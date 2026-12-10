@@ -454,6 +454,18 @@ export const organizer = {
         tournamentGone: 'This tournament was deleted meanwhile: reload the page.',
       },
     },
+    // A weapon label per number (slice 7c; rulings 1317, 1334): the Team rules tab and Teams.
+    seatWeapons: {
+      title: 'Weapon per seat',
+      help: "A label only: the Teams screen, the tablet and the hall TV show it beside each number. A Reserve shows the label of the number she fights as. Scoring and the rating rules use the tournament's weapon.",
+      open: 'Name a weapon per seat',
+      pickerName: '{seat}: weapon',
+      addNumber: 'Add a number',
+      line: 'Weapon per seat: {list}.',
+      refusal: {
+        unknown: '{seat}: "{value}" is no longer in the weapon list. Pick another weapon.',
+      },
+    },
   },
   penaltyReviews: {
     title: 'Penalty reviews',

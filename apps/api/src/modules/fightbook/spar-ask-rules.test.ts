@@ -1,5 +1,55 @@
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { eventDayRefusal, openEventDays, sparExpiresAt } from './spar-ask-rules';
+import { OwnWordsError } from '../../common/log-reason';
+import { mockSupabase } from '../../common/testing/supabase-chain';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { catalogWeapons, eventDayRefusal, openEventDays, sparExpiresAt } from './spar-ask-rules';
+
+describe('catalogWeapons: the weapons of an ask, as the catalog spells them', () => {
+  const db = () =>
+    mockSupabase({
+      weapon_catalog: {
+        rows: [
+          { name: 'Longsword', active: true },
+          { name: 'Rapier', active: true },
+        ],
+      },
+    });
+
+  it('two spellings of one weapon are one name, in one read', async () => {
+    const client = db();
+    expect(
+      await catalogWeapons(client.service as never, ['rapier', ' RAPIER', 'Longsword']),
+    ).toEqual(['Rapier', 'Longsword']);
+    expect(client.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('a name off the catalog: 400 bad_weapon', async () => {
+    const answer = await catalogWeapons(db().service as never, ['Rapier', 'Lightsaber']).catch(
+      (e: unknown) => e,
+    );
+    expect(answer).toBeInstanceOf(BadRequestException);
+    const refusal = answer as BadRequestException;
+    expect([
+      refusal.getStatus(),
+      (refusal.getResponse() as Record<string, unknown>)['code'],
+    ]).toEqual([400, 'bad_weapon']);
+  });
+
+  it('a failed read is a fault in our words (databaseFailed), not a plain Error', async () => {
+    quietFailedCalls();
+    const failing = mockSupabase({
+      weapon_catalog: { data: null, error: { code: '08006', message: 'connection lost' } },
+    });
+    const answer = await catalogWeapons(failing.service as never, ['Rapier']).catch(
+      (e: unknown) => e,
+    );
+    expect(answer).toBeInstanceOf(OwnWordsError);
+    expect((answer as Error).message).toBe(
+      'the read of weapon_catalog: connection_failure (08006)',
+    );
+  });
+});
 
 describe('openEventDays: the days of an Event not yet ended, and today on its clock', () => {
   const paris = { start_date: '2026-05-23', end_date: '2026-05-24', timezone: 'Europe/Paris' };

@@ -8,6 +8,7 @@ import {
 import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
 import { canonicalZone } from '@myclash/time';
 import { EVENT_KINDS, isCalendarDay, PHOTO_MODES } from '@myclash/types';
+import { SEAT_WEAPONS_MAX } from '@myclash/types/seat-weapons';
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
 import { settingsAuditSchema } from './rules-audit.schema';
 
@@ -473,6 +474,15 @@ const updateTournamentSchema = z
      * default size and the weapon must fit it (`rules-fit.ts`). A plain save: no audit (Call 14).
      */
     teamRules: teamRulesSchema.optional(),
+    /**
+     * A team Tournament's weapon per number: a label per number, null for none. The API checks
+     * each name against the weapon list (`seat-weapons.ts`); refused with a label on an individual
+     * Tournament, emptied on a switch to individual (`tournament-kind.ts`).
+     */
+    seatWeapons: z
+      .array(z.string().trim().min(1).max(100).nullable())
+      .max(SEAT_WEAPONS_MAX)
+      .optional(),
     /** The audited form of a rules save: sent again by the dialog the lock opened. */
     audit: settingsAuditSchema.optional(),
   })

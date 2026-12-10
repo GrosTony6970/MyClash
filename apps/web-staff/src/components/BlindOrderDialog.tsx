@@ -6,7 +6,9 @@ import { onPisteLabel } from '@myclash/ui/on-piste';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { BoutTeam, DeclaredPlace } from '@myclash/types/lineups';
 import type { MatchInfo } from './MatchView';
+import { WeaponMark } from './WeaponMark';
 import { blindApplies } from '../lib/blind-orders';
+import { weaponMarkOf } from '../lib/entry-mark';
 import type { BlindOrders, BlindSide, EntryPlace } from '../hooks/useBlindOrders';
 import { useStepGuard } from '../hooks/use-step-guard';
 
@@ -217,7 +219,7 @@ function OrderEntry({
           <PlaceLine
             key={place.position}
             place={place}
-            team={side.team}
+            side={side}
             taken={places.map((one) => one.teamSlotId)}
             first={at === 0}
             last={at === places.length - 1}
@@ -232,7 +234,7 @@ function OrderEntry({
 
 function PlaceLine({
   place,
-  team,
+  side,
   taken,
   first,
   last,
@@ -240,7 +242,7 @@ function PlaceLine({
   onPick,
 }: {
   place: EntryPlace;
-  team: BoutTeam;
+  side: BlindSide;
   taken: readonly (string | null)[];
   first: boolean;
   last: boolean;
@@ -248,7 +250,7 @@ function PlaceLine({
   onPick: (teamSlotId: string | null) => void;
 }) {
   const { t } = useI18n();
-  const name = labelOf(place, nameIn(team, place.teamSlotId), t);
+  const name = labelOf(place, nameIn(side.team, place.teamSlotId), t);
   // `aria-disabled`, not `disabled`: the button that moved to the top keeps the focus.
   const moveButton = (by: -1 | 1, off: boolean) => (
     <button
@@ -266,7 +268,8 @@ function PlaceLine({
       <span className="w-28 shrink-0 font-bold">
         {t('pad.blind.number', { position: place.position })}
       </span>
-      <MemberSelect place={place} team={team} taken={taken} onPick={onPick} t={t} />
+      <WeaponMark {...weaponMarkOf(side.weapons, place.position)} />
+      <MemberSelect place={place} team={side.team} taken={taken} onPick={onPick} t={t} />
       {moveButton(-1, first)}
       {moveButton(1, last)}
     </li>
@@ -323,18 +326,18 @@ function Reveal({ blind }: { blind: BlindOrders }) {
   return (
     <div className="grid grid-cols-2 gap-4" data-testid="blind-reveal">
       {teams.map(({ side, places }) => (
-        <RevealList key={side.corner} teamName={side.teamName} places={places} t={t} />
+        <RevealList key={side.corner} side={side} places={places} t={t} />
       ))}
     </div>
   );
 }
 
 function RevealList({
-  teamName,
+  side,
   places,
   t,
 }: {
-  teamName: string;
+  side: BlindSide;
   places: readonly DeclaredPlace[];
   t: Translate;
 }) {
@@ -342,18 +345,21 @@ function RevealList({
   return (
     <section aria-labelledby={nameId}>
       <h3 id={nameId} className="mb-2 text-sm font-bold uppercase tracking-wide text-foreground">
-        {teamName}
+        {side.teamName}
       </h3>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the role of a list with no markers */}
       <ol role="list" className="flex flex-col gap-2">
         {places.map((place) => (
           <li
             key={place.position}
-            className="flex items-baseline justify-between gap-2 rounded-lg border-2 border-border bg-surface px-3 py-2"
+            className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border-2 border-border bg-surface px-3 py-2"
           >
-            <span className="text-2xl font-bold text-foreground">{onPisteLabel(place, t)}</span>
-            <span className="text-sm text-foreground-secondary">
+            <span className="min-w-0 break-words text-2xl font-bold text-foreground">
+              {onPisteLabel(place, t)}
+            </span>
+            <span className="ml-auto flex flex-col text-sm text-foreground-secondary">
               {t('pad.blind.number', { position: place.position })}
+              <WeaponMark {...weaponMarkOf(side.weapons, place.position)} />
             </span>
           </li>
         ))}

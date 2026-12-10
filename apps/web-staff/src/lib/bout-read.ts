@@ -18,6 +18,7 @@
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
+import { seatWeaponsOf } from '@myclash/types/seat-weapons';
 import type { MatchInfo } from '../components/MatchView';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
 
@@ -111,6 +112,8 @@ export interface BoutSummary {
   /** The Tournament's "Blind line-up" switch, and the bout's declared pair. Absent before slice 5. */
   blindLineUp?: boolean;
   orders?: DeclaredOrdersAnswer;
+  /** The Tournament's weapon per number, only when it holds a label (slice 7c, Call 66). */
+  seatWeapons?: (string | null)[];
 }
 
 export async function readBout(
@@ -201,17 +204,19 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
 /**
  * The team part of the bout. With no summary the switch is not known (`undefined`, and
  * `withHeldMembers` keeps the held one, Call 24); a summary of a server before slice 5 says it is
- * off. `orders` only carries the pair to the tablet's keep (`keepBoutsAskedAt`, Call 25).
+ * off. `orders` only carries the pair to the tablet's keep (`keepBoutsAskedAt`, Call 25). The
+ * weapon per number is read the switch's way (Call 66): `[]` from a summary without it.
  */
 function teamPartOf(
   raw: BoutRow,
   summary: BoutSummary | null,
-): Pick<MatchInfo, 'redTeam' | 'blueTeam' | 'blindLineUp' | 'orders'> {
+): Pick<MatchInfo, 'redTeam' | 'blueTeam' | 'blindLineUp' | 'orders' | 'seatWeapons'> {
   return {
     redTeam: summary ? summary.redTeam : raw.red_team_id ? 'unknown' : null,
     blueTeam: summary ? summary.blueTeam : raw.blue_team_id ? 'unknown' : null,
     blindLineUp: summary ? summary.blindLineUp === true : undefined,
     orders: summary?.orders,
+    seatWeapons: summary ? seatWeaponsOf(summary.seatWeapons) : undefined,
   };
 }
 
@@ -258,21 +263,23 @@ function heldSide(
 /**
  * The bout of a new answer, keeping the members held for a side the answer could not read
  * ('unknown'), when `held` is the same bout and that side is the same team. Null alone says "this
- * side is no team"; another team keeps nothing. The "Blind line-up" switch of an answer with no
- * summary (`undefined`) is the held one (Call 24). So is the phase of an answer with none: only
- * the summary carries it and a bout's phase never changes, so a null is a summary that did not
- * land, and the plan keeps its phase (call 45 is then the first read's alone). The screen's bout
- * and the kept copy both go through it (`withHeldRules`).
+ * side is no team"; another team keeps nothing. The "Blind line-up" switch and the weapon per
+ * number of an answer with no summary (`undefined`) are the held ones (Calls 24, 66). So is the
+ * phase of an answer with none: only the summary carries it and a bout's phase never changes, so
+ * a null is a summary that did not land, and the plan keeps its phase (call 45 is then the first
+ * read's alone). The screen's bout and the kept copy both go through it (`withHeldRules`).
  */
 export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefined): MatchInfo {
   if (!held || held.id !== next.id) return next;
   const redTeam = heldSide(next.redTeam, next.redTeamId, held.redTeam, held.redTeamId);
   const blueTeam = heldSide(next.blueTeam, next.blueTeamId, held.blueTeam, held.blueTeamId);
   const blindLineUp = next.blindLineUp ?? held.blindLineUp;
+  const seatWeapons = next.seatWeapons ?? held.seatWeapons;
   const phaseType = next.phaseType ?? held.phaseType ?? next.phaseType;
   const same = redTeam === next.redTeam && blueTeam === next.blueTeam;
-  if (same && blindLineUp === next.blindLineUp && phaseType === next.phaseType) return next;
-  return { ...next, redTeam, blueTeam, blindLineUp, phaseType };
+  const kept = blindLineUp === next.blindLineUp && seatWeapons === next.seatWeapons;
+  if (same && kept && phaseType === next.phaseType) return next;
+  return { ...next, redTeam, blueTeam, blindLineUp, seatWeapons, phaseType };
 }
 
 /**

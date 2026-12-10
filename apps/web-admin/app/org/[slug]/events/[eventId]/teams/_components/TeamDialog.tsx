@@ -4,6 +4,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { Button, Modal } from '@myclash/ui';
 import { useState } from 'react';
 import type { ApiFailure } from '@myclash/api-client';
+import type { SeatWeapons } from '@myclash/types/seat-weapons';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
 import { findingLine } from '../composition-words';
@@ -23,6 +24,8 @@ interface TeamDialogProps {
   teams: readonly Team[];
   /** The Tournament's default team size: a new team's size starts there. */
   defaultSize: number | null;
+  /** The Tournament's weapon label per number (slice 7c): each seat shows its own. */
+  seatWeapons: SeatWeapons;
   onClose: () => void;
   /**
    * Sends the form, with the team as the dialog loaded it (null for a new one) and the kinds of
@@ -85,7 +88,7 @@ function refusedSave(
  * open (a logo upload, another write), and that is not what was edited.
  */
 export function TeamDialog(props: TeamDialogProps) {
-  const { team, teams, defaultSize, onClose, onSubmit, onLogo, refusalOf } = props;
+  const { team, teams, defaultSize, seatWeapons, onClose, onSubmit, onLogo, refusalOf } = props;
   const { t } = useI18n();
   const [form, setForm] = useState<TeamForm>(() => formOf(team, defaultSize));
   const [loaded, setLoaded] = useState<Team | null>(team);
@@ -116,7 +119,7 @@ export function TeamDialog(props: TeamDialogProps) {
     <Modal open onClose={onClose} busy={busy} title={titleOf(team, t)} footer={footer}>
       <div className="space-y-4">
         <TeamFields form={form} onChange={setForm} />
-        <Seats loaded={loaded} teams={teams} form={form} onChange={setForm} />
+        <Seats loaded={loaded} teams={teams} form={form} onChange={setForm} weapons={seatWeapons} />
         {team && onLogo && (
           <TeamLogoField
             name={team.name}
@@ -173,10 +176,16 @@ interface SeatsProps {
   teams: readonly Team[];
   form: TeamForm;
   onChange: (form: TeamForm) => void;
+  weapons: SeatWeapons;
 }
 
-/** An existing team's members, edited; a new team's numbered empty seats (call 22). */
-function Seats({ loaded, teams, form, onChange }: SeatsProps) {
-  if (!loaded) return <SeatList size={form.size} />;
-  return <TeamMembers loaded={loaded} teams={teams} form={form} onChange={onChange} />;
+/**
+ * An existing team's members, edited; a new team's numbered empty seats (call 22). Each seat with
+ * its number's weapon label (slice 7c).
+ */
+function Seats({ loaded, teams, form, onChange, weapons }: SeatsProps) {
+  if (!loaded) return <SeatList size={form.size} weapons={weapons} />;
+  return (
+    <TeamMembers loaded={loaded} teams={teams} form={form} onChange={onChange} weapons={weapons} />
+  );
 }

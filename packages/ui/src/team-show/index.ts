@@ -8,7 +8,7 @@
  * tree-shaking, and web-public's root layout imports it, so whatever the root reaches ships to
  * every public page. The build guard (`scripts/check-scan-subpath.mjs`) walks the root's require
  * graph and refuses this folder and the value imports it carries (`@myclash/types/team-swap`,
- * `@myclash/types/lineups`, `@myclash/types/duels`).
+ * `@myclash/types/lineups`, `@myclash/types/duels`, `@myclash/types/seat-weapons`).
  */
 export { tvAnswers, tvCorners, tvCounters } from './answers';
 export type { TvBout, TvColor, TvRows } from './bout';

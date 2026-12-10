@@ -7,6 +7,7 @@
  */
 import type { BoutTeam, DeclaredOrders } from '@myclash/types/lineups';
 import type { MatchInfo } from '../components/MatchView';
+import { weaponsOf } from '../lib/fighter-picker';
 import { boutNames } from '../lib/held-hit';
 import type { OrderTeamEntry } from '../offline/db';
 import { dropDraft, draftState, type DraftState } from '../offline/orders-draft';
@@ -22,6 +23,8 @@ export interface BlindSide {
   teamId: string;
   teamName: string;
   team: BoutTeam;
+  /** The weapon per number, only when it holds a label (slice 7c, Call 75): shown beside each number. */
+  weapons?: readonly (string | null)[];
 }
 
 /** One place of an Order being entered: the number, and the member's row (none: an empty seat). */
@@ -60,7 +63,7 @@ export function blindSides(match: MatchInfo): BlindSide[] {
     },
   ];
   return sides.flatMap(({ teamId, team, ...side }) =>
-    teamId && team && team !== 'unknown' ? [{ ...side, teamId, team }] : [],
+    teamId && team && team !== 'unknown' ? [{ ...side, teamId, team, ...weaponsOf(match) }] : [],
   );
 }
 

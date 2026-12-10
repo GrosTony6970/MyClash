@@ -653,7 +653,13 @@ function FighterColumn({
           <span>{club.name}</span>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+      {/* The corner's last line: spec 61 measures its bottom on a 1080p screen (ruling 1304).
+          Named only with the on-piste group, as `min-w-0` above; not `tv-`, the team lines'
+          prefix that spec 56's axe check reads. */}
+      <div
+        data-testid={onPiste ? 'corner-cards' : undefined}
+        className="flex flex-wrap items-center justify-center gap-3 pt-2"
+      >
         {CARD_COLORS.map((card) => {
           const count = myPenalties.filter((p) => p.card === card).length;
           return (

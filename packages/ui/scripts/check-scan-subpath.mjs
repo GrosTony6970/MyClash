@@ -12,10 +12,11 @@
  *      require graph from `dist/index.js` through every relative `require`, so a leak through any
  *      root module is seen, not only through the two a text test would read. No file reached may
  *      require a path into `dist/team-show/`, nor `@myclash/types/team-swap`,
- *      `@myclash/types/lineups` or `@myclash/types/duels` (slice 6: the duel strip and "next"),
- *      whose values the lines carry (`packages/ui` takes only types from them, which compile to
- *      nothing), nor the subpath by its own name (`@myclash/ui/team-show`). Nor may any require
- *      the API's series sums (`SERVER_ONLY`: `@myclash/types/series-board`, slice 6).
+ *      `@myclash/types/lineups`, `@myclash/types/duels` (slice 6: the duel strip and "next") or
+ *      `@myclash/types/seat-weapons` (slice 7c: the corner's weapon label), whose values the
+ *      lines carry (`packages/ui` takes only types from them, which compile to nothing), nor the
+ *      subpath by its own name (`@myclash/ui/team-show`). Nor may any require the API's series
+ *      sums (`SERVER_ONLY`: `@myclash/types/series-board`, slice 6).
  * `packages/types/scripts/check-root-barrel.mjs` holds a second copy of this require walk, for the
  * types root: the Docker builds copy packages only, so the walk cannot live in /scripts, and no
  * package imports another's script. A fix to the walk here is owed there too.
@@ -36,6 +37,7 @@ export const TEAM_SHOW_ONLY = [
   '@myclash/types/team-swap',
   '@myclash/types/lineups',
   '@myclash/types/duels',
+  '@myclash/types/seat-weapons',
   '@myclash/ui/team-show',
 ];
 

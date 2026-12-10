@@ -43,9 +43,11 @@ describe('the columns of the read of a pair', () => {
     expect(missingColumns('persons', persons!.columns)).toEqual([]);
   });
 
-  // The summary's Tournament read carries the blind line-up switch beside it (slice 5, T5).
+  // The summary's Tournament read carries the blind line-up switch beside it (slice 5, T5), and
+  // the weapon per number (slice 7c).
   it("asks the summary's Tournament only for columns it has", () => {
     expect(schema.columns.get('tournaments')).toContain('blind_line_up');
+    expect(schema.columns.get('tournaments')).toContain('seat_weapons');
     expect(missingColumns('tournaments', columnsFromSelect(SUMMARY_TOURNAMENT_SELECT, {}))).toEqual(
       [],
     );

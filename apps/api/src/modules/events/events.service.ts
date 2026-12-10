@@ -134,6 +134,7 @@ import {
   storedKind,
   type EntrantKind,
 } from './tournament-kind';
+import { seatWeaponsColumnOf } from './seat-weapons';
 import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
@@ -3434,6 +3435,10 @@ export class EventsService {
     if (dto.maxParticipants !== undefined) updates['max_participants'] = dto.maxParticipants;
     if (dto.maxWaitlist !== undefined) updates['max_waitlist'] = dto.maxWaitlist;
     Object.assign(updates, kindColumnsOfSave(currentJson['entrant_kind'], dto));
+    Object.assign(
+      updates,
+      await seatWeaponsColumnOf(this.supabase.service, currentJson['seat_weapons'], dto),
+    );
 
     // Monotonic: the operator can jump back and re-save an earlier step, and
     // that must not un-complete the later ones. Recorded rather than inferred —
