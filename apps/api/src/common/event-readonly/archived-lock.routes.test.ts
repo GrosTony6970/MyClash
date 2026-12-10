@@ -189,7 +189,9 @@ describe('the archived-Event lock, API-wide', () => {
     // Tournament.
     // 212: a team Tournament's "Refresh ratings" `POST …/teams/refresh-ratings` (slice 7a T8),
     // placed by its Tournament.
-    expect(placed).toHaveLength(212);
+    // 213: a team's "Take out" `PATCH …/teams/:teamId/out` (slice 8, D3), placed by its
+    // Tournament: an archived Event refuses it, a completed one is the service's (super admin).
+    expect(placed).toHaveLength(213);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

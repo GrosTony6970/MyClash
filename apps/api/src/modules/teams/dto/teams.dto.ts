@@ -1,3 +1,4 @@
+import { TEAM_OUT_STATUSES } from '@myclash/types/team-out';
 import { acceptableKindsFor, TEAM_RULE_BOUNDS } from '@myclash/types/team-rules';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
@@ -99,6 +100,19 @@ const acceptTeamRulesSchema = z
   })
   .strict();
 export class AcceptTeamRulesDto extends createZodDto(acceptTeamRulesSchema) {}
+
+/**
+ * "Take out" (slice 8, rulings 1338, 1341; Call 84): the word the team goes out with, and the
+ * status the screen read (`expected`, null for a team in). Both are required: a press whose
+ * `expected` is not the stored status is refused (`team_status_changed`, Race 1).
+ */
+const setTeamOutSchema = z
+  .object({
+    outStatus: z.enum(TEAM_OUT_STATUSES),
+    expected: z.enum(TEAM_OUT_STATUSES).nullable(),
+  })
+  .strict();
+export class SetTeamOutDto extends createZodDto(setTeamOutSchema) {}
 
 /** The body as 0291's `p_members` takes it: one row per named member, a Reserve with no position. */
 export function memberRows(body: ReplaceTeamMembersDto) {

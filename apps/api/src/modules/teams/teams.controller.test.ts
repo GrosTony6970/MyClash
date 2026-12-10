@@ -22,6 +22,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import {
   CreateTeamDto,
   ReplaceTeamMembersDto,
+  SetTeamOutDto,
   UpdateTeamDto,
   type AcceptTeamRulesDto,
 } from './dto/teams.dto';
@@ -76,6 +77,8 @@ beforeEach(() => {
     // services.
     accept: vi.fn(async () => ({})),
     refreshRatings: vi.fn(async () => ({ members: 0, acceptedMoved: [] })),
+    // `TeamStatusService.setOut`, on the same record.
+    setOut: vi.fn(async () => ({ outStatus: 'withdrawn', forfeited: 0, broughtBack: 0 })),
   };
   // The token IS the user id here; no token at all is the anonymous caller.
   const supabase = {
@@ -86,6 +89,7 @@ beforeEach(() => {
     teams as never,
     supabase as never,
     new OrganizationsService(db as never),
+    teams as never,
     teams as never,
   );
 });
@@ -108,6 +112,7 @@ const MEMBERS = {
   captainPersonId: null,
 } as ReplaceTeamMembersDto;
 const ACCEPT = { kinds: ['team_rating_total'] } as AcceptTeamRulesDto;
+const OUT = { outStatus: 'withdrawn', expected: null } as SetTeamOutDto;
 
 interface Route {
   name: string;
@@ -157,6 +162,14 @@ const ROUTES: Route[] = [
     bar: 'change',
     call: (r, t = TOURNAMENT_A) => controller.refreshRatings(t, r),
     handed: [TOURNAMENT_A],
+  },
+  {
+    // "Take out" (slice 8): a reader below `editor` is refused, the service never reached.
+    name: 'setOut',
+    bar: 'change',
+    call: (r, t = TOURNAMENT_A) => controller.setOut(t, LYON, OUT, r),
+    // The editor's own id: the status forfeits and the audit line name her.
+    handed: [TOURNAMENT_A, LYON, OUT, 'u-editor-a'],
   },
   {
     name: 'remove',
@@ -227,9 +240,12 @@ describe('TeamsController authorization', () => {
         BLOCK_ON_COMPLETED_EVENT_KEY,
         (TeamsController.prototype as unknown as Record<string, () => unknown>)[name]!,
       ) === true;
-    expect(CHANGES.map((route) => [route.name, marked(route.name)])).toEqual(
-      CHANGES.map((route) => [route.name, true]),
+    // "Take out" is the Fighter's hand's rule: the service lets a super admin through (Call 84).
+    const blocked = CHANGES.filter((route) => route.name !== 'setOut');
+    expect(blocked.map((route) => [route.name, marked(route.name)])).toEqual(
+      blocked.map((route) => [route.name, true]),
     );
+    expect(marked('setOut')).toBe(false);
     expect(marked('list')).toBe(false);
   });
 });
@@ -296,6 +312,15 @@ describe('the team bodies', () => {
   // The size changes with the members, through one write (slice 1c-2a, call 3).
   it('take no size on save', () => {
     expect(UpdateTeamDto.schema.safeParse({ size: 4 }).success).toBe(false);
+  });
+
+  it('take a team out with one of the two words and the status read, both required', () => {
+    const ok = (body: unknown) => SetTeamOutDto.schema.safeParse(body).success;
+    expect(ok({ outStatus: 'withdrawn', expected: null })).toBe(true);
+    expect(ok({ outStatus: 'disqualified', expected: 'withdrawn' })).toBe(true);
+    expect(ok({ outStatus: 'out', expected: null })).toBe(false);
+    expect(ok({ outStatus: 'withdrawn' })).toBe(false);
+    expect(ok({ outStatus: 'withdrawn', expected: null, reason: 'late' })).toBe(false);
   });
 });
 

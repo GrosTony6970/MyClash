@@ -8247,6 +8247,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/out': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited (409 team_status_changed, team_out_switch, team_withdraw_bout_running, forfeit_rules_invalid; an Event over: super admin only) */
+    patch: operations['TeamsController_setOut'];
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/teams/refresh-ratings': {
     parameters: {
       query?: never;
@@ -13543,6 +13560,12 @@ export interface components {
         | 'member_rating'
         | 'team_rating_total'
       )[];
+    };
+    SetTeamOutDto: {
+      /** @enum {string} */
+      outStatus: 'withdrawn' | 'disqualified';
+      /** @enum {string|null} */
+      expected: 'withdrawn' | 'disqualified' | null;
     };
     SubscribeDto: {
       /** Format: uri */
@@ -26416,6 +26439,30 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['AcceptTeamRulesDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_setOut: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetTeamOutDto'];
       };
     };
     responses: {

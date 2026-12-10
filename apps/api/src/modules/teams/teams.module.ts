@@ -1,20 +1,31 @@
 import { Module } from '@nestjs/common';
 import { HemaRatingsModule } from '../hema-ratings/hema-ratings.module';
+import { FrozenResultsModule } from '../matches/frozen-results.module';
 import { MatchesModule } from '../matches/matches.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { PhasesModule } from '../phases/phases.module';
 import { PublicTeamsController } from './public-teams.controller';
 import { PublicTeamsService } from './public-teams.service';
 import { TeamCompositionService } from './team-composition.service';
 import { TeamsController } from './teams.controller';
 import { TeamsService } from './teams.service';
+import { TeamStatusService } from './team-status.service';
 
 @Module({
   // OrganizationsModule imports only UserDirectoryModule and PrivacyModule: no cycle. MatchesModule
   // gives the team page `ScoringService` (slice 4 plan, call 21); nothing it imports reaches this one.
   // HemaRatingsModule gives the members write `HemaRatingsService`, to freeze ratings (slice 7a);
   // it imports BullMQ's queue and OrganizationsModule only.
-  imports: [OrganizationsModule, MatchesModule, HemaRatingsModule],
+  // PhasesModule gives the team status door `MatchCompletionService`, and FrozenResultsModule its
+  // over-Event guard (slice 8, Call 84): no cycle, nothing imports this module but the app's root.
+  imports: [
+    OrganizationsModule,
+    MatchesModule,
+    HemaRatingsModule,
+    PhasesModule,
+    FrozenResultsModule,
+  ],
   controllers: [TeamsController, PublicTeamsController],
-  providers: [TeamsService, TeamCompositionService, PublicTeamsService],
+  providers: [TeamsService, TeamCompositionService, PublicTeamsService, TeamStatusService],
 })
 export class TeamsModule {}

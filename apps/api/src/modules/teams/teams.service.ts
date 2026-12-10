@@ -89,8 +89,9 @@ function bySeedThenName(a: TeamRoster, b: TeamRoster): number {
  * every read and write by team id here is scoped to that Tournament too, and answers 404 when the
  * team is not one of its own: an editor of club A must not touch club B's team by its id.
  *
- * A team has no status. Its size is its number of Slots; a member is a named Person on a Slot or a
- * Reserve (slice 1c-2a), written whole by `replaceMembers`.
+ * A team's status (out or in) is written by `TeamStatusService` alone, never here. Its size is its
+ * number of Slots; a member is a named Person on a Slot or a Reserve (slice 1c-2a), written whole
+ * by `replaceMembers`.
  */
 @Injectable()
 export class TeamsService {

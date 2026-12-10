@@ -65,6 +65,13 @@ describe('NestJS DI wiring — injected services must be value-imported', () => 
     expect(moduleSource).toMatch(/imports: \[[^\]]*\bLeaguesModule,/);
   });
 
+  // Slice 8: the team status door hands each Pool it closed to the completion owner, and asks
+  // the over-Event guard. Required parameters: `import type` fails the boot, not silently.
+  it('team-status.service value-imports its completion owner and its guard', () => {
+    valueImports('../teams/team-status.service.ts', 'MatchCompletionService');
+    valueImports('../teams/team-status.service.ts', 'FrozenResultsGuard');
+  });
+
   it('swiss-advance.service value-imports its two collaborators', () => {
     valueImports('../swiss/swiss-advance.service.ts', 'SwissPairingService');
     valueImports('../swiss/swiss-advance.service.ts', 'SwissRoundStateService');
@@ -163,6 +170,7 @@ describe('every module injecting FrozenResultsGuard imports the leaf that provid
     'PhasesService',
     'RegistrationsService',
     'FighterStatusService',
+    'TeamStatusService',
   ];
 
   const moduleFiles = walk(apiSrc);
@@ -199,6 +207,7 @@ describe('every module injecting FrozenResultsGuard imports the leaf that provid
     ['../phases/phases.service.ts', '../phases/phases.module.ts'],
     ['../registrations/registrations.service.ts', '../registrations/registrations.module.ts'],
     ['./fighter-status.service.ts', './matches.module.ts'],
+    ['../teams/team-status.service.ts', '../teams/teams.module.ts'],
   ];
 
   /**
@@ -300,6 +309,19 @@ describe('every match-completion path hands off to MatchCompletionService', () =
     expect(read('./fighter-reconcile.ts')).toMatch(/from '\.\/out-bouts'/);
     const service = read('./fighter-status.service.ts');
     expect(service).toMatch(/from '\.\/fighter-reconcile'/);
+    expect(service, 'it must call matchCompletion.onMatchCompleted').toMatch(
+      /matchCompletion\??\.\s*onMatchCompleted\(/,
+    );
+  });
+
+  // A team's status forfeits its Pool bouts (slice 8, Call 84): the bout write is the same owner's,
+  // `out-bouts.ts`, and the hand-off is the team status door's, once per Pool phase after its
+  // follow.
+  it('the team status door (a team out)', () => {
+    expect(read('./out-bouts.ts')).toMatch(/\bcompleteMatch\(/);
+    const service = read('../teams/team-status.service.ts');
+    expect(service).toMatch(/from '\.\.\/matches\/out-bouts'/);
+    expect(service).toMatch(/\btakeOutBouts\(/);
     expect(service, 'it must call matchCompletion.onMatchCompleted').toMatch(
       /matchCompletion\??\.\s*onMatchCompleted\(/,
     );

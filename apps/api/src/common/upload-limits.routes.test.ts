@@ -107,11 +107,13 @@ const ROUTES: Array<[string, number, string, 'file' | 'parts', Door]> = [
     LOGO_10,
     'file',
     (req) =>
-      new TeamsController(any(), authAs(tournamentDb.service), orgsPass as never, any()).uploadLogo(
-        TOURNAMENT,
-        UPLOAD_ID,
-        req,
-      ),
+      new TeamsController(
+        any(),
+        authAs(tournamentDb.service),
+        orgsPass as never,
+        any(),
+        any(),
+      ).uploadLogo(TOURNAMENT, UPLOAD_ID, req),
   ],
   [
     'POST fighters/me/photo',

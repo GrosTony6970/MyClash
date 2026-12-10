@@ -161,7 +161,8 @@ export async function assertForfeitsVoidableHere(
 
 /**
  * Which of these records' Fighters are out of their Tournament now. A team's record names no
- * Registration and a team has no status (decision 7): it is left out of the read.
+ * Registration and is left out of the read: no forfeit settles a team's status, which is the
+ * organiser's hand alone (`teams.out_status`, ruling 1338).
  */
 async function outRegistrationIds(
   supabase: Client,
