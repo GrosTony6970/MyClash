@@ -117,9 +117,9 @@ export class TeamsService {
 
   /**
    * The cap is `tournaments.max_participants`, counted over the Tournament's teams still in before
-   * the insert: an out team frees its place (ruling 1366, `teamsUnderCap`). Two creates at once can both pass the count and overrun the cap by one: the
-   * count-then-insert race the Registrations accept (`registrations.service.ts`,
-   * `assertCapacityForCreate`). Named, accepted.
+   * the insert: an out team frees its place (ruling 1366, `teamsUnderCap`). N creates at once can
+   * all pass the count and overrun the cap by N − 1: the count-then-insert race the Registrations
+   * accept (`registrations.service.ts`, `assertCapacityForCreate`). Named, accepted.
    *
    * Two names that slug alike ("Lyon Blades", "Lyon-Blades"), saved at once, can also pick the
    * same slug: the second insert is refused by `teams_tournament_slug_key`. That insert reads the

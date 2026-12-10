@@ -111,7 +111,7 @@ export async function teamRostersOf(db: SupabaseClient, scope: RosterScope): Pro
   return rosters;
 }
 
-const LIVE_SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name)';
+const LIVE_SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name, out_status)';
 
 /** One live seat of a Person: a Slot, or a Reserve's place. */
 export interface LiveSeat {
@@ -124,6 +124,18 @@ export interface LiveSeat {
   teamName: string | null;
 }
 
+/** A live seat as `liveSeatsOf` reads it: with its team's out status (slice 8). */
+export interface LiveSeatOfTeam extends LiveSeat {
+  /**
+   * Read through `teamOutStatusOf`: null while the team is in, or when its row was not read. Only
+   * the public roles read it (ruling 1367); the gear check and the next bout keep an out team's
+   * members.
+   */
+  teamOut: TeamOutStatus | null;
+}
+
+type SeatTeam = { name: string; out_status: unknown };
+
 interface SeatRow extends Record<string, unknown> {
   id: string;
   person_id: string;
@@ -131,7 +143,7 @@ interface SeatRow extends Record<string, unknown> {
   tournament_id: string;
   position: number | null;
   /** A to-one embed: an object, or an array in the client's types. */
-  teams: { name: string } | { name: string }[] | null;
+  teams: SeatTeam | SeatTeam[] | null;
 }
 
 /**
@@ -146,7 +158,7 @@ interface SeatRow extends Record<string, unknown> {
 export async function liveSeatsOf(
   db: SupabaseClient,
   personIds: readonly string[],
-): Promise<LiveSeat[]> {
+): Promise<LiveSeatOfTeam[]> {
   const rows = await readEveryRowInChunks<string, SeatRow>(
     [...new Set(personIds)],
     (piece, after) => {
@@ -167,6 +179,7 @@ export async function liveSeatsOf(
       tournamentId: row.tournament_id,
       position: row.position,
       teamName: team?.name ?? null,
+      teamOut: teamOutStatusOf(team?.out_status),
     };
   });
 }

@@ -253,6 +253,8 @@ describe('the readiness row "Team rules" of an Event', () => {
     // No new read: the roster read already holds `out_status` (a page, then the empty one).
     const roster = [TEAM_ROSTER_SELECT, TEAM_ROSTER_SELECT];
     expect(selectsFor(db.from, 'teams')).toEqual(['tournament_id', ...roster]);
+    // The count read leaves Lyon out by its filter; the row's skip leaves it out of the verdicts.
+    expect(filtersFor(db.from, 'teams', 'is')).toEqual([['out_status', null]]);
   });
 
   // Call 10: an archive restored raw. Never an all-clear: each team misses data.

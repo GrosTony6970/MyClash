@@ -32,7 +32,7 @@ export function TeamsPanel({
               className="hover:underline"
             >
               {team.name}
-            </Link>{' '}
+            </Link>
             <TeamOutBadge outStatus={team.outStatus} t={t} />
           </h3>
           <TeamRoster size={team.size} members={team.members} t={t} />

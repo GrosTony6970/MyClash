@@ -124,6 +124,8 @@ interface Setup {
   kind?: 'team';
   /** When each out entrant went out (ruling 1365); by default `OUT_SINCE`, after the bracket. */
   outSince?: Readonly<Record<string, string>>;
+  /** The bracket phase's `created_at`; `MADE_AT` by default. */
+  madeAt?: string;
 }
 
 /** When the bracket phase was created (ruling 1365). */
@@ -146,7 +148,7 @@ const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] 
   {
     id: 'bracket-1',
     tournament_id: T,
-    created_at: MADE_AT,
+    created_at: setup.madeAt ?? MADE_AT,
     type,
     config_json: {
       bracketSize: size,

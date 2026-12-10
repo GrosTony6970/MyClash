@@ -48,7 +48,10 @@ export interface Followed extends TakenOut {
  *
  * Nothing is written before the last refusal. A press cut short after the status write leaves the
  * team out with Matches not forfeited: no retry repairs it (a press for the stored status is
- * refused), Bring back then Take out does (Call 84 step 3).
+ * refused), Bring back then Take out does (Call 84 step 3); when the Tournament is full, Bring back
+ * is refused (ruling 1366): raise its maximum, or take another team out, first. A Take out that
+ * lands while "Generate Pools" runs (after its read of the teams, before its insert) leaves the
+ * same state, the follow having found no bout: the same repair, or regenerate the Pools. Named.
  */
 @Injectable()
 export class TeamStatusService {

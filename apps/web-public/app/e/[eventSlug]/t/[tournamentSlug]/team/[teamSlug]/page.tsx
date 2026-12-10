@@ -182,7 +182,8 @@ function TeamHeader({
       <div className="flex-1">
         <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
           <TeamChip colour={team.colour} />
-          {team.name} <TeamOutBadge outStatus={team.outStatus} t={t} />
+          {team.name}
+          <TeamOutBadge outStatus={team.outStatus} t={t} />
         </h1>
         {/* No rank on this page (call 9): no single read gives one. The standings are a tap away. */}
         <p className="mt-0.5 text-sm text-muted">

@@ -184,7 +184,7 @@
     "apps/api/src/modules/matches/out-bouts.ts": {
       "verdict": "side-key",
       "hits": 12,
-      "why": "the bout half of \"out\", one owner for a Fighter and a team (Call 81): a Fighter's bouts are read by Registration (`:95`, `:130`), a team's by both kinds of each side and winner (`:99`); the put-back skip filters the column of the side's kind (`:144`); the record's side part is the Fighter's two Registration columns or `forfeitSideColumns` (`:194`-`:196`); a held record is this side's by `sideKey` and its kind (`isTeamRecord`, `:245`-`:250`); the winner goes to `completeMatch` as a side key"
+      "why": "the bout half of \"out\", one owner for a Fighter and a team (Call 81): a Fighter's bouts are read by Registration (`:87`-`:88`, `:123`), a team's by both kinds of each side and winner (`:106`-`:114`); the put-back skip filters the column of the side's kind (`:137`); the record's side part is the Fighter's two Registration columns or `forfeitSideColumns` (`:186`-`:189`); a held record is this side's by `sideKey` and its kind (`isTeamRecord`, `:238`-`:243`); the winner goes to `completeMatch` as a side key"
     },
     "apps/api/src/modules/matches/priced-sheets.ts": {
       "verdict": "side-key",
@@ -1067,7 +1067,7 @@
     },
     "apps/api/src/modules/matches/out-bouts.ts": {
       "count": 1,
-      "why": "a Fighter's record keeps the base's 14 keys (Call 81): its bout is read by Registration, with no team column, so `winnerColumns` would add `winner_team_id: undefined`; the Fighter's Registration id is its side key, and the winner's, so the winner key is the Registration column (`:196`); a team's goes through `forfeitSideColumns`"
+      "why": "a Fighter's record keeps the base's 14 keys (Call 81): its bout is read by Registration, with no team column, so `winnerColumns` would add `winner_team_id: undefined`; the Fighter's Registration id is its side key, and the winner's, so the winner key is the Registration column (`:189`); a team's goes through `forfeitSideColumns`"
     },
     "apps/api/src/modules/matches/dto/matches.dto.ts": {
       "count": 1,

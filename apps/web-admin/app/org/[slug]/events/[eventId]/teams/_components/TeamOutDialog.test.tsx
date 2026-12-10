@@ -53,8 +53,10 @@ describe('the Take out dialog', () => {
     await open();
     expect(dialog().getAttribute('aria-modal')).toBe('true');
     expect(dialog().textContent).toContain('Take Lyon Blades out of the tournament?');
+    // Closing reviews 8-5 I2, D14 C2: no "its opponents win them" (a draw rule, 1345) and no
+    // "stays on every list" (1347, 1367); the screen word is "bout".
     expect(dialog().textContent).toContain(
-      'Its unfought Pool Matches are forfeited at once: its opponents win them.',
+      "Its Pool bouts not yet fought are forfeited at once, under the forfeit rule of the tournament's ruleset. A bracket bout is not forfeited: forfeit it on the bracket page if needed. The team stays on the Teams tab and on its page, marked. It leaves the counts and the participants.",
     );
     expect(dialog().querySelector('legend')?.textContent).toBe('Show the team as');
     expect(radios().map((radio) => [radio.parentElement!.textContent, radio.checked])).toEqual([

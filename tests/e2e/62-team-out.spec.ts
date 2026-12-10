@@ -1,15 +1,14 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { apiFor, type Api } from './_api';
 import * as blind from './_blind';
-import { nextExchangeSequence, readBracket } from './_bracket';
+import { generateBracket, nextExchangeSequence, readBracket } from './_bracket';
 import { runContext } from './_context';
 import * as lineUp from './_line-up';
 import * as fighters from './_out-fighters';
-import { poll, resetMatch } from './_pool';
+import { poll, readOverallStandings, resetMatch } from './_pool';
 import { readTeamBracket } from './_team';
 import * as out from './_team-out';
 import {
-  aPublishedEvent,
   anonymous,
   publicBase,
   stepFive,
@@ -27,42 +26,56 @@ import {
  * rides that flag, the Fighter steps included). The teams and Fighters are invented.
  *
  *   0. Tournament A's single-elimination bracket of 4 is generated before any bout (by Pool rank).
- *   1. Lyon–Nice fought, Lyon–Metz forfeited by hand; Marc takes Lyon out, "Withdrawn": the row
- *      shows it; Lyon–Paris is forfeited by the status (Paris wins, an automatic record); the two
- *      others stay as they were.
+ *   1. Lyon–Nice fought, Lyon–Metz forfeited by hand; Marc takes Lyon out, "Withdrawn": the answer
+ *      and the row say it; Lyon–Paris is forfeited by the status (Paris wins, an automatic record,
+ *      the score of the ruleset's rule); the two others stay as they were.
  *   3. The public Teams tab and Lyon's page name it "Lyon Withdrawn" (accessible names).
  *   4. The standings (ruling 1348): Lyon's row reads "Lyon Withdrawn" on Marc's Standings tab and
  *      on the public tables, per Pool and overall; Paris's no badge; Lyon keeps its rank and F.
  *   5. The Pool ends: four teams for four seats, nobody can replace Lyon (1364): each team at the
- *      seed of its rank, every first-round bout two-sided, no banner (1349).
- *   6. The Event page reads "3 teams" (1347); Bring back: Lyon–Paris back to 0-0, Lyon–Metz still
- *      forfeited, the badge gone, "4 teams", the "not final" headline; Lyon–Paris fought: the
- *      re-fill seeds by rank, no banner.
+ *      seed of its rank, every first-round bout two-sided, no banner.
+ *   6. The Event page reads "3 team(s)" (1347); Bring back: Lyon–Paris back to 0-0, Lyon–Metz still
+ *      forfeited, the badge gone, "4 team(s)", the pending banner (`data-drift-state="pending"`);
+ *      Lyon–Paris fought: the re-fill seeds by rank, no banner.
  *   7. Lyon–Nice reopened, Lyon taken out "Disqualified": the record says `conduct_violation`; the
- *      re-fill keeps Lyon in a seeded slot (1351), no banner.
+ *      re-fill seats the four teams by rank, Lyon included (nobody can replace it), no banner.
  *   2. Tournament B: a Lyon bout running refuses Take out (1344). The cap (1366): an out team frees
  *      its place, and Bring back while full is refused with its sentence. The public participants
  *      (1367): Lyon's members leave the list and its count.
  *   8. Tournament C, six teams: Lyon, out before the fill, is replaced by the 5th team; Paris, out
- *      after the fill, keeps its seed through the automatic re-fill (1351), no banner.
+ *      after the fill, keeps its seed through the automatic re-fill (1351), no banner (1349).
  *   1365. Tournament D: Lyon out before the bracket was made, Nice out after, nobody can replace
  *      Nice: Nice is seated, Lyon is not.
- *   9-11. Fighters: replaced by Pool rank, kept once seated, moved by the reseed (D5); seated by a
- *      rating bracket when nobody can replace her (D6); seeded as before in double elimination
- *      (1354). A Fighter's standings row shows no badge (1348 is for teams).
+ *   9-11. Fighters: replaced by Pool rank, kept once seated with no banner (1349), moved by the
+ *      reseed (D5); seated by a rating bracket when nobody can replace her (D6); seeded as before
+ *      in double elimination (1354). A Fighter's standings row shows no badge (1348 is for teams).
+ *
+ * Never seen red in this spec (unit tests hold them): the "3 team(s)" / "4 team(s)" counts and
+ * step 1's score. The built-in ruleset scores `voluntary` and `conduct_violation` alike, so the
+ * score tells the ruleset's rule from a guess, not one reason's rule from another's.
  */
 const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
   (process.env.E2E_TEAM_TOURNAMENT ?? '').toLowerCase(),
 );
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
 
-/** The public participants page: its total, and the text of its list. */
+/** A single-elimination bracket of 4, by Pool rank unless the caller says otherwise. */
+const OF_FOUR = { phaseType: 'single_elim', qualifyCount: 4 };
+
+/**
+ * The public participants page: its total and the text of its list. A page with no summary
+ * answers -1 rather than throwing, so a poll on the total fails at the count, with the count.
+ */
 async function participants(browser: Browser, event: Event) {
   const seen = { total: -1, text: '' };
   await anonymous(browser, async (viewer) => {
     await viewer.goto(`${publicBase}/e/${event.slug}/participants`);
     const summary = viewer.getByText(/^\d+ of \d+ participants$/);
-    await expect(summary).toBeVisible({ timeout: 30_000 });
+    const shown = await summary
+      .waitFor({ timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) return;
     seen.total = Number(/of (\d+)/.exec(await summary.innerText())![1]);
     seen.text = await viewer.getByRole('main').innerText();
   });
@@ -78,7 +91,7 @@ async function stepTwo(page: Page, api: Api, eventId: string, cup: out.TeamCup) 
   await out.takeOutOnScreen(page, 'Lyon', 'withdrawn');
   await expect(
     page.getByText(
-      'A Match of this team is running: end it or forfeit it first, then take the team out.',
+      'A bout of this team is running: end it or forfeit it first, then take the team out.',
     ),
   ).toBeVisible({ timeout: 30_000 });
   await expect(out.nameCellOf(page, 'Lyon')).toHaveText('Lyon');
@@ -104,13 +117,13 @@ async function theCap(page: Page, api: Api, eventId: string, cup: out.TeamCup) {
       'This tournament has its maximum number of teams: raise the maximum or take another team out, then bring this team back.',
     ),
   ).toBeVisible();
-  await expect(out.nameCellOf(page, 'Lyon')).toContainText('Withdrawn');
+  await expect(out.nameCellOf(page, 'Lyon')).toHaveText('Lyon Withdrawn');
 }
 
 /** Step 8's start: six teams, a bracket of 4 first; Lyon wins two bouts, then goes out. */
 async function sixTeamsLyonOut(api: Api, eventId: string) {
   const cup = await out.aTeamCup(api, eventId, ['Paris', 'Nice', 'Metz', 'Lyon', 'Lille', 'Brest']);
-  await out.generateBracketFirst(api, cup.id, 4);
+  await generateBracket(api, cup.id, OF_FOUR);
   await out.fight(api, cup, await out.boutOf(api, cup, 'Lyon', 'Lille'), 'Lyon');
   await out.fight(api, cup, await out.boutOf(api, cup, 'Lyon', 'Brest'), 'Lyon');
   // Fought, so the re-fill below can reopen it and fight it again.
@@ -118,7 +131,7 @@ async function sixTeamsLyonOut(api: Api, eventId: string) {
   await api.ok(await out.setOut(api, cup, 'Lyon', 'withdrawn', null));
   await out.forfeitTheRest(api, cup);
   // The fill ran on the last Pool bout: the FINAL standings must have Lyon in the top 4.
-  const rows = await out.overallRows(api, cup.id);
+  const rows = await readOverallStandings(api, cup.id);
   const rank = (name: string) => rows.find((row) => row.displayName === name)!.rank;
   expect(rank('Lyon'), 'Lyon would have made the bracket').toBeLessThanOrEqual(4);
   return { cup, rank };
@@ -156,9 +169,9 @@ test.describe('a team out of its Tournament', () => {
   }) => {
     test.setTimeout(600_000);
     const api = apiFor(request);
-    const event = await aPublishedEvent(api, 'team-out');
+    const event = await blind.anOwnEvent(api, 'team-out');
     const cup = await out.aTeamCup(api, event.id, ['Lyon', 'Paris', 'Nice', 'Metz']);
-    await out.generateBracketFirst(api, cup.id, 4);
+    await generateBracket(api, cup.id, OF_FOUR);
     expect(out.seatsOf(await readTeamBracket(api, cup.id)).size, 'no seat filled yet').toBe(0);
     const bouts = await stepOne(page, api, event.id, cup);
     await stepThree(browser, event, cup);
@@ -168,7 +181,9 @@ test.describe('a team out of its Tournament', () => {
     await stepSeven(page, api, event.id, cup, bouts);
   });
 
-  // Breaks: the running check dropped → taken (step 2).
+  // Breaks: the running check dropped → taken (step 2); the cap counting an out team as in → the
+  // "Metz" add refused (b17); Bring back's full guard let through → 200, not 409 (b17b); the
+  // participants keeping an out team's members → the total does not drop by 4 (b18).
   test('step 2, rulings 1366 and 1367: a running bout, the cap, the participants', async ({
     page,
     browser,
@@ -176,7 +191,7 @@ test.describe('a team out of its Tournament', () => {
   }) => {
     test.setTimeout(300_000);
     const api = apiFor(request);
-    const event = await aPublishedEvent(api, 'team-out-cap');
+    const event = await blind.anOwnEvent(api, 'team-out-cap');
     const cup = await out.aTeamCup(api, event.id, ['Lyon', 'Paris', 'Nice']);
     const where = { eventId: event.id, tournamentId: cup.id };
     const lyon = { seats: ['Anna', 'Ben', 'Chloé'], reserves: ['Dan'] };
@@ -184,6 +199,7 @@ test.describe('a team out of its Tournament', () => {
     const paris = { seats: ['Xavier', 'Yann', 'Zoé'], reserves: [] };
     await lineUp.nameTeam(api, { ...where, teamId: cup.team('Paris').id }, paris);
     const before = await participants(browser, event);
+    expect(before.total, 'the participants page answers').toBeGreaterThan(0);
     expect(before.text).toContain('Anna');
 
     const bout = await stepTwo(page, api, event.id, cup);
@@ -191,7 +207,10 @@ test.describe('a team out of its Tournament', () => {
     await theCap(page, api, event.id, cup);
 
     await expect
-      .poll(async () => (await participants(browser, event)).total, { timeout: 60_000 })
+      .poll(async () => (await participants(browser, event)).total, {
+        message: "Lyon's four members leave the participants count",
+        timeout: 60_000,
+      })
       .toBe(before.total - 4);
     const after = await participants(browser, event);
     expect(after.text, "Lyon's members leave the list").not.toContain('Anna');
@@ -199,14 +218,14 @@ test.describe('a team out of its Tournament', () => {
   });
 
   // Breaks: the team branch of the out read answers none → Lyon seeded; the system populate
-  // passing 'drop-out' → Paris replaced by the re-fill.
+  // passing 'drop-out' → Paris replaced by the re-fill; the drift without the seated set → banner.
   test('step 8: a team still in takes the seat; a seated team keeps it', async ({
     page,
     request,
   }) => {
     test.setTimeout(400_000);
     const api = apiFor(request);
-    const event = await aPublishedEvent(api, 'team-out-seat');
+    const event = await blind.anOwnEvent(api, 'team-out-seat');
     const { cup, rank } = await sixTeamsLyonOut(api, event.id);
     const slots = await out.filledBracket(api, cup, 4, 'the automatic fill seats four teams');
     // Lyon in no slot; the seeds below it moved up one; the 5th team seated.
@@ -233,17 +252,17 @@ test.describe('a team out of its Tournament', () => {
   test('ruling 1365: out before the bracket was made gives its seat first', async ({ request }) => {
     test.setTimeout(300_000);
     const api = apiFor(request);
-    const event = await aPublishedEvent(api, 'team-out-tiers');
+    const event = await blind.anOwnEvent(api, 'team-out-tiers');
     const cup = await out.aTeamCup(api, event.id, ['Lyon', 'Nice', 'Metz', 'Paris', 'Lille']);
     for (const other of ['Nice', 'Metz', 'Paris', 'Lille']) {
       await out.fight(api, cup, await out.boutOf(api, cup, 'Lyon', other), 'Lyon');
     }
     await api.ok(await out.setOut(api, cup, 'Lyon', 'withdrawn', null));
-    await out.generateBracketFirst(api, cup.id, 4);
+    await generateBracket(api, cup.id, OF_FOUR);
     await api.ok(await out.setOut(api, cup, 'Nice', 'withdrawn', null));
     await out.forfeitTheRest(api, cup);
     const slots = await out.filledBracket(api, cup, 4, 'the automatic fill seats four teams');
-    const rows = await out.overallRows(api, cup.id);
+    const rows = await readOverallStandings(api, cup.id);
     const rank = (name: string) => rows.find((row) => row.displayName === name)!.rank;
     expect(rank('Lyon'), 'Lyon outranks Nice: by rank alone, Lyon would be seated').toBeLessThan(
       rank('Nice'),
@@ -263,7 +282,7 @@ test.describe('a team out of its Tournament', () => {
     const six = await fighters.sixFighters(api, event.id);
     const cup = await fighters.poolsFought(api, event.id, six, 'replaced');
     await fighters.withdrawOnRoster(page, event.id, cup, 'Anna');
-    await fighters.bracketOfFour(api, cup);
+    await generateBracket(api, cup.id, OF_FOUR);
     const seats = await fighters.populate(api, cup);
     expect(seats).toEqual({ Ben: 1, Chloé: 2, Dan: 3, Eve: 4 });
     const { orgSlug } = runContext();
@@ -273,9 +292,11 @@ test.describe('a team out of its Tournament', () => {
     await expect(anna, 'a Fighter shows no badge').toHaveCount(1, { timeout: 30_000 });
     await expect(anna).not.toContainText('Withdrawn');
 
+    // Ben out after the fill: every Pool bout is settled, so nothing fires a re-fill here; the
+    // seats stay, and the banner check is what proves the drift ranks him as in (1349).
     await fighters.withdraw(api, cup.reg('Ben'));
     const read = async () => cup.seats(await readBracket(api, cup.id));
-    await holds(read, seats, 'Ben keeps seed 1 (1349, 1351)');
+    await holds(read, seats, 'Ben keeps seed 1');
     await out.expectBracketBanner(page, event.id, cup.id, 'none');
     await fighters.reseedByPoolRank(page, event.id, cup);
     expect(await read()).toEqual({ Chloé: 1, Dan: 2, Eve: 3, Fay: 4 });
@@ -291,7 +312,7 @@ test.describe('a team out of its Tournament', () => {
     const event = await blind.anOwnEvent(api, 'out-rating');
     const four = (await fighters.sixFighters(api, event.id)).slice(0, 4);
     const cup = await fighters.noPools(api, event.id, four, 'rating');
-    await fighters.bracketOfFour(api, cup, { seedingStrategy: 'by-rating' });
+    await generateBracket(api, cup.id, { ...OF_FOUR, seedingStrategy: 'by-rating' });
     await fighters.withdraw(api, cup.reg('Dan'));
     await fighters.autoPopulateOnScreen(page, event.id, cup);
     const bracket = await poll(
@@ -314,7 +335,7 @@ test.describe('a team out of its Tournament', () => {
     const six = await fighters.sixFighters(api, event.id);
     const cup = await fighters.poolsFought(api, event.id, six, 'double');
     await fighters.withdraw(api, cup.reg('Anna'));
-    await fighters.bracketOfFour(api, cup, { phaseType: 'double_elim' });
+    await generateBracket(api, cup.id, { ...OF_FOUR, phaseType: 'double_elim' });
     expect(await fighters.populate(api, cup)).toEqual({ Anna: 1, Ben: 2, Chloé: 3, Dan: 4 });
   });
 });

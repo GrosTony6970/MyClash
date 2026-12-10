@@ -33,7 +33,6 @@ import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import type { Pool } from './page';
-import { teamOutStatusOf } from '@myclash/types/team-out';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 
 type Mode = 'overall' | 'by-pool';
@@ -383,12 +382,7 @@ function OverallTable({
                           <TournamentColorDot color={row.colour} size="em" />
                           <span className="truncate">{row.displayName}</span>
                           {/* An out team keeps its row, marked (ruling 1348); a Fighter's is as it was. */}
-                          {teamOutStatusOf(row.outStatus) && (
-                            <>
-                              {' '}
-                              <TeamOutBadge outStatus={row.outStatus} t={t} />
-                            </>
-                          )}
+                          <TeamOutBadge outStatus={row.outStatus} t={t} inFlexGap />
                           {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                         </span>
                         {row.club && (

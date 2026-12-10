@@ -257,6 +257,27 @@ describe('ruling 1365: an entrant out before the bracket was made gives the seat
     await button(world);
     expect(slotWrites(world.db)).toEqual(ANNA_REPLACED_4);
   });
+
+  // Ruling 1370 (1364/1365 as built): Wanda withdrew a month ago and never fought; a bracket of 8 by
+  // rating (`qualifyCount` 8) for six still in. Nobody can take seed 7: she does, so no place is
+  // empty, and Ben wins R1P3 by a hand forfeit (1340). The base left seed 7 empty, its bout waiting.
+  it('Wanda, out before the bracket, rated 7th, six in for 8 seats: seed 7, behind the six', async () => {
+    const world = seedingWorld({
+      strategy: 'by-rating',
+      noPools: true,
+      size: 8,
+      field: [...FIELD.slice(0, 6), 'wanda'],
+      out: { wanda: 'withdrawn' },
+      outSince: { wanda: BEFORE_MADE },
+    });
+    await button(world);
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'anna', null),
+      seat('slot-2', 'dan', 'eve'),
+      seat('slot-3', 'ben', 'wanda'),
+      seat('slot-4', 'chloe', 'fanny'),
+    ]);
+  });
 });
 
 describe('what does not change', () => {
@@ -267,6 +288,23 @@ describe('what does not change', () => {
       size: 4,
       field: FOUR,
       out: { dan: 'withdrawn' },
+    });
+    await button(world);
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'anna', 'dan'),
+      seat('slot-2', 'ben', 'chloe'),
+    ]);
+  });
+
+  // Closing review 8-3 M3: the Swiss standings move nobody, so the bracket time is not asked.
+  it('a Swiss-seeded bracket whose time is no time, Dan withdrawn: the Swiss ranking, no fault', async () => {
+    const world = seedingWorld({
+      strategy: 'by-swiss-rank',
+      noPools: true,
+      size: 4,
+      field: FOUR,
+      out: { dan: 'withdrawn' },
+      madeAt: '',
     });
     await button(world);
     expect(slotWrites(world.db)).toEqual([

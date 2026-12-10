@@ -1,18 +1,16 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import type { Api } from './_api';
-import * as blind from './_blind';
 import { nextExchangeSequence } from './_bracket';
 import { runContext } from './_context';
-import { poll, resetMatch } from './_pool';
+import { poll, readOverallStandings, readPoolStandings, resetMatch } from './_pool';
 import { readTeamBracket } from './_team';
 import * as out from './_team-out';
 
 /**
  * Steps 0-7 of `62-team-out.spec.ts` (slice 8), on one team Tournament of Lyon, Paris, Nice and
  * Metz: Lyon taken out, marked on every screen, seated when nobody can replace it, brought back,
- * then disqualified. And what the spec's other tests share: a published Event of their own, a
- * viewer with no login, a row named by its accessible name. Deliberately free of
- * workspace-package imports, like its siblings.
+ * then disqualified. And what the spec's other tests share: a viewer with no login, a row named
+ * by its accessible name. Deliberately free of workspace-package imports, like its siblings.
  */
 
 export const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(
@@ -22,12 +20,12 @@ export const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr
 
 export type Event = { id: string; slug: string };
 
-/** A published Event of the test's own (`_blind.ts` hides and deletes it after). */
-export async function aPublishedEvent(api: Api, key: string): Promise<Event> {
-  const event = await blind.anOwnEvent(api, key);
-  await api.ok(await api.post(`events/${event.id}/publish`, { data: {} }));
-  return event;
-}
+/** The rows of the Pool standings, every Pool's (these Tournaments have one Pool). */
+const poolRowsOf = async (api: Api, tournamentId: string) =>
+  (await readPoolStandings(api, tournamentId)).flatMap((pool) => pool.rows);
+
+/** The organiser's answer to a press, as the Teams page says it. */
+const answerOf = (page: Page, text: string) => expect(page.getByText(text, { exact: true }));
 
 /** A viewer with no login, in its own context: the organiser's session never reaches it. */
 export async function anonymous(
@@ -90,7 +88,10 @@ export async function stepOne(page: Page, api: Api, eventId: string, cup: out.Te
 
   await out.openTeamsOf(page, eventId, cup);
   await out.takeOutOnScreen(page, 'Lyon', 'withdrawn');
-  await expect(out.nameCellOf(page, 'Lyon')).toContainText('Withdrawn');
+  await answerOf(page, 'Lyon is out of the tournament. Pool bouts forfeited: 1.').toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(out.nameCellOf(page, 'Lyon')).toHaveText('Lyon Withdrawn');
   await expect(out.nameCellOf(page, 'Paris')).toHaveText('Paris');
 
   const lyonParis = await out.boutOf(api, cup, 'Lyon', 'Paris');
@@ -160,8 +161,8 @@ export async function stepFour(
     await expect(pool.getByRole('row').filter({ hasText: 'Paris' })).not.toContainText('Withdrawn');
   });
   // The per-Pool row keeps Lyon's rank and its forfeits (Lyon–Metz by hand, Lyon–Paris by status).
-  const overall = await out.overallRows(api, cup.id);
-  const lyon = (await out.poolRows(api, cup.id)).find((row) => row.displayName === 'Lyon');
+  const overall = await readOverallStandings(api, cup.id);
+  const lyon = (await poolRowsOf(api, cup.id)).find((row) => row.displayName === 'Lyon');
   expect(lyon).toMatchObject({
     rank: overall.find((row) => row.displayName === 'Lyon')!.rank,
     outStatus: 'withdrawn',
@@ -172,7 +173,7 @@ export async function stepFour(
 /** The seats of the bracket are the teams' overall ranks, once the automatic fill has run. */
 async function seatsFollowRanks(api: Api, cup: out.TeamCup, what: string) {
   const ranked = async () => {
-    const rows = await out.overallRows(api, cup.id);
+    const rows = await readOverallStandings(api, cup.id);
     const slots = await readTeamBracket(api, cup.id);
     return {
       ranks: Object.fromEntries(rows.map((row) => [row.displayName, row.rank])),
@@ -189,7 +190,11 @@ async function seatsFollowRanks(api: Api, cup: out.TeamCup, what: string) {
   return read.slots;
 }
 
-/** Step 5: the other bouts, then the automatic fill: nobody can take Lyon's seat. */
+/**
+ * Step 5: the other bouts, then the automatic fill. Four teams for four seats: nobody can take
+ * Lyon's seat, so this proves the fill seats it (1364) and that no seat is empty, not the drift
+ * rule or the re-fill mode (step 8 and step 9's banner prove those).
+ */
 export async function stepFive(page: Page, api: Api, eventId: string, cup: out.TeamCup) {
   // Paris wins its two, Metz beats Nice: no two teams level, so each seat is one rank's.
   await out.fight(api, cup, await out.boutOf(api, cup, 'Paris', 'Nice'), 'Paris');
@@ -221,6 +226,9 @@ export async function stepSix(
   await expectTeamCount(page, eventId, cup, '3 team(s)');
   await out.openTeamsOf(page, eventId, cup);
   await out.bringBackOnScreen(page, 'Lyon');
+  await answerOf(page, 'Lyon is back in. Pool forfeits taken back: 1.').toBeVisible({
+    timeout: 30_000,
+  });
   await expect(out.nameCellOf(page, 'Lyon')).toHaveText('Lyon', { timeout: 30_000 });
   const back = await poll(
     () => out.boutState(api, bouts.lyonParis.id),
@@ -234,7 +242,7 @@ export async function stepSix(
     end_reason: 'forfeit',
   });
   expect(await out.liveForfeit(api, bouts.lyonMetz.id)).toMatchObject({ auto_created: false });
-  const lyon = (await out.poolRows(api, cup.id)).find((row) => row.displayName === 'Lyon');
+  const lyon = (await poolRowsOf(api, cup.id)).find((row) => row.displayName === 'Lyon');
   expect(lyon?.outStatus, 'the badge is gone at the next read').toBeNull();
   await expectTeamCount(page, eventId, cup, '4 team(s)');
   await out.expectBracketBanner(page, eventId, cup.id, 'pending');
@@ -245,7 +253,10 @@ export async function stepSix(
   await out.expectBracketBanner(page, eventId, cup.id, 'none');
 }
 
-/** Step 7: a Lyon bout reopened, Lyon disqualified; the re-fill keeps it seated. */
+/**
+ * Step 7: a Lyon bout reopened, Lyon disqualified; the re-fill seats the four teams by rank, Lyon
+ * included. Nobody can replace it here, so this does not prove the re-fill mode (step 8 does).
+ */
 export async function stepSeven(
   page: Page,
   api: Api,
@@ -260,7 +271,10 @@ export async function stepSeven(
   );
   await out.openTeamsOf(page, eventId, cup);
   await out.takeOutOnScreen(page, 'Lyon', 'disqualified');
-  await expect(out.nameCellOf(page, 'Lyon')).toContainText('Disqualified');
+  await answerOf(page, 'Lyon is out of the tournament. Pool bouts forfeited: 1.').toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(out.nameCellOf(page, 'Lyon')).toHaveText('Lyon Disqualified');
   const record = await poll(
     () => out.liveForfeit(api, bouts.lyonNice.id),
     (found) => found !== null,
@@ -276,7 +290,7 @@ export async function stepSeven(
   await expect(markedRow(page, 'Lyon', 'Disqualified')).toBeVisible({ timeout: 30_000 });
 
   // Lyon's forfeit moves it down: the re-fill seats every team by rank, Lyon in a seeded slot.
-  const slots = await seatsFollowRanks(api, cup, 'the re-fill keeps Lyon seated, by rank');
+  const slots = await seatsFollowRanks(api, cup, 'the re-fill seats the four teams by rank');
   expect(out.seatsOf(slots).has(lyonId), 'Lyon in a seeded slot').toBe(true);
   await out.expectBracketBanner(page, eventId, cup.id, 'none');
 }

@@ -347,13 +347,13 @@ export const organizer = {
       takeOut: 'Take out',
       bringBack: 'Bring back',
       title: 'Take {name} out of the tournament?',
-      body: 'Its unfought Pool Matches are forfeited at once: its opponents win them. A bracket Match is not forfeited: forfeit it on the bracket page if needed. The team stays on every list, marked.',
+      body: "Its Pool bouts not yet fought are forfeited at once, under the forfeit rule of the tournament's ruleset. A bracket bout is not forfeited: forfeit it on the bracket page if needed. The team stays on the Teams tab and on its page, marked. It leaves the counts and the participants.",
       legend: 'Show the team as',
       withdrawn: 'Withdrawn',
       disqualified: 'Disqualified',
       confirm: 'Take out',
-      outDone: '{name} is out of the tournament. Pool Matches forfeited: {count}.',
-      backDone: '{name} is back in. Pool Matches given back: {count}.',
+      outDone: '{name} is out of the tournament. Pool bouts forfeited: {count}.',
+      backDone: '{name} is back in. Pool forfeits taken back: {count}.',
     },
     refusal: {
       tournamentFull: 'This tournament has its maximum number of teams.',
@@ -375,7 +375,7 @@ export const organizer = {
       teamGone: 'This team was deleted meanwhile: reload the page.',
       teamIsOut: 'This team is out of the tournament: bring it back before placing it in a Pool.',
       withdrawBoutRunning:
-        'A Match of this team is running: end it or forfeit it first, then take the team out.',
+        'A bout of this team is running: end it or forfeit it first, then take the team out.',
       statusChanged: 'This team changed meanwhile. The list was read again.',
       outSwitch: 'Bring the team back first, then take it out with the other word.',
       backFull:

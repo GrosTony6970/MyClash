@@ -12,8 +12,9 @@ import type { DraftTargets } from './unchecked-fighters';
 /**
  * The drafts' team rules line (slice 7a T14, Call 25). A draft that generates the Pools or the
  * bracket of a team Tournament carries `teamsBreakingRules`: the names of its teams whose verdict
- * is `breaks` or `missing`, kept by `breakingVerdictOf` (the one owner, with the readiness row and
- * the web). It blocks nothing.
+ * is `breaks` or `missing`, kept by `breakingVerdictOf` (the one owner of the verdict, with the
+ * readiness row and the web), less the teams out (ruling 1347, as the row and the web's banner).
+ * It blocks nothing.
  *
  * - A Tournament whose stored rules are `[]` gives no flag and reads no roster (Calls 17 and 44: it
  *   looks as today, and the screen shows no line). `[]` says "it holds rules and every team meets
@@ -67,7 +68,7 @@ async function breakingNamesOf(
       teamRostersOf(db, { tournamentIds: ruled }),
     );
     const compositions = await compositionsOf(db, rosters);
-    // An out team is not named (ruling 1347, as the readiness row): a generation leaves it out.
+    // An out team is not named: it is not counted, as in the readiness row (ruling 1347).
     const breaking = rosters.filter(
       (roster) =>
         roster.outStatus === null &&

@@ -501,14 +501,18 @@ What is **not** derivable from the DDL, and so belongs here:
   same named 409 (`team_tournament_league`). The HEMA Ratings export leaves a team Tournament out
   and names it in its answer (`apps/api/src/modules/exports/exports.service.ts`).
 - **A team can be out of its Tournament** (slice 8, migration 0308; rulings 1337-1351, 1354,
-  1363-1367. Rulings 1352, 1353, 1355's bye part and 1356-1362 are withdrawn by 1364: no bye is
-  built). `teams.out_status` is null while the team is in, else `withdrawn` or `disqualified`
-  (ruling 1341). `teams.out_since` holds the start of the current spell out; a check ties it to the
-  status (`teams_out_since_follows_status`). The organiser's hand is the only cause (ruling 1338): a
-  forfeit or a black card never puts a team out (ruling 972 stands), and
+  1363-1367, 1369, 1370. Rulings 1352, 1353, 1355's bye part and 1356-1362 are withdrawn by 1364,
+  and 1368 by 1370: no bye is built). `teams.out_status` is null while the team is in, else
+  `withdrawn` or `disqualified` (ruling 1341). `teams.out_since` holds the start of the current
+  spell out; a check ties it to the status (`teams_out_since_follows_status`). The organiser's
+  hand is the only cause (ruling 1338): a forfeit or a black card never puts a team out (ruling 972
+  stands), and
   `apps/api/src/modules/matches/fighter-status.service.ts` and migration 0240 have no team path. The
   words are `@myclash/types/team-out`; `teamOutStatusOf` reads a stored value, and anything but the
-  two words reads as in. This is not the bracket's "out" of a team that lost (ruling 1275, "Her
+  two words reads as in. The database filters (`out_status is null`) read any other value as out;
+  the check `teams_out_status_known` allows only the two words, so both readings agree. A Take out
+  that lands between the read and the seat write of "add a team to a Pool" seats a team that is
+  out, as the same window does for a Fighter (`addPoolTeam`, `phases.service.ts`). This is not the bracket's "out" of a team that lost (ruling 1275, "Her
   bracket ends when her team is out" below).
   - **The door**: `PATCH tournaments/:tournamentId/teams/:teamId/out`, body
     `{ outStatus, expected }`. `outStatus` null brings the team back; `expected` is the status the
@@ -529,25 +533,32 @@ What is **not** derivable from the DDL, and so belongs here:
   - **The follow.** The team's Pool Matches follow its status until a read of the status after them
     finds it as the pass did (at most three passes, else a 5xx). Out: each scheduled Pool Match of
     the team is forfeited at once (`takeOutBouts` of `apps/api/src/modules/matches/out-bouts.ts`,
-    the bout half shared with the Fighter's reconcile), but a Match whose status forfeit an
+    the bout half shared with the Fighter's reconcile), except a Match whose status forfeit an
     organiser voided by hand in this spell out. A paused Match is not forfeited (Race 5). The record
     has `auto_created` true and the reason `voluntary` (Withdrawn) or `conduct_violation`
     (Disqualified). The penalty ruleset's forfeit rule for that reason gives the outcome and the
     score (`teamForfeitRules`), a draw included (ruling 1345). In: each live automatic record of the
-    team is voided, and its Match is put back unfought (`bringBackRecords`), but a Match in play or
-    fought again since. Then each out team on a Match put back forfeits it. The undo is taken even
+    team is voided, and its Match is put back unfought (`bringBackRecords`), except a Match in play
+    or fought again since. Then each out team on a Match put back forfeits it. The undo is taken even
     after the bracket started (ruling 1346): the Pool Matches come back, and the bracket stays as it
     is. Last, the completion owner gets each Match put back and one forfeited Match per Pool phase,
     so the last forfeit closes the Pool and can fill the bracket (ruling 109). The status forfeits
     no bracket Match: the organiser forfeits it by hand (ruling 1340). A press cut short after the
     status write leaves the team out with Matches not forfeited. No retry repairs it (the same press
-    is refused as stale): the organiser presses Bring back, then Take out.
+    is refused as stale): the organiser presses Bring back, then Take out. When the Tournament is
+    full (another team took the freed place), Bring back is refused `team_back_full` (ruling 1366):
+    raise its maximum, or take another team out, first. A Take out that lands while "Generate
+    Pools" runs, after its read of the teams still in and before its insert, leaves the same state:
+    the follow finds no bout yet and re-reads only the status. The same repair, or regenerate the
+    Pools (named; a Fighter's withdrawal has the same window). Bring back's answer counts the
+    status forfeits it voided ("Pool forfeits taken back"); a Match fought or in play since is not
+    given back.
   - **The bracket seeding, for Fighters and teams** (rulings 1342, 1364 "Skip only if replaced",
     1365; `apps/api/src/modules/phases/out-entrants.ts`). At a fill, the ranking holds the out
     entrants too: a withdrawn or disqualified Registration, a team with an `out_status`. An out
     entrant gives its seat to an entrant still in when one is left over (`replacedOut` of
-    `@myclash/types/team-out`, `seatRanking`). If not, it is seated at its rank's seed, so an out
-    entrant never leaves a seed empty. The ranks close up, so the next entrant takes the seed.
+    `@myclash/types/replaced-out`, `seatRanking`). If not, it is seated at its rank's seed, so an
+    out entrant never leaves a seed empty. The ranks close up, so the next entrant takes the seed.
     Ruling 1365 sets the order in which out entrants give their seat (`outTiersOf`,
     `seatRankingInTiers`). The entrants still in, and the out entrants that hold a seat, rank first.
     Then come the out entrants that went out after the bracket phase was made, then those that went
@@ -572,8 +583,10 @@ What is **not** derivable from the DDL, and so belongs here:
     with no Pool leaves it out, and a seat for it is refused 400 `team_is_out`. The Event overview's
     count per Tournament, the Tournament list's `teamCount` and the readiness "teams" check count
     the teams still in (`getTeamsOfTeamTournaments`). The readiness "Team rules" row
-    (`compositionCountsOf`) and the drafts' "teams breaking a rule" line
-    (`organizer-ai-assistant/broken-teams.ts`) leave an out team out. The cap counts the teams still
+    (`compositionCountsOf`), the drafts' "teams breaking a rule" line
+    (`organizer-ai-assistant/broken-teams.ts`), and web-admin's warning above Generate on the
+    Pools and bracket pages and its settings line after a save (`breakingTeamNames`) leave an out
+    team out. The cap counts the teams still
     in: an out team frees its place, and a Bring back takes one again. The participants count and
     list leave an out team's members out ("The Event's Participants page" below). MCP
     `get_tournament_summary` and `rank_fighters` still count every team, as they count every Fighter
@@ -588,7 +601,8 @@ What is **not** derivable from the DDL, and so belongs here:
     the Standings tab, and the row actions "Take out" (a dialog with the two words) and "Bring back"
     (not asked). web-public shows the same badge on the Teams tab, in the team page's title, and on
     a team's row of the Pool standings, per Pool and overall (the `/me` Tournament page draws the
-    same standings). An out team stays on every list, marked (ruling 1343). The Pools composition,
+    same standings). An out team stays on the Teams tab, its page and the standings, marked (ruling
+    1343); it leaves the Pool draw, the counts and the participants (above). The Pools composition,
     the bracket, the TV, the pad, the CSV export of the standings, the final ranking, the statistics
     view and the MCP standings tool show no mark (named). MCP `find_fighters` answers a team's
     status (§26.6).
@@ -1049,7 +1063,9 @@ What is **not** derivable from the DDL, and so belongs here:
     the finished ones as she fought them. A Tournament she fought in and left is flagged too, by the
     team she last fought for and the place she held there. The web shows "{team} · Seat {n}" or
     "{team} · Reserve". A seat in a Tournament hidden from her is neither flagged nor counted. Her
-    personal Tournament page rings her team's Pool by side key (ruling 1137).
+    personal Tournament page rings her team's Pool by side key (ruling 1137). A seat of a team
+    taken out of its Tournament stays on her "My events", with no mark, while a withdrawn Fighter's
+    entry leaves that list (ruling 1369, named).
   - **The check-in desk** gives her next bout as the earliest, by instant, of her Registrations'
     bouts and her teams' bouts (`apps/api/src/modules/checkin/next-bout-read.ts`); a team bout
     shows the team name after the Lice (`NextMatch.teamName`, `@myclash/types/checkin-roster`). The
@@ -1186,9 +1202,11 @@ What is **not** derivable from the DDL, and so belongs here:
     Teams tab and the team page still show the team, marked (ruling 1343). `publicRolesOf`
     (`apps/api/src/modules/persons/public-person-roles.ts`, the one owner of a person's public
     roles) counts a live seat in a team Tournament the reader may see as competing (`liveSeatsOf`),
-    so the person page and the People search show a team member as a competitor. It does not read
-    the team's status, so an out team's member still shows as a competitor there (named). A failed
-    seat read fails the answer, never "no member".
+    so the person page and the People search show a team member as a competitor. A seat of an out
+    team does not count, as a withdrawn Fighter's entry does not (ruling 1367): the seat read
+    carries the team's status with its name (`LiveSeatOfTeam.teamOut`), and `publicRolesOf` skips
+    it. The gear check and the next bout read the same seats and keep an out team's members. A
+    failed seat read fails the answer, never "no member".
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -7457,7 +7475,7 @@ The context read carries the Tournament's kind (`storedKind`: a row read without
 model is told it (`entrant_kind`). The teams come from the one roster reader (`teamRostersOf`).
 `find_fighters` lists each named member under her team (Team, Member, Place: Seat n or Reserve, and
 Captain); a club or a country answers empty with a note, since a team has none. The status
-`eliminated` keeps the teams out of the Tournament, `active` the others; an out team stays
+`eliminated` lists only the teams out of the Tournament, `active` only the others; an out team stays
 listed, its team cell marked "Lyon Blades (withdrawn)" (slice 8, Call 96; ruling 1343). Slice 8
 raised `MCP_SERVER_VERSION` to `1.6.0` (`mcp-server.ts:63`). `get_fighter_stats` counts a team's
 bouts; a member's name gives no card and a note naming her team, because a team Match gives no

@@ -1673,30 +1673,36 @@ and the server, and checks the bracket seeding rule for teams and Fighters. The 
 Nice, Metz, Lille, Brest) and the Fighters (Anna to Fay) are invented. Each test names the breaks
 that turn it red.
 
-| step | what it proves                                                                                                   |
-| ---- | ---------------------------------------------------------------------------------------------------------------- |
-| 0    | the bracket of 4 is generated before any bout, as an organiser does in the morning                               |
-| 1    | "Take out", "Withdrawn": the row's badge; Lyon's unfought Pool bout is forfeited (Paris wins, automatic record)  |
-| 1    | a bout already fought and a bout forfeited by hand stay as they were                                             |
-| 2    | a running bout of the team refuses "Take out" with its sentence; the bout is unchanged (1344)                    |
-| 2    | the cap: an out team frees its place; "Bring back" while full answers 409 `team_back_full`, with its sentence    |
-| 2    | the public participants: the out team's members leave the list and its count (1367)                              |
-| 3    | the public Teams tab and the team page name it "Lyon Withdrawn" (accessible names, never run together)           |
-| 4    | the Pool standings, Marc's and the public per Pool and overall: "Lyon Withdrawn"; Lyon keeps its rank and F      |
-| 5    | four teams for four seats: nobody can replace Lyon, every team at its rank's seed, no "out of date" banner       |
-| 6    | "3 team(s)" on the Event page; "Bring back": the bout back at 0-0, the hand forfeit kept, the "not final" banner |
-| 7    | "Disqualified": the record's reason is `conduct_violation`; the automatic re-fill keeps Lyon seated (1351)       |
-| 8    | six teams: Lyon, out, is replaced by the 5th team; Paris, out after the fill, keeps its seed through a re-fill   |
-| 1365 | out before the bracket was made gives its seat before a team out since, whatever their ranks                     |
-| 9    | a Fighter withdrawn before the fill is replaced; one withdrawn after keeps her seed; "Re-seed" moves her         |
-| 10   | a rating bracket seats a withdrawn Fighter nobody can replace: no seed left empty                                |
-| 11   | double elimination seeds a withdrawn Fighter as before (1354)                                                    |
+| step | what it proves                                                                                                                              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | the bracket of 4 is generated before any bout, as an organiser does in the morning                                                          |
+| 1    | "Take out", "Withdrawn": the answer and the row's badge; the unfought Pool bout forfeited by the ruleset's rule                             |
+| 1    | a bout already fought and a bout forfeited by hand stay as they were                                                                        |
+| 2    | a running bout of the team refuses "Take out" with its sentence; the bout is unchanged (1344)                                               |
+| 2    | the cap: an out team frees its place; "Bring back" while full answers 409 `team_back_full`, with its sentence                               |
+| 2    | the public participants: the out team's members leave the list and its count (1367)                                                         |
+| 3    | the public Teams tab and the team page name it "Lyon Withdrawn" (accessible names, never run together)                                      |
+| 4    | the Pool standings, Marc's and the public per Pool and overall: "Lyon Withdrawn"; Lyon keeps its rank and F                                 |
+| 5    | four teams for four seats: nobody can replace Lyon, every team at its rank's seed, no "out of date" banner                                  |
+| 6    | "3 team(s)" on the Event page; "Bring back": the bout back at 0-0, the hand forfeit kept, the pending banner (`data-drift-state="pending"`) |
+| 7    | "Disqualified": the record's reason is `conduct_violation`; the re-fill seats the four teams by rank, Lyon included                         |
+| 8    | six teams: Lyon, out, is replaced by the 5th team; Paris, out after the fill, keeps its seed through a re-fill (1351), no banner (1349)     |
+| 1365 | out before the bracket was made gives its seat before a team out since, whatever their ranks                                                |
+| 9    | a Fighter withdrawn before the fill is replaced; one withdrawn after keeps her seed, no banner (1349); "Re-seed" moves her                  |
+| 10   | a rating bracket seats a withdrawn Fighter nobody can replace: no seed left empty                                                           |
+| 11   | double elimination seeds a withdrawn Fighter as before (1354)                                                                               |
 
 - **One write per settled bout.** Bouts that a step does not need fought are settled by a hand
   forfeit (teams) or a result entered by the organiser (Fighters, an `admin_correction`): the API
   throttles 120 writes a minute per route, and fighting every bout runs past it.
 - **"Kept" is read for 8 s.** An automatic re-fill runs after the bout that fires it answers, so
   a step that expects nothing to move reads the bracket eight times, a second apart.
+- **Steps 5 and 7 cannot test the drift or the re-fill mode.** Four teams for four seats: nobody
+  can replace Lyon, so no rule could move it. Step 8 (re-fill mode, 1351; banner, 1349) and step
+  9's banner (1349) are the coverage.
+- **Never seen red here:** the "3 team(s)" / "4 team(s)" counts (1347) and step 1's score (1345).
+  Unit tests hold both. The built-in ruleset scores `voluntary` and `conduct_violation` alike, so
+  step 1's score tells the ruleset's rule from a guess, not one reason's rule from another's.
 - Each test makes its own Event (the team ones published for the public pages), flipped to `test`
   after (or deleted with `E2E_CLEANUP=1`).
 

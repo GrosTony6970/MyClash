@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RankedEntrant } from '@myclash/rules/results';
-import { replacedOut } from '@myclash/types/team-out';
+import { replacedOut } from '@myclash/types/replaced-out';
 import type { EntrantKind } from '../events/tournament-kind';
 import { OwnWordsError } from '../../common/log-reason';
 import { READ_PAGE } from '../../common/postgrest-in-list';

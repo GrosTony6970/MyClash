@@ -130,6 +130,10 @@
       "types": "./dist/public-team.d.ts",
       "default": "./dist/public-team.js"
     },
+    "./replaced-out": {
+      "types": "./dist/replaced-out.d.ts",
+      "default": "./dist/replaced-out.js"
+    },
     "./rules-change": {
       "types": "./dist/rules-change.d.ts",
       "default": "./dist/rules-change.js"

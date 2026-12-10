@@ -12,9 +12,11 @@ export interface TeamsUnderCap {
 }
 
 /**
- * The one owner of "how many places are taken" (ruling 1366): an out team frees its place, as a
- * withdrawn Fighter does (`registrations.service.ts`, `assertCapacityForCreate`). One read gives
- * both the slugs a new team must avoid and the count.
+ * The cap's count of "how many places are taken" (ruling 1366), for Add team and Bring back: an
+ * out team frees its place, as a withdrawn Fighter does (`registrations.service.ts`,
+ * `assertCapacityForCreate`). One read gives both the slugs a new team must avoid and the count.
+ * The Event overview counts its teams in its own batched read (`getTeamsOfTeamTournaments`,
+ * `events.service.ts`), on the same rule: `out_status` null.
  */
 export async function teamsUnderCap(
   db: SupabaseClient,
@@ -34,9 +36,9 @@ export async function teamsUnderCap(
 
 /**
  * Bring back takes a place, as a Fighter's undo does (ruling 1366): refused with 409
- * `team_back_full` when the teams still in fill the cap. No cap: no count read. Two presses at
- * once (two Bring backs, or a Bring back and an Add team) can both pass the count and overrun the
- * cap by one: the count-then-write race the Registrations and Add team accept. Named, accepted.
+ * `team_back_full` when the teams still in fill the cap. No cap: no count read. N presses at once
+ * (Bring backs, Add teams) can all pass the count and overrun the cap by N − 1: the
+ * count-then-write race the Registrations and Add team accept. Named, accepted.
  */
 export async function refuseBackWhileFull(db: SupabaseClient, tournamentId: string): Promise<void> {
   const { data, error } = await db

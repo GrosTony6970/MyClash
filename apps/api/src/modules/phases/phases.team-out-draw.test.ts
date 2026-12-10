@@ -121,6 +121,40 @@ describe('by rating: an out team is ranked, and replaced only by a team still in
   });
 });
 
+// Ruling 1370 (1364/1365 as built), the team twin of Wanda: Brest, out before the bracket, rated
+// 7th, takes seed 7 behind the six still in; no place is left empty.
+it('Brest, out before the bracket, six in for 8 seats: seed 7', async () => {
+  const six = ['lyon', 'paris', 'nice', 'metz', 'rouen', 'lille'];
+  const world = teams([...six, 'brest'], {
+    size: 8,
+    strategy: 'by-rating',
+    noPools: true,
+    out: { brest: 'withdrawn' },
+    outSince: { brest: BEFORE_MADE },
+  });
+  await button(world);
+  expect(slotWrites(world.db)).toEqual([
+    teamSeat('slot-1', 'lyon', null),
+    teamSeat('slot-2', 'metz', 'rouen'),
+    teamSeat('slot-3', 'paris', 'brest'),
+    teamSeat('slot-4', 'nice', 'lille'),
+  ]);
+});
+
+// Closing review 8-3 M1: the status is read through `teamOutStatusOf`, the one reader of the stored
+// word; a word 0308's check would refuse reads as in.
+it('a stored word that is not one of the two: Lyon ranked as in, at its seed 1', async () => {
+  const world = teams(FIVE, {
+    strategy: 'by-rating',
+    noPools: true,
+    out: { lyon: 'excluded' } as never,
+    outSince: { lyon: BEFORE_MADE },
+  });
+  await button(world);
+  // Read raw (`!= null`), Lyon was out: LYON_REPLACED.
+  expect(slotWrites(world.db)).toEqual(LYON_SEATED);
+});
+
 describe('by draw: a re-fill with nothing else changed draws the same', () => {
   it('a draw of four, then Lyon out and seated: the re-fill writes the first fill’s seats', async () => {
     const drawn = { strategy: 'random', randomSeed: 7, noPools: true } as const;
@@ -272,5 +306,28 @@ describe('a new draw leaves an out team out (ruling 1338)', () => {
     });
     expect(selectsFor(supabase.from, 'teams')).toEqual(['id, out_status']);
     expect(supabase.writes).toEqual([]);
+  });
+
+  // Closing review 8-1 M3: read through `teamOutStatusOf`, a word it does not know is "in".
+  it('a stored word that is not one of the two: Lyon takes the seat', async () => {
+    const poolPhase = { id: 'phase-1', tournament_id: T, tournaments: { ...TOURNAMENT } };
+    const { service, supabase } = makeService({
+      teams: { rows: [team('lyon', 1, 'excluded')] },
+      pools: {
+        rows: [
+          { id: 'pool-1', name: 'Pool 1', phase_id: 'phase-1', sort_order: 0, phases: poolPhase },
+        ],
+      },
+      phases: { rows: [{ id: 'phase-1', tournament_id: T, tournaments: TF }] },
+      pool_members: { rows: [] },
+      matches: { rows: [] },
+    });
+
+    const answer = await service.addPoolTeam('pool-1', 'lyon', 'user-1').catch((e: unknown) => e);
+
+    // Read raw (`!= null`), refused team_is_out.
+    expect(answer).not.toBeInstanceOf(BadRequestException);
+    const seated = writesTo(supabase, 'pool_members').flatMap((w) => [w.row].flat());
+    expect(seated.map((member) => (member as SupabaseRow)['team_id'])).toEqual(['lyon']);
   });
 });

@@ -1,17 +1,23 @@
+import { teamOutStatusOf } from '@myclash/types/team-out';
 import { breakingVerdictOf, teamRulesOf } from '@myclash/types/team-rules';
 import type { TeamWire } from '@myclash/types/team-view';
 
-type JudgedTeam = Pick<TeamWire, 'name' | 'composition'>;
+type JudgedTeam = Pick<TeamWire, 'name' | 'composition' | 'outStatus'>;
 
 /**
  * The names of the teams that break a team rule or miss data, in list order (slice 7a, Calls 22
  * and 23). The one filter on the web: `teamRulesLineOf` calls it. Which verdict counts has its own
  * owner, `breakingVerdictOf`: an accepted, open or met team, and a team with no composition (no
- * rule), are left out.
+ * rule), are left out. An out team is left out too (ruling 1347), as the readiness row and the
+ * drafts' line leave it out: Generate does not draw it. The status is read through
+ * `teamOutStatusOf`, so a team with no `outStatus` reads as in.
  */
 export function breakingTeamNames(teams: readonly JudgedTeam[]): string[] {
   return teams
-    .filter((team) => breakingVerdictOf(team.composition) !== null)
+    .filter(
+      (team) =>
+        teamOutStatusOf(team.outStatus) === null && breakingVerdictOf(team.composition) !== null,
+    )
     .map((team) => team.name);
 }
 

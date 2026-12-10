@@ -95,6 +95,26 @@ describe("a Pool's table marks an out team (ruling 1348)", () => {
     ]);
   });
 
+  // Closing review 8-5 / D11 M3: the line is a flex box with a gap; the badge adds no margin to it.
+  it('the badge in the flex line takes no margin of its own', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <I18nProvider locale="en">
+        <StandingsTable
+          poolId="p-1"
+          poolName="Pool A"
+          tournamentId="t-1"
+          initialStandings={[LYON].map(toStandingRow)}
+          teams
+        />
+      </I18nProvider>,
+    );
+    const line = host.querySelector('tbody tr td:first-child p:first-child')!;
+    expect(line.className).toContain('gap-1');
+    const badge = [...line.querySelectorAll('span')].find((s) => s.textContent === 'Withdrawn')!;
+    expect(badge.className).not.toContain('ml-2');
+  });
+
   it('in French, a team is feminine: « Retirée », « Disqualifiée »', () => {
     expect(poolNames([LYON, { ...PARIS, outStatus: 'disqualified' }], 'fr')).toEqual([
       'Lyon Blades Retirée',

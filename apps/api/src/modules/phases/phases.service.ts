@@ -34,6 +34,7 @@ import {
 } from '../matches/bracket-slot-sides';
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
 import type { ListBoard } from '@myclash/types/screen-board';
+import { teamOutStatusOf } from '@myclash/types/team-out';
 import { boutsOfSlots } from '../matches/bouts-of-slots';
 import {
   duelFlagOf,
@@ -206,10 +207,10 @@ type EntrantRanking = {
 };
 
 /**
- * What a ranking by rating, draw or stored seed needs to seat an out Fighter (ruling 1364, Call
- * 90): the bracket's type (`skipAppliesTo`), its seats (`seatCountOf`), and who holds one
- * (`'drop-all'`: nobody kept). `randomSeed` replays a draw. `madeAt`, the bracket phase's
- * `created_at`: an entrant out before it gives its seat before one out since (ruling 1365).
+ * What a ranking by rating, draw or stored seed needs to seat an out entrant, a Fighter or a team
+ * (ruling 1364, Call 90): the bracket's type (`skipAppliesTo`), its seats (`seatCountOf`), who
+ * holds one (`'drop-all'`: nobody kept). `randomSeed` replays a draw. `madeAt`, the bracket
+ * phase's `created_at`: an entrant out before it gives its seat before one out since (ruling 1365).
  */
 type StaticSeats = {
   randomSeed?: number;
@@ -1207,9 +1208,9 @@ export class PhasesService {
    * options.silentIfGateNotMet=true so a no-op return is safe when
    * pools aren't done yet OR a bracket R1 match has already started.
    *
-   * `seats` (required, Call 90): the automatic re-fill sends `'keep-seated'`, so an out Fighter
-   * who holds a seeded slot keeps it (ruling 1351); the organiser's button sends `'drop-out'`,
-   * so every out Fighter gives her seat when a Fighter still in can take it (ruling 1364).
+   * `seats` (required, Call 90): the automatic re-fill sends `'keep-seated'`, so an out entrant (a
+   * Fighter or a team) that holds a seeded slot keeps it (ruling 1351); the button sends
+   * `'drop-out'`, so every out entrant gives its seat when one still in can take it (ruling 1364).
    */
   async populateBracket(
     tournamentId: string,
@@ -1856,6 +1857,11 @@ export class PhasesService {
     const listed = await this.loadSeedableRegistrations(tournamentId, {
       withRatings: strategy === 'by-rating',
     });
+    // The Swiss standings move nobody: no tiers, so the bracket time is never asked of them.
+    if (strategy === 'by-swiss-rank') {
+      const { rankings, warnings } = await this.rankFromSwiss(tournamentId);
+      return { rankings, source: 'swiss-standings', warnings };
+    }
     const regs = skipAppliesTo(opts.phaseType) ? listed : listed.filter((reg) => !reg.out);
     const tiers = outTiersOf(
       new Map(regs.filter((reg) => reg.out).map((reg) => [reg.id, reg.outSince])),
@@ -1873,10 +1879,6 @@ export class PhasesService {
       const randomSeed = opts.randomSeed ?? Math.floor(Math.random() * 0x7fffffff);
       const rankings = toSeats(rankRandom(regs, randomSeed));
       return { rankings, source: 'random', randomSeed, warnings: [] };
-    }
-    if (strategy === 'by-swiss-rank') {
-      const { rankings, warnings } = await this.rankFromSwiss(tournamentId);
-      return { rankings, source: 'swiss-standings', warnings };
     }
     return { rankings: toSeats(rankBySeed(regs)), source: 'registration-seed', warnings: [] };
   }
@@ -1899,7 +1901,9 @@ export class PhasesService {
     assertTeamSeeding(strategy);
     const teams = await readTeamsForDraw(this.supabase.service, tournamentId, { withOut: true });
     const out = new Map(
-      teams.filter((team) => team.out_status != null).map((team) => [team.id, team.out_since]),
+      teams
+        .filter((team) => teamOutStatusOf(team.out_status) !== null)
+        .map((team) => [team.id, team.out_since]),
     );
     const tiers = outTiersOf(out, opts.seated, opts.madeAt);
     const toSeats = (rankings: RankedEntrant[]) =>
@@ -3072,7 +3076,7 @@ export class PhasesService {
     // An out team takes no Pool seat, as an out Fighter (ruling 1338). The race, not closed: a
     // take-out that lands between this read and the seat write seats a team that is out, and its
     // new bouts miss the take-out's forfeits. `addPoolMember` has the same window for a Fighter.
-    if ((team as { out_status: string | null }).out_status != null) {
+    if (teamOutStatusOf((team as { out_status: unknown }).out_status) !== null) {
       throw new BadRequestException({
         code: 'team_is_out',
         message: 'This team is out of the Tournament: bring it back first.',

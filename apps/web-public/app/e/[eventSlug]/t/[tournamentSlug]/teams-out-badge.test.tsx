@@ -69,4 +69,19 @@ describe('the Teams tab marks an out team (ruling 1343)', () => {
     const excluded = { ...LYON, outStatus: 'excluded' } as unknown as PublicTeam;
     expect(cards('en', [excluded])).toEqual(['Lyon Blades']);
   });
+
+  // Closing review 8-5 M3: the space before the badge comes with the badge, never alone.
+  it('the space is the badge’s: one before the word, none after a team still in', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <TeamsPanel
+        teams={[LYON, NICE]}
+        eventSlug="open"
+        tournamentSlug="team-open"
+        t={createTranslator(getMessages('en'))}
+      />,
+    );
+    const titles = [...host.querySelectorAll('li h3')].map((title) => title.textContent);
+    expect(titles).toEqual(['Lyon Blades Withdrawn', 'Nice Lames']);
+  });
 });

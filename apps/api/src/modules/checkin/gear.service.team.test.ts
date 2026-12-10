@@ -112,7 +112,7 @@ describe('GearService.listGearRoster: a member of a team', () => {
 
     // Two pages: the read goes on until a page comes back empty.
     expect(selectsFor(supabase.from, 'team_slots')).toEqual(
-      Array(2).fill('id, person_id, team_id, tournament_id, position, teams(name)'),
+      Array(2).fill('id, person_id, team_id, tournament_id, position, teams(name, out_status)'),
     );
     expect(filtersFor(supabase.from, 'team_slots', 'in')).toEqual(
       Array(2).fill(['person_id', ['anna']]),

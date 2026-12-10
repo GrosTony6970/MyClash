@@ -172,6 +172,26 @@ describe('"Bring back" takes a place: refused while the teams still in fill the 
     expect(filtersFor(db.from, 'teams', 'eq').slice(-1)).toEqual([['tournament_id', T]]);
   });
 
+  // Closing review 8-2 M5: stale before full. Lyon is back already (another organiser), and the
+  // Tournament is full: the screen's stale press is told the list changed, not that it is full.
+  it('a stale Bring back on a full Tournament: team_status_changed, nothing written', async () => {
+    const { db, press } = teamDoor({
+      teams: [answer(lyonRow()), capRead([team('lyon-blades'), ...PARIS_NICE_METZ])],
+      bouts: [LYON_PARIS_FORFEITED],
+      forfeits: [lyonsRecord()],
+      more: longsword(4),
+    });
+
+    expect(await refusalOf(press(BACK))).toEqual({
+      reason: 'team_status_changed',
+      message: 'This team changed since it was read: read the list again.',
+    });
+    expect(db.writes).toEqual([]);
+    expect(selectsFor(db.from, 'teams')).toEqual([
+      'id, name, tournament_id, out_status, out_since',
+    ]);
+  });
+
   it('Lyon out, 3 / 4: Lyon comes back and Lyon–Paris is put back', async () => {
     const { db, press } = teamDoor({
       teams: [

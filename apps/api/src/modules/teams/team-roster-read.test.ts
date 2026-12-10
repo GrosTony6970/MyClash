@@ -256,7 +256,7 @@ describe('uncheckedTeamIdsOf', () => {
 });
 
 describe('liveSeatsOf', () => {
-  const SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name)';
+  const SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name, out_status)';
   const seatRow = (id: string, personId: string, position: number | null, retiredAt = null) => ({
     id,
     person_id: personId,
@@ -264,7 +264,7 @@ describe('liveSeatsOf', () => {
     tournament_id: T_A,
     position,
     retired_at: retiredAt as string | null,
-    teams: { name: 'Lyon Blades' },
+    teams: { name: 'Lyon Blades', out_status: null },
   });
   const seats = [
     seatRow('s-1', 'p-anna', 2),
@@ -279,13 +279,21 @@ describe('liveSeatsOf', () => {
     const read = await liveSeatsOf(db.service as never, ['p-anna', 'p-chloe', 'p-dan']);
 
     expect(read).toEqual([
-      { personId: 'p-anna', teamId: LYON, tournamentId: T_A, position: 2, teamName: 'Lyon Blades' },
+      {
+        personId: 'p-anna',
+        teamId: LYON,
+        tournamentId: T_A,
+        position: 2,
+        teamName: 'Lyon Blades',
+        teamOut: null,
+      },
       {
         personId: 'p-chloe',
         teamId: LYON,
         tournamentId: T_A,
         position: null,
         teamName: 'Lyon Blades',
+        teamOut: null,
       },
     ]);
     // Live rows only (ruling 1135: the roster now), paged by id: the first page, then the empty
@@ -313,6 +321,22 @@ describe('liveSeatsOf', () => {
   it('throws on a refused page, for the caller to answer', async () => {
     const db = mockSupabase({ team_slots: { data: null, error: { message: 'boom' } as never } });
     await expect(liveSeatsOf(db.service as never, ['p-anna'])).rejects.toThrow(PageReadFailed);
+  });
+
+  // Slice 8: the seat carries its team's status, read as every reader reads it; the seat stays.
+  it("carries an out team's status; a word it does not know reads as in", async () => {
+    const out = (id: string, person: string, status: unknown) => ({
+      ...seatRow(id, person, 1),
+      teams: { name: 'Lyon Blades', out_status: status },
+    });
+    const db = mockSupabase({
+      team_slots: { rows: [out('s-1', 'p-anna', 'withdrawn'), out('s-2', 'p-ben', 'excluded')] },
+    });
+    const read = await liveSeatsOf(db.service as never, ['p-anna', 'p-ben']);
+    expect(read.map((seat) => [seat.personId, seat.teamOut])).toEqual([
+      ['p-anna', 'withdrawn'],
+      ['p-ben', null],
+    ]);
   });
 });
 

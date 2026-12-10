@@ -69,7 +69,7 @@ describe('Take out', () => {
     expect(listReads()).toBe(reads + 1);
     expect(dialog()).toBeNull();
     expect(body().textContent).toContain(
-      'Lyon Blades is out of the tournament. Pool Matches forfeited: 1.',
+      'Lyon Blades is out of the tournament. Pool bouts forfeited: 1.',
     );
   });
 
@@ -110,7 +110,7 @@ describe('Bring back', () => {
     expect(sent).toEqual([
       { method: 'PATCH', path: OUT, body: { outStatus: null, expected: 'withdrawn' } },
     ]);
-    expect(body().textContent).toContain('Lyon Blades is back in. Pool Matches given back: 2.');
+    expect(body().textContent).toContain('Lyon Blades is back in. Pool forfeits taken back: 2.');
   });
 
   // Ruling 1366: the teams still in fill the cap. A team is feminine in French.
@@ -142,7 +142,7 @@ describe('the refusals, in words', () => {
     [
       'team_withdraw_bout_running',
       conflict('team_withdraw_bout_running'),
-      'A Match of this team is running: end it or forfeit it first, then take the team out.',
+      'A bout of this team is running: end it or forfeit it first, then take the team out.',
     ],
     [
       'team_status_changed',
@@ -239,27 +239,41 @@ describe('one press at a time', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("Lyon's Bring back waiting: its button is off and busy; Paris's dialog stays when Lyon answers", async () => {
+  // Closing review 8-5 M2: a second row's press while one waits must not do nothing silently.
+  it("Lyon's Bring back waiting: its button is off and busy, Paris's is off too until it answers", async () => {
     const write = waiting();
     await open({ ...READS, [TEAMS]: [LYON_WITHDRAWN, PARIS] }, write.reply);
     await press('Bring back');
     expect(buttonOf(0, 'Bring back').disabled).toBe(true);
     expect(buttonOf(0, 'Bring back').getAttribute('aria-busy')).toBe('true');
-    expect(buttonOf(1, 'Take out').disabled).toBe(false);
+    expect(buttonOf(1, 'Take out').disabled).toBe(true);
+    expect(buttonOf(1, 'Take out').getAttribute('aria-busy')).toBeNull();
 
-    await press('Take out');
-    expect(dialog()?.textContent).toContain('Take Paris Swords out of the tournament?');
     await act(async () =>
       write.answer(answered({ outStatus: null, forfeited: 0, broughtBack: 2 })),
     );
     await settle();
 
-    expect(body().textContent).toContain('Lyon Blades is back in. Pool Matches given back: 2.');
-    expect(dialog()?.textContent).toContain('Take Paris Swords out of the tournament?');
+    expect(body().textContent).toContain('Lyon Blades is back in. Pool forfeits taken back: 2.');
     expect(buttonOf(0, 'Bring back').disabled).toBe(false);
+    expect(buttonOf(1, 'Take out').disabled).toBe(false);
     expect(sent).toEqual([
       { method: 'PATCH', path: OUT, body: { outStatus: null, expected: 'withdrawn' } },
     ]);
+  });
+
+  it("an answer closes its own team's dialog only: Paris's stays when Lyon answers", async () => {
+    const write = waiting();
+    await open({ ...READS, [TEAMS]: [LYON_WITHDRAWN, PARIS] }, write.reply);
+    await press('Take out');
+    expect(dialog()?.textContent).toContain('Take Paris Swords out of the tournament?');
+    // Behind the dialog, Lyon's Bring back is pressed (a click the modal would cover on screen).
+    await act(async () => buttonOf(0, 'Bring back').click());
+    await act(async () =>
+      write.answer(answered({ outStatus: null, forfeited: 0, broughtBack: 2 })),
+    );
+    await settle();
+    expect(dialog()?.textContent).toContain('Take Paris Swords out of the tournament?');
   });
 });
 
@@ -283,19 +297,39 @@ describe('the badge and an archived Event', () => {
     expect(rowText()).not.toContain('Disqualified');
   });
 
-  // Review D10, Important 1: an API older than the page sends no `outStatus`; the row still draws.
-  it('a team with no outStatus in the answer: its row, no badge, no crash', async () => {
+  // Review D10, Important 1: an API older than the page sends no `outStatus`; the row still draws,
+  // read as in (closing review 8-5): "Take out", and the press sends `expected: null`.
+  it('a team with no outStatus in the answer: its row as in, no badge, no crash', async () => {
     const { outStatus: _none, ...lyonOfAnOlderApi } = LYON;
-    await open({ ...READS, [TEAMS]: [lyonOfAnOlderApi] });
+    await open(
+      { ...READS, [TEAMS]: [lyonOfAnOlderApi] },
+      answered({ outStatus: 'withdrawn', forfeited: 0, broughtBack: 0 }),
+    );
     expect(rowText()).toContain('Lyon Blades');
     expect(body().querySelectorAll('[data-testid="team-row"]')).toHaveLength(1);
     expect(rowText()).not.toContain('organizer.teams.out');
+    expect(rowLabels()).toEqual(['Edit', 'Take out', 'Delete']);
+    await press('Take out');
+    await press('Take out', dialog()!);
+    expect(sent).toEqual([
+      { method: 'PATCH', path: OUT, body: { outStatus: 'withdrawn', expected: null } },
+    ]);
   });
 
-  it('a word the page does not know draws no badge', async () => {
+  it('a word the page does not know draws no badge and reads as in', async () => {
     await open({ ...READS, [TEAMS]: [{ ...LYON, outStatus: 'excluded' }] });
     expect(rowText()).toContain('Lyon Blades');
     expect(rowText()).not.toContain('organizer.teams.out');
     expect(rowText()).not.toContain('excluded');
+    expect(rowLabels()).toEqual(['Edit', 'Take out', 'Delete']);
+  });
+
+  // Closing review 8-5 M1: the name and the word stay two words for a screen reader.
+  it('the name cell reads "Lyon Blades Withdrawn"; a team still in, its name alone', async () => {
+    await open({ ...READS, [TEAMS]: [LYON_WITHDRAWN, { ...LYON, id: 'team-2', name: 'Nice' }] });
+    const names = [...body().querySelectorAll('[data-testid="team-row"]')].map(
+      (row) => row.querySelectorAll('td')[2]!.textContent,
+    );
+    expect(names).toEqual(['Lyon Blades Withdrawn', 'Nice']);
   });
 });

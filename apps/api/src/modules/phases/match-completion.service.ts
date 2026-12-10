@@ -569,7 +569,7 @@ export class MatchCompletionService {
       if (type !== 'pool' && type !== 'swiss') return false;
       tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
       if (!tournamentId) return false;
-      // An out Fighter who holds a seeded slot keeps it on this re-fill (ruling 1351).
+      // An out entrant (a Fighter or a team) holding a seeded slot keeps it on this re-fill (1351).
       const options = { silentIfGateNotMet: true, seats: 'keep-seated' } as const;
       return (await this.phases.populateBracket(tournamentId, {}, 'system', options)).moved;
     } catch (fault) {

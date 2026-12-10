@@ -13,7 +13,12 @@ import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+} from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
@@ -357,12 +362,21 @@ describe('GET /events/:eventSlug/participants lists the team members (ruling 124
       row.tournaments.some((t) => t.registrationState === 'active'),
     );
     expect(active).toHaveLength(3);
-    // No new read: the one roster read, as before.
-    expect(new Set(selectsFor(db.from, 'teams'))).toEqual(
-      new Set([
-        'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))',
-      ]),
-    );
+    // No new read: the one roster read, as before (a page, then the empty one), each read once.
+    const ROSTER =
+      'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+    expect(selectsFor(db.from, 'teams')).toEqual([ROSTER, ROSTER]);
+    expect(queriedTables(db.from)).toEqual([
+      'events',
+      'tournaments',
+      'registrations',
+      'teams',
+      'teams',
+      'persons',
+      'clubs',
+      'event_referees',
+      'event_instructors',
+    ]);
   });
 
   it('fails a failed team read loudly, never as no member', async () => {

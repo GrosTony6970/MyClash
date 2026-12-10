@@ -1681,15 +1681,19 @@ Each slice is usable alone and lands as several single-concern commits.
    and real scoring per weapon on a seat: each duel's ruleset, buttons and rating weapon (ruling
    1317).
 
-   **The "team is out" status is BUILT in slice 8** (rulings 1337-1351, 1354, 1363-1367; rulings
-   1352-1362 are withdrawn by 1364, so no bye is built; migration 0308). The organiser's hand is
+   **The "team is out" status is BUILT in slice 8** (rulings 1337-1351, 1354, 1363-1367, 1369,
+   1370; rulings 1352, 1353, 1355's bye part and 1356-1362 are withdrawn by 1364, so no bye is
+   built; 1354 stands; 1368 is withdrawn by 1370; migration 0308). The organiser's hand is
    the only cause (ruling 1338): no automatic rule puts a team out, and the rules that follow the
    status are built (its unfought Pool Matches are forfeited, the bracket seeding gives its seat to
    a team still in, the counts leave it out). Decision 7 stays as the record of its time.
    `docs/ARCHITECTURE.md` §5.2, "A team can be out of its Tournament", says what the code does.
    What differs from the slice plan:
    - Ruling 1365 came during the build: an entrant out before the bracket phase was made gives its
-     seat before one out since. It applies to Fighters and teams, on every seeding path.
+     seat before one out since. It applies to Fighters and teams, on every seeding path of a
+     single-elimination bracket. Ruling 1368 (leave an entrant out before the bracket out of a
+     fill by rating, draw or seed) was withdrawn by 1370: on main that empty place is a `seed`
+     side whose bout waits, not a bye, so no place is left empty by an out entrant.
    - Rulings 1366 and 1367 came during the build: the cap counts only the teams still in, and a
      Bring back while the Tournament is full is refused (`team_back_full`); the participants count
      and list leave an out team's members out. The drafts' "teams breaking a rule" line leaves an

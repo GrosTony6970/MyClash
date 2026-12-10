@@ -8,6 +8,7 @@ import {
   DataTableRow,
   TournamentColorDot,
 } from '@myclash/ui';
+import { teamOutStatusOf } from '@myclash/types/team-out';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
 import type { Team } from '../team-form';
 import { TeamLogo } from './TeamLogoField';
@@ -59,9 +60,16 @@ export function TeamsTable(props: TeamsTableProps) {
   );
 }
 
-/** One team's row; `judged`: the "Team rules" column shows. */
+/**
+ * One team's row; `judged`: the "Team rules" column shows. The status is read once, through
+ * `teamOutStatusOf`, for the badge, the button's word, the handler it calls and the `expected` the
+ * press sends: a team with no `outStatus`, or a word the page does not know, reads as in. A space
+ * before the badge keeps "Lyon Blades Withdrawn" two words in the accessible name (a flex box does
+ * not paint it).
+ */
 function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
-  const { team, judged, readOnly, onEdit, onDelete, onAccept } = props;
+  const { judged, readOnly, onEdit, onDelete, onAccept } = props;
+  const team: Team = { ...props.team, outStatus: teamOutStatusOf(props.team.outStatus) };
   return (
     <DataTableRow data-testid="team-row">
       <DataTableCell>
@@ -77,6 +85,7 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
       <DataTableCell className="font-semibold text-foreground">
         <span className="flex flex-wrap items-center gap-2">
           {team.name}
+          {team.outStatus !== null && ' '}
           <TeamOutBadge outStatus={team.outStatus} />
         </span>
       </DataTableCell>
@@ -95,8 +104,11 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
           <RowActions
             out={team.outStatus !== null}
             sending={props.sendingOut === team.id}
+            waiting={props.sendingOut !== null}
             onEdit={() => onEdit(team)}
-            onOut={() => (team.outStatus ? props.onBringBack(team) : props.onTakeOut(team))}
+            onOut={() =>
+              team.outStatus !== null ? props.onBringBack(team) : props.onTakeOut(team)
+            }
             onDelete={() => onDelete(team)}
           />
         </DataTableCell>
@@ -109,17 +121,20 @@ const OUTLINED =
   'rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background';
 
 /**
- * Edit, then "Take out" (a team in) or "Bring back" (a team out), then Delete. `sending`: the out
- * press waits for its answer, so its button is off and busy.
+ * Edit, then "Take out" (a team in) or "Bring back" (a team out), then Delete. `sending`: this
+ * row's out press waits for its answer, so its button is off and busy. `waiting`: some row's press
+ * waits: one press at a time, so every out button is off until it answers, never a press that
+ * does nothing.
  */
 function RowActions(props: {
   out: boolean;
   sending: boolean;
+  waiting: boolean;
   onEdit: () => void;
   onOut: () => void;
   onDelete: () => void;
 }) {
-  const { out, sending, onEdit, onOut, onDelete } = props;
+  const { out, sending, waiting, onEdit, onOut, onDelete } = props;
   const { t } = useI18n();
   return (
     <span className="flex items-center gap-2">
@@ -129,7 +144,7 @@ function RowActions(props: {
       <button
         type="button"
         onClick={onOut}
-        disabled={sending}
+        disabled={waiting}
         aria-busy={sending || undefined}
         className={`${OUTLINED} disabled:cursor-not-allowed disabled:opacity-50`}
       >

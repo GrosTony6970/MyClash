@@ -221,6 +221,31 @@ describe('the audit line of Take out (Call 88)', () => {
     expect(String(said.mock.calls[0]![0])).toContain('was not written');
     said.mockRestore();
   });
+
+  // Closing review 8-2 M4: the insert that THROWS (a lost socket), not one that answers an error.
+  it('an insert that throws is said too, and the press, its status and its forfeits stand', async () => {
+    const said = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { db, press } = teamDoor({ teams: TAKEN_OUT() });
+    const ask = db.from.getMockImplementation()!;
+    db.from.mockImplementation((table) => {
+      const chain = ask(table);
+      if (table === 'audit_log') {
+        chain.insert.mockImplementation(() => {
+          throw new Error('socket hang up');
+        });
+      }
+      return chain;
+    });
+
+    expect(await press(WITHDRAW)).toEqual({ outStatus: 'withdrawn', forfeited: 1, broughtBack: 0 });
+    expect(writesTo(db, 'teams').map((write) => write.row)).toEqual([
+      { out_status: 'withdrawn', out_since: NOW, updated_at: NOW },
+    ]);
+    expect(writesTo(db, 'match_forfeits').filter((write) => write.op === 'insert')).toHaveLength(1);
+    expect(said).toHaveBeenCalledTimes(1);
+    expect(String(said.mock.calls[0]![0])).toContain('(the write threw)');
+    said.mockRestore();
+  });
 });
 
 describe('the reason and the outcome follow the word and the penalty ruleset', () => {
