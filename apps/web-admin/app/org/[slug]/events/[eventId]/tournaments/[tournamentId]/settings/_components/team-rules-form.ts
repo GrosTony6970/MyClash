@@ -149,9 +149,19 @@ export function capCountWords(
     : { key: 'organizer.teams.rules.capCountsSeatsDuels', values: { duels } };
 }
 
+/** The number and the name of a `seat_weapon_unknown` refusal (slice 7c, Call 69); else null. */
+export function seatWeaponUnknownOf(r: ApiFailure): { seat: number; value: string } | null {
+  if (r.kind !== 'http' || r.code !== 'seat_weapon_unknown') return null;
+  const [seat, value] = [r.details?.['seat'], r.details?.['value']];
+  return Number.isInteger(seat) && typeof value === 'string'
+    ? { seat: seat as number, value }
+    : null;
+}
+
 /**
  * A refused Team rules save, in words (Calls 39, 40): the default size against the rule names the
- * way out with its numbers; a rating rule with no weapon names the Basics tab; a refusal of the
+ * way out with its numbers; a weapon label that left the weapon list names its number (slice 7c);
+ * a rating rule with no weapon names the Basics tab; a refusal of the
  * Tournament's kind (`entrant_kind_field`: the Tournament turned individual meanwhile) says so;
  * any other 400 is a bound, never the server's English (`failureMessage` puts `validationErrors`
  * first). Null for any other answer: the caller's `failureMessage` says it.
@@ -163,6 +173,11 @@ export function teamRulesRefusal(r: ApiFailure, t: Translate): string | null {
     return values
       ? t('organizer.teams.rules.refusal.defaultSizeOutsideRule', values)
       : t('organizer.teams.rules.refusal.defaultSizeOutside');
+  }
+  const unknown = seatWeaponUnknownOf(r);
+  if (unknown) {
+    const seat = t('organizer.teams.seat', { n: unknown.seat });
+    return t('organizer.teams.seatWeapons.refusal.unknown', { seat, value: unknown.value });
   }
   if (r.code === 'team_rule_needs_weapon') return t('organizer.teams.rules.refusal.needsWeapon');
   return kindRefusal(r, t) ?? t('organizer.teams.rules.refusal.bounds');

@@ -460,6 +460,19 @@ export const organizer = {
         tournamentGone: 'Ce tournoi a été supprimé entre-temps : rechargez la page.',
       },
     },
+    // Une arme par numéro (7c ; décisions 1317, 1334) : l'onglet Règles d'équipe et Équipes.
+    seatWeapons: {
+      title: 'Arme par place',
+      help: "Une étiquette seulement : l'écran Équipes, la tablette et l'écran de la salle l'affichent à côté de chaque numéro. Un remplaçant affiche l'étiquette du numéro sous lequel il combat. Le score et les règles de note utilisent l'arme du tournoi.",
+      open: 'Nommer une arme par place',
+      pickerName: '{seat} : arme',
+      addNumber: 'Ajouter un numéro',
+      line: 'Arme par place : {list}.',
+      refusal: {
+        unknown:
+          "{seat} : « {value} » n'est plus dans la liste des armes. Choisissez-en une autre.",
+      },
+    },
   },
   penaltyReviews: {
     title: 'Révisions de pénalités',

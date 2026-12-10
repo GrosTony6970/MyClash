@@ -84,6 +84,7 @@ describe('the team bodies', () => {
       teamDuels: null,
       teamRules: null,
       weapon: null,
+      seatWeapons: [],
     });
   });
 
