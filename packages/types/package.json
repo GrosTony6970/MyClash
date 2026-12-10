@@ -182,6 +182,10 @@
       "types": "./dist/seat-weapons.d.ts",
       "default": "./dist/seat-weapons.js"
     },
+    "./team-out": {
+      "types": "./dist/team-out.d.ts",
+      "default": "./dist/team-out.js"
+    },
     "./team-swap": {
       "types": "./dist/team-swap.d.ts",
       "default": "./dist/team-swap.js"

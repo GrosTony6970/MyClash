@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { teamOutStatusOf, type TeamOutStatus } from '@myclash/types/team-out';
 import type { TeamComposition } from '@myclash/types/team-rules';
 import type { TeamWire } from '@myclash/types/team-view';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
@@ -19,7 +20,7 @@ import { personName } from '../referees/referee-match-assignments';
  * (`inListChunks`): rule 8 must never miss a team.
  */
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 /** One named member, as the roster holds it. */
 export interface RosterMember {
@@ -49,6 +50,8 @@ export interface TeamRoster {
   seed: number | null;
   color: string | null;
   logoUrl: string | null;
+  /** Null while the team is in; else the organiser's word for it out (slice 8, ruling 1341). */
+  outStatus: TeamOutStatus | null;
   members: RosterMember[];
 }
 
@@ -82,6 +85,8 @@ interface TeamRow extends Record<string, unknown> {
   seed: number | null;
   color: string | null;
   logo_url: string | null;
+  /** Read through `teamOutStatusOf`: anything but the two words is "in". */
+  out_status: unknown;
   team_slots: SlotRow[] | null;
 }
 
@@ -197,6 +202,7 @@ function rosterOf(row: TeamRow): TeamRoster {
     seed: row.seed,
     color: row.color,
     logoUrl: row.logo_url,
+    outStatus: teamOutStatusOf(row.out_status),
     members: members.sort(bySlotThenName),
   };
 }
@@ -259,5 +265,6 @@ export function teamWireOf(roster: TeamRoster, composition: TeamComposition | nu
     })),
     unchecked: uncheckedTeam(roster),
     composition,
+    outStatus: roster.outStatus,
   };
 }

@@ -18,6 +18,7 @@ const elsewhere: TeamRoster = {
   seed: null,
   color: null,
   logoUrl: null,
+  outStatus: null,
   members: [],
 };
 

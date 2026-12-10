@@ -35,6 +35,7 @@ const lyon: Team = {
   ],
   unchecked: true,
   composition: null,
+  outStatus: null,
 };
 const form = (size: string, members = lyon.members): TeamForm => ({
   name: 'Lyon',

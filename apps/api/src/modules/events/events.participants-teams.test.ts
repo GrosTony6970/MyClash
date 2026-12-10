@@ -290,7 +290,7 @@ describe('GET /events/:eventSlug/participants lists the team members (ruling 124
     // filter runs on `retired_at`, read here.
     expect(new Set(selectsFor(db.from, 'teams'))).toEqual(
       new Set([
-        'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))',
+        'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))',
       ]),
     );
     // The individual and the draft Tournament are not asked.

@@ -54,6 +54,7 @@ const roster = (teamId: string, size: number, members: RosterMember[]): TeamRost
   seed: null,
   color: null,
   logoUrl: null,
+  outStatus: null,
   members,
 });
 

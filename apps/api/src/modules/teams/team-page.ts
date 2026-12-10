@@ -42,6 +42,8 @@ export function publicTeamOf(roster: TeamRoster): PublicTeam {
     captainName: roster.members.find((member) => member.captain)?.name ?? null,
     // The roster's order: the Slot holders by number, then the Reserves (`teamRostersOf`).
     members: roster.members.map(({ name, position, captain }) => ({ name, position, captain })),
+    // An out team stays on the public lists, marked (ruling 1343).
+    outStatus: roster.outStatus,
   };
 }
 

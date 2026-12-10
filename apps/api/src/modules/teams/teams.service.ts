@@ -47,8 +47,11 @@ interface TeamRow {
   logo_url: string | null;
 }
 
-/** A team as a create or a save answers it: the list's team without its members or verdict. */
-export type TeamView = Omit<TeamWire, 'members' | 'unchecked' | 'composition'>;
+/**
+ * A team as a create or a save answers it: the list's team without its members, verdict or out
+ * status (slice 8, Call 98: the screen reads the list again after every write).
+ */
+export type TeamView = Omit<TeamWire, 'members' | 'unchecked' | 'composition' | 'outStatus'>;
 
 /** The Tournament columns a team create reads. */
 interface TournamentRow {

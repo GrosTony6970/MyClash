@@ -9,6 +9,7 @@
  * (`PublicTeamOnPage.sideId`), for its live refresh. A bout's travels as `PublicTeamBout.matchId`.
  * Neither is shown.
  */
+import type { TeamOutStatus } from './team-out';
 
 /** What one row scored and took in one round of the bout. */
 export interface ScorerRound {
@@ -132,6 +133,11 @@ export interface PublicTeam {
   captainName: string | null;
   /** The live members: the Slot holders by number, then the Reserves. */
   members: PublicTeamMember[];
+  /**
+   * Null while the team is in; else the organiser's word for it out (ruling 1341). An out team
+   * stays on the public lists, marked (ruling 1343).
+   */
+  outStatus: TeamOutStatus | null;
 }
 
 /** One bout of the team, from the team's side. */

@@ -46,7 +46,7 @@ const EVENT_TOURNAMENTS =
   'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules';
 const JUDGE_TOURNAMENT = 'id, weapon, team_rules, ruleset_config';
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 const ROSTER_QUALITY =
   'id, club_id, hema_ratings_id, global_person_id, global_persons(hema_ratings_id)';
 const RATING_SELECT = 'id, team_id, person_id, weapon, rating';
