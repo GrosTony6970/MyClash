@@ -55,6 +55,7 @@ const LYON: PublicTeam = {
     { name: 'Ben', position: 2, captain: false },
     { name: 'Chloé', position: null, captain: true },
   ],
+  outStatus: null,
 };
 
 const side = (sideId: string, name: string, kind: 'team' | 'individual') => ({

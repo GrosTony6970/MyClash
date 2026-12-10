@@ -94,6 +94,7 @@ const LYON: PublicTeamPage = {
       { name: 'Ben Martin', position: 2, captain: false, fighterSlug: null },
       { name: 'Chloé Martin', position: null, captain: true, fighterSlug: null },
     ],
+    outStatus: null,
   },
   bouts: [
     bout({}),
@@ -211,6 +212,15 @@ describe('the team page', () => {
       cache: 'no-store',
       headers: { cookie: 'sb-access-token=tok' },
     });
+  });
+
+  // Ruling 1343: Marc withdrew Lyon. Its page stays, its title marked.
+  it('the title of a team out holds the badge; a team still in has none', async () => {
+    serve(ok({ ...LYON, team: { ...LYON.team, outStatus: 'withdrawn' } }));
+    expect((await draw()).querySelector('h1')?.textContent?.trim()).toBe('Lyon Withdrawn');
+
+    serve(ok(LYON));
+    expect((await draw()).querySelector('h1')?.textContent?.trim()).toBe('Lyon');
   });
 
   it('a 404 is the site`s "not found"', async () => {
