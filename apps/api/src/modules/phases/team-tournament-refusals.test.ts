@@ -161,7 +161,9 @@ describe('populateBracket and reseedBracketRoundOne — a team double eliminatio
   it('populate refuses it with a 409, for the system actor too, before any slot is read', async () => {
     const { service, supabase } = makeService();
 
-    expect(await refusal(service.populateBracket('t-1', {}, 'system'))).toMatchObject({
+    expect(
+      await refusal(service.populateBracket('t-1', {}, 'system', { seats: 'keep-seated' })),
+    ).toMatchObject({
       reason: 'team_tournament_not_supported',
     });
     expect(queriedTables(supabase.from)).toEqual(['phases']);

@@ -119,6 +119,9 @@
     // The database's stamp of a bout's rules for a test's seeded Tournaments (0229). Imported by
     // tests and nothing else.
     "src/modules/phases/match-rules.fixtures.ts",
+    // The bracket seeded by Pool rank while a Fighter is out (slice 8, D5), shared by its two
+    // test files. It imports vitest.
+    "src/modules/phases/phases.seeding-out.fixtures.ts",
     // A bout under its Tournament's forfeit rules, shared by the rules and draw tests (C5).
     // Imported by tests and nothing else.
     "src/modules/matches/match-forfeits.rules.fixtures.ts",

@@ -1,0 +1,245 @@
+/**
+ * A bracket filled by Pool rank while a Fighter is out (slice 8, D5; rulings 1342, 1351, 1354,
+ * 1364; Call 90): an out Fighter gives her seat only when a Fighter still in can take it; the
+ * seats keep the rank order; the automatic re-fill keeps a seated out Fighter, the organiser's
+ * button and the reseed do not; a double-elimination bracket moves nobody. Each case where the
+ * base answered otherwise says what it answered.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  filtersFor,
+  queriedTables,
+  selectsFor,
+  writesTo,
+} from '../../common/testing/supabase-chain';
+import {
+  ANNA_REPLACED,
+  BASE_4,
+  BASE_8,
+  BEN_REPLACED,
+  CHLOE_REPLACED,
+  FIELD,
+  FOUR,
+  r1Slots,
+  seat,
+  seedingWorld,
+  slotWrites,
+  T,
+  without,
+} from './phases.seeding-out.fixtures';
+
+type World = ReturnType<typeof seedingWorld>;
+
+/** The automatic re-fill, as `maybePopulateBracket` sends it after a Pool bout. */
+const refill = ({ service }: World, dto = {}) =>
+  service.populateBracket(T, dto, 'system', { silentIfGateNotMet: true, seats: 'keep-seated' });
+/** The organiser's "Auto-populate bracket". */
+const button = ({ service }: World) =>
+  service.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
+/** "Re-seed by Pool rank". */
+const reseed = ({ service }: World) =>
+  service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'by-pool-rank' });
+
+describe('the fill gives an out Fighter’s seat to a Fighter still in (ruling 1364)', () => {
+  it('12 for a bracket of 8, Chloé (3rd) withdrawn: Ivan (9th) seated, every seed below her up one', async () => {
+    const world = seedingWorld({ size: 8, out: { chloe: 'withdrawn' } });
+    await refill(world);
+    // Base: BASE_8, Chloé at seed 3 and Ivan out of the bracket.
+    expect(slotWrites(world.db)).toEqual(CHLOE_REPLACED);
+  });
+
+  it('4 for a bracket of 4, Anna (1st) withdrawn: nobody can replace her, she keeps seed 1', async () => {
+    const world = seedingWorld({ size: 4, field: FOUR, out: { anna: 'withdrawn' } });
+    await refill(world);
+    // As the base: R1P1 Anna v Dan. Not a bye at seed 4, not Anna at seed 4.
+    expect(slotWrites(world.db)).toEqual(BASE_4);
+  });
+
+  it('a Disqualified Fighter gives her seat as a Withdrawn one does', async () => {
+    const world = seedingWorld({ size: 8, out: { chloe: 'disqualified' } });
+    await refill(world);
+    expect(slotWrites(world.db)).toEqual(CHLOE_REPLACED);
+  });
+
+  it('nobody out: the base’s plan', async () => {
+    const world = seedingWorld({ size: 8 });
+    await refill(world);
+    expect(slotWrites(world.db)).toEqual(BASE_8);
+  });
+});
+
+describe('top 2 of each Pool: an out Fighter is replaced inside her Pool', () => {
+  const TOP_2 = { seedingMode: 'top-n-per-pool', topNPerPool: 2 } as const;
+
+  it('Pool A Anna (out), Ben, Chloé; Pool B Dan, Eve: Pool A sends Ben and Chloé', async () => {
+    const world = seedingWorld({
+      size: 4,
+      pools: [
+        ['anna', 'ben', 'chloe'],
+        ['dan', 'eve'],
+      ],
+      out: { anna: 'withdrawn' },
+    });
+    await refill(world, TOP_2);
+    // Base: Anna 1 (slot 1 Anna v Ben), Chloé out of the bracket.
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'ben', 'chloe'),
+      seat('slot-2', 'dan', 'eve'),
+    ]);
+  });
+
+  it('Pool A of two, Anna (out) and Ben: nobody in Pool A can replace her', async () => {
+    const world = seedingWorld({
+      size: 4,
+      pools: [
+        ['anna', 'ben'],
+        ['dan', 'eve'],
+      ],
+      out: { anna: 'withdrawn' },
+    });
+    await refill(world, TOP_2);
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'anna', 'ben'),
+      seat('slot-2', 'dan', 'eve'),
+    ]);
+  });
+});
+
+describe('the automatic re-fill keeps a seated out Fighter (ruling 1351)', () => {
+  it('Ben withdrawn after the fill, a Pool bout completed again: Ben keeps seed 2', async () => {
+    const world = seedingWorld({ size: 8, stored: FIELD, out: { ben: 'withdrawn' } });
+    await refill(world);
+    expect(slotWrites(world.db)).toEqual(BASE_8);
+  });
+
+  it('Anna withdrawn before the fill (replaced, not seated): the re-fill still replaces her', async () => {
+    const world = seedingWorld({ size: 8, stored: without('anna'), out: { anna: 'withdrawn' } });
+    await refill(world);
+    // Base: Anna back at seed 1, every seed moved down one.
+    expect(slotWrites(world.db)).toEqual(ANNA_REPLACED);
+  });
+
+  it('nobody out: the base’s slot writes', async () => {
+    const world = seedingWorld({ size: 8, stored: FIELD });
+    await refill(world);
+    expect(slotWrites(world.db)).toEqual(BASE_8);
+  });
+
+  it('a reserve on Anna’s slot, Anna out by her no-show: she is not seated, so she is replaced', async () => {
+    // Call 90's named edge: the slot names Mia, the reserve; the plan writes over her.
+    const slots = r1Slots(8, FIELD);
+    slots[0] = { ...slots[0], registration_a_id: 'mia' };
+    const world = seedingWorld({ size: 8, slots, out: { anna: 'withdrawn' } });
+    await refill(world);
+    // Base: Anna written back over the reserve (BASE_8).
+    expect(slotWrites(world.db)).toEqual(ANNA_REPLACED);
+  });
+
+  it('Anna replaced, then brought back: she takes seed 1 again and Ivan leaves', async () => {
+    const world = seedingWorld({ size: 8, stored: without('anna') });
+    await refill(world);
+    expect(slotWrites(world.db)).toEqual(BASE_8);
+  });
+
+  it('… but once a first-round bout runs, the re-fill refuses as at the base', async () => {
+    const world = seedingWorld({ size: 8, stored: without('anna'), running: ['slot-2'] });
+    await expect(refill(world)).resolves.toMatchObject({ skipped: 'r1_already_started' });
+    expect(slotWrites(world.db)).toEqual([]);
+  });
+});
+
+describe('the organiser’s button ranks every out Fighter as movable (rulings 1351, 1364)', () => {
+  it('Ben out after the fill, a bracket of 8: Ben replaced, Ivan seated', async () => {
+    const world = seedingWorld({ size: 8, stored: FIELD, out: { ben: 'withdrawn' } });
+    await button(world);
+    expect(slotWrites(world.db)).toEqual(BEN_REPLACED);
+  });
+
+  it('Ben out after the fill, 4 for a bracket of 4: nobody can replace him, he stays', async () => {
+    const world = seedingWorld({ size: 4, field: FOUR, stored: FOUR, out: { ben: 'withdrawn' } });
+    await button(world);
+    expect(slotWrites(world.db)).toEqual(BASE_4);
+  });
+});
+
+describe('the reseed by Pool rank ranks every out Fighter as movable', () => {
+  it('Chloé out: the populate’s plan, Ivan seated', async () => {
+    const world = seedingWorld({ size: 8, stored: FIELD, out: { chloe: 'withdrawn' } });
+    await reseed(world);
+    expect(slotWrites(world.db)).toEqual(CHLOE_REPLACED);
+  });
+
+  it('4 for a bracket of 4, Anna out: the populate’s plan, Anna at seed 1', async () => {
+    const world = seedingWorld({ size: 4, field: FOUR, stored: FOUR, out: { anna: 'withdrawn' } });
+    await reseed(world);
+    expect(slotWrites(world.db)).toEqual(BASE_4);
+  });
+
+  it('Ben (seed 2) withdrawn after the fill: the reseed gives his seat to Ivan', async () => {
+    const world = seedingWorld({ size: 8, stored: FIELD, out: { ben: 'withdrawn' } });
+    await reseed(world);
+    // Base: BASE_8, Ben kept.
+    expect(slotWrites(world.db)).toEqual(BEN_REPLACED);
+  });
+});
+
+describe('ruling 1354: a double-elimination bracket moves nobody', () => {
+  it('Anna out before the fill: the re-fill and the reseed seed her at 1, as the base', async () => {
+    const setup = { type: 'double_elim', size: 8, out: { anna: 'withdrawn' } } as const;
+    const filled = seedingWorld(setup);
+    await refill(filled);
+    expect(slotWrites(filled.db)).toEqual(BASE_8);
+
+    const reseeded = seedingWorld({ ...setup, stored: FIELD });
+    await reseed(reseeded);
+    expect(slotWrites(reseeded.db)).toEqual(BASE_8);
+    // No out read: nothing could move.
+    expect(selectsFor(reseeded.db.from, 'registrations')).toEqual([]);
+  });
+});
+
+describe('the out read (Call 90)', () => {
+  it('Pools not finished: the re-fill reads no Registration at all', async () => {
+    const world = seedingWorld({ size: 8, poolsOpen: true, out: { chloe: 'withdrawn' } });
+    await expect(refill(world)).resolves.toMatchObject({ skipped: 'pools_not_finished' });
+    expect(queriedTables(world.db.from)).not.toContain('registrations');
+  });
+
+  it('nobody out: the base’s reads plus the one out read, and the base’s writes', async () => {
+    const world = seedingWorld({ size: 8 });
+    await refill(world);
+
+    // Each slot: its write, its bout read, its bout's write.
+    const eachSlot = ['bracket_slots', 'matches', 'matches'];
+    expect(queriedTables(world.db.from)).toEqual([
+      'phases', // the bracket
+      'bracket_slots', // its first-round slots
+      'matches', // a first-round bout started?
+      'phases', // the Pool phase
+      'registrations', // NEW: who is out, how "nobody" is known
+      'phases', // the config, written first
+      ...eachSlot,
+      ...eachSlot,
+      ...eachSlot,
+      ...eachSlot,
+      'audit_log',
+    ]);
+    expect(selectsFor(world.db.from, 'registrations')).toEqual(['id']);
+    expect(filtersFor(world.db.from, 'registrations', 'eq')).toEqual([['tournament_id', T]]);
+    expect(filtersFor(world.db.from, 'registrations', 'in')).toEqual([
+      ['status', ['withdrawn', 'disqualified']],
+    ]);
+    expect(filtersFor(world.db.from, 'registrations', 'order')).toEqual([
+      ['id', { ascending: true }],
+    ]);
+    expect(writesTo(world.db, 'bracket_slots').map((w) => w.row)).toEqual(
+      BASE_8.map(([, row]) => row),
+    );
+  });
+
+  it('never on a double-elimination bracket', async () => {
+    const world = seedingWorld({ type: 'double_elim', size: 8, out: { anna: 'withdrawn' } });
+    await refill(world);
+    expect(selectsFor(world.db.from, 'registrations')).toEqual([]);
+  });
+});

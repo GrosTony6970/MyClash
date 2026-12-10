@@ -138,6 +138,8 @@ function completion(
 }
 
 const NOT_YET = { skipped: 'pools_not_finished', moved: false };
+/** The automatic fill keeps a seated out Fighter's seat (ruling 1351). */
+const AUTOMATIC_FILL = { silentIfGateNotMet: true, seats: 'keep-seated' };
 const failingPopulate = () => ({ populateBracket: vi.fn(() => Promise.reject(SLOT_FAULT)) });
 
 describe('the auto-populate after the last Pool bout fails (ruling 1176)', () => {
@@ -148,9 +150,7 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
 
     await expect(service.onMatchCompleted('m-pool')).resolves.toBe(false);
 
-    expect(phases.populateBracket).toHaveBeenCalledWith(T, {}, 'system', {
-      silentIfGateNotMet: true,
-    });
+    expect(phases.populateBracket).toHaveBeenCalledWith(T, {}, 'system', AUTOMATIC_FILL);
     expect(reported.mock.calls).toEqual([[SLOT_FAULT, DOOR]]);
     expect(errors).toEqual([
       'Auto-populate after bout m-pool failed: the write of bracket_slots: no code',
@@ -376,7 +376,7 @@ describe('a bye that could not advance reaches the populate (ruling 1162)', () =
   it("an organiser's click gets the fault (a 500), and no audit line says it was populated", async () => {
     const { supabase, phases } = seeding(failingByes().advance);
 
-    const click = phases.populateBracket(T, {}, 'user-1');
+    const click = phases.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
 
     await expect(click).rejects.toThrow(BYE_FAULT);
     await expect(click).rejects.not.toBeInstanceOf(HttpException);

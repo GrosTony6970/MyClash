@@ -112,7 +112,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
   it('seeds both slots when every call answers (the fixture the cases below break)', async () => {
     const { service, supabase, advanceByeSlots } = makeService({});
 
-    const result = await service.populateBracket(T, {}, 'system');
+    const result = await service.populateBracket(T, {}, 'system', { seats: 'keep-seated' });
 
     expect(result).toMatchObject({ slotsSeeded: 2, source: 'registration-seed' });
     expect(writesTo(supabase, 'bracket_slots')).toHaveLength(2);
@@ -129,9 +129,9 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     // The started read fails; were it taken as "none started", the reads after it answer.
     const { service, supabase } = makeService({ matches: [TIMEOUT, NONE] });
 
-    await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the read of matches: query_canceled (57014)'),
-    );
+    await expect(
+      service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }),
+    ).rejects.toThrow(new OwnWordsError('the read of matches: query_canceled (57014)'));
     expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
     expect(writesTo(supabase, 'matches')).toEqual([]);
   });
@@ -140,9 +140,9 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     quietFailedCalls();
     const { service, supabase } = makeService({ bracket_slots: [NO_ANSWER, NONE] });
 
-    await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the read of bracket_slots: no code'),
-    );
+    await expect(
+      service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }),
+    ).rejects.toThrow(new OwnWordsError('the read of bracket_slots: no code'));
     expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
     expect(writesTo(supabase, 'phases')).toEqual([]);
   });
@@ -152,7 +152,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     const { service, supabase } = makeService({ phases: [NO_ANSWER, NONE] });
 
     await expect(
-      service.populateBracket(T, {}, 'system', { silentIfGateNotMet: true }),
+      service.populateBracket(T, {}, 'system', { silentIfGateNotMet: true, seats: 'keep-seated' }),
     ).rejects.toThrow(new OwnWordsError('the read of phases: no code'));
     expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
   });
@@ -161,9 +161,9 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     quietFailedCalls();
     const { service, supabase } = makeService({ registrations: TIMEOUT });
 
-    await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the read of registrations: query_canceled (57014)'),
-    );
+    await expect(
+      service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }),
+    ).rejects.toThrow(new OwnWordsError('the read of registrations: query_canceled (57014)'));
     expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
   });
 
@@ -174,9 +174,9 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
       matches: [{ data: [], error: null }, NO_ANSWER, NONE],
     });
 
-    await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the read of matches: no code'),
-    );
+    await expect(
+      service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }),
+    ).rejects.toThrow(new OwnWordsError('the read of matches: no code'));
     expect(writesTo(supabase, 'matches')).toEqual([]);
   });
 
@@ -202,9 +202,9 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     quietFailedCalls();
     const { service, supabase, advanceByeSlots } = makeService({ matches });
 
-    await expect(service.populateBracket(T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the write of matches: no code'),
-    );
+    await expect(
+      service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }),
+    ).rejects.toThrow(new OwnWordsError('the write of matches: no code'));
     // The draw's config is stored first, so the next populate draws the same bracket.
     expect(writesTo(supabase, 'phases')).toHaveLength(1);
     expect(advanceByeSlots).not.toHaveBeenCalled();
@@ -220,7 +220,7 @@ describe('populateBracket — a failed database call stops the seeding (ruling 1
     });
 
     await expect(
-      service.populateBracket(T, {}, 'system', { silentIfGateNotMet: true }),
+      service.populateBracket(T, {}, 'system', { silentIfGateNotMet: true, seats: 'keep-seated' }),
     ).rejects.toThrow(new OwnWordsError('the write of phases: no code'));
     expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
     expect(writesTo(supabase, 'matches')).toEqual([]);

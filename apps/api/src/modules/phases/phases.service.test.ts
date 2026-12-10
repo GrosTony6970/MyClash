@@ -3032,7 +3032,7 @@ describe('PhasesService', () => {
 
       const restamped = insertsWhenRestamped(supabase);
 
-      await svc.populateBracket('tournament-1', {}, 'system');
+      await svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' });
 
       // Once, after the last bout is written (R3).
       expect(restamped).toEqual([boutsInserted(supabase)]);
@@ -3101,7 +3101,7 @@ describe('PhasesService', () => {
         audit_log: { rows: [] },
       });
 
-      await svc.populateBracket('tournament-1', {}, 'system');
+      await svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' });
 
       expect(selectsFor(supabase.from, 'registrations')).toEqual(['id, seed, bib_number']);
       const seated = writesTo(supabase, 'bracket_slots').map((write) => [
@@ -3210,9 +3210,9 @@ describe('PhasesService', () => {
         makePoolStandingsMock({ pools: [] }),
       );
 
-      await expect(svc.populateBracket('tournament-1', {}, 'system')).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' }),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('returns source="registration-seed" for straight-to-bracket tournaments', async () => {
@@ -3223,7 +3223,9 @@ describe('PhasesService', () => {
         { id: 'r2', seed: 2, bib_number: null },
       ]);
 
-      const result = await svc.populateBracket('tournament-1', {}, 'system');
+      const result = await svc.populateBracket('tournament-1', {}, 'system', {
+        seats: 'keep-seated',
+      });
       expect(result.source).toBe('registration-seed');
     });
 
@@ -3254,7 +3256,9 @@ describe('PhasesService', () => {
       );
       const { svc } = populateService([POOL_PHASE, BRACKET_PHASE], poolStandings);
 
-      const result = await svc.populateBracket('tournament-1', {}, 'system');
+      const result = await svc.populateBracket('tournament-1', {}, 'system', {
+        seats: 'keep-seated',
+      });
       expect(result.source).toBe('pool-standings');
     });
   });

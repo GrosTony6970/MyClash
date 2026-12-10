@@ -569,8 +569,9 @@ export class MatchCompletionService {
       if (type !== 'pool' && type !== 'swiss') return false;
       tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
       if (!tournamentId) return false;
-      const silent = { silentIfGateNotMet: true };
-      return (await this.phases.populateBracket(tournamentId, {}, 'system', silent)).moved;
+      // An out Fighter who holds a seeded slot keeps it on this re-fill (ruling 1351).
+      const options = { silentIfGateNotMet: true, seats: 'keep-seated' } as const;
+      return (await this.phases.populateBracket(tournamentId, {}, 'system', options)).moved;
     } catch (fault) {
       await this.bracketNotFilled(matchId, tournamentId, fault);
       return false;

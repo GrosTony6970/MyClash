@@ -14,7 +14,8 @@ import { databaseFailed } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
-async function orRefused<T>(read: Promise<T>): Promise<T> {
+/** A paged read whose refused page answers through `databaseFailed`. */
+export async function orRefused<T>(read: Promise<T>): Promise<T> {
   try {
     return await read;
   } catch (err) {

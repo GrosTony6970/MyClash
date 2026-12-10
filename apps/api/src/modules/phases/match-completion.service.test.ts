@@ -80,6 +80,7 @@ describe('MatchCompletionService.onMatchCompleted', () => {
     // silentIfGateNotMet: populate itself decides whether the pools are done.
     expect(phases.populateBracket).toHaveBeenCalledWith('t1', {}, 'system', {
       silentIfGateNotMet: true,
+      seats: 'keep-seated',
     });
   });
 

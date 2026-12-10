@@ -147,7 +147,7 @@ describe('populateBracket — a team Tournament', () => {
       standings,
     );
 
-    const result = await service.populateBracket(TEAM_T, {}, 'system');
+    const result = await service.populateBracket(TEAM_T, {}, 'system', { seats: 'keep-seated' });
 
     expect(result).toMatchObject({ source: 'pool-standings', slotsSeeded: 2 });
     expect(slotWrites(supabase)).toEqual({
@@ -198,7 +198,7 @@ describe('populateBracket — a team Tournament', () => {
         teams: { rows: [OTHER_TEAM, ...teams] },
       });
 
-      const result = await service.populateBracket(TEAM_T, {}, 'system');
+      const result = await service.populateBracket(TEAM_T, {}, 'system', { seats: 'keep-seated' });
 
       expect(result).toMatchObject({ source: 'registration-seed', slotsSeeded: 2 });
       expect(slotWrites(supabase)).toEqual(placed);
@@ -222,9 +222,9 @@ describe('populateBracket — a team Tournament', () => {
       teams: { rows: [team('team-a', 1, '07'), team('team-b', 2, '08')] },
     });
 
-    await expect(service.populateBracket(TEAM_T, {}, 'system')).rejects.toThrow(
-      new OwnWordsError('the read of phases: no code'),
-    );
+    await expect(
+      service.populateBracket(TEAM_T, {}, 'system', { seats: 'keep-seated' }),
+    ).rejects.toThrow(new OwnWordsError('the read of phases: no code'));
     expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
   });
 
@@ -249,8 +249,8 @@ describe('populateBracket — a team Tournament', () => {
 
     const first = draw();
     const second = draw();
-    await first.service.populateBracket(TEAM_T, {}, 'system');
-    await second.service.populateBracket(TEAM_T, {}, 'system');
+    await first.service.populateBracket(TEAM_T, {}, 'system', { seats: 'keep-seated' });
+    await second.service.populateBracket(TEAM_T, {}, 'system', { seats: 'keep-seated' });
 
     // The draw `rankRandom` makes from the seed: rank K to the side of seed K.
     const byRank = new Map(

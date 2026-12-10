@@ -236,7 +236,7 @@ describe('a team bracket seeded by rating', () => {
       bracketSeed({ seedingStrategy: 'by-rating' }),
     );
 
-    const result = await service.populateBracket(TEAM_T, {}, 'system');
+    const result = await service.populateBracket(TEAM_T, {}, 'system', { seats: 'keep-seated' });
 
     expect(result).toMatchObject({ source: 'rating', slotsSeeded: 2 });
     expect(slotTeams(supabase)).toEqual({
