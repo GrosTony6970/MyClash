@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`60` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`61` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -136,6 +136,7 @@ the pass/fail record.
 | `58` | team duels               | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `59` | team rules               | `E2E_CLEANUP`, `E2E_HEMA_SNAPSHOT`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                               |
 | `60` | team women               | `E2E_CLEANUP`, `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_FIGHTER_B_EMAIL`, `E2E_FIGHTER_B_PASSWORD`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                 |
+| `61` | team seat weapons        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 
 </div>
 
@@ -1635,6 +1636,34 @@ break that turns it red.
   case of the claim check is the proof.
 - Each run makes its own Event, flipped to `test` after (or deleted with `E2E_CLEANUP=1`).
 
+## A weapon label per seat, from the tab to the TV (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/61-team-seat-weapons.spec.ts` names a weapon
+per number on a team Tournament (slice 7c) and reads it on every screen that shows it. Lyon (Anna
+1, Ben 2, Chloé 3; Reserve Dan) meets Paris (Xavier 1, Yann 2, Zoé 3); the list is 1 Longsword, 2
+Rapier, 3 Sabre. The label decides nothing: each step reads what a screen shows. Each test names
+the break that turns it red.
+
+| step | what it proves                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------- |
+| 1    | the closed block reads no weapon list; "Name a weapon per seat" reads it once; a null entry round-trips |
+| 1    | a save of labels alone sends no `teamRules` key                                                         |
+| 2    | the Teams screen's line "Weapon per seat: …"; Lyon's dialog, "Fighter 2" shows "Rapier"                 |
+| 3    | the pad online, "Who fights? Duel 1 of 3": Anna, Xavier and Dan (as 1) show "Longsword"                 |
+| 4    | no network, the page reloaded onto the tablet's copy: duel 2 shows "Rapier", Dan as 2                   |
+| 5    | the TV: "Rapier" under "On piste: Ben"; at 1920×1080 the corner's lines end on the screen               |
+| 5    | a survivor bout's fullest corner (label, "next", "1 of 3 out") at 1920×1080 ends on the screen too      |
+| 6    | a relay: Dan came on as 1, Anna came back, Ben (2) is on; "Change fighter" lists Dan as 1, "Longsword"  |
+| 7    | the blind Order: "Number 2" shows "Rapier"; Chloé moved to the top, "Number 3" shows "Sabre"            |
+
+- **Short team names.** Steps 1-5 rename the bout's two teams "Lyon" and "Paris", the ordinary case
+  of ruling 1304: a long name that wraps pushes the corner past a 1080-px screen by design. Each TV
+  measure logs its bottoms (px) and saves a screenshot in the test's output folder.
+- **A hit after each change.** Step 6 scores a hit after each "Change fighter": a change with no
+  hit since is a correction of the one before (ruling 1187), not a new one.
+- Steps 1-5 make their own Event, published for the TV, flipped to `test` after (or deleted with
+  `E2E_CLEANUP=1`); steps 6 and 7 use the run's Event.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1722,6 +1751,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 58  | A series of duels, pad to public page   | `58-team-duels.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 59  | Team rules, from the tab to the pad     | `59-team-rules.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), `E2E_HEMA_SNAPSHOT` |
 | 60  | The women rule and who may read it      | `60-team-women.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), fighter accounts    |
+| 61  | A weapon label per seat, tab to TV      | `61-team-seat-weapons.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
