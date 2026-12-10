@@ -173,8 +173,14 @@ test.describe.serial('mcp connector', () => {
     expect(hello.serverInfo.name).toBe('myclash');
 
     const listed = await rpc<{ tools: { name: string }[] }>('tools/list', {});
+    // Every tool `buildMcpServer` registers, to every caller: each checks rights when called.
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual([
+      'apply_referee_assignment',
       'compare_clubs',
+      'draft_bracket',
+      'draft_match_schedule',
+      'draft_pools',
+      'draft_tournament',
       'estimate_pool_completion',
       'event_info',
       'event_schedule',
@@ -193,6 +199,7 @@ test.describe.serial('mcp connector', () => {
       'my_stats',
       'my_upcoming',
       'my_workshops',
+      'preview_referee_assignment',
       'rank_fighters',
       'tournament_standings',
       'whoami',
@@ -257,8 +264,10 @@ test.describe.serial('mcp connector', () => {
     );
     const { challenge } = pkce();
     await openConsent(page, server, stranger, 'https://evil.example/cb', challenge, 'stranger');
-    await expect(page.getByRole('alert')).toContainText('MyClash only connects to Claude');
-    await expect(page.getByRole('alert')).toContainText('evil.example');
+    // The card's alert, by its words: Next's route announcer is an alert too.
+    const refusal = page.getByRole('alert').filter({ hasText: 'MyClash only connects to Claude' });
+    await expect(refusal).toBeVisible();
+    await expect(refusal).toContainText('evil.example');
     await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   });
 
