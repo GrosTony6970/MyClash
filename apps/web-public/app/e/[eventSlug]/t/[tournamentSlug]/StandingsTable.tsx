@@ -17,6 +17,8 @@ import { TournamentColorDot, isOwnSide } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './page';
+import { teamOutStatusOf } from '@myclash/types/team-out';
+import { TeamOutBadge } from '../../_components/TeamOutBadge';
 
 interface Props {
   poolId: string;
@@ -196,6 +198,13 @@ export function StandingsTable({
                       {/* A team's colour chip by its name (call 6); a Fighter has none. */}
                       <TournamentColorDot color={row.colour} size="em" />
                       {sideName(row.fighterName, teamHrefs?.[row.entrantId])}
+                      {/* An out team keeps its row, marked (ruling 1348); a Fighter's is as it was. */}
+                      {teamOutStatusOf(row.outStatus) && (
+                        <>
+                          {' '}
+                          <TeamOutBadge outStatus={row.outStatus} t={t} />
+                        </>
+                      )}
                       {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                     </p>
                     {row.clubName && <p className="text-xs text-muted">{row.clubName}</p>}

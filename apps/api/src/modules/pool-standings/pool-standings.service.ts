@@ -144,8 +144,8 @@ export class PoolStandingsService {
         // `persons` has no `display_name` column — that lives on
         // `global_persons`. Compose the visible name from given+family
         // in computeRows below.
-        // A seat holds a Registration or a team (0282).
-        'id, name, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
+        // A seat holds a Registration or a team (0282); a team's out status marks its row (1348).
+        'id, name, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))',
       )
       .eq('phase_id', phaseId)
       .order('sort_order', { ascending: true });

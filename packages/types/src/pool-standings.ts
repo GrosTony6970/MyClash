@@ -11,6 +11,7 @@
  * in an individual Tournament, a team id in a team Tournament's Pools. Swiss has no team path.
  */
 import type { StandingsRow } from '@myclash/rules/results';
+import type { TeamOutStatus } from './team-out';
 
 /** What every standings row carries, pool or Swiss. */
 export type StandingsWireRow = StandingsRow;
@@ -24,6 +25,11 @@ export interface PoolStandingsRow extends StandingsWireRow {
   /** One of the colour names of `TOURNAMENT_COLORS`, or none. */
   colour: string | null;
   logoUrl: string | null;
+  /**
+   * A team's out status (ruling 1348): its standings row shows the word. Always null on a
+   * Fighter's row: the standings never read a Fighter's status.
+   */
+  outStatus: TeamOutStatus | null;
 }
 
 /**

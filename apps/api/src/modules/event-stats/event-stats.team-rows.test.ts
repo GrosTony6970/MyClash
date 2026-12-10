@@ -5,7 +5,8 @@ import { EventStatsService } from './event-stats.service';
 
 /**
  * The statistics page's standings are the pool-standings rows (`PoolStandingsRow`, one owner). A
- * team row keeps its kind, colour and logo, and every row keeps its status, through the detail.
+ * team row keeps its kind, colour, logo and out status, and every row keeps its status, through the
+ * detail.
  */
 
 const TEAM: PoolStandingsRow = {
@@ -18,6 +19,7 @@ const TEAM: PoolStandingsRow = {
   kind: 'team',
   colour: 'teal',
   logoUrl: 'https://cdn/lyon.png',
+  outStatus: null,
 };
 const FIGHTER: PoolStandingsRow = {
   rank: 2,
@@ -29,6 +31,7 @@ const FIGHTER: PoolStandingsRow = {
   kind: 'individual',
   colour: null,
   logoUrl: null,
+  outStatus: null,
 };
 
 function serviceWith(rows: PoolStandingsRow[]) {
@@ -65,5 +68,14 @@ describe('the tournament statistics detail', () => {
     const detail = await service.getTournamentDetail('e1', 't1', 'user-1');
 
     expect(detail.standings.rows).toEqual([TEAM, FIGHTER]);
+  });
+
+  // Ruling 1348: Marc withdrew Lyon; its row keeps the word (the statistics view does not draw it).
+  it("passes an out team's word through", async () => {
+    const service = serviceWith([{ ...TEAM, outStatus: 'withdrawn', decidingTiebreak: null }]);
+
+    const detail = await service.getTournamentDetail('e1', 't1', 'user-1');
+
+    expect(detail.standings.rows).toEqual([{ ...TEAM, outStatus: 'withdrawn' }]);
   });
 });

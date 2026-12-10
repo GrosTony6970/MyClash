@@ -158,7 +158,7 @@ describe('getPoolStandings — a Pool of teams', () => {
     await service.getPoolStandings('t-team', 'overall');
 
     expect(selectsFor(supabase.from, 'pools')).toEqual([
-      'id, name, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
+      'id, name, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))',
     ]);
     expect(selectsFor(supabase.from, 'matches')).toEqual([
       'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason, rounds_json, current_round',
