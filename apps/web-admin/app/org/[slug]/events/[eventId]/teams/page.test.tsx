@@ -48,7 +48,7 @@ describe('the Teams page', () => {
   it('lists the teams of the team Tournament: logo, name, size, seed', async () => {
     await open();
     const rows = [...body().querySelectorAll('[data-testid="team-row"]')];
-    expect(rows.map((r) => r.textContent)).toEqual(['Lyon Blades31EditDelete']);
+    expect(rows.map((r) => r.textContent)).toEqual(['Lyon Blades31EditTake outDelete']);
     expect(rows[0]!.querySelector('img')?.getAttribute('src')).toBe('http://img.test/lyon.png');
     // One team Tournament: no tabs to pick it.
     expect(body().querySelector('[role="tablist"][aria-label="Team tournaments"]')).toBeNull();

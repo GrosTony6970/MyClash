@@ -342,6 +342,19 @@ export const organizer = {
     deleteTitle: 'Delete {name}?',
     deleteBody: 'A team in a Pool with no bout leaves its Pool. This cannot be undone.',
     deleteYes: 'Delete team',
+    // A team out of its Tournament (slice 8; rulings 1337, 1341; Calls 84-86, 93, 94).
+    out: {
+      takeOut: 'Take out',
+      bringBack: 'Bring back',
+      title: 'Take {name} out of the tournament?',
+      body: 'Its unfought Pool Matches are forfeited at once: its opponents win them. A bracket Match is not forfeited: forfeit it on the bracket page if needed. The team stays on every list, marked.',
+      legend: 'Show the team as',
+      withdrawn: 'Withdrawn',
+      disqualified: 'Disqualified',
+      confirm: 'Take out',
+      outDone: '{name} is out of the tournament. Pool Matches forfeited: {count}.',
+      backDone: '{name} is back in. Pool Matches given back: {count}.',
+    },
     refusal: {
       tournamentFull: 'This tournament has its maximum number of teams.',
       nameTaken: 'Another team of this tournament has this name.',
@@ -361,6 +374,10 @@ export const organizer = {
       boutRunning: 'A bout of this team is running: its members cannot change now.',
       teamGone: 'This team was deleted meanwhile: reload the page.',
       teamIsOut: 'This team is out of the tournament: bring it back before placing it in a Pool.',
+      withdrawBoutRunning:
+        'A Match of this team is running: end it or forfeit it first, then take the team out.',
+      statusChanged: 'This team changed meanwhile. The list was read again.',
+      outSwitch: 'Bring the team back first, then take it out with the other word.',
     },
     // The "Team rules" settings tab and the line a settings save gives (slice 7a, T9).
     rules: {

@@ -34,10 +34,12 @@ export type { DeepString, Locale, MessageTree, TranslationValues } from './runti
 
 export { en, fr };
 
-export const messages = {
+// Typed by name, not inferred: the inferred type spells out both trees, and past a size tsc
+// refuses to write it into the declaration file (TS7056; slice 8 D9's keys crossed it).
+export const messages: { readonly en: typeof en; readonly fr: typeof fr } = {
   en,
   fr,
-} as const;
+};
 
 export type Messages = DeepString<typeof en>;
 

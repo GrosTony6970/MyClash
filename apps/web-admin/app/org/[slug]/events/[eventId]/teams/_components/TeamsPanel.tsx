@@ -2,14 +2,21 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { Button, EmptyState, useConfirm } from '@myclash/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { TeamOutStatus } from '@myclash/types/team-out';
 import { holdsRatingRule, type TeamRuleKind } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
 import { DuelSeatsLines } from '../../tournaments/_shared/DuelSeatsWarning';
 import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
-import { ratingsRefreshRefusal, teamRefusal, teamWriteRefusal } from '../team-refusal';
+import {
+  ratingsRefreshRefusal,
+  teamOutRefusal,
+  teamRefusal,
+  teamWriteRefusal,
+} from '../team-refusal';
 import { ratingsNotReadOf, useTeams, type TeamSave } from '../useTeams';
 import { TeamDialog } from './TeamDialog';
+import { TeamOutDialog } from './TeamOutDialog';
 import { TeamsTable } from './TeamsTable';
 
 /** Sets the panel's one outcome: a new answer replaces the last (`PageAlert`); null clears it. */
@@ -37,6 +44,55 @@ function useAcceptAsItIs(teams: Pick<ReturnType<typeof useTeams>, 'accept'>, say
     const error = t('organizer.teams.saveError');
     const refused = done.ok ? null : teamWriteRefusal(done.failure, t, error);
     say(refused ? errorOutcome(refused) : null);
+  };
+}
+
+/**
+ * Take out (asked first, `asking`) and Bring back (not asked: it only gives back, Call 86) on a row
+ * (Call 84). `expected` is the team's status as the list read it. The answer said through `say`,
+ * a refusal in words (`teamOutRefusal`); the list is read again either way (`useTeams`), so after a
+ * fault that came after the status write the row shows the team out and offers Bring back. One
+ * press at a time.
+ */
+function useTeamOut(teams: Pick<ReturnType<typeof useTeams>, 'setOut'>, say: Say) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState<Team | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The guard of one press at a time: a second click before the re-render still sees it.
+  const pressing = useRef(false);
+  async function send(team: Team, outStatus: TeamOutStatus | null) {
+    if (pressing.current) return;
+    pressing.current = true;
+    setBusy(true);
+    const body = { outStatus, expected: team.outStatus };
+    const r = await teams.setOut(team.id, body).finally(() => {
+      pressing.current = false;
+      setBusy(false);
+    });
+    setAsking(null);
+    if (!r.ok) {
+      const refused = teamOutRefusal(r, t, t('organizer.teams.saveError'));
+      say(refused ? errorOutcome(refused) : null);
+      return;
+    }
+    const name = team.name;
+    say(
+      successOutcome(
+        outStatus
+          ? t('organizer.teams.out.outDone', { name, count: r.data.forfeited })
+          : t('organizer.teams.out.backDone', { name, count: r.data.broughtBack }),
+      ),
+    );
+  }
+  return {
+    asking,
+    busy,
+    takeOut: setAsking,
+    cancel: () => setAsking(null),
+    confirm: (outStatus: TeamOutStatus) => {
+      if (asking) void send(asking, outStatus);
+    },
+    bringBack: (team: Team) => void send(team, null),
   };
 }
 
@@ -200,28 +256,46 @@ function TeamsNotices(props: {
   );
 }
 
-/** The table, or the empty state once the list is read and holds no team. */
+/**
+ * The table, or the empty state once the list is read and holds no team; and the Take out dialog
+ * of a row.
+ */
 function TeamsList(props: {
   actions: ReturnType<typeof useTeamActions>;
   readOnly: boolean;
+  say: Say;
   onEdit: (team: Team) => void;
 }) {
   const { actions, readOnly, onEdit } = props;
   const { t } = useI18n();
   const { teams } = actions;
+  const out = useTeamOut(teams, props.say);
   if (!teams.loading && teams.teams.length === 0 && !teams.loadFailure) {
     return (
       <EmptyState title={t('organizer.teams.empty')} description={t('organizer.teams.emptyHint')} />
     );
   }
   return (
-    <TeamsTable
-      teams={teams.teams}
-      readOnly={readOnly}
-      onEdit={onEdit}
-      onDelete={(team) => void actions.remove(team)}
-      onAccept={actions.accept}
-    />
+    <>
+      <TeamsTable
+        teams={teams.teams}
+        readOnly={readOnly}
+        onEdit={onEdit}
+        onDelete={(team) => void actions.remove(team)}
+        onAccept={actions.accept}
+        onTakeOut={out.takeOut}
+        onBringBack={out.bringBack}
+      />
+      {out.asking && (
+        <TeamOutDialog
+          key={out.asking.id}
+          name={out.asking.name}
+          busy={out.busy}
+          onCancel={out.cancel}
+          onConfirm={out.confirm}
+        />
+      )}
+    </>
   );
 }
 
@@ -252,6 +326,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
       <TeamsList
         actions={actions}
         readOnly={readOnly}
+        say={setOutcome}
         onEdit={(team) => setEditing({ teamId: team.id })}
       />
       {editing && (editing.teamId === null || edited) && (

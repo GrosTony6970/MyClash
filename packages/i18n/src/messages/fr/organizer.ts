@@ -340,6 +340,19 @@ export const organizer = {
     deleteBody:
       'Une équipe dans une poule sans combat quitte sa poule. Cette action est irréversible.',
     deleteYes: "Supprimer l'équipe",
+    // A team out of its Tournament (slice 8; rulings 1337, 1341): « une équipe », so feminine.
+    out: {
+      takeOut: 'Sortir',
+      bringBack: 'Réintégrer',
+      title: 'Sortir {name} du tournoi ?',
+      body: "Ses combats de poule non disputés sont déclarés forfaits tout de suite : ses adversaires les gagnent. Un combat de tableau n'est pas déclaré forfait : déclarez-le sur la page du tableau si besoin. L'équipe reste sur toutes les listes, avec une marque.",
+      legend: "Afficher l'équipe comme",
+      withdrawn: 'Retirée',
+      disqualified: 'Disqualifiée',
+      confirm: 'Sortir',
+      outDone: '{name} est sortie du tournoi. Combats de poule déclarés forfaits : {count}.',
+      backDone: '{name} est réintégrée. Combats de poule rendus : {count}.',
+    },
     refusal: {
       tournamentFull: "Ce tournoi a atteint son nombre maximum d'équipes.",
       nameTaken: 'Une autre équipe de ce tournoi porte ce nom.',
@@ -362,6 +375,10 @@ export const organizer = {
       teamGone: 'Cette équipe a été supprimée entre-temps : rechargez la page.',
       teamIsOut:
         'Cette équipe est sortie du tournoi : réintégrez-la avant de la placer dans une poule.',
+      withdrawBoutRunning:
+        "Un combat de cette équipe est en cours : terminez-le ou déclarez-le forfait, puis sortez l'équipe.",
+      statusChanged: 'Cette équipe a changé entre-temps. La liste a été relue.',
+      outSwitch: "Réintégrez d'abord l'équipe, puis sortez-la avec l'autre mot.",
     },
     // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
     rules: {
