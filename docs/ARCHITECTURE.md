@@ -430,11 +430,14 @@ What is **not** derivable from the DDL, and so belongs here:
   team's numbered Slots. A team's optional `logo_url` (0283) is stored as a Tournament's logo; an
   Event archive carries the file, a Tournament archive keeps the link (ruling 975). The teams
   module (`modules/teams/`, routes `tournaments/:tournamentId/teams/…`) lists, creates, saves,
-  deletes and gives a logo to a team; it holds every team id to the Tournament of the URL (404
-  otherwise), slugs the name (`-2` on a collision, `team-N` for a name too short), counts teams
-  against `max_participants`, and answers 409 `tournament_full`, `team_name_taken`,
-  `team_size_locked` (a bout of the team has started) and `team_in_bouts` (a delete while a bout
-  names the team). `team_slots` holds both its numbered Slots, each with an optional Person
+  deletes and gives a logo to a team, and takes it out and brings it back (slice 8, "A team can be
+  out of its Tournament" below); it holds every team id to the Tournament of the URL (404
+  otherwise), slugs the name (`-2` on a collision, `team-N` for a name too short), counts the
+  teams still in against `max_participants` (an out team frees its place, ruling 1366;
+  `teamsUnderCap`, `apps/api/src/modules/teams/team-cap.ts`), and answers 409 `tournament_full`,
+  `team_name_taken`, `team_size_locked` (a bout of the team has started), `team_in_bouts` (a
+  delete while a bout names the team) and `team_back_full` (a Bring back while the teams still in
+  fill the cap). `team_slots` holds both its numbered Slots, each with an optional Person
   of the Event, and its Reserves, each with a Person and no number. The database bounds `size`
   only; the API checks a team's Slots against it in slice 1b. Ten columns beside the
   Registration links give each its team twin: the Pool seat, the two bracket slots, the two sides
@@ -457,17 +460,19 @@ What is **not** derivable from the DDL, and so belongs here:
   under the penalty ruleset's own forfeit rules (`teamForfeitRules`,
   `apps/api/src/modules/penalties/forfeit-rules-in-force.ts`). It adds to no Tournament count,
   opens no review and sets no Fighter status. A team's card count starts fresh every Match
-  (ruling 976, `ladderScopeOf` in `card-side.ts`). A team has no status to settle, so a team
-  forfeit hands its bout to the completion owner itself, and its take-back puts the bout back
+  (ruling 976, `ladderScopeOf` in `card-side.ts`). A team forfeit settles no status: a team's out
+  status is the organiser's hand alone (below). So a team forfeit hands its bout to the
+  completion owner itself, and its take-back puts the bout back
   (`apps/api/src/modules/matches/match-forfeits.service.ts`). Every winner the engine or a forfeit
   decides is written on the bout through `winnerColumns`
   (`apps/api/src/modules/matches/winner-columns.ts`): a Fighter wins into
   `winner_registration_id`, a team into `winner_team_id`. A take-back restores the snapshot's two
   winner columns as they were (`restoreMatchState`, `apps/api/src/modules/matches/fighter-bouts.ts`).
-  The status reconcile's automatic forfeit record names its winner Registration itself, as it only
-  forfeits a Fighter (`apps/api/src/modules/matches/fighter-reconcile.ts`). The pad queues a card
-  or a protest by side (`QueuedSide`, `apps/web-staff/src/offline/queued-side.ts`). The queued row
-  gains a `teamId` that is not indexed, so the Dexie version does not change. The TV (its
+  The automatic forfeit record of a status is written by one owner for a Fighter and a team
+  (`apps/api/src/modules/matches/out-bouts.ts`): a Fighter's names its two Registration columns, as
+  before teams, and a team's names both kinds of each side (`forfeitSideColumns`). The pad queues
+  a card or a protest by side (`QueuedSide`, `apps/web-staff/src/offline/queued-side.ts`). The
+  queued row gains a `teamId` that is not indexed, so the Dexie version does not change. The TV (its
   scoreboard and its card between bouts), the public bout page, the pad's header and its tiles,
   the pad's result headline and piste cards, and the live board line put a team's colour chip
   before its name (`TeamChip`, `packages/ui/src/components/team-chip.tsx`); tight lists (Pool
@@ -484,7 +489,9 @@ What is **not** derivable from the DDL, and so belongs here:
   ruling 1103: seeded first by seed, then the unseeded, bib then id breaking ties, ranked 1..N
   (`rankBySeed`, `packages/rules/src/results/r1-ranking.ts`). Seeding `by-rating` ranks the teams
   by their rating, the unrated last, ties in seed order (`rankTeamsByRating`, ruling 1109; the
-  rating is under "Pools of teams"). A team Tournament refuses two things when its bracket is
+  rating is under "Pools of teams"). Every ranking (by Pool rank, rating, draw or seed) ranks the
+  out entrants too, then seats or replaces each by ruling 1364 ("A team can be out of its
+  Tournament" below). A team Tournament refuses two things when its bracket is
   generated, each with a named 409. Seeding `by-swiss-rank` answers
   `team_tournament_not_supported`. A double elimination bracket answers
   `team_tournament_not_supported` too (`apps/api/src/common/entrant-kind-refusal.ts`). A League
@@ -493,6 +500,98 @@ What is **not** derivable from the DDL, and so belongs here:
   while a live link exists (`league_link_blocks_team`). The League doors refuse first, with the
   same named 409 (`team_tournament_league`). The HEMA Ratings export leaves a team Tournament out
   and names it in its answer (`apps/api/src/modules/exports/exports.service.ts`).
+- **A team can be out of its Tournament** (slice 8, migration 0308; rulings 1337-1351, 1354,
+  1363-1367. Rulings 1352, 1353, 1355's bye part and 1356-1362 are withdrawn by 1364: no bye is
+  built). `teams.out_status` is null while the team is in, else `withdrawn` or `disqualified`
+  (ruling 1341). `teams.out_since` holds the start of the current spell out; a check ties it to the
+  status (`teams_out_since_follows_status`). The organiser's hand is the only cause (ruling 1338): a
+  forfeit or a black card never puts a team out (ruling 972 stands), and
+  `apps/api/src/modules/matches/fighter-status.service.ts` and migration 0240 have no team path. The
+  words are `@myclash/types/team-out`; `teamOutStatusOf` reads a stored value, and anything but the
+  two words reads as in. This is not the bracket's "out" of a team that lost (ruling 1275, "Her
+  bracket ends when her team is out" below).
+  - **The door**: `PATCH tournaments/:tournamentId/teams/:teamId/out`, body
+    `{ outStatus, expected }`. `outStatus` null brings the team back; `expected` is the status the
+    screen read. `TeamStatusService.setOut` (`apps/api/src/modules/teams/team-status.service.ts`)
+    refuses in this order, and writes nothing before the last refusal: a caller who is not an editor
+    of the Event's organisation (the controller); a team of another Tournament (404); an Event that
+    is over, 409 `event_results_frozen`, unless the caller is a super admin, as for a Fighter's
+    hand; forfeit rules of the penalty ruleset that do not parse, 409 `forfeit_rules_invalid`; a
+    stored status that is not `expected`, or is already the one asked, 409 `team_status_changed`
+    (the screen reads the list again); a Bring back while the teams still in fill
+    `max_participants`, 409 `team_back_full` (ruling 1366); the other word while the team is out,
+    409 `team_out_switch` (no direct switch: Bring back, then Take out); a Take out while a Match of
+    the team is running or paused, 409 `team_withdraw_bout_running` (ruling 1344; a Bring back is
+    not refused for it). Then one update writes the status only where it is still `expected`: of two
+    presses at once, the second finds no row and gets `team_status_changed`. The audit row
+    (`tournament.team.out`; the team's name, from, to) is written right after the status write, best
+    effort, because `teams` keeps no "who".
+  - **The follow.** The team's Pool Matches follow its status until a read of the status after them
+    finds it as the pass did (at most three passes, else a 5xx). Out: each scheduled Pool Match of
+    the team is forfeited at once (`takeOutBouts` of `apps/api/src/modules/matches/out-bouts.ts`,
+    the bout half shared with the Fighter's reconcile), but a Match whose status forfeit an
+    organiser voided by hand in this spell out. A paused Match is not forfeited (Race 5). The record
+    has `auto_created` true and the reason `voluntary` (Withdrawn) or `conduct_violation`
+    (Disqualified). The penalty ruleset's forfeit rule for that reason gives the outcome and the
+    score (`teamForfeitRules`), a draw included (ruling 1345). In: each live automatic record of the
+    team is voided, and its Match is put back unfought (`bringBackRecords`), but a Match in play or
+    fought again since. Then each out team on a Match put back forfeits it. The undo is taken even
+    after the bracket started (ruling 1346): the Pool Matches come back, and the bracket stays as it
+    is. Last, the completion owner gets each Match put back and one forfeited Match per Pool phase,
+    so the last forfeit closes the Pool and can fill the bracket (ruling 109). The status forfeits
+    no bracket Match: the organiser forfeits it by hand (ruling 1340). A press cut short after the
+    status write leaves the team out with Matches not forfeited. No retry repairs it (the same press
+    is refused as stale): the organiser presses Bring back, then Take out.
+  - **The bracket seeding, for Fighters and teams** (rulings 1342, 1364 "Skip only if replaced",
+    1365; `apps/api/src/modules/phases/out-entrants.ts`). At a fill, the ranking holds the out
+    entrants too: a withdrawn or disqualified Registration, a team with an `out_status`. An out
+    entrant gives its seat to an entrant still in when one is left over (`replacedOut` of
+    `@myclash/types/team-out`, `seatRanking`). If not, it is seated at its rank's seed, so an out
+    entrant never leaves a seed empty. The ranks close up, so the next entrant takes the seed.
+    Ruling 1365 sets the order in which out entrants give their seat (`outTiersOf`,
+    `seatRankingInTiers`). The entrants still in, and the out entrants that hold a seat, rank first.
+    Then come the out entrants that went out after the bracket phase was made, then those that went
+    out before it (`out_since` against the phase's `created_at`). An equal time counts as before,
+    and a forced regenerate makes a new phase, so a new reference. The rule covers every ranking: by
+    Pool rank (overall, and top n per Pool, where an out entrant is replaced inside its own Pool),
+    by rating, by draw and by stored seed. A draw runs over the whole list, in and out, so a re-fill
+    with nothing else changed draws the same. `by-swiss-rank` ranks the Swiss standings as before.
+    Who may give a seat (`movableOf`): the automatic re-fill after a Pool result
+    (`seats: 'keep-seated'`) and the drift check ("out of date") treat an out entrant that holds a
+    seeded slot as in (rulings 1349, 1351; `seatedSidesOf`), so a later withdrawal shows no banner.
+    The organiser's button (`'drop-out'`) and the reseed treat every out entrant as one that may
+    give its seat. A double-elimination bracket (Fighters only) moves nobody (ruling 1354,
+    `skipAppliesTo`): by Pool rank the out Fighter keeps her seed; by rating, draw or seed the list
+    leaves the out Fighters out, as before. Generate seats nobody; when the organiser names no
+    count, its size counts only the entrants still in. A replaced entrant heads the Pools-only tail
+    of the final ranking (ruling 1350; the ranking code does not change). The "made the bracket"
+    line of the overall Pool standings does not change: it counts every row, out entrants included
+    (named).
+  - **Draws, seats and counts** (rulings 1347, 1366, 1367). An out team enters no new Pool draw and
+    takes no Pool seat: the draw reads the teams still in (`readTeamsForDraw`), the list of teams
+    with no Pool leaves it out, and a seat for it is refused 400 `team_is_out`. The Event overview's
+    count per Tournament, the Tournament list's `teamCount` and the readiness "teams" check count
+    the teams still in (`getTeamsOfTeamTournaments`). The readiness "Team rules" row
+    (`compositionCountsOf`) and the drafts' "teams breaking a rule" line
+    (`organizer-ai-assistant/broken-teams.ts`) leave an out team out. The cap counts the teams still
+    in: an out team frees its place, and a Bring back takes one again. The participants count and
+    list leave an out team's members out ("The Event's Participants page" below). MCP
+    `get_tournament_summary` and `rank_fighters` still count every team, as they count every Fighter
+    (named).
+  - **Who sees it.** The status rides the one roster read (`TEAM_ROSTER_SELECT`,
+    `TeamRoster.outStatus`), so the Teams list (`TeamWire`) and the public teams list and team page
+    (`PublicTeam`) carry it with no new read. A create or a save answer does not carry it
+    (`TeamView`): the screen reads the list again. A team's Pool standings row carries it
+    (`PoolStandingsRow.outStatus`, ruling 1348), read from the standings' own team embed
+    (`teams(…, out_status)`). A Fighter's row is always null: the standings never read her status.
+    web-admin shows a "Withdrawn" or "Disqualified" badge after the name on the Teams table and on
+    the Standings tab, and the row actions "Take out" (a dialog with the two words) and "Bring back"
+    (not asked). web-public shows the same badge on the Teams tab, in the team page's title, and on
+    a team's row of the Pool standings, per Pool and overall (the `/me` Tournament page draws the
+    same standings). An out team stays on every list, marked (ruling 1343). The Pools composition,
+    the bracket, the TV, the pad, the CSV export of the standings, the final ranking, the statistics
+    view and the MCP standings tool show no mark (named). MCP `find_fighters` answers a team's
+    status (§26.6).
 - **A team names its members** (slice 1c-2a). A Slot holds a Person of the Event, and a Reserve is a
   row with a Person and no number. One Captain may be any named member (ruling 1121). One write
   replaces the whole roster: `PUT tournaments/:tournamentId/teams/:teamId/members` calls the
@@ -1018,7 +1117,8 @@ What is **not** derivable from the DDL, and so belongs here:
     `teams/public-teams.service.ts`, `teams/team-page.ts`, both `@Public()`).
     `GET events/:eventSlug/tournaments/:tournamentSlug/teams` lists the teams by name
     (`PublicTeam`: name, slug, colour, logo, size, the captain's name, the live members by number
-    with the captain mark, the Reserves last), `[]` for an individual Tournament.
+    with the captain mark, the Reserves last, and `outStatus`, null while the team is in), `[]`
+    for an individual Tournament. An out team stays listed, and its page answers (ruling 1343).
     `GET …/teams/:teamSlug` is a team's page: the Tournament's name and status (the page's way back
     and its Share rule), the team with each member's link, its bouts with voided ones out, and who
     scored. A bout's result comes from the stored winner (`ownBoutSide`), never from the scores; a
@@ -1081,11 +1181,14 @@ What is **not** derivable from the DDL, and so belongs here:
     Registration's entry). A seat is keyed by Person, as an entry is, and added before the staff,
     so a referee who fights only in a team is one row. An Event whose only Tournament is a team one
     lists its members. The pill reads "Team Open · Lyon" and links the team page
-    (`participants/_components/ParticipantsList.tsx`). `publicRolesOf`
+    (`participants/_components/ParticipantsList.tsx`). An out team gives no seat (ruling 1367): its
+    members leave the list and the Event's participant count, as a withdrawn Fighter does. The
+    Teams tab and the team page still show the team, marked (ruling 1343). `publicRolesOf`
     (`apps/api/src/modules/persons/public-person-roles.ts`, the one owner of a person's public
     roles) counts a live seat in a team Tournament the reader may see as competing (`liveSeatsOf`),
-    so the person page and the People search show a team member as a competitor. A failed seat read
-    fails the answer, never "no member".
+    so the person page and the People search show a team member as a competitor. It does not read
+    the team's status, so an out team's member still shows as a competitor there (named). A failed
+    seat read fails the answer, never "no member".
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -1326,14 +1429,15 @@ kept is refused.
 
 The remaining status columns follow the same shape and are not drawn separately:
 
-| Table                  | States                                                     |
-| ---------------------- | ---------------------------------------------------------- |
-| `workshops`            | `draft → published → running → completed`                  |
-| `workshop_sessions`    | `scheduled → running → completed`, `cancelled`             |
-| `workshop_enrollments` | `intent → confirmed`, `waitlisted`, `cancelled`, `refused` |
-| `leagues`              | `draft → published → archived`                             |
-| `organizations`        | `active`, `suspended`                                      |
-| `event_staff_accounts` | `active`, `disabled`                                       |
+| Table                  | States                                                                |
+| ---------------------- | --------------------------------------------------------------------- |
+| `teams.out_status`     | `in (null) → withdrawn \| disqualified → in (undo)`; no direct switch |
+| `workshops`            | `draft → published → running → completed`                             |
+| `workshop_sessions`    | `scheduled → running → completed`, `cancelled`                        |
+| `workshop_enrollments` | `intent → confirmed`, `waitlisted`, `cancelled`, `refused`            |
+| `leagues`              | `draft → published → archived`                                        |
+| `organizations`        | `active`, `suspended`                                                 |
+| `event_staff_accounts` | `active`, `disabled`                                                  |
 
 Every request/approval table — `exchange_edit_requests`, `deletion_requests`,
 `global_person_claim_requests`, `league_membership_requests`, `league_tournament_links`,
@@ -4526,9 +4630,14 @@ already under way refuses the edit 409 before the slot is written. Nothing downs
 A team Tournament takes single elimination only: double elimination is refused 409
 `team_tournament_not_supported` at generation, fill and reseed, whoever the actor (call 2).
 
+A reseed of a single-elimination bracket treats every out entrant (a withdrawn or disqualified
+Fighter, an out team) as one that may give its seat: it gives it to an entrant still in when one
+is left over, else it keeps a seed (rulings 1364, 1365; §5.2, "A team can be out of its
+Tournament").
+
 ### 11sexies.6 Bye handling
 
-Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty): `registration_a_id` on an individual Tournament, `team_a_id` on a team Tournament. `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It reads the seeded side as one key (`sideKey`) and propagates it into its downstream slots, in the columns of the Tournament's kind, so round-2 matches can form as soon as the other seed completes. A team on a bye advances as a Fighter does. A bye slot has no bout.
+Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty): `registration_a_id` on an individual Tournament, `team_a_id` on a team Tournament. In a single-elimination bracket, the fill seats an out entrant only when no entrant still in can take its seat, so an out entrant never leaves a seed empty and makes no bye; the automatic re-fill keeps an out entrant that already holds a seeded slot (rulings 1349, 1351, 1364, 1365; §5.2, "A team can be out of its Tournament"). `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It reads the seeded side as one key (`sideKey`) and propagates it into its downstream slots, in the columns of the Tournament's kind, so round-2 matches can form as soon as the other seed completes. A team on a bye advances as a Fighter does. A bye slot has no bout.
 
 ### 11sexies.7 A bracket that could not fill itself
 
@@ -7348,12 +7457,14 @@ The context read carries the Tournament's kind (`storedKind`: a row read without
 model is told it (`entrant_kind`). The teams come from the one roster reader (`teamRostersOf`).
 `find_fighters` lists each named member under her team (Team, Member, Place: Seat n or Reserve, and
 Captain); a club or a country answers empty with a note, since a team has none. The status
-`eliminated` keeps the teams out of the Tournament, `active` the others; an out team stays listed,
-its team cell marked "Lyon Blades (withdrawn)" (slice 8, Call 96; ruling 1343). `get_fighter_stats` counts a team's bouts; a member's name gives no card and a note naming her
-team, because a team Match gives no personal stats. `find_matches` finds a team's Matches, or a
-member's team's with a note. `rank_fighters` ranks the teams (`teamRanking`); `compare_clubs` answers
-empty with a note; the summary counts teams; the standings, bracket and match tables head the sides
-Team, and the team standings have no Club column. The counts (`tournament-query.stats.ts`) key every
+`eliminated` keeps the teams out of the Tournament, `active` the others; an out team stays
+listed, its team cell marked "Lyon Blades (withdrawn)" (slice 8, Call 96; ruling 1343). Slice 8
+raised `MCP_SERVER_VERSION` to `1.6.0` (`mcp-server.ts:63`). `get_fighter_stats` counts a team's
+bouts; a member's name gives no card and a note naming her team, because a team Match gives no
+personal stats. `find_matches` finds a team's Matches, or a member's team's with a note.
+`rank_fighters` ranks the teams (`teamRanking`); `compare_clubs` answers empty with a note; the
+summary counts teams, an out team too (named); the standings, bracket and match tables head the
+sides Team, and the team standings have no Club column. The counts (`tournament-query.stats.ts`) key every
 side by `sideKey`, red, blue and winner, and a result is the stored winner and end reason, never the
 scores. Tool names and arguments do not change.
 

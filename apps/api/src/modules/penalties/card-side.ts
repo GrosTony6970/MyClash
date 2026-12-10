@@ -5,8 +5,9 @@ import type { BoutSideKinds, NamedSide } from '../matches/named-side';
  * The side a card names: a Registration (a Fighter) or a team (ADR-022, call 5). A team takes a
  * card as a whole, and what it does stops at its Match: a team black card loses this Match only
  * (ruling 972), and a team's card count starts fresh every Match (ruling 976). A team has no
- * status, so none of the Fighter part of a black card runs for it: no Tournament count, no
- * "second black card" review, no status settle.
+ * Fighter status (its out status is the organiser's hand alone, ruling 1338), so none of the
+ * Fighter part of a black card runs for it: no Tournament count, no "second black card" review,
+ * no status settle.
  */
 
 type Row = Record<string, unknown>;

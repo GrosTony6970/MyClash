@@ -99,7 +99,7 @@ describe('generatePools — a team Tournament', () => {
       costReport: null,
       teamSpread: 'seed',
     });
-    // The teams of this Tournament only, every one (a team has no status), paged in id order:
+    // The teams of this Tournament still in (an out team enters no draw), paged in id order:
     // the page, then the empty one after it. A spread by seed reads no roster.
     expect(selectsFor(supabase.from, 'teams')).toEqual([
       'id, seed, created_at',

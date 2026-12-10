@@ -23,8 +23,8 @@ import {
 /**
  * A team black card sent again, and taken back (ruling 972). The tablet sends a card again on a
  * server error, and its resend is the only send left to finish the team's forfeit of the Match:
- * it goes through the forfeit door's one team repair (`repairTeamForfeit`). A team has no status:
- * neither the resend nor the take-back opens a review or settles anybody.
+ * it goes through the forfeit door's one team repair (`repairTeamForfeit`). A team's card settles
+ * no status: neither the resend nor the take-back opens a review or settles anybody.
  */
 
 const RECORD_SELECT =

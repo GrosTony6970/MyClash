@@ -176,7 +176,7 @@ const createMatchForfeitSchema = z
         message: 'Send exactly one of forfeitingRegistrationId and forfeitingTeamId',
       });
     }
-    // A team has no status: "can the Fighter continue?" is not asked of a team (call 4).
+    // A team has no Fighter status: "can the Fighter continue?" is not asked of a team (call 4).
     if (value.forfeitingTeamId !== undefined && value.canContinue !== undefined) {
       ctx.addIssue({
         code: 'custom',

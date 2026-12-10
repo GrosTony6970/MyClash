@@ -21,9 +21,10 @@ the same branch. Slice 4 is split in two: 4a (the team page and who scored) and 
 are built, 2026-12-04, on the same branch. Slice 5 (blind line-up) is built, 2026-12-05, on the
 same branch. Slice 6 is split in two (ruling 1311): 6a (the engine, the database and the API) is
 built, 2026-12-05, on the same branch; 6b (the pad, the screens and the E2E) is built, 2026-12-08,
-on the same branch. Slices 7 and 8
-are not built; this design keeps their reasoning, and what 1a to 5 left them is listed under
-"Slices".
+on the same branch. Slice 7 (7a, 7b, 7c) is built on the same branch. Of item 8
+("Later, each on request"), only the "team is out" status is built, 2026-12-10, on the same
+branch (slice 8 of the track); the rest of item 8 is not built, and this design keeps its
+reasoning under "Slices".
 `docs/ARCHITECTURE.md` says what the code does now. The decisions in "What the operator decided"
 are rulings. The items in "My calls" are proposals the operator has read and not overturned.
 Reviewed with `myclash-plan-review`; the record is at the end.
@@ -1679,6 +1680,26 @@ Each slice is usable alone and lands as several single-concern commits.
    elimination, personal statistics, bout alerts for members, captain sign-up and captain powers,
    and real scoring per weapon on a seat: each duel's ruleset, buttons and rating weapon (ruling
    1317).
+
+   **The "team is out" status is BUILT in slice 8** (rulings 1337-1351, 1354, 1363-1367; rulings
+   1352-1362 are withdrawn by 1364, so no bye is built; migration 0308). The organiser's hand is
+   the only cause (ruling 1338): no automatic rule puts a team out, and the rules that follow the
+   status are built (its unfought Pool Matches are forfeited, the bracket seeding gives its seat to
+   a team still in, the counts leave it out). Decision 7 stays as the record of its time.
+   `docs/ARCHITECTURE.md` §5.2, "A team can be out of its Tournament", says what the code does.
+   What differs from the slice plan:
+   - Ruling 1365 came during the build: an entrant out before the bracket phase was made gives its
+     seat before one out since. It applies to Fighters and teams, on every seeding path.
+   - Rulings 1366 and 1367 came during the build: the cap counts only the teams still in, and a
+     Bring back while the Tournament is full is refused (`team_back_full`); the participants count
+     and list leave an out team's members out. The drafts' "teams breaking a rule" line leaves an
+     out team out, as the readiness row does (ruling 1347).
+   - The "made the bracket" line of the overall Pool standings does not change: it counts every
+     row, out entrants included. The plan's `qualificationCutIndex` is not built (named).
+   - The MCP summary and `rank_fighters` still count every team, as they count every Fighter
+     (named).
+   - Each badge reads the status through `teamOutStatusOf`: an answer with no status, or a word
+     the page does not know, draws no badge and never breaks the page.
 
 The captain mark and the reserves' data land in slice 1c, with the names (ruling 973); a reserve
 coming on lands in slice 2.

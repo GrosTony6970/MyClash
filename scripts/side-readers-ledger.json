@@ -23,12 +23,12 @@
     "apps/api/src/modules/events/settings-save-lock.ts": {
       "verdict": "individual-only",
       "hits": 1,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); the preview names the Fighters a forfeit rules change moves"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); the preview names the Fighters a forfeit rules change moves"
     },
     "apps/api/src/modules/exports/archive-fighter-status.ts": {
       "verdict": "individual-only",
       "hits": 3,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); fills the status causes of an older archive, and leaves a team's forfeit and a team's card out, never keyed as \"null\" (`fighterOf` answers null, `:50`-`:53`; `fighterBlackCards` keeps only a card that names a Registration, `:64`-`:73`)"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); fills the status causes of an older archive, and leaves a team's forfeit and a team's card out, never keyed as \"null\" (`fighterOf` answers null, `:50`-`:53`; `fighterBlackCards` keeps only a card that names a Registration, `:64`-`:73`)"
     },
     "apps/api/src/modules/exports/archive-reports.ts": {
       "verdict": "side-key",
@@ -118,7 +118,7 @@
     "apps/api/src/modules/matches/fighter-cause.ts": {
       "verdict": "individual-only",
       "hits": 12,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); reads the causes of one Fighter's status, each with both its winner columns (`recorded-result.ts`)"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); reads the causes of one Fighter's status, each with both its winner columns (`recorded-result.ts`)"
     },
     "apps/api/src/modules/matches/fighter-reconcile.ts": {
       "verdict": "individual-only",
@@ -128,12 +128,12 @@
     "apps/api/src/modules/matches/fighter-status.service.ts": {
       "verdict": "individual-only",
       "hits": 16,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); the design names this file as one that must not gain a team path"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); the design names this file as one that must not gain a team path"
     },
     "apps/api/src/modules/matches/follow-rules-change.ts": {
       "verdict": "individual-only",
       "hits": 2,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); holds back Fighters who share a bout (`:198`)"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); holds back Fighters who share a bout (`:198`)"
     },
     "apps/api/src/modules/matches/forfeit-replaced.ts": {
       "verdict": "individual-only",
@@ -153,7 +153,7 @@
     "apps/api/src/modules/matches/forfeit-void.ts": {
       "verdict": "side-key",
       "hits": 8,
-      "why": "a forfeit record carries its side, a Registration or a team (`:51`-`:53`, `:83`-`:92`); only a record that names a Registration is asked whether its Fighter is out (`:143`, `:166`-`:169`): a team has no status"
+      "why": "a forfeit record carries its side, a Registration or a team (`:51`-`:53`, `:83`-`:92`); only a record that names a Registration is asked whether its Fighter is out (`:143`, `:166`-`:169`): a team forfeit settles no status"
     },
     "apps/api/src/modules/matches/level-step.ts": {
       "verdict": "side-key",
@@ -654,7 +654,7 @@
     "apps/web-admin/src/lib/rules-change-refusal.ts": {
       "verdict": "individual-only",
       "hits": 1,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal); names the Fighters a refused forfeit rules change moves (`:61`)"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); names the Fighters a refused forfeit rules change moves (`:61`)"
     },
     "apps/web-public/app/e/[eventSlug]/match/[matchId]/match-row.ts": {
       "verdict": "side-key",
@@ -849,17 +849,17 @@
     "packages/db/migrations/0240_fighter_status_settle.sql": {
       "verdict": "individual-only",
       "hits": 6,
-      "why": "its `settle_fighter_status` was replaced by 0246; decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal)"
+      "why": "its `settle_fighter_status` was replaced by 0246; decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone)"
     },
     "packages/db/migrations/0241_fighter_bouts_follow_status.sql": {
       "verdict": "individual-only",
       "hits": 6,
-      "why": "its `settle_fighter_status` was replaced by 0246; decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal)"
+      "why": "its `settle_fighter_status` was replaced by 0246; decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone)"
     },
     "packages/db/migrations/0242_forfeit_under_out_status.sql": {
       "verdict": "individual-only",
       "hits": 6,
-      "why": "its `settle_fighter_status` was replaced by 0246; decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal)"
+      "why": "its `settle_fighter_status` was replaced by 0246; decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone)"
     },
     "packages/db/migrations/0243_swiss_round_one_locked_step.sql": {
       "verdict": "individual-only",
@@ -874,7 +874,7 @@
     "packages/db/migrations/0246_forfeit_rules_audited_fighters_follow.sql": {
       "verdict": "individual-only",
       "hits": 4,
-      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal)"
+      "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone)"
     },
     "packages/db/migrations/0276_match_protests.sql": {
       "verdict": "no-side-read",
@@ -1003,12 +1003,12 @@
     "scripts/lib/fighter-status-probe-kit.mjs": {
       "verdict": "individual-only",
       "hits": 4,
-      "why": "a probe of the Fighter status (decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal))"
+      "why": "a probe of the Fighter status (decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone))"
     },
     "scripts/lib/fighters-status-under-probe.mjs": {
       "verdict": "individual-only",
       "hits": 7,
-      "why": "a probe of the Fighter status (decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no status (non-goal))"
+      "why": "a probe of the Fighter status (decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone))"
     },
     "scripts/lib/forfeit-draw-probe.mjs": {
       "verdict": "no-side-read",

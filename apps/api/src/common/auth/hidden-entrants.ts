@@ -10,8 +10,9 @@
  * one else (ruling 168). The persons lookup and the person page answer a hidden person exactly as
  * an unknown one.
  *
- * A named member of a team is an entrant too (`enteredOnlyIn`): a team has no status, so a live
- * slot in a public Tournament is the live entry.
+ * A named member of a team is an entrant too (`enteredOnlyIn`): a live slot in a public
+ * Tournament is the live entry. A team's out status hides nobody (ruling 1343: the team page still
+ * lists its members), so it is not read here.
  *
  * It also holds the bar for lists that span many Events: `readableEvents`, `visibleEventRows`,
  * `knownRosterRows`, `publiclyKnownProfileIds`.
@@ -324,7 +325,8 @@ async function teamSlotRows(
 /**
  * Everyone entered in one of `hidden`, less anyone with a live entry in a public one too. A named
  * member of a team counts as an entrant: any slot row in a hidden Tournament makes a draft entry,
- * and a LIVE slot (`retired_at` null) in another Tournament is a live entry (a team has no status).
+ * and a LIVE slot (`retired_at` null) in another Tournament is a live entry, the team in or out (a
+ * team's out status hides nobody, ruling 1343).
  */
 async function enteredOnlyIn(db: SupabaseClient, hidden: Set<string>): Promise<string[]> {
   const drafted = await rows(
