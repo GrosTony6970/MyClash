@@ -12825,6 +12825,7 @@ export interface components {
             unratedAs: number;
           }
       )[];
+      seatWeapons?: (string | null)[];
       audit?: {
         justification: string;
         confirm: string;

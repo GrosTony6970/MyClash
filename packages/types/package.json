@@ -178,6 +178,10 @@
       "types": "./dist/gender.d.ts",
       "default": "./dist/gender.js"
     },
+    "./seat-weapons": {
+      "types": "./dist/seat-weapons.d.ts",
+      "default": "./dist/seat-weapons.js"
+    },
     "./team-swap": {
       "types": "./dist/team-swap.d.ts",
       "default": "./dist/team-swap.js"

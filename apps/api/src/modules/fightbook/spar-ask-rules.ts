@@ -4,6 +4,7 @@ import { addDays, dayStartUtcIso, isIanaZone } from '@myclash/time';
 import type { SparKind, SparRefusalCode } from '@myclash/types';
 import { eventZone } from '../../common/event-clock';
 import { EVENT_CLOSING_HOUR } from '../../common/event-open-window';
+import { catalogWeaponNames } from '../fighters/weapon-catalog.util';
 
 /** How far ahead a spar may be asked for. */
 export const SPAR_MAX_DAYS_AHEAD = 365;
@@ -29,22 +30,19 @@ export function onFreeDate(input: { zone?: string; place?: string }): SparWhere 
 }
 
 /**
- * Each name as the active catalog spells it; one read for all (resolveCatalogWeapon's match).
- * 400 `bad_weapon` for a name the active catalog does not hold. The one owner for an ask, an
- * open call and a scan.
+ * Each name as the active catalog spells it, one read for all (`catalogWeaponNames`, the one
+ * match). 400 `bad_weapon` for a name the active catalog does not hold; two spellings of one weapon
+ * are one name. The one owner for an ask, an open call and a scan.
  */
 export async function catalogWeapons(
   db: Pick<SupabaseClient, 'from'>,
   names: string[],
 ): Promise<string[]> {
-  const { data, error } = await db.from('weapon_catalog').select('name').eq('active', true);
-  if (error) throw new Error(`weapon catalog read failed: ${error.message}`);
-  const catalog = (data ?? []) as Array<{ name: string }>;
-  const resolved = names.map((name) => {
-    const wanted = name.trim().toLowerCase();
-    const match = catalog.find((w) => w.name.trim().toLowerCase() === wanted);
+  const matches = await catalogWeaponNames(db, names);
+  const resolved = names.map((name, i) => {
+    const match = matches[i];
     if (!match) throw badRequest('bad_weapon', `Weapon "${name}" is not an active catalog entry`);
-    return match.name;
+    return match;
   });
   return [...new Set(resolved)];
 }

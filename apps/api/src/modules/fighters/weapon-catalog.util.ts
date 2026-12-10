@@ -48,19 +48,36 @@ export async function resolveCatalogWeapon(
 }
 
 /**
- * The same match as `resolveCatalogWeapon`, answering null for a name the catalogue does not
- * hold: for a caller that refuses in its own words (Claude's draft of a Tournament). A failed
- * read still throws.
+ * `catalogWeaponNames` for one name (the match lives there): the catalog's spelling, or null for
+ * a name the catalog does not hold. For a caller that refuses in its own words (Claude's draft of
+ * a Tournament); `resolveCatalogWeapon` calls it and refuses with a 400. A failed read throws.
  */
 export async function catalogWeaponName(
   client: CatalogWeaponClient,
   name: string,
 ): Promise<string | null> {
-  const wanted = name.trim().toLowerCase();
+  return (await catalogWeaponNames(client, [name]))[0] ?? null;
+}
+
+/**
+ * The one match of a weapon name against the active catalog, for many names in ONE read: each
+ * name's catalog spelling, or null, by position (trimmed, case ignored). Its callers refuse in
+ * their own words: `catalogWeaponName`, FightBook's `catalogWeapons`, a team Tournament's weapon
+ * per number (`events/seat-weapons.ts`). A failed read throws (`databaseFailed`). An empty list
+ * reads nothing.
+ */
+export async function catalogWeaponNames(
+  client: CatalogWeaponClient,
+  names: readonly string[],
+): Promise<(string | null)[]> {
+  if (names.length === 0) return [];
   const { data, error } = await (client.from('weapon_catalog') as CatalogWeaponQuery)
     .select('name')
     .eq('active', true);
   if (error) throw databaseFailed('the read of weapon_catalog', error);
-  const match = (data ?? []).find((w) => w.name.trim().toLowerCase() === wanted);
-  return match?.name ?? null;
+  const catalog = data ?? [];
+  return names.map((name) => {
+    const wanted = name.trim().toLowerCase();
+    return catalog.find((w) => w.name.trim().toLowerCase() === wanted)?.name ?? null;
+  });
 }
