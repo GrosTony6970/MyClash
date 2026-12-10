@@ -6,13 +6,14 @@ import {
   writesTo,
   type ChainResult,
   type SupabaseRow,
+  type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import type { SetTeamOutDto } from './dto/teams.dto';
 import { TeamStatusService } from './team-status.service';
 
 /**
- * A team Tournament for the team status door's stories (slice 8, D3): Team Longsword's Pool of
+ * A team Tournament for the team status door's stories (slice 8, D3, D4): Team Longsword's Pool of
  * Lyon Blades, Paris Fers, Nice Lames and Metz Épées. Lyon–Paris is not fought yet; Lyon beat Nice;
  * Lyon gave its bout against Metz up by a hand forfeit (Marc's, `auto_created: false`). Every table
  * but `teams` is seeded; `teams` answers in turn (the door's read, its write, the follow's
@@ -106,12 +107,21 @@ interface Setup {
   /** The `teams` answers, in turn. */
   teams: ChainResult[];
   bouts?: SupabaseRow[];
+  /**
+   * `matches` answering in turn instead of `bouts`: for a story whose bout changes during the
+   * press (a seeded table keeps a row as it was).
+   */
+  matchesInTurn?: ChainResult[];
   forfeits?: SupabaseRow[];
   /** The penalty ruleset's forfeit rules, as stored (FFAMHE's by default). */
   rules?: unknown;
   /** The Event's status: `completed` is over. */
   eventStatus?: string;
   superAdmin?: boolean;
+  /** The audit line's insert fails (the database down). */
+  auditFails?: boolean;
+  /** More tables, or a table seeded another way (a bracket after the Pool). */
+  more?: Readonly<Record<string, TableSeed>>;
 }
 
 /** The door over the Pool above, the real over-Event guard and the completion owner as spies. */
@@ -119,7 +129,7 @@ export function teamDoor(setup: Setup) {
   const db = mockSupabase({
     teams: setup.teams,
     phases: { rows: [{ id: 'p-pool', tournament_id: T, type: 'pool' }] },
-    matches: { rows: setup.bouts ?? [LYON_PARIS, LYON_NICE, LYON_METZ] },
+    matches: setup.matchesInTurn ?? { rows: setup.bouts ?? [LYON_PARIS, LYON_NICE, LYON_METZ] },
     match_forfeits: {
       rows: setup.forfeits ?? [MARCS_FORFEIT],
       returning: (row) => ({ ...row, id: `f-${String(row['match_id'])}` }),
@@ -143,7 +153,10 @@ export function teamDoor(setup: Setup) {
       ],
     },
     platform_roles: { rows: setup.superAdmin ? [{ user_id: USER, role: 'super_admin' }] : [] },
-    audit_log: { rows: [] },
+    audit_log: setup.auditFails
+      ? [{ data: null, error: { code: '08006', message: 'connection failure' } }]
+      : { rows: [] },
+    ...setup.more,
   });
   const completion = {
     onMatchCompleted: vi.fn(async (_matchId: string) => false),
@@ -177,3 +190,70 @@ type Db = ReturnType<typeof teamDoor>['db'];
 /** Every write of the door but the audit line: nothing written means this is empty. */
 export const boutAndStatusWrites = (db: Db) =>
   ['teams', 'matches', 'match_forfeits'].flatMap((table) => writesTo(db, table));
+
+// ── Bring back (D4) ──────────────────────────────────────────────────────────────
+
+export const BACK = { outStatus: null, expected: 'withdrawn' } as const;
+/** Lyon went out at 09:45; Marc brings it back at 10:00 (`NOW`). */
+export const LYON_SINCE = '2026-12-10T09:45:00.000Z';
+
+/** Lyon–Paris before Lyon's status forfeit, and after it: 0-6 for Paris. */
+export const PARIS_BEFORE = {
+  status: 'scheduled',
+  red_score: 0,
+  blue_score: 0,
+  winner_registration_id: null,
+  winner_team_id: null,
+  ended_at: null,
+  end_reason: null,
+};
+export const PARIS_FORFEITED = {
+  status: 'completed',
+  red_score: 0,
+  blue_score: 6,
+  winner_registration_id: null,
+  winner_team_id: PARIS,
+  ended_at: LYON_SINCE,
+  end_reason: 'forfeit',
+};
+export const LYON_PARIS_FORFEITED = bout('m-paris', LYON, PARIS, PARIS_FORFEITED);
+
+/** Lyon's status record on Lyon–Paris, live unless `over` says. */
+export const lyonsRecord = (over: SupabaseRow = {}): SupabaseRow => ({
+  id: 'f-auto',
+  match_id: 'm-paris',
+  tournament_id: T,
+  forfeiting_registration_id: null,
+  forfeiting_team_id: LYON,
+  winner_registration_id: null,
+  winner_team_id: PARIS,
+  reason: 'voluntary',
+  forfeiting_score: 0,
+  opponent_score: 6,
+  auto_created: true,
+  previous_match_state: PARIS_BEFORE,
+  resulting_match_state: PARIS_FORFEITED,
+  replaced_at: null,
+  voided_at: null,
+  voided_by_return: false,
+  ...over,
+});
+
+/** Lyon out, the write taken, Lyon read in after the follow; then `more` answers. */
+export const BROUGHT_BACK = (...more: ReturnType<typeof answer>[]) => [
+  answer(lyonRow('withdrawn', LYON_SINCE)),
+  answer({ id: LYON, out_status: null, out_since: null }),
+  answer(lyonRow()),
+  ...more,
+];
+/** The out teams facing Lyon on the bouts put back: none. */
+export const NO_OUT_OPPONENT = { data: [], error: null };
+
+/** The void of Lyon's record by its return, as `stampForfeitVoided` writes it. */
+export const VOIDED_BY_RETURN = {
+  voided_at: NOW,
+  voided_by_user_id: USER,
+  voided_by_staff_account_id: null,
+  updated_at: NOW,
+  voided_by_return: true,
+};

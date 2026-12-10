@@ -102,13 +102,14 @@ const acceptTeamRulesSchema = z
 export class AcceptTeamRulesDto extends createZodDto(acceptTeamRulesSchema) {}
 
 /**
- * "Take out" (slice 8, rulings 1338, 1341; Call 84): the word the team goes out with, and the
- * status the screen read (`expected`, null for a team in). Both are required: a press whose
- * `expected` is not the stored status is refused (`team_status_changed`, Race 1).
+ * "Take out" and "Bring back" (slice 8, rulings 1338, 1341; Call 84): the word the team goes out
+ * with, null to bring it back, and the status the screen read (`expected`, null for a team in).
+ * Both are required: a press whose `expected` is not the stored status is refused
+ * (`team_status_changed`, Race 1).
  */
 const setTeamOutSchema = z
   .object({
-    outStatus: z.enum(TEAM_OUT_STATUSES),
+    outStatus: z.enum(TEAM_OUT_STATUSES).nullable(),
     expected: z.enum(TEAM_OUT_STATUSES).nullable(),
   })
   .strict();

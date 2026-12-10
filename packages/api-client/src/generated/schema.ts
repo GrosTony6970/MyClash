@@ -8260,7 +8260,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited (409 team_status_changed, team_out_switch, team_withdraw_bout_running, forfeit_rules_invalid; an Event over: super admin only) */
+    /** Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited; outStatus null brings it back: what its status forfeited comes back (409 team_status_changed, team_out_switch, team_withdraw_bout_running, forfeit_rules_invalid; an Event over: super admin only) */
     patch: operations['TeamsController_setOut'];
     trace?: never;
   };
@@ -13562,8 +13562,8 @@ export interface components {
       )[];
     };
     SetTeamOutDto: {
-      /** @enum {string} */
-      outStatus: 'withdrawn' | 'disqualified';
+      /** @enum {string|null} */
+      outStatus: 'withdrawn' | 'disqualified' | null;
       /** @enum {string|null} */
       expected: 'withdrawn' | 'disqualified' | null;
     };

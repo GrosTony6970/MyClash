@@ -318,6 +318,8 @@ describe('the team bodies', () => {
     const ok = (body: unknown) => SetTeamOutDto.schema.safeParse(body).success;
     expect(ok({ outStatus: 'withdrawn', expected: null })).toBe(true);
     expect(ok({ outStatus: 'disqualified', expected: 'withdrawn' })).toBe(true);
+    expect(ok({ outStatus: null, expected: 'withdrawn' })).toBe(true);
+    expect(ok({ expected: 'withdrawn' })).toBe(false);
     expect(ok({ outStatus: 'out', expected: null })).toBe(false);
     expect(ok({ outStatus: 'withdrawn' })).toBe(false);
     expect(ok({ outStatus: 'withdrawn', expected: null, reason: 'late' })).toBe(false);

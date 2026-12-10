@@ -4,27 +4,34 @@ import { insertAuditLog } from '../../common/audit-log';
 import { databaseFailed } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import type { Cause } from '../matches/fighter-cause';
+import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { OutSide } from '../matches/out-bouts';
 import type { SupabaseService } from '../supabase/supabase.service';
 
 /**
  * What is the team's own in "a team is out" (slice 8, Call 81): its status as the door reads and
- * writes it (`teams.out_status`, `out_since`, migration 0308), why its Matches are forfeited, and
- * the audit line. The bout half is `matches/out-bouts.ts`, one owner for a Fighter and a team.
- * The organiser's hand is the only cause (ruling 1338): a forfeit or a black card never puts a
- * team out, and `fighter-status.service.ts` and 0240 have no team path.
+ * writes it (`teams.out_status`, `out_since`, migration 0308), why its Matches are forfeited, which
+ * records come back with it and which out teams then face it (Call 86), and the audit line. The
+ * bout half is `matches/out-bouts.ts`, one owner for a Fighter and a team. The organiser's hand
+ * is the only cause (ruling 1338): a forfeit or a black card never puts a team out, and
+ * `fighter-status.service.ts` and 0240 have no team path.
  */
 
 type Client = SupabaseService['service'];
+type Row = Record<string, unknown>;
 
-/** A team as the door reads it: its name for the audit line, its status and its spell out. */
-export interface TeamOut {
+/** A team as its Matches follow it: its status and its spell out. */
+export interface TeamSpell {
   id: string;
-  name: string;
   tournamentId: string;
   outStatus: TeamOutStatus | null;
   /** Set exactly while the team is out: 0308's `teams_out_since_follows_status`. */
   outSince: string | null;
+}
+
+/** A team as the door reads it: its spell, and its name for the audit line. */
+export interface TeamOut extends TeamSpell {
+  name: string;
 }
 
 /**
@@ -39,7 +46,7 @@ export const teamOutCause = (status: TeamOutStatus): Cause => ({
 });
 
 /** The team as the side its status forfeits the bouts of. */
-export const teamSideOf = (team: TeamOut): OutSide => ({
+export const teamSideOf = (team: TeamSpell): OutSide => ({
   kind: 'team',
   id: team.id,
   tournamentId: team.tournamentId,
@@ -81,18 +88,19 @@ export async function readTeamOut(
 /**
  * The status write (Call 84 step 7): one update that compares the stored status with the one the
  * door read, so of two presses at once the second finds no row (Race 1). Null when it found none.
- * `out_since` is the server's now: it starts the spell out the put-back skip reads.
+ * Going out, `out_since` is the server's now: it starts the spell out the put-back skip reads.
+ * Coming back (`outStatus` null), it is null: 0308 ties it to the status.
  */
 export async function writeTeamOut(
   db: Client,
   team: TeamOut,
-  outStatus: TeamOutStatus,
+  outStatus: TeamOutStatus | null,
   expected: TeamOutStatus | null,
   now: string,
 ): Promise<TeamOut | null> {
   const update = db
     .from('teams')
-    .update({ out_status: outStatus, out_since: now, updated_at: now })
+    .update({ out_status: outStatus, out_since: outStatus === null ? null : now, updated_at: now })
     .eq('id', team.id)
     .eq('tournament_id', team.tournamentId);
   const compared =
@@ -102,6 +110,62 @@ export async function writeTeamOut(
   if (!data) return null;
   const row = data as Pick<TeamOutRow, 'out_status' | 'out_since'>;
   return { ...team, outStatus: teamOutStatusOf(row.out_status), outSince: row.out_since ?? null };
+}
+
+/** What `bringBackRecords` reads of a record: the repair's columns and the state it found. */
+const STATUS_RECORD_COLUMNS = `${REPAIR_RECORD_COLUMNS}, previous_match_state`;
+
+/**
+ * The records the team's status wrote that still stand (Call 86): its live automatic records in
+ * the Tournament. Not a hand forfeit (`auto_created` false): a person wrote it, and it stays. Not
+ * a record an organiser voided by hand during the spell: its bout stays as she left it.
+ */
+export async function liveStatusRecords(db: Client, team: TeamSpell): Promise<Row[]> {
+  const { data, error } = await db
+    .from('match_forfeits')
+    .select(STATUS_RECORD_COLUMNS)
+    .eq('tournament_id', team.tournamentId)
+    .eq('forfeiting_team_id', team.id)
+    .eq('auto_created', true)
+    .is('voided_at', null);
+  if (error) throw databaseFailed('the read of match_forfeits', error);
+  return (data ?? []) as Row[];
+}
+
+/**
+ * The teams out of the Tournament that face `teamId` on these bouts. A bout put back faces two
+ * teams, and the follow that put it back followed one: the other, out, still forfeits it (the
+ * Fighter's `outOpponents`). Reads nothing when no bout was put back.
+ */
+export async function outOpponentTeams(
+  db: Client,
+  teamId: string,
+  matchIds: string[],
+): Promise<TeamSpell[]> {
+  if (matchIds.length === 0) return [];
+  const bouts = await db
+    .from('matches')
+    .select('id, red_team_id, blue_team_id')
+    .in('id', [...new Set(matchIds)]);
+  if (bouts.error) throw databaseFailed('the read of matches', bouts.error);
+  const others = new Set(
+    ((bouts.data ?? []) as Row[])
+      .flatMap((bout) => [bout['red_team_id'], bout['blue_team_id']])
+      .filter((id): id is string => typeof id === 'string' && id !== teamId),
+  );
+  if (others.size === 0) return [];
+  const { data, error } = await db
+    .from('teams')
+    .select('id, tournament_id, out_status, out_since')
+    .in('id', [...others])
+    .not('out_status', 'is', null);
+  if (error) throw databaseFailed('the read of teams', error);
+  return ((data ?? []) as Omit<TeamOutRow, 'name'>[]).map((row) => ({
+    id: row.id,
+    tournamentId: row.tournament_id,
+    outStatus: teamOutStatusOf(row.out_status),
+    outSince: row.out_since ?? null,
+  }));
 }
 
 const logger = new Logger('TeamOutAudit');

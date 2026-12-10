@@ -3,7 +3,7 @@
  * 83, 84, 87): every Pool Match of it not fought yet is forfeited at once, under the penalty
  * ruleset's rule for the word's reason; what was fought, by play or by a hand forfeit, stays.
  */
-import { InternalServerErrorException } from '@nestjs/common';
+import { InternalServerErrorException, Logger } from '@nestjs/common';
 import { FFAMHE_FORFEIT_RULES, type ForfeitRulesInForce } from '@myclash/types/forfeit-rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -150,6 +150,7 @@ describe('Lyon out, Withdrawn: its one unfought Pool Match is forfeited, the res
       'penalty_rulesets', // its rules
       'matches', // a Match of the team in play (ruling 1344)
       'teams', // the status write
+      'audit_log', // right after it (Call 88)
       'phases', // the follow: the Pool phases
       'matches', // the unfought bouts
       'match_forfeits', // the put-back skip
@@ -158,7 +159,6 @@ describe('Lyon out, Withdrawn: its one unfought Pool Match is forfeited, the res
       'matches', // its result, read fresh
       'match_forfeits', // the result kept on the record
       'teams', // the status read again
-      'audit_log',
     ]);
     expect(selectsFor(db.from, 'teams')).toEqual([
       'id, name, tournament_id, out_status, out_since',
@@ -176,6 +176,50 @@ describe('Lyon out, Withdrawn: its one unfought Pool Match is forfeited, the res
     // A team Tournament has no Swiss phase: `swiss_phase_over` is never asked.
     expect(filtersFor(db.from, 'phases', 'in')).toEqual([['type', ['pool']]]);
     expect(db.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('the audit line of Take out (Call 88)', () => {
+  const LINE = [
+    {
+      actor_user_id: USER,
+      action: 'tournament.team.out',
+      entity_type: 'tournament',
+      entity_id: T,
+      payload_json: { team: 'Lyon Blades', from: null, to: 'withdrawn' },
+    },
+  ];
+
+  it('is written right after the status write: a follow that fails still leaves it', async () => {
+    const { db, press } = teamDoor({
+      teams: [
+        answer(lyonRow()),
+        answer({ id: LYON, out_status: 'withdrawn', out_since: NOW }),
+        { data: null, error: { code: '08006', message: 'connection failure' } }, // the re-read
+      ],
+    });
+    const quiet = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    await expect(press(WITHDRAW)).rejects.toThrow('the read of teams');
+    quiet.mockRestore();
+
+    expect(writesTo(db, 'audit_log').map((w) => w.row)).toEqual(LINE);
+  });
+
+  it('a hand-off that fails still leaves it', async () => {
+    const { db, completion, press } = teamDoor({ teams: TAKEN_OUT() });
+    completion.onMatchCompleted.mockRejectedValueOnce(new Error('the bracket fill failed'));
+    await expect(press(WITHDRAW)).rejects.toThrow('the bracket fill failed');
+
+    expect(writesTo(db, 'audit_log').map((w) => w.row)).toEqual(LINE);
+  });
+
+  it('is best effort: an insert that fails is said, and the press is taken', async () => {
+    const said = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { press } = teamDoor({ teams: TAKEN_OUT(), auditFails: true });
+    expect(await press(WITHDRAW)).toEqual({ outStatus: 'withdrawn', forfeited: 1, broughtBack: 0 });
+    expect(said).toHaveBeenCalledTimes(1);
+    expect(String(said.mock.calls[0]![0])).toContain('was not written');
+    said.mockRestore();
   });
 });
 

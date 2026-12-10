@@ -46,8 +46,8 @@ import { TeamsService } from './teams.service';
  * Event's organisation at any role, changing needs `editor`, both checked on the Tournament of the
  * URL (`tournaments/:tournamentId/…`, which also places the route for the archived-Event lock).
  * The service holds every team id to that Tournament. The writes are refused once the Event is
- * completed, as the Pool writes are (`phases.controller.ts`), but "Take out", which is a super
- * admin's there (`setOut`).
+ * completed, as the Pool writes are (`phases.controller.ts`), but "Take out" and "Bring back",
+ * which are a super admin's there (`setOut`).
  */
 @ApiTags('teams')
 @ApiBearerAuth()
@@ -168,7 +168,7 @@ export class TeamsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited (409 team_status_changed, team_out_switch, team_withdraw_bout_running, forfeit_rules_invalid; an Event over: super admin only)',
+      'Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited; outStatus null brings it back: what its status forfeited comes back (409 team_status_changed, team_out_switch, team_withdraw_bout_running, forfeit_rules_invalid; an Event over: super admin only)',
   })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
