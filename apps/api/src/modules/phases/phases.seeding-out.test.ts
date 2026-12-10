@@ -23,6 +23,7 @@ import {
   r1Slots,
   seat,
   seedingWorld,
+  slotsAfter,
   slotWrites,
   T,
   without,
@@ -103,13 +104,72 @@ describe('top 2 of each Pool: an out Fighter is replaced inside her Pool', () =>
       seat('slot-2', 'dan', 'eve'),
     ]);
   });
+
+  it('top 0 of each Pool: refused, and no out read for a refused request', async () => {
+    const world = seedingWorld({
+      size: 4,
+      pools: [
+        ['anna', 'ben', 'chloe'],
+        ['dan', 'eve'],
+      ],
+      out: { anna: 'withdrawn' },
+    });
+    await expect(refill(world, { seedingMode: 'top-n-per-pool', topNPerPool: 0 })).rejects.toThrow(
+      'topNPerPool must be >= 1',
+    );
+    expect(queriedTables(world.db.from)).not.toContain('registrations');
+  });
+});
+
+describe('a bracket of 10 with a play-in round: its seats are its seed sides, R0 and R1', () => {
+  // `singleElimBracket(10)`: R0P1 seed 7 v 10, R0P2 seed 8 v 9; R1 seed 1 v winner of R0P2,
+  // 4 v 5, seed 2 v winner of R0P1, 3 v 6. Ten seats; a `winner of` side is none.
+  /** Chloé (3rd) kept: the base's plan for ten. */
+  const CHLOE_KEPT_10 = [
+    seat('r0-slot-1', 'gus', 'jade'),
+    seat('r0-slot-2', 'hana', 'ivan'),
+    seat('slot-1', 'anna', null),
+    seat('slot-2', 'dan', 'eve'),
+    seat('slot-3', 'ben', null),
+    seat('slot-4', 'chloe', 'fanny'),
+  ];
+
+  it('12 registered, Chloé (3rd) withdrawn: Karl (11th) takes seed 10, every seed below her up one', async () => {
+    const world = seedingWorld({ size: 10, out: { chloe: 'withdrawn' } });
+    await refill(world);
+    // Base: CHLOE_KEPT_10, Karl out of the bracket.
+    expect(slotWrites(world.db)).toEqual([
+      seat('r0-slot-1', 'hana', 'karl'),
+      seat('r0-slot-2', 'ivan', 'jade'),
+      seat('slot-1', 'anna', null),
+      seat('slot-2', 'eve', 'fanny'),
+      seat('slot-3', 'ben', null),
+      seat('slot-4', 'dan', 'gus'),
+    ]);
+  });
+
+  it('10 registered, Chloé withdrawn: nobody can replace her, she keeps seed 3', async () => {
+    const world = seedingWorld({
+      size: 10,
+      field: FIELD.slice(0, 10),
+      out: { chloe: 'withdrawn' },
+    });
+    await refill(world);
+    expect(slotWrites(world.db)).toEqual(CHLOE_KEPT_10);
+  });
 });
 
 describe('the automatic re-fill keeps a seated out Fighter (ruling 1351)', () => {
-  it('Ben withdrawn after the fill, a Pool bout completed again: Ben keeps seed 2', async () => {
-    const world = seedingWorld({ size: 8, stored: FIELD, out: { ben: 'withdrawn' } });
+  it('Ben withdrawn after the fill, a Pool bout completed again: Ben keeps seed 2, the drift fresh', async () => {
+    const out = { ben: 'withdrawn' } as const;
+    const world = seedingWorld({ size: 8, stored: FIELD, out });
     await refill(world);
     expect(slotWrites(world.db)).toEqual(BASE_8);
+
+    // The bracket read over the slots the re-fill wrote: no banner.
+    const after = seedingWorld({ size: 8, slots: slotsAfter(world.db, 8), out });
+    const bracket = await after.service.getTournamentBracket(T);
+    expect(bracket!.seedingDrift).toMatchObject({ state: 'fresh', changedSlotIds: [] });
   });
 
   it('Anna withdrawn before the fill (replaced, not seated): the re-fill still replaces her', async () => {

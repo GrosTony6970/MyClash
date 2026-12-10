@@ -1575,12 +1575,14 @@ describe('PhasesService', () => {
       const rated = reseedService(SEEDED_REGS);
       await rated.service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'by-rating' });
       expect(selectsFor(rated.supabase.from, 'registrations')).toEqual([
-        'id, seed, bib_number, persons(hema_ratings_id, global_persons(hema_ratings_id))',
+        'id, seed, bib_number, status, persons(hema_ratings_id, global_persons(hema_ratings_id))',
       ]);
 
       const plain = reseedService(SEEDED_REGS);
       await plain.service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'snake' });
-      expect(selectsFor(plain.supabase.from, 'registrations')).toEqual(['id, seed, bib_number']);
+      expect(selectsFor(plain.supabase.from, 'registrations')).toEqual([
+        'id, seed, bib_number, status',
+      ]);
     });
 
     it('refuses by-pool-rank rather than silently falling back to registration seed', async () => {
@@ -3103,7 +3105,7 @@ describe('PhasesService', () => {
 
       await svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' });
 
-      expect(selectsFor(supabase.from, 'registrations')).toEqual(['id, seed, bib_number']);
+      expect(selectsFor(supabase.from, 'registrations')).toEqual(['id, seed, bib_number, status']);
       const seated = writesTo(supabase, 'bracket_slots').map((write) => [
         scopedTo(write, 'id'),
         write.row,

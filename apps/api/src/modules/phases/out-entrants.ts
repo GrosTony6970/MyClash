@@ -35,6 +35,14 @@ export async function outRegistrationIdsOf(
   return new Set(rows.map((row) => String(row['id'])));
 }
 
+/** The out entrants a fill may replace: those `seated` does not hold (`'drop-all'`: every one). */
+export function movableOf(
+  out: Iterable<string>,
+  seated: ReadonlySet<string> | 'drop-all',
+): Set<string> {
+  return new Set([...out].filter((id) => seated === 'drop-all' || !seated.has(id)));
+}
+
 /**
  * The ranking the seats are given from: the replaced rows dropped (`replacedOut`), and the ranks
  * closed up, each kept row's rank less the replaced rows ranked strictly above it, so the next

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
+import { READ_PAGE } from '../../common/postgrest-in-list';
 import {
   filtersFor,
   mockSupabase,
@@ -111,6 +112,11 @@ describe('outRegistrationIdsOf', () => {
       ['status', ['withdrawn', 'disqualified']],
     ]);
     expect(filtersFor(db.from, 'registrations', 'gt')).toEqual([['id', 'ben']]);
+    expect(filtersFor(db.from, 'registrations', 'order')).toEqual([
+      ['id', { ascending: true }],
+      ['id', { ascending: true }],
+    ]);
+    expect(filtersFor(db.from, 'registrations', 'limit')).toEqual([[READ_PAGE], [READ_PAGE]]);
   });
 
   it('a refused page is a database fault, not "nobody out"', async () => {

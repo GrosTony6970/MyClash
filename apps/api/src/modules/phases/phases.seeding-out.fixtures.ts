@@ -43,8 +43,9 @@ type Status = 'registered' | 'withdrawn' | 'disqualified';
 const seedOf = (ref: string): number => Number(/^seed (\d+)$/.exec(ref)?.[1]);
 
 /**
- * The first-round slots of a bracket of `size`, each side held by `holders[seed − 1]` (none when
- * the list is shorter): the bracket as a fill left it.
+ * The seeded slots of a bracket of `size`, round 0 (a play-in, `r0-slot-N`) and round 1
+ * (`slot-N`), each seed side held by `holders[seed − 1]` (none when the list is shorter; a
+ * `winner of R0Px` side, none): the bracket as a fill left it.
  */
 export function r1Slots(
   size: number,
@@ -54,15 +55,15 @@ export function r1Slots(
   const generated = (type === 'double_elim' ? doubleElimBracket(size) : singleElimBracket(size))
     .slots;
   return generated
-    .filter((slot) => slot.round === 1)
+    .filter((slot) => slot.round <= 1)
     .map((slot) => ({
-      id: `slot-${slot.position}`,
+      id: slot.round === 0 ? `r0-slot-${slot.position}` : `slot-${slot.position}`,
       phase_id: 'bracket-1',
-      round: 1,
+      round: slot.round,
       position: slot.position,
-      source_a_type: 'seed',
+      source_a_type: slot.sourceAType,
       source_a_ref: slot.homeSource,
-      source_b_type: 'seed',
+      source_b_type: slot.sourceBType,
       source_b_ref: slot.awaySource,
       registration_a_id: holders[seedOf(slot.homeSource) - 1] ?? null,
       registration_b_id: holders[seedOf(slot.awaySource) - 1] ?? null,
@@ -103,6 +104,17 @@ interface Setup {
   running?: readonly string[];
   /** A Pool bout back in play. */
   poolsOpen?: boolean;
+  /**
+   * The bracket's seeding strategy (D6): `snake` (by default) seeds by Pool rank, or by stored
+   * seed with no Pool phase. Rated and seeded in field order: Anna the best, seed 1.
+   */
+  strategy?: 'snake' | 'by-rating' | 'random' | 'by-swiss-rank';
+  /** The draw's stored seed. */
+  randomSeed?: number;
+  /** No Pool phase: the bracket is seeded straight from the Registrations. */
+  noPools?: boolean;
+  /** Registrations of the Tournament outside the field, by status (a waitlist entry). */
+  others?: Readonly<Record<string, string>>;
 }
 
 const TOURNAMENT = {
@@ -113,16 +125,52 @@ const TOURNAMENT = {
 };
 
 /** The Pool phase, and the bracket with its Tournament as the populate embeds it. */
-const phasesOf = (type: BracketType, size: number): SupabaseRow[] => [
-  { id: 'pool-1', tournament_id: T, type: 'pool', config_json: {} },
+const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] => [
+  ...(setup.noPools ? [] : [{ id: 'pool-1', tournament_id: T, type: 'pool', config_json: {} }]),
   {
     id: 'bracket-1',
     tournament_id: T,
     type,
-    config_json: { bracketSize: size, seedingStrategy: 'snake' },
+    config_json: {
+      bracketSize: size,
+      seedingStrategy: setup.strategy ?? 'snake',
+      ...(setup.randomSeed === undefined ? {} : { seedingRandomSeed: setup.randomSeed }),
+    },
     tournaments: { ...TOURNAMENT, events: { organization_id: 'org-1' } },
   },
 ];
+
+/** A Registration of the field: seeded and rated in field order, Anna seed 1 and the best. */
+const registrationOf = (id: string, index: number, status: string): SupabaseRow => ({
+  id,
+  tournament_id: T,
+  status,
+  seed: index + 1,
+  bib_number: null,
+  persons: { hema_ratings_id: `h-${id}`, global_persons: null },
+});
+
+/** HEMA Ratings: the field's, best first (2000, 1990, …). */
+const hemaRatingsOf = (field: readonly string[]) => ({
+  resolveWeightedRatings: vi.fn((ids: string[]) =>
+    Promise.resolve(
+      new Map(ids.map((hemaId) => [hemaId, 2000 - 10 * field.indexOf(hemaId.slice(2))])),
+    ),
+  ),
+});
+
+/** The Swiss standings, over and ranked in field order. */
+const swissOf = (field: readonly string[]) => ({
+  getSwissStandings: vi.fn(() =>
+    Promise.resolve({
+      phaseId: 'swiss-1',
+      finalized: true,
+      roundCount: 3,
+      roundsCompleted: 3,
+      rows: field.map((id, i) => ({ rank: i + 1, entrantId: id, displayName: id })),
+    }),
+  ),
+});
 
 /** The standings service: each Pool's rows, and the overall rows, ranked in turn. */
 function standingsOf(field: readonly string[], setup: Setup) {
@@ -147,17 +195,18 @@ export function seedingWorld(setup: Setup) {
   const slots = setup.slots ?? r1Slots(setup.size, setup.stored ?? [], type);
   const db = mockSupabase(
     ...withStampedRules({
-      phases: { rows: phasesOf(type, setup.size) },
+      phases: { rows: phasesOf(type, setup.size, setup) },
       bracket_slots: { rows: slots },
       matches: { rows: boutsOf(slots, setup.running ?? []) },
       registrations: {
-        rows: field.map((id) => ({
-          id,
-          tournament_id: T,
-          status: setup.out?.[id] ?? 'registered',
-        })),
+        rows: [
+          ...field.map((id, i) => registrationOf(id, i, setup.out?.[id] ?? 'registered')),
+          ...Object.entries(setup.others ?? {}).map(([id, status]) =>
+            registrationOf(id, field.length, status),
+          ),
+        ],
       },
-      tournaments: { rows: [{ id: T, ...TOURNAMENT }] },
+      tournaments: { rows: [{ id: T, weapon: 'longsword', ...TOURNAMENT }] },
       audit_log: { rows: [] },
       // The bracket read's pistes and referees: none assigned.
       lices: { rows: [] },
@@ -166,13 +215,16 @@ export function seedingWorld(setup: Setup) {
   );
   const poolStandings = standingsOf(field, setup);
   const orgs = { assertOrgRole: vi.fn(() => Promise.resolve()) };
+  // The ratings and the Swiss standings only where the strategy reads them: the bracket read
+  // paints ratings when it can, and the D5 stories pin its reads.
   const service = new PhasesService(
     db as never,
     { placeMatches: vi.fn() } as never,
-    undefined,
+    setup.strategy === 'by-rating' ? (hemaRatingsOf(field) as never) : undefined,
     orgs as never,
     { advanceByeSlots: vi.fn(() => Promise.resolve(false)) } as never,
     poolStandings as never,
+    setup.strategy === 'by-swiss-rank' ? (swissOf(field) as never) : undefined,
   );
   return { db, service };
 }
