@@ -1630,6 +1630,51 @@ Each slice is usable alone and lands as several single-concern commits.
    - C4: the label on the hall TV.
    - C5: 7c end to end, the offline set, close 7c.
 
+   **7c is BUILT** (rulings 1225, 1317, 1334), 2026-12-10, branch `feat/team-tournaments`, from
+   "feat(db, types, api): 0307, a weapon per seat on the tournament; one reader of the list" to the
+   commit that wrote this line, migration 0307. `docs/ARCHITECTURE.md` §5.2 ("Seat weapons"),
+   §7 ("A seat weapon changes no score"), §10 (the kept bout) and §10.2 (the TV's team lines) say
+   what the code does; `docs/design/web-admin.md` the block and the Teams line,
+   `docs/design/web-staff.md` the label in the picker and in the blind Order dialog,
+   `docs/design/display-kiosk.md` the corner's line. What shipped differs from the plan in these
+   places:
+   - **Ruling 1334**, the operator's answer to the plan's one question: a label per number, as
+     ruled. Each Fighter shows the label of the number he fights as, so one duel may show two
+     weapons, and no help line says so.
+   - **Six tasks, not five**: C5 ran the end-to-end spec and the offline set, and C6 closed 7c in
+     the docs.
+   - **A failed read of the weapon catalog is a scrubbed 500, never a 503** (C1): the pad reads a
+     503 as offline. FightBook's `catalogWeapons` now calls the one match rule,
+     `catalogWeaponNames`, and answers the same 500 where it threw a plain error. An empty list
+     reads nothing (C1 review).
+   - **`seatWeaponOf` is total over any first argument** (C4 review): it reads through
+     `seatWeaponsOf`, because the tablet's kept copy is cast, not parsed.
+   - **The pad reads a kept list through `seatWeaponsField`** (C3 review, hard rule 3): a damaged
+     kept value shows no label; it no longer throws on every team bout screen offline.
+   - **The Team rules tab** (C2 and its review): the number of pickers counts the stored list's
+     length as well as the picks, so a picker no longer goes away when its stored number is set to
+     None; the stored `{ form, seats }` is a state, not a ref (a ref read while rendering breaks
+     React's rules); "Add a number" asks for a number, not a count of presses; the weapon warning
+     of the tab reads the stored rules.
+   - **The pad's look** (C3 review, then the closing fix wave): `WeaponMark` is a fixed column
+     (`w-28 shrink-0 break-words`) in which a long name wraps, whole on screen, with no `title`: a
+     touch tablet cannot hover to read a cut name. On a side whose list holds a label, a number
+     with none draws the column empty, so the blind Order's selects line up. In the blind Order
+     dialog the label sits beside "Number N" on an entry line and under it on the reveal, where a
+     name too long for the line pushes both under it.
+   - **The "no added read" tests pin their tables as literals** (C3 and C4 reviews), not as two
+     runs of the changed code compared.
+   - **Spec 61 measures a second hall TV**, a survivor bout with the label, "next" and "1 of 3
+     out" in one corner: it fits a 1080p screen, with 5 px to spare.
+   - **Each task's review fixes landed as `fixup!` commits of that task.**
+   - **Named, not fixed** (beside the plan's list):
+     - The hall TV's corner has 5 px left on a 1080p screen with short team names: one more quiet
+       line would go past it.
+     - The TV payload's raw `tournament` object carries the raw `seat_weapons` (C4 review). Nothing
+       reads it; a reader uses the shaped `seatWeapons`.
+
+   **Slice 7 is whole** (7a, 7b, 7c).
+
 8. Later, each on request: a real "team is out" status with the automatic rules, Swiss and double
    elimination, personal statistics, bout alerts for members, captain sign-up and captain powers,
    and real scoring per weapon on a seat: each duel's ruleset, buttons and rating weapon (ruling
