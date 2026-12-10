@@ -14,7 +14,7 @@ import { winnerColumns, type SideColumns } from './winner-columns';
 /**
  * The bout half of a forfeit: what a forfeit writes on its bout, and how a take-back puts the bout
  * back. One owner for the door that records a forfeit (`MatchForfeitsService`) and for the status
- * reconcile that forfeits and brings back a Fighter's Pool bouts (`fighter-reconcile.ts`).
+ * reconcile that forfeits and brings back a Fighter's Pool bouts (`out-bouts.ts`).
  *
  * Free functions over `deps`, not a service: the reconcile lives in `FighterStatusService`, which
  * `MatchForfeitsService` injects, so a shared service would be a third provider for one concern.

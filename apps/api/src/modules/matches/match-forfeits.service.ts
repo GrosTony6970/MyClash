@@ -1145,7 +1145,7 @@ export class MatchForfeitsService {
    * status-shaped check notices. Restoring `previous_match_state` over it writes
    * the pre-forfeit snapshot straight over a real played result and the scores
    * are gone. The result is the fight's, so it stands and the record alone is
-   * voided, as the status reconcile does (`putBack` of `fighter-reconcile.ts`).
+   * voided, as the status reconcile does (`putBackOutRecord` of `out-bouts.ts`).
    * Refused, a record that put its Fighter out had no end: a Reset and a Reopen
    * refuse it too (`assertForfeitsVoidableHere`).
    *

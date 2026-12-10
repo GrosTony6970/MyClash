@@ -288,15 +288,16 @@ describe('every match-completion path hands off to MatchCompletionService', () =
   it('clock.service (clock end)', () => completesAndHandsOff('./clock.service.ts', 'clock end'));
 
   // A Fighter's status forfeits their Pool bouts (slice B, B2): the bout write is in
-  // `fighter-bouts.ts`, reached through `fighter-reconcile.ts`, and the hand-off is the status
-  // service's, once per Pool phase after the reconcile. Two files hold the two halves, so the
-  // census above cannot ask both of one file.
+  // `fighter-bouts.ts`, reached through `out-bouts.ts` from `fighter-reconcile.ts`, and the hand-off
+  // is the status service's, once per Pool phase after the reconcile. Two files hold the two halves,
+  // so the census above cannot ask both of one file.
   it('the status reconcile (a Fighter out)', () => {
     expect(read('./fighter-bouts.ts'), 'fighter-bouts should complete a bout').toMatch(
       /status: 'completed'/,
     );
-    expect(read('./fighter-reconcile.ts')).toMatch(/from '\.\/fighter-bouts'/);
-    expect(read('./fighter-reconcile.ts')).toMatch(/\bcompleteMatch\(/);
+    expect(read('./out-bouts.ts')).toMatch(/from '\.\/fighter-bouts'/);
+    expect(read('./out-bouts.ts')).toMatch(/\bcompleteMatch\(/);
+    expect(read('./fighter-reconcile.ts')).toMatch(/from '\.\/out-bouts'/);
     const service = read('./fighter-status.service.ts');
     expect(service).toMatch(/from '\.\/fighter-reconcile'/);
     expect(service, 'it must call matchCompletion.onMatchCompleted').toMatch(
