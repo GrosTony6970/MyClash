@@ -35,6 +35,8 @@ import {
   type World,
 } from './teams.members.composition.fixtures';
 
+/** The list as an organiser reads it: every finding (C12). */
+const ORGANISER = async () => true;
 const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1000 };
 const CAP_KEY = 'team_rating_total|max=4500|unratedAs=1000|count=3';
 const ELSEWHERE = '66666666-6666-4666-8666-666666666666';
@@ -246,7 +248,7 @@ describe('C5 and Call 34: what a refresh does to an acceptance', () => {
       lyonOver(snapshotOf({ anna: 1600, chloe: 1550, ben: 1500 })),
     );
     expect(await refreshed).toEqual({ members: 3, acceptedMoved: ['Lyon'] });
-    const [lyon] = await teams.list(T);
+    const [lyon] = await teams.list(T, ORGANISER);
     expect(lyon?.composition).toMatchObject({
       verdict: 'accepted',
       findings: [{ status: 'breaks', numbers: { total: 4650 }, accepted: true }],
@@ -274,7 +276,7 @@ describe('C5 and Call 34: what a refresh does to an acceptance', () => {
     };
     const { teams, refreshed } = refresh(lyon);
     expect(await refreshed).toEqual({ members: 3, acceptedMoved: ['Lyon'] });
-    expect((await teams.list(T))[0]?.composition).toMatchObject({
+    expect((await teams.list(T, ORGANISER))[0]?.composition).toMatchObject({
       verdict: 'accepted',
       findings: [{ status: 'breaks', numbers: { max: 5000 }, personIds: [P.anna], accepted: true }],
     });
@@ -305,9 +307,9 @@ describe('C5 and Call 34: what a refresh does to an acceptance', () => {
       snapshot: snapshotOf({ hugo: 1400, ines: 1400, farid: 1900 }),
     };
     const { teams, composition } = setup(nantes);
-    expect((await teams.list(T))[0]?.composition?.verdict).toBe('accepted');
+    expect((await teams.list(T, ORGANISER))[0]?.composition?.verdict).toBe('accepted');
     expect(await composition.refreshRatings(T)).toEqual({ members: 3, acceptedMoved: [] });
-    expect((await teams.list(T))[0]?.composition).toMatchObject({
+    expect((await teams.list(T, ORGANISER))[0]?.composition).toMatchObject({
       verdict: 'breaks',
       findings: [{ status: 'breaks', numbers: { total: 4700 }, acceptable: true, accepted: false }],
     });

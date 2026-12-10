@@ -104,7 +104,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: '10458',
       dateOfBirth: null,
       email: null,
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-hema', created: false, mintReason: null });
@@ -125,7 +124,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: null,
       dateOfBirth: '1990-04-15',
       email: null,
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-ncd', created: false, mintReason: null });
@@ -146,7 +144,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: null,
       dateOfBirth: null,
       email: null,
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-nc', created: false, mintReason: null });
@@ -166,7 +163,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: null,
       dateOfBirth: null,
       email: null,
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-fresh2', created: true, mintReason: 'first_sighting' });
@@ -184,7 +180,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: null,
       dateOfBirth: null,
       email: null,
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-fresh3', created: true, mintReason: 'unmatchable' });
@@ -214,7 +209,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: null,
       dateOfBirth: null,
       email: 'jean@example.com',
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-email', created: false, mintReason: null });
@@ -239,7 +233,6 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
       hemaRatingsId: null,
       dateOfBirth: null,
       email: 'jean@example.com',
-      genderCategory: null,
     });
 
     expect(res).toEqual({ id: 'gp-collide', created: false, mintReason: null });
@@ -277,7 +270,6 @@ describe('the email link compares the address exactly', () => {
       hemaRatingsId: null,
       dateOfBirth: null,
       email,
-      genderCategory: null,
     });
 
   it('mints rather than taking a profile that only matches as a wildcard', async () => {

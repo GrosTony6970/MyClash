@@ -8,7 +8,7 @@ import Legal from '../layouts/Legal.astro';
   title={"Politique de Confidentialité — MyClash"}
   description={"Politique de confidentialité de MyClash — comment nous collectons, utilisons et protégeons vos données personnelles conformément au RGPD."}
   heading={"Politique de Confidentialité"}
-  updated={"Dernière mise à jour : 11 novembre 2026"}
+  updated={"Dernière mise à jour : 9 décembre 2026"}
 >
 <!-- 1 -->
 <h2>1. Qui sommes-nous, et qui est responsable de vos données ?</h2>
@@ -55,7 +55,8 @@ import Legal from '../layouts/Legal.astro';
     <tr><td>Prénom, nom, nom affiché, alias</td><td>Nécessaires pour figurer sur une liste et sur des résultats</td></tr>
     <tr><td>Adresse email</td><td>Obligatoire sur une liste d'événement ; sert à la connexion et aux notifications. <strong>Jamais publiée.</strong></td></tr>
     <tr><td>Mot de passe</td><td>Jamais stocké en clair — uniquement une empreinte cryptographique détenue par notre service d'authentification</td></tr>
-    <tr><td>Date de naissance, catégorie de genre</td><td>Facultatives ; servent à l'éligibilité par âge et par catégorie</td></tr>
+    <tr><td>Date de naissance</td><td>Facultative. Les organisateurs de vos événements la voient, ainsi que l'équipe de la plateforme MyClash. Masquée sur votre profil public, sauf si vous choisissez de l'afficher.</td></tr>
+    <tr><td>Genre (« Femme », « Homme », « Autre » ou « Non précisé »)</td><td>Facultatif. Renseigné par l'organisateur sur votre inscription à un événement, ou par vous sur votre profil. Une valeur saisie par un organisateur n'atteint jamais votre profil ; les genres que portaient les profils avant cette version de la politique ont été effacés. Sert à vérifier une règle d'équipe comme « au moins une femme sur les places », et figure dans le fichier de résultats qu'un organisateur peut envoyer à HEMA Ratings (le genre de votre inscription seulement). Les organisateurs de vos événements le voient, ainsi que l'équipe de la plateforme MyClash ; les administrateurs de la plateforme peuvent aussi le renseigner sur votre profil. Masqué sur votre profil public, sauf si vous choisissez de l'afficher. Lorsque votre inscription à un événement ne porte aucun genre et qu'elle est liée à votre compte (vous l'avez revendiquée, ou l'organisateur y a saisi l'adresse email de votre compte), la vérification lit le genre de votre profil ; rien n'est copié sur votre inscription.</td></tr>
     <tr><td>Club, pays</td><td>Affichés à côté des résultats, comme sur place</td></tr>
     <tr><td>Photo de profil</td><td>Facultative, téléversée par vous ou par l'organisateur</td></tr>
     <tr><td>Identifiant HEMA Ratings</td><td>Facultatif ; relie votre profil MyClash à votre profil public HEMA Ratings</td></tr>
@@ -66,7 +67,7 @@ import Legal from '../layouts/Legal.astro';
 </table>
 
 <h3>2.2 Parcours en compétition</h3>
-<p>Inscriptions, poules, tableaux, rondes suisses, têtes de série, combats disputés, arbitrage échange par échange, pénalités et cartons reçus, forfaits, classements, classements de ligue et places finales.</p>
+<p>Inscriptions, poules, tableaux, rondes suisses, têtes de série, combats disputés, arbitrage échange par échange, pénalités et cartons reçus, forfaits, classements, classements de ligue et places finales ; la note HEMA Ratings prise quand vous êtes nommé dans une équipe dont le tournoi a une règle de note, et l'acceptation par un organisateur d'une équipe telle quelle.</p>
 
 <h3>2.3 Rôles lors d'un événement</h3>
 <p>Qualifications d'arbitre et notes par rôle, disponibilités, affectations aux pistes et aux combats, indemnisations d'arbitrage et paiements, animation et inscription aux ateliers, retours donnés sur les ateliers.</p>
@@ -141,6 +142,7 @@ import Legal from '../layouts/Legal.astro';
   <thead><tr><th>Finalité</th><th>Base légale (art. 6 RGPD)</th></tr></thead>
   <tbody>
     <tr><td>Faire tourner la compétition : inscriptions, tirages, arbitrage, classements, résultats</td><td>Exécution d'un contrat (celui de l'organisateur) et notre intérêt légitime à exploiter la plateforme</td></tr>
+    <tr><td>Vérifier les règles d'équipe fixées par un organisateur (taille, remplaçants, clubs, notes, femmes sur les places)</td><td>Exécution d'un contrat (celui de l'organisateur)</td></tr>
     <tr><td>Créer et gérer votre compte</td><td>Exécution d'un contrat (les Conditions d'utilisation)</td></tr>
     <tr><td>Publier les résultats (voir §5)</td><td>Intérêt légitime : une compétition est publique, et ses résultats en sont l'objet</td></tr>
     <tr><td>Montrer les photos d'un événement envoyées par les personnes présentes, permettre à l'organisateur de les modérer et de les télécharger</td><td>Intérêt légitime de l'organisateur et le nôtre à partager son événement ; l'envoi est volontaire, et toute photo publique peut être signalée</td></tr>
@@ -168,7 +170,8 @@ import Legal from '../layouts/Legal.astro';
     <tr><td>Signalements d'une photo et leurs commentaires</td><td>Visibles uniquement des modérateurs</td></tr>
     <tr><td>Votre planning personnel, votre présence aux ateliers</td><td>Visibles uniquement par vous et par l'organisateur</td></tr>
     <tr><td><strong>Adresse email</strong></td><td><strong>Jamais publique.</strong> Aucune interface publique ne la renvoie ; la base de données elle-même l'interdit</td></tr>
-    <tr><td>Date de naissance, notes, données techniques</td><td>Jamais publiques</td></tr>
+    <tr><td>Date de naissance, genre</td><td>Masqués sur votre profil public, sauf si vous choisissez de les afficher ; les organisateurs de vos événements et l'équipe de la plateforme MyClash les voient</td></tr>
+    <tr><td>Notes, données techniques</td><td>Jamais publiques</td></tr>
   </tbody>
 </table>
 <p>Vous pouvez restreindre une partie de cela vous-même dans vos réglages : masquer vos ateliers (vous n'apparaissez alors plus sur les pages des ateliers que vous animez), refuser d'être suivi, garder votre email caché des personnes qui vous suivent. <strong>La publication de vos résultats n'est pas aujourd'hui un réglage en libre-service</strong> — si vous souhaitez que votre nom soit retiré des résultats publics, demandez-le-nous et nous l'anonymiserons (voir §11).</p>
@@ -194,7 +197,8 @@ import Legal from '../layouts/Legal.astro';
 <p><strong>La suppression est immédiate. Il n'y a ni délai de rétractation, ni retour en arrière.</strong> Dès que vous confirmez :</p>
 <ul>
   <li>vos identifiants de connexion sont détruits et vous ne pouvez plus vous connecter ;</li>
-  <li>les éléments de votre profil — email, date de naissance, photo, liens, notes — sont effacés ;</li>
+  <li>les éléments de votre profil — email, date de naissance, genre, photo, liens, notes — sont effacés ;</li>
+  <li>les notes HEMA Ratings prises quand vous avez été nommé dans une équipe sont supprimées ;</li>
   <li>vos sessions invité, abonnements push, abonnements et préférences sont supprimés ;</li>
   <li>les photos que vous avez envoyées depuis votre espace personnel sont supprimées ;</li>
   <li>les données personnelles présentes dans le journal d'audit sont expurgées sur place.</li>
@@ -233,7 +237,7 @@ import Legal from '../layouts/Legal.astro';
 <p>Une précision, par souci d'exhaustivité : un journal d'erreur contient <strong>l'adresse de la page</strong> où elle s'est produite, et certaines adresses de MyClash comportent le nom d'un profil public — par exemple <code>/fighters/jean-dupont</code>. Cette information est la même que ce que la page affiche publiquement. Rien de privé ne l'accompagne.</p>
 
 <h3>7.2 HEMA Ratings</h3>
-<p>MyClash <strong>lit</strong> les classements publics de <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> pour enrichir les profils de combattants. Nous n'envoyons rien automatiquement. Un organisateur peut exporter ses résultats au format HEMA Ratings, mais c'est <strong>l'organisateur</strong> qui choisit de soumettre ce fichier, sous sa propre responsabilité.</p>
+<p>MyClash <strong>lit</strong> les classements publics de <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> pour enrichir les profils de combattants, et pour vérifier la règle de note d'une équipe : le jour où un membre est nommé dans l'équipe, et à nouveau quand l'organisateur relit les notes. Nous n'envoyons rien automatiquement. Un organisateur peut exporter ses résultats au format HEMA Ratings, mais c'est <strong>l'organisateur</strong> qui choisit de soumettre ce fichier, sous sa propre responsabilité.</p>
 
 <h3>7.3 Autorités légales</h3>
 <p>Nous pouvons être amenés à divulguer des données aux autorités compétentes sur réquisition légale, ou pour défendre nos droits.</p>

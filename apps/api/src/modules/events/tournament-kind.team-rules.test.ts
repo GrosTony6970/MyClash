@@ -178,6 +178,6 @@ describe("the DTO's schema", () => {
   });
 
   it('refuses a kind outside the closed list (hard rule 5)', () => {
-    expect(parse([{ kind: 'women', min: 1 }]).success).toBe(false);
+    expect(parse([{ kind: 'age', min: 1 }]).success).toBe(false);
   });
 });

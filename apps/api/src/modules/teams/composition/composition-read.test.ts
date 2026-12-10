@@ -21,6 +21,7 @@ import {
 } from '../../../common/testing/supabase-chain';
 import type { RosterMember, TeamRoster } from '../team-roster-read';
 import { compositionFor, compositionsOf } from './composition-read';
+import { GENDER_SELECT } from './gender-facts';
 import { rosterKeyOf, ruleKeyOf } from './keys';
 
 const T_A = '55555555-5555-4555-8555-555555555555';
@@ -161,6 +162,58 @@ describe('what the judge reads', () => {
     expect(made()).toBe(true);
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe(lostOf('a paged read of team_member_ratings'));
+  });
+});
+
+describe('the gender is read only for a women rule (slice 7b, Call 55, the anti-goal)', () => {
+  const CLUB = { kind: 'club_mixed', max: 2 };
+  const WOMEN = { kind: 'women', min: 1 };
+  /** The Slot holders: David, Lyon's Reserve, is not read (the judge never reads his gender). */
+  const HOLDERS = ['anna', 'ben', 'chloe', 'eve', 'fay', 'gil'];
+  const personsRead = async (rules: unknown[]) => {
+    const db = setup({ tournaments: tournament(rules) });
+    await compositionsOf(db.service as never, [lyon(), paris]);
+    return db;
+  };
+
+  it('a Club rule only: the Clubs alone, no gender read', async () => {
+    const db = await personsRead([CLUB]);
+    expect(selectsFor(db.from, 'persons')).toEqual([CLUB_SELECT]);
+    // Every table, exactly: a gender read through another table would add one.
+    expect(queriedTables(db.from)).toEqual([
+      'tournaments',
+      'team_member_ratings',
+      'team_rule_exceptions',
+      'persons',
+    ]);
+  });
+
+  it('a women rule only: one gender read, every Slot holder by id, no Reserve, no Club read', async () => {
+    const db = await personsRead([WOMEN]);
+    expect(selectsFor(db.from, 'persons')).toEqual([GENDER_SELECT]);
+    expect(filtersFor(db.from, 'persons', 'in')).toEqual([['id', HOLDERS]]);
+  });
+
+  it('both: two reads of their own', async () => {
+    const db = await personsRead([CLUB, WOMEN]);
+    expect(selectsFor(db.from, 'persons')).toEqual([CLUB_SELECT, GENDER_SELECT]);
+  });
+
+  it("Lyon's Anna a woman on her entry: the gender reaches the judge, and Lyon meets", async () => {
+    const db = setup({
+      tournaments: tournament([WOMEN]),
+      persons: {
+        rows: [
+          { id: 'anna', gender_category: 'woman', claimed_by_user_id: null, global_persons: null },
+        ],
+      },
+    });
+    const compositions = await compositionsOf(db.service as never, [lyon()]);
+    expect(compositions.get(LYON)?.findings[0]).toMatchObject({
+      kind: 'women',
+      status: 'meets',
+      numbers: { count: 1, min: 1 },
+    });
   });
 });
 

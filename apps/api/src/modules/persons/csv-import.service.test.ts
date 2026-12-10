@@ -72,7 +72,7 @@ Jean,Dupont,M,Left-handed,Longsword:intermediate|Rapier
 Marie,Lefevre,,,`;
       const result = service.parse(Buffer.from(csv, 'utf-8'), EVENT_IMPORT_COLUMNS);
       expect(result.invalid).toHaveLength(0);
-      expect(result.rows[0]?.gender_category).toBe('M');
+      expect(result.rows[0]?.gender_category).toBe('man');
       expect(result.rows[0]?.notes).toBe('Left-handed');
       expect(result.rows[0]?.weapons).toBe('Longsword:intermediate|Rapier');
       // blank optional cells stay undefined (not empty strings)
@@ -300,7 +300,7 @@ Marie;Lefèvre;marie@example.com`;
     it('reads "Genre" as the gender category, and not "Catégorie"', () => {
       const csv = 'prenom;nom;Catégorie;Genre\nJeanne;Exemple;Épée longue;F';
       const result = service.parse(Buffer.from(csv, 'utf-8'), EVENT_IMPORT_COLUMNS);
-      expect(result.rows[0]?.gender_category).toBe('F');
+      expect(result.rows[0]?.gender_category).toBe('woman');
       expect(result.unknownColumns).toEqual(['Catégorie']);
     });
 

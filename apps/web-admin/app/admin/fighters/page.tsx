@@ -26,8 +26,10 @@ import {
 import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
 import { MERGE_CLASH_CODE } from '@myclash/types/merge-clash';
 import { MERGE_TARGET_GONE_CODE } from '@myclash/types/merge-target-gone';
+import type { GenderCategory } from '@myclash/types/gender';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { GENDER_WORD } from '@/lib/gender-words';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -44,7 +46,7 @@ interface FighterRow {
   date_of_birth?: string | null;
   photo_url: string | null;
   bio: string | null;
-  gender_category: string | null;
+  gender_category: GenderCategory | null;
   is_fighter?: boolean;
   is_referee?: boolean;
   is_workshop_participant?: boolean;
@@ -173,7 +175,7 @@ function FighterCard({ label, fighter }: { label: string; fighter: FighterRow | 
             </div>
             <div>
               <dt className="text-muted">{t('admin.globalProfiles.merge.cardGenderCategory')}</dt>
-              <dd>{fighter.gender_category ?? '-'}</dd>
+              <dd>{fighter.gender_category ? t(GENDER_WORD[fighter.gender_category]) : '-'}</dd>
             </div>
           </dl>
           {fighter.bio && (

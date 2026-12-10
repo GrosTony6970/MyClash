@@ -7,12 +7,16 @@
  * in the API.
  */
 
-/** Every kind of team rule, in the order the screens list them (Call 1). */
+/**
+ * Every kind of team rule, in the order the screens list them (Call 1): the Club rules, then the
+ * women rule (slice 7b, Call 54), then the rating rules.
+ */
 export const TEAM_RULE_KINDS = [
   'size',
   'reserves',
   'club_same',
   'club_mixed',
+  'women',
   'member_rating',
   'team_rating_total',
 ] as const;
@@ -35,13 +39,14 @@ export function acceptableKindsFor(sizeLocked: boolean): readonly TeamRuleKind[]
 
 /**
  * One team rule. A missing bound of a range is no bound; `unratedAs` is what an unrated Fighter
- * counts as (ruling 1221).
+ * counts as (ruling 1221). `women`: at least `min` women on the seats (ruling 1224).
  */
 export type TeamRule =
   | { kind: 'size'; min?: number; max?: number }
   | { kind: 'reserves'; max: number }
   | { kind: 'club_same'; min: number }
   | { kind: 'club_mixed'; max: number }
+  | { kind: 'women'; min: number }
   | { kind: 'member_rating'; min?: number; max?: number; unratedAs: number }
   | { kind: 'team_rating_total'; max: number; unratedAs: number };
 
@@ -59,13 +64,14 @@ export type TeamRuleKindsMatchTheUnion = [
  * The bounds of every number of a team rule (Call 27), whole numbers, both ends allowed. The one
  * owner (Call 40): the API's schema and the settings form read these. `size` is the teams table's
  * own check (`teams_size_range`, migration 0281); seats + Reserves stay at most 10 (ruling 1115).
- * `clubCount` bounds `club_same.min` and `club_mixed.max`. One rule per kind, so a list holds at
- * most as many rules as there are kinds.
+ * `clubCount` bounds `club_same.min` and `club_mixed.max`; `women` bounds `women.min`. One rule per
+ * kind, so a list holds at most as many rules as there are kinds.
  */
 export const TEAM_RULE_BOUNDS = {
   size: { min: 1, max: 10 },
   reserves: { min: 0, max: 9 },
   clubCount: { min: 1, max: 10 },
+  women: { min: 1, max: 10 },
   memberRating: { min: 0, max: 5000 },
   teamTotal: { min: 0, max: 50000 },
   unratedAs: { min: 0, max: 5000 },
@@ -100,6 +106,7 @@ const RULE_NUMBERS: {
   reserves: { max: must(B.reserves) },
   club_same: { min: must(B.clubCount) },
   club_mixed: { max: must(B.clubCount) },
+  women: { min: must(B.women) },
   member_rating: {
     min: may(B.memberRating),
     max: may(B.memberRating),
@@ -225,9 +232,9 @@ export interface TeamRuleFinding {
   status: TeamVerdict;
   /** The numbers the words print, e.g. `{ size, min, max }`. */
   numbers: Record<string, number>;
-  /** The members the finding names (out of a rating range, no rating taken). */
+  /** The members the finding names (out of a rating range, no rating taken, gender not known). */
   personIds: string[];
-  reason: 'no_weapon' | 'rating_not_taken' | null;
+  reason: 'no_weapon' | 'rating_not_taken' | 'gender_unknown' | null;
   /** The API's answer to "may the organiser accept it now" (Call 36): the web never decides it. */
   acceptable: boolean;
   accepted: boolean;
@@ -239,6 +246,31 @@ export interface TeamComposition {
   findings: TeamRuleFinding[];
   /** The stored rules could not be read (`teamRulesOf` gave null). */
   rulesUnreadable: boolean;
+  /**
+   * A finding of a contact kind was taken out for this reader while it was open (C12, Call 56):
+   * the verdict still counts it. Absent: nothing was withheld.
+   */
+  withheld?: true;
+}
+
+/**
+ * Whether a kind's finding speaks of a contact field, the gender of a Person (rulings 1259, 1267):
+ * only a reader who may read contact fields receives such a finding (C12, Call 56). A closed
+ * record, as the judges are: a new kind does not compile until it says whether it does (a rule on
+ * the birth date would).
+ */
+export const CONTACT_RULE_KINDS: Readonly<Record<TeamRuleKind, boolean>> = {
+  size: false,
+  reserves: false,
+  club_same: false,
+  club_mixed: false,
+  women: true,
+  member_rating: false,
+  team_rating_total: false,
+};
+
+export function isContactRuleKind(kind: TeamRuleKind): boolean {
+  return CONTACT_RULE_KINDS[kind];
 }
 
 /**

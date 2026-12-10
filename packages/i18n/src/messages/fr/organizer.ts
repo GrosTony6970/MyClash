@@ -371,6 +371,9 @@ export const organizer = {
       clubSame: "Combattants d'un même club sur les places, au moins",
       clubMixed: "Combattants d'un même club sur les places, au plus",
       clubHelp: 'Seuls les combattants sur une place comptent. Un remplaçant ne compte jamais.',
+      women: 'Femmes sur les places, au moins',
+      womenHelp:
+        'Seuls les combattants sur une place comptent. Un genre non connu est une donnée manquante, jamais une femme.',
       memberRating: 'Note de chaque membre',
       teamTotal: 'Note totale, au plus',
       unratedAs: 'Un combattant sans note compte pour',
@@ -414,6 +417,11 @@ export const organizer = {
       reserves: '{count} remplaçant(s) : au plus {max}.',
       clubSame: "{best} d'un même club sur les places : au moins {min}.",
       clubMixed: "{best} d'un même club sur les places : au plus {max}.",
+      women: 'Femmes sur les places : {count} ; au moins {min}.',
+      genderUnknown:
+        "{names} : genre non connu. Renseignez-le sur la personne ; si l'inscription est liée à un compte, la personne titulaire du compte peut aussi le renseigner sur son profil.",
+      // Une constatation « femmes » retirée pour un membre qui ne peut pas lire un genre (7b, C12).
+      withheld: "Une autre règle d'équipe est à vérifier. Seuls les organisateurs voient laquelle.",
       memberAbove: '{names} : note au-dessus de {max}.',
       memberBelow: '{names} : note en dessous de {min}.',
       memberOutside: '{names} : note hors de la plage de {min} à {max}.',
@@ -2916,6 +2924,8 @@ export const organizer = {
       invalid_email: 'Cet e-mail n’est pas valide : {value}',
       invalid_date_of_birth:
         'Cette date de naissance est illisible : {value} (écrivez JJ/MM/AAAA).',
+      invalid_gender_category:
+        'Genre non compris : « {value} ». Écrivez femme, homme ou autre, ou laissez la case vide.',
       already_on_roster: 'Déjà sur la liste.',
       repeated_in_file: 'Même personne qu’une ligne plus haut dans ce fichier.',
       not_saved: 'Non enregistrée : le serveur a refusé cette ligne.',

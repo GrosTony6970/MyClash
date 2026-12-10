@@ -280,7 +280,6 @@ const SITES: Site[] = [
         hemaRatingsId: null,
         dateOfBirth: null,
         email: 'ada@example.org',
-        genderCategory: null,
       }),
     says: 'is already linked to another global profile',
     kind: BadRequestException,

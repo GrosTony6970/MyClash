@@ -34,6 +34,7 @@ import {
   type ClubSuggestion as ClubPickerSuggestion,
 } from './_components/club-picker-rows';
 import { DeleteParticipantModal } from './_components/DeleteParticipantModal';
+import { GenderSelect } from './_components/GenderSelect';
 import { MailPassesButton } from './_components/MailPassesButton';
 import { WaitingListPanel } from './_components/WaitingListPanel';
 import { WithdrawControls, type EntryStatus } from './_components/WithdrawControls';
@@ -44,6 +45,7 @@ import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { downloadCsv } from '@/lib/csv-file';
 import type { CsvFormat } from '@myclash/types';
+import type { GenderCategory } from '@myclash/types/gender';
 import { ALL_TOURNAMENTS } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import type { EntrantKind } from '../tournaments/_shared/entrant-kind';
@@ -59,6 +61,7 @@ interface Person {
   hemaRatingsId: string | null;
   globalPersonId: string | null;
   claimedByUserId: string | null;
+  genderCategory: GenderCategory | null;
 }
 
 interface Registration {
@@ -93,6 +96,7 @@ interface AddForm {
   familyName: string;
   email: string;
   hemaRatingsId: string;
+  gender: GenderCategory | '';
   seed: string;
   isReferee: boolean;
   isInstructor: boolean;
@@ -103,6 +107,7 @@ const EMPTY_ADD_FORM: AddForm = {
   familyName: '',
   email: '',
   hemaRatingsId: '',
+  gender: '',
   seed: '',
   isReferee: false,
   isInstructor: false,
@@ -619,6 +624,7 @@ export default function ParticipantsPage() {
             clubId: selectedClubId || null,
             newClubName: newClubName || null,
             hemaRatingsId,
+            genderCategory: addForm.gender || null,
             globalPersonId: selectedGlobalId || null,
             ...(allowDuplicateName ? { allowDuplicateName: true } : {}),
           },
@@ -765,6 +771,7 @@ export default function ParticipantsPage() {
       familyName: p.familyName,
       email: p.email ?? '',
       hemaRatingsId: p.hemaRatingsId ?? '',
+      gender: p.genderCategory ?? '',
       seed: '',
       isReferee: currentlyReferee,
       isInstructor: currentlyInstructor,
@@ -1895,6 +1902,10 @@ export default function ParticipantsPage() {
                     className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
+                <GenderSelect
+                  value={addForm.gender}
+                  onChange={(gender) => setAddForm((f) => ({ ...f, gender }))}
+                />
 
                 <div>
                   <label className="block text-xs font-medium text-foreground-secondary mb-1">
@@ -2139,6 +2150,10 @@ export default function ParticipantsPage() {
                     className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
+                <GenderSelect
+                  value={editForm.gender}
+                  onChange={(gender) => setEditForm((f) => ({ ...f, gender }))}
+                />
                 <div>
                   <label className="block text-xs font-medium text-foreground-secondary mb-1">
                     {t('admin.orgPersons.club')}

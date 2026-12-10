@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { getDateFormat, type ImportRowProblem } from '@myclash/types';
+import type { GenderCategory } from '@myclash/types/gender';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -37,7 +38,7 @@ interface PreviewRow {
     clubLabel: string | null;
     clubAbbreviation: string | null;
     clubCity: string | null;
-    genderCategory: string | null;
+    genderCategory: GenderCategory | null;
     weapons: string | null;
     isFighter: boolean;
     isReferee: boolean;

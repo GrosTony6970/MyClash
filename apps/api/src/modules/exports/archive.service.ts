@@ -10,6 +10,7 @@ import { canonicalZone, DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { createStoredZip } from '../../common/stored-zip';
 import { archivedEventRefusal } from '../../common/event-readonly/event-readonly.guard';
 import { withFighterStatusCauses } from './archive-fighter-status';
+import { withKnownGender } from './archive-gender';
 import { withReplacedForfeits } from './archive-replaced-forfeits';
 import { withSwissWithdrawalKind } from './archive-swiss-entrants';
 import { boutsWithTheirCopies, carriesBoutsWithoutCopies } from './archive-match-rules';
@@ -506,6 +507,7 @@ export class ArchiveService {
     const restoredAt = new Date().toISOString();
     Object.assign(data, withFighterStatusCauses(data, restoredAt), withSwissWithdrawalKind(data));
     Object.assign(data, withReplacedForfeits(data, restoredAt));
+    Object.assign(data, withKnownGender(data));
 
     for (const table of INSERT_ORDER) {
       const key = TABLE_TO_ARCHIVE_KEY[table];

@@ -185,6 +185,18 @@ describe('the form', () => {
       'Only the Fighters on seats count. A Reserve never counts.',
     );
   });
+
+  it('the women rule (slice 7b): switched on, 1 typed, sent; its help line says unknown never counts', async () => {
+    await open(row());
+    await tap(toggle('women'));
+    fill('women', ['1']);
+    expect(block('women').textContent).toContain('Women on the seats, at least');
+    expect(block('women').textContent).toContain(
+      'Only the Fighters on seats count. A Fighter whose gender is not known is missing data, never a woman.',
+    );
+    await save();
+    expect(sent()).toEqual([{ teamRules: [{ kind: 'women', min: 1 }] }]);
+  });
 });
 
 describe('the cap counts the best max(size, most duels) members (ruling 1316)', () => {

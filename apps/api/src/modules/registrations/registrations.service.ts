@@ -596,7 +596,6 @@ export class RegistrationsService {
         hemaRatingsId: dto.hemaRatingsId ?? p.hema_ratings_id ?? null,
         dateOfBirth: p.date_of_birth ?? null,
         email: p.email ?? null,
-        genderCategory: null,
       });
 
     const { error: linkError } = await this.supabase.service

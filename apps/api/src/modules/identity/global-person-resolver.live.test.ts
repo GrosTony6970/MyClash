@@ -52,7 +52,6 @@ function resolve(globalPersons: TableSeed, typed: Partial<ResolveGlobalPersonInp
     hemaRatingsId: null,
     dateOfBirth: null,
     email: null,
-    genderCategory: null,
     ...typed,
   });
   return { db, answer };

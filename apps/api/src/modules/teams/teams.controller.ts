@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { mayReadContactFields } from '../../common/auth/contact-fields';
 import { assertTournamentMember } from '../../common/auth/event-authz';
 import { assertCanManageTournament } from '../../common/auth/registration-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
@@ -77,8 +78,10 @@ export class TeamsController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    await assertTournamentMember(this.authz, tournamentId, userId);
-    return this.teams.list(tournamentId);
+    const role = await assertTournamentMember(this.authz, tournamentId, userId);
+    // Asked by the service only for a list that holds a women finding (C12, Call 56).
+    const contact = () => mayReadContactFields(this.supabase, role, userId);
+    return this.teams.list(tournamentId, contact);
   }
 
   /** POST /api/v1/tournaments/:tournamentId/teams */

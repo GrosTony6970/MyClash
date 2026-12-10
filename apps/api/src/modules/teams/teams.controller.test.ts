@@ -12,7 +12,12 @@ import { Reflector } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BLOCK_ON_COMPLETED_EVENT_KEY } from '../../common/event-readonly/block-on-completed.decorator';
 import { NO_UPLOAD } from '../../common/read-upload';
-import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+} from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import {
   CreateTeamDto,
@@ -53,8 +58,12 @@ beforeEach(() => {
         // Owner elsewhere, read-only here.
         { organization_id: 'org-b', user_id: 'u-reader-a', role: 'owner' },
         { organization_id: 'org-a', user_id: 'u-reader-a', role: 'read_only' },
+        // Platform staff, read-only in the club.
+        { organization_id: 'org-a', user_id: 'u-staff-a', role: 'read_only' },
       ],
     },
+    // Seeded so a read of it is recorded with its projection (an unseeded table throws).
+    platform_roles: { rows: [{ user_id: 'u-staff-a', role: 'platform_viewer' }] },
   });
   teams = {
     list: vi.fn(async () => []),
@@ -112,7 +121,8 @@ const ROUTES: Route[] = [
     name: 'list',
     bar: 'read',
     call: (r, t = TOURNAMENT_A) => controller.list(t, r),
-    handed: [TOURNAMENT_A],
+    // With the reader's contact question (C12): `the contact question` below.
+    handed: [TOURNAMENT_A, expect.any(Function)],
   },
   {
     name: 'create',
@@ -221,6 +231,44 @@ describe('TeamsController authorization', () => {
       CHANGES.map((route) => [route.name, true]),
     );
     expect(marked('list')).toBe(false);
+  });
+});
+
+/**
+ * The list hands the service the reader's contact question (slice 7b, C12, Call 56): may she read
+ * a gender? The controller asks nothing itself: the service asks only for a list that holds a
+ * women finding, so Lina's list of a Club-only Tournament reads no `platform_roles` (pass 2).
+ */
+describe('the contact question the list hands over', () => {
+  async function questionOf(userId: string): Promise<() => Promise<boolean>> {
+    await controller.list(TOURNAMENT_A, req(userId));
+    const [, question] = teams.list!.mock.calls[0] as [string, () => Promise<boolean>];
+    return question;
+  }
+
+  it('is not asked by the controller: Lina lists, and no platform_roles is read', async () => {
+    await questionOf('u-reader-a');
+    expect(queriedTables(db.from)).not.toContain('platform_roles');
+    expect(selectsFor(db.from, 'platform_roles')).toEqual([]);
+  });
+
+  it('answers no for Lina, read-only, after reading her platform tier', async () => {
+    const question = await questionOf('u-reader-a');
+    expect(await question()).toBe(false);
+    expect(selectsFor(db.from, 'platform_roles')).toEqual(['role']);
+    expect(filtersFor(db.from, 'platform_roles', 'eq')).toEqual([['user_id', 'u-reader-a']]);
+  });
+
+  it('answers yes for an editor, from the club role alone', async () => {
+    const question = await questionOf('u-editor-a');
+    expect(await question()).toBe(true);
+    expect(queriedTables(db.from)).not.toContain('platform_roles');
+  });
+
+  it('answers yes for platform staff whose club role is read-only: the tier is read', async () => {
+    const question = await questionOf('u-staff-a');
+    expect(await question()).toBe(true);
+    expect(filtersFor(db.from, 'platform_roles', 'eq')).toEqual([['user_id', 'u-staff-a']]);
   });
 });
 

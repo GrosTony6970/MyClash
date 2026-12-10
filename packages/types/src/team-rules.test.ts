@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONTACT_RULE_KINDS,
   TEAM_RULE_KINDS,
   acceptableKindsFor,
   breakingVerdictOf,
   holdsRatingRule,
+  isContactRuleKind,
   teamRuleIssuesOf,
   teamRuleNumbersOf,
   teamRulesOf,
@@ -12,11 +14,12 @@ import {
 } from './team-rules';
 
 /** One rule of each kind, in the order of `TEAM_RULE_KINDS`. */
-const ALL_SIX: TeamRule[] = [
+const ALL_KINDS: TeamRule[] = [
   { kind: 'size', min: 3, max: 4 },
   { kind: 'reserves', max: 1 },
   { kind: 'club_same', min: 2 },
   { kind: 'club_mixed', max: 3 },
+  { kind: 'women', min: 1 },
   { kind: 'member_rating', min: 1000, max: 1800, unratedAs: 1200 },
   { kind: 'team_rating_total', max: 6000, unratedAs: 1200 },
 ];
@@ -26,8 +29,9 @@ describe('teamRulesOf, the lenient reader (Call 10)', () => {
     expect(teamRulesOf([])).toEqual([]);
   });
 
-  it('reads a list of all six kinds as it is', () => {
-    expect(teamRulesOf(ALL_SIX)).toEqual(ALL_SIX);
+  it('reads a list of all seven kinds as it is, the women rule among them (slice 7b)', () => {
+    expect(ALL_KINDS.map((rule) => rule.kind)).toEqual([...TEAM_RULE_KINDS]);
+    expect(teamRulesOf(ALL_KINDS)).toEqual(ALL_KINDS);
   });
 
   it('reads a size or rating range with one bound, as stored', () => {
@@ -46,7 +50,15 @@ describe('teamRulesOf, the lenient reader (Call 10)', () => {
     ['null', null],
     ['an object', {}],
     ['a string', 'x'],
-    ['an unknown kind', [{ kind: 'women', min: 1 }]],
+    ['an unknown kind', [{ kind: 'age', min: 1 }]],
+    ['a women rule with no floor', [{ kind: 'women' }]],
+    [
+      'two women rules',
+      [
+        { kind: 'women', min: 1 },
+        { kind: 'women', min: 2 },
+      ],
+    ],
     ['a kind named after an object key', [{ kind: 'toString' }]],
     ['a number that is not whole', [{ kind: 'size', min: 2.5 }]],
     ['a number in a string', [{ kind: 'reserves', max: '1' }]],
@@ -67,9 +79,11 @@ describe('teamRulesOf, the lenient reader (Call 10)', () => {
 
 describe('holdsRatingRule', () => {
   it('is true for a member rating range and a total cap only', () => {
-    const ratingKinds = ALL_SIX.filter((rule) => holdsRatingRule([rule])).map((rule) => rule.kind);
+    const ratingKinds = ALL_KINDS.filter((rule) => holdsRatingRule([rule])).map(
+      (rule) => rule.kind,
+    );
     expect(ratingKinds).toEqual(['member_rating', 'team_rating_total']);
-    expect(holdsRatingRule(ALL_SIX)).toBe(true);
+    expect(holdsRatingRule(ALL_KINDS)).toBe(true);
     expect(holdsRatingRule([])).toBe(false);
   });
 });
@@ -80,6 +94,7 @@ describe('acceptableKindsFor (Call 36)', () => {
       'reserves',
       'club_same',
       'club_mixed',
+      'women',
       'member_rating',
       'team_rating_total',
     ]);
@@ -130,12 +145,14 @@ describe('teamRuleIssuesOf, the one check of the numbers (Call 40)', () => {
       { kind: 'reserves', max: 0 },
       { kind: 'club_same', min: 1 },
       { kind: 'club_mixed', max: 10 },
+      { kind: 'women', min: 10 },
       { kind: 'member_rating', min: 0, max: 5000, unratedAs: 5000 },
       { kind: 'team_rating_total', max: 50000, unratedAs: 0 },
     ];
     expect(teamRuleIssuesOf(atBounds)).toEqual([]);
     expect(teamRuleIssuesOf([{ kind: 'reserves', max: 9 }])).toEqual([]);
-    expect(teamRuleIssuesOf(ALL_SIX)).toEqual([]);
+    expect(teamRuleIssuesOf([{ kind: 'women', min: 1 }])).toEqual([]);
+    expect(teamRuleIssuesOf(ALL_KINDS)).toEqual([]);
   });
 
   it.each<[TeamRule, string, number, number]>([
@@ -144,6 +161,8 @@ describe('teamRuleIssuesOf, the one check of the numbers (Call 40)', () => {
     [{ kind: 'reserves', max: -1 }, 'max', 0, 9],
     [{ kind: 'club_same', min: 0 }, 'min', 1, 10],
     [{ kind: 'club_mixed', max: 11 }, 'max', 1, 10],
+    [{ kind: 'women', min: 0 }, 'min', 1, 10],
+    [{ kind: 'women', min: 11 }, 'min', 1, 10],
     [{ kind: 'member_rating', min: -1, unratedAs: 0 }, 'min', 0, 5000],
     [{ kind: 'member_rating', max: 5001, unratedAs: 0 }, 'max', 0, 5000],
     [{ kind: 'member_rating', max: 2000, unratedAs: 5001 }, 'unratedAs', 0, 5000],
@@ -175,6 +194,7 @@ describe('teamRuleNumbersOf, the numbers a form shows (Call 40)', () => {
     expect(teamRuleNumbersOf('reserves')).toEqual([
       { field: 'max', required: true, min: 0, max: 9 },
     ]);
+    expect(teamRuleNumbersOf('women')).toEqual([{ field: 'min', required: true, min: 1, max: 10 }]);
     expect(teamRuleNumbersOf('team_rating_total')).toEqual([
       { field: 'max', required: true, min: 0, max: 50000 },
       { field: 'unratedAs', required: true, min: 0, max: 5000 },
@@ -182,7 +202,7 @@ describe('teamRuleNumbersOf, the numbers a form shows (Call 40)', () => {
   });
 
   it('names exactly the keys of each kind the reader takes', () => {
-    for (const rule of ALL_SIX) {
+    for (const rule of ALL_KINDS) {
       const keys = Object.keys(rule).filter((key) => key !== 'kind');
       expect(teamRuleNumbersOf(rule.kind).map((n) => n.field)).toEqual(keys);
     }
@@ -206,5 +226,15 @@ describe('breakingVerdictOf, the verdict a warning counts', () => {
     expect(breakingVerdictOf(of('incomplete'))).toBeNull();
     expect(breakingVerdictOf(of('meets'))).toBeNull();
     expect(breakingVerdictOf(null)).toBeNull();
+  });
+});
+
+describe('the contact kinds (C12, Call 56)', () => {
+  it('are the women rule alone: no other kind speaks of a contact field', () => {
+    expect(TEAM_RULE_KINDS.filter(isContactRuleKind)).toEqual(['women']);
+  });
+
+  it('decide for every kind, and for nothing else (closing review 7b, part 2 m1)', () => {
+    expect(Object.keys(CONTACT_RULE_KINDS).sort()).toEqual([...TEAM_RULE_KINDS].sort());
   });
 });

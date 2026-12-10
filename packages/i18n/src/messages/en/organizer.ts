@@ -371,6 +371,9 @@ export const organizer = {
       clubSame: 'Fighters of one Club on the seats, at least',
       clubMixed: 'Fighters of one Club on the seats, at most',
       clubHelp: 'Only the Fighters on seats count. A Reserve never counts.',
+      women: 'Women on the seats, at least',
+      womenHelp:
+        'Only the Fighters on seats count. A Fighter whose gender is not known is missing data, never a woman.',
       memberRating: 'Rating of each member',
       teamTotal: 'Total rating, at most',
       unratedAs: 'An unrated Fighter counts as',
@@ -412,6 +415,11 @@ export const organizer = {
       reserves: '{count} Reserves: at most {max}.',
       clubSame: '{best} of one Club on the seats: at least {min}.',
       clubMixed: '{best} of one Club on the seats: at most {max}.',
+      women: 'Women on the seats: {count}; at least {min}.',
+      genderUnknown:
+        '{names}: gender not known. Set it on the Person; a Fighter whose entry is linked to their account can also set it on their profile.',
+      // A women finding taken out for a member who may not read a gender (slice 7b, C12).
+      withheld: 'Another team rule needs attention. Only the organisers see which.',
       memberAbove: '{names}: rating above {max}.',
       memberBelow: '{names}: rating below {min}.',
       memberOutside: '{names}: rating outside {min} to {max}.',
@@ -2940,6 +2948,8 @@ export const organizer = {
       missing_family_name: 'No family name.',
       invalid_email: 'This email is not valid: {value}',
       invalid_date_of_birth: 'This date of birth cannot be read: {value} (write DD/MM/YYYY).',
+      invalid_gender_category:
+        'Gender not understood: "{value}". Write woman, man or other, or leave it empty.',
       already_on_roster: 'Already on the roster.',
       repeated_in_file: 'Same person as a row above in this file.',
       not_saved: 'Not saved: the server refused this row.',

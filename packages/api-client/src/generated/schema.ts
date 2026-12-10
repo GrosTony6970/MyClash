@@ -12808,6 +12808,11 @@ export interface components {
           }
         | {
             /** @enum {string} */
+            kind: 'women';
+            min: number;
+          }
+        | {
+            /** @enum {string} */
             kind: 'member_rating';
             min?: number;
             max?: number;
@@ -12910,6 +12915,8 @@ export interface components {
       instagramUrl?: string | null;
       youtubeUrl?: string | null;
       practicingSinceYear?: number | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       publicVisibility?: {
         [key: string]: boolean;
       };
@@ -12958,7 +12965,8 @@ export interface components {
       photoUrl?: string;
       bio?: string;
       dateOfBirth?: string;
-      genderCategory?: string;
+      /** @enum {string} */
+      genderCategory?: 'woman' | 'man' | 'other';
     };
     UpdateFighterDto: {
       givenName?: string;
@@ -12976,6 +12984,8 @@ export interface components {
       instagramUrl?: string | null;
       youtubeUrl?: string | null;
       practicingSinceYear?: number | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       publicVisibility?: {
         [key: string]: boolean;
       };
@@ -13044,7 +13054,8 @@ export interface components {
         clubLabel?: string;
         clubAbbreviation?: string;
         clubCity?: string;
-        genderCategory?: string;
+        /** @enum {string} */
+        genderCategory?: 'woman' | 'man' | 'other';
         weapons?: string;
         isFighter: boolean;
         isReferee: boolean;
@@ -13088,7 +13099,8 @@ export interface components {
       newClubName?: string | null;
       hemaRatingsId?: string | null;
       dateOfBirth?: string | null;
-      genderCategory?: string | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       notes?: string | null;
       /** Format: uuid */
       globalPersonId?: string | null;
@@ -13103,7 +13115,8 @@ export interface components {
       clubId?: string | null;
       hemaRatingsId?: string | null;
       dateOfBirth?: string | null;
-      genderCategory?: string | null;
+      /** @enum {string|null} */
+      genderCategory?: 'woman' | 'man' | 'other' | null;
       notes?: string | null;
     };
     UpdatePrivacyDto: {
@@ -13510,12 +13523,24 @@ export interface components {
       /** Format: uuid */
       captainPersonId: string | null;
       accept?: (
-        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+        | 'size'
+        | 'reserves'
+        | 'club_same'
+        | 'club_mixed'
+        | 'women'
+        | 'member_rating'
+        | 'team_rating_total'
       )[];
     };
     AcceptTeamRulesDto: {
       kinds: (
-        'size' | 'reserves' | 'club_same' | 'club_mixed' | 'member_rating' | 'team_rating_total'
+        | 'size'
+        | 'reserves'
+        | 'club_same'
+        | 'club_mixed'
+        | 'women'
+        | 'member_rating'
+        | 'team_rating_total'
       )[];
     };
     SubscribeDto: {

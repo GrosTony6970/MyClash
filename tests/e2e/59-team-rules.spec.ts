@@ -7,6 +7,7 @@ import { primary, clock } from './_swap';
 import { readTeamPoolBouts, type Team } from './_team';
 import {
   aClubPerson,
+  aTeamTournament,
   CLUBS,
   dialogSave,
   editTeam,
@@ -84,36 +85,6 @@ const NOT_IN_SNAPSHOT = '9905904';
 const REFUSED_CLUB = 'This team breaks a team rule: 2 of one Club on the seats: at least 3.';
 const NOT_READ =
   'HEMA Ratings could not be read. The new members have no rating taken: press "Refresh ratings" later.';
-
-/** Marc's team Tournament of the Event: longsword, default size 3, no Pools yet. */
-async function aTeamTournament(
-  api: Api,
-  eventId: string,
-  teamNames: string[],
-): Promise<{ id: string; teams: Team[] }> {
-  const token = Date.now().toString(36);
-  const tournament = await api.json<{ id: string }>(
-    await api.post(`events/${eventId}/tournaments`, {
-      data: {
-        name: 'Team Longsword',
-        slug: `team-longsword-${token}`,
-        weapon: 'longsword',
-        color: 'red',
-        entrantKind: 'team',
-        teamDefaultSize: 3,
-      },
-    }),
-  );
-  const teams: Team[] = [];
-  for (const [index, name] of teamNames.entries()) {
-    teams.push(
-      await api.json<Team>(
-        await api.post(`tournaments/${tournament.id}/teams`, { data: { name, seed: index + 1 } }),
-      ),
-    );
-  }
-  return { id: tournament.id, teams };
-}
 
 /** The story's eleven Persons, of four Clubs; three of Lyon's hold an invented HEMA Ratings id. */
 async function thePeople(api: Api, eventId: string) {

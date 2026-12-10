@@ -70,7 +70,6 @@ function resolveIn(globalPersons: TableSeed, persons: TableSeed, typed: Typed = 
     hemaRatingsId: NUMBER,
     dateOfBirth: null,
     email: null,
-    genderCategory: null,
     ...typed,
   });
   return { db, answer, inserted: () => writesTo(db, 'global_persons').map(({ row }) => row) };

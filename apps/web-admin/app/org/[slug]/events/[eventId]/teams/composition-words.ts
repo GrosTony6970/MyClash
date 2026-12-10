@@ -38,6 +38,9 @@ export function findingLine(
   if (finding.reason === 'rating_not_taken') {
     return t('organizer.teams.composition.ratingNotTaken', { names });
   }
+  if (finding.reason === 'gender_unknown') {
+    return t('organizer.teams.composition.genderUnknown', { names });
+  }
   switch (finding.kind) {
     case 'size':
       return t('organizer.teams.composition.size', { ...TEAM_RULE_BOUNDS.size, ...numbers });
@@ -47,6 +50,8 @@ export function findingLine(
       return t('organizer.teams.composition.clubSame', numbers);
     case 'club_mixed':
       return t('organizer.teams.composition.clubMixed', numbers);
+    case 'women':
+      return t('organizer.teams.composition.women', numbers);
     case 'member_rating':
       // The judge sends the bounds the members crossed: `max` above, `min` below, both for both.
       if ('min' in numbers && 'max' in numbers) {

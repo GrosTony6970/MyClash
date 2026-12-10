@@ -3,6 +3,7 @@
  * Used by both the API and frontend apps.
  */
 
+import type { GenderCategory } from './gender';
 import { HEMA_RATINGS_ID_TAKEN_CODE } from './hema-ratings-id-taken';
 import { PROFILE_NOT_LIVE_CODE } from './profile-not-live';
 
@@ -18,7 +19,7 @@ export interface Person {
   clubLabel: string | null; // denormalized for display
   hemaRatingsId: string | null;
   dateOfBirth: string | null;
-  genderCategory: string | null;
+  genderCategory: GenderCategory | null;
   notes: string | null;
   claimStatus: ClaimStatus;
   claimedByUserId: string | null;
@@ -66,7 +67,7 @@ export interface CreatePersonDto {
   clubId?: string;
   hemaRatingsId?: string;
   dateOfBirth?: string;
-  genderCategory?: string;
+  genderCategory?: GenderCategory;
   notes?: string;
 }
 
@@ -77,7 +78,7 @@ export interface UpdatePersonDto {
   clubId?: string | null;
   hemaRatingsId?: string | null;
   dateOfBirth?: string | null;
-  genderCategory?: string | null;
+  genderCategory?: GenderCategory | null;
   notes?: string | null;
 }
 
@@ -95,6 +96,7 @@ export const IMPORT_ROW_REASONS = [
   'missing_family_name',
   'invalid_email',
   'invalid_date_of_birth',
+  'invalid_gender_category',
   'already_on_roster',
   'repeated_in_file',
   'not_saved',
@@ -105,7 +107,7 @@ export const IMPORT_ROW_REASONS = [
 ] as const;
 export type ImportRowReason = (typeof IMPORT_ROW_REASONS)[number];
 
-/** A reason, with the cell it is about as the file holds it (a bad email or date). */
+/** A reason, with the cell it is about as the file holds it (a bad email, date or gender). */
 export interface ImportRowProblem {
   reason: ImportRowReason;
   value?: string;

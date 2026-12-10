@@ -9,7 +9,12 @@ import { editPersonBody } from './edit-person-body';
  */
 describe('the body of a roster row edit', () => {
   const lea = { email: 'lea@example.com' };
-  const form = { givenName: ' Léa ', familyName: 'Martin ', hemaRatingsId: ' 1234 ' };
+  const form = {
+    givenName: ' Léa ',
+    familyName: 'Martin ',
+    hemaRatingsId: ' 1234 ',
+    gender: 'woman' as const,
+  };
 
   it('leaves the address out when Claire did not touch it', () => {
     const body = editPersonBody(lea, { ...form, email: 'lea@example.com' }, 'club-1');
@@ -18,7 +23,14 @@ describe('the body of a roster row edit', () => {
       familyName: 'Martin',
       clubId: 'club-1',
       hemaRatingsId: '1234',
+      genderCategory: 'woman',
     });
+  });
+
+  // Slice 7b: Léa's row says "woman"; Claire sets the select to "Not said". The body clears it.
+  it('sends "not said" as no gender', () => {
+    const body = editPersonBody(lea, { ...form, email: 'lea@example.com', gender: '' }, null);
+    expect(body).toMatchObject({ genderCategory: null });
   });
 
   it('sends the address Claire typed', () => {
@@ -33,6 +45,7 @@ describe('the body of a roster row edit', () => {
       email: null,
       clubId: null,
       hemaRatingsId: '1234',
+      genderCategory: 'woman',
     });
   });
 

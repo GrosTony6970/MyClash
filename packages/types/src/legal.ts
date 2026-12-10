@@ -54,6 +54,21 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
   },
   privacy: {
     kind: 'privacy',
+    // 2026-12-09: the team rules (slices 7a and 7b). §2.1 splits the birth
+    // date from the gender ("Woman", "Man", "Other" or "Not said"): who sets
+    // it (the organiser on an entry, the Fighter on her profile), who sees it,
+    // hidden on the public profile unless shown, read from a claimed profile
+    // when the entry holds none, nothing copied, the profiles' old genders
+    // cleared. §2.2 names the HEMA Ratings rating frozen when a member is named
+    // on a team with a rating rule, and an organiser's "Accept as it is"; §4
+    // gains the purpose "checking the team rules"; §5 splits the birth date
+    // and gender row from the never-public one; §6.1 erases the gender and
+    // deletes the frozen ratings; §7.2 says when the ratings are read for a
+    // team. Bumped: this EXPANDS processing (gender for the team rules, the
+    // frozen team rating) and corrects two untrue sentences, §2.1's "used for
+    // age and category eligibility" and §5's "Date of birth … Never public"
+    // (ruling 1265); everyone is asked to accept the new text.
+    //
     // 2026-11-11: §3 says a person with an account may put themselves on an
     // Event's list from a Workshop page, when its organiser allows it (rulings
     // 516, 568): the entry carries the profile's name (or a typed one) and the
@@ -115,7 +130,7 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
     // this one — Sentry self-hosted, no transfers outside the EU, analytics
     // cookies behind a consent panel that did not exist, and a 30-day
     // deletion grace period. See docs/decisions/ADR-012-cookie-consent.md.
-    version: '2026-11-11',
+    version: '2026-12-09',
     path: { en: '/en/privacypolicy', fr: '/privacypolicy' },
   },
 };

@@ -38,8 +38,9 @@ function kindsToAccept(composition: TeamComposition): TeamRuleKind[] {
  * then one line per rule that does not hold, each said once (both rating rules say "no weapon" in
  * the same words); a line the organiser already accepted says so, so the open one stands out.
  * Stored rules that cannot be read are a fact of the Tournament: the panel says it once above the
- * table (Call 10), the row keeps its "Missing data" chip. "Accept as it is" when a rule may be
- * accepted and the Event takes writes (`onAccept`; none when read-only).
+ * table (Call 10), the row keeps its "Missing data" chip. A finding the API withheld from a reader
+ * who may not read a gender (C12) is one line that names no rule. "Accept as it is" when a rule may
+ * be accepted and the Event takes writes (`onAccept`; none when read-only).
  */
 export function TeamRulesCell({ team, onAccept }: { team: Team; onAccept?: AcceptKinds }) {
   const { t } = useI18n();
@@ -62,6 +63,11 @@ export function TeamRulesCell({ team, onAccept }: { team: Team; onAccept?: Accep
           {line}
         </p>
       ))}
+      {composition.withheld && (
+        <p className="text-xs text-foreground-secondary">
+          {t('organizer.teams.composition.withheld')}
+        </p>
+      )}
       {onAccept && kinds.length > 0 && <AcceptAsItIs kinds={kinds} onAccept={onAccept} />}
     </div>
   );

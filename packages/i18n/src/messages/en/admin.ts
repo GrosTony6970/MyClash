@@ -366,6 +366,13 @@ export const admin = {
     givenName: 'Given name *',
     familyName: 'Family name *',
     email: 'Email',
+    gender: 'Gender',
+    genderNotSaid: 'Not said',
+    genderWoman: 'Woman',
+    genderMan: 'Man',
+    genderOther: 'Other',
+    genderHint:
+      'Used by a team rule such as "at least one woman on the seats". On MyClash, the organisers of this event and the MyClash platform team see it. The HEMA Ratings results file carries it.',
     club: 'Club',
     clubSearchPlaceholder: 'Search by name or abbreviation, or type to create a new one…',
     createNewClub: '+ Create new club "{name}" (unverified)',

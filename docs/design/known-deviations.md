@@ -162,7 +162,7 @@ It shares the product palette **by copy, not by import**. Of the thirteen colour
   `web-staff` has the same collision at `apps/web-staff/app/desk/page.tsx:250`.
 
 - **`FoilMark` / FormField input border** `text-slate-300` / `border-slate-300` (`#cbd5e1`): **no token has this value.** The system has no control-border tier distinct from the card hairline, and no placeholder tier (`slate-400`). Adding those tiers is a token decision.
-- **`FormField`**: its error text is `text-red-700` = accent-exact, but an error should be `text-danger` — the value-matching token and the correct token disagree. Wants the semantic fix, not a value-preserving swap. This entry used to say the design-system showcase was the component's only consumer. Since 2026-11-10 (`cc4018137`) it is shipped chrome in the organiser's Workshops screens — `InstructorDetailsPanel.tsx:100,110`, `RosterMessage.tsx:29,35` and `RosterAddPerson.tsx:49` under `apps/web-admin/app/org/[slug]/events/[eventId]/workshops/` — so the accent-red error text and the raw `slate-*` border and label now reach an organiser.
+- **`FormField`**: its error text is `text-red-700` = accent-exact, but an error should be `text-danger` — the value-matching token and the correct token disagree. Wants the semantic fix, not a value-preserving swap. This entry used to say the design-system showcase was the component's only consumer. Since 2026-11-10 (`cc4018137`) it is shipped chrome in the organiser's Workshops screens — `InstructorDetailsPanel.tsx:100,110`, `RosterMessage.tsx:29,35` and `RosterAddPerson.tsx:49` under `apps/web-admin/app/org/[slug]/events/[eventId]/workshops/` — so the accent-red error text and the raw `slate-*` border and label now reach an organiser. Since slices 7a and 7b (2026-12-09) they also reach the organiser in the Teams screen (`teams/_components/TeamFields.tsx`, `TeamMembers.tsx`), the Team rules tab (`tournaments/[tournamentId]/settings/_components/TeamRulesTab.tsx`) and the gender select of the Person dialogs (`persons/_components/GenderSelect.tsx`); D6 counts the call sites.
 - **`/admin/design-system` is a partial specimen, and part of it can still rot.** It renders six
   primitives (`AdminPageHeader`, `StatusBadge`, `DataTable`, `Button`, `FormField`, `FoilMark`) of
   the 55 component files in `packages/ui/src/components` — no `Modal`, `EmptyState`, `Card` or
@@ -182,11 +182,11 @@ It shares the product palette **by copy, not by import**. Of the thirteen colour
 
 **Rule broken:** Components — build from `@myclash/ui`.
 
-| Style                     | What                                                                                                                                                                | Where                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `@myclash/ui` `Input`     | **Dark** field (`bg-gray-900 border-gray-700 text-white`, red-600 focus). Uses `gray-*` while the whole system uses `slate-*`/`stone-*`. Predates the token system. | **Nowhere.** Exported from the barrel, rendered by no app or package (2026-11-17). This row used to say "~15 uses in light admin pages". |
-| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                                                                                                        | The design-system page and three organiser Workshops panels (five call sites; see D5). Every other admin form hand-rolls its field.      |
-| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent`                                                                              | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached      |
+| Style                     | What                                                                                                                                                                | Where                                                                                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@myclash/ui` `Input`     | **Dark** field (`bg-gray-900 border-gray-700 text-white`, red-600 focus). Uses `gray-*` while the whole system uses `slate-*`/`stone-*`. Predates the token system. | **Nowhere.** Exported from the barrel, rendered by no app or package (2026-11-17). This row used to say "~15 uses in light admin pages".                                                                                                                           |
+| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                                                                                                        | 17 call sites in 8 files (2026-12-09; see D5): the design-system page, three organiser Workshops panels, the Teams screen's team fields and members, the Team rules tab, and the gender select of the Person dialogs. Every other admin form hand-rolls its field. |
+| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent`                                                                              | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached                                                                                                                                |
 
 The third row keeps growing, which is the cost of leaving the decision open. Each of these is a
 field helper local to one feature, written since the entry was opened:
@@ -198,8 +198,18 @@ field helper local to one feature, written since the entry was opened:
   smallest text on screen".
 - **The instructor's "my details"** — `apps/web-public/app/me/instructor/MyDetailsPanel.tsx:21`,
   a local `INPUT` on `bg-background`.
+- **The Fighter's gender select** — `apps/web-public/app/profile/fighter/GenderField.tsx`
+  (slice 7b, 2026-12-09), on the tokens of the profile page's own local `Field`
+  (`FighterProfileClient.tsx`). Hand-rolled on purpose: `FormField` on the public app is this
+  entry's open decision.
 - **The runtime-health alert settings** —
   `apps/web-admin/app/admin/system-versions/RuntimeHealthCard.tsx:444`, a local `inputClass`.
+
+One form now mixes the two. The add and edit dialogs of a Person
+(`apps/web-admin/app/org/[slug]/events/[eventId]/persons/page.tsx`) hand-roll every label as
+sentence-case `text-xs`, except the gender select (slice 7b, 2026-12-09), which sits on `FormField`
+(`persons/_components/GenderSelect.tsx`) with its uppercase label. The select's box matches its
+neighbours' (`rounded-lg py-1.5 focus:ring-accent`); only the label differs.
 
 **Why not fixed:** needs a real decision (extend `FormField` to cover dark and the public app? retire `Input`?), not a sweep.
 

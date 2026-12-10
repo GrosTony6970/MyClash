@@ -2,7 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
 import { logReason } from '../../common/log-reason';
 import { getDateFormat, type ImportRowProblem } from '@myclash/types';
+import type { GenderCategory } from '@myclash/types/gender';
 import { columnOf, type CsvColumn } from './csv-columns';
+import { genderCategoryOf } from './gender-category';
 import { openQuoteLine, recordLine } from './csv-lines';
 
 export interface CsvRow {
@@ -16,8 +18,11 @@ export interface CsvRow {
   club_abv?: string;
   club_city?: string;
   hema_ratings_id?: string;
-  /** Free-text gender/category label (persons.gender_category, global_persons.gender_category). */
-  gender_category?: string;
+  /**
+   * The cell read by `genderCategoryOf` (Call 48): one of the three values. A cell no spelling
+   * reads refuses the row (`invalid_gender_category`, ruling 1323); an empty one is not said.
+   */
+  gender_category?: GenderCategory;
   /** Organizer notes (event persons.notes only). */
   notes?: string;
   /** Pipe-separated weapons, first = favorite, optional level: "Longsword:intermediate|Rapier". */
@@ -140,6 +145,9 @@ function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
   const rawDob = cell('date_of_birth');
   const isoDob = rawDob ? parseCsvDate(rawDob) : null;
   if (rawDob && !isoDob) return { reason: 'invalid_date_of_birth', value: rawDob };
+  const rawGender = cell('gender_category');
+  const gender = rawGender ? genderCategoryOf(rawGender) : undefined;
+  if (gender === null) return { reason: 'invalid_gender_category', value: rawGender };
   const optional = (key: string) => cell(key) || undefined;
   return {
     given_name: givenName,
@@ -151,7 +159,7 @@ function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
     club_abv: optional('club_abv'),
     club_city: optional('club_city'),
     hema_ratings_id: optional('hema_ratings_id'),
-    gender_category: optional('gender_category'),
+    gender_category: gender,
     notes: optional('notes'),
     weapons: optional('weapons'),
     is_fighter: optional('is_fighter'),

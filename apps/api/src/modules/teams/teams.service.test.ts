@@ -24,6 +24,8 @@ const T_B = '66666666-6666-4666-8666-666666666666';
 const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url';
+/** The list as an organiser reads it: every finding (C12). */
+const ORGANISER = async () => true;
 /** The roster reader's read (`team-roster-read.ts`), spelled out: the double ignores it. */
 const TEAM_ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, ' +
@@ -96,7 +98,7 @@ const PNG = { buffer: Buffer.from([1, 2, 3]), filename: 'Lyon Logo.PNG', mimetyp
 describe('list', () => {
   it("answers the Tournament's own teams, by seed then name, in the screen's shape", async () => {
     const { db, teams } = setup();
-    expect(await teams.list(T_A)).toEqual([
+    expect(await teams.list(T_A, ORGANISER)).toEqual([
       {
         id: LYON,
         tournamentId: T_A,
@@ -122,7 +124,7 @@ describe('list', () => {
         rows: [unseeded('z', 'Zurich'), unseeded('a', 'Annecy'), { ...lyon, seed: 2 }, paris],
       },
     });
-    expect((await teams.list(T_A)).map((team) => team.name)).toEqual([
+    expect((await teams.list(T_A, ORGANISER)).map((team) => team.name)).toEqual([
       'Lyon Blades',
       'Annecy',
       'Zurich',

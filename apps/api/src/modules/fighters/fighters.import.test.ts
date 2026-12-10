@@ -50,6 +50,26 @@ describe('the bulk import marks what it creates as made outside a roster (ruling
   });
 });
 
+// Closing review 7b, part 1 m2. Story: Zoé set "Woman" on her profile. The platform team imports
+// the Global Profiles template, which has no gender column, and overwrites her row to fix her Club.
+describe('an overwrite writes a gender only when the file says one', () => {
+  it("a row with no gender leaves the profile's own as it is", async () => {
+    const { db, run } = importing([
+      decision({ action: 'overwrite', targetGlobalPersonId: 'gp-old' }),
+    ]);
+    expect(await run).toMatchObject({ updated: 1, failed: [] });
+    expect(writesTo(db, 'global_persons')[0]?.row).not.toHaveProperty('gender_category');
+  });
+
+  it('a row that says one writes it', async () => {
+    const { db, run } = importing([
+      decision({ action: 'overwrite', targetGlobalPersonId: 'gp-old', genderCategory: 'woman' }),
+    ]);
+    expect(await run).toMatchObject({ updated: 1, failed: [] });
+    expect(writesTo(db, 'global_persons')[0]?.row).toMatchObject({ gender_category: 'woman' });
+  });
+});
+
 // O17: the admin page words each refused row from a code; the database's own words are logged.
 describe('the bulk import says why a row failed, by a code', () => {
   it('names each refusal by its code', async () => {

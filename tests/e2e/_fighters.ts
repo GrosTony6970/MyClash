@@ -3,13 +3,16 @@ import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
 
 /**
- * The two personal accounts the fighter-side specs sign in as (`46`, `47`).
+ * The two personal accounts the fighter-side specs sign in as (`46`, `47`,
+ * `48`, `60`).
  *
  * Every other spec runs as the organisation's owner. A fighter-side feature —
- * joining an Event by oneself, FightBook — needs a PERSONAL account holding a
- * claimed fighter profile, and FightBook needs two of them. The operator
- * provisions them once: two accounts, each with its claim on a fighter profile
- * approved, neither a member of the E2E organisation, neither a platform role.
+ * joining an Event by oneself, FightBook, the women rule — needs a PERSONAL
+ * account holding a claimed fighter profile, and FightBook needs two of them.
+ * The operator provisions them once: two accounts, each with its claim on a
+ * fighter profile approved, neither a member of the E2E organisation, neither a
+ * platform role, and each an organiser in a club of its own (the password login
+ * lets in only an account with an organiser role somewhere, `hasAdminAccess`).
  *
  *   E2E_FIGHTER_A_EMAIL / E2E_FIGHTER_A_PASSWORD
  *   E2E_FIGHTER_B_EMAIL / E2E_FIGHTER_B_PASSWORD

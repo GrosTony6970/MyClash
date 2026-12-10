@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
+import type { GenderCategory } from '@myclash/types/gender';
 import type {
   ClubResolution,
   CsvImportReport,
@@ -212,7 +213,6 @@ export class PersonsService {
         hemaRatingsId: dto.hemaRatingsId ?? null,
         dateOfBirth: dto.dateOfBirth ?? null,
         email,
-        genderCategory: dto.genderCategory ?? null,
       });
       globalPersonId = resolved.id;
       mintedIdentity = resolved.mintReason;
@@ -717,16 +717,19 @@ export class PersonsService {
   }
 
   /**
-   * Resolve a free-text club name to an existing club id, or create a
-   * new unverified club row. Used by the single-participant add flow (when
-   * an organizer types a club name that doesn't match any existing club and
-   * accepts the "+ Create new club" dropdown row). The CSV import has its own,
-   * `resolveOrCreateClub` below.
+   * The Club an organiser named with the add's "+ Create new club X" row: the Club of that SAME
+   * name when one exists, else a new unverified Club (ruling 1329). The same name is the name
+   * trimmed, its inner white space one space, without case or accents (`clubNameKey`, rulings
+   * 1329, 1330); a look-alike is another Club, so "Lille AMHE"
+   * is created beside "Lyon AMHE", never saved in it. A Club whose abbreviation is exactly the
+   * typed text (no case) is that Club too, as before 1329: "LAMHE" is Lyon AMHE's (ruling 1331);
+   * the same name wins over it. The CSV import, where nobody chose, keeps its fuzzy match
+   * (`resolveOrCreateClub` below).
    *
-   * The lookup uses the `find_club_by_name` Postgres RPC (trigram +
-   * unaccent) with threshold 0.4 — same as the CSV path. A failed lookup or a
-   * failed insert is thrown: read as "no Club", the add saved the person with
-   * none. Null only for a name of blanks.
+   * The look is the `find_club_by_name` RPC (unaccent + trigram, threshold 0.4), read whole (its
+   * five best): a Club of the same name scores 1 and is among them, whatever the look-alikes
+   * beside it; an abbreviation match scores 1 too and comes back as `confidence: 'exact_abv'`. A failed lookup or a failed insert is thrown: read as "no Club", the add saved the
+   * person with none. Null only for a name of blanks.
    */
   private async resolveOrCreateClubByName(name: string): Promise<string | null> {
     const trimmed = name.trim();
@@ -734,12 +737,16 @@ export class PersonsService {
 
     const { data: matches, error: lookError } = await this.supabase.service
       .rpc('find_club_by_name', { search_name: trimmed, threshold: 0.4 })
-      .limit(1);
+      .limit(5);
     // Read as "no such Club", a failed look made a second one.
     if (lookError) throw databaseFailed('the call of find_club_by_name', lookError);
 
-    const first = (matches as Array<{ id: string; name: string; confidence: string }> | null)?.[0];
-    if (first) return first.id;
+    const key = clubNameKey(trimmed);
+    const rows = (matches as Array<{ id: string; name: string; confidence: string }> | null) ?? [];
+    const same =
+      rows.find((club) => clubNameKey(club.name) === key) ??
+      rows.find((club) => club.confidence === 'exact_abv');
+    if (same) return same.id;
 
     const slug = trimmed
       .toLowerCase()
@@ -1084,7 +1091,6 @@ export class PersonsService {
       hemaRatingsId: row.hema_ratings_id ?? null,
       dateOfBirth: row.date_of_birth ?? null,
       email: row.email ?? null,
-      genderCategory: row.gender_category ?? null,
     });
 
     // Before the link, which may throw: a profile found later is no fresh one. Set weapons on a
@@ -1121,7 +1127,7 @@ export class PersonsService {
       clubLabel: club?.name ?? null,
       hemaRatingsId: (p['hema_ratings_id'] as string | null) ?? null,
       dateOfBirth: (p['date_of_birth'] as string | null) ?? null,
-      genderCategory: (p['gender_category'] as string | null) ?? null,
+      genderCategory: (p['gender_category'] as GenderCategory | null) ?? null,
       notes: (p['notes'] as string | null) ?? null,
       claimStatus: (p['claim_status'] as 'unclaimed' | 'guest_active' | 'claimed') ?? 'unclaimed',
       claimedByUserId: (p['claimed_by_user_id'] as string | null) ?? null,
@@ -1131,4 +1137,20 @@ export class PersonsService {
       updatedAt: p['updated_at'] as string,
     };
   }
+}
+
+/**
+ * A Club's name as one key: trimmed, each run of white space inside it one space (a tab, a
+ * no-break space, every Unicode space), lower case, accents dropped, as `find_club_by_name` folds
+ * them (rulings 1329, 1330). " lyon amhe ", "Lyon  AMHE" and "Lyon AMHE" are one name; "Lille
+ * AMHE" is another, and so is "Lyon-AMHE". A ligature is not unfolded: "Cœur" and "Coeur" are two
+ * names.
+ */
+function clubNameKey(name: string): string {
+  return name
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase();
 }

@@ -6,6 +6,7 @@ import {
   medalRowIsEmpty,
   PROFILE_YEAR_MIN,
   profileFormProblems,
+  VISIBILITY_DEFAULTS,
   type MedalRowInput,
 } from './fighter-profile-checks';
 
@@ -96,5 +97,24 @@ describe('PROFILE_YEAR_MIN', () => {
     );
     expect(api).toContain('export const PROFILE_YEAR_MIN = 2000;');
     expect(PROFILE_YEAR_MIN).toBe(2000);
+  });
+});
+
+describe('VISIBILITY_DEFAULTS', () => {
+  it("holds exactly the API's hidden-by-default fields, each false (ruling 1318)", () => {
+    const api = readFileSync(
+      join(__dirname, '../../../api/src/modules/fighters/public-visibility.ts'),
+      'utf8',
+    );
+    const entries = [
+      ...api.matchAll(/^\s*(\w+): \{ columns: \[[^\]]*\], defaultPublic: (\w+) \}/gm),
+    ];
+    // Every field the API names is read: a reshaped line cannot empty the pin in silence.
+    expect(entries).toHaveLength(api.match(/^\s+\w+: \{/gm)?.length ?? -1);
+    const hidden = entries
+      .filter((entry) => entry[2] === 'false')
+      .map((entry) => [entry[1], false]);
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(VISIBILITY_DEFAULTS).toEqual(Object.fromEntries(hidden));
   });
 });

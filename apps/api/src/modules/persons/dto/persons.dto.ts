@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { GENDER_CATEGORIES } from '@myclash/types/gender';
 
 /**
  * `clubId` and `newClubName` are mutually exclusive; when `newClubName` is
@@ -21,7 +22,7 @@ export const createPersonSchema = z
     newClubName: z.string().max(200).nullable().optional(),
     hemaRatingsId: z.string().nullable().optional(),
     dateOfBirth: z.string().nullable().optional(),
-    genderCategory: z.string().nullable().optional(),
+    genderCategory: z.enum(GENDER_CATEGORIES).nullable().optional(),
     notes: z.string().max(2000).nullable().optional(),
     globalPersonId: z.uuid().nullable().optional(),
     // Confirms a suspected same-name duplicate. Only consulted when the entry
@@ -69,7 +70,7 @@ export const updatePersonSchema = z
     clubId: z.uuid().nullable().optional(),
     hemaRatingsId: z.string().nullable().optional(),
     dateOfBirth: z.string().nullable().optional(),
-    genderCategory: z.string().nullable().optional(),
+    genderCategory: z.enum(GENDER_CATEGORIES).nullable().optional(),
     notes: z.string().max(2000).nullable().optional(),
   })
   .strict();

@@ -35,6 +35,7 @@ export const RULE_TITLE: Record<TeamRuleKind, string> = {
   reserves: 'organizer.teams.rules.reserves',
   club_same: 'organizer.teams.rules.clubSame',
   club_mixed: 'organizer.teams.rules.clubMixed',
+  women: 'organizer.teams.rules.women',
   member_rating: 'organizer.teams.rules.memberRating',
   team_rating_total: 'organizer.teams.rules.teamTotal',
 };

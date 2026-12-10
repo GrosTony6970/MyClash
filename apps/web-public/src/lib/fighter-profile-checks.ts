@@ -10,6 +10,19 @@
 /** The API's floor (`PROFILE_YEAR_MIN` of `apps/api/.../fighters.dto.ts`), pinned by a test. */
 export const PROFILE_YEAR_MIN = 2000;
 
+/**
+ * The fields the server hides until the Fighter shows them (`defaultPublic: false` in the API's
+ * `VISIBILITY_FIELDS`, `apps/api/.../public-visibility.ts`), pinned to that file by a test. A field
+ * not named here defaults to public.
+ *
+ * A blanket `?? true` would tell a Fighter her birth date or her gender (ruling 1318) was public
+ * when it was not, and ticking it "off" would write the value it already had.
+ */
+export const VISIBILITY_DEFAULTS: Record<string, boolean> = {
+  dateOfBirth: false,
+  gender: false,
+};
+
 export interface MedalRowInput {
   competition: string;
   year: string;

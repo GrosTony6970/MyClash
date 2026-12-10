@@ -245,7 +245,7 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
         (error: unknown) => problemOf(error).statusCode,
       );
     expect(await answerOf(['club_same'])).toBe('taken');
-    expect(await answerOf(['women'])).toBe(400);
+    expect(await answerOf(['age'])).toBe(400);
   });
 });
 

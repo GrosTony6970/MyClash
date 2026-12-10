@@ -15,6 +15,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { UpdateMyFighterProfileDto } from './dto/fighters.dto';
 import { FightersService, parseBoolCell } from './fighters.service';
 import { buildRefereeStats, type RefereeAssignmentInput } from './referee-stats';
 
@@ -482,6 +483,46 @@ describe('FightersService', () => {
       ]);
     });
 
+    describe('the gender a Fighter sets on her profile (Call 53)', () => {
+      /** The one object handed to `.update()` on `global_persons` by `PATCH me/profile`. */
+      async function writtenBy(genderCategory: 'woman' | null) {
+        const chain = makeChain({
+          data: { id: 'fighter-1', claimed_by_user_id: 'user-1', display_name: 'Zoé' },
+          error: null,
+        });
+        fromMock.mockReturnValue(chain);
+        await service.updateMyProfile('user-1', { fighterId: 'fighter-1', genderCategory });
+        expect(fromMock).toHaveBeenCalledWith('global_persons');
+        expect(chain.update).toHaveBeenCalledTimes(1);
+        return chain.update.mock.calls[0]?.[0];
+      }
+
+      it('writes the value she chose', async () => {
+        await expect(writtenBy('woman')).resolves.toEqual({
+          gender_category: 'woman',
+          updated_at: expect.any(String),
+        });
+      });
+
+      it('clears it with null', async () => {
+        await expect(writtenBy(null)).resolves.toEqual({
+          gender_category: null,
+          updated_at: expect.any(String),
+        });
+      });
+
+      it('refuses a value outside the three (400)', () => {
+        const body = (genderCategory: unknown) =>
+          UpdateMyFighterProfileDto.schema.safeParse({
+            fighterId: '00000000-0000-4000-8000-000000000001',
+            genderCategory,
+          }).success;
+        expect(body('woman')).toBe(true);
+        expect(body(null)).toBe(true);
+        expect(body('F')).toBe(false);
+      });
+    });
+
     it('omits date of birth from public fighter profiles', async () => {
       const fighterChain = makeChain({ data: null, error: null });
       fighterChain.maybeSingle.mockResolvedValue({
@@ -710,7 +751,7 @@ describe('public fighter projection', () => {
     photo_url: 'https://cdn/x.jpg',
     hema_ratings_id: 'hr-1',
     country_code: 'FR',
-    gender_category: 'mixed',
+    gender_category: 'woman',
     date_of_birth: '1990-01-01',
     bio: 'A bio',
     alias: 'JD',
@@ -864,6 +905,14 @@ describe('public fighter projection', () => {
     expect((await listOne())['date_of_birth']).toBeUndefined();
     const optedIn = await listOne({ ...FULL_ROW, public_visibility: { dateOfBirth: true } });
     expect(optedIn['date_of_birth']).toBe('1990-01-01');
+  });
+
+  it('hides gender_category by default and only by default (ruling 1318)', async () => {
+    // Zoé sets "woman" so Paris's team passes its women rule. Before 1318 every visitor of her
+    // public profile read it; now only she decides.
+    expect((await listOne())['gender_category']).toBeUndefined();
+    const optedIn = await listOne({ ...FULL_ROW, public_visibility: { gender: true } });
+    expect(optedIn['gender_category']).toBe('woman');
   });
 
   it('asks PostgREST for named columns, never a star', async () => {

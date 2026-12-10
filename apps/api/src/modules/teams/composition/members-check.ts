@@ -24,6 +24,7 @@ import {
 } from './facts';
 import { acceptanceKeysOf } from './keys';
 import { isClubRule, type RulesOf } from './composition-read';
+import { gendersAtSave, isWomenRule } from './gender-facts';
 import { acceptancesOf, frozenOf, personsOf, tournamentOf, type PersonRow } from './members-reads';
 import { snapshotHeld } from './snapshot-held';
 
@@ -36,7 +37,8 @@ import { snapshotHeld } from './snapshot-held';
  *   17). An unreadable list holds no rule, so it refuses nothing.
  * - The sent Persons are read within the Tournament's Event only (Call 18): a Person of another
  *   Event counts as no Club and unrated, and the function then refuses her by name. They are read
- *   only for a Club rule or a rating rule: size and Reserves rules need neither.
+ *   only for a Club rule or a rating rule: size and Reserves rules need neither. Their genders are
+ *   read only for a women rule, in a read of its own (`gendersAtSave`, slice 7b, Call 55).
  * - With a rating rule and a weapon: the members not taken (`teamFactsOf`'s one rule: no row of
  *   the weapon in force) are rated strictly, and exactly those rows are sent. A kept member keeps
  *   her frozen rating (1223). A snapshot that cannot be read sends no row: those members stay "not
@@ -105,20 +107,24 @@ export async function judgeMembersSave(
     return { ratings: [], accepts: [], ratingsNotRead: false, tournament: read };
   }
   const { dto } = save;
+  const sent = [...dto.seats.map((seat) => seat.personId), ...dto.reserves];
   // The Persons hold the Clubs and the HEMA Ratings ids: a size or Reserves rule needs neither.
   const needsPersons = rules.some(isClubRule) || holdsRatingRule(rules);
-  const persons = needsPersons
-    ? await personsOf(deps.db, tournament.event_id, [
-        ...dto.seats.map((seat) => seat.personId),
-        ...dto.reserves,
-      ])
-    : [];
+  const persons = needsPersons ? await personsOf(deps.db, tournament.event_id, sent) : [];
   const input: TeamFactsInput = {
     tournament,
     size: dto.size,
     seats: dto.seats,
     reserves: dto.reserves,
     clubs: new Map(persons.map((person) => [person.id, person.club_id])),
+    // The Slot holders only: the women rule never reads a Reserve (ruling 1222).
+    genders: rules.some(isWomenRule)
+      ? await gendersAtSave(
+          deps.db,
+          tournament.event_id,
+          dto.seats.map((seat) => seat.personId),
+        )
+      : undefined,
     frozen: [],
     fresh: new Map(),
   };

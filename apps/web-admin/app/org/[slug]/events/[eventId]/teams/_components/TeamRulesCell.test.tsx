@@ -39,10 +39,16 @@ const TONES: Array<[TeamComposition['verdict'], StatusSemantic, string]> = [
   ['accepted', 'ready', 'Accepted by the organiser'],
 ];
 
-async function cellOf(composition: TeamComposition, onAccept?: AcceptKinds) {
+async function cellOf(
+  composition: TeamComposition,
+  onAccept?: AcceptKinds,
+  locale: 'en' | 'fr' = 'en',
+) {
   page = await openEventPage(
     <TeamRulesCell team={{ ...LYON, composition }} onAccept={onAccept} />,
     {},
+    {},
+    { locale },
   );
 }
 const chip = (word: string) =>
@@ -125,6 +131,35 @@ describe('the chip of each verdict', () => {
     await cellOf({ verdict: 'incomplete', findings: [met, open], rulesUnreadable: false });
     expect(document.body.textContent).not.toContain('Reserves: at most');
     expect(document.body.textContent).toContain('2 of one Club on the seats: at least 3.');
+  });
+});
+
+/**
+ * C12 (slice 7b, Call 56): Lina keeps score and may not read a gender. The API takes Paris's women
+ * finding ("Zoé: gender not known") out of her list and says one is withheld; the chip keeps the
+ * whole verdict.
+ */
+describe('a finding withheld from a reader without contact rights', () => {
+  const withheld: TeamComposition = {
+    verdict: 'missing',
+    findings: [],
+    rulesUnreadable: false,
+    withheld: true,
+  };
+  const lines = () => [...document.body.querySelectorAll('p')].map((p) => p.textContent);
+
+  it('says another rule needs attention (a missing datum is not "not met"), and names no one', async () => {
+    await cellOf(withheld);
+    expect(chip('Missing data')).toBeDefined();
+    expect(lines()).toEqual(['Another team rule needs attention. Only the organisers see which.']);
+    expect(document.body.textContent).not.toContain('gender not known');
+  });
+
+  it('says it in French', async () => {
+    await cellOf(withheld, undefined, 'fr');
+    expect(lines()).toEqual([
+      "Une autre règle d'équipe est à vérifier. Seuls les organisateurs voient laquelle.",
+    ]);
   });
 });
 

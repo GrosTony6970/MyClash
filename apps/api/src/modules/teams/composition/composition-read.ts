@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { GenderCategory } from '@myclash/types/gender';
 import { teamRulesOf, type TeamComposition, type TeamRule } from '@myclash/types/team-rules';
 import { databaseFailed } from '../../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../../common/read-every-row-in-chunks';
@@ -7,6 +8,7 @@ import type { TeamRoster } from '../team-roster-read';
 import { isTeamSizeLocked } from '../team-size-lock';
 import { compositionOf, sizeBreaksOf, type TeamRuleAcceptance } from './evaluate';
 import { teamFactsOf, type FrozenRating, type TeamFacts } from './facts';
+import { gendersOfList, isWomenRule } from './gender-facts';
 import {
   acceptanceOf,
   frozenRatingOf,
@@ -17,11 +19,12 @@ import {
 /**
  * Each team judged against its Tournament's team rules, for the Teams list and the members
  * write's answer (slice 7a, T4). One read of the Tournaments (none for the members write's answer:
- * its check read the Tournament, Call 43); then, only for the teams of a
- * Tournament that holds a rule (Call 17), their frozen ratings and their acceptances, and only
- * for a Tournament that holds a Club rule, the members' Clubs. A Tournament with no rule reads
- * nothing more, and its teams answer null. A stored list that cannot be read reads nothing more
- * either: its teams answer "missing data" (Call 10).
+ * its check read the Tournament, Call 43); then, only for the teams of a Tournament that holds a
+ * rule (Call 17), their frozen ratings and their acceptances; only for a Tournament that holds a
+ * Club rule, the members' Clubs; and only for one that holds a women rule, their genders (slice 7b,
+ * a read of its own: `gender-facts.ts`). A Tournament with no rule reads nothing more, and its
+ * teams answer null. A stored list that cannot be read reads nothing more either: its teams answer
+ * "missing data" (Call 10).
  *
  * The reads are not one transaction: a save between two of them shows a mixed verdict for one
  * read, and the next read is whole (the plan's race 6).
@@ -97,12 +100,40 @@ interface Stored {
   frozen: Map<string, FrozenRating[]>;
   acceptances: Map<string, TeamRuleAcceptance[]>;
   clubs: Map<string, string | null>;
+  genders: Map<string, GenderCategory | null>;
 }
+
+/** Every member of the rosters, once. */
+const membersOf = (rosters: readonly TeamRoster[]) => [
+  ...new Set(rosters.flatMap((roster) => roster.members.map((member) => member.personId))),
+];
+
+/**
+ * The one place that says who holds a seat: a member with a position is a Slot holder, with her
+ * seat; one with none is a Reserve (ruling 1222). The facts and the gender read both split here.
+ */
+function seatsAndReservesOf(roster: TeamRoster) {
+  const seats: { position: number; personId: string }[] = [];
+  const reserves: string[] = [];
+  for (const { position, personId } of roster.members) {
+    if (position === null) reserves.push(personId);
+    else seats.push({ position, personId });
+  }
+  return { seats, reserves };
+}
+
+/** Every Slot holder of the rosters, once: the women rule never reads a Reserve (ruling 1222). */
+const seatHoldersOf = (rosters: readonly TeamRoster[]) => [
+  ...new Set(
+    rosters.flatMap((roster) => seatsAndReservesOf(roster).seats.map((seat) => seat.personId)),
+  ),
+];
 
 async function storedOf(
   db: SupabaseClient,
   ruled: readonly TeamRoster[],
   clubbed: readonly TeamRoster[],
+  womaned: readonly TeamRoster[],
 ): Promise<Stored> {
   const teamIds = ruled.map((roster) => roster.teamId);
   const ratings = await readEveryRowOfListOrFault<RatingRow>(
@@ -115,18 +146,16 @@ async function storedOf(
     teamIds,
     (piece) => db.from('team_rule_exceptions').select(ACCEPTANCE_SELECT).in('team_id', piece),
   );
-  const personIds = [
-    ...new Set(clubbed.flatMap((roster) => roster.members.map((member) => member.personId))),
-  ];
   const clubRows = await readEveryRowOfListOrFault<ClubRow>(
     'a paged read of persons',
-    personIds,
+    membersOf(clubbed),
     (piece) => db.from('persons').select(CLUB_SELECT).in('id', piece),
   );
   return {
     frozen: byTeam(ratings, frozenRatingOf),
     acceptances: byTeam(accepted, acceptanceOf),
     clubs: new Map(clubRows.map((row) => [row.id, row.club_id])),
+    genders: await gendersOfList(db, seatHoldersOf(womaned)),
   };
 }
 
@@ -177,9 +206,10 @@ export async function judgementsOf(
   }
   const rulesOf = (roster: TeamRoster) => tournaments.get(roster.tournamentId)?.rules ?? null;
   const ruled = rosters.filter((roster) => (rulesOf(roster)?.length ?? 0) > 0);
-  // A list that cannot be read (null) holds no Club rule: nothing more is read for it (Call 10).
+  // A list that cannot be read (null) holds no Club or women rule: nothing more is read (Call 10).
   const clubbed = rosters.filter((roster) => rulesOf(roster)?.some(isClubRule) === true);
-  const stored = await storedOf(db, ruled, clubbed);
+  const womaned = rosters.filter((roster) => rulesOf(roster)?.some(isWomenRule) === true);
+  const stored = await storedOf(db, ruled, clubbed, womaned);
   for (const roster of rosters) {
     const rules = rulesOf(roster);
     const facts = teamFactsOf({
@@ -188,13 +218,9 @@ export async function judgementsOf(
         ruleset_config: null,
       },
       size: roster.size,
-      seats: roster.members.flatMap((member) =>
-        member.position === null ? [] : [{ position: member.position, personId: member.personId }],
-      ),
-      reserves: roster.members
-        .filter((member) => member.position === null)
-        .map((member) => member.personId),
+      ...seatsAndReservesOf(roster),
       clubs: clubbed.includes(roster) ? stored.clubs : undefined,
+      genders: womaned.includes(roster) ? stored.genders : undefined,
       frozen: stored.frozen.get(roster.teamId) ?? [],
       fresh: new Map(),
     });

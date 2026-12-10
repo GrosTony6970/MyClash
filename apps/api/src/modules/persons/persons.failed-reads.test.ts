@@ -135,8 +135,8 @@ describe('a read of a Club that failed is no "no Club"', () => {
       search_name: 'Lyon AMHE',
       threshold: 0.4,
     });
-    // The first Club found: one.
-    expect(limit.mock.calls).toEqual([[1]]);
+    // The look read whole, its five best: the Club of the same name is among them (ruling 1329).
+    expect(limit.mock.calls).toEqual([[5]]);
     expect(db.writes).toEqual([]);
   });
 
