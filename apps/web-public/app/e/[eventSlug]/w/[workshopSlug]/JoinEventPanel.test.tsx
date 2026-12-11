@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 // Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { JoinEventPanel } from './JoinEventPanel';
@@ -18,7 +18,7 @@ let container: HTMLDivElement;
 let root: Root;
 let sent: Array<{ path: string; body: unknown }>;
 let answers: Response[];
-let onJoined: ReturnType<typeof vi.fn>;
+let onJoined: Mock<() => Promise<void>>;
 
 const problem = (status: number, code: string, details?: Record<string, unknown>) =>
   new Response(JSON.stringify({ status, code, detail: 'x', ...(details ? { details } : {}) }), {

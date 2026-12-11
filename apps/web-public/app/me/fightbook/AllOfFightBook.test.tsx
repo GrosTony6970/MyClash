@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import type { FindCard, FindPage } from '@myclash/types';
@@ -42,7 +42,7 @@ const page = (items: FindCard[], more: boolean): Answer => ({
 
 let container: HTMLDivElement;
 let root: Root;
-let onSent: ReturnType<typeof vi.fn>;
+let onSent: Mock<() => void>;
 beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);

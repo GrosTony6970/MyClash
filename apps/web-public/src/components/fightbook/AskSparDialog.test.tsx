@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 // Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
@@ -34,7 +34,7 @@ type Answer = { ok: boolean; data?: unknown; kind?: string; status?: number; cod
 
 let container: HTMLDivElement;
 let root: Root;
-let onSent: ReturnType<typeof vi.fn>;
+let onSent: Mock<() => void>;
 let weaponRows = WEAPONS;
 beforeEach(() => {
   container = document.createElement('div');

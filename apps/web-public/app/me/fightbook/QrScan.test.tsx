@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import type * as UiScan from '@myclash/ui/scan';
@@ -56,7 +56,7 @@ let container: HTMLDivElement;
 let root: Root;
 let posts: Array<{ path: string; body: Record<string, unknown> }>;
 let answer: () => unknown;
-let onSent: ReturnType<typeof vi.fn>;
+let onSent: Mock<() => void>;
 beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
