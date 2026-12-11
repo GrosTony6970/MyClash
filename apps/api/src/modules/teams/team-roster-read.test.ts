@@ -22,7 +22,7 @@ const T_A = '55555555-5555-4555-8555-555555555555';
 const LYON = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PARIS = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, ' +
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, ' +
   'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const person = (
@@ -135,6 +135,26 @@ describe('teamRostersOf', () => {
     expect(filtersFor(db.from, 'teams', 'limit')).toEqual([[1000], [1000]]);
   });
 
+  // Slice 8 (ruling 1341, Call 98): the status rides the one roster read, read by its one reader.
+  it("reads a team's out status: one of the two words, else in (null)", async () => {
+    const db = mockSupabase({
+      teams: {
+        rows: [
+          { ...lyon, out_status: 'disqualified' },
+          { ...team(PARIS, 'Paris Sabres'), out_status: 'banana' },
+          team('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Nice'),
+        ],
+      },
+    });
+    const rosters = await teamRostersOf(db.service as never, { tournamentIds: [T_A] });
+    expect(rosters.map((roster) => [roster.name, roster.outStatus])).toEqual([
+      ['Lyon Blades', 'disqualified'],
+      ['Paris Sabres', null],
+      ['Nice', null],
+    ]);
+    expect(selectsFor(db.from, 'teams')).toEqual([ROSTER_SELECT, ROSTER_SELECT]);
+  });
+
   it('reads these teams only, by id', async () => {
     const db = mockSupabase({ teams: { rows: [lyon, team(PARIS, 'Paris Sabres')] } });
     const rosters = await teamRostersOf(db.service as never, { teamIds: [PARIS] });
@@ -213,6 +233,7 @@ describe('uncheckedTeamIdsOf', () => {
     seed: null,
     color: null,
     logoUrl: null,
+    outStatus: null,
     members,
   });
   const linked: RosterMember = {
@@ -235,7 +256,7 @@ describe('uncheckedTeamIdsOf', () => {
 });
 
 describe('liveSeatsOf', () => {
-  const SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name)';
+  const SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name, out_status)';
   const seatRow = (id: string, personId: string, position: number | null, retiredAt = null) => ({
     id,
     person_id: personId,
@@ -243,7 +264,7 @@ describe('liveSeatsOf', () => {
     tournament_id: T_A,
     position,
     retired_at: retiredAt as string | null,
-    teams: { name: 'Lyon Blades' },
+    teams: { name: 'Lyon Blades', out_status: null },
   });
   const seats = [
     seatRow('s-1', 'p-anna', 2),
@@ -258,13 +279,21 @@ describe('liveSeatsOf', () => {
     const read = await liveSeatsOf(db.service as never, ['p-anna', 'p-chloe', 'p-dan']);
 
     expect(read).toEqual([
-      { personId: 'p-anna', teamId: LYON, tournamentId: T_A, position: 2, teamName: 'Lyon Blades' },
+      {
+        personId: 'p-anna',
+        teamId: LYON,
+        tournamentId: T_A,
+        position: 2,
+        teamName: 'Lyon Blades',
+        teamOut: null,
+      },
       {
         personId: 'p-chloe',
         teamId: LYON,
         tournamentId: T_A,
         position: null,
         teamName: 'Lyon Blades',
+        teamOut: null,
       },
     ]);
     // Live rows only (ruling 1135: the roster now), paged by id: the first page, then the empty
@@ -293,14 +322,36 @@ describe('liveSeatsOf', () => {
     const db = mockSupabase({ team_slots: { data: null, error: { message: 'boom' } as never } });
     await expect(liveSeatsOf(db.service as never, ['p-anna'])).rejects.toThrow(PageReadFailed);
   });
+
+  // Slice 8: the seat carries its team's status, read as every reader reads it; the seat stays.
+  it("carries an out team's status; a word it does not know reads as in", async () => {
+    const out = (id: string, person: string, status: unknown) => ({
+      ...seatRow(id, person, 1),
+      teams: { name: 'Lyon Blades', out_status: status },
+    });
+    const db = mockSupabase({
+      team_slots: { rows: [out('s-1', 'p-anna', 'withdrawn'), out('s-2', 'p-ben', 'excluded')] },
+    });
+    const read = await liveSeatsOf(db.service as never, ['p-anna', 'p-ben']);
+    expect(read.map((seat) => [seat.personId, seat.teamOut])).toEqual([
+      ['p-anna', 'withdrawn'],
+      ['p-ben', null],
+    ]);
+  });
 });
 
 describe('teamWireOf', () => {
   it('answers each member checked or not, never their Global Person', async () => {
-    const db = mockSupabase({ teams: { rows: [lyon] } });
+    const db = mockSupabase({ teams: { rows: [{ ...lyon, out_status: 'withdrawn' }] } });
     const [roster] = await teamRostersOf(db.service as never, { teamIds: [LYON] });
     const wire = teamWireOf(roster!, null);
-    expect(wire).toMatchObject({ id: LYON, tournamentId: T_A, size: 3, unchecked: true });
+    expect(wire).toMatchObject({
+      id: LYON,
+      tournamentId: T_A,
+      size: 3,
+      unchecked: true,
+      outStatus: 'withdrawn',
+    });
     expect(wire.members).toEqual([
       { personId: 'p-ben', name: 'Ben Petit', position: 1, captain: false, checked: false },
       { personId: 'p-anna', name: 'Anna Martin', position: 2, captain: false, checked: true },

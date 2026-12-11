@@ -33,7 +33,7 @@ export async function forfeitForTeamBlackCard(
   causedAt?: string,
 ): Promise<void> {
   if (bout.status === 'completed') return;
-  // No `canContinue`: a team has no status, and the forfeit door refuses it for a team (call 4).
+  // No `canContinue`: a team has no Fighter status, and the forfeit door refuses it (call 4).
   const { dto, cardEffect } = teamBlackCardForfeit(card.teamId, card.note);
   await deps.forfeits.createForfeit(bout.id, dto, actor, causedAt, {
     rules: card.rules,
@@ -43,7 +43,7 @@ export async function forfeitForTeamBlackCard(
 
 /**
  * A live team black card sent again: its forfeit, as `forfeitOnResend` decides it. No review and no
- * settle: a team has none.
+ * settle: a team's card has neither.
  */
 export async function replayTeamBlackCard(
   deps: BlackCardDeps,

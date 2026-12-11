@@ -46,7 +46,7 @@ const isChosen = (forfeit: ArchiveRow) =>
   isLive(forfeit) && forfeit['auto_created'] !== true && COUNTED.has(String(forfeit['reason']));
 const isRoot = (forfeit: ArchiveRow) => forfeit['parent_forfeit_id'] == null;
 const madeAt = (row: ArchiveRow) => String(row['created_at'] ?? '');
-/** The Fighter a forfeit names; a team's names none, and a team has no status (decision 7). */
+/** The Fighter a forfeit names; a team's names none, and settles no status (decision 7, 1338). */
 const fighterOf = (forfeit: ArchiveRow): string | null => {
   const id = forfeit['forfeiting_registration_id'];
   return typeof id === 'string' ? id : null;

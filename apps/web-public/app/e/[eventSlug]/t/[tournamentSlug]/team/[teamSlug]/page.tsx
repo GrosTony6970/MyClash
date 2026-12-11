@@ -28,6 +28,7 @@ import { getServerApiUrl } from '@/lib/api-url';
 import { boutPageHref } from '@/lib/bout-page';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { publicCanOpenTournament } from '@/lib/share-link';
+import { TeamOutBadge } from '../../../../_components/TeamOutBadge';
 import { TeamRoster } from '../../../../_components/TeamRoster';
 import { WhoScoredTable } from '../../../../_components/WhoScoredTable';
 import { readEventOnce } from '../../../../_lib/event-or-not-found';
@@ -182,6 +183,7 @@ function TeamHeader({
         <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
           <TeamChip colour={team.colour} />
           {team.name}
+          <TeamOutBadge outStatus={team.outStatus} t={t} />
         </h1>
         {/* No rank on this page (call 9): no single read gives one. The standings are a tap away. */}
         <p className="mt-0.5 text-sm text-muted">

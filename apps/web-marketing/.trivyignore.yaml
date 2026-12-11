@@ -18,8 +18,20 @@
 # later: `caddy:2-alpine` follows the newest release, so the scan is then green
 # without it. The entry names the Caddy binary, so it accepts nothing in another
 # file of the image.
+#
+# Accepted by the operator on 2026-12-11. CVE-2026-116591 is in the
+# github.com/klauspost/compress module that the Caddy binary bundles (v1.20.1,
+# fixed in 1.20.2): a denial of service through crafted zstd-compressed INPUT
+# given to its decoder. This Caddy decodes no zstd input: the Caddyfile's
+# `encode zstd gzip` compresses our own answers, and no directive decodes a
+# request body. REMOVE the entry when a Caddy release bundles
+# klauspost/compress 1.20.2 or later (the scan is then green without it).
 vulnerabilities:
   - id: CVE-2026-78661
     paths:
       - usr/bin/caddy
     statement: golang.org/x/net/html v0.60.0 in the Caddy 2.11.9 binary. This Caddy parses no HTML (no templates or markdown in the Caddyfile). No Caddy release has the fix.
+  - id: CVE-2026-116591
+    paths:
+      - usr/bin/caddy
+    statement: github.com/klauspost/compress v1.20.1 in the Caddy binary. This Caddy decodes no zstd input (the Caddyfile's encode only compresses answers). No Caddy release has the fix.

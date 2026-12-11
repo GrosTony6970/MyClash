@@ -1171,7 +1171,8 @@ export class EventsService {
           bracketSize,
           eliminationType: elimPhase ? elimPhase.type : null,
           entrantKind: tournament.entrant_kind,
-          // Counted against `maxParticipants`: active Registrations, or a team Tournament's teams.
+          // Counted against `maxParticipants`: active Registrations, or a team Tournament's teams
+          // still in (ruling 1347).
           entrantCount:
             (tournament.entrant_kind === 'team'
               ? teamsByTournament
@@ -2000,8 +2001,8 @@ export class EventsService {
       waitlistCounts.set(row.tournament_id, (waitlistCounts.get(row.tournament_id) ?? 0) + 1);
     }
 
-    // A team Tournament's entrants are its teams (`teamCount`, on its row only); no read when the
-    // Event has none, so an individual row is what it always was.
+    // A team Tournament's entrants are its teams still in (`teamCount`, on its row only; ruling
+    // 1347); no read when the Event has none, so an individual row is what it always was.
     const teamCounts = new Map<string, number>();
     const listed = tournaments.map((t) => ({
       id: t['id'] as string,
@@ -2240,8 +2241,9 @@ export class EventsService {
    * entries also carry `waitlistPosition` so consumers can render the
    * ordered waitlist queue.
    *
-   * Excludes withdrawn / disqualified registrations. A team member is listed too, with an
-   * `active` entry naming her team (ruling 1246, `participant-team-seats.ts`).
+   * Excludes withdrawn / disqualified registrations, and the members of an out team (ruling 1367).
+   * A team member is listed too, with an `active` entry naming her team (ruling 1246,
+   * `participant-team-seats.ts`).
    */
   async listPublicParticipants(
     slugOrId: string,
@@ -2571,7 +2573,10 @@ export class EventsService {
     }>;
   }
 
-  /** The teams of the team Tournaments among `tournaments`; no read when there is none. */
+  /**
+   * The teams still in of the team Tournaments among `tournaments`; no read when there is none. An
+   * out team counts nowhere: not in the Event's counts, not in its readiness (ruling 1347).
+   */
   private async getTeamsOfTeamTournaments(
     tournaments: Array<{ id: string; entrant_kind: EntrantKind }>,
   ): Promise<Array<{ tournament_id: string }>> {
@@ -2580,7 +2585,8 @@ export class EventsService {
     const { data, error } = await this.supabase.service
       .from('teams')
       .select('tournament_id')
-      .in('tournament_id', ids);
+      .in('tournament_id', ids)
+      .is('out_status', null);
     if (error) throw databaseFailed('the read of teams', error);
     return (data ?? []) as Array<{ tournament_id: string }>;
   }

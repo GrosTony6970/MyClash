@@ -30,6 +30,7 @@ const roster = (teamId: string, size: number, members: TeamRoster['members']): T
   seed: null,
   color: null,
   logoUrl: null,
+  outStatus: null,
   members,
 });
 const LYON = roster('team-lyon', 2, [

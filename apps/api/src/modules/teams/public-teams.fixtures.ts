@@ -223,20 +223,29 @@ const withLyonSlots = (slots: Record<string, unknown>[]) => ({
   ],
 });
 
+/** Lyon's row with its stored `out_status` (slice 8), on the roster read; none by default. */
+const withLyonOut = <Team extends { id: string }>(teams: Team[], outStatus?: string) =>
+  outStatus === undefined
+    ? teams
+    : teams.map((team) => (team.id === LYON ? { ...team, out_status: outStatus } : team));
+
 /**
  * The doors and the tables; `tournamentStatus` is the Team Open's, `bouts` its bouts, `exchanges`
- * their hits, `lyonSlots` Lyon's member rows (`SLOTS` by default).
+ * their hits, `lyonSlots` Lyon's member rows (`SLOTS` by default), `lyonOutStatus` Lyon's stored
+ * `out_status` (slice 8; none by default).
  */
 export function door({
   tournamentStatus = 'running',
   bouts = BOUTS,
   exchanges = EXCHANGES,
   lyonSlots,
+  lyonOutStatus,
 }: {
   tournamentStatus?: string;
   bouts?: Record<string, unknown>[];
   exchanges?: Record<string, unknown>[];
   lyonSlots?: Record<string, unknown>[];
+  lyonOutStatus?: string;
 } = {}) {
   const lyon = lyonSlots ? withLyonSlots(lyonSlots) : { teams: ALL_TEAMS, team_slots: ALL_SLOTS };
   const db = mockSupabase({
@@ -259,7 +268,7 @@ export function door({
         tournament('t-draft', 'event-1', 'draft-open', { status: 'draft' }),
       ],
     },
-    teams: { rows: lyon.teams },
+    teams: { rows: withLyonOut(lyon.teams, lyonOutStatus) },
     team_slots: { rows: lyon.team_slots },
     matches: { rows: bouts },
     exchanges: { rows: exchanges },

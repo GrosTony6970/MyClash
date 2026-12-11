@@ -16,7 +16,7 @@ import { extractBronzeMatch, resolveMatchWinner, type RulesChangeNotice } from '
 import type { PoolMember, PoolReferee } from './PoolsCompositionView';
 
 /** One row of a Pool's standings: a Fighter or a team (its chip's data, as the API sends it). */
-export interface StandingRow extends Pick<PoolStandingsRow, 'colour' | 'logoUrl'> {
+export interface StandingRow extends Pick<PoolStandingsRow, 'colour' | 'logoUrl' | 'outStatus'> {
   /** The entrant's side key: a Registration id, or a team id in a team Tournament's Pools. */
   entrantId: string;
   /** The Fighter's name, or the team's. */
@@ -338,6 +338,7 @@ export function toStandingRow(row: PoolStandingsRow): StandingRow {
     fighterName: row.displayName,
     colour: row.colour,
     logoUrl: row.logoUrl,
+    outStatus: row.outStatus,
     clubName: row.club?.name ?? null,
     wins: statNum(row.stats, 'W'),
     losses: statNum(row.stats, 'L'),

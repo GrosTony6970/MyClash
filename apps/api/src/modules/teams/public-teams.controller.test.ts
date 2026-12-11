@@ -40,6 +40,12 @@ const BOUT_SELECT =
   'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json), ' +
   'match_forfeits(score_policy, reason, voided_at, replaced_at)';
 
+/** A team's keys on the wire, sorted (call 18; `outStatus`: slice 8, ruling 1343). */
+const TEAM_KEYS = [
+  ...['captainName', 'colour', 'logoUrl', 'members', 'name'],
+  ...['outStatus', 'sideId', 'size', 'slug'],
+];
+
 const eventUnknown = (slug: string) => new NotFoundException(`Event "${slug}" not found`);
 const tournamentUnknown = (slug: string) => new NotFoundException(`Tournament ${slug} not found`);
 
@@ -179,6 +185,7 @@ describe('the teams of a Tournament', () => {
         { name: 'Ben Martin', position: 2, captain: false },
         { name: 'Chloé Martin', position: null, captain: true },
       ],
+      outStatus: null,
     });
     expect(paris).toMatchObject({ sideId: PARIS, captainName: null, members: [] });
   });
@@ -198,9 +205,7 @@ describe('the teams of a Tournament', () => {
 
     const [lyon] = await controller.list(EVENT, TOURNAMENT, req());
 
-    expect(Object.keys(lyon!).sort()).toEqual(
-      ['captainName', 'colour', 'logoUrl', 'members', 'name', 'sideId', 'size', 'slug'].sort(),
-    );
+    expect(Object.keys(lyon!).sort()).toEqual(TEAM_KEYS);
     expect(Object.keys(lyon!.members[0]!).sort()).toEqual(['captain', 'name', 'position']);
   });
 });
@@ -364,9 +369,7 @@ describe('a team`s page: the wire (call 18)', () => {
 
     expect(Object.keys(page).sort()).toEqual(['bouts', 'scorers', 'team', 'tournament']);
     expect(Object.keys(page.tournament).sort()).toEqual(['name', 'status']);
-    expect(Object.keys(page.team).sort()).toEqual(
-      ['captainName', 'colour', 'logoUrl', 'members', 'name', 'sideId', 'size', 'slug'].sort(),
-    );
+    expect(Object.keys(page.team).sort()).toEqual(TEAM_KEYS);
     // The page's members link to their fighter pages (A5); the list's do not.
     expect(Object.keys(page.team.members[0]!).sort()).toEqual([
       'captain',

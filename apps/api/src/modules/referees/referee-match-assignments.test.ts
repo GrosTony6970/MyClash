@@ -202,6 +202,7 @@ describe('toSidePeople', () => {
     seed: null,
     color: null,
     logoUrl: null,
+    outStatus: null,
     members,
   });
 

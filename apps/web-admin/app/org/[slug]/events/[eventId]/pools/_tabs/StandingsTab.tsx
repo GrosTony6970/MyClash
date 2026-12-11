@@ -12,6 +12,8 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { downloadCsv } from '@/lib/csv-file';
 import { csvFile, type CsvFormat } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import { teamOutStatusOf } from '@myclash/types/team-out';
+import { TeamOutBadge } from '../../teams/_components/TeamOutBadge';
 
 const apiUrl = getPublicApiUrl();
 
@@ -485,6 +487,14 @@ function StandingsTable({
                     </span>
                   )}
                   <span className="font-medium text-foreground">{row.displayName}</span>
+                  {/* An out team keeps its row, marked (ruling 1348). A Fighter's row is as it
+                      was: its out status is always null, so no badge and no space. */}
+                  {teamOutStatusOf(row.outStatus) && (
+                    <>
+                      {' '}
+                      <TeamOutBadge outStatus={row.outStatus} />
+                    </>
+                  )}
                   {row.club && (
                     <span className="ml-2 rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
                       {row.club.abbreviation ?? row.club.name}

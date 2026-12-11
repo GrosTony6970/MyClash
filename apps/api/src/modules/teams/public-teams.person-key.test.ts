@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, ' +
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, ' +
   'person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, ' +
   'hema_ratings_id, global_persons(hema_ratings_id)))';
 const STAMPED_SELECT = 'id, person_id, persons(given_name, family_name)';

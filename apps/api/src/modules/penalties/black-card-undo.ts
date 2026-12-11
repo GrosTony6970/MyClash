@@ -135,7 +135,7 @@ export async function takeBackBlackCardForfeit(deps: Deps, card: Row, actor: Act
  * the answer covered; a confirmed one asks again, or is dismissed, once fewer than two of the cards
  * it answered are live; a review nobody answered goes once fewer than two live cards remain;
  * otherwise the count follows. Written over the review as it was read, once more if it moved.
- * A team's card opened no review: a team has no status (ruling 972).
+ * A team's card opened no review: it settles no status (ruling 972).
  */
 export async function dropSpentBlackCardReview(db: Client, card: Row): Promise<void> {
   if (card['card'] !== 'black' || savedCardSide(card).kind === 'team') return;

@@ -106,7 +106,7 @@ const LINEUP_WIRE = {
 const ANNA_ON = { position: 1, teamSlotId: 'slot-anna', name: 'Anna X', removed: false };
 
 const ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 beforeEach(() => {
   vi.restoreAllMocks();

@@ -6,6 +6,7 @@
  * A member is a named Person of the Event: on a numbered Slot (`position`), or a Reserve (no
  * position). A Slot with nobody on it has no member (docs/HIERARCHY.md, Team).
  */
+import type { TeamOutStatus } from './team-out';
 import type { TeamComposition } from './team-rules';
 
 /** One named member of a team. */
@@ -42,6 +43,8 @@ export interface TeamWire {
    * no rule (Call 17): the screens then show nothing new.
    */
   composition: TeamComposition | null;
+  /** Null while the team is in; else the organiser's word for it out (ruling 1341). */
+  outStatus: TeamOutStatus | null;
 }
 
 /**

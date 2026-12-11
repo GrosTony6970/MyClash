@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`61` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`62` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -137,6 +137,7 @@ the pass/fail record.
 | `59` | team rules               | `E2E_CLEANUP`, `E2E_HEMA_SNAPSHOT`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                               |
 | `60` | team women               | `E2E_CLEANUP`, `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_FIGHTER_B_EMAIL`, `E2E_FIGHTER_B_PASSWORD`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                 |
 | `61` | team seat weapons        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
+| `62` | team out                 | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                   |
 
 </div>
 
@@ -1664,6 +1665,47 @@ the break that turns it red.
 - Steps 1-5 make their own Event, published for the TV, flipped to `test` after (or deleted with
   `E2E_CLEANUP=1`); steps 6 and 7 use the run's Event.
 
+## A team out of its Tournament (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/62-team-out.spec.ts` takes a team out of its
+Tournament (slice 8; rulings 1337-1351, 1354, 1364-1367) on the organiser screens, the public pages
+and the server, and checks the bracket seeding rule for teams and Fighters. The teams (Lyon, Paris,
+Nice, Metz, Lille, Brest) and the Fighters (Anna to Fay) are invented. Each test names the breaks
+that turn it red.
+
+| step | what it proves                                                                                                                              |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | the bracket of 4 is generated before any bout, as an organiser does in the morning                                                          |
+| 1    | "Take out", "Withdrawn": the answer and the row's badge; the unfought Pool bout forfeited by the ruleset's rule                             |
+| 1    | a bout already fought and a bout forfeited by hand stay as they were                                                                        |
+| 2    | a running bout of the team refuses "Take out" with its sentence; the bout is unchanged (1344)                                               |
+| 2    | the cap: an out team frees its place; "Bring back" while full answers 409 `team_back_full`, with its sentence                               |
+| 2    | the public participants: the out team's members leave the list and its count (1367)                                                         |
+| 3    | the public Teams tab and the team page name it "Lyon Withdrawn" (accessible names, never run together)                                      |
+| 4    | the Pool standings, Marc's and the public per Pool and overall: "Lyon Withdrawn"; Lyon keeps its rank and F                                 |
+| 5    | four teams for four seats: nobody can replace Lyon, every team at its rank's seed, no "out of date" banner                                  |
+| 6    | "3 team(s)" on the Event page; "Bring back": the bout back at 0-0, the hand forfeit kept, the pending banner (`data-drift-state="pending"`) |
+| 7    | "Disqualified": the record's reason is `conduct_violation`; the re-fill seats the four teams by rank, Lyon included                         |
+| 8    | six teams: Lyon, out, is replaced by the 5th team; Paris, out after the fill, keeps its seed through a re-fill (1351), no banner (1349)     |
+| 1365 | out before the bracket was made gives its seat before a team out since, whatever their ranks                                                |
+| 9    | a Fighter withdrawn before the fill is replaced; one withdrawn after keeps her seed, no banner (1349); "Re-seed" moves her                  |
+| 10   | a rating bracket seats a withdrawn Fighter nobody can replace: no seed left empty                                                           |
+| 11   | double elimination seeds a withdrawn Fighter as before (1354)                                                                               |
+
+- **One write per settled bout.** Bouts that a step does not need fought are settled by a hand
+  forfeit (teams) or a result entered by the organiser (Fighters, an `admin_correction`): the API
+  throttles 120 writes a minute per route, and fighting every bout runs past it.
+- **"Kept" is read for 8 s.** An automatic re-fill runs after the bout that fires it answers, so
+  a step that expects nothing to move reads the bracket eight times, a second apart.
+- **Steps 5 and 7 cannot test the drift or the re-fill mode.** Four teams for four seats: nobody
+  can replace Lyon, so no rule could move it. Step 8 (re-fill mode, 1351; banner, 1349) and step
+  9's banner (1349) are the coverage.
+- **Never seen red here:** the "3 team(s)" / "4 team(s)" counts (1347) and step 1's score (1345).
+  Unit tests hold both. The built-in ruleset scores `voluntary` and `conduct_violation` alike, so
+  step 1's score tells the ruleset's rule from a guess, not one reason's rule from another's.
+- Each test makes its own Event (the team ones published for the public pages), flipped to `test`
+  after (or deleted with `E2E_CLEANUP=1`).
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1752,6 +1794,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 59  | Team rules, from the tab to the pad     | `59-team-rules.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), `E2E_HEMA_SNAPSHOT` |
 | 60  | The women rule and who may read it      | `60-team-women.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), fighter accounts    |
 | 61  | A weapon label per seat, tab to TV      | `61-team-seat-weapons.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 62  | A team out of its Tournament            | `62-team-out.spec.ts`               | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

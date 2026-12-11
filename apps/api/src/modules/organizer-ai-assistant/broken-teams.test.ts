@@ -42,7 +42,7 @@ const RAPIER = id(5);
 
 const JUDGE_TOURNAMENT = 'id, weapon, team_rules, ruleset_config';
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 const RATING_SELECT = 'id, team_id, person_id, weapon, rating';
 const ACCEPTANCE_SELECT = 'id, team_id, kind, status, roster_key, rule_key';
 /** A paged read selects once per page: a page of rows, then the empty one that ends it. */
@@ -189,6 +189,25 @@ describe('the team rules line of the drafts', () => {
     ]);
     expect(selectsFor(db.from, 'team_member_ratings')).toEqual(paged(RATING_SELECT));
     expect(selectsFor(db.from, 'team_rule_exceptions')).toEqual(paged(ACCEPTANCE_SELECT));
+  });
+
+  // Ruling 1347, as the readiness row: Marc withdrew Lyon. A generation leaves it out; so does the line.
+  it('does not name Lyon, out and breaking a rule; names Rennes still', async () => {
+    const db = seeded({
+      teams: {
+        rows: [
+          { ...team('Lyon', LONGSWORD, ['anna', 'ben']), out_status: 'withdrawn' },
+          team('Paris', LONGSWORD, ['eve', 'fay']),
+          team('Nantes', LONGSWORD, ['chloe']),
+          team('Rennes', LONGSWORD, ['gil', 'hugo']),
+        ],
+      },
+    });
+
+    // Base: ['Lyon', 'Rennes'].
+    expect(await flagsOf(db, [POOLS_DRAFT])).toEqual(new Map([['d-pools', ['Rennes']]]));
+    // No new read: the roster read already holds `out_status`.
+    expect(selectsFor(db.from, 'teams')).toEqual(paged(TEAM_ROSTER_SELECT));
   });
 
   it("gives no line to a referee draft, an individual Tournament's, another Event's, or a made-up id", async () => {

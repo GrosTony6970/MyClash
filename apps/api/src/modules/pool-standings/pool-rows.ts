@@ -1,6 +1,7 @@
 import type { StandingsRow } from '@myclash/rules/results';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { sideKey } from '@myclash/types/side-key';
+import { teamOutStatusOf } from '@myclash/types/team-out';
 import { sideLabel, type TeamEmbed } from '../matches/side-label';
 
 /**
@@ -30,9 +31,12 @@ export interface PoolWithMembers {
         clubs: { id: string; name: string; abbreviation: string | null } | null;
       };
     } | null;
-    teams?: TeamEmbed | null;
+    teams?: StandingsTeamEmbed | null;
   }>;
 }
+
+/** A team as the standings read embed it: with its out status as stored (`teamOutStatusOf` reads it). */
+export type StandingsTeamEmbed = TeamEmbed & { out_status: unknown };
 
 /** One Pool seat as standings read it. */
 export type StandingsMember = PoolWithMembers['pool_members'][number];
@@ -78,20 +82,23 @@ export function boutSideKeys(
 
 /**
  * A ranked row with its side's kind, colour and logo (`sideLabel`): the team chip of the
- * standings. Rows are ranked first, then given these; `entrantId` is the seat's side key.
+ * standings; and a team's out status (ruling 1348), null for a Fighter's seat, whose status the
+ * standings never read. Rows are ranked first, then given these; `entrantId` is the seat's side key.
  */
 export function withSideOf(pools: PoolWithMembers[]): (row: StandingsRow) => PoolStandingsRow {
-  const labels = new Map(
+  const sides = new Map(
     pools.flatMap((pool) =>
       pool.pool_members.map((member) => {
-        const label = sideLabel(member.registrations, member.teams ?? null);
-        return [label.id, label] as const;
+        const team = member.teams ?? null;
+        const label = sideLabel(member.registrations, team);
+        const outStatus = team ? teamOutStatusOf(team.out_status) : null;
+        return [label.id, { label, outStatus }] as const;
       }),
     ),
   );
   return (row) => {
     // Every row is one of these seats: compute-rows keys its rows by the same side key.
-    const label = labels.get(row.entrantId)!;
-    return { ...row, kind: label.kind, colour: label.colour, logoUrl: label.logoUrl };
+    const { label, outStatus } = sides.get(row.entrantId)!;
+    return { ...row, kind: label.kind, colour: label.colour, logoUrl: label.logoUrl, outStatus };
   };
 }

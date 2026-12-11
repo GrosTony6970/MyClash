@@ -8,8 +8,9 @@ import { winnerColumns, type SideColumns } from './winner-columns';
 
 /**
  * The side a forfeit names: a Registration (a Fighter) or a team (ADR-022, call 8). A team
- * forfeits one Match as a whole (call 1): it has no status, so none of the Fighter part runs for
- * it, and it hands its bout on to the completion owner itself (call 13).
+ * forfeits one Match as a whole (call 1): it settles no status (a team's out status is the
+ * organiser's hand alone, 1338), so none of the Fighter part runs for it, and it hands its bout on
+ * to the completion owner itself (call 13).
  */
 
 type Row = Record<string, unknown>;

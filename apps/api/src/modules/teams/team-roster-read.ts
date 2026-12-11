@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { teamOutStatusOf, type TeamOutStatus } from '@myclash/types/team-out';
 import type { TeamComposition } from '@myclash/types/team-rules';
 import type { TeamWire } from '@myclash/types/team-view';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
@@ -19,7 +20,7 @@ import { personName } from '../referees/referee-match-assignments';
  * (`inListChunks`): rule 8 must never miss a team.
  */
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 /** One named member, as the roster holds it. */
 export interface RosterMember {
@@ -49,6 +50,8 @@ export interface TeamRoster {
   seed: number | null;
   color: string | null;
   logoUrl: string | null;
+  /** Null while the team is in; else the organiser's word for it out (slice 8, ruling 1341). */
+  outStatus: TeamOutStatus | null;
   members: RosterMember[];
 }
 
@@ -82,6 +85,8 @@ interface TeamRow extends Record<string, unknown> {
   seed: number | null;
   color: string | null;
   logo_url: string | null;
+  /** Read through `teamOutStatusOf`: anything but the two words is "in". */
+  out_status: unknown;
   team_slots: SlotRow[] | null;
 }
 
@@ -106,7 +111,7 @@ export async function teamRostersOf(db: SupabaseClient, scope: RosterScope): Pro
   return rosters;
 }
 
-const LIVE_SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name)';
+const LIVE_SEAT_SELECT = 'id, person_id, team_id, tournament_id, position, teams(name, out_status)';
 
 /** One live seat of a Person: a Slot, or a Reserve's place. */
 export interface LiveSeat {
@@ -119,6 +124,18 @@ export interface LiveSeat {
   teamName: string | null;
 }
 
+/** A live seat as `liveSeatsOf` reads it: with its team's out status (slice 8). */
+export interface LiveSeatOfTeam extends LiveSeat {
+  /**
+   * Read through `teamOutStatusOf`: null while the team is in, or when its row was not read. Only
+   * the public roles read it (ruling 1367); the gear check and the next bout keep an out team's
+   * members.
+   */
+  teamOut: TeamOutStatus | null;
+}
+
+type SeatTeam = { name: string; out_status: unknown };
+
 interface SeatRow extends Record<string, unknown> {
   id: string;
   person_id: string;
@@ -126,7 +143,7 @@ interface SeatRow extends Record<string, unknown> {
   tournament_id: string;
   position: number | null;
   /** A to-one embed: an object, or an array in the client's types. */
-  teams: { name: string } | { name: string }[] | null;
+  teams: SeatTeam | SeatTeam[] | null;
 }
 
 /**
@@ -141,7 +158,7 @@ interface SeatRow extends Record<string, unknown> {
 export async function liveSeatsOf(
   db: SupabaseClient,
   personIds: readonly string[],
-): Promise<LiveSeat[]> {
+): Promise<LiveSeatOfTeam[]> {
   const rows = await readEveryRowInChunks<string, SeatRow>(
     [...new Set(personIds)],
     (piece, after) => {
@@ -162,6 +179,7 @@ export async function liveSeatsOf(
       tournamentId: row.tournament_id,
       position: row.position,
       teamName: team?.name ?? null,
+      teamOut: teamOutStatusOf(team?.out_status),
     };
   });
 }
@@ -197,6 +215,7 @@ function rosterOf(row: TeamRow): TeamRoster {
     seed: row.seed,
     color: row.color,
     logoUrl: row.logo_url,
+    outStatus: teamOutStatusOf(row.out_status),
     members: members.sort(bySlotThenName),
   };
 }
@@ -259,5 +278,6 @@ export function teamWireOf(roster: TeamRoster, composition: TeamComposition | nu
     })),
     unchecked: uncheckedTeam(roster),
     composition,
+    outStatus: roster.outStatus,
   };
 }

@@ -2036,6 +2036,8 @@ export const publicApp = {
     standingsLink: 'Voir le classement',
     teamsTab: 'Équipes',
     pill: '{tournament} · {team}',
+    // Une équipe sortie du tournoi (féminin), sur l'onglet Équipes et sa page (décision 1343).
+    out: { withdrawn: 'Retirée', disqualified: 'Disqualifiée' },
     whoScored: {
       title: 'Qui a marqué',
       fighter: 'Combattant',

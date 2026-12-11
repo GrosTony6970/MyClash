@@ -186,7 +186,7 @@ describe('the reviews of an archive made before 0240', () => {
 });
 
 describe('a team forfeit in the archive', () => {
-  it('stores no outcome: a team has no status, whatever its row says', () => {
+  it('stores no outcome: a team forfeit settles no status, whatever its row says', () => {
     const data = filled({
       registrations: [reg('ana', 'withdrawn')],
       matchForfeits: [

@@ -5,7 +5,8 @@ import type { SupabaseService } from '../supabase/supabase.service';
 /**
  * Whether a forfeit's bout still holds what its record produced: asked before a take-back writes
  * the state the record found over it. One owner for the organiser's Void (`MatchForfeitsService`)
- * and for the status reconcile that brings a Fighter's bouts back (`fighter-reconcile.ts`).
+ * and for the status follow that brings a side's bouts back, a Fighter's or a team's
+ * (`out-bouts.ts`).
  */
 
 type Client = SupabaseService['service'];

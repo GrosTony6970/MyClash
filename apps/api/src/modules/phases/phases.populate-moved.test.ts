@@ -79,7 +79,7 @@ function populating(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = fals
 
 function populate(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false) {
   const { supabase, service } = populating(slots, bouts, byesMoved);
-  return { supabase, result: service.populateBracket(T, {}, 'system') };
+  return { supabase, result: service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }) };
 }
 
 describe('whether a populate moved the bracket', () => {
@@ -136,7 +136,9 @@ describe('whether a populate moved the bracket', () => {
       return chain;
     }) as never;
 
-    await expect(service.populateBracket(T, {}, 'system')).resolves.toMatchObject({ moved: true });
+    await expect(
+      service.populateBracket(T, {}, 'system', { seats: 'keep-seated' }),
+    ).resolves.toMatchObject({ moved: true });
 
     const written = writesTo(supabase, 'matches');
     expect(written.map((write) => scopedTo(write, 'id'))).toEqual(['m-other', 'm-2']);
@@ -150,7 +152,7 @@ describe('whether a populate moved the bracket', () => {
   it('no bracket to fill', async () => {
     const supabase = mockSupabase({ phases: { rows: [] } });
     const service = new PhasesService(supabase as never, {} as never);
-    const silent = { silentIfGateNotMet: true };
+    const silent = { silentIfGateNotMet: true, seats: 'keep-seated' } as const;
     await expect(service.populateBracket(T, {}, 'system', silent)).resolves.toMatchObject({
       skipped: 'no_bracket',
       moved: false,

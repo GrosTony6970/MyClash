@@ -4,7 +4,7 @@ import { CreateMatchForfeitDto } from './matches.dto';
 /**
  * `POST /matches/:id/forfeit` names the side that forfeits by exactly one of its two fields: a
  * Fighter by `forfeitingRegistrationId`, a team by `forfeitingTeamId` (call 8). A team has no
- * status, so the "can the Fighter continue?" answer is refused for a team (call 4).
+ * Fighter status, so the "can the Fighter continue?" answer is refused for a team (call 4).
  */
 const schema = CreateMatchForfeitDto.schema;
 

@@ -271,10 +271,10 @@ export const readBracket = async (api: Api, tournamentId: string): Promise<Brack
  */
 export function seedMap(bracket: Bracket): Map<string, number> {
   const seeds = new Map<string, number>();
-  const read = (ref: string | null): number | null => {
-    const match = /^seed (\d+)$/.exec(ref ?? '');
-    return match ? Number(match[1]) : null;
-  };
+  // The one parse of a `seed N` source, `seedOfRef` (at the end of this file), which the team
+  // seats of `_team-out.ts` read too.
+  const read = seedOfRef;
+
   for (const slot of bracket.slots) {
     if (slot.round > 1) continue;
     const a = read(slot.source_a_ref);
@@ -595,4 +595,22 @@ function describeStalls(stalled: BracketSlot[]): string {
     return `  R${s.round}P${s.position}: ${why}${match}`;
   });
   return `${stalled.length} slot(s) never became playable:\n${lines.join('\n')}`;
+}
+
+/** The seed a side's source names (`seed N`), or null for a side filled by advancement. */
+export function seedOfRef(ref: string | null): number | null {
+  const match = /^seed (\d+)$/.exec(ref ?? '');
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * `POST tournaments/:id/generate-bracket`, its body as the caller gives it (`phaseType`,
+ * `qualifyCount`, `seedingStrategy`…): the bracket's structure only; the populate is another call.
+ */
+export async function generateBracket(
+  api: Api,
+  tournamentId: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  await api.ok(await api.post(`tournaments/${tournamentId}/generate-bracket`, { data }));
 }

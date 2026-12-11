@@ -290,10 +290,12 @@ export class PhasesController {
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
     // `moved` is the completion's own signal (ruling 1214): no screen reads it.
+    // The organiser's click: every out entrant gives its seat when one still in can take it (1364).
     const { moved: _moved, ...answer } = await this.phases.populateBracket(
       tournamentId,
       dto,
       userId,
+      { seats: 'drop-out' },
     );
     return answer;
   }

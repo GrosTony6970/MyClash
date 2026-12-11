@@ -20,7 +20,8 @@ export interface RuledTournament {
 /**
  * The readiness row "Team rules" (slice 7a T12, Call 24): for each team Tournament of `tournaments`
  * that holds a rule, its teams counted by `breakingVerdictOf` (the one owner of "breaks or misses
- * data"): `breaks` → broken, `missing` → missing, an accepted, open or met team → neither. The
+ * data"): `breaks` → broken, `missing` → missing, an accepted, open or met team → neither; an out
+ * team is not counted (ruling 1347), as the readiness "teams" count leaves it out. The
  * rules come with the Tournament rows the caller already read: a Tournament with no rule (`[]`),
  * or an individual one, is not in the answer and costs no read at all (Call 17). Stored rules that
  * cannot be read hold a rule here: each team says "missing data" (Call 10), so the row never reads
@@ -50,6 +51,8 @@ export async function compositionCountsOf(
     // aloud (as `compositionFor` does), never a team left out of the count.
     if (tally === undefined)
       throw new Error(`The team rules' counts hold no Tournament ${roster.tournamentId}`);
+    // An out team is not counted (ruling 1347). It stays in the read: the Teams tab shows it (1343).
+    if (roster.outStatus !== null) continue;
     const verdict = breakingVerdictOf(compositionFor(compositions, roster.teamId));
     if (verdict !== null) tally[verdict === 'breaks' ? 'broken' : 'missing'] += 1;
   }

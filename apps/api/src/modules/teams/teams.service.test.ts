@@ -11,6 +11,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
+  queriedTables,
   scopedTo,
   selectsFor,
   writesTo,
@@ -28,7 +29,7 @@ const TEAM_COLUMNS = 'id, tournament_id, name, slug, size, seed, color, logo_url
 const ORGANISER = async () => true;
 /** The roster reader's read (`team-roster-read.ts`), spelled out: the double ignores it. */
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, ' +
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, ' +
   'is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 
 const lyon = {
@@ -111,10 +112,20 @@ describe('list', () => {
         members: [],
         unchecked: true,
         composition: null,
+        outStatus: null,
       },
     ]);
     // One paged read through the roster reader: a page, then the empty one that ends it.
     expect(selectsFor(db.from, 'teams')).toEqual([TEAM_ROSTER_SELECT, TEAM_ROSTER_SELECT]);
+  });
+
+  // Slice 8, Call 98: the status rides the roster read; the reads are the base's (544bee918).
+  it("carries each team's out status, from the same reads as before", async () => {
+    const { db, teams } = setup({ teams: { rows: [{ ...lyon, out_status: 'withdrawn' }] } });
+    const [team] = await teams.list(T_A, ORGANISER);
+    expect(team!.outStatus).toBe('withdrawn');
+    expect(queriedTables(db.from)).toEqual(['teams', 'teams', 'tournaments']);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it('puts the seeded teams first, then the rest by name', async () => {
@@ -150,7 +161,7 @@ describe('create', () => {
     expect(selectsFor(db.from, 'tournaments')).toEqual([
       'max_participants, team_default_size, entrant_kind, team_rules',
     ]);
-    expect(selectsFor(db.from, 'teams')).toEqual(['slug', TEAM_COLUMNS]);
+    expect(selectsFor(db.from, 'teams')).toEqual(['slug, out_status', TEAM_COLUMNS]);
   });
 
   it('falls back to team-N for a name that slugs to one character, and takes the size sent', async () => {

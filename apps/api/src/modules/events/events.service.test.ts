@@ -3130,8 +3130,9 @@ describe('EventsService', () => {
       ]);
       expect(rows[0]).not.toHaveProperty('teamCount');
       expect(selectsFor(fromMock as never, 'teams')).toEqual(['tournament_id']);
-      // One grouped read, over the team Tournaments only.
+      // One grouped read, over the team Tournaments only, of the teams still in (ruling 1347).
       expect(teamsChain.in).toHaveBeenCalledWith('tournament_id', ['t-2', 't-3']);
+      expect(teamsChain.is.mock.calls).toEqual([['out_status', null]]);
     });
 
     it('reads no team when the Event has no team Tournament', async () => {

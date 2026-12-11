@@ -34,9 +34,11 @@ import {
   AcceptTeamRulesDto,
   CreateTeamDto,
   ReplaceTeamMembersDto,
+  SetTeamOutDto,
   UpdateTeamDto,
 } from './dto/teams.dto';
 import { TeamCompositionService } from './team-composition.service';
+import { TeamStatusService } from './team-status.service';
 import { TeamsService } from './teams.service';
 
 /**
@@ -44,7 +46,8 @@ import { TeamsService } from './teams.service';
  * Event's organisation at any role, changing needs `editor`, both checked on the Tournament of the
  * URL (`tournaments/:tournamentId/…`, which also places the route for the archived-Event lock).
  * The service holds every team id to that Tournament. The writes are refused once the Event is
- * completed, as the Pool writes are (`phases.controller.ts`).
+ * completed, as the Pool writes are (`phases.controller.ts`), but "Take out" and "Bring back",
+ * which are a super admin's there (`setOut`).
  */
 @ApiTags('teams')
 @ApiBearerAuth()
@@ -55,6 +58,7 @@ export class TeamsController {
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
     private readonly composition: TeamCompositionService,
+    private readonly status: TeamStatusService,
   ) {}
 
   /** Deps in the shape `event-authz` takes. */
@@ -152,6 +156,30 @@ export class TeamsController {
   ) {
     const userId = await this.assertEditor(req, tournamentId);
     return this.composition.accept(tournamentId, teamId, dto.kinds, userId);
+  }
+
+  /**
+   * PATCH /api/v1/tournaments/:tournamentId/teams/:teamId/out
+   *
+   * Not refused once the Event is completed: the service refuses it there unless the caller is a
+   * super admin, as the Fighter's hand (`registrations/:id/status`; Call 84).
+   */
+  @Patch('tournaments/:tournamentId/teams/:teamId/out')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited; outStatus null brings it back: what its status forfeited comes back (409 team_status_changed, team_out_switch, team_withdraw_bout_running, team_back_full, forfeit_rules_invalid; an Event over: super admin only)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'teamId', type: 'string', format: 'uuid' })
+  async setOut(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Param('teamId', ParseUUIDPipe) teamId: string,
+    @Body() dto: SetTeamOutDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await this.assertEditor(req, tournamentId);
+    return this.status.setOut(tournamentId, teamId, dto, userId);
   }
 
   /** POST /api/v1/tournaments/:tournamentId/teams/refresh-ratings */

@@ -1,0 +1,161 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { RankedEntrant } from '@myclash/rules/results';
+import { replacedOut } from '@myclash/types/replaced-out';
+import type { EntrantKind } from '../events/tournament-kind';
+import { OwnWordsError } from '../../common/log-reason';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { readEveryRowById } from '../../common/read-every-row-by-id';
+import { orRefused } from './entrant-reads';
+
+/**
+ * The bracket seeding's rule for an entrant out of the Tournament (rulings 1342, 1364 "Skip only
+ * if replaced", 1349, 1351, 1354; Call 90): at a fill, an out entrant gives its seat to an entrant
+ * still in when one is left over (`replacedOut`), else it is seated at its rank's seed, so no seed
+ * is left empty by it. An out entrant that holds a seeded slot is ranked as in by the drift check
+ * and the automatic re-fill (`seatedSidesOf`); the organiser's button and the reseed rank every
+ * out entrant as movable. An entrant out before the bracket was made gives its seat before one out
+ * since (ruling 1365, `outTiersOf`). Single elimination only (`skipAppliesTo`).
+ */
+
+type Row = Record<string, unknown>;
+
+/**
+ * The entrants of the Tournament that are out, every one, by id, each with when its spell out
+ * began (`out_since`, ruling 1365): an individual Tournament's Withdrawn or Disqualified
+ * Registrations, a team Tournament's teams with an `out_status`.
+ */
+export async function outSinceByEntrantOf(
+  db: SupabaseClient,
+  tournamentId: string,
+  kind: EntrantKind,
+): Promise<Map<string, string | null>> {
+  const team = kind === 'team';
+  const { rows } = await orRefused(
+    readEveryRowById<Row>((after) => {
+      const scoped = db
+        .from(team ? 'teams' : 'registrations')
+        .select<string, Row>('id, out_since')
+        .eq('tournament_id', tournamentId);
+      const query = (
+        team
+          ? scoped.not('out_status', 'is', null)
+          : scoped.in('status', ['withdrawn', 'disqualified'])
+      ).order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return new Map(
+    rows.map((row) => [String(row['id']), (row['out_since'] as string | null | undefined) ?? null]),
+  );
+}
+
+/** The out entrants a fill may replace: those `seated` does not hold (`'drop-all'`: every one). */
+function movableOf(out: Iterable<string>, seated: ReadonlySet<string> | 'drop-all'): Set<string> {
+  return new Set([...out].filter((id) => seated === 'drop-all' || !seated.has(id)));
+}
+
+/**
+ * The out entrants a fill may replace, in the order they give their seat (ruling 1365): those out
+ * already when the bracket phase was created (`outBefore`, never in the field it was made for)
+ * give theirs first, then those out since (`madeWith`), each tier by rank.
+ */
+export interface OutTiers {
+  madeWith: ReadonlySet<string>;
+  outBefore: ReadonlySet<string>;
+}
+
+/** Nothing movable: a double-elimination bracket (ruling 1354). */
+export const NONE_MOVABLE: OutTiers = { madeWith: new Set(), outBefore: new Set() };
+
+/**
+ * The movable out entrants (`movableOf`) split by `madeAt`, the bracket phase's `created_at`: out
+ * strictly after it → `madeWith`, else `outBefore`. With an entrant to split, a `madeAt` that is
+ * no time throws (a 500): `created_at` is NOT NULL, so only a read that lost the column sends one,
+ * and silently it would put every out entrant "before". With nobody to split it decides nothing.
+ */
+export function outTiersOf(
+  out: ReadonlyMap<string, string | null>,
+  seated: ReadonlySet<string> | 'drop-all',
+  madeAt: string,
+): OutTiers {
+  const movable = movableOf(out.keys(), seated);
+  const made = Date.parse(madeAt);
+  if (movable.size > 0 && Number.isNaN(made)) {
+    throw new OwnWordsError('the bracket phase came without its creation time');
+  }
+  const before = (id: string) => !(Date.parse(out.get(id) ?? '') > made);
+  return {
+    madeWith: new Set([...movable].filter((id) => !before(id))),
+    outBefore: new Set([...movable].filter(before)),
+  };
+}
+
+/**
+ * `seatRanking` over the two tiers: the `outBefore` rows keep only the seats every other row leaves
+ * them, then the `madeWith` rows the seats the rows still ranked leave them. So an entrant out
+ * before the bracket was made is seated only once every one out since is; the ranks are closed up
+ * twice, which keeps them dense. An empty `outBefore` is one `seatRanking` (the first is the same
+ * rows).
+ */
+export function seatRankingInTiers(
+  rows: RankedEntrant[],
+  tiers: OutTiers,
+  seatCount: number,
+): RankedEntrant[] {
+  return seatRanking(seatRanking(rows, tiers.outBefore, seatCount), tiers.madeWith, seatCount);
+}
+
+/**
+ * The ranking the seats are given from: the replaced rows dropped (`replacedOut`), and the ranks
+ * closed up, each kept row's rank less the replaced rows ranked strictly above it, so the next
+ * entrant takes the seed (`buildR1SeedingPlan` places by the rank's value). Ties stay ties. Nothing
+ * replaced: the same rows, as the base ranked them.
+ */
+export function seatRanking(
+  rows: RankedEntrant[],
+  movable: ReadonlySet<string>,
+  seatCount: number,
+): RankedEntrant[] {
+  const replaced = replacedOut(
+    rows.map((row) => ({ rank: row.rank, movable: movable.has(row.entrantId) })),
+    seatCount,
+  );
+  if (!replaced.includes(true)) return rows;
+  const goneRanks = rows.filter((_, index) => replaced[index]).map((row) => row.rank);
+  return rows
+    .filter((_, index) => !replaced[index])
+    .map((row) => ({
+      ...row,
+      rank: row.rank - goneRanks.filter((rank) => rank < row.rank).length,
+    }));
+}
+
+interface SeedSides {
+  seedA: number | null;
+  seedB: number | null;
+}
+
+/** The seats of the first-round slots in hand: each side whose source is a seed. */
+export function seatCountOf(slots: readonly SeedSides[]): number {
+  return slots.reduce(
+    (count, slot) => count + (slot.seedA !== null ? 1 : 0) + (slot.seedB !== null ? 1 : 0),
+    0,
+  );
+}
+
+/** The entrants that hold a seeded side of these slots: ranked as in by the drift and the re-fill. */
+export function seatedSidesOf(
+  slots: readonly (SeedSides & { entrantAId: string | null; entrantBId: string | null })[],
+): Set<string> {
+  const seated = new Set<string>();
+  for (const slot of slots) {
+    if (slot.seedA !== null && slot.entrantAId) seated.add(slot.entrantAId);
+    if (slot.seedB !== null && slot.entrantBId) seated.add(slot.entrantBId);
+  }
+  return seated;
+}
+
+/** Ruling 1354: a double-elimination bracket moves nobody; an out entrant keeps its seed there. */
+export function skipAppliesTo(phaseType: string): boolean {
+  return phaseType === 'single_elim';
+}

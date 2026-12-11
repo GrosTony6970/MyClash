@@ -31,6 +31,7 @@ const teamRow = (rank: number, id: string, name: string): PoolStandingsRow =>
     kind: 'team',
     colour: 'red',
     logoUrl: null,
+    outStatus: null,
   }) as PoolStandingsRow;
 
 const OVERALL = {

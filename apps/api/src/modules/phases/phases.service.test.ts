@@ -1575,12 +1575,14 @@ describe('PhasesService', () => {
       const rated = reseedService(SEEDED_REGS);
       await rated.service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'by-rating' });
       expect(selectsFor(rated.supabase.from, 'registrations')).toEqual([
-        'id, seed, bib_number, persons(hema_ratings_id, global_persons(hema_ratings_id))',
+        'id, seed, bib_number, status, out_since, persons(hema_ratings_id, global_persons(hema_ratings_id))',
       ]);
 
       const plain = reseedService(SEEDED_REGS);
       await plain.service.reseedBracketRoundOne('phase-1', 'actor-1', { strategy: 'snake' });
-      expect(selectsFor(plain.supabase.from, 'registrations')).toEqual(['id, seed, bib_number']);
+      expect(selectsFor(plain.supabase.from, 'registrations')).toEqual([
+        'id, seed, bib_number, status, out_since',
+      ]);
     });
 
     it('refuses by-pool-rank rather than silently falling back to registration seed', async () => {
@@ -3032,7 +3034,7 @@ describe('PhasesService', () => {
 
       const restamped = insertsWhenRestamped(supabase);
 
-      await svc.populateBracket('tournament-1', {}, 'system');
+      await svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' });
 
       // Once, after the last bout is written (R3).
       expect(restamped).toEqual([boutsInserted(supabase)]);
@@ -3101,9 +3103,11 @@ describe('PhasesService', () => {
         audit_log: { rows: [] },
       });
 
-      await svc.populateBracket('tournament-1', {}, 'system');
+      await svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' });
 
-      expect(selectsFor(supabase.from, 'registrations')).toEqual(['id, seed, bib_number']);
+      expect(selectsFor(supabase.from, 'registrations')).toEqual([
+        'id, seed, bib_number, status, out_since',
+      ]);
       const seated = writesTo(supabase, 'bracket_slots').map((write) => [
         scopedTo(write, 'id'),
         write.row,
@@ -3210,9 +3214,9 @@ describe('PhasesService', () => {
         makePoolStandingsMock({ pools: [] }),
       );
 
-      await expect(svc.populateBracket('tournament-1', {}, 'system')).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' }),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('returns source="registration-seed" for straight-to-bracket tournaments', async () => {
@@ -3223,7 +3227,9 @@ describe('PhasesService', () => {
         { id: 'r2', seed: 2, bib_number: null },
       ]);
 
-      const result = await svc.populateBracket('tournament-1', {}, 'system');
+      const result = await svc.populateBracket('tournament-1', {}, 'system', {
+        seats: 'keep-seated',
+      });
       expect(result.source).toBe('registration-seed');
     });
 
@@ -3254,7 +3260,9 @@ describe('PhasesService', () => {
       );
       const { svc } = populateService([POOL_PHASE, BRACKET_PHASE], poolStandings);
 
-      const result = await svc.populateBracket('tournament-1', {}, 'system');
+      const result = await svc.populateBracket('tournament-1', {}, 'system', {
+        seats: 'keep-seated',
+      });
       expect(result.source).toBe('pool-standings');
     });
   });

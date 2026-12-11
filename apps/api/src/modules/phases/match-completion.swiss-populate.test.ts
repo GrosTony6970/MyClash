@@ -151,7 +151,7 @@ describe('the auto-populate after a Swiss bout', () => {
     expect(t.notifications.sendImmediate).not.toHaveBeenCalled();
     expect(writesTo(t.supabase, 'bracket_slots')).toEqual([]);
     await expect(
-      t.phases.populateBracket(T, {}, 'system', { silentIfGateNotMet: true }),
+      t.phases.populateBracket(T, {}, 'system', { silentIfGateNotMet: true, seats: 'keep-seated' }),
     ).resolves.toMatchObject({ skipped: 'swiss_not_finished', moved: false });
   });
 
@@ -181,7 +181,7 @@ describe('the auto-populate after a Swiss bout', () => {
   ])("an organiser's click (%s) keeps its 400", async (strategy, words) => {
     const { phases } = world({ strategy });
 
-    const click = phases.populateBracket(T, {}, 'user-1');
+    const click = phases.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
 
     await expect(click).rejects.toBeInstanceOf(BadRequestException);
     await expect(click).rejects.toThrow(words);

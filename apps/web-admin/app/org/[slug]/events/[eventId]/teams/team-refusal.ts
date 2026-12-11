@@ -1,9 +1,10 @@
-import { failureMessage, type ApiFailure } from '@myclash/api-client';
+import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import {
   TEAM_RULE_KINDS,
   type TeamRuleFinding,
   type TeamRuleKind,
 } from '@myclash/types/team-rules';
+import { correctionRefusal } from '@/lib/correction-refusal';
 import { conflictReason, refusalKey, type RefusalKeys } from '@/lib/named-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -38,9 +39,17 @@ const TEAM_REFUSALS: RefusalKeys = {
     // A roster that breaks a team rule: the dialog words its findings after its own lead-in
     // (`compositionRefusal`); this full sentence when none can be read.
     team_composition: 'organizer.teams.composition.refusedNoDetail',
+    // Take out and Bring back (slice 8, Calls 84, 85; ruling 1344).
+    team_withdraw_bout_running: 'organizer.teams.refusal.withdrawBoutRunning',
+    team_status_changed: 'organizer.teams.refusal.statusChanged',
+    team_out_switch: 'organizer.teams.refusal.outSwitch',
+    // Bring back while the teams still in fill the cap (ruling 1366).
+    team_back_full: 'organizer.teams.refusal.backFull',
   },
   code: {
     team_size_required: 'organizer.teams.refusal.sizeRequired',
+    // A Pool seat for an out team (`addPoolTeam`, ruling 1338).
+    team_is_out: 'organizer.teams.refusal.teamIsOut',
   },
 };
 
@@ -132,6 +141,19 @@ export function teamRefusal(r: ApiFailure, t: Translate, fallback: string): stri
 export function teamWriteRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
   if (r.kind === 'http' && r.status === 404) return t('organizer.teams.refusal.teamGone');
   return teamRefusal(r, t, fallback);
+}
+
+/**
+ * The sentence for a refused Take out or Bring back (Call 84): forfeit rules that cannot be read
+ * (`forfeit_rules_invalid`) in the team's own words, as no forfeit was recorded here; an Event over
+ * (`event_results_frozen`) as a correction words it, as the Fighter's Withdraw does; else
+ * `teamWriteRefusal`.
+ */
+export function teamOutRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
+  if (failureCode(r) === 'forfeit_rules_invalid') {
+    return t('organizer.teams.refusal.forfeitRulesInvalid');
+  }
+  return correctionRefusal(r, t) ?? teamWriteRefusal(r, t, fallback);
 }
 
 /**

@@ -26,7 +26,7 @@ const id = (i: number) => `r-${String(i).padStart(4, '0')}`;
 const MANY = 1001;
 
 describe('readTeamsForDraw', () => {
-  it('reads every team past the cut of 1000, by id, this Tournament only', async () => {
+  it('reads every team still in past the cut of 1000, by id, this Tournament only', async () => {
     const teams = Array.from({ length: MANY }, (_, i) => ({
       id: id(i),
       seed: null,
@@ -43,6 +43,8 @@ describe('readTeamsForDraw', () => {
     // Two pages of rows, then the empty one.
     expect(selectsFor(db.from, 'teams')).toEqual(Array(3).fill('id, seed, created_at'));
     expect(filtersFor(db.from, 'teams', 'eq')).toEqual(Array(3).fill(['tournament_id', T]));
+    // The teams that are in (ruling 1338): an out team enters no new draw.
+    expect(filtersFor(db.from, 'teams', 'is')).toEqual(Array(3).fill(['out_status', null]));
     expect(filtersFor(db.from, 'teams', 'order')).toEqual(
       Array(3).fill(['id', { ascending: true }]),
     );

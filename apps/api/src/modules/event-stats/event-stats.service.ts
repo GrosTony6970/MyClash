@@ -221,7 +221,8 @@ export class EventStatsService {
       tournamentId,
       standings: {
         columns: standings.columns,
-        // A team row's chip (kind, colour, logo) and the row's status pass through.
+        // A team row's chip (kind, colour, logo), its out status (ruling 1348; the statistics view
+        // does not draw it) and the row's status pass through.
         rows: rows.map((r: PoolStandingsRow) => ({
           rank: r.rank,
           entrantId: r.entrantId,
@@ -232,6 +233,7 @@ export class EventStatsService {
           kind: r.kind,
           colour: r.colour,
           logoUrl: r.logoUrl,
+          outStatus: r.outStatus,
         })),
       },
       fighters: fighterStats.fighters,

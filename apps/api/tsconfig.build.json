@@ -107,6 +107,9 @@
     // A team Tournament and its roster write played on seeded rows, for the members check's
     // stories (slice 7a, T6). Imported by tests and nothing else.
     "src/modules/teams/teams.members.composition.fixtures.ts",
+    // The team status door's Pool and doubles (slice 8, D3), shared by its test files. It imports
+    // vitest.
+    "src/modules/teams/team-status.fixtures.ts",
     // The real resolver over the built-ins, handed to the scorer by its tests
     // (ruleset versions slice). Imported by tests and nothing else.
     "src/modules/matches/built-in-resolver.fixtures.ts",
@@ -116,6 +119,9 @@
     // The database's stamp of a bout's rules for a test's seeded Tournaments (0229). Imported by
     // tests and nothing else.
     "src/modules/phases/match-rules.fixtures.ts",
+    // The bracket seeded by Pool rank while a Fighter is out (slice 8, D5), shared by its two
+    // test files. It imports vitest.
+    "src/modules/phases/phases.seeding-out.fixtures.ts",
     // A bout under its Tournament's forfeit rules, shared by the rules and draw tests (C5).
     // Imported by tests and nothing else.
     "src/modules/matches/match-forfeits.rules.fixtures.ts",

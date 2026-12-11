@@ -26,7 +26,7 @@ export function isSlugTaken(error: NonNullable<DbError>): boolean {
   return error.code === UNIQUE_VIOLATION && Boolean(error.message?.includes(SLUG_KEY));
 }
 
-/** The Tournament holds `max_participants` teams already. */
+/** The Tournament holds `max_participants` teams still in already (ruling 1366). */
 export function tournamentFull(teamCount: number, maxParticipants: number): ConflictException {
   return new ConflictException({
     reason: 'tournament_full',
@@ -98,6 +98,48 @@ export function teamCompositionRefusal(findings: readonly TeamRuleFinding[]): Co
     reason: 'team_composition',
     message: 'This team breaks a team rule of its Tournament.',
     findings,
+  });
+}
+
+// ── A team out (slice 8, Call 84): nothing is written before the last refusal ──
+
+/** A Match of the team is running or paused, so it cannot go out now (ruling 1344). */
+export function teamWithdrawBoutRunning(): ConflictException {
+  return new ConflictException({
+    reason: 'team_withdraw_bout_running',
+    message: 'A Match of this team is running: end it or forfeit it first.',
+  });
+}
+
+/**
+ * The team's status is not the one the screen read, or is already the one asked: another
+ * organiser changed it (Race 1). The screen reads the list again.
+ */
+export function teamStatusChanged(): ConflictException {
+  return new ConflictException({
+    reason: 'team_status_changed',
+    message: 'This team changed since it was read: read the list again.',
+  });
+}
+
+/** Withdrawn to Disqualified, or back, in one press (Call 85): bring the team back first. */
+export function teamOutSwitch(): ConflictException {
+  return new ConflictException({
+    reason: 'team_out_switch',
+    message: 'Bring this team back first, then take it out with the other word.',
+  });
+}
+
+/**
+ * Bring back while the teams still in fill `max_participants` (ruling 1366): the team takes a place
+ * again, as a Fighter's undo does.
+ */
+export function teamBackFull(teamCount: number, maxParticipants: number): ConflictException {
+  return new ConflictException({
+    reason: 'team_back_full',
+    message: 'This Tournament has its maximum number of teams: this team cannot come back now.',
+    teamCount,
+    maxParticipants,
   });
 }
 

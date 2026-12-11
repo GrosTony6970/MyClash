@@ -29,6 +29,7 @@ const team = (name: string, verdict: TeamComposition['verdict']): TeamWire => ({
   members: [],
   unchecked: false,
   composition: { verdict, findings: [], rulesUnreadable: false },
+  outStatus: null,
 });
 const TEAMS = [team('Lyon', 'breaks'), team('Paris', 'accepted'), team('Nantes', 'incomplete')];
 

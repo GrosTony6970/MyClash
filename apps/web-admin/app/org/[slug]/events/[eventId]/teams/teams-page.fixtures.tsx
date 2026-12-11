@@ -24,6 +24,7 @@ export const LYON = {
   members: [],
   unchecked: true,
   composition: null,
+  outStatus: null,
 };
 export const READS = {
   [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open 2026', status: 'published' },

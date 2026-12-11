@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
+import type { TeamOutAnswer, TeamOutStatus } from '@myclash/types/team-out';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
 import type { TeamMembersAnswer, TeamRatingsRefreshAnswer } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -189,6 +190,14 @@ export function useTeams(tournamentId: string) {
     /** "Accept as it is" (slice 7a, Call 15): the kinds accepted for the roster of now. */
     accept: (teamId: string, kinds: TeamRuleKind[]) =>
       write(`/${teamId}/accept`, { method: 'POST', body: { kinds } }),
+    /**
+     * Take a team out, or bring it back (`outStatus` null; slice 8, Call 84): `expected` is its
+     * status as the list read it. Its answer, and the list read again, taken or refused.
+     */
+    setOut: (
+      teamId: string,
+      body: { outStatus: TeamOutStatus | null; expected: TeamOutStatus | null },
+    ) => send<TeamOutAnswer>(`/${teamId}/out`, { method: 'PATCH', body }),
     /** A team's logo: an upload (multipart, as the Tournament logo), or a removal (null). */
     logoOf: (teamId: string) => ({
       upload: (file: File) => {

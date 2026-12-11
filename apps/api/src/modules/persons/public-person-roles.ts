@@ -25,9 +25,10 @@ export interface RolePerson {
  * person; a person with none has an empty list. A failed read throws, never "no role".
  *
  * Five reads for any number of people: the Tournaments, the entries, the live team seats (a seat
- * in a team Tournament the caller may see competes too, ruling 1246; not read when the caller sees
- * no team Tournament), the referees, the instructors. A person with no global profile is no
- * referee and no instructor, and if nobody has one, the two staff tables are not read.
+ * in a team Tournament the caller may see competes too, ruling 1246, unless its team is out, ruling
+ * 1367; not read when the caller sees no team Tournament), the referees, the instructors. A person
+ * with no global profile is no referee and no instructor, and if nobody has one, the two staff
+ * tables are not read.
  */
 export async function publicRolesOf(
   deps: EventAuthzDeps,
@@ -85,7 +86,9 @@ async function competingIds(
   const competing = new Set(
     ((entries ?? []) as Array<{ person_id: string }>).map((e) => e.person_id),
   );
-  // A live team seat competes too (ruling 1246): no Registration holds a team member.
+  // A live team seat competes too (ruling 1246): no Registration holds a team member. A seat of
+  // an out team does not, as a withdrawn Fighter's entry does not (ruling 1367). The filter is
+  // here, not in `liveSeatsOf`: the gear check and the next bout keep an out team's members.
   const teamIds = new Set(visible.filter((t) => t.entrant_kind === 'team').map((t) => t.id));
   if (teamIds.size === 0) return competing;
   const seats = await pagedReadOrFault('the read of team_slots', () =>
@@ -94,7 +97,9 @@ async function competingIds(
       persons.map((p) => p.id),
     ),
   );
-  for (const seat of seats) if (teamIds.has(seat.tournamentId)) competing.add(seat.personId);
+  for (const seat of seats) {
+    if (teamIds.has(seat.tournamentId) && seat.teamOut === null) competing.add(seat.personId);
+  }
   return competing;
 }
 

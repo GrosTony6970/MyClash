@@ -3,8 +3,9 @@
  * Registrations, a team Tournament seats teams (ADR-022). Pure, so the page stays a shell.
  */
 
-import type { ApiResult } from '@myclash/api-client';
+import type { ApiFailure, ApiResult } from '@myclash/api-client';
 import type { PoolSeat } from '@myclash/types/pool-standings';
+import { refusalKey, type RefusalKeys } from '@/lib/named-refusal';
 
 /** A Tournament's kind of entrant (`tournaments.entrant_kind`). */
 export type SeatKind = 'individual' | 'team';
@@ -35,6 +36,15 @@ export function seatKindOf(tournament: { entrant_kind?: string | null } | null):
  */
 export function seatBody(seat: PoolSeat): { teamId: string } | { registrationId: string } {
   return seat.kind === 'team' ? { teamId: seat.sideId } : { registrationId: seat.sideId };
+}
+
+/** A seat's refusals the page names, by the API's `code`: an out team takes no Pool seat (slice 8). */
+const SEAT_REFUSALS: RefusalKeys = { code: { team_is_out: 'organizer.teams.refusal.teamIsOut' } };
+
+/** The sentence for a refused seat, in the reader's language; null for any other answer. */
+export function seatRefusal(r: ApiFailure, t: (key: string) => string): string | null {
+  const key = refusalKey(r, SEAT_REFUSALS);
+  return key ? t(key) : null;
 }
 
 /**

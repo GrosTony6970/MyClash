@@ -28,7 +28,7 @@ const ROUTES: Array<[string, Door]> = [
   ['POST tournaments/:id/logo', (req) => events().uploadTournamentLogo(EVENT, req)],
   [
     'POST tournaments/:tournamentId/teams/:teamId/logo',
-    (req) => new TeamsController(any(), authAs(), any(), any()).uploadLogo(EVENT, ORG, req),
+    (req) => new TeamsController(any(), authAs(), any(), any(), any()).uploadLogo(EVENT, ORG, req),
   ],
   [
     'POST organizations/:id/logo',

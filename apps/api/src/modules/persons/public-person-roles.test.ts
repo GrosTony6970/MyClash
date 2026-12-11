@@ -14,14 +14,19 @@ import { publicRolesOf } from './public-person-roles';
 
 const EVENT = { id: 'e1', status: 'published', organization_id: 'org-a', event_kind: 'standard' };
 
-const seat = (personId: string, tournamentId: string, retired = false) => ({
+const seat = (
+  personId: string,
+  tournamentId: string,
+  retired = false,
+  out: string | null = null,
+) => ({
   id: `s-${personId}-${tournamentId}`,
   person_id: personId,
   team_id: `team-${tournamentId}`,
   tournament_id: tournamentId,
   position: 1,
   retired_at: retired ? '2026-11-01T00:00:00Z' : null,
-  teams: { name: 'Lyon' },
+  teams: { name: 'Lyon', out_status: out },
 });
 
 function build() {
@@ -78,14 +83,39 @@ describe('publicRolesOf: a team seat is a competitor', () => {
     await publicRolesOf(deps, EVENT, PEOPLE, THE_PUBLIC);
     expect(selectsFor(db.from, 'tournaments')).toEqual(['id, status, entrant_kind']);
     // `liveSeatsOf`'s own read, on each page (a paged read ends on an empty page).
-    expect(new Set(selectsFor(db.from, 'team_slots'))).toEqual(
-      new Set(['id, person_id, team_id, tournament_id, position, teams(name)']),
+    expect(selectsFor(db.from, 'team_slots')).toEqual(
+      Array(2).fill('id, person_id, team_id, tournament_id, position, teams(name, out_status)'),
     );
     expect(filtersFor(db.from, 'team_slots', 'in')[0]).toEqual([
       'person_id',
       ['p-chloe', 'p-dana', 'p-rita'],
     ]);
     expect(filtersFor(db.from, 'team_slots', 'is')[0]).toEqual(['retired_at', null]);
+  });
+
+  // Ruling 1367, as a withdrawn Fighter loses the role: Marc took Chloé's team out.
+  it("an out team's member is no competitor; no new read", async () => {
+    const { deps } = build();
+    const lyonOut = [seat('p-chloe', 't-team', false, 'withdrawn')];
+    const out = mockSupabase({
+      tournaments: {
+        rows: [{ id: 't-team', event_id: 'e1', status: 'published', entrant_kind: 'team' }],
+      },
+      registrations: { rows: [] },
+      team_slots: { rows: lyonOut },
+      event_referees: { rows: [] },
+      event_instructors: { rows: [] },
+    });
+    const outDeps = { supabase: out, orgs: new OrganizationsService(out as never) } as never;
+    // Base: ['competitor'].
+    expect((await publicRolesOf(outDeps, EVENT, PEOPLE, THE_PUBLIC)).get('p-chloe')).toEqual([]);
+    expect(selectsFor(out.from, 'team_slots')).toEqual(
+      Array(2).fill('id, person_id, team_id, tournament_id, position, teams(name, out_status)'),
+    );
+    // The same seat on a team still in: a competitor.
+    expect((await publicRolesOf(deps, EVENT, PEOPLE, THE_PUBLIC)).get('p-chloe')).toEqual([
+      'competitor',
+    ]);
   });
 
   it('a failed read of the seats is a fault in our words, never "no role"', async () => {

@@ -130,6 +130,10 @@
       "types": "./dist/public-team.d.ts",
       "default": "./dist/public-team.js"
     },
+    "./replaced-out": {
+      "types": "./dist/replaced-out.d.ts",
+      "default": "./dist/replaced-out.js"
+    },
     "./rules-change": {
       "types": "./dist/rules-change.d.ts",
       "default": "./dist/rules-change.js"
@@ -181,6 +185,10 @@
     "./seat-weapons": {
       "types": "./dist/seat-weapons.d.ts",
       "default": "./dist/seat-weapons.js"
+    },
+    "./team-out": {
+      "types": "./dist/team-out.d.ts",
+      "default": "./dist/team-out.js"
     },
     "./team-swap": {
       "types": "./dist/team-swap.d.ts",

@@ -1,6 +1,6 @@
 import { expect, type APIResponse } from '@playwright/test';
 import type { Api } from './_api';
-import { POINT_CAP, scoreMatch } from './_bracket';
+import { generateBracket, POINT_CAP, scoreMatch } from './_bracket';
 import { poll } from './_pool';
 
 /**
@@ -22,6 +22,8 @@ import { poll } from './_pool';
 export interface Team {
   id: string;
   name: string;
+  /** The team page's address part (`/team/<slug>`). */
+  slug: string;
   seed: number | null;
   logo_url: string | null;
 }
@@ -52,12 +54,13 @@ export const TEAM_SIZE = 3;
 
 /**
  * A team Tournament of four teams seeded 1 to 4, in `poolCount` Pools by seed. With two Pools
- * the snake puts seeds 1 and 4 in one and 2 and 3 in the other: one bout each.
+ * the snake puts seeds 1 and 4 in one and 2 and 3 in the other: one bout each. `names` gives
+ * other teams, seeded 1..N in that order (`62-team-out.spec.ts`).
  */
 export async function createTeamPoolTournament(
   api: Api,
   eventId: string,
-  opts: { name: string; slug: string; poolCount: number },
+  opts: { name: string; slug: string; poolCount: number; names?: readonly string[] },
 ): Promise<TeamTournament> {
   const tournament = await api.json<{ id: string }>(
     await api.post(`events/${eventId}/tournaments`, {
@@ -79,7 +82,7 @@ export async function createTeamPoolTournament(
   );
 
   const teams: Team[] = [];
-  for (const [index, name] of TEAM_NAMES.entries()) {
+  for (const [index, name] of (opts.names ?? TEAM_NAMES).entries()) {
     teams.push(
       await api.json<Team>(
         await api.post(`tournaments/${tournament.id}/teams`, { data: { name, seed: index + 1 } }),
@@ -201,11 +204,7 @@ export async function generateTeamBracket(
   tournamentId: string,
   size: number,
 ): Promise<TeamBracketSlot[]> {
-  await api.ok(
-    await api.post(`tournaments/${tournamentId}/generate-bracket`, {
-      data: { phaseType: 'single_elim', qualifyCount: size },
-    }),
-  );
+  await generateBracket(api, tournamentId, { phaseType: 'single_elim', qualifyCount: size });
   await api.ok(await api.post(`tournaments/${tournamentId}/populate-bracket`, { data: {} }));
   return readTeamBracket(api, tournamentId);
 }

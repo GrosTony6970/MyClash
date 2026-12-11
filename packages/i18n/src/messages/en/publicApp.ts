@@ -2027,6 +2027,8 @@ export const publicApp = {
     teamsTab: 'Teams',
     // A team member's Tournament on the Event's Participants page (ruling 1246).
     pill: '{tournament} · {team}',
+    // A team out of its Tournament, on the Teams tab and its page (ruling 1343).
+    out: { withdrawn: 'Withdrawn', disqualified: 'Disqualified' },
     whoScored: {
       title: 'Who scored',
       fighter: 'Fighter',

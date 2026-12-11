@@ -12,9 +12,8 @@ import { PhasesService } from './phases.service';
  * The bracket read (`getTournamentBracket`, the organiser's page and the pad) names each side of a
  * slot, typed (call 6 of 1c-1). Team Longsword (t-team) plays a bracket of four: its slots hold
  * teams, so the read sends each team's name, colour and side key, and the key of the team that
- * won. The fields sent before stay, with the same values: on a team side the Registration ids are
- * null, and `redFighterName` / `blueFighterName` carry the team's name (the print pack copies
- * them).
+ * won. The fields sent before stay, with the same values: a team side's Registration ids are null,
+ * and `redFighterName` / `blueFighterName` carry the team's name (the print pack copies them).
  */
 
 const T = 'tournament-1';
@@ -93,6 +92,7 @@ function makeService(seed: Record<string, TableSeed>, kind: 'team' | 'individual
     },
     tournaments: { rows: [{ id: T, event_id: null, entrant_kind: kind, weapon: 'longsword' }] },
     matches: { rows: [] },
+    teams: { rows: [] }, // No team is out: the out read (slice 8) finds none.
     ...seed,
   });
   // The four teams finished their Pool in seed order: the slots hold what the standings say.

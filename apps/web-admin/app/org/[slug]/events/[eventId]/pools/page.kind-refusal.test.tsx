@@ -222,3 +222,25 @@ describe('Pools page: a refusal of the Tournament’s kind', () => {
     expect(page()).not.toContain(API_SENTENCE);
   });
 });
+
+// Slice 8: the API refuses a Pool seat to an out team (`team_is_out`, a 400). A page read before
+// the team went out still offers it.
+describe('Pools page: a seat for a team that is out', () => {
+  it.each([
+    ['en', 'This team is out of the tournament: bring it back before placing it in a Pool.'],
+    ['fr', 'Cette équipe est sortie du tournoi : réintégrez-la avant de la placer dans une poule.'],
+  ] as const)('is said in words (%s), not the API’s English', async (locale, words) => {
+    serve(
+      [{ ...teamSeat('team-paris', 'Paris Rapiers'), seed: 1 }],
+      [teamSeat('team-lyon', 'Lyon Blades')],
+      refused(400, 'team_is_out', null),
+    );
+    await openPage(locale);
+
+    await fire(chip('Lyon Blades'), 'dragstart');
+    await fire(chip('Paris Rapiers'), 'drop');
+
+    expect(page()).toContain(words);
+    expect(page()).not.toContain(API_SENTENCE);
+  });
+});

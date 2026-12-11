@@ -46,7 +46,7 @@ const EVENT_TOURNAMENTS =
   'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules';
 const JUDGE_TOURNAMENT = 'id, weapon, team_rules, ruleset_config';
 const TEAM_ROSTER_SELECT =
-  'id, tournament_id, name, slug, size, seed, color, logo_url, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
+  'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
 const ROSTER_QUALITY =
   'id, club_id, hema_ratings_id, global_person_id, global_persons(hema_ratings_id)';
 const RATING_SELECT = 'id, team_id, person_id, weapon, rating';
@@ -239,6 +239,22 @@ describe('the readiness row "Team rules" of an Event', () => {
     expect(rows).toEqual([
       { key: 'teamRules', level: 'ok', values: { broken: 0, missing: 0 }, tournamentId: T },
     ]);
+  });
+
+  // Ruling 1347: Marc withdrew Lyon. It still breaks the cap, but an out team is not counted.
+  it('Lyon withdrawn and breaking a rule: not counted, ok', async () => {
+    const lyonOut = { ...team('lyon', T, ['anna', 'ben']), out_status: 'withdrawn' };
+    const others = [team('nantes', T, ['chloe']), team('paris', T, ['eve', 'fay'])];
+    const { db, rows } = await teamRulesRows({ teams: { rows: [lyonOut, ...others] } });
+    // Base: broken 1, warn.
+    expect(rows).toEqual([
+      { key: 'teamRules', level: 'ok', values: { broken: 0, missing: 0 }, tournamentId: T },
+    ]);
+    // No new read: the roster read already holds `out_status` (a page, then the empty one).
+    const roster = [TEAM_ROSTER_SELECT, TEAM_ROSTER_SELECT];
+    expect(selectsFor(db.from, 'teams')).toEqual(['tournament_id', ...roster]);
+    // The count read leaves Lyon out by its filter; the row's skip leaves it out of the verdicts.
+    expect(filtersFor(db.from, 'teams', 'is')).toEqual([['out_status', null]]);
   });
 
   // Call 10: an archive restored raw. Never an all-clear: each team misses data.

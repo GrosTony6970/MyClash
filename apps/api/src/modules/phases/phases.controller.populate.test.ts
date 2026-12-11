@@ -24,6 +24,8 @@ describe('POST tournaments/:id/populate-bracket', () => {
     );
 
     expect(answer).toEqual({ phaseId: 'p-1', slotsSeeded: 4 });
-    expect(phases.populateBracket).toHaveBeenCalledWith(TOURNAMENT, {}, 'user-1');
+    expect(phases.populateBracket).toHaveBeenCalledWith(TOURNAMENT, {}, 'user-1', {
+      seats: 'drop-out',
+    });
   });
 });

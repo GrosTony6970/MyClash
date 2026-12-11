@@ -106,6 +106,7 @@ const wire = (id: string, composition: TeamComposition | null): TeamWire => ({
   members: [],
   unchecked: false,
   composition,
+  outStatus: null,
 });
 
 describe('listForReader asks the contact question lazily (pass 1, the anti-goal)', () => {

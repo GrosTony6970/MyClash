@@ -2,8 +2,8 @@
  * A range filter on a null bound is refused, as the database refuses it: postgrest-js sends the text
  * `null`, which is no time and no number (the audited settings change, its plan's revision 18 fold
  * 5). The double used to drop every row instead, so a read that can only fail in production passed
- * as "nothing found" (`fighter-reconcile.ts` bounds `voided_at` by a Fighter's `out_since`, which is
- * null while they are in).
+ * as "nothing found" (`out-bouts.ts` bounds `voided_at` by a side's `out_since`, which is null
+ * while it is in).
  */
 import { describe, expect, it } from 'vitest';
 import { supabaseFrom } from './supabase-chain';

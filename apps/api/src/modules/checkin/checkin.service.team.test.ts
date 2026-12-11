@@ -147,7 +147,7 @@ describe('CheckinService.listRoster: a member of a team', () => {
       'id,scheduled_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,lices(name),pools(name),phases(tournaments(name))',
     ]);
     expect(selectsFor(supabase.from, 'team_slots')).toEqual(
-      Array(2).fill('id, person_id, team_id, tournament_id, position, teams(name)'),
+      Array(2).fill('id, person_id, team_id, tournament_id, position, teams(name, out_status)'),
     );
     expect(filtersFor(supabase.from, 'team_slots', 'in')).toEqual(
       Array(2).fill(['person_id', ['anna']]),

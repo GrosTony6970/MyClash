@@ -1083,7 +1083,7 @@ export class PenaltiesService {
     await this.scoring?.recomputeMatchScore(matchId, causedAt);
 
     // `reach` is read exactly when the card forfeits. A team's black card loses this Match only
-    // (ruling 972): no Tournament count, no review, no settle, as a team has no status.
+    // (ruling 972): no Tournament count, no review, no settle (a card never puts a team out).
     const note = dto.reason ?? 'Black card';
     if (reach && side.kind === 'team') {
       const card = { teamId: side.id, note, rules: reach.forfeitRules };
@@ -1287,8 +1287,8 @@ export class PenaltiesService {
 
   /**
    * A black card is a cause of its Fighter's status; a yellow or a red one is none. Its take-back
-   * may have put its bout back: the other Fighter on it, when out, forfeits it. A team has no
-   * status: its card's take-back hands the bout back through the forfeit's void (call 13).
+   * may have put its bout back: the other Fighter on it, when out, forfeits it. A team's card
+   * settles no status: its take-back hands the bout back through the forfeit's void (call 13).
    */
   private async settleIfBlack(card: Row, context?: PenaltyActor): Promise<void> {
     if (card['card'] !== 'black' || savedCardSide(card).kind === 'team') return;

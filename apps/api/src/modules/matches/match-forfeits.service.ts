@@ -353,8 +353,8 @@ export class MatchForfeitsService {
     // After every write of the door: a settle that fails leaves the forfeit whole, and is an error
     // (ruling 1212), so nobody takes the Fighter for settled; a second press repairs it. Its Pool
     // bouts follow the status, and the last Pool bout a forfeit ends fills the bracket (ruling
-    // 109). A team has no status to settle: it hands its bout to the completion owner itself (call
-    // 13), or the last Pool bout a team forfeit ends never closes the Pool.
+    // 109). A team's forfeit settles no status (its hand's, 1338): it hands its bout to the
+    // completion owner itself (call 13), or the last Pool bout a team forfeit ends never closes it.
     if (side.kind === 'team') await this.handOnOrReported(matchId);
     else await this.settleFighterOf(forfeit, actor, phase);
     return { ...forfeit, downstream_match_ids: downstreamIds };
@@ -950,10 +950,10 @@ export class MatchForfeitsService {
 
   /**
    * What follows a take-back's writes. A Fighter's record: the status settle, unless the caller
-   * settles (`settledByCaller`). A team's: no settle (a team has no status), and its bout goes back
-   * to the completion owner whatever the caller says (call 13), as the settle would hand it. A bout
-   * the take-back left alone (`putBack`) is handed to neither. A retry does not know of one its
-   * record did not close: it says the bout put back, which reads the bout as it is.
+   * settles (`settledByCaller`). A team's: no settle (a team's forfeit settles no status), and its
+   * bout goes back to the completion owner whatever the caller says (call 13), as the settle would
+   * hand it. A bout the take-back left alone (`putBack`) is handed to neither. A retry does not
+   * know of one its record did not close: it says the bout put back, which reads the bout as it is.
    */
   private async afterTakeBack(
     forfeit: Row,
@@ -1145,7 +1145,7 @@ export class MatchForfeitsService {
    * status-shaped check notices. Restoring `previous_match_state` over it writes
    * the pre-forfeit snapshot straight over a real played result and the scores
    * are gone. The result is the fight's, so it stands and the record alone is
-   * voided, as the status reconcile does (`putBack` of `fighter-reconcile.ts`).
+   * voided, as the status reconcile does (`putBackOutRecord` of `out-bouts.ts`).
    * Refused, a record that put its Fighter out had no end: a Reset and a Reopen
    * refuse it too (`assertForfeitsVoidableHere`).
    *

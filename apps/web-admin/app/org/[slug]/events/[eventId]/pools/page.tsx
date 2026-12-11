@@ -49,6 +49,7 @@ import {
   ratingTitleKey,
   seatBody,
   seatKindOf,
+  seatRefusal,
   seatWords,
   type PoolMemberSeat,
   type TeamSpread,
@@ -504,8 +505,9 @@ export default function PoolsPage() {
       const first = await apiRequest(apiUrl, path, init);
       const again = mayBeHalfDone(first);
       const r = again ? await apiRequest(apiUrl, path, init) : first;
-      const ok = handlePoolEditResult(r, (failure) =>
-        failureMessage(failure, t, t(words.seatEditFailed)),
+      const ok = handlePoolEditResult(
+        r,
+        (failure) => seatRefusal(failure, t) ?? failureMessage(failure, t, t(words.seatEditFailed)),
       );
       if (again && !ok) addHalfDoneWords();
       await loadPools(selectedTournament);

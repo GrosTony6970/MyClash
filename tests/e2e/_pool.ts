@@ -48,6 +48,10 @@ export interface StandingsRow {
   rank: number;
   entrantId: string;
   displayName: string;
+  /** A team's out status (slice 8, ruling 1348); null for a team still in and every Fighter. */
+  outStatus?: 'withdrawn' | 'disqualified' | null;
+  /** The row's figures by column key (`W`, `F`, `score`…). */
+  stats?: Record<string, unknown>;
 }
 
 /**

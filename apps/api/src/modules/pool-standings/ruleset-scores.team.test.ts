@@ -14,7 +14,7 @@ describe('poolScoresByRegistration — a Pool of teams', () => {
       registration_id: null,
       team_id: id,
       registrations: null,
-      teams: { id, name: id, color: null, logo_url: null },
+      teams: { id, name: id, color: null, logo_url: null, out_status: null },
     });
 
     poolScoresByRegistration(
