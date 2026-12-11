@@ -134,6 +134,43 @@ describe('a bracket bigger than the field', () => {
   });
 });
 
+/**
+ * A bracket draft the bracket form refuses: the API names the field by its code (`qualifyCount`,
+ * zod-free), and the assistant says it in the reader's language, the field in words.
+ */
+describe('a bracket draft the bracket form refuses, at Apply', () => {
+  const invalid = (field: string) => refused(400, 'bracket_draft_invalid', { field });
+  const say = (lang: 'en' | 'fr', field: string) =>
+    applyFailureMessage(invalid(field), createTranslator(getMessages(lang)), 'fallback');
+
+  it('says each field in words, in English', () => {
+    const words = (field: string) =>
+      `This draft does not fit the bracket form: check ${field}. Nothing was applied, and the ` +
+      'draft stays open.';
+    expect(say('en', 'qualifyCount')).toBe(words('the qualify count'));
+    expect(say('en', 'bracketSize')).toBe(words('the bracket size'));
+    expect(say('en', 'phaseType')).toBe(words('the bracket format'));
+    expect(say('en', 'poolPhaseId')).toBe(words('the Pool phase'));
+  });
+
+  it('says each field in words, in French', () => {
+    const words = (field: string) =>
+      `Ce brouillon ne respecte pas le formulaire du tableau : vérifiez ${field}. Rien n'a été ` +
+      'appliqué, et le brouillon reste ouvert.';
+    expect(say('fr', 'qualifyCount')).toBe(words('le nombre de qualifiés'));
+    expect(say('fr', 'bracketSize')).toBe(words('la taille du tableau'));
+    expect(say('fr', 'phaseType')).toBe(words('le format du tableau'));
+    expect(say('fr', 'poolPhaseId')).toBe(words('la phase de poules'));
+  });
+
+  it('a field it does not name, or none: the API’s own sentence', () => {
+    expect(say('en', 'grandFinalReset')).toBe('An English sentence from the API.');
+    expect(say('en', 'toString')).toBe('An English sentence from the API.');
+    const bare = refused(400, 'bracket_draft_invalid');
+    expect(applyFailureMessage(bare, t, 'fallback')).toBe('An English sentence from the API.');
+  });
+});
+
 describe('foughtBoutsAtStake', () => {
   it('reads the count of the refusal that asks for the discard', () => {
     const failure = refused(409, 'scored_bouts_would_be_discarded', { scoredMatches: 3 });

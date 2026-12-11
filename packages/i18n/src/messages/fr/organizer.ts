@@ -1680,6 +1680,14 @@ export const organizer = {
     applyError: "Impossible d'appliquer le brouillon.",
     applyFoughtBouts:
       'Ce brouillon supprimerait des assauts déjà disputés. L’assistant ne le fait jamais. Régénérez depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
+    bracketDraftInvalid:
+      "Ce brouillon ne respecte pas le formulaire du tableau : vérifiez {field}. Rien n'a été appliqué, et le brouillon reste ouvert.",
+    bracketDraftField: {
+      phaseType: 'le format du tableau',
+      qualifyCount: 'le nombre de qualifiés',
+      bracketSize: 'la taille du tableau',
+      poolPhaseId: 'la phase de poules',
+    },
     rejectSuccess: 'Brouillon rejeté.',
     rejectError: 'Impossible de rejeter le brouillon.',
     preview: 'Aperçu du brouillon',

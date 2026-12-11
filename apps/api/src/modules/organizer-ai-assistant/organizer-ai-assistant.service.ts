@@ -26,6 +26,7 @@ import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
 import { draftsBreakingTeamRules } from './broken-teams';
 import { teamSpreadFields } from './team-spread-fields';
+import { bracketDraftFault, bracketDraftRequest } from './bracket-draft-request';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
 import { storedReason } from '../../common/log-reason';
@@ -436,6 +437,12 @@ export class OrganizerAIAssistantService {
     if (closed) throw draftClosed(closed);
     if (draft.status !== 'ready') throw new BadRequestException('Only ready drafts can be applied');
 
+    // A bracket draft saved before the form check existed is refused here, by its code, before
+    // the claim: refused, it stays open (ruling 997). The validation below would refuse it too, in
+    // English only.
+    for (const action of draft.proposed_actions_json) {
+      if (action['kind'] === 'generate_bracket') bracketDraftRequest(action);
+    }
     // A draft saved before an id check existed is refused here, before any read with its ids. The
     // check also lower-cases the ids in place, so every read below names them as the rows do.
     const validation = this.validateActions(draft.draft_type, draft.proposed_actions_json);
@@ -673,20 +680,12 @@ export class OrganizerAIAssistantService {
       await assertTournamentsBelongToEvent(this.supabase.service, eventId, [
         String(action['tournamentId']),
       ]);
-      const bracketDto: Record<string, unknown> = {
-        qualifyCount: this.optionalNumber(action['qualifyCount']),
-        bracketSize: this.optionalNumber(action['bracketSize']),
-        poolPhaseId: typeof action['poolPhaseId'] === 'string' ? action['poolPhaseId'] : undefined,
-      };
-      if (action['phaseType'] === 'double_elim' || action['phaseType'] === 'single_elim') {
-        bracketDto['phaseType'] = action['phaseType'];
-      }
-      // The door is told who applied. `bracketDto` never carries
+      // The door is told who applied. The request never carries
       // `discardScoredResults`, as for Pools above: a bracket with a fought
       // bout is refused for everybody here (ruling 284).
       const result = await this.phases.generateBracket(
         String(action['tournamentId']),
-        bracketDto as never,
+        bracketDraftRequest(action),
         Boolean(action['force']),
         actorUserId,
       );
@@ -838,6 +837,8 @@ export class OrganizerAIAssistantService {
       if (!this.nonEmpty(action['tournamentId'])) {
         errors.push('Bracket draft tournamentId is required');
       }
+      const fault = bracketDraftFault(action);
+      if (fault) errors.push(fault);
     } else if (kind === 'schedule_match') {
       if (!this.nonEmpty(action['matchId'])) errors.push('Schedule matchId is required');
       if (!this.nonEmpty(action['liceId'])) errors.push('Schedule liceId is required');

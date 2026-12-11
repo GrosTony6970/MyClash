@@ -40,15 +40,16 @@ export function discardFailureMessage(
  * schedule draft whose bout overlaps another on its piste is refused with
  * `schedule_collision`: the placement owner's own sentence names a bout by id.
  * A bracket draft bigger than the field is refused as on the bracket page
- * (`bracketSizeRefusal`, ruling 1373).
+ * (`bracketSizeRefusal`, ruling 1373), and one the bracket form refuses by
+ * `bracket_draft_invalid` with its field (`bracketDraftRefusal`).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
   t: Translate,
   fallback: string,
 ): string | null {
-  const sizeRefusal = bracketSizeRefusal(failure, t);
-  if (sizeRefusal) return sizeRefusal;
+  const bracketRefusal = bracketSizeRefusal(failure, t) ?? bracketDraftRefusal(failure, t);
+  if (bracketRefusal) return bracketRefusal;
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }
@@ -56,6 +57,27 @@ export function applyFailureMessage(
     return t('organizer.aiAssistant.scheduleCollision');
   }
   return rejectFailureMessage(failure, t, fallback);
+}
+
+/** Each field the bracket form refuses in a draft, by the name the API gives it. */
+const DRAFT_FIELDS: Readonly<Record<string, string>> = {
+  phaseType: 'organizer.aiAssistant.bracketDraftField.phaseType',
+  qualifyCount: 'organizer.aiAssistant.bracketDraftField.qualifyCount',
+  bracketSize: 'organizer.aiAssistant.bracketDraftField.bracketSize',
+  poolPhaseId: 'organizer.aiAssistant.bracketDraftField.poolPhaseId',
+};
+
+/**
+ * A bracket draft whose field the bracket form refuses (`bracket-draft-request.ts`): the
+ * sentence with the field in words. Null for any other answer, and for a field this list does
+ * not name: the API's own sentence then stays.
+ */
+function bracketDraftRefusal(failure: ApiFailure, t: Translate): string | null {
+  if (failure.kind !== 'http' || failureCode(failure) !== 'bracket_draft_invalid') return null;
+  const field = failure.details?.['field'];
+  const key =
+    typeof field === 'string' && Object.hasOwn(DRAFT_FIELDS, field) ? DRAFT_FIELDS[field] : null;
+  return key ? t('organizer.aiAssistant.bracketDraftInvalid', { field: t(key) }) : null;
 }
 
 /**

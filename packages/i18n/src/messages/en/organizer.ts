@@ -1671,6 +1671,14 @@ export const organizer = {
     applyError: 'Could not apply draft.',
     applyFoughtBouts:
       'This draft would delete bouts that have already been fought. The assistant never does that. Regenerate on the Pools page or on the bracket page, where the count is shown.',
+    bracketDraftInvalid:
+      'This draft does not fit the bracket form: check {field}. Nothing was applied, and the draft stays open.',
+    bracketDraftField: {
+      phaseType: 'the bracket format',
+      qualifyCount: 'the qualify count',
+      bracketSize: 'the bracket size',
+      poolPhaseId: 'the Pool phase',
+    },
     rejectSuccess: 'Draft rejected.',
     rejectError: 'Could not reject draft.',
     preview: 'Draft preview',
