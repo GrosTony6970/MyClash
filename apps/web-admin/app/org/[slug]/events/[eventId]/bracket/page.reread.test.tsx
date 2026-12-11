@@ -91,7 +91,8 @@ let failingReads = 0;
 let hold = false;
 let release: ((answer: Bracket) => void) | null = null;
 
-const TOURNAMENT_PATH = /^\/api\/v1\/tournaments\/(t\d)(\/bracket|\/registrations)?$/;
+const TOURNAMENT_PATH =
+  /^\/api\/v1\/tournaments\/(t\d)(\/bracket|\/bracket-entrants|\/registrations)?$/;
 
 function bracketRead(tournamentId: string, signal: AbortSignal | undefined): Promise<Result> {
   if (failingReads > 0) {
@@ -137,6 +138,8 @@ function serve() {
         return (await bracketRead(tournamentId, init?.signal ?? undefined)) as never;
       }
       if (read === '/registrations') return { ok: true, data: [] };
+      // No bracket: the page reads the entrants still in (ruling 1373).
+      if (read === '/bracket-entrants') return { ok: true, data: { entrantsIn: 4 } };
       if (path === '/api/v1/events/ev1/lices') return { ok: true, data: [] };
       if (path === '/api/v1/events/ev1/referee-skills') return { ok: true, data: [] };
       if (path === '/api/v1/events/ev1/referee-assignment-board') return { ok: true, data: null };

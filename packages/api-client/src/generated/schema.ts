@@ -3911,6 +3911,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/bracket-entrants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Count the entrants still in for a bracket (org member) */
+    get: operations['PhaseReadsController_getBracketEntrants'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/conflict-check': {
     parameters: {
       query?: never;
@@ -19822,6 +19839,25 @@ export interface operations {
     };
   };
   PhaseReadsController_getBracket: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PhaseReadsController_getBracketEntrants: {
     parameters: {
       query?: never;
       header?: never;

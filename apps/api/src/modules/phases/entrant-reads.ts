@@ -1,8 +1,9 @@
+import { NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
-import type { EntrantKind } from '../events/tournament-kind';
+import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import type { DrawTeam } from './team-pool-draw';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -135,6 +136,22 @@ export async function countBracketEntrants(
 ): Promise<number> {
   if (kind === 'team') return (await readTeamsForDraw(db, tournamentId)).length;
   return countActiveRegistrations(db, tournamentId);
+}
+
+/**
+ * The bracket page's count under the qualify box (ruling 1373, Call 10): the Tournament's stored
+ * kind, then `countBracketEntrants`. No Tournament: 404.
+ */
+export async function bracketEntrantsOf(db: SupabaseClient, tournamentId: string): Promise<number> {
+  const { data, error } = await db
+    .from('tournaments')
+    .select('entrant_kind')
+    .eq('id', tournamentId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of tournaments', error);
+  if (!data) throw new NotFoundException('Tournament not found');
+  const kind = storedKind((data as { entrant_kind?: unknown }).entrant_kind);
+  return countBracketEntrants(db, tournamentId, kind);
 }
 
 /** Every Registration of the Tournament, whatever its status, with its HEMA Ratings ids. */

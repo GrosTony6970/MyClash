@@ -88,6 +88,8 @@ function serve({ bracket = BRACKET, write = () => null }: Serve = {}) {
         ],
         '/api/v1/tournaments/t1': { weapon: 'longsword' },
         '/api/v1/tournaments/t1/bracket': bracket,
+        // Read only while no bracket exists: the teams still in (ruling 1373).
+        '/api/v1/tournaments/t1/bracket-entrants': { entrantsIn: 2 },
         '/api/v1/tournaments/t1/registrations': [],
         '/api/v1/tournaments/t1/teams': [
           { id: 'tm2', name: 'Bravo', seed: null, color: 'purple' },

@@ -275,6 +275,8 @@ export default function BracketPage() {
 
   // Config
   const [qualifyCount, setQualifyCount] = useState<number | ''>('');
+  // The entrants still in, read while no bracket exists; null: not read, or the read failed.
+  const [entrantsIn, setEntrantsIn] = useState<number | null>(null);
   const [bracketSize, setBracketSize] = useState<number | ''>('');
   const [pickedPhaseType, setPhaseType] = useState<BracketPhaseType>('single_elim');
   const [pickedStrategy, setSeedingStrategy] = useState<SeedingStrategy>('snake');
@@ -496,6 +498,7 @@ export default function BracketPage() {
     savedPodiumRef.current = null;
     // So Tournament B takes its own stored fill choice, even one equal to A's.
     savedPopulateRef.current = null;
+    setEntrantsIn(null);
     setTournamentWeapon(null);
     setRedColor('red');
     setBlueColor('blue');
@@ -534,6 +537,18 @@ export default function BracketPage() {
         setExistingBracket(false);
         // A bracket made again takes its own stored fill choice.
         savedPopulateRef.current = null;
+        // The entrants still in, under the qualify box (ruling 1373): read only while no bracket
+        // exists. Silent: a failed read leaves no line and no cap, a failed re-read clears the
+        // last count, and Generate's own refusal then says the server's count (Race 3). An
+        // aborted read (the next re-read replaced it) keeps the count, so the line does not flicker.
+        void apiRequest<{ entrantsIn: number }>(
+          apiUrl,
+          `/api/v1/tournaments/${selectedTournament}/bracket-entrants`,
+          { signal: controller.signal },
+        ).then((count) => {
+          if (count.ok) setEntrantsIn(count.data.entrantsIn);
+          else if (count.kind !== 'aborted') setEntrantsIn(null);
+        });
       }
     });
     return () => controller.abort();
@@ -1273,13 +1288,26 @@ export default function BracketPage() {
                   aria-label={t('organizer.bracketPage.qualifyCountLabel')}
                   type="number"
                   value={qualifyCount}
-                  onChange={(e) =>
-                    setQualifyCount(e.target.value === '' ? '' : parseInt(e.target.value))
-                  }
+                  onChange={(e) => {
+                    const typed = e.target.value === '' ? '' : parseInt(e.target.value);
+                    // Capped at the entrants still in, when known (ruling 1373, Call 11), never
+                    // below 2: with fewer in, Generate says its own "Need at least 2".
+                    const capped =
+                      typed === '' || entrantsIn === null
+                        ? typed
+                        : Math.min(typed, Math.max(2, entrantsIn));
+                    setQualifyCount(capped);
+                  }}
                   placeholder={t('organizer.bracketPage.autoPlaceholder')}
                   min="2"
+                  max={entrantsIn === null ? undefined : Math.max(2, entrantsIn)}
                   className="w-24 border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 ring-accent"
                 />
+                {entrantsIn !== null && (
+                  <p className="mt-1 text-xs text-muted">
+                    {t(words.entrantsIn, { count: entrantsIn })}
+                  </p>
+                )}
                 <p className="mt-1 max-w-xs text-xs text-muted">
                   {phaseType === 'single_elim'
                     ? t('organizer.bracketPage.qualifyHintSingle', { max: MAX_BRACKET_SIZE })

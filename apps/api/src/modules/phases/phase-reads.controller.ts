@@ -4,6 +4,7 @@ import type { FastifyRequest } from 'fastify';
 import { assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { PhasesService } from './phases.service';
+import { bracketEntrantsOf } from './entrant-reads';
 import { SupabaseService } from '../supabase/supabase.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 
@@ -104,5 +105,17 @@ export class PhaseReadsController {
   ) {
     await this.assertMember(req, tournamentId);
     return this.phases.getTournamentBracket(tournamentId);
+  }
+
+  /** The entrants still in, shown under the bracket page's qualify box (ruling 1373). */
+  @Get('tournaments/:tournamentId/bracket-entrants')
+  @ApiOperation({ summary: 'Count the entrants still in for a bracket (org member)' })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  async getBracketEntrants(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Req() req: FastifyRequest,
+  ): Promise<{ entrantsIn: number }> {
+    await this.assertMember(req, tournamentId);
+    return { entrantsIn: await bracketEntrantsOf(this.supabase.service, tournamentId) };
   }
 }

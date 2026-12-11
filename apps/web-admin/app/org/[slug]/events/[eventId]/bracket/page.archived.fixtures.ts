@@ -128,6 +128,8 @@ export function bracketReads(brackets: Record<string, unknown>): Record<string, 
   for (const [id, bracket] of Object.entries(brackets)) {
     reads[`/api/v1/tournaments/${id}`] = { weapon: 'longsword' };
     reads[`/api/v1/tournaments/${id}/bracket`] = bracket;
+    // No bracket: the page reads the entrants still in (ruling 1373).
+    if (bracket === null) reads[`/api/v1/tournaments/${id}/bracket-entrants`] = { entrantsIn: 4 };
     reads[`/api/v1/tournaments/${id}/registrations`] = [
       registration('r1', 'Ada'),
       registration('r2', 'Grace'),

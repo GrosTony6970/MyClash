@@ -84,6 +84,8 @@ export interface BracketWords {
   deleteConfirmHint: string;
   /** The empty state's body, before a bracket is generated. */
   emptyBody: string;
+  /** The count of entrants still in, under the qualify box (ruling 1373). */
+  entrantsIn: string;
 }
 
 const WORDS: Record<SeatKind, BracketWords> = {
@@ -100,6 +102,7 @@ const WORDS: Record<SeatKind, BracketWords> = {
     configCount: 'organizer.phaseVisibility.configFighterCount',
     deleteConfirmHint: 'organizer.bracketPage.deleteConfirmHint',
     emptyBody: 'organizer.bracketPage.emptyBody',
+    entrantsIn: 'organizer.bracketPage.entrantsIn',
   },
   team: {
     noPoolsBody: 'organizer.bracket.autoPopulateNoPoolsBodyTeam',
@@ -114,6 +117,7 @@ const WORDS: Record<SeatKind, BracketWords> = {
     configCount: 'organizer.phaseVisibility.configTeamCount',
     deleteConfirmHint: 'organizer.bracketPage.deleteConfirmHintTeam',
     emptyBody: 'organizer.bracketPage.emptyBodyTeam',
+    entrantsIn: 'organizer.bracketPage.entrantsInTeam',
   },
 };
 

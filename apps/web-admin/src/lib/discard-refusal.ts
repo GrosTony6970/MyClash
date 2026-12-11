@@ -1,5 +1,8 @@
 import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { bracketSizeRefusal } from './bracket-size-refusal';
 import { kindRefusal } from './named-refusal';
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /**
  * What the API answers a door that would delete fought bouts.
@@ -12,17 +15,22 @@ import { kindRefusal } from './named-refusal';
  *
  * A generation is also refused for the Tournament's kind of entrant (a team
  * Tournament takes no double elimination; a field or a seat of the other kind): said in
- * the reader's language too (`kindRefusal`).
+ * the reader's language too (`kindRefusal`). So is a bracket bigger than the field
+ * (`bracketSizeRefusal`, ruling 1373).
  */
 export function discardFailureMessage(
   failure: ApiFailure,
-  t: (key: string) => string,
+  t: Translate,
   fallback: string,
 ): string | null {
   if (failureCode(failure) === 'discard_requires_owner') {
     return t('admin.common.discardRequiresOwner');
   }
-  return kindRefusal(failure, t) ?? failureMessage(failure, t, fallback);
+  return (
+    bracketSizeRefusal(failure, t) ??
+    kindRefusal(failure, t) ??
+    failureMessage(failure, t, fallback)
+  );
 }
 
 /**
@@ -31,12 +39,16 @@ export function discardFailureMessage(
  * count, and the assistant sends the reader to the page that shows it. A
  * schedule draft whose bout overlaps another on its piste is refused with
  * `schedule_collision`: the placement owner's own sentence names a bout by id.
+ * A bracket draft bigger than the field is refused as on the bracket page
+ * (`bracketSizeRefusal`, ruling 1373).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
-  t: (key: string) => string,
+  t: Translate,
   fallback: string,
 ): string | null {
+  const sizeRefusal = bracketSizeRefusal(failure, t);
+  if (sizeRefusal) return sizeRefusal;
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }

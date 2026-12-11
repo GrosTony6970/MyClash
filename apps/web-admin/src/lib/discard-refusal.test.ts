@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
-import { en, fr } from '@myclash/i18n';
+import { createTranslator, en, fr, getMessages } from '@myclash/i18n';
 import {
   applyFailureMessage,
   discardFailureMessage,
@@ -104,6 +104,33 @@ describe('a schedule draft that collides at Apply', () => {
     expect(fr.organizer.aiAssistant.scheduleCollision).toBe(
       "Un combat de ce brouillon chevauche un autre combat sur sa piste. Rien n'a été déplacé.",
     );
+  });
+});
+
+/** Ruling 1373: Generate's two size refusals, said by code on the bracket page and at Apply. */
+describe('a bracket bigger than the field', () => {
+  const words = createTranslator(getMessages('en'));
+  const above = refused(400, 'bracket_above_entrants', { entrantsIn: 6, qualifyCount: 8 });
+  const byes = refused(400, 'bracket_byes_meet', {
+    bracketSize: 16,
+    fighterCount: 6,
+    largestSize: 8,
+  });
+  const ABOVE =
+    'Only 6 are still in: a bracket cannot qualify 8. Lower the qualify count, or leave it on ' +
+    'Auto and pick a bracket size: the places above 6 are then byes.';
+  const BYES =
+    'A bracket of 16 for 6 has a first-round bout between two byes, and the bout after it ' +
+    'would wait for ever. Pick a bracket size of 8 or less.';
+
+  it('the assistant’s Apply says each in words, not in the API’s English', () => {
+    expect(applyFailureMessage(above, words, 'fallback')).toBe(ABOVE);
+    expect(applyFailureMessage(byes, words, 'fallback')).toBe(BYES);
+  });
+
+  it('the bracket page’s Generate says each the same way', () => {
+    expect(discardFailureMessage(above, words, 'fallback')).toBe(ABOVE);
+    expect(discardFailureMessage(byes, words, 'fallback')).toBe(BYES);
   });
 });
 

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiFailure } from '@myclash/api-client';
+import { createTranslator, getMessages } from '@myclash/i18n';
+import { bracketSizeRefusal } from './bracket-size-refusal';
+
+/**
+ * Generate refuses a bracket bigger than the field (ruling 1373): a qualify count above the
+ * entrants still in, and a bracket size where two byes would meet. The API's sentence is English;
+ * the screens say it by its code, with the 400's own numbers (Call 9).
+ */
+const refused = (
+  status: number,
+  code: string,
+  details: Record<string, unknown> | null,
+): ApiFailure => ({
+  kind: 'http',
+  status,
+  detail: 'An English sentence from the API.',
+  code,
+  details,
+  validationErrors: null,
+});
+
+const en = createTranslator(getMessages('en'));
+const fr = createTranslator(getMessages('fr'));
+
+const ABOVE = { entrantsIn: 6, qualifyCount: 8 };
+const BYES = { bracketSize: 16, fighterCount: 6, largestSize: 8 };
+
+describe('bracketSizeRefusal', () => {
+  it('a qualify count above the entrants still in: the sentence with both numbers', () => {
+    expect(bracketSizeRefusal(refused(400, 'bracket_above_entrants', ABOVE), en)).toBe(
+      'Only 6 are still in: a bracket cannot qualify 8. Lower the qualify count, or leave it on ' +
+        'Auto and pick a bracket size: the places above 6 are then byes.',
+    );
+    expect(bracketSizeRefusal(refused(400, 'bracket_above_entrants', ABOVE), fr)).toBe(
+      "Seulement 6 encore en lice : impossible d'en qualifier 8. Baissez le nombre de " +
+        'qualifiés, ou laissez-le sur Auto et choisissez une taille de tableau : les places ' +
+        'au-delà de 6 sont alors des exempts.',
+    );
+  });
+
+  it('a size where two byes meet: the sentence with the size, the field and the largest size', () => {
+    expect(bracketSizeRefusal(refused(400, 'bracket_byes_meet', BYES), en)).toBe(
+      'A bracket of 16 for 6 has a first-round bout between two byes, and the bout after it ' +
+        'would wait for ever. Pick a bracket size of 8 or less.',
+    );
+    expect(bracketSizeRefusal(refused(400, 'bracket_byes_meet', BYES), fr)).toBe(
+      'Un tableau de 16 pour 6 a un combat du premier tour entre deux exempts, et le combat ' +
+        'suivant attendrait sans fin. Choisissez une taille de tableau de 8 ou moins.',
+    );
+  });
+
+  it('a 400 missing a number, or with one that is not whole, leaves the API its own sentence', () => {
+    expect(
+      bracketSizeRefusal(refused(400, 'bracket_above_entrants', { entrantsIn: 6 }), en),
+    ).toBeNull();
+    expect(
+      bracketSizeRefusal(refused(400, 'bracket_byes_meet', { ...BYES, largestSize: 8.5 }), en),
+    ).toBeNull();
+    expect(bracketSizeRefusal(refused(400, 'bracket_byes_meet', null), en)).toBeNull();
+  });
+
+  it('another code, a 409 with the code, or no answer at all: null', () => {
+    expect(bracketSizeRefusal(refused(400, 'database_refused', ABOVE), en)).toBeNull();
+    expect(bracketSizeRefusal(refused(409, 'bracket_above_entrants', ABOVE), en)).toBeNull();
+    expect(bracketSizeRefusal({ kind: 'network' }, en)).toBeNull();
+  });
+});

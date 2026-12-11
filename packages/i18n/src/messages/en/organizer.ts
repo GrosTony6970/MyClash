@@ -3047,6 +3047,16 @@ export const organizer = {
     qualifyHintSingle:
       'Auto uses play-ins for non-power-of-two counts. Main bracket size is capped at {max}.',
     qualifyHintDouble: 'Double elimination bracket size is capped at {max}.',
+    // Ruling 1373: the entrants still in, under the qualify box (the count after a colon: no plural).
+    entrantsIn: 'Fighters still in: {count}',
+    entrantsInTeam: 'Teams still in: {count}',
+    // Generate's two size refusals, said by their code (ruling 1373).
+    refusal: {
+      aboveEntrants:
+        'Only {count} are still in: a bracket cannot qualify {qualify}. Lower the qualify count, or leave it on Auto and pick a bracket size: the places above {count} are then byes.',
+      byesMeet:
+        'A bracket of {size} for {count} has a first-round bout between two byes, and the bout after it would wait for ever. Pick a bracket size of {largest} or less.',
+    },
     sizeOverrideLabel: 'Bracket size override (power of 2, max {max})',
     autoOption: 'Auto',
     grandFinalReset: 'Grand final reset',

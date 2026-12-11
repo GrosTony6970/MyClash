@@ -73,6 +73,8 @@ function serve() {
         ],
         '/api/v1/tournaments/t1': { weapon: 'longsword' },
         '/api/v1/tournaments/t1/bracket': null,
+        // No bracket: the page reads the teams still in (ruling 1373).
+        '/api/v1/tournaments/t1/bracket-entrants': { entrantsIn: 1 },
         '/api/v1/tournaments/t1/registrations': [],
         '/api/v1/tournaments/t1/teams': [lyon],
         '/api/v1/events/ev1/lices': [],

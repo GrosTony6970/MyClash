@@ -3026,6 +3026,16 @@ export const organizer = {
     qualifyHintSingle:
       'Auto utilise des barrages pour les effectifs hors puissance de deux. La taille du tableau principal est plafonnée à {max}.',
     qualifyHintDouble: 'La taille du tableau en double élimination est plafonnée à {max}.',
+    // Ruling 1373 : les engagés encore en lice, sous la case des qualifiés (le nombre après deux-points : pas de pluriel).
+    entrantsIn: 'Combattants encore en lice : {count}',
+    entrantsInTeam: 'Équipes encore en lice : {count}',
+    // Les deux refus de taille de la génération, dits par leur code (ruling 1373).
+    refusal: {
+      aboveEntrants:
+        "Seulement {count} encore en lice : impossible d'en qualifier {qualify}. Baissez le nombre de qualifiés, ou laissez-le sur Auto et choisissez une taille de tableau : les places au-delà de {count} sont alors des exempts.",
+      byesMeet:
+        'Un tableau de {size} pour {count} a un combat du premier tour entre deux exempts, et le combat suivant attendrait sans fin. Choisissez une taille de tableau de {largest} ou moins.',
+    },
     sizeOverrideLabel: 'Taille du tableau forcée (puissance de 2, max {max})',
     autoOption: 'Auto',
     grandFinalReset: 'Grande finale avec reset',

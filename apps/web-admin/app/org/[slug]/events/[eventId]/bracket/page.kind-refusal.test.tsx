@@ -60,6 +60,10 @@ function serve() {
     if (path === '/api/v1/tournaments/t1')
       return { ok: true, data: { weapon: 'longsword' } } as never;
     if (path === '/api/v1/tournaments/t1/bracket') return { ok: true, data: null } as never;
+    // No bracket: the page reads the entrants still in (ruling 1373).
+    if (path === '/api/v1/tournaments/t1/bracket-entrants') {
+      return { ok: true, data: { entrantsIn: 4 } } as never;
+    }
     if (path === '/api/v1/tournaments/t1/registrations') return { ok: true, data: [] } as never;
     if (path === '/api/v1/events/ev1/lices') return { ok: true, data: [] } as never;
     if (path === '/api/v1/events/ev1/referee-skills') return { ok: true, data: [] } as never;

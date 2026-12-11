@@ -46,7 +46,8 @@ export const server = {
   failingReads: 0,
 };
 
-const TOURNAMENT_PATH = /^\/api\/v1\/tournaments\/(t\d)(\/bracket|\/registrations)?$/;
+const TOURNAMENT_PATH =
+  /^\/api\/v1\/tournaments\/(t\d)(\/bracket|\/bracket-entrants|\/registrations)?$/;
 
 export function serve() {
   server.saved = {};
@@ -80,6 +81,8 @@ export function serve() {
       }
       if (read === '/bracket') return { ok: true, data: server.saved[tournamentId] ?? null };
       if (read === '/registrations') return { ok: true, data: [] };
+      // No bracket: the page reads the entrants still in (ruling 1373).
+      if (read === '/bracket-entrants') return { ok: true, data: { entrantsIn: 4 } };
       if (path === '/api/v1/events/ev1/lices') return { ok: true, data: [] };
       if (path === '/api/v1/events/ev1/referee-skills') return { ok: true, data: [] };
       if (path === '/api/v1/events/ev1/referee-assignment-board') return { ok: true, data: null };

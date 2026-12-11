@@ -15,7 +15,15 @@
 import 'reflect-metadata';
 import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import {
+  filtersFor,
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PhaseReadsController } from './phase-reads.controller';
 
@@ -33,7 +41,22 @@ let db: ReturnType<typeof mockSupabase>;
 let controller: PhaseReadsController;
 let phases: Record<string, ReturnType<typeof vi.fn>>;
 
-beforeEach(() => {
+/** Six active Registrations of the published Event's Tournament, and one withdrawn. */
+const REGISTRATIONS: TableSeed = {
+  rows: [
+    ...['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map((id) => ({
+      id,
+      tournament_id: T_PUBLISHED,
+      status: 'registered',
+    })),
+    { id: 'r7', tournament_id: T_PUBLISHED, status: 'withdrawn' },
+  ],
+};
+
+beforeEach(() => setUp(REGISTRATIONS));
+
+/** The tables and the controller; `registrationsSeed` is the Registrations table. */
+function setUp(registrationsSeed: TableSeed) {
   db = mockSupabase({
     events: {
       rows: [
@@ -44,11 +67,12 @@ beforeEach(() => {
     },
     tournaments: {
       rows: [
-        { id: T_DRAFT, event_id: DRAFT },
-        { id: T_PUBLISHED, event_id: PUBLISHED },
-        { id: T_B, event_id: EVENT_B },
+        { id: T_DRAFT, event_id: DRAFT, entrant_kind: 'individual' },
+        { id: T_PUBLISHED, event_id: PUBLISHED, entrant_kind: 'individual' },
+        { id: T_B, event_id: EVENT_B, entrant_kind: 'individual' },
       ],
     },
+    registrations: registrationsSeed,
     organization_members: {
       rows: [
         { organization_id: ORG_B, user_id: 'u-owner-b', role: 'owner' },
@@ -79,7 +103,7 @@ beforeEach(() => {
     supabase as never,
     new OrganizationsService(supabase as never),
   );
-});
+}
 
 /** A request from `userId`; none = no token. */
 function req(userId?: string) {
@@ -152,5 +176,58 @@ describe.each(ROUTES)('%s (ruling 79)', (route, read, marker) => {
     expect(selectsFor(db.from, 'tournaments')).toEqual(['event_id']);
     expect(selectsFor(db.from, 'events')).toEqual(['organization_id']);
     expect(selectsFor(db.from, 'organization_members')).toEqual(['role']);
+  });
+});
+
+/**
+ * The bracket page's count under the qualify box (ruling 1373, Call 10): the same member bar as
+ * the bracket read, then the Tournament's kind and its entrants still in.
+ */
+describe('getBracketEntrants (ruling 1373)', () => {
+  const entrants = (tournamentId: string, caller?: string) =>
+    controller.getBracketEntrants(tournamentId, req(caller));
+
+  it('answers the entrants still in to a member: six active Registrations', async () => {
+    await expect(entrants(T_PUBLISHED, 'u-member-a')).resolves.toEqual({ entrantsIn: 6 });
+    expect(selectsFor(db.from, 'tournaments')).toEqual(['event_id', 'entrant_kind']);
+    expect(filtersFor(db.from, 'tournaments', 'eq')).toEqual([
+      ['id', T_PUBLISHED],
+      ['id', T_PUBLISHED],
+    ]);
+    // Two pages: the six rows, then the empty page that ends the paged read.
+    expect(selectsFor(db.from, 'registrations')).toEqual(['id', 'id']);
+    expect(filtersFor(db.from, 'registrations', 'eq')).toEqual([
+      ['tournament_id', T_PUBLISHED],
+      ['tournament_id', T_PUBLISHED],
+    ]);
+    expect(filtersFor(db.from, 'registrations', 'in')).toEqual([
+      ['status', ['registered', 'checked_in']],
+      ['status', ['registered', 'checked_in']],
+    ]);
+  });
+
+  it('refuses a caller with no token, before any read', async () => {
+    await expect(entrants(T_PUBLISHED)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(queriedTables(db.from)).toEqual([]);
+  });
+
+  it("refuses an outsider and another club's owner, and counts nothing", async () => {
+    for (const caller of ['u-stranger', 'u-owner-b', 'u-padmin']) {
+      await expect(entrants(T_PUBLISHED, caller), caller).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    }
+    expect(queriedTables(db.from)).not.toContain('registrations');
+    expect(selectsFor(db.from, 'tournaments')).not.toContain('entrant_kind');
+  });
+
+  it('a refused count read is a 500 through databaseFailed, not zero entrants', async () => {
+    quietFailedCalls();
+    setUp({ data: null, error: { message: 'boom', code: '57014' } as never });
+
+    const error = await entrants(T_PUBLISHED, 'u-member-a').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe('a paged read of the entrants: query_canceled (57014)');
   });
 });
