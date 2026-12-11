@@ -196,15 +196,20 @@ stored session.
 
 ## Participants CSV
 
-The import spec resolves its CSV in this order: `E2E_PARTICIPANTS_CSV` →
-`fixtures/participants.local.csv` → `fixtures/participants.sample.csv`. Drop
-your **real roster** at `fixtures/participants.local.csv` — it is git-ignored
-(contains PII) and picked up automatically. Only the synthetic
-`participants.sample.csv` is committed and used in CI.
+The import spec (01) resolves its CSV in this order: `E2E_PARTICIPANTS_CSV` →
+`fixtures/participants.local.csv` → `fixtures/participants.sample.csv`. The
+populate spec (07) reads `fixtures/participants.local.csv` first, then
+`E2E_PARTICIPANTS_CSV`, and falls back to `fixtures/participants.populate.csv`:
+70 invented people in five invented Clubs. Spec 07 needs 67 people for its
+Pools, referees and instructors (fewer with testers), and it stops with that
+number, before any Pool is made, when a roster gives fewer. Drop your **real
+roster** at `fixtures/participants.local.csv` — it is git-ignored (contains PII)
+and picked up automatically. Only the synthetic `participants.sample.csv` and
+the invented `participants.populate.csv` are committed; CI uses the sample.
 
 > To use the real roster, leave `E2E_PARTICIPANTS_CSV` **blank** in `.env.e2e`
 > (it auto-resolves to `participants.local.csv`). If it's set to the sample path,
-> the import uses the sample instead.
+> spec 01 uses the sample instead; spec 07 still takes the local roster first.
 
 ## Populate a rich demo event (opt-in)
 

@@ -66,7 +66,7 @@ const WS_LEVELS = ['all', 'beginner', 'intermediate', 'advanced'];
 const WS_TOPICS = ['Longsword', 'Sidesword', 'Rapier', 'Sabre', 'Messer', 'Dagger'];
 const WS_CATEGORIES = ['Technique', 'Sparring', 'Drills'];
 const LOCAL_CSV = 'tests/e2e/fixtures/participants.local.csv';
-const SAMPLE_CSV = 'tests/e2e/fixtures/participants.sample.csv';
+const POPULATE_CSV = 'tests/e2e/fixtures/participants.populate.csv';
 // The demo's pictures stay on the operator's machine, like the roster (.gitignore): a file that
 // is not there is skipped, and the run says so.
 const ORG_AND_LYON_LOGO = 'tests/e2e/fixtures/Logo_AIorg_LyonAMHE.png';
@@ -207,7 +207,8 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     (await (await reqOk(await get(`events/${eventId}/persons`))).json()) as Person[];
 
   // ── People: import the roster if the event is empty (1 request) ───────────────
-  const csv = existsSync(LOCAL_CSV) ? LOCAL_CSV : (process.env.E2E_PARTICIPANTS_CSV ?? SAMPLE_CSV);
+  // `||`, not `??`: `.env.e2e.example` leaves E2E_PARTICIPANTS_CSV blank, and dotenv sets it to ''.
+  const csv = existsSync(LOCAL_CSV) ? LOCAL_CSV : process.env.E2E_PARTICIPANTS_CSV || POPULATE_CSV;
   let persons = await listPersons();
   if (persons.length < 95) {
     // Outside `step()` on purpose: `step` swallows errors, and a roster that
@@ -237,6 +238,36 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     );
     persons = await listPersons();
   }
+  const anthony =
+    persons.find((p) => /garnier/i.test(p.familyName) && /anthony/i.test(p.givenName)) ??
+    persons[0];
+  // Testers (E2E_POPULATE_TESTERS) fight BOTH tournaments and attend a workshop.
+  // Each name must match exactly one person: a typo stops the run rather than
+  // silently leaving a tester out.
+  const testers = [
+    ...new Map(
+      linkedNames(process.env.E2E_POPULATE_TESTERS).map((name) => {
+        const hits = persons.filter((p) => fold(`${p.givenName} ${p.familyName}`) === fold(name));
+        if (hits.length !== 1) {
+          throw new Error(`E2E_POPULATE_TESTERS: "${name}" matches ${hits.length} people, not 1`);
+        }
+        return [hits[0]!.id, hits[0]!] as const;
+      }),
+    ).values(),
+  ];
+  const testersNotAnthony = testers.filter((p) => p.id !== anthony.id);
+  // Ends of the Longsword-only and Sidesword-only slices of `rest` (below).
+  const aEnd = 31 - testersNotAnthony.length;
+  const bEnd = aEnd + 17 - testers.length;
+  // Outside `step()`, which swallows errors: a short roster stops here, right after the import,
+  // before any Club, Club link or Pool is made. The slices take `bEnd + 18` people from `rest`;
+  // Anthony and the testers other than him are not in `rest`, so the roster needs them too
+  // (67 people, less one per tester).
+  const need = bEnd + 19 + testersNotAnthony.length;
+  expect(
+    persons.length,
+    `spec 07 needs ${need} people for its Pools, referees and instructors; the roster ${csv} gave ${persons.length}`,
+  ).toBeGreaterThanOrEqual(need);
 
   // ── Clubs: every club of the roster exists, verified, and on its people ─────────
   // The import never sees a club but a linked row's (`isolateRoster`: a club matches a real
@@ -348,24 +379,6 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   console.log(
     `  → ${emailPeople.length} people with an email: their schedules are checked for clashes`,
   );
-  const anthony =
-    persons.find((p) => /garnier/i.test(p.familyName) && /anthony/i.test(p.givenName)) ??
-    persons[0];
-  // Testers (E2E_POPULATE_TESTERS) fight BOTH tournaments and attend a workshop.
-  // Each name must match exactly one person: a typo stops the run rather than
-  // silently leaving a tester out.
-  const testers = [
-    ...new Map(
-      linkedNames(process.env.E2E_POPULATE_TESTERS).map((name) => {
-        const hits = persons.filter((p) => fold(`${p.givenName} ${p.familyName}`) === fold(name));
-        if (hits.length !== 1) {
-          throw new Error(`E2E_POPULATE_TESTERS: "${name}" matches ${hits.length} people, not 1`);
-        }
-        return [hits[0]!.id, hits[0]!] as const;
-      }),
-    ).values(),
-  ];
-  const testersNotAnthony = testers.filter((p) => p.id !== anthony.id);
   // Testers leave `rest` BEFORE it is sliced, so the pure referees and the
   // instructors below stay non-fighters; the fighter-only slices shrink by as
   // many testers as each tournament gains, keeping both at 32.
@@ -374,8 +387,6 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   // exercises the referee-assignment model (a competitor who is also an official,
   // e.g. someone refereeing a pool they don't fight in). Anthony fights Longsword
   // and is also a referee.
-  const aEnd = 31 - testersNotAnthony.length;
-  const bEnd = aEnd + 17 - testers.length;
   const shared = rest.slice(0, 15); // in Longsword + Sidesword + referees
   const aOnly = rest.slice(15, aEnd); // 16 − testers → Longsword only
   const bOnly = rest.slice(aEnd, bEnd); // 17 − testers → Sidesword only

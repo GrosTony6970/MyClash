@@ -1,0 +1,71 @@
+given_name;family_name;display_name;club;club_abv;club_city;hema_ratings_id;email;date_of_birth;is_fighter;is_referee;is_workshop_participant
+Aurélien;Battefort;Aurélien Battefort;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Bérénice;Coulevrine;Bérénice Coulevrine;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Clément;Dagueron;Clément Dagueron;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Delphine;Estramaçon;Delphine Estramaçon;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Émile;Fourbeval;Émile Fourbeval;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Faustine;Gardelune;Faustine Gardelune;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Gaspard;Hautecroix;Gaspard Hautecroix;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Héloïse;Ironvaille;Héloïse Ironvaille;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Isidore;Jarnebrise;Isidore Jarnebrise;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Joséphine;Kervalame;Joséphine Kervalame;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Kilian;Lancebrume;Kilian Lancebrume;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Louise;Moulinet-Faux;Louise Moulinet-Faux;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Maxence;Noirpommeau;Maxence Noirpommeau;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Noémie;Orbequille;Noémie Orbequille;Salle d'Armes de Testville;SAT;Testville;;;;1;0;0
+Octave;Parebrande;Octave Parebrande;Cercle Exemple;CEX;Testville;;;;1;0;0
+Pauline;Quillonnet;Pauline Quillonnet;Cercle Exemple;CEX;Testville;;;;1;0;0
+Quentin;Rondelame;Quentin Rondelame;Cercle Exemple;CEX;Testville;;;;1;0;0
+Rosalie;Sauteverge;Rosalie Sauteverge;Cercle Exemple;CEX;Testville;;;;1;0;0
+Simon;Taillebrune;Simon Taillebrune;Cercle Exemple;CEX;Testville;;;;1;0;0
+Tiphaine;Ulvecourt;Tiphaine Ulvecourt;Cercle Exemple;CEX;Testville;;;;1;0;0
+Ulysse;Vauderoche;Ulysse Vauderoche;Cercle Exemple;CEX;Testville;;;;1;0;0
+Valentine;Wargemolle;Valentine Wargemolle;Cercle Exemple;CEX;Testville;;;;1;0;0
+Wilfried;Yvernaque;Wilfried Yvernaque;Cercle Exemple;CEX;Testville;;;;1;0;0
+Xavière;Zéphirlame;Xavière Zéphirlame;Cercle Exemple;CEX;Testville;;;;1;0;0
+Yanis;Ambrefer;Yanis Ambrefer;Cercle Exemple;CEX;Testville;;;;1;0;0
+Zoé;Brisegarde;Zoé Brisegarde;Cercle Exemple;CEX;Testville;;;;1;0;0
+Adrien;Chantepointe;Adrien Chantepointe;Cercle Exemple;CEX;Testville;;;;1;0;0
+Blanche;Demi-Volte;Blanche Demi-Volte;Cercle Exemple;CEX;Testville;;;;1;0;0
+Cyprien;Écuvernel;Cyprien Écuvernel;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Diane;Fendrevaux;Diane Fendrevaux;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Edmond;Glaivebois;Edmond Glaivebois;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Flavie;Heurtemaille;Flavie Heurtemaille;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Gabin;Isarnelle;Gabin Isarnelle;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Hortense;Joutebelle;Hortense Joutebelle;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Ignace;Kerfeintise;Ignace Kerfeintise;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Jeanne;Lamecourbe;Jeanne Lamecourbe;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Lazare;Mailleterre;Lazare Mailleterre;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Mathilde;Nervepointe;Mathilde Nervepointe;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Nestor;Oublivaux;Nestor Oublivaux;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Ophélie;Pommelard;Ophélie Pommelard;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Philémon;Quartebise;Philémon Quartebise;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Rose;Riposteval;Rose Riposteval;Les Lames Fictives;LLF;Testville;;;;1;0;0
+Sacha;Sabrenoir;Sacha Sabrenoir;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Timothée;Tranchemont;Timothée Tranchemont;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Ursule;Vergefine;Ursule Vergefine;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Vianney;Volteclair;Vianney Volteclair;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Agathe;Barrecroisée;Agathe Barrecroisée;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Basile;Coupefeuille;Basile Coupefeuille;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Capucine;Doublemain;Capucine Doublemain;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Damien;Esquivelle;Damien Esquivelle;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Eugénie;Fleuret-Vain;Eugénie Fleuret-Vain;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Firmin;Gantelorme;Firmin Gantelorme;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Gilberte;Hallebrin;Gilberte Hallebrin;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Honoré;Imbrelame;Honoré Imbrelame;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Irène;Jambefière;Irène Jambefière;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Jasmin;Lierrefort;Jasmin Lierrefort;Académie de Fauxbourg;ADF;Fauxbourg;;;;1;0;0
+Ludivine;Marteloup;Ludivine Marteloup;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Marius;Nuagefer;Marius Nuagefer;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Nadège;Ornebrise;Nadège Ornebrise;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Oscar;Pierrevolte;Oscar Pierrevolte;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Perrine;Quintefeuille;Perrine Quintefeuille;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Raphaël;Rougetaille;Raphaël Rougetaille;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Solène;Sixtebois;Solène Sixtebois;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Thibault;Tournevaille;Thibault Tournevaille;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Uriel;Valdefeinte;Uriel Valdefeinte;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Victoire;Brumegarde;Victoire Brumegarde;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Armand;Crochelame;Armand Crochelame;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Bertille;Dentelfer;Bertille Dentelfer;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Célestin;Envergaille;Célestin Envergaille;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
+Domitille;Fausselame;Domitille Fausselame;Compagnie des Estocs Inventés;CEI;Testville;;;;1;0;0
