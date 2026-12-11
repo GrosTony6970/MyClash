@@ -149,11 +149,12 @@ test.describe(SWISS ? 'Swiss UI' : 'Swiss UI (set E2E_SWISS=1 to run)', () => {
     await open(page, `${swissPath}#rounds`);
     // Real names on the pairing cards — the projection returned registration ids
     // only until slice 8, which would render as blanks here. The leader is in
-    // round 1 whatever the draw did, as a pairing or as the bye.
+    // round 1 whatever the draw did, as a pairing or as the bye. The first bout
+    // shows its code, LSW-S1-M1: the longsword weapon, Swiss round 1, board 1.
     await expect(page.getByText(leader, { exact: false }).first()).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByText('SW-R1-M1', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('LSW-S1-M1', { exact: false }).first()).toBeVisible();
     await expectNoRawKeys(page);
 
     await open(page, `${swissPath}#standings`);
