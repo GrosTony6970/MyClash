@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import type { IncomingSparRequest, MySpars } from '@myclash/types';
+import type { IncomingSparRequest, MySpars, SparFighter } from '@myclash/types';
 // Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../src/i18n/I18nProvider';
 import { FightBookClient } from './FightBookClient';
@@ -28,8 +28,13 @@ vi.mock('next/navigation', () => ({
 
 const MARC = '0b9c3a52-7d59-4a57-9f55-1b1f3f5c2a01';
 const PAUL = '2d9e5c74-9f7b-4c79-9b77-3d3b5b7e4c23';
-const marc = { globalPersonId: MARC, name: 'Marc Probe', photoUrl: null, club: null };
-const paul = { globalPersonId: PAUL, name: 'Paul Probe', photoUrl: null, club: 'Club B' };
+const marc: SparFighter = { globalPersonId: MARC, name: 'Marc Probe', photoUrl: null, club: null };
+const paul: SparFighter = {
+  globalPersonId: PAUL,
+  name: 'Paul Probe',
+  photoUrl: null,
+  club: 'Club B',
+};
 
 const incoming = (id: string, asker = marc): IncomingSparRequest => ({
   id,

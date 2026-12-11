@@ -3,7 +3,7 @@ import { runOAuthCodeOnce } from './single-flight';
 
 describe('runOAuthCodeOnce', () => {
   it('runs one PKCE exchange and one server session POST for duplicate OAuth codes', async () => {
-    const exchangeCodeForSession = vi.fn(async () => ({
+    const exchangeCodeForSession = vi.fn(async (_code: string) => ({
       data: {
         session: {
           access_token: 'access-token',
@@ -12,7 +12,9 @@ describe('runOAuthCodeOnce', () => {
       },
       error: null,
     }));
-    const postServerSession = vi.fn(async () => ({ next: '/me/fighter' }));
+    const postServerSession = vi.fn(
+      async (_tokens: { accessToken: string; refreshToken: string }) => ({ next: '/me/fighter' }),
+    );
 
     const results = await Promise.all([
       runOAuthCodeOnce('code-123', async () => {

@@ -128,7 +128,7 @@ describe("the instructor's own details for a Workshop", () => {
   });
 
   it('holds both boxes while a save runs, so nothing typed then is dropped by its answer', async () => {
-    let land: (value: unknown) => void = () => undefined;
+    let land: (value: ApiClient.ApiResult<unknown>) => void = () => undefined;
     vi.mocked(apiRequest).mockImplementation(async (_base, _path, init) =>
       init?.method === 'PATCH'
         ? new Promise((resolve) => (land = resolve))

@@ -105,7 +105,7 @@ function standingsOf(kind: 'individual' | 'team', { pools = true, final = false 
       bracketSize: 2,
       bracketRounds: 1,
     },
-  } as never;
+  };
 }
 
 /** The participants route as it will answer after A9: a team's members, as entries. */

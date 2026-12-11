@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { boutPoll } from './bout-poll';
-import { mapMatchRow } from './match-row';
+import { boutPoll, type BoutPollInput } from './bout-poll';
+import { mapMatchRow, type MatchStatus } from './match-row';
+
+const bout = (status: MatchStatus, hiddenFromPublic: boolean): BoutPollInput['match'] => ({
+  status,
+  hiddenFromPublic,
+});
 
 /**
  * The spectator bout page's poll (ruling 92). Its live channel is anonymous and
@@ -8,12 +13,12 @@ import { mapMatchRow } from './match-row';
  * Event's bout saw the score stop at the first picture: the channel said
  * SUBSCRIBED and never spoke again.
  */
-const base = {
+const base: BoutPollInput = {
   isFinal: false,
   degraded: false,
   visible: true,
   channelStatus: 'SUBSCRIBED',
-  match: { status: 'running', hiddenFromPublic: false },
+  match: bout('running', false),
 };
 
 describe('boutPoll', () => {
@@ -24,16 +29,16 @@ describe('boutPoll', () => {
   it('polls a dropped channel at the fallback cadence, and the chip reads the channel', () => {
     const dropped = { ...base, degraded: true, channelStatus: 'CLOSED' };
     expect(boutPoll(dropped)).toEqual({ pollMs: 5_000, channelStatus: 'CLOSED' });
-    const scheduled = { ...dropped, match: { status: 'scheduled', hiddenFromPublic: false } };
+    const scheduled = { ...dropped, match: bout('scheduled', false) };
     expect(boutPoll(scheduled).pollMs).toBe(30_000);
     expect(boutPoll({ ...dropped, visible: false }).pollMs).toBe(30_000);
   });
 
   it('polls a hidden bout under a SUBSCRIBED channel, and the chip hears the poll', () => {
-    const hidden = { ...base, match: { status: 'running', hiddenFromPublic: true } };
+    const hidden = { ...base, match: bout('running', true) };
     expect(boutPoll(hidden)).toEqual({ pollMs: 5_000, channelStatus: null });
     // Same cadence as the page's fallback: a scheduled bout slowly, a hidden tab slowly.
-    const waiting = { ...hidden, match: { status: 'scheduled', hiddenFromPublic: true } };
+    const waiting = { ...hidden, match: bout('scheduled', true) };
     expect(boutPoll(waiting)).toEqual({ pollMs: 30_000, channelStatus: null });
     expect(boutPoll({ ...hidden, visible: false }).pollMs).toBe(30_000);
   });
@@ -43,14 +48,14 @@ describe('boutPoll', () => {
       ...base,
       degraded: true,
       channelStatus: 'CHANNEL_ERROR',
-      match: { status: 'running', hiddenFromPublic: true },
+      match: bout('running', true),
     };
     expect(boutPoll(both)).toEqual({ pollMs: 5_000, channelStatus: 'CHANNEL_ERROR' });
   });
 
   it('stops polling a hidden bout once the poll reads it finished', () => {
-    for (const status of ['completed', 'voided']) {
-      const ended = { ...base, match: { status, hiddenFromPublic: true } };
+    for (const status of ['completed', 'voided'] as const) {
+      const ended = { ...base, match: bout(status, true) };
       expect(boutPoll(ended), status).toEqual({ pollMs: null, channelStatus: 'SUBSCRIBED' });
     }
   });
@@ -58,7 +63,7 @@ describe('boutPoll', () => {
   it('never polls a bout that was finished when the page loaded', () => {
     const final = { ...base, isFinal: true, degraded: true, channelStatus: 'CLOSED' };
     expect(boutPoll(final).pollMs).toBeNull();
-    const hidden = { ...base, isFinal: true, match: { status: 'running', hiddenFromPublic: true } };
+    const hidden = { ...base, isFinal: true, match: bout('running', true) };
     expect(boutPoll(hidden).pollMs).toBeNull();
   });
 });

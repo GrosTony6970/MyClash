@@ -66,14 +66,14 @@ describe('when a schedule page reads', () => {
     const { asked, taken } = watching();
     expect(asked).toHaveLength(1);
 
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     await settle();
     expect(taken).toEqual([PAUL]);
   });
 
   it('again once a minute while the page is in view', async () => {
     const { asked } = watching();
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     await settle();
 
     await vi.advanceTimersByTimeAsync(SCHEDULE_REREAD_MS - 1);
@@ -84,7 +84,7 @@ describe('when a schedule page reads', () => {
 
   it('not behind a page that is out of view, and again when the visitor comes back', async () => {
     const { asked, page } = watching();
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     await settle();
 
     page.isHidden();
@@ -97,14 +97,14 @@ describe('when a schedule page reads', () => {
 
   it('as often as it is told: every 30 s for the photos page, not behind a hidden page', async () => {
     const { asked, page } = watching('visible', 30_000);
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     await settle();
 
     await vi.advanceTimersByTimeAsync(29_999);
     expect(asked).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(asked).toHaveLength(2);
-    asked[1].answer(PAUL);
+    asked[1]!.answer(PAUL);
     await settle();
 
     page.isHidden();
@@ -114,7 +114,7 @@ describe('when a schedule page reads', () => {
 
   it('again when the signal returns', async () => {
     const { asked, page } = watching();
-    asked[0].answer({ kind: 'failed' });
+    asked[0]!.answer({ kind: 'failed' });
     await settle();
 
     page.signalReturns();
@@ -125,7 +125,7 @@ describe('when a schedule page reads', () => {
 describe('one read at a time', () => {
   it('a tick, the signal and a return to the page ask nothing while a read is out', async () => {
     const { asked, page, taken } = watching();
-    asked[0].answer({ kind: 'failed' });
+    asked[0]!.answer({ kind: 'failed' });
     await settle();
 
     // A read goes out one second before the minute's tick.
@@ -139,7 +139,7 @@ describe('one read at a time', () => {
     expect(asked).toHaveLength(2);
 
     // The read that was out is the one whose answer is taken: none was dropped for a newer ask.
-    asked[1].answer(PAUL);
+    asked[1]!.answer(PAUL);
     await settle();
     expect(taken).toEqual([{ kind: 'failed' }, PAUL]);
     page.signalReturns();
@@ -152,11 +152,11 @@ describe('a read with no answer', () => {
     const { asked, taken } = watching();
 
     await vi.advanceTimersByTimeAsync(SCHEDULE_READ_LIMIT_MS - 1);
-    expect(asked[0].signal.aborted).toBe(false);
+    expect(asked[0]!.signal.aborted).toBe(false);
     expect(taken).toEqual([]);
 
     await vi.advanceTimersByTimeAsync(1);
-    expect(asked[0].signal.aborted).toBe(true);
+    expect(asked[0]!.signal.aborted).toBe(true);
     expect(taken).toEqual([{ kind: 'failed' }]);
   });
 
@@ -170,11 +170,11 @@ describe('a read with no answer', () => {
 
   it('an answer in time is not ended by the limit later', async () => {
     const { asked, taken } = watching();
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     await settle();
 
     await vi.advanceTimersByTimeAsync(SCHEDULE_READ_LIMIT_MS);
-    expect(asked[0].signal.aborted).toBe(false);
+    expect(asked[0]!.signal.aborted).toBe(false);
     expect(taken).toEqual([PAUL]);
   });
 });
@@ -184,7 +184,7 @@ describe('a page that left', () => {
     const { asked, taken, end } = watching();
 
     end();
-    expect(asked[0].signal.aborted).toBe(true);
+    expect(asked[0]!.signal.aborted).toBe(true);
     await settle();
     expect(taken).toEqual([]);
   });
@@ -192,7 +192,7 @@ describe('a page that left', () => {
   it('takes nothing from an answer that was already on its way', async () => {
     const { asked, taken, end } = watching();
 
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     end();
     await settle();
     expect(taken).toEqual([]);
@@ -200,7 +200,7 @@ describe('a page that left', () => {
 
   it('reads no more: no tick, no signal, no return to the page', async () => {
     const { asked, page, end } = watching();
-    asked[0].answer(PAUL);
+    asked[0]!.answer(PAUL);
     await settle();
 
     end();

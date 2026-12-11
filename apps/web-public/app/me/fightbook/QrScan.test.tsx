@@ -69,7 +69,7 @@ beforeEach(() => {
   vi.mocked(apiRequest).mockImplementation((async (
     _base: string,
     path: string,
-    init?: RequestInit & { body?: unknown },
+    init?: Parameters<typeof apiRequest>[2],
   ) => {
     if (`${init?.method ?? 'GET'} ${path}` !== SCAN) throw new Error(`unexpected ${path}`);
     posts.push({ path, body: init?.body as Record<string, unknown> });

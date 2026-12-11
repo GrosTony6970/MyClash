@@ -313,8 +313,8 @@ describe('partitionAtBars', () => {
     );
     expect(slices.map((s) => s.type)).toEqual(['segment', 'bar', 'segment']);
     const [first, , second] = slices;
-    expect(first!.type === 'segment' && first.items).toEqual(['m9', 'm930']);
-    expect(second!.type === 'segment' && second.items).toEqual(['m14']);
+    expect(first?.type === 'segment' && first.items).toEqual(['m9', 'm930']);
+    expect(second?.type === 'segment' && second.items).toEqual(['m14']);
   });
 
   it('places an early break above the commitments (bar before item at equal time)', () => {
