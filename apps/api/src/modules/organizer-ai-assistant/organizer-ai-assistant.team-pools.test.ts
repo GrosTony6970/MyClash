@@ -109,9 +109,10 @@ describe('the assistant generates Pools through the one caller of the Pool write
       [T, { targetSize: 4, teamSpread: 'seed', discardScoredResults: 0 }, false, 'user-1'],
     ]);
     expect(writer).not.toHaveBeenCalled();
-    // The write landed: the draft is applied, and its answer carries the follow's trace.
-    expect(applied.appliedResults.map(({ result }) => result)).toEqual([
-      { poolCount: 2, outFollowFailed: true },
+    // The write landed: the draft is applied, and its answer carries the follow's trace, under
+    // the action's own kind (not the Tournament's entrant kind).
+    expect(applied.appliedResults).toEqual([
+      { kind: 'generate_pools', result: { poolCount: 2, outFollowFailed: true } },
     ]);
   });
 });

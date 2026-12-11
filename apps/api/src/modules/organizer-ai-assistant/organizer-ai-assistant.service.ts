@@ -645,7 +645,7 @@ export class OrganizerAIAssistantService {
       await assertTournamentsBelongToEvent(this.supabase.service, eventId, [
         String(action['tournamentId']),
       ]);
-      const kind = await this.tournamentKind(eventId, String(action['tournamentId']));
+      const entrantKind = await this.tournamentKind(eventId, String(action['tournamentId']));
       // The numbers as the Pools form takes them (`pools-draft-request.ts`).
       const { poolCount, targetSize, seed } = poolsDraftNumbers(action);
       const result = await this.boutWrites.generatePools(
@@ -655,7 +655,7 @@ export class OrganizerAIAssistantService {
           targetSize,
           // A team Tournament takes a spread, and the draw seed only with `random`; it takes no
           // club or rating rule (`teamDrawOf` refuses each). Absent keys, not `undefined` ones.
-          ...(kind === 'team'
+          ...(entrantKind === 'team'
             ? teamSpreadFields(action['teamSpread'], seed)
             : {
                 enforceSchoolSeparation: this.optionalBoolean(action['enforceSchoolSeparation']),
