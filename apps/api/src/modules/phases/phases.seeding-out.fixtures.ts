@@ -126,6 +126,8 @@ interface Setup {
   outSince?: Readonly<Record<string, string>>;
   /** The bracket phase's `created_at`; `MADE_AT` by default. */
   madeAt?: string;
+  /** More of the bracket's stored config: a fill's stored choice (`populateSeedingMode` …). */
+  config?: Readonly<Record<string, unknown>>;
 }
 
 /** When the bracket phase was created (ruling 1365). */
@@ -154,6 +156,7 @@ const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] 
       bracketSize: size,
       seedingStrategy: setup.strategy ?? 'snake',
       ...(setup.randomSeed === undefined ? {} : { seedingRandomSeed: setup.randomSeed }),
+      ...setup.config,
     },
     tournaments: { ...tournamentOf(setup), events: { organization_id: 'org-1' } },
   },

@@ -1282,6 +1282,10 @@ export class PhasesService {
     // 3. Resolve seeding mode (DTO > persisted > default).
     const persistedMode = config['populateSeedingMode'] as 'overall' | 'top-n-per-pool' | undefined;
     const seedingMode: 'overall' | 'top-n-per-pool' = dto.seedingMode ?? persistedMode ?? 'overall';
+    // The N likewise: the automatic re-fill and an empty box send none, so the stored one counts
+    // (ruling 1379). Neither: the default N, `resolveSeedingRankings`'s own.
+    const storedTopN = config['populateTopNPerPool'] as number | undefined;
+    const topN = seedingMode === 'top-n-per-pool' ? (dto.topNPerPool ?? storedTopN) : undefined;
 
     // 4. Seed slots for this phase: round 0 (play-in) AND round 1. For
     //    non-power-of-two fields the generator emits a play-in round whose
@@ -1364,7 +1368,7 @@ export class PhasesService {
     const resolved = await this.resolveSeedingRankings(tournamentId, {
       strategy,
       seedingMode,
-      topNPerPool: dto.topNPerPool,
+      topNPerPool: topN,
       slotCount: slots.length,
       randomSeed: config['seedingRandomSeed'] as number | undefined,
       perPool,
@@ -1395,18 +1399,18 @@ export class PhasesService {
     const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
     const plan = buildR1SeedingPlan(rankings, slots);
 
-    // 8. Persist seeding mode + topN on the phase config so the
-    //    auto-hook can reapply with the operator's last choice, and the PRNG
-    //    seed so it reproduces this draw exactly (and a contested draw can be
-    //    replayed). Written FIRST, before any slot: a failure here writes
+    // 8. Persist the seeding mode and the N this fill used (a fill by overall
+    //    rank drops the N) on the phase config: the automatic re-fill reads
+    //    both back (step 3), and the drift check compares with this fill. And
+    //    the PRNG seed so it reproduces this draw exactly (and a contested draw
+    //    can be replayed). Written FIRST, before any slot: a failure here writes
     //    nothing, and a failure in the slots below leaves the seed stored, so
     //    the next populate draws the same bracket and then advances the byes.
     //    Written last, its failure left a bracket that looked seeded with its
     //    byes never advanced (step 10 is the only place they advance).
     config['populateSeedingMode'] = seedingMode;
-    if (seedingMode === 'top-n-per-pool' && dto.topNPerPool !== undefined) {
-      config['populateTopNPerPool'] = dto.topNPerPool;
-    }
+    if (seedingMode === 'overall') delete config['populateTopNPerPool'];
+    else if (topN !== undefined) config['populateTopNPerPool'] = topN;
     if (usedRandomSeed !== undefined) {
       config['seedingRandomSeed'] = usedRandomSeed;
     }
@@ -1489,7 +1493,7 @@ export class PhasesService {
       entityId: phaseId,
       payload: {
         seedingMode,
-        topNPerPool: dto.topNPerPool ?? null,
+        topNPerPool: topN ?? null,
         slotsSeeded,
         rankingsCount: rankings.length,
         strategy,
