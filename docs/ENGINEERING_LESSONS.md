@@ -441,7 +441,8 @@ here.
 - Bash is fine for server-only work on the VPS. Keep it in `infra/scripts/` and label it.
 - Enforce LF via `.gitattributes` — Windows checkouts otherwise corrupt Docker entrypoint scripts.
 - **A large browser upload goes in chunks.** Traefik v3's entrypoint `readTimeout` defaults to
-  60 s and none is set: one request body that takes longer is cut. The backup upload sends
+  60 s; ours is 120 s, as the API's `requestTimeout` (rulings 1383, 1384): one request body that
+  takes longer is cut. The backup upload sends
   chunks of at most 16 MiB, each sized to take about 20 s (`chunked-upload.ts`). A server that
   refuses a request before reading its body must not add `connection: close`: with undici and a
   16 MiB body that lost the answer 49 times in 50 on Windows (a reset); Node's own handling

@@ -1,12 +1,12 @@
 import type { ApiFailure, ApiResult } from '@myclash/api-client';
 
 /**
- * A backup file uploaded in chunks (rulings 212, 216, 219). Traefik reads a request body for 60 s
+ * A backup file uploaded in chunks (rulings 212, 216, 219). Traefik reads a request body for 120 s
  * at most, so a file of up to 2 GB goes as many small requests; the ops runner holds where the
  * upload is, and this loop follows it:
  *
  * - each chunk is sized to take about 20 s (1 MiB to the server's maximum), and halved after one
- *   that failed in transit: a slow uplink still never meets the 60 s cut;
+ *   that failed in transit: a slow uplink still never meets the 120 s cut;
  * - a failure in transit (no answer, a 5xx, a 408, a 429 — a restore stops the API for minutes)
  *   is retried with a growing pause, after asking the server where the upload is; ten minutes
  *   without one answer, or without a byte more on the server, ends the upload;

@@ -11,7 +11,7 @@ import type {
 } from './dto/admin-backups.dto';
 
 /**
- * A backup file uploaded in chunks (ruling 216): Traefik reads a request body for 60 s at most, so
+ * A backup file uploaded in chunks (ruling 216): Traefik reads a request body for 120 s at most, so
  * the screen sends a file of up to 2 GB (ruling 212) as many requests of at most 16 MiB. The ops
  * runner owns the upload, its limit and its refusals (`infra/ops-runner/upload-chunks.mjs`); this
  * service forwards each call and its answer.

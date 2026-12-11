@@ -21,6 +21,10 @@ entryPoints:
           scheme: https
   websecure:
     address: ':443'
+    # As prod (ruling 1384): 120 s for a request's headers and body, as the API's requestTimeout.
+    transport:
+      respondingTimeouts:
+        readTimeout: 120s
 
 providers:
   docker:

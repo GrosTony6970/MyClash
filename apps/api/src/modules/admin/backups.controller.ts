@@ -127,7 +127,7 @@ export class BackupsAdminController {
     return this.backups.getOperation(operationId);
   }
 
-  // A backup file arrives in chunks (ruling 216): Traefik reads a request body for 60 s at most.
+  // A backup file arrives in chunks (ruling 216): Traefik reads a request body for 120 s at most.
   @Post('uploads')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Start, or resume (the same file), a chunked backup upload' })

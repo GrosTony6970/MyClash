@@ -28,8 +28,8 @@ export interface PhotoSent {
 }
 
 /**
- * The page's own cut. Traefik cuts a request at 60 s in production (ruling 429); this one is for
- * the hosts with no proxy in front, so that no photo waits forever.
+ * The page's own cut. Traefik and the API stop reading a request at 120 s (rulings 1383, 1384);
+ * this one also ends the wait for the answer, so that no photo waits forever.
  */
 export const SEND_TIMEOUT_MS = 120_000;
 

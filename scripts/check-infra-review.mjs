@@ -3160,6 +3160,8 @@ for (const expected of [
   '--api.dashboard=true',
   // A link's token rides in the query; the access log must not keep it.
   '--accesslog.fields.queryparameters.defaultmode=drop',
+  // The edge waits as long for a request body as the API does (rulings 1383, 1384).
+  '--entrypoints.websecure.transport.respondingtimeouts.readtimeout=120s',
 ]) {
   if (!composeText.includes(expected)) errors.push(`Missing Traefik edge setting: ${expected}`);
 }
@@ -3584,6 +3586,10 @@ for (const expected of [
   if (!devTraefikStaticText.includes(expected)) {
     errors.push(`infra/traefik/traefik.dev.yml must declare plugin setting: ${expected}`);
   }
+}
+// And the same request read timeout as prod (rulings 1383, 1384).
+if (!devTraefikStaticText.includes('readTimeout: 120s')) {
+  errors.push('infra/traefik/traefik.dev.yml must set websecure readTimeout: 120s, as prod.');
 }
 
 // Every router must carry the geoblock variant its host implies. The @file /

@@ -23,7 +23,7 @@ import { refusal } from './upload-store.mjs';
 export { MAX_CHUNK_BYTES, UPLOAD_SESSION_ID_PATTERN } from './upload-session-files.mjs';
 
 /**
- * A backup uploaded in chunks (ruling 216): Traefik reads a request body for 60 s at most, so a
+ * A backup uploaded in chunks (ruling 216): Traefik reads a request body for 120 s at most, so a
  * 2 GB file (ruling 212) arrives as many small requests. One open upload is `.partial/<id>` (the
  * bytes, written in place at each chunk's offset) and `.partial/<id>.json` (where it is):
  *

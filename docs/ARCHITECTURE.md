@@ -6435,8 +6435,10 @@ The same options (`fastifyAdapterOptions`, `apps/api/src/common/fastify-adapter-
 then is answered 408 and closed, so a body that stops arriving no longer holds its connection and an
 upload's read slot for ever (Fastify's default is no limit; GHSA-5jx6-q7gq-p2vm). Node checks every
 30 s, so the cut lands between 120 and 150 s. At 1 Mbit/s that carries about 15 MB: a 12 MiB Event
-photo passes, a 15 MiB photo and a 50 MiB archive restore do not. Traefik's entry point still reads
-a request for 60 s at most (its default), so behind the edge Traefik cuts first.
+photo passes, a 15 MiB photo and a 50 MiB archive restore do not. Traefik's `websecure` entry point
+waits the same 120 s for a request (`respondingTimeouts.readTimeout`, ruling 1384; its default is
+60 s), in `infra/docker-compose.prod.yml` and `infra/traefik/traefik.dev.yml`, so neither layer cuts
+a request the other lets through. `web` only redirects and keeps the default.
 
 Two limits worth knowing about: the throttler store is in-memory, so counters are
 per API container and reset on every redeploy; and there is no edge-level
@@ -6763,7 +6765,7 @@ Backups now run as **ops-runner operations** rather than direct cron-on-host (se
 - **Not covered:** Event photos. They live in their own bucket (§27), which no backup reads.
 - **Schedule:** configurable from `/admin/backups` (hour + minute UTC). Persisted by the ops-runner; not in Postgres.
 - **Restore:** triggered from `/admin/backups` against a local file, an uploaded archive, or an S3 object. The UI requires typed confirmation matching `RESTORE MYCLASH <backupId>` before running.
-- **Uploads:** a file of up to 2 GiB (`BACKUP_UPLOAD_MAX_BYTES`, owned by the ops runner) goes from the screen in chunks of at most 16 MiB, each sized to take about 20 s, because Traefik reads a request body for 60 s at most (`apps/web-admin/app/admin/backups/chunked-upload.ts` → `admin/backups/uploads` → `infra/ops-runner/upload-chunks.mjs`). It resumes after a lost connection, and after a reload when the same file is picked again (same name, size and sha-256 of its first MiB). Kept: one folder per night, `backups/uploads/<TS>/` (`infra/ops-runner/upload-store.mjs`), listed as the set `upload-<TS>`. A restore pairs the night's database and images (or restores either alone, images via `restore.sh --storage-only`), then deletes the files it used. See `docs/DISASTER_RECOVERY.md`.
+- **Uploads:** a file of up to 2 GiB (`BACKUP_UPLOAD_MAX_BYTES`, owned by the ops runner) goes from the screen in chunks of at most 16 MiB, each sized to take about 20 s, because Traefik and the API read a request body for 120 s at most (`apps/web-admin/app/admin/backups/chunked-upload.ts` → `admin/backups/uploads` → `infra/ops-runner/upload-chunks.mjs`). It resumes after a lost connection, and after a reload when the same file is picked again (same name, size and sha-256 of its first MiB). Kept: one folder per night, `backups/uploads/<TS>/` (`infra/ops-runner/upload-store.mjs`), listed as the set `upload-<TS>`. A restore pairs the night's database and images (or restores either alone, images via `restore.sh --storage-only`), then deletes the files it used. See `docs/DISASTER_RECOVERY.md`.
 - **A busy night:** when the scheduled backup meets the ops lock held (a restore, a delete, an upload), it is retried every 30 s tick until it starts; still not started at the next slot, the night is recorded as a failed backup (`infra/ops-runner/scheduled-backup.mjs`). The waiting night lives in memory: a redeploy while it waits forgets it.
 
 ### 17.4 ops-runner sidecar
