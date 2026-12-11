@@ -1704,6 +1704,8 @@ Each slice is usable alone and lands as several single-concern commits.
      (named).
    - Each badge reads the status through `teamOutStatusOf`: an answer with no status, or a word
      the page does not know, draws no badge and never breaks the page.
+   - Slice 9 closed the Generate window (ruling 1375): every writer of Pool bouts follows the out
+     entrants after its write (`docs/ARCHITECTURE.md` §5.2).
 
 The captain mark and the reserves' data land in slice 1c, with the names (ruling 973); a reserve
 coming on lands in slice 2.

@@ -512,8 +512,10 @@ What is **not** derivable from the DDL, and so belongs here:
   two words reads as in. The database filters (`out_status is null`) read any other value as out;
   the check `teams_out_status_known` allows only the two words, so both readings agree. A Take out
   that lands between the read and the seat write of "add a team to a Pool" seats a team that is
-  out, as the same window does for a Fighter (`addPoolTeam`, `phases.service.ts`). This is not the bracket's "out" of a team that lost (ruling 1275, "Her
-  bracket ends when her team is out" below).
+  out, as the same window does for a Fighter (`addPoolTeam`, `phases.service.ts`). The follow
+  after the write then forfeits the new bouts of that team ("Every writer of Pool bouts" below).
+  This is not the bracket's "out" of a team that lost (ruling 1275, "Her bracket ends when her
+  team is out" below).
   - **The door**: `PATCH tournaments/:tournamentId/teams/:teamId/out`, body
     `{ outStatus, expected }`. `outStatus` null brings the team back; `expected` is the status the
     screen read. `TeamStatusService.setOut` (`apps/api/src/modules/teams/team-status.service.ts`)
@@ -547,12 +549,36 @@ What is **not** derivable from the DDL, and so belongs here:
     status write leaves the team out with Matches not forfeited. No retry repairs it (the same press
     is refused as stale): the organiser presses Bring back, then Take out. When the Tournament is
     full (another team took the freed place), Bring back is refused `team_back_full` (ruling 1366):
-    raise its maximum, or take another team out, first. A Take out that lands while "Generate
-    Pools" runs, after its read of the teams still in and before its insert, leaves the same state:
-    the follow finds no bout yet and re-reads only the status. The same repair, or regenerate the
-    Pools (named; a Fighter's withdrawal has the same window). Bring back's answer counts the
+    raise its maximum, or take another team out, first. Bring back's answer counts the
     status forfeits it voided ("Pool forfeits taken back"); a Match fought or in play since is not
     given back.
+  - **Every writer of Pool bouts follows the out entrants** (slice 9; rulings 1375, 1378). The
+    writers are Generate Pools (by hand, `?force=true` included, and from the assistant's Apply), a
+    seat added, moved or removed, and a bout made by hand. Each runs through `BoutWritesService`
+    (`apps/api/src/modules/bout-writes/`). After its last write, it reads the Tournament of the
+    write and follows every out entrant of that Tournament: `followOutFighters`
+    (`FighterStatusService`) or `followOutTeams` (`TeamStatusService`), in `out_since` order, with
+    one hand-off to the completion owner after the last. Nobody out: one read, and nothing else.
+    The status door and the writer each read after their own write, so the one that runs second
+    sees the other's write: a Take out or a Withdraw that lands while Generate Pools runs no longer
+    leaves new bouts unforfeited. A Pool made again gives its bouts new ids, so a bout of an out
+    entrant put back by hand before the remake is forfeited again (ruling 1378). A Fighter's
+    follow settles each out Fighter again with no change of hand. That settle also writes a stored
+    status that was stale, with no audit row, as the follow of a rules change does. A write that
+    was refused follows nothing. A follow runs when the write changed nothing too (a seat edit
+    answered `moved: false`). A follow that fails after the write is never answered as an error:
+    it is logged, reported when it is a fault (`bout-writes/out-follow`), and the write's 2xx
+    answer says `outFollowFailed: true` (else `false`; the field is always there). The Pools page
+    then shows one warning line on every tab, `admin.common.outFollowFailed`, until the next
+    Generate, the next seat edit or a switch of Tournament. The assistant's page does not show it
+    (the field rides `appliedResults`), and the bout made by hand has no screen (named). The
+    repair: Bring back then Take out (a team), Undo then Withdraw (a Fighter), or any later Pool
+    write of the Tournament, whose follow is Tournament-wide. A retry of Generate is refused 409
+    (the phase exists) and is not the repair. A writer cut short between its last insert and its
+    follow (a crash) answers nothing; the same repairs apply. The bout made by hand answers the
+    row read at its insert, so a bout the follow forfeits still reads `scheduled` there: a reader
+    reads the bout again. A source scan (`bout-writes.guard.test.ts`) keeps every caller of the
+    five writers in `bout-writes.service.ts`.
   - **The bracket seeding, for Fighters and teams** (rulings 1342, 1364 "Skip only if replaced",
     1365; `apps/api/src/modules/phases/out-entrants.ts`). At a fill, the ranking holds the out
     entrants too: a withdrawn or disqualified Registration, a team with an `out_status`. An out
@@ -2512,7 +2538,7 @@ turns them into standings.
 | `league_scoring_systems`         | the registry of named point tables (`code`, `points_by_rank`, `tie_breakers`)                      |
 | `league_scoring_system_versions` | immutable published snapshots of those tables, addressed `code@version`                            |
 | `league_tournament_results`      | one row per Fighter per counted Tournament — the contribution                                      |
-| `league_rankings`                | the computed standings rows                                                                        |
+| `league_rankings`                | the computed standings rows, each with its `position` in its table (0309)                          |
 
 `leagues.status` runs `draft → published → archived` (§5.5). `finalized_at` is
 separate from `status` and means the season is **frozen**.
@@ -2539,10 +2565,29 @@ separate from `status` and means the season is **frozen**.
 4. Each contribution is assigned a **ranking group key** — `groupKey` — which
    decides which table it belongs in.
 5. Contributions are added up per Fighter per group, ordered by the League's
-   tie-breaker chain, and written to `league_rankings`.
+   tie-breaker chain, numbered by `position` in that order, and written to
+   `league_rankings`.
 
 Steps 3–5 are pure and live in `@myclash/rules/results`. Only the gathering and
 the writing are in `apps/api`.
+
+**The stored order** (migration 0309, ruling 1376). Two Fighters level on every
+tie-breaker share a `rank`, never a `position`. The ranker is the one owner of
+the order: `computeRankingsFromContributions` sets `position` to 1 … n inside
+each table, after its sort (`compareRankings`), and `toRankingPayload` sends it
+to `replace_league_rankings`. The column is NOT NULL, at least 1, and unique per
+League, ranking group and position. The standings read (`fetchStandingsPayload`)
+orders by ranking group, then `position`, so a tied pair comes back in the same
+order on every read; the public standings carry `position` too. The deploy
+window, named: migrations run while the old API is still up, and a recompute of
+an API older than 0309 sends no `position`. The function's one transaction
+refuses it and keeps the old rows. Nothing tries that recompute again: when the
+status ticker started it (an Event that completed), the ticker logs the failure
+and goes on (`event-status-ticker.worker.ts`). The table stays out of date until
+the next recompute, the League admin's Recompute included. Two recomputes of one
+League at once already collide on the Fighter's key when they share a Fighter.
+The position key also refuses two at once that share no Fighter, so their rows
+can no longer mix in one table.
 
 ### 8bis.3 Ranking dimensions: how many tables a League has
 
@@ -4403,7 +4448,10 @@ This is a v1 feature. The organizer admin gets two assistant tools — pool popu
 ### 11quater.1 Pool Populator
 
 `POST /api/v1/tournaments/:tournamentId/generate-pools` fills the Pools
-(`generatePools`, `apps/api/src/modules/phases/phases.service.ts`). It deals the fighters into
+(`generatePools`, `apps/api/src/modules/phases/phases.service.ts`). The route is in
+`BoutWritesController` (`apps/api/src/modules/bout-writes/`): after the write, it follows the
+out entrants of the Tournament and answers `outFollowFailed` (§5.2, "Every writer of Pool bouts
+follows the out entrants"). It deals the fighters into
 the Pools in a snake by seed (`snakeSeed`, `packages/rules/src/scheduling/snake-seeding.ts`).
 Then it swaps fighters between Pools to lower a cost (`localSearch`,
 `packages/rules/src/scheduling/local-search.ts`). The cost keeps fighters of one club apart and
@@ -4444,7 +4492,10 @@ readable draft names the spread.
 individual Tournament's Pool) or `{ teamId }` (a team Tournament's Pool). The other kind is a 409
 with `details.reason` `entrant_kind_mismatch`. `DELETE pools/:poolId/members/:entrantId` takes the
 seat back by its side key: the Registration id, or the team id. The screens say each refusal in
-the reader's language (`apps/web-admin/src/lib/named-refusal.ts`).
+the reader's language (`apps/web-admin/src/lib/named-refusal.ts`). Both routes are in
+`BoutWritesController`, and `POST phases/:phaseId/matches` (a bout made by hand) is in
+`BoutWritesMatchesController`. Each follows the out entrants of the Tournament after its write,
+as Generate Pools does, and answers `outFollowFailed`.
 
 Generate Pools refuses a Tournament that already has a Pool phase, unless `?force=true`. Generate
 Bracket does the same for an elimination phase of either type, and Add Pool adds to the Pool phase
@@ -4596,6 +4647,8 @@ When a match completes, `BracketAdvanceService.onMatchCompleted(matchId)` fires 
 
 Single-elimination defaults to arbitrary-size play-ins for non-power-of-two fields. For `n` qualified fighters, the main bracket is the largest power of two below `n`; `n - p` round-0 play-in matches are created from the lowest seeds, and the highest `p - (n - p)` seeds enter the main bracket directly. Example: 18 fighters create two play-ins (`15v18`, `16v17`) feeding the seed-15 and seed-16 slots in the Round of 16. Explicit `bracketSize` keeps the legacy power-of-two bye-slot behavior. Main elimination brackets are capped at 128 slots.
 
+Generate Bracket refuses, before it writes, a bracket whose places would wait for nobody (ruling 1373; `refuseBracketAboveEntrants`, `apps/api/src/modules/phases/bracket-shape.ts`). It reads the entrants still in at every Generate (`countBracketEntrants`, `phases/entrant-reads.ts`: the teams still in, else the active Registrations) and refuses in this order. First, fewer than 2 to seat ("Need at least 2 …"; the count is the qualify count, else the entrants still in). Second, a qualify count above the entrants still in, of either type: 400 `bracket_above_entrants` with `entrantsIn` and `qualifyCount`. Third, in single elimination, an explicit `bracketSize` that is a power of two and above twice the fighter count: two byes would meet in the first round, and the bout after them would wait for ever. That is 400 `bracket_byes_meet` with `bracketSize`, `fighterCount` and `largestSize`, the largest power of two up to twice the fighter count. A size that is not a power of two keeps the builder's own refusal. Double elimination has no byes; its generator already refuses a size above the count. Claude's `draft_bracket` asks the same check (§28.5d). The bracket page reads the count while the Tournament has no bracket (`GET tournaments/:tournamentId/bracket-entrants`, `{ entrantsIn }`, behind the bracket read's member check). It shows "Fighters still in: n" ("Teams still in: n") under the qualify box and caps the box at that count, never below 2. A failed read shows no line and no cap: Generate then refuses with the server's count. The page says both refusals in the reader's language (`apps/web-admin/src/lib/bracket-size-refusal.ts`). The count is the one at the page's read, and the one at Generate's read wins (named). Named, not fixed (ruling 1373's leftovers): a fill can still leave a place empty when the top N of each Pool gives fewer rows than places, when a Registration still in is in no Pool, or when a Swiss phase has fewer rows than the qualify count. Those bouts wait (ruling 960 refuses their Start).
+
 | Type          | Description                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `single_elim` | Standard single-elimination with bronze medal match. `source_a_type = 'loser_of'` on bronze.                                                                                     |
@@ -4656,6 +4709,8 @@ Tournament").
 ### 11sexies.6 Bye handling
 
 Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty): `registration_a_id` on an individual Tournament, `team_a_id` on a team Tournament. In a single-elimination bracket, the fill seats an out entrant only when no entrant still in can take its seat, so an out entrant never leaves a seed empty and makes no bye; the automatic re-fill keeps an out entrant that already holds a seeded slot (rulings 1349, 1351, 1364, 1365; §5.2, "A team can be out of its Tournament"). `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It reads the seeded side as one key (`sideKey`) and propagates it into its downstream slots, in the columns of the Tournament's kind, so round-2 matches can form as soon as the other seed completes. A team on a bye advances as a Fighter does. A bye slot has no bout.
+
+**The stored fill choice** (rulings 1349, 1379; `populateBracket`). The fill stores its seeding mode (`populateSeedingMode`) and, by top N of each Pool, the N it used (`populateTopNPerPool`) on the phase's `config_json`, before any slot. A fill by overall rank deletes the stored N. The automatic re-fill after a Pool result sends no mode and no N, so it uses the stored ones, and the drift check ("out of date") compares with that same fill. The "Auto-populate bracket" button with an empty "Top N" box also keeps the stored N: an emptied box cannot ask for the default N while an N is stored (named). With neither, the fill uses the default N. The bracket read returns both (`populateSeedingMode`, `populateTopNPerPool`, null when not stored), and the bracket page starts its choice from them. It adopts them again only when the stored pair changed since its last adoption, so the 30 s re-read never wipes a choice the organiser has not pressed yet. A switch of Tournament, and a bracket made again, start from the new stored pair. The audit line of a fill logs the N it used.
 
 ### 11sexies.7 A bracket that could not fill itself
 
@@ -7397,6 +7452,8 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
 
+**A Pools or bracket draft is read with the form's own rules** (slice 9; `organizer-ai-assistant/pools-draft-request.ts`, `bracket-draft-request.ts`). The model writes the action, so it can hold what the form refuses: 0 Pools, Pools of 8.5, a qualify count of 0. The save checks the numbers of a `generate_pools` action (`generatePoolsSchema`) and the fields of a `generate_bracket` action (`generateBracketSchema`). Apply checks them again before the claim, so a draft saved before the check is refused and stays open: 400 `pools_draft_invalid` or `bracket_draft_invalid`, with the `field`, which the assistant page says in the reader's language. Unlike Claude's `draft_bracket` (§28.5d), the in-app assistant does not check a bracket draft against the entrants still in before Apply (named): Generate refuses it at Apply with its code (§11sexies.2), and the page says it. Apply's Generate Pools runs through `BoutWritesService` and follows the out entrants (§5.2); its `outFollowFailed` rides `appliedResults`, which the page does not show (named).
+
 **A schedule draft is checked whole, then written whole** (`assertPlacementsFit`, `applySchedule`). Before the claim, Apply checks every Match is at this Event, then gives every placement to the placement owner with `checkOnly` (`placeMatches`, which writes nothing). Two bouts of one draft on one Lice at one time, or a bout on a Lice the board has filled since, refuse the Apply: nothing moves, and the draft stays `ready`. After the claim, Apply writes every placement in ONE `placeMatches` call, as the schedule board writes a batch. One call per action refused a shift the check had passed: Marie moves M01 14:00→14:30, M02 14:30→15:00 and M03 15:00→15:30 on one Lice, and M01 alone met M02, still at 14:30. The owner leaves the batch's own bouts out by their old place, so the shift and a swap pass. The one call is not atomic: the owner writes row by row (`allSettled`). After its check passes, a row fails only on a database error, and the owner's refusal then says "k/N placements applied". The board can still change between the check and the write; the write's own check then refuses before any bout moves. A collision, at the check or at the write, refuses with 409 `schedule_collision` and "A bout of this draft overlaps another on its piste." (`placeSchedule`): the owner's own 409 names a Match by its id, and the page would show it. Any other refusal of the owner stays as it is. Like a move on the board, a moved bout's referees are not judged again (ADR-016 rejected refusing schedule moves that break a referee rule).
 
 **The page** (`/org/[slug]/events/[eventId]/ai-assistant`). `?draft=<id>` opens one draft through `GET …/drafts/:draftId`, so a link from Claude opens a draft older than the list's newest 50. An id of no draft at this Event (404) or a malformed one (400) shows "This draft is not at this Event.", never the API's sentence, which names the id. Choosing a draft in the history writes its id into the address. The draft shows in words only, with Apply and Reject (ruling 993): the JSON box and its Save are gone, so to change a draft the organiser rejects it and asks again. `DraftActionsView` (`apps/web-admin/src/components/ai/DraftActionsView.tsx`) words `readable` in EN and FR, each start on its Event's wall clock; the chat's proposal card shows the same view (ruling 995). After Apply or Reject the open draft reads again and shows its new state. A draft whose Apply started shows neither Apply nor Reject; one whose Apply stopped (`failed` and `applyStarted`) says so in words: "Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft." It never says how far the Apply got, because the count of completed actions is not what ran (ruling 997). `draft_closed` has its own words on the page and on the card, and the card reads the conversation again after any refused Confirm or Dismiss. `schedule_collision` has its own words on Apply, on the page and on the card (`applyFailureMessage`, `apps/web-admin/src/lib/discard-refusal.ts`).
@@ -8232,11 +8289,16 @@ The calls made (the operator may overrule):
     refuses, though Apply would drop them; an individual one takes no `teamSpread`. `draft_bracket` asks `assertTeamBracketType`: a team
     Tournament takes no `double_elim`. Each refuses in Apply's words, "MyClash cannot draft these
     Pools: …" or "MyClash cannot draft this bracket: …".
-  - `draft_bracket` with a `qualifyCount`: a shape Generate Bracket cannot build (16 fighters in a
-    bracket of 8, a size that is not a power of 2). `buildBracketShape`
-    (`phases/bracket-shape.ts`) is the builder Generate Bracket calls, and its 400 becomes
-    "MyClash cannot build this bracket: (the builder's words)." Without `qualifyCount` nothing
-    is checked here: the count is the Tournament's registrations at Apply.
+  - `draft_bracket` with a `qualifyCount` or a `bracketSize`: the tool reads the entrants still
+    in (`countBracketEntrants`), then asks Generate Bracket's own check
+    (`refuseBracketAboveEntrants`, `phases/bracket-shape.ts`, ruling 1373): fewer than 2 to seat,
+    a qualify count above the entrants still in, or a size where two byes would meet (§11sexies.2).
+    Then it asks the builder Generate Bracket calls (`buildBracketShape`) for the qualify count,
+    else the entrants still in: a shape it cannot build (16 fighters in a bracket of 8, a size that
+    is not a power of 2, Auto with a size of 4 and six in). Each 400 becomes "MyClash cannot build
+    this bracket: (the 400's words)." The count is the one at draft time; Apply reads it again and
+    asks again. With neither a count nor a size nothing is checked here: Apply counts the entrants
+    still in. Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts:63`).
   - `draft_match_schedule`: each Match by its round code (call O, `match-by-code.ts`; the
     Tournament's bouts are read once); each piste by its name in the Event, case- and accent-blind
     (`liceNames`), where an unknown name refuses and lists the Event's pistes, and a name two
@@ -8269,7 +8331,7 @@ The races, named (`draft-gate.ts:10-17`):
   removed between the two gets the generic failure, not the admin refusal. Accepted.
 - **The save vs Apply.** A draft can go stale before Apply: the slug is taken, Pools are made,
   the weapon leaves the catalogue, the board fills a piste the draft places a bout on, or the
-  registrations a bracket without `qualifyCount` counts change. Apply asks each again. A busy
+  entrants still in that a bracket draft was checked against change. Apply asks each again. A busy
   piste refuses the Apply before any bout moves, and the draft stays `ready`
   (`assertPlacementsFit`, §26.4). The others fail inside Apply. The page shows the refusal once,
   as Apply answers it, and never the draft's stored `error`. The draft reads `failed` and stays
