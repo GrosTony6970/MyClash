@@ -29,7 +29,29 @@ import { chatNotes } from './chatNotes.js';
 import { test } from './test.js';
 import { tv } from './tv.js';
 
-export const fr = {
+// Typed by name, as in en/index.ts.
+export const fr: {
+  readonly app: typeof app;
+  readonly publicApp: typeof publicApp;
+  readonly metadata: typeof metadata;
+  readonly actions: typeof actions;
+  readonly common: typeof common & { readonly rulesChange: typeof rulesChange };
+  readonly navigation: typeof navigation;
+  readonly offline: typeof offline;
+  readonly scoring: typeof scoring;
+  readonly pad: typeof pad;
+  readonly auth: typeof auth;
+  readonly legal: typeof legal;
+  readonly admin: typeof admin;
+  readonly leagueWorkspace: typeof leagueWorkspace;
+  readonly statusHelp: typeof statusHelp;
+  readonly organizer: typeof organizer;
+  readonly notices: typeof notices;
+  readonly queryAnswers: typeof queryAnswers;
+  readonly chatNotes: typeof chatNotes;
+  readonly test: typeof test;
+  readonly tv: typeof tv;
+} = {
   app,
   publicApp,
   metadata,
@@ -51,4 +73,4 @@ export const fr = {
   chatNotes,
   test,
   tv,
-} as const;
+};

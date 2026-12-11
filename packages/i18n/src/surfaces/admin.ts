@@ -40,7 +40,44 @@ import { admin as frAdmin } from '../messages/fr/admin.js';
 import { organizer as frOrganizer } from '../messages/fr/organizer.js';
 import { leagueWorkspace as frLeagueWorkspace } from '../messages/fr/leagueWorkspace.js';
 
-export const messages = {
+// Typed by name, not inferred: the inferred type spells out both trees in the emitted declaration
+// (~1.1 MB); the annotation writes one reference per namespace (see messages/en/index.ts).
+export const messages: {
+  readonly en: {
+    readonly app: typeof enApp;
+    readonly common: typeof enCommon & { readonly rulesChange: typeof enRulesChange };
+    readonly navigation: typeof enNavigation;
+    readonly metadata: typeof enMetadata;
+    readonly offline: typeof enOffline;
+    readonly scoring: typeof enScoring;
+    readonly test: typeof enTest;
+    readonly statusHelp: typeof enStatusHelp;
+    readonly actions: typeof enActions;
+    readonly auth: typeof enAuth;
+    readonly legal: typeof enLegal;
+    readonly tv: typeof enTv;
+    readonly admin: typeof enAdmin;
+    readonly organizer: typeof enOrganizer;
+    readonly leagueWorkspace: typeof enLeagueWorkspace;
+  };
+  readonly fr: {
+    readonly app: typeof frApp;
+    readonly common: typeof frCommon & { readonly rulesChange: typeof frRulesChange };
+    readonly navigation: typeof frNavigation;
+    readonly metadata: typeof frMetadata;
+    readonly offline: typeof frOffline;
+    readonly scoring: typeof frScoring;
+    readonly test: typeof frTest;
+    readonly statusHelp: typeof frStatusHelp;
+    readonly actions: typeof frActions;
+    readonly auth: typeof frAuth;
+    readonly legal: typeof frLegal;
+    readonly tv: typeof frTv;
+    readonly admin: typeof frAdmin;
+    readonly organizer: typeof frOrganizer;
+    readonly leagueWorkspace: typeof frLeagueWorkspace;
+  };
+} = {
   en: {
     app: enApp,
     // The organiser's refusal dialog reads `common.rulesChange`; common.ts no longer carries it.
@@ -76,4 +113,4 @@ export const messages = {
     organizer: frOrganizer,
     leagueWorkspace: frLeagueWorkspace,
   },
-} as const;
+};

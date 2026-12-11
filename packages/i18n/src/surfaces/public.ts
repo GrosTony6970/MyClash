@@ -33,7 +33,39 @@ import { legal as frLegal } from '../messages/fr/legal.js';
 import { tv as frTv } from '../messages/fr/tv.js';
 import { publicApp as frPublicApp } from '../messages/fr/publicApp.js';
 
-export const messages = {
+// Typed by name, not inferred (see surfaces/admin.ts).
+export const messages: {
+  readonly en: {
+    readonly app: typeof enApp;
+    readonly common: typeof enCommon;
+    readonly navigation: typeof enNavigation;
+    readonly metadata: typeof enMetadata;
+    readonly offline: typeof enOffline;
+    readonly scoring: typeof enScoring;
+    readonly test: typeof enTest;
+    readonly statusHelp: typeof enStatusHelp;
+    readonly actions: typeof enActions;
+    readonly auth: typeof enAuth;
+    readonly legal: typeof enLegal;
+    readonly tv: typeof enTv;
+    readonly publicApp: typeof enPublicApp;
+  };
+  readonly fr: {
+    readonly app: typeof frApp;
+    readonly common: typeof frCommon;
+    readonly navigation: typeof frNavigation;
+    readonly metadata: typeof frMetadata;
+    readonly offline: typeof frOffline;
+    readonly scoring: typeof frScoring;
+    readonly test: typeof frTest;
+    readonly statusHelp: typeof frStatusHelp;
+    readonly actions: typeof frActions;
+    readonly auth: typeof frAuth;
+    readonly legal: typeof frLegal;
+    readonly tv: typeof frTv;
+    readonly publicApp: typeof frPublicApp;
+  };
+} = {
   en: {
     app: enApp,
     common: enCommon,
@@ -64,4 +96,4 @@ export const messages = {
     tv: frTv,
     publicApp: frPublicApp,
   },
-} as const;
+};

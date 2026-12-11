@@ -29,7 +29,31 @@ import { chatNotes } from './chatNotes.js';
 import { test } from './test.js';
 import { tv } from './tv.js';
 
-export const en = {
+// Typed by name, not inferred: the inferred type would spell out every namespace in the emitted
+// declaration (~650 KB); the annotation writes one reference per namespace. A namespace in the
+// literal and not in the annotation, or the reverse, is a tsc error, so the two cannot drift.
+export const en: {
+  readonly app: typeof app;
+  readonly publicApp: typeof publicApp;
+  readonly metadata: typeof metadata;
+  readonly actions: typeof actions;
+  readonly common: typeof common & { readonly rulesChange: typeof rulesChange };
+  readonly navigation: typeof navigation;
+  readonly offline: typeof offline;
+  readonly scoring: typeof scoring;
+  readonly pad: typeof pad;
+  readonly auth: typeof auth;
+  readonly legal: typeof legal;
+  readonly admin: typeof admin;
+  readonly leagueWorkspace: typeof leagueWorkspace;
+  readonly statusHelp: typeof statusHelp;
+  readonly organizer: typeof organizer;
+  readonly notices: typeof notices;
+  readonly queryAnswers: typeof queryAnswers;
+  readonly chatNotes: typeof chatNotes;
+  readonly test: typeof test;
+  readonly tv: typeof tv;
+} = {
   app,
   publicApp,
   metadata,
@@ -52,4 +76,4 @@ export const en = {
   chatNotes,
   test,
   tv,
-} as const;
+};

@@ -31,7 +31,34 @@ import { pad as frPad } from '../messages/fr/pad.js';
 import { test as frTest } from '../messages/fr/test.js';
 import { statusHelp as frStatusHelp } from '../messages/fr/statusHelp.js';
 
-export const messages = {
+export const messages: {
+  // Typed by name, not inferred (see surfaces/admin.ts). This comment sits in the type, which tsc
+  // erases. Placed above the declaration, a comment reaches the emitted JavaScript and renames the
+  // pad's dictionary chunk (the chunk name appears to hash the module source, not the minified
+  // bytes), and a moved pad build calls for the offline tests (rule 3).
+  readonly en: {
+    readonly app: typeof enApp;
+    readonly common: typeof enCommon;
+    readonly navigation: typeof enNavigation;
+    readonly metadata: typeof enMetadata;
+    readonly offline: typeof enOffline;
+    readonly scoring: typeof enScoring;
+    readonly pad: typeof enPad;
+    readonly test: typeof enTest;
+    readonly statusHelp: typeof enStatusHelp;
+  };
+  readonly fr: {
+    readonly app: typeof frApp;
+    readonly common: typeof frCommon;
+    readonly navigation: typeof frNavigation;
+    readonly metadata: typeof frMetadata;
+    readonly offline: typeof frOffline;
+    readonly scoring: typeof frScoring;
+    readonly pad: typeof frPad;
+    readonly test: typeof frTest;
+    readonly statusHelp: typeof frStatusHelp;
+  };
+} = {
   en: {
     app: enApp,
     common: enCommon,
@@ -54,4 +81,4 @@ export const messages = {
     test: frTest,
     statusHelp: frStatusHelp,
   },
-} as const;
+};
