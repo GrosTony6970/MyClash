@@ -3,8 +3,9 @@
  *
  * Lyon Blades withdraw from their Pool Match against Paris Rapiers. The scorekeeper records the
  * forfeit on the pad: it names the team, never a Registration, and asks nothing of whether the
- * team can go on, because a team has no status (call 4). Anna, who withdraws injured from an
- * individual Pool bout, is still asked whether she can go on.
+ * team can go on (call 4): a forfeit never changes a team's status; only the organiser takes a
+ * team out (ruling 1338). Anna, who withdraws injured from an individual Pool bout, is still asked
+ * whether she can go on.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
