@@ -101,7 +101,14 @@ describe('the partner heart on a spar card', () => {
 
 describe('the hearted patch', () => {
   const data = (p: boolean | null): FightBookData => ({
-    settings: { hasProfile: true, enabled: true },
+    settings: {
+      hasProfile: true,
+      enabled: true,
+      showStars: false,
+      dailyLimit: null,
+      sparred: 0,
+      stars: null,
+    },
     inbox: [],
     spars: { spars: [spar(p)], sent: [] },
     blocks: [],

@@ -19,6 +19,7 @@ const ref = (over: Partial<MyEventRefereeOf> = {}): MyEventRefereeOf => ({
   venueName: over.venueName ?? null,
   matchKind: over.matchKind ?? null,
   roundOfCount: over.roundOfCount ?? null,
+  swissRound: over.swissRound ?? null,
   bracketSlotId: over.bracketSlotId ?? null,
   startsAt: over.startsAt ?? null,
   endsAt: over.endsAt ?? null,
@@ -35,6 +36,8 @@ const tourn = (over: Partial<MyEventTournament> = {}): MyEventTournament => ({
   seed: over.seed ?? null,
   bibNumber: over.bibNumber ?? null,
   team: over.team ?? null,
+  swissRoundsCompleted: over.swissRoundsCompleted ?? null,
+  swissRoundCount: over.swissRoundCount ?? null,
 });
 
 const match = (over: Partial<ScheduleMatch> = {}): ScheduleMatch => ({
@@ -42,6 +45,7 @@ const match = (over: Partial<ScheduleMatch> = {}): ScheduleMatch => ({
   roundCode: over.roundCode ?? 'M1',
   status: over.status ?? 'scheduled',
   scheduledAt: over.scheduledAt ?? null,
+  durationMinutes: over.durationMinutes ?? null,
   opponentName: over.opponentName ?? null,
   redScore: over.redScore ?? 0,
   blueScore: over.blueScore ?? 0,

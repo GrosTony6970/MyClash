@@ -86,6 +86,7 @@ const teamStanding = (entrantId: string, name: string, colour: string): PoolStan
   kind: 'team',
   colour,
   logoUrl: null,
+  outStatus: null,
 });
 
 let container: HTMLDivElement;

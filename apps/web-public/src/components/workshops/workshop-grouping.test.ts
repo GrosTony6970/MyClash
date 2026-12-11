@@ -23,6 +23,7 @@ const ws = (id: string, starts: Array<string | null>, title = id): WorkshopListI
   color: null,
   coverImageUrl: null,
   capacity: null,
+  waitlistEnabled: true,
   durationMinutes: null,
   sessions: starts.map((startsAt, i) => ({
     id: `${id}-s${i}`,

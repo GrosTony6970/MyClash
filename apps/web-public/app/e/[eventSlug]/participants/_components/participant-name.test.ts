@@ -8,6 +8,7 @@ const tournament = {
   name: 'Longsword',
   color: null,
   registrationState: 'active' as const,
+  team: null,
 };
 
 describe('participantName', () => {

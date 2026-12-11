@@ -105,6 +105,8 @@ describe('fightGroup', () => {
 
 function slot(over: Partial<RefereeSlot>): RefereeSlot {
   return {
+    // Its own render key, like each referee_assignments row.
+    id: `ra-${over.matchId ?? 'm'}`,
     matchId: 'm',
     roundCode: '',
     scheduledAt: null,

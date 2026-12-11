@@ -3,9 +3,12 @@ import { filterParticipants, type ParticipantLike } from './filter-participants'
 
 const p = (overrides: Partial<ParticipantLike>): ParticipantLike => ({
   personId: overrides.personId ?? 'pid',
+  globalPersonId: overrides.globalPersonId ?? 'gid',
   displayName: overrides.displayName ?? '',
   clubName: overrides.clubName ?? null,
   clubAbbrev: overrides.clubAbbrev ?? null,
+  isReferee: overrides.isReferee ?? false,
+  isInstructor: overrides.isInstructor ?? false,
   tournaments: overrides.tournaments ?? [],
 });
 

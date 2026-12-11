@@ -45,7 +45,14 @@ async function show() {
         <FightBookTabs
           apiUrl="http://api.test"
           data={{
-            settings: { hasProfile: true, enabled: true },
+            settings: {
+              hasProfile: true,
+              enabled: true,
+              showStars: false,
+              dailyLimit: null,
+              sparred: 0,
+              stars: null,
+            },
             inbox: [],
             spars: { spars: [], sent: [] },
             blocks: [],

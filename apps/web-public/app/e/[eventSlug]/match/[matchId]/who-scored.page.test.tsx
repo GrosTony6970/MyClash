@@ -93,6 +93,7 @@ const TEAM_BOUT = {
 
 const SUMMARY: MatchSummary = {
   roundCode: 'LSW-P1-M1',
+  matchLabel: 'L1-P1-M01',
   redName: 'Lyon Blades',
   blueName: 'Paris Rapiers',
   redClub: null,

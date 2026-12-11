@@ -33,6 +33,7 @@ const fighterStanding: PoolStandingsRow = {
   kind: 'individual',
   colour: null,
   logoUrl: null,
+  outStatus: null,
 };
 
 /** A final between two Fighters: Ada beat Mary. */

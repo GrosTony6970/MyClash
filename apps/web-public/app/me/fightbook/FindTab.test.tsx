@@ -42,6 +42,7 @@ const card = (n: number): FindCard => ({
     club: null,
   },
   weapons: ['Longsword'],
+  favourite: false,
 });
 const ok = (data: unknown): Answer => ({ ok: true, data });
 const atEvent = (id: string, query = '') => `/api/v1/me/fightbook/events/${id}/find${query}`;

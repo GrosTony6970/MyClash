@@ -12,6 +12,12 @@ const bout = (id: string, status: string): LiveMatch => ({
   tournamentName: 'Longsword Open',
   redScore: 5,
   blueScore: 3,
+  // The board of a bout with no duels, as the API sends it (`listBoardOf`).
+  redRoundWins: 0,
+  blueRoundWins: 0,
+  duels: false,
+  currentRound: 1,
+  duelCount: null,
 });
 
 const piste = (name: string, running: LiveMatch | null, next: LiveMatch | null) => ({

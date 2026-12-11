@@ -26,6 +26,7 @@ const ws = (
   color: null,
   coverImageUrl: null,
   capacity: null,
+  waitlistEnabled: true,
   durationMinutes: null,
   sessions: [
     {

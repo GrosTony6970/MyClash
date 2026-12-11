@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PublicWorkshop } from './public-event-data';
+import type { PublicWorkshop, PublicWorkshopSession } from './public-event-data';
 import {
   isSessionLive,
   nextSessionStart,
@@ -8,6 +8,20 @@ import {
 } from './live-workshops';
 
 const NOW = Date.parse('2027-05-22T10:30:00Z');
+
+const session = (
+  startsAt: string | null,
+  endsAt: string | null,
+  id = 's0',
+): PublicWorkshopSession => ({
+  id,
+  startsAt,
+  endsAt,
+  venueId: null,
+  areaId: null,
+  capacity: null,
+  confirmedCount: 0,
+});
 
 function ws(
   slug: string,
@@ -24,22 +38,13 @@ function ws(
     coverImageUrl: null,
     durationMinutes: null,
     instructors: [],
-    sessions: sessions.map((s, i) => ({
-      ...s,
-      id: `${slug}-s${i}`,
-      venueId: null,
-      areaId: null,
-      capacity: null,
-      confirmedCount: 0,
-    })),
+    sessions: sessions.map((s, i) => session(s.startsAt, s.endsAt, `${slug}-s${i}`)),
   };
 }
 
 describe('isSessionLive', () => {
   it('is true only when now is inside [start, end)', () => {
-    expect(
-      isSessionLive({ startsAt: '2027-05-22T10:00:00Z', endsAt: '2027-05-22T12:00:00Z' }, NOW),
-    ).toBe(true);
+    expect(isSessionLive(session('2027-05-22T10:00:00Z', '2027-05-22T12:00:00Z'), NOW)).toBe(true);
   });
 
   it('is never true for a cancelled session, nor is it the next to start (ruling 526)', () => {
@@ -54,34 +59,28 @@ describe('isSessionLive', () => {
   });
 
   it('is false before the window and at/after the end (half-open)', () => {
-    expect(
-      isSessionLive({ startsAt: '2027-05-22T11:00:00Z', endsAt: '2027-05-22T12:00:00Z' }, NOW),
-    ).toBe(false);
+    expect(isSessionLive(session('2027-05-22T11:00:00Z', '2027-05-22T12:00:00Z'), NOW)).toBe(false);
     // ends exactly at NOW → not live (end is exclusive)
-    expect(
-      isSessionLive({ startsAt: '2027-05-22T09:00:00Z', endsAt: '2027-05-22T10:30:00Z' }, NOW),
-    ).toBe(false);
+    expect(isSessionLive(session('2027-05-22T09:00:00Z', '2027-05-22T10:30:00Z'), NOW)).toBe(false);
   });
 
   it('is true exactly at the start (start is inclusive)', () => {
-    expect(
-      isSessionLive({ startsAt: '2027-05-22T10:30:00Z', endsAt: '2027-05-22T11:00:00Z' }, NOW),
-    ).toBe(true);
+    expect(isSessionLive(session('2027-05-22T10:30:00Z', '2027-05-22T11:00:00Z'), NOW)).toBe(true);
   });
 
   it('is false when a bound is missing or unparseable', () => {
-    expect(isSessionLive({ startsAt: null, endsAt: '2027-05-22T12:00:00Z' }, NOW)).toBe(false);
-    expect(isSessionLive({ startsAt: '2027-05-22T10:00:00Z', endsAt: null }, NOW)).toBe(false);
-    expect(isSessionLive({ startsAt: 'not-a-date', endsAt: 'nope' }, NOW)).toBe(false);
+    expect(isSessionLive(session(null, '2027-05-22T12:00:00Z'), NOW)).toBe(false);
+    expect(isSessionLive(session('2027-05-22T10:00:00Z', null), NOW)).toBe(false);
+    expect(isSessionLive(session('not-a-date', 'nope'), NOW)).toBe(false);
   });
 
   it('stays correct across a DST change (absolute-instant comparison)', () => {
     // Europe/Paris springs forward 2027-03-28 02:00→03:00. A window straddling
     // it is still ~1h of real time; a NOW inside it is live regardless of tz.
     const dstNow = Date.parse('2027-03-28T01:30:00Z'); // 02:30 CET, inside
-    expect(
-      isSessionLive({ startsAt: '2027-03-28T01:00:00Z', endsAt: '2027-03-28T02:00:00Z' }, dstNow),
-    ).toBe(true);
+    expect(isSessionLive(session('2027-03-28T01:00:00Z', '2027-03-28T02:00:00Z'), dstNow)).toBe(
+      true,
+    );
   });
 });
 

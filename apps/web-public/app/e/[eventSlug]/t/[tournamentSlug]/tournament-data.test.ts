@@ -31,6 +31,12 @@ function bout(round: number, position: number, red: string, blue: string): Brack
     source_b_ref: null,
     liceName: null,
     referees: [],
+    // The board of a bout with no duels, as the API sends it (`listBoardOf`).
+    redRoundWins: 0,
+    blueRoundWins: 0,
+    duels: false,
+    currentRound: 1,
+    duelCount: null,
   };
 }
 
@@ -74,6 +80,12 @@ const final: BracketSlot = {
   source_b_ref: null,
   liceName: null,
   referees: [],
+  // The board of a bout with no duels, as the API sends it (`listBoardOf`).
+  redRoundWins: 0,
+  blueRoundWins: 0,
+  duels: false,
+  currentRound: 1,
+  duelCount: null,
 };
 
 describe('derivePodium', () => {

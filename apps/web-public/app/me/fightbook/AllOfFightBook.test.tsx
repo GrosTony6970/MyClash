@@ -33,6 +33,7 @@ const card = (n: number, over: Partial<FindCard['fighter']> = {}): FindCard => (
     ...over,
   },
   weapons: ['Longsword'],
+  favourite: false,
 });
 const page = (items: FindCard[], more: boolean): Answer => ({
   ok: true,

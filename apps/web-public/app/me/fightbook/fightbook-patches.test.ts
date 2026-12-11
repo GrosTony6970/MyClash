@@ -40,7 +40,14 @@ const request: IncomingSparRequest = {
   cancelUntil: '2026-05-24T04:00:00.000Z',
 };
 const empty: FightBookData = {
-  settings: { hasProfile: true, enabled: true },
+  settings: {
+    hasProfile: true,
+    enabled: true,
+    showStars: false,
+    dailyLimit: null,
+    sparred: 0,
+    stars: null,
+  },
   inbox: [request],
   spars: { spars: [], sent: [] },
   blocks: [],
