@@ -2501,6 +2501,9 @@ export class PhasesService {
       repechageEntrySize: config.repechageEntrySize ?? null,
       repechageEntryRound: config.repechageEntryRound ?? 1,
       seedingStrategy: config.seedingStrategy ?? 'snake',
+      // The last fill's choice: the page's fill form starts from it (null: never filled).
+      populateSeedingMode: config.populateSeedingMode ?? null,
+      populateTopNPerPool: config.populateTopNPerPool ?? null,
       bronzeSlotId: config.bronzeSlotId ?? null,
       totalSlots: enrichedSlots.length,
       slots: enrichedSlots,

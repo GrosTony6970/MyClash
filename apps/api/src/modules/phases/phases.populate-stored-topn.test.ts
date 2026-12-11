@@ -178,6 +178,68 @@ describe('a fill by overall rank forgets the stored N', () => {
   });
 });
 
+/** The bracket read's whole answer around its slots and its drift, the fill choice aside. */
+const READ_HEAD = {
+  phaseId: 'bracket-1',
+  phaseType: 'single_elim',
+  bracketSize: 8,
+  mainBracketSize: 8,
+  fighterCount: 0,
+  byeCount: 0,
+  byeSeedCount: 0,
+  playInMatchCount: 0,
+  hasPlayInRound: false,
+  rounds: 0,
+  wbRounds: null,
+  lbRounds: null,
+  autoAdvance: true,
+  grandFinalReset: false,
+  secondChanceTarget: 'gold',
+  bronzeMatch: false,
+  repechageEntrySize: null,
+  repechageEntryRound: 1,
+  seedingStrategy: 'snake',
+  bronzeSlotId: null,
+  totalSlots: 4,
+  hasPoolPhase: true,
+  poolsCompleted: true,
+};
+
+/** The bracket read without its slots and its drift: the rest is pinned whole. */
+const readHead = async ({ service }: World) => {
+  const { slots, seedingDrift, ...head } = (await service.getTournamentBracket(T))!;
+  expect(slots).toHaveLength(4);
+  expect(seedingDrift).toBeDefined();
+  return head;
+};
+
+describe('the bracket read sends the stored fill choice (Call 3)', () => {
+  it('stored top 3: the mode and the N, beside the rest of the answer', async () => {
+    // Base: neither key; the page's form started at "Overall" and an empty box.
+    expect(await readHead(world({ config: TOP_3 }))).toEqual({
+      ...READ_HEAD,
+      populateSeedingMode: 'top-n-per-pool',
+      populateTopNPerPool: 3,
+    });
+  });
+
+  it('stored by overall rank: the mode, and no N', async () => {
+    expect(await readHead(world({ config: { populateSeedingMode: 'overall' } }))).toEqual({
+      ...READ_HEAD,
+      populateSeedingMode: 'overall',
+      populateTopNPerPool: null,
+    });
+  });
+
+  it('a bracket never filled: both null', async () => {
+    expect(await readHead(world())).toEqual({
+      ...READ_HEAD,
+      populateSeedingMode: null,
+      populateTopNPerPool: null,
+    });
+  });
+});
+
 describe('a fill that names its N', () => {
   it('stored 3, the button with top 2: the top 2 seated and 2 stored', async () => {
     const w = world({ config: TOP_3 });

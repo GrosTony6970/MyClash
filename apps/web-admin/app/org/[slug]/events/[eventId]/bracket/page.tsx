@@ -98,6 +98,9 @@ interface BracketResult {
   repechageEntrySize?: number | null;
   repechageEntryRound?: number | null;
   seedingStrategy?: string;
+  /** The last fill's choice, which the next automatic re-fill reuses; null: never filled. */
+  populateSeedingMode: 'overall' | 'top-n-per-pool' | null;
+  populateTopNPerPool: number | null;
   bronzeSlotId?: string | null;
   totalSlots: number;
   /** The slots as the bracket read declares them. */
@@ -387,6 +390,8 @@ export default function BracketPage() {
   // operator has not saved yet, so the form follows the server only when the
   // SAVED value itself changes.
   const savedPodiumRef = useRef<string | null>(null);
+  // The saved fill choice the fill form last took, by the same rule (Race 2).
+  const savedPopulateRef = useRef<string | null>(null);
   const [configSaving, setConfigSaving] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
 
@@ -489,6 +494,8 @@ export default function BracketPage() {
     setExistingBracket(false);
     setEditPodium(podiumFromBracket({}));
     savedPodiumRef.current = null;
+    // So Tournament B takes its own stored fill choice, even one equal to A's.
+    savedPopulateRef.current = null;
     setTournamentWeapon(null);
     setRedColor('red');
     setBlueColor('blue');
@@ -518,12 +525,15 @@ export default function BracketPage() {
         if (JSON.stringify(saved) !== savedPodiumRef.current) {
           adoptSavedPodium(savedPodiumRef, setEditPodium, saved);
         }
+        adoptSavedPopulate(savedPopulateRef, setPopulateMode, setPopulateTopN, data);
       } else {
         // Gone on the server, deleted here or by another organiser: the 30 s
         // re-read (ruling 110a) is how this page learns it.
         setBracket(null);
         setBracketPhaseId(null);
         setExistingBracket(false);
+        // A bracket made again takes its own stored fill choice.
+        savedPopulateRef.current = null;
       }
     });
     return () => controller.abort();
@@ -735,12 +745,12 @@ export default function BracketPage() {
         else setError(discardFailureMessage(r, t, t('admin.common.generationFailed')));
         return;
       }
-
       const result = r.data;
       setBracket(result);
       setBracketPhaseId(result.phaseId);
       setExistingBracket(true);
       adoptSavedPodium(savedPodiumRef, setEditPodium, podiumFromBracket(result));
+      adoptSavedPopulate(savedPopulateRef, setPopulateMode, setPopulateTopN, result);
       // Aborts a re-read already on its way: its answer predates this write.
       refreshBracket();
     } finally {
@@ -2149,4 +2159,24 @@ function adoptSavedPodium(
 ): void {
   savedRef.current = JSON.stringify(saved);
   setForm(saved);
+}
+
+/**
+ * The fill form takes the stored fill choice, but only when the SAVED pair changed since it last
+ * took one (Race 2): a re-read with the same pair keeps a choice not pressed yet; a new pair (another
+ * organiser's fill) shows. No mode stored: "Overall", the server's own default.
+ */
+function adoptSavedPopulate(
+  savedRef: RefObject<string | null>,
+  setMode: (mode: 'overall' | 'top-n-per-pool') => void,
+  setTopN: (topN: number | '') => void,
+  bracket: Pick<BracketResult, 'populateSeedingMode' | 'populateTopNPerPool'>,
+): void {
+  const mode = bracket.populateSeedingMode;
+  const topN = bracket.populateTopNPerPool;
+  const saved = JSON.stringify({ mode, topN });
+  if (saved === savedRef.current) return;
+  savedRef.current = saved;
+  setMode(mode ?? 'overall');
+  setTopN(topN ?? '');
 }
