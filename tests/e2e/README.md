@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`62` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`63` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -138,6 +138,7 @@ the pass/fail record.
 | `60` | team women               | `E2E_CLEANUP`, `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_FIGHTER_B_EMAIL`, `E2E_FIGHTER_B_PASSWORD`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                 |
 | `61` | team seat weapons        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `62` | team out                 | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                   |
+| `63` | bracket fill and size    | `E2E_BRACKET_FILL`                                                                                                                                                                                                       |
 
 </div>
 
@@ -1711,6 +1712,25 @@ that turn it red.
 - Each test makes its own Event (the team ones published for the public pages), flipped to `test`
   after (or deleted with `E2E_CLEANUP=1`).
 
+## The stored fill and the size refusals (opt-in)
+
+`E2E_BRACKET_FILL=1 pnpm test:e2e:prod tests/e2e/63-bracket-fill-and-size.spec.ts` checks two
+bracket fixes of slice 9 (rulings 1373, 1379) on the bracket page and the server. The twelve
+Fighters (Ana to Noé) are invented. The spec header names the break that turns each step red.
+
+| step | what it proves                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------- |
+| 1    | a fill by the top 3 of each Pool, then a Pool bout fought again: the automatic re-fill keeps the 3, no banner       |
+| 2    | the page reloaded shows the stored choice: "Top-N per pool" and 3                                                   |
+| 3    | a fill by overall rank stores no N                                                                                  |
+| 4    | six still in: Generate refuses a qualify count of 8 and a bracket of 16, with their numbers; a bracket of 8 is made |
+| 5    | the bracket page says "Fighters still in: 6", and 8 typed in the qualify box leaves 6                               |
+
+- **The re-fill has run when the bout's answer comes back.** The scoring door awaits the automatic
+  fill, so step 1 reads the bracket once, with no poll.
+- Both tests use the run's Event: three Pools of four with a bracket of 8 made before any bout, and
+  a Tournament of six with no Pool.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1800,6 +1820,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 60  | The women rule and who may read it      | `60-team-women.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), fighter accounts    |
 | 61  | A weapon label per seat, tab to TV      | `61-team-seat-weapons.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 62  | A team out of its Tournament            | `62-team-out.spec.ts`               | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 63  | The stored fill and the size refusals   | `63-bracket-fill-and-size.spec.ts`  | opt-in (`E2E_BRACKET_FILL=1`); see above              |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
