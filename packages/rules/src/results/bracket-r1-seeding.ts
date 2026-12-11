@@ -49,8 +49,8 @@ export function parseSeed(ref: string | null | undefined): number | null {
  * labels and filled slots sequentially — collapsing ranks 1 & 2 (e.g. two pool
  * winners) into the same first-round match.
  *
- * A seed with no matching rank (fewer ranked fighters than bracket size) leaves
- * that side null — a bye for advanceByeSlots to handle.
+ * A seed with no matching rank leaves that side null: the bout waits for a side
+ * (a fill makes no bye; `advanceByeSlots` moves only a generator's `bye` side).
  */
 export function buildR1SeedingPlan(
   rankings: RankedEntrant[],
@@ -132,8 +132,8 @@ export function seedingSourceKind(
  * fighters land far apart in the flat list, so the bracket
  * pairing places them in opposite halves of the draw. Missing
  * rows (uneven pool sizes) are skipped, leaving the ranking
- * dense — downstream byes are produced when the flat list is
- * shorter than the bracket size.
+ * dense. A flat list shorter than the seats leaves the last
+ * seed sides empty, not byes.
  */
 export function buildCrossPoolSnakeRanking(pools: PoolRanking[], topN: number): RankedEntrant[] {
   const out: RankedEntrant[] = [];

@@ -957,11 +957,13 @@ describe('PhasesService', () => {
       const { service } = makeService({
         phases: { rows: [] },
         tournaments: { rows: [{ id: 'tournament-1', ...TF }] },
+        // 256 in: the builder's own bound refuses, not the count of the entrants still in.
+        registrations: { rows: qualifiers(256) },
       });
 
       await expect(
         service.generateBracket('tournament-1', { qualifyCount: 256 }, false),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('bracketSize must be <= 128 (got 256)');
     });
 
     it('creates bracket with correct structure for 8 fighters', async () => {
@@ -1092,6 +1094,7 @@ describe('PhasesService', () => {
         },
         matches: { rows: [] },
         tournaments: { rows: [{ id: 'tournament-1', event_id: null, ...TF }] },
+        registrations: { rows: qualifiers(18) },
       });
 
       const result = await service.generateBracket('tournament-1', { qualifyCount: 18 }, false);

@@ -62,6 +62,10 @@ async function generatedSlots(qualifyCount: number): Promise<SupabaseRow[]> {
   const db = mockSupabase(
     ...withStampedRules({
       tournaments: { rows: [tournament] },
+      // Five registered at Generate: a qualify count above them is refused (ruling 1373).
+      registrations: {
+        rows: FIVE.map((id) => ({ id, tournament_id: T, status: 'registered' })),
+      },
       phases: { rows: [], returning: { id: 'bracket-1' } },
       bracket_slots: { rows: [], returning: (_row, i) => ({ id: `new-${i}` }) },
       matches: { rows: [] },

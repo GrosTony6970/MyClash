@@ -53,7 +53,7 @@ import {
 } from './pool-entrant';
 import { teamDrawOf, teamPoolMap, type TeamOrder } from './team-pool-draw';
 import {
-  countActiveRegistrations,
+  countBracketEntrants,
   readPoolRegistrations,
   readRatedRegistrations,
   readTeamsForDraw,
@@ -97,7 +97,7 @@ import type { PopulateBracketDto } from './dto/populate-bracket.dto';
 // erased at runtime so the @Optional() param silently resolves to `undefined`.
 import { BracketAdvanceService } from './bracket-advance.service';
 import { placeholderMatchRow } from './bracket-placeholder-match';
-import { buildBracketShape } from './bracket-shape';
+import { buildBracketShape, refuseBracketAboveEntrants } from './bracket-shape';
 import {
   doubleElimConfigJson,
   doubleElimOptionsFromDto,
@@ -602,13 +602,10 @@ export class PhasesService {
     // read below has passed.
     const replaced = existing && force ? (existing as { id: string }).id : null;
 
-    const qualifyCount = dto.qualifyCount || (await this.countBracketEntrants(tournamentId, kind));
-
-    if (qualifyCount < 2) {
-      throw new BadRequestException(
-        `Need at least 2 ${kind === 'team' ? 'teams' : 'fighters'} to generate a bracket`,
-      );
-    }
+    // Ruling 1373: no qualify count above the entrants still in, no size where two byes meet.
+    const entrantsIn = await countBracketEntrants(this.supabase.service, tournamentId, kind);
+    refuseBracketAboveEntrants(dto, entrantsIn, kind === 'team' ? 'teams' : 'fighters');
+    const qualifyCount = dto.qualifyCount ?? entrantsIn;
 
     // R1 registration seeding is intentionally NOT applied here.
     // generateBracket creates the bracket STRUCTURE only; the
@@ -786,17 +783,6 @@ export class PhasesService {
     const kind = storedKind((tournamentRow as { entrant_kind?: unknown } | null)?.entrant_kind);
     if (kind === 'team') assertTeamBracket(bracket.phaseType, bracket.seedingStrategy);
     return { kind, organizationId };
-  }
-
-  /**
-   * How many entrants a bracket takes when the organiser names no count: the teams of a team
-   * Tournament that are in (ruling 1338), else the active Registrations.
-   */
-  private async countBracketEntrants(tournamentId: string, kind: EntrantKind): Promise<number> {
-    if (kind === 'team') {
-      return (await readTeamsForDraw(this.supabase.service, tournamentId)).length;
-    }
-    return countActiveRegistrations(this.supabase.service, tournamentId);
   }
 
   private async createInitialBracketMatches(

@@ -11,7 +11,8 @@ import { createTournamentSchema, rulesetCodeSchema } from '../../events/dto/even
 import { storedKind, type EntrantKind } from '../../events/tournament-kind';
 import { catalogWeaponName } from '../../fighters/weapon-catalog.util';
 import { generateBracketSchema, generatePoolsSchema } from '../../phases/dto/phases.dto';
-import { buildBracketShape } from '../../phases/bracket-shape';
+import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
+import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
@@ -175,13 +176,17 @@ export interface DraftBracketArgs {
 
 /**
  * A bracket Generate Bracket cannot build refuses in the builder's words ("bracketSize (8) must
- * be ≥ fighterCount (16)"). Only with `qualifyCount`: without it, the count is the Tournament's
- * registrations at Apply, which can change before then, so Apply asks.
+ * be ≥ fighterCount (16)"). The builder is given the count Generate gives it: the qualify count,
+ * else the entrants still in (Auto with a size of 4 and six in is refused here, as at Apply). With
+ * neither a count nor a size there is nothing to check: Apply builds for the entrants it reads.
  */
-function bracketShapeRefusal(args: DraftBracketArgs): McpRefusal | null {
-  if (args.qualifyCount === undefined) return null;
+function bracketShapeRefusal(
+  fighterCount: number | undefined,
+  args: DraftBracketArgs,
+): McpRefusal | null {
+  if (fighterCount === undefined) return null;
   try {
-    buildBracketShape(args.qualifyCount, args);
+    buildBracketShape(fighterCount, args);
     return null;
   } catch (refused) {
     if (!(refused instanceof BadRequestException)) throw refused;
@@ -204,6 +209,26 @@ function bracketKindRefusal(kind: EntrantKind, args: DraftBracketArgs): McpRefus
   }
 }
 
+/**
+ * Ruling 1373, in Generate Bracket's words (`refuseBracketAboveEntrants`, the check Generate runs):
+ * a qualify count above the entrants still in, or a size where two byes would meet. The count is
+ * the one at draft time: Apply reads it again and asks again. The 400's own period is dropped, so
+ * the refusal ends with one.
+ */
+function bracketEntrantsRefusal(
+  kind: EntrantKind,
+  args: DraftBracketArgs,
+  entrantsIn: number,
+): McpRefusal | null {
+  try {
+    refuseBracketAboveEntrants(args, entrantsIn, kind === 'team' ? 'teams' : 'fighters');
+    return null;
+  } catch (refused) {
+    if (!(refused instanceof BadRequestException)) throw refused;
+    return { refusal: `MyClash cannot build this bracket: ${refused.message.replace(/\.$/, '')}.` };
+  }
+}
+
 /** `draft_bracket`: the bracket of a Tournament that has none yet. */
 export async function draftBracket(
   args: DraftBracketArgs,
@@ -221,9 +246,19 @@ export async function draftBracket(
       refusal: `The Tournament "${args.tournament}" already has a bracket. Change it in MyClash.`,
     };
   }
-  const kindRefused = bracketKindRefusal(await tournamentKind(deps, found.tournamentId), args);
+  const kind = await tournamentKind(deps, found.tournamentId);
+  const kindRefused = bracketKindRefusal(kind, args);
   if (kindRefused) return kindRefused;
-  const shape = bracketShapeRefusal(args);
+  // The entrants still in, read only when Claude names a count or a size.
+  const entrantsIn =
+    args.qualifyCount === undefined && args.bracketSize === undefined
+      ? undefined
+      : await countBracketEntrants(deps.supabase.service, found.tournamentId, kind);
+  if (entrantsIn !== undefined) {
+    const entrantsRefused = bracketEntrantsRefusal(kind, args, entrantsIn);
+    if (entrantsRefused) return entrantsRefused;
+  }
+  const shape = bracketShapeRefusal(args.qualifyCount ?? entrantsIn, args);
   if (shape) return shape;
   const action = {
     kind: 'generate_bracket',
@@ -306,7 +341,9 @@ function registerDraftBracket(server: McpServer, caller: McpCaller, deps: McpToo
         '(`tournament`), `phaseType` single_elim (the default) or double_elim, `qualifyCount` ' +
         '(the top fighters who go through, 2 or more; default every registered fighter) and ' +
         '`bracketSize` (a power of 2, up to 128). A team Tournament takes single_elim only. ' +
-        'Refuses a Tournament that already has a bracket.' +
+        'Refuses a Tournament that already has a bracket. ' +
+        'Refuses a `qualifyCount` above the fighters or teams still in, and a `bracketSize` ' +
+        'above twice the field, where two byes would meet in the first round.' +
         TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: {

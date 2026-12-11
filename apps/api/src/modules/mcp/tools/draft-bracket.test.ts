@@ -11,6 +11,7 @@ import {
   id,
   LINK,
   PHASE,
+  registrationsOf,
   resetWorld,
   savedDraft,
   TOURNAMENT,
@@ -28,6 +29,17 @@ const READABLE = [
   },
 ];
 
+/** The reads of a draft that names neither a count nor a size, table by table in call order. */
+const BASE_READS = [
+  'feature_flags', // the maintenance switch
+  'events', // the Event by slug, then its organisation
+  'events',
+  'tournaments', // the Tournament by slug, then whether the caller can read it
+  'tournaments',
+  'phases', // a bracket already?
+  'tournaments', // its kind
+];
+
 function run(over: Partial<DraftBracketArgs> = {}) {
   const h = harness();
   const args = { event: 'fal-2026', tournament: 'longsword-open', qualifyCount: 16, ...over };
@@ -40,6 +52,13 @@ beforeEach(() => {
   world.decoys = [
     { id: id(23), tournament_id: id(21), type: 'double_elim' },
     { id: PHASE, tournament_id: TOURNAMENT, type: 'pool' },
+  ];
+  // Sixteen still in, so a qualify count of 16 passes the count (ruling 1373); a withdrawn one
+  // and another Tournament's are not counted.
+  world.registrations = [
+    ...registrationsOf(16),
+    { id: id(200), tournament_id: TOURNAMENT, status: 'withdrawn' },
+    { id: id(201), tournament_id: id(21), status: 'registered' },
   ];
   createDraftFromAction.mockResolvedValue(
     savedDraft({ draftType: 'bracket_plan', readable: READABLE }),
@@ -78,25 +97,56 @@ describe('draft_bracket saves one draft', () => {
     ]);
   });
 
-  it('naming no setting Claude did not give', async () => {
-    const { result } = run({ qualifyCount: undefined });
+  it('naming no setting Claude did not give, and reading no count', async () => {
+    const { h, result } = run({ qualifyCount: undefined });
     await result;
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([{ kind: 'generate_bracket', tournamentId: TOURNAMENT }]);
+    // The base's reads: no count without a count or a size.
+    expect(queriedTables(h.supabase.from)).toEqual(BASE_READS);
   });
 
-  it('with a size but no count: the count is the registrations at Apply, and Apply asks', async () => {
-    const { result } = run({ qualifyCount: undefined, bracketSize: 12 });
+  it('with a qualify count: the count of the Registrations still in, read once', async () => {
+    const { h, result } = run();
+    await result;
+    expect(queriedTables(h.supabase.from)).toEqual([
+      ...BASE_READS,
+      'registrations', // its page and the empty one
+      'registrations',
+    ]);
+    expect(selectsFor(h.supabase.from, 'registrations')).toEqual(['id', 'id']);
+    expect(filtersFor(h.supabase.from, 'registrations', 'eq')).toEqual([
+      ['tournament_id', TOURNAMENT],
+      ['tournament_id', TOURNAMENT],
+    ]);
+    expect(filtersFor(h.supabase.from, 'registrations', 'in')).toEqual([
+      ['status', ['registered', 'checked_in']],
+      ['status', ['registered', 'checked_in']],
+    ]);
+  });
+
+  // Ruling 1373 reverses "with a size but no count, Apply asks": the count is read now, and the
+  // builder is given it, as Generate gives it the entrants still in.
+  it('with a size but no count: the count is read, and the draft is saved', async () => {
+    const { h, result } = run({ qualifyCount: undefined, bracketSize: 16 });
     expect(await result).toEqual({ draft: READABLE, link: LINK, status: 'ready' });
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([
-      { kind: 'generate_bracket', tournamentId: TOURNAMENT, bracketSize: 12 },
+      { kind: 'generate_bracket', tournamentId: TOURNAMENT, bracketSize: 16 },
     ]);
+    expect(selectsFor(h.supabase.from, 'registrations')).toEqual(['id', 'id']);
   });
 
   // Call 25: the saved draft's own answer, the line the assistant page shows. No team id.
   it("of a team Tournament names the teams that break a team rule, from the saved draft's answer", async () => {
     world.entrantKind = 'team';
+    world.teams = Array.from({ length: 16 }, (_, i) => ({
+      id: id(300 + i),
+      tournament_id: TOURNAMENT,
+      seed: i + 1,
+      created_at: '2026-03-01T08:00:00.000Z',
+      out_status: null,
+    }));
     createDraftFromAction.mockResolvedValue(
       savedDraft({ draftType: 'bracket_plan', readable: READABLE, teamsBreakingRules: ['Lyon'] }),
     );
@@ -169,12 +219,80 @@ describe('draft_bracket refuses', () => {
       { qualifyCount: 8, bracketSize: 12, phaseType: 'double_elim' as const },
       'bracketSize must be a power of 2 (got 12)',
     ],
+    // No count: the builder is given the sixteen still in, as at Apply.
+    [{ qualifyCount: undefined, bracketSize: 12 }, 'bracketSize must be a power of 2 (got 12)'],
   ])('a bracket Generate Bracket cannot build: %o', async (shape, words) => {
     const { result } = run(shape);
     const answer = await result;
     expect(answer).toEqual({ refusal: `MyClash cannot build this bracket: ${words}.` });
     expectNoRawIds(answer);
     expect(createDraftFromAction).not.toHaveBeenCalled();
+  });
+
+  describe('a bracket above the entrants still in (ruling 1373), at once', () => {
+    beforeEach(() => {
+      world.registrations = registrationsOf(6);
+    });
+
+    it('qualify 8 with six in: in Generate Bracket words, one period, no draft', async () => {
+      const { result } = run({ qualifyCount: 8 });
+      const answer = await result;
+      expect(answer).toEqual({
+        refusal:
+          'MyClash cannot build this bracket: Only 6 are still in: a bracket cannot qualify 8. ' +
+          'Lower the qualify count, or leave it on Auto and pick a bracket size: the places above ' +
+          '6 are then byes.',
+      });
+      expectNoRawIds(answer);
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    });
+
+    it('a size of 16 with six in: two byes would meet, no draft', async () => {
+      const { result } = run({ qualifyCount: undefined, bracketSize: 16 });
+      expect(await result).toEqual({
+        refusal:
+          'MyClash cannot build this bracket: A bracket of 16 for 6 has a first-round bout ' +
+          'between two byes, and the bout after it would wait for ever. Pick a bracket size of 8 ' +
+          'or less.',
+      });
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    });
+
+    // Auto with a size: Generate builds for the six still in, and a bracket of 4 cannot hold them.
+    it('Auto, a size of 4 with six in: refused as Apply would, no draft', async () => {
+      const { result } = run({ qualifyCount: undefined, bracketSize: 4 });
+      expect(await result).toEqual({
+        refusal: 'MyClash cannot build this bracket: bracketSize (4) must be ≥ fighterCount (6).',
+      });
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    });
+
+    it('a team Tournament counts its teams still in', async () => {
+      world.entrantKind = 'team';
+      world.teams = ['lyon', 'paris', 'nice', 'metz'].map((name, i) => ({
+        id: id(310 + i),
+        tournament_id: TOURNAMENT,
+        seed: i + 1,
+        created_at: '2026-03-01T08:00:00.000Z',
+        out_status: name === 'lyon' ? 'withdrawn' : null,
+      }));
+      const { h, result } = run({ qualifyCount: 4 });
+      expect(await result).toEqual({
+        refusal:
+          'MyClash cannot build this bracket: Only 3 are still in: a bracket cannot qualify 4. ' +
+          'Lower the qualify count, or leave it on Auto and pick a bracket size: the places above ' +
+          '3 are then byes.',
+      });
+      expect(selectsFor(h.supabase.from, 'teams')).toEqual([
+        'id, seed, created_at',
+        'id, seed, created_at',
+      ]);
+      expect(filtersFor(h.supabase.from, 'teams', 'is')).toEqual([
+        ['out_status', null],
+        ['out_status', null],
+      ]);
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    });
   });
 
   it('a draft the shape check failed, with its errors and no link', async () => {

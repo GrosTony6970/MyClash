@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
+import type { EntrantKind } from '../events/tournament-kind';
 import type { DrawTeam } from './team-pool-draw';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -100,8 +101,8 @@ export async function readPoolRegistrations(
 }
 
 /**
- * How many Registrations a bracket takes when the organiser names no count: the active ones, the
- * same two statuses a Pool seats. There is no `done` status (migration 0078's CHECK). Every id is
+ * How many Registrations an individual bracket counts as still in: the active ones, the same two
+ * statuses a Pool seats. There is no `done` status (migration 0078's CHECK). Every id is
  * read, page after page, so the 1001st counts too.
  */
 export async function countActiveRegistrations(
@@ -120,6 +121,20 @@ export async function countActiveRegistrations(
     }),
   );
   return rows.length;
+}
+
+/**
+ * The entrants still in that a bracket takes: the teams of a team Tournament that are in (ruling
+ * 1338), else the active Registrations. Generate sizes an Auto bracket with it and refuses above it
+ * (ruling 1373); Claude's bracket draft asks it too.
+ */
+export async function countBracketEntrants(
+  db: SupabaseClient,
+  tournamentId: string,
+  kind: EntrantKind,
+): Promise<number> {
+  if (kind === 'team') return (await readTeamsForDraw(db, tournamentId)).length;
+  return countActiveRegistrations(db, tournamentId);
 }
 
 /** Every Registration of the Tournament, whatever its status, with its HEMA Ratings ids. */

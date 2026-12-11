@@ -232,6 +232,14 @@ describe('a switch to team between the kind check and the phase insert', () => {
       ...withStampedRules({
         tournaments: { rows: [tournament('individual')] },
         phases: phases(),
+        // Four in: the qualify count of 4 passes the count of the entrants still in.
+        registrations: {
+          rows: ['a', 'b', 'c', 'd'].map((id) => ({
+            id,
+            tournament_id: 't-1',
+            status: 'registered',
+          })),
+        },
       }),
     );
     const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };

@@ -80,8 +80,8 @@ describe('buildR1SeedingPlan', () => {
     ]);
   });
 
-  it('leaves a seed with no matching rank null (bye for advanceByeSlots)', () => {
-    // Only 7 ranked fighters: seed 8 has no rank → that side (s1.b) is a bye.
+  it('leaves a seed with no matching rank null (an empty side, not a bye)', () => {
+    // Only 7 ranked fighters: seed 8 has no rank → that side (s1.b) stays empty.
     const plan = buildR1SeedingPlan(ranks(7), slots8);
     expect(plan[0]).toEqual({ slotId: 's1', entrantAId: 'r1', entrantBId: null });
   });
@@ -202,7 +202,7 @@ describe('buildCrossPoolSnakeRanking', () => {
     ]);
   });
 
-  it('skips missing rows so uneven pool sizes become byes downstream', () => {
+  it('skips missing rows so uneven pool sizes leave the last seed sides empty', () => {
     const ranking = buildCrossPoolSnakeRanking(
       [
         {

@@ -37,7 +37,14 @@ export const world = {
   decoys: [] as SupabaseRow[],
   matches: [] as SupabaseRow[],
   lices: [] as SupabaseRow[],
+  /** Longsword Open's Registrations and teams: what a bracket draft counts as still in. */
+  registrations: [] as SupabaseRow[],
+  teams: [] as SupabaseRow[],
 };
+
+/** `n` Registrations of Longsword Open, each of `status`. */
+export const registrationsOf = (n: number, status = 'registered'): SupabaseRow[] =>
+  Array.from({ length: n }, (_, i) => ({ id: id(100 + i), tournament_id: TOURNAMENT, status }));
 
 const eventRow = (over: SupabaseRow): SupabaseRow => ({
   name: 'FAL 2026',
@@ -150,6 +157,8 @@ export function resetWorld(): void {
     decoys: DECOY_PHASES,
     matches: [...BOUTS],
     lices: [...LICES],
+    registrations: [],
+    teams: [],
   });
   assertOrgRole.mockReset().mockResolvedValue('admin');
   createDraftFromAction.mockReset().mockResolvedValue(savedDraft());
@@ -191,6 +200,8 @@ export function harness(domain: string | null = 'myclash.fr') {
     phases: { rows: [...world.decoys, ...world.phases] },
     matches: { rows: world.matches },
     lices: { rows: world.lices },
+    registrations: { rows: world.registrations },
+    teams: { rows: world.teams },
     weapon_catalog: {
       rows: [
         { name: 'Longsword', active: true },
