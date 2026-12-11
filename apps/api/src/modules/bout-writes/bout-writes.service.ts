@@ -6,8 +6,10 @@ import { captureApiException } from '../../common/observability/sentry';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 // Value imports ON PURPOSE: `import type` erases the DI metadata of a required parameter.
 import { FighterStatusService } from '../matches/fighter-status.service';
+import { MatchesService } from '../matches/matches.service';
 import { PhasesService } from '../phases/phases.service';
-import type { GeneratePoolsDto } from '../phases/dto/phases.dto';
+import type { CreateMatchDto } from '../matches/dto/matches.dto';
+import type { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
 import { SupabaseService } from '../supabase/supabase.service';
 import { TeamStatusService } from '../teams/team-status.service';
 
@@ -17,16 +19,33 @@ interface OutScope {
   kind: EntrantKind;
 }
 
+/** A phase's Tournament and its kind, as a scope read embeds them. */
+interface PhaseRow {
+  tournament_id: string;
+  tournaments: { entrant_kind?: unknown } | null;
+}
+
+const scopeOfPhase = (phase: PhaseRow): OutScope => ({
+  tournamentId: phase.tournament_id,
+  kind: storedKind(phase.tournaments?.entrant_kind),
+});
+
 /**
- * The one caller of the writers of Pool bouts (ruling 1375; the architecture call of slice 9).
- * Each wrapper sends the write, then re-checks the out entrants of the Tournament: an entrant
- * taken out or withdrawn while the write ran has its new bouts forfeited by their status's own
- * follow (Race 5: the status door and the writer each read after their own write, so the one that
- * runs second sees the other's). It lives above Phases, Matches and Teams: the follow reaches
- * `MatchCompletionService`, which injects `PhasesService`, so `PhasesService` cannot call it.
+ * The one caller of the writers of Pool bouts (ruling 1375; the architecture call of slice 9):
+ * Generate Pools, a seat added, moved or removed, and a bout made by hand. Each wrapper sends the
+ * write, then re-checks the out entrants of the Tournament: an entrant taken out or withdrawn while
+ * the write ran has its new bouts forfeited by their status's own follow (Races 5-8: the status
+ * door and the writer each read after their own write, so the one that runs second sees the
+ * other's). A Pool made again gives its bouts new ids, so a bout of an out entrant put back by
+ * hand there is forfeited again (ruling 1378). It lives above Phases, Matches and Teams: the
+ * follow reaches `MatchCompletionService`, which injects `PhasesService`, so `PhasesService`
+ * cannot call it. A source scan keeps every caller of the five writers here
+ * (`bout-writes.guard.test.ts`).
  *
  * A write that was refused follows nothing. A write that landed is never answered as an error:
- * a follow that fails is logged, reported, and answered as `outFollowFailed: true` (Call 27).
+ * a follow that fails is logged, reported, and answered as `outFollowFailed: true` (Call 27). The
+ * follow runs when the write changed nothing too (a seat edit answered `moved: false`): a seat
+ * edit sent again repairs a follow cut short.
  */
 @Injectable()
 export class BoutWritesService {
@@ -35,6 +54,7 @@ export class BoutWritesService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly phases: PhasesService,
+    private readonly matches: MatchesService,
     private readonly fighterStatus: FighterStatusService,
     private readonly teamStatus: TeamStatusService,
   ) {}
@@ -50,6 +70,50 @@ export class BoutWritesService {
     return { ...written, outFollowFailed };
   }
 
+  /**
+   * A seat added or moved: a team into a team Tournament's Pool, a Registration into an
+   * individual one's (exactly one, `AddPoolMemberDto`; the other kind is the writer's 409).
+   */
+  async addPoolMember(poolId: string, dto: AddPoolMemberDto, userId: string) {
+    const written =
+      dto.teamId !== undefined
+        ? await this.phases.addPoolTeam(poolId, dto.teamId, userId)
+        : // The schema takes exactly one of the two.
+          await this.phases.addPoolMember(poolId, dto.registrationId!, userId);
+    const outFollowFailed = await this.followOut(
+      `A seat edit of Pool ${poolId}`,
+      () => this.poolScope(poolId),
+      userId,
+    );
+    return { ...written, outFollowFailed };
+  }
+
+  /** A seat removed: `entrantId` is the seat's side key, read by the Tournament's kind. */
+  async removePoolMember(poolId: string, entrantId: string, userId: string) {
+    const written = await this.phases.removePoolMember(poolId, entrantId, userId);
+    const outFollowFailed = await this.followOut(
+      `A seat removal of Pool ${poolId}`,
+      () => this.poolScope(poolId),
+      userId,
+    );
+    return { ...written, outFollowFailed };
+  }
+
+  /**
+   * A bout made by hand (an individual Tournament only: the writer refuses a team one). Its
+   * answer is the row read at the insert: a bout the follow then forfeits still says `scheduled`
+   * there; a reader reads the bout again.
+   */
+  async createMatch(dto: CreateMatchDto, userId: string) {
+    const written = await this.matches.createMatch(dto);
+    const outFollowFailed = await this.followOut(
+      `A bout made by hand in phase ${dto.phaseId}`,
+      () => this.phaseScope(dto.phaseId),
+      userId,
+    );
+    return { ...written, outFollowFailed };
+  }
+
   /** The Tournament's kind, read after the write; null when the Tournament is gone. */
   private async tournamentScope(tournamentId: string): Promise<OutScope | null> {
     const { data, error } = await this.supabase.service
@@ -60,6 +124,28 @@ export class BoutWritesService {
     if (error) throw databaseFailed('the read of tournaments', error);
     if (!data) return null;
     return { tournamentId, kind: storedKind((data as { entrant_kind?: unknown }).entrant_kind) };
+  }
+
+  /** The Pool's Tournament and its kind, read after the write; null when the Pool is gone. */
+  private async poolScope(poolId: string): Promise<OutScope | null> {
+    const { data, error } = await this.supabase.service
+      .from('pools')
+      .select('phases!inner(tournament_id, tournaments!inner(entrant_kind))')
+      .eq('id', poolId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of pools', error);
+    return data ? scopeOfPhase((data as unknown as { phases: PhaseRow }).phases) : null;
+  }
+
+  /** The phase's Tournament and its kind, read after the write; null when the phase is gone. */
+  private async phaseScope(phaseId: string): Promise<OutScope | null> {
+    const { data, error } = await this.supabase.service
+      .from('phases')
+      .select('tournament_id, tournaments!inner(entrant_kind)')
+      .eq('id', phaseId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of phases', error);
+    return data ? scopeOfPhase(data as unknown as PhaseRow) : null;
   }
 
   /**

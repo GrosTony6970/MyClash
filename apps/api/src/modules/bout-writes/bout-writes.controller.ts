@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   HttpCode,
   HttpStatus,
   Param,
@@ -18,11 +20,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { assertCanManagePhase } from '../../common/auth/event-authz';
 import { assertCanManageTournament } from '../../common/auth/registration-authz';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
+import { CreateMatchDto } from '../matches/dto/matches.dto';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { GeneratePoolsDto } from '../phases/dto/phases.dto';
+import { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
 import { SupabaseService } from '../supabase/supabase.service';
 import { BoutWritesService } from './bout-writes.service';
 
@@ -30,7 +34,9 @@ import { BoutWritesService } from './bout-writes.service';
  * The routes that write Pool bouts, each through `BoutWritesService`, which re-checks the out
  * entrants after the write (ruling 1375). Paths, decorators and checks as they were where they
  * came from. The tag is the class's: with none there, Swagger tags every route "BoutWrites" on top
- * of its own (`autoTagControllers`), and a class tag and a method tag add up.
+ * of its own (`autoTagControllers`), and a class tag and a method tag add up. So the routes that
+ * came from the matches controller keep their tag in a class of their own,
+ * `BoutWritesMatchesController`, below.
  */
 @ApiTags('phases')
 @ApiBearerAuth()
@@ -82,5 +88,79 @@ export class BoutWritesController {
       'admin',
     );
     return this.boutWrites.generatePools(tournamentId, dto, force === 'true', userId);
+  }
+
+  /**
+   * POST /api/v1/pools/:poolId/members
+   *
+   * A Registration into an individual Tournament's Pool, or a team into a team Tournament's
+   * (exactly one, `AddPoolMemberDto`); the other kind is a 409.
+   */
+  @Post('pools/:poolId/members')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Add or move a registration or a team into a pool (org admin+)' })
+  @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
+  async addPoolMember(
+    @Param('poolId', ParseUUIDPipe) poolId: string,
+    @Body() dto: AddPoolMemberDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await resolveRequestUserId(req, this.supabase);
+    return this.boutWrites.addPoolMember(poolId, dto, userId);
+  }
+
+  /**
+   * DELETE /api/v1/pools/:poolId/members/:entrantId
+   *
+   * The entrant is the seat's side key: a Registration id in an individual Tournament, a team id
+   * in a team Tournament. The service reads it by the Tournament's kind.
+   */
+  @Delete('pools/:poolId/members/:entrantId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove a member from a pool back to unassigned (org admin+)' })
+  @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'entrantId', type: 'string', format: 'uuid' })
+  async removePoolMember(
+    @Param('poolId', ParseUUIDPipe) poolId: string,
+    @Param('entrantId', ParseUUIDPipe) entrantId: string,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await resolveRequestUserId(req, this.supabase);
+    return this.boutWrites.removePoolMember(poolId, entrantId, userId);
+  }
+}
+
+/** The bout made by hand, under the tag of the matches controller it came from. */
+@ApiTags('matches')
+@ApiBearerAuth()
+@Controller()
+export class BoutWritesMatchesController {
+  constructor(
+    private readonly boutWrites: BoutWritesService,
+    private readonly supabase: SupabaseService,
+    private readonly orgs: OrganizationsService,
+  ) {}
+
+  @Post('phases/:phaseId/matches')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a match (org admin+)' })
+  @ApiParam({ name: 'phaseId', type: 'string', format: 'uuid' })
+  async createMatch(
+    @Param('phaseId', ParseUUIDPipe) phaseId: string,
+    @Body() dto: CreateMatchDto,
+    @Req() req: FastifyRequest,
+  ) {
+    // The summary claimed "(org admin+)" and nothing enforced it — the same
+    // shape `scheduleMatch` carried, and the same fix. Two faults, both
+    // here: the handler also ignored its own path parameter and wrote whatever
+    // phase the BODY named, so authorizing the path alone would have checked one
+    // event and written to another. The phase is pinned first, then checked.
+    if (dto.phaseId !== phaseId) {
+      throw new BadRequestException('phaseId in the body must match the phase in the path');
+    }
+    const userId = await resolveRequestUserId(req, this.supabase);
+    await assertCanManagePhase({ supabase: this.supabase, orgs: this.orgs }, phaseId, userId);
+    return this.boutWrites.createMatch(dto, userId);
   }
 }

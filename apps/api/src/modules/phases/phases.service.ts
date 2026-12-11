@@ -3066,9 +3066,11 @@ export class PhasesService {
       .maybeSingle();
     if (error) throw databaseFailed('the read of teams', error);
     if (!team) throw new BadRequestException(`Team ${teamId} not found`);
-    // An out team takes no Pool seat, as an out Fighter (ruling 1338). The race, not closed: a
+    // An out team takes no Pool seat, as an out Fighter (ruling 1338). The race (Race 6): a
     // take-out that lands between this read and the seat write seats a team that is out, and its
-    // new bouts miss the take-out's forfeits. `addPoolMember` has the same window for a Fighter.
+    // new bouts miss the take-out's forfeits. It is closed by the follow after the write
+    // (`BoutWritesService`, ruling 1375), which forfeits them. `addPoolMember` has the same window
+    // for a Fighter, closed the same way.
     if (teamOutStatusOf((team as { out_status: unknown }).out_status) !== null) {
       throw new BadRequestException({
         code: 'team_is_out',

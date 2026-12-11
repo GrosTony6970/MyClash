@@ -162,8 +162,9 @@ export default function PoolsPage() {
   // UI state
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A Generate taken whose follow of the out entrants failed (Call 27): said on every tab until the
-  // next Generate taken or a Tournament switch. A refused Generate leaves it: the bouts are as said.
+  // A Generate or a seat edit taken whose follow of the out entrants failed (Call 27): said on every
+  // tab until the next one taken or a Tournament switch. A refused one leaves it: the bouts are as
+  // said.
   const [outFollowFailed, setOutFollowFailed] = useState(false);
   const [showForceConfirm, setShowForceConfirm] = useState(false);
   // How many fought bouts a forced regeneration would delete; null = not asked.
@@ -506,13 +507,16 @@ export default function PoolsPage() {
     setEditBusy(true);
     setError(null);
     try {
-      const first = await apiRequest(apiUrl, path, init);
+      // One field of a taken answer is read, `outFollowFailed` (Call 27), as after a Generate.
+      const send = () => apiRequest<{ outFollowFailed?: boolean }>(apiUrl, path, init);
+      const first = await send();
       const again = mayBeHalfDone(first);
-      const r = again ? await apiRequest(apiUrl, path, init) : first;
+      const r = again ? await send() : first;
       const ok = handlePoolEditResult(
         r,
         (failure) => seatRefusal(failure, t) ?? failureMessage(failure, t, t(words.seatEditFailed)),
       );
+      if (r.ok) setOutFollowFailed(r.data.outFollowFailed === true);
       if (again && !ok) addHalfDoneWords();
       await loadPools(selectedTournament);
       await checkConflicts();
@@ -695,8 +699,8 @@ export default function PoolsPage() {
           <UncheckedFightersNotice />
         </div>
       )}
-      {/* A Generate taken whose follow of the out entrants failed (Call 27). On every tab: a
-          taken Generate opens the Matches tab. */}
+      {/* A Generate or a seat edit taken whose follow of the out entrants failed (Call 27). On
+          every tab: a taken Generate opens the Matches tab. */}
       {outFollowFailed && (
         <div
           role="alert"

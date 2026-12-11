@@ -52,8 +52,9 @@ export interface Followed extends TakenOut {
  * team out with Matches not forfeited: no retry repairs it (a press for the stored status is
  * refused), Bring back then Take out does (Call 84 step 3); when the Tournament is full, Bring back
  * is refused (ruling 1366): raise its maximum, or take another team out, first. A Take out that
- * lands while "Generate Pools" runs (after its read of the teams, before its insert) finds no bout
- * to forfeit; Generate's own follow after its last insert forfeits them (`followOutTeams`).
+ * lands while a Pool writer runs ("Generate Pools", a seat added, moved or removed: after its read
+ * of the teams, before its insert) finds no bout to forfeit; the writer's own follow after its
+ * last insert forfeits them (`followOutTeams`, through `BoutWritesService`): that window is closed.
  */
 @Injectable()
 export class TeamStatusService {

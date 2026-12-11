@@ -7,7 +7,7 @@
  * as Marc's press landing after the writer's draw read and before its insert (Race 5).
  */
 import { FFAMHE_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
-import { vi } from 'vitest';
+import { vi, type Mock, type MockInstance } from 'vitest';
 import {
   mockSupabase,
   queriedTables,
@@ -17,6 +17,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { fighterStatusOver, statusCollaborators } from '../matches/fighter-status.fixtures';
+import type { FighterStatusService } from '../matches/fighter-status.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 import { PhasesService } from '../phases/phases.service';
@@ -44,7 +45,7 @@ export const SCHEDULED = {
   end_reason: null,
 };
 /** The columns a bout insert leaves to their default. */
-const UNFOUGHT = {
+export const UNFOUGHT = {
   swiss_round_id: null,
   red_registration_id: null,
   red_team_id: null,
@@ -55,6 +56,26 @@ const UNFOUGHT = {
   ended_at: null,
   end_reason: null,
 };
+
+/** Lyon's status record on one of its bouts, whole, written for Marc: the other team wins 6-0. */
+export const lyonsRecord = (bout: SupabaseRow) => ({
+  match_id: bout['id'],
+  tournament_id: T,
+  forfeiting_registration_id: null,
+  forfeiting_team_id: 'lyon',
+  winner_registration_id: null,
+  winner_team_id: bout['red_team_id'] === 'lyon' ? bout['blue_team_id'] : bout['red_team_id'],
+  reason: 'voluntary',
+  score_policy: 'fixed_loss',
+  forfeiting_score: 0,
+  opponent_score: 6,
+  can_continue: false,
+  auto_created: true,
+  parent_forfeit_id: null,
+  previous_match_state: SCHEDULED,
+  by_user_id: USER,
+  staff_account_id: null,
+});
 
 type Kind = 'team' | 'individual';
 export interface WorldOptions {
@@ -106,7 +127,7 @@ function entrants(kind: Kind, late: () => boolean): Record<string, TableSeed> {
 }
 
 /** The Tournament, its Event and the built-in penalty ruleset. */
-function tournamentTables(kind: Kind): Record<string, TableSeed> {
+export function tournamentTables(kind: Kind): Record<string, TableSeed> {
   return {
     tournaments: {
       rows: [
@@ -167,8 +188,19 @@ function boutTables(
   };
 }
 
+/** What `owners` gives: its type named, as an export's must be. */
+interface Owners {
+  teams: TeamStatusService;
+  fighters: FighterStatusService;
+  settle: MockInstance<FighterStatusService['settle']>;
+  completion: {
+    onMatchCompleted: Mock<(matchId: string) => Promise<boolean>>;
+    onBoutPutBack: Mock<(matchId: string) => Promise<undefined>>;
+  };
+}
+
 /** The status owners over `db`: the team's real, the Fighter's real with its settle spied. */
-function owners(db: ReturnType<typeof mockSupabase>) {
+export function owners(db: ReturnType<typeof mockSupabase>): Owners {
   const completion = {
     onMatchCompleted: vi.fn(async (_matchId: string) => false),
     onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
@@ -211,7 +243,7 @@ export function boutWritesWorld(kind: Kind, opts: WorldOptions = {}) {
     readsOfWriter = db.from.mock.calls.length;
     return answer;
   });
-  const service = new BoutWritesService(db as never, phases, fighters, teams);
+  const boutWrites = new BoutWritesService(db as never, phases, {} as never, fighters, teams);
   const dto = kind === 'team' ? ({ poolCount: 1, teamSpread: 'seed' } as const) : { poolCount: 1 };
   return {
     db,
@@ -221,6 +253,6 @@ export function boutWritesWorld(kind: Kind, opts: WorldOptions = {}) {
     completion,
     bouts: back.bouts,
     afterWriter: () => queriedTables(db.from).slice(readsOfWriter),
-    generate: () => service.generatePools(T, dto, false, USER),
+    generate: () => boutWrites.generatePools(T, dto, false, USER),
   };
 }

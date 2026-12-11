@@ -33,7 +33,7 @@ import { MatchesService } from './matches.service';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { OrganizationsService } from '../organizations/organizations.service';
-import { assertCanManagePhase, assertCanManagePool } from '../../common/auth/event-authz';
+import { assertCanManagePool } from '../../common/auth/event-authz';
 import {
   canReadMatch,
   canReadPhase,
@@ -53,7 +53,6 @@ import {
   RoundPressDto,
   CreateExchangeDto,
   CreateMatchForfeitDto,
-  CreateMatchDto,
   EditExchangeDto,
   ResetMatchDto,
   ScheduleMatchDto,
@@ -136,32 +135,6 @@ export class MatchesController {
   async getMatchSummary(@Param('id', ParseUUIDPipe) id: string, @Req() req: FastifyRequest) {
     if (!(await this.canReadBout(req, id))) throw matchNotFound();
     return this.matches.getMatchSummary(id);
-  }
-
-  @Post('phases/:phaseId/matches')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create a match (org admin+)' })
-  @ApiParam({ name: 'phaseId', type: 'string', format: 'uuid' })
-  async createMatch(
-    @Param('phaseId', ParseUUIDPipe) phaseId: string,
-    @Body() dto: CreateMatchDto,
-    @Req() req: FastifyRequest,
-  ) {
-    // The summary claimed "(org admin+)" and nothing enforced it — the same
-    // shape `scheduleMatch` below carried, and the same fix. Two faults, both
-    // here: the handler also ignored its own path parameter and wrote whatever
-    // phase the BODY named, so authorizing the path alone would have checked one
-    // event and written to another. The phase is pinned first, then checked.
-    if (dto.phaseId !== phaseId) {
-      throw new BadRequestException('phaseId in the body must match the phase in the path');
-    }
-    await assertCanManagePhase(
-      { supabase: this.supabase, orgs: this.orgs },
-      phaseId,
-      await resolveRequestUserId(req, this.supabase),
-    );
-    return this.matches.createMatch(dto);
   }
 
   @Patch('matches/:id/status')

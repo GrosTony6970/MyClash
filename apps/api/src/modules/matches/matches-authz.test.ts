@@ -1,5 +1,6 @@
 /**
- * Two routes in the matches module that must authorize a SPECIFIC way. The
+ * Two routes of the matches module that must authorize a SPECIFIC way (the
+ * second, `createMatch`, lives in `bout-writes.controller.ts` since slice 9). The
  * general rule — every handler reaches something that can refuse the caller —
  * moved to `common/auth/route-authz.test.ts` on 2026-09-18, which reads every
  * controller and follows the calls into the services. This file is its origin.
@@ -84,7 +85,11 @@ describe('matches module authorization', () => {
   });
 
   it('creates a match under the phase in the path, and checks that phase', () => {
-    const handler = allHandlers().find((h) => h.name === 'createMatch');
+    // The route moved to the one caller of the Pool writers (slice 9, ruling 1375).
+    const file = join(MODULE_DIR, '..', 'bout-writes', 'bout-writes.controller.ts');
+    const handler = handlersIn(file, readFileSync(file, 'utf8')).find(
+      (h) => h.name === 'createMatch',
+    );
     expect(handler, 'createMatch not found in the controller').toBeDefined();
     expect(handler!.text).toMatch(/assertCanManagePhase\(/);
     // The body carries its own phaseId and the handler used to write THAT while

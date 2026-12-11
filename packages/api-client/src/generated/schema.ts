@@ -2404,7 +2404,7 @@ export interface paths {
     get: operations['MatchesController_listByPhase'];
     put?: never;
     /** Create a match (org admin+) */
-    post: operations['MatchesController_createMatch'];
+    post: operations['BoutWritesMatchesController_createMatch'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3667,40 +3667,6 @@ export interface paths {
     put: operations['PhasesController_setPoolRefereeRoleAssignment'];
     post?: never;
     delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/pools/{poolId}/members': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Add or move a registration or a team into a pool (org admin+) */
-    post: operations['PhasesController_addPoolMember'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/pools/{poolId}/members/{entrantId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Remove a member from a pool back to unassigned (org admin+) */
-    delete: operations['PhasesController_removePoolMember'];
     options?: never;
     head?: never;
     patch?: never;
@@ -7201,6 +7167,40 @@ export interface paths {
     /** Generate pool phase with Berger round-robin matches */
     post: operations['BoutWritesController_generatePools'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pools/{poolId}/members': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add or move a registration or a team into a pool (org admin+) */
+    post: operations['BoutWritesController_addPoolMember'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pools/{poolId}/members/{entrantId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove a member from a pool back to unassigned (org admin+) */
+    delete: operations['BoutWritesController_removePoolMember'];
     options?: never;
     head?: never;
     patch?: never;
@@ -11884,21 +11884,6 @@ export interface components {
       queueBacklogWarn?: number;
       queueBacklogCrit?: number;
     };
-    CreateMatchDto: {
-      /** Format: uuid */
-      phaseId: string;
-      /** Format: uuid */
-      poolId?: string;
-      /** Format: uuid */
-      liceId?: string;
-      /** Format: uuid */
-      redRegistrationId: string;
-      /** Format: uuid */
-      blueRegistrationId: string;
-      /** Format: date-time */
-      scheduledAt?: string;
-      matchNumberLabel?: string;
-    };
     UpdateMatchStatusDto: {
       /** @enum {string} */
       status: 'completed';
@@ -12128,12 +12113,6 @@ export interface components {
       /** Format: uuid */
       refereeId: string | null;
       confirm?: boolean;
-    };
-    AddPoolMemberDto: {
-      /** Format: uuid */
-      registrationId?: string;
-      /** Format: uuid */
-      teamId?: string;
     };
     GenerateBracketDto: {
       /** @enum {string} */
@@ -13199,6 +13178,27 @@ export interface components {
       /** Format: uuid */
       liceId?: string;
       discardScoredResults?: number;
+    };
+    AddPoolMemberDto: {
+      /** Format: uuid */
+      registrationId?: string;
+      /** Format: uuid */
+      teamId?: string;
+    };
+    CreateMatchDto: {
+      /** Format: uuid */
+      phaseId: string;
+      /** Format: uuid */
+      poolId?: string;
+      /** Format: uuid */
+      liceId?: string;
+      /** Format: uuid */
+      redRegistrationId: string;
+      /** Format: uuid */
+      blueRegistrationId: string;
+      /** Format: date-time */
+      scheduledAt?: string;
+      matchNumberLabel?: string;
     };
     CreateTeamDto: {
       name: string;
@@ -17676,7 +17676,7 @@ export interface operations {
       };
     };
   };
-  MatchesController_createMatch: {
+  BoutWritesMatchesController_createMatch: {
     parameters: {
       query?: never;
       header?: never;
@@ -19467,49 +19467,6 @@ export interface operations {
         'application/json': components['schemas']['PoolRefereeRoleDto'];
       };
     };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  PhasesController_addPoolMember: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        poolId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['AddPoolMemberDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  PhasesController_removePoolMember: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        poolId: string;
-        entrantId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
     responses: {
       200: {
         headers: {
@@ -24755,6 +24712,49 @@ export interface operations {
       };
       /** @description Pool phase already exists (use ?force=true) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  BoutWritesController_addPoolMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        poolId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AddPoolMemberDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  BoutWritesController_removePoolMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        poolId: string;
+        entrantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };

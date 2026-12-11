@@ -113,6 +113,8 @@
     // The one caller of the Pool writers over a database that reads its writes back (slice 9).
     // It imports vitest.
     "src/modules/bout-writes/bout-writes.fixtures.ts",
+    // Its seat edits over seats and bouts that read the writes back (slice 9). It imports vitest.
+    "src/modules/bout-writes/bout-writes.seats.fixtures.ts",
     // The real resolver over the built-ins, handed to the scorer by its tests
     // (ruleset versions slice). Imported by tests and nothing else.
     "src/modules/matches/built-in-resolver.fixtures.ts",

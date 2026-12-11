@@ -3,7 +3,7 @@ import { MatchesModule } from '../matches/matches.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PhasesModule } from '../phases/phases.module';
 import { TeamsModule } from '../teams/teams.module';
-import { BoutWritesController } from './bout-writes.controller';
+import { BoutWritesController, BoutWritesMatchesController } from './bout-writes.controller';
 import { BoutWritesService } from './bout-writes.service';
 
 @Module({
@@ -11,7 +11,7 @@ import { BoutWritesService } from './bout-writes.service';
   // reaches `MatchCompletionService`, which injects `PhasesService`, so the writer cannot call
   // it from below. Nothing these four import reaches this module back.
   imports: [PhasesModule, MatchesModule, TeamsModule, OrganizationsModule],
-  controllers: [BoutWritesController],
+  controllers: [BoutWritesController, BoutWritesMatchesController],
   providers: [BoutWritesService],
   exports: [BoutWritesService],
 })

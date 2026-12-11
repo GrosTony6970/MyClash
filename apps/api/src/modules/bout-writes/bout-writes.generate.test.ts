@@ -14,9 +14,8 @@ import {
   supabaseChain,
   writesTo,
   type ChainResult,
-  type SupabaseRow,
 } from '../../common/testing/supabase-chain';
-import { boutWritesWorld, NOW, RULES, SCHEDULED, T, USER } from './bout-writes.fixtures';
+import { boutWritesWorld, lyonsRecord, NOW, RULES, T, USER } from './bout-writes.fixtures';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 const reported = vi.mocked(captureApiException);
@@ -31,26 +30,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-});
-
-/** Lyon's status record on a new bout, whole: the other team wins it 6-0. */
-const lyonsRecord = (bout: SupabaseRow) => ({
-  match_id: bout['id'],
-  tournament_id: T,
-  forfeiting_registration_id: null,
-  forfeiting_team_id: 'lyon',
-  winner_registration_id: null,
-  winner_team_id: bout['red_team_id'] === 'lyon' ? bout['blue_team_id'] : bout['red_team_id'],
-  reason: 'voluntary',
-  score_policy: 'fixed_loss',
-  forfeiting_score: 0,
-  opponent_score: 6,
-  can_continue: false,
-  auto_created: true,
-  parent_forfeit_id: null,
-  previous_match_state: SCHEDULED,
-  by_user_id: USER,
-  staff_account_id: null,
 });
 
 /** `tournaments` answers `answer` once the writer has inserted its bouts: the scope read. */
