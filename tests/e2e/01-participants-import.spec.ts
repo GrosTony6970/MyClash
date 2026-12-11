@@ -22,7 +22,8 @@ import { isolateRoster } from './_roster';
  */
 const LOCAL_CSV = 'tests/e2e/fixtures/participants.local.csv';
 const SAMPLE_CSV = 'tests/e2e/fixtures/participants.sample.csv';
-const CSV = process.env.E2E_PARTICIPANTS_CSV ?? (existsSync(LOCAL_CSV) ? LOCAL_CSV : SAMPLE_CSV);
+// `||`, not `??`: `.env.e2e.example` leaves E2E_PARTICIPANTS_CSV blank, and dotenv sets it to ''.
+const CSV = process.env.E2E_PARTICIPANTS_CSV || (existsSync(LOCAL_CSV) ? LOCAL_CSV : SAMPLE_CSV);
 
 test('import participants from a CSV file', async ({ page }) => {
   const { orgSlug, eventId } = runContext();
