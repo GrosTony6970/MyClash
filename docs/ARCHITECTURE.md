@@ -6700,7 +6700,7 @@ The production stack is defined in [`infra/docker-compose.prod.yml`](../infra/do
 
 | Service             | Container                   | Image / Build                              | Role                                                                                                                                       |
 | ------------------- | --------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `traefik`           | `myclash-traefik`           | `traefik:v3.7.10`                          | TLS termination (Let's Encrypt), label-based routing, dashboard at `traefik.${DOMAIN}`.                                                    |
+| `traefik`           | `myclash-traefik`           | `traefik:v3.8.2`                           | TLS termination (Let's Encrypt), label-based routing, dashboard at `traefik.${DOMAIN}`.                                                    |
 | `db`                | `myclash-db`                | `supabase/postgres:17.6.1.160`             | Primary Postgres + Supabase init scripts (auth, realtime, postgrest roles). ICU `fr-FR`.                                                   |
 | `redis`             | `myclash-redis`             | `redis:8-alpine3.23`                       | Cache + BullMQ queue + pub/sub. 512 MB max, appendonly.                                                                                    |
 | `supabase-auth`     | `myclash-supabase-auth`     | `supabase/gotrue:v2.198.0`                 | Email magic link + Google OAuth. JWT TTL 3600 s. Served at `/auth/v1`.                                                                     |

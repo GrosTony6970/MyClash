@@ -38,7 +38,7 @@
 services:
   # ── Reverse proxy ────────────────────────────────────────────────
   traefik:
-    image: traefik:v3.7.10
+    image: traefik:v3.8.2
     container_name: myclash-dev-traefik
     restart: unless-stopped
     ports:
