@@ -86,7 +86,7 @@ export const ROUND_CODE_INPUTS = `phases(config_json,tournaments(weapon)),${ROUN
 
 /**
  * Round code from a raw `matches` row: the name a bout shows to people
- * (`LSW-P4-M1`), never its stored label (`L1-PD-M01`). The row must carry
+ * (`LSW-P4-M01`), never its stored label (`L1-PD-M01`). The row must carry
  * `phases(config_json,tournaments(weapon))` and {@link ROUND_CODE_EMBEDS}; a
  * missing embed drops that segment of the code without an error.
  *
