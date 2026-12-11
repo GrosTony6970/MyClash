@@ -2,9 +2,10 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   // A component test mounts React: Next's tsconfig says "jsx": "preserve", which oxc honours
-  // unless told otherwise, and `@/…` is Next's alias, not Vite's (apps/web-admin's config says
-  // why at length). Such a test asks for its DOM itself (`@vitest-environment jsdom`); the
-  // rest run in Node.
+  // unless told otherwise (apps/web-admin's config says why at length). `@/…` is the
+  // tsconfig's `paths`, which Vite reads only with `tsconfigPaths`; the tsconfig now holds
+  // the test files too, so the alias resolves in them as in the code. Such a test asks for
+  // its DOM itself (`@vitest-environment jsdom`); the rest run in Node.
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: { tsconfigPaths: true },
   test: {

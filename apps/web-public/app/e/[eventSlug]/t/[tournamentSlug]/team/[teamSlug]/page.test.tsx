@@ -6,7 +6,6 @@ import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import type { PublicTeamPage } from '@myclash/types/public-team';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../../../src/i18n/I18nProvider';
 import TeamPage, { generateMetadata } from './page';
 import { TeamPageRefresh } from './TeamPageRefresh';

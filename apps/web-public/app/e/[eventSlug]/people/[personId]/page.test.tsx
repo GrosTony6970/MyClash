@@ -6,7 +6,6 @@ import { apiRequest, fetchMe } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { en } from '@myclash/i18n';
 import { ToastProvider } from '@myclash/ui';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import PersonProfilePage from './page';
 

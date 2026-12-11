@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { Translator } from '@myclash/ui';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../src/i18n/I18nProvider';
 import { WhoScoredTable, type WhoScoredRow } from './WhoScoredTable';
 

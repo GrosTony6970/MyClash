@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBoutFlow } from '@myclash/ui';
 import type * as Ui from '@myclash/ui';
 import { DEFAULT_MATCH_FORMAT_CONFIG, type MatchFormatConfig } from '@myclash/types';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchLiveView } from './match-live-view';
 import { mapMatchRow, type MatchSummary } from './match-row';

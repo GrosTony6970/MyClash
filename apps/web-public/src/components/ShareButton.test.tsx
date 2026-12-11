@@ -3,7 +3,6 @@ import { Activity, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '@myclash/i18n';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../i18n/I18nProvider';
 import { ShareButton } from './ShareButton';
 

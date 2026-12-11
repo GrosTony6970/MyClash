@@ -15,9 +15,6 @@
  * max-warnings 0, so the fetch-then-setState alternative would not lint.
  */
 
-// Relative, not the `@/` alias: web-public has no vitest config, so vitest
-// resolves neither tsconfig paths nor Next's alias, and this module is unit
-// tested. Same reason EventFilterBar reaches for '../../src/i18n/I18nProvider'.
 import { getPublicApiUrl } from '../../src/lib/api-url';
 
 export type FollowsStatus = 'loading' | 'ready' | 'anonymous';

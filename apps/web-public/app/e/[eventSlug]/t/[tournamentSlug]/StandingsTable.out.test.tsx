@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { StandingsTable } from './StandingsTable';
 import { StandingsView } from './StandingsView';

@@ -2,7 +2,6 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../../src/i18n/I18nProvider';
 import type { WorkshopGridBlock as BlockModel } from '../_lib/workshop-grid-data';
 import { WorkshopGridBlock } from './WorkshopGridBlock';

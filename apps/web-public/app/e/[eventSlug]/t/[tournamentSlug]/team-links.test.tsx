@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { MedalPodium } from '@myclash/ui';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { FinalRankingTab } from './FinalRankingTab';
 import { StandingsTable } from './StandingsTable';

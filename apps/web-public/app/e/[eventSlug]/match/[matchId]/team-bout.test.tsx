@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { accentClassFor, type Penalty } from '@myclash/ui';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchLiveView } from './match-live-view';
 import { mapMatchRow, type MatchSummary } from './match-row';

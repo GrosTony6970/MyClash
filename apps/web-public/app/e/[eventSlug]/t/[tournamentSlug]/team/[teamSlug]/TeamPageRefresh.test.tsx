@@ -23,7 +23,6 @@ const wire = vi.hoisted(() => {
   return { bindings: new Map<string, unknown>(), refresh, router: { refresh } };
 });
 
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 vi.mock('../../../../../../../src/lib/supabase-browser', () => ({
   useRealtimeWithFallback: (opts: Binding) => {
     wire.bindings.set(opts.filter, opts);

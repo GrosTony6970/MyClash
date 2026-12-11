@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accentClassFor } from '@myclash/ui';
 import type { BracketSideWire } from '@myclash/types/bracket-side';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { BracketLive } from './BracketLive';
 import { FinalRankingTab } from './FinalRankingTab';

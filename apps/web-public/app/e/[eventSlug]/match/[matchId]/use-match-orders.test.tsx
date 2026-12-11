@@ -21,7 +21,6 @@ const wire = vi.hoisted(() => ({
   status: null as ((status: string) => void) | null,
 }));
 
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 vi.mock('../../../../../src/lib/supabase', () => {
   const channel = {
     on: (_kind: string, spec: Record<string, string>, handler: (payload: unknown) => void) => {

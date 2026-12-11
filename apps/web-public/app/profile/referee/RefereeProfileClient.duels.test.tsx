@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchRenewingLogin } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-// Relative: this app's tsconfig leaves test files out, and Vite applies its `@/` to the files it holds.
 import { I18nProvider } from '../../../src/i18n/I18nProvider';
 import type { RefereeHistoryEntry } from '../../../src/lib/referee-tree';
 import { RefereeProfileClient } from './RefereeProfileClient';

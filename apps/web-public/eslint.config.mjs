@@ -13,9 +13,8 @@ import noRawApiFetchRule from '../../eslint-rules/no-raw-api-fetch.mjs';
 
 export default tseslint.config(
   ...rootConfig,
-  // Test files run under vitest (esbuild handles TS) and are excluded
-  // from tsconfig — so eslint with parserOptions.project can't parse
-  // them. Skip them at the lint boundary.
+  // Typed lint would hold tests to the product's literal-string rule; they
+  // are type-checked through tsconfig. Skip them at the lint boundary.
   { ignores: ['**/*.test.ts', '**/*.test.tsx'] },
   {
     plugins: {
