@@ -40,16 +40,17 @@ export function discardFailureMessage(
  * schedule draft whose bout overlaps another on its piste is refused with
  * `schedule_collision`: the placement owner's own sentence names a bout by id.
  * A bracket draft bigger than the field is refused as on the bracket page
- * (`bracketSizeRefusal`, ruling 1373), and one the bracket form refuses by
- * `bracket_draft_invalid` with its field (`bracketDraftRefusal`).
+ * (`bracketSizeRefusal`, ruling 1373), and a bracket or Pools draft its form
+ * refuses by `bracket_draft_invalid` or `pools_draft_invalid` with its field
+ * (`draftFormRefusal`).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
   t: Translate,
   fallback: string,
 ): string | null {
-  const bracketRefusal = bracketSizeRefusal(failure, t) ?? bracketDraftRefusal(failure, t);
-  if (bracketRefusal) return bracketRefusal;
+  const formRefusal = bracketSizeRefusal(failure, t) ?? draftFormRefusal(failure, t);
+  if (formRefusal) return formRefusal;
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }
@@ -59,25 +60,41 @@ export function applyFailureMessage(
   return rejectFailureMessage(failure, t, fallback);
 }
 
-/** Each field the bracket form refuses in a draft, by the name the API gives it. */
-const DRAFT_FIELDS: Readonly<Record<string, string>> = {
-  phaseType: 'organizer.aiAssistant.bracketDraftField.phaseType',
-  qualifyCount: 'organizer.aiAssistant.bracketDraftField.qualifyCount',
-  bracketSize: 'organizer.aiAssistant.bracketDraftField.bracketSize',
-  poolPhaseId: 'organizer.aiAssistant.bracketDraftField.poolPhaseId',
+/** Per refusal code, the form's sentence and each field it refuses, by the name the API gives it. */
+const DRAFT_FORMS: Readonly<
+  Record<string, { sentence: string; fields: Readonly<Record<string, string>> }>
+> = {
+  bracket_draft_invalid: {
+    sentence: 'organizer.aiAssistant.bracketDraftInvalid',
+    fields: {
+      phaseType: 'organizer.aiAssistant.bracketDraftField.phaseType',
+      qualifyCount: 'organizer.aiAssistant.bracketDraftField.qualifyCount',
+      bracketSize: 'organizer.aiAssistant.bracketDraftField.bracketSize',
+      poolPhaseId: 'organizer.aiAssistant.bracketDraftField.poolPhaseId',
+    },
+  },
+  pools_draft_invalid: {
+    sentence: 'organizer.aiAssistant.poolsDraftInvalid',
+    fields: {
+      poolCount: 'organizer.aiAssistant.poolsDraftField.poolCount',
+      targetSize: 'organizer.aiAssistant.poolsDraftField.targetSize',
+      seed: 'organizer.aiAssistant.poolsDraftField.seed',
+    },
+  },
 };
 
 /**
- * A bracket draft whose field the bracket form refuses (`bracket-draft-request.ts`): the
- * sentence with the field in words. Null for any other answer, and for a field this list does
- * not name: the API's own sentence then stays.
+ * A bracket or Pools draft whose field its form refuses (`bracket-draft-request.ts`,
+ * `pools-draft-request.ts`): the form's sentence with the field in words. Null for any other
+ * answer, and for a field the list does not name: the API's own sentence then stays.
  */
-function bracketDraftRefusal(failure: ApiFailure, t: Translate): string | null {
-  if (failure.kind !== 'http' || failureCode(failure) !== 'bracket_draft_invalid') return null;
+function draftFormRefusal(failure: ApiFailure, t: Translate): string | null {
+  const code = failureCode(failure);
+  if (failure.kind !== 'http' || !code || !Object.hasOwn(DRAFT_FORMS, code)) return null;
+  const { sentence, fields } = DRAFT_FORMS[code]!;
   const field = failure.details?.['field'];
-  const key =
-    typeof field === 'string' && Object.hasOwn(DRAFT_FIELDS, field) ? DRAFT_FIELDS[field] : null;
-  return key ? t('organizer.aiAssistant.bracketDraftInvalid', { field: t(key) }) : null;
+  const key = typeof field === 'string' && Object.hasOwn(fields, field) ? fields[field] : null;
+  return key ? t(sentence, { field: t(key) }) : null;
 }
 
 /**

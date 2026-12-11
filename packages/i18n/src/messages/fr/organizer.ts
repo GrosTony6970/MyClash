@@ -1688,6 +1688,13 @@ export const organizer = {
       bracketSize: 'la taille du tableau',
       poolPhaseId: 'la phase de poules',
     },
+    poolsDraftInvalid:
+      "Ce brouillon ne respecte pas le formulaire des poules : vérifiez {field}. Rien n'a été appliqué, et le brouillon reste ouvert.",
+    poolsDraftField: {
+      poolCount: 'le nombre de poules',
+      targetSize: 'la taille des poules',
+      seed: 'le numéro de tirage',
+    },
     rejectSuccess: 'Brouillon rejeté.',
     rejectError: 'Impossible de rejeter le brouillon.',
     preview: 'Aperçu du brouillon',

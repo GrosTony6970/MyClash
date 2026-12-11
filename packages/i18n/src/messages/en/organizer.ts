@@ -1679,6 +1679,13 @@ export const organizer = {
       bracketSize: 'the bracket size',
       poolPhaseId: 'the Pool phase',
     },
+    poolsDraftInvalid:
+      'This draft does not fit the Pools form: check {field}. Nothing was applied, and the draft stays open.',
+    poolsDraftField: {
+      poolCount: 'the number of Pools',
+      targetSize: 'the Pool size',
+      seed: 'the draw number',
+    },
     rejectSuccess: 'Draft rejected.',
     rejectError: 'Could not reject draft.',
     preview: 'Draft preview',

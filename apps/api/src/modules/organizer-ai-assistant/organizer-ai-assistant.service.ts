@@ -28,6 +28,7 @@ import { draftsOfTeamFighters } from './unchecked-fighters';
 import { draftsBreakingTeamRules } from './broken-teams';
 import { teamSpreadFields } from './team-spread-fields';
 import { bracketDraftFault, bracketDraftRequest } from './bracket-draft-request';
+import { poolsDraftFault, poolsDraftNumbers } from './pools-draft-request';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
 import { storedReason } from '../../common/log-reason';
@@ -439,11 +440,11 @@ export class OrganizerAIAssistantService {
     if (closed) throw draftClosed(closed);
     if (draft.status !== 'ready') throw new BadRequestException('Only ready drafts can be applied');
 
-    // A bracket draft saved before the form check existed is refused here, by its code, before
-    // the claim: refused, it stays open (ruling 997). The validation below would refuse it too, in
-    // English only.
+    // A bracket or Pools draft saved before its form check is refused here by its code, before the
+    // claim, so it stays open (ruling 997); the validation below would refuse it in English only.
     for (const action of draft.proposed_actions_json) {
       if (action['kind'] === 'generate_bracket') bracketDraftRequest(action);
+      if (action['kind'] === 'generate_pools') poolsDraftNumbers(action);
     }
     // A draft saved before an id check existed is refused here, before any read with its ids. The
     // check also lower-cases the ids in place, so every read below names them as the rows do.
@@ -645,25 +646,27 @@ export class OrganizerAIAssistantService {
         String(action['tournamentId']),
       ]);
       const kind = await this.tournamentKind(eventId, String(action['tournamentId']));
+      // The numbers as the Pools form takes them (`pools-draft-request.ts`).
+      const { poolCount, targetSize, seed } = poolsDraftNumbers(action);
       const result = await this.boutWrites.generatePools(
         String(action['tournamentId']),
         {
-          poolCount: this.optionalNumber(action['poolCount']),
-          targetSize: this.optionalNumber(action['targetSize']),
+          poolCount,
+          targetSize,
           // A team Tournament takes a spread, and the draw seed only with `random`; it takes no
           // club or rating rule (`teamDrawOf` refuses each). Absent keys, not `undefined` ones.
           ...(kind === 'team'
-            ? teamSpreadFields(action['teamSpread'], this.optionalNumber(action['seed']))
+            ? teamSpreadFields(action['teamSpread'], seed)
             : {
                 enforceSchoolSeparation: this.optionalBoolean(action['enforceSchoolSeparation']),
                 enforceSkillBalance: this.optionalBoolean(action['enforceSkillBalance']),
-                seed: this.optionalNumber(action['seed']),
+                seed,
               }),
           // NEVER read `discardScoredResults` from `action`.
           //
-          // Every other field here is plumbed straight from the model's output,
-          // because the worst a wrong one does is make badly-shaped pools an
-          // operator can regenerate. This one is different: it accepts the
+          // Every other field here comes from the model's output (its numbers
+          // within the form's rules), because the worst a wrong one does is make
+          // badly-shaped pools an operator can regenerate. This one is different: it accepts the
           // PERMANENT deletion of fought bouts and their exchanges. Plumbing it
           // would let a confused or prompt-injected model destroy results with
           // no human in the loop, and the failure leaves nothing to recover from.
@@ -835,6 +838,8 @@ export class OrganizerAIAssistantService {
       if (action['poolCount'] === undefined && action['targetSize'] === undefined) {
         errors.push('Pool draft requires poolCount or targetSize');
       }
+      const fault = poolsDraftFault(action);
+      if (fault) errors.push(fault);
     } else if (kind === 'generate_bracket') {
       if (!this.nonEmpty(action['tournamentId'])) {
         errors.push('Bracket draft tournamentId is required');
@@ -1044,10 +1049,6 @@ export class OrganizerAIAssistantService {
 
   private nonEmpty(value: unknown): value is string {
     return typeof value === 'string' && value.trim().length > 0;
-  }
-
-  private optionalNumber(value: unknown): number | undefined {
-    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
   }
 
   private optionalBoolean(value: unknown): boolean | undefined {

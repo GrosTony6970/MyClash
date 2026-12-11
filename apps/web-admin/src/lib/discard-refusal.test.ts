@@ -171,6 +171,40 @@ describe('a bracket draft the bracket form refuses, at Apply', () => {
   });
 });
 
+/** A Pools draft the Pools form refuses: the same shape, the Pools form's words. */
+describe('a Pools draft the Pools form refuses, at Apply', () => {
+  const say = (lang: 'en' | 'fr', field: string) =>
+    applyFailureMessage(
+      refused(400, 'pools_draft_invalid', { field }),
+      createTranslator(getMessages(lang)),
+      'fallback',
+    );
+
+  it('says each field in words, in English', () => {
+    const words = (field: string) =>
+      `This draft does not fit the Pools form: check ${field}. Nothing was applied, and the ` +
+      'draft stays open.';
+    expect(say('en', 'poolCount')).toBe(words('the number of Pools'));
+    expect(say('en', 'targetSize')).toBe(words('the Pool size'));
+    expect(say('en', 'seed')).toBe(words('the draw number'));
+  });
+
+  it('says each field in words, in French', () => {
+    const words = (field: string) =>
+      `Ce brouillon ne respecte pas le formulaire des poules : vérifiez ${field}. Rien n'a été ` +
+      'appliqué, et le brouillon reste ouvert.';
+    expect(say('fr', 'poolCount')).toBe(words('le nombre de poules'));
+    expect(say('fr', 'targetSize')).toBe(words('la taille des poules'));
+    expect(say('fr', 'seed')).toBe(words('le numéro de tirage'));
+  });
+
+  it('a field of the other form, or none: the API’s own sentence', () => {
+    expect(say('en', 'qualifyCount')).toBe('An English sentence from the API.');
+    const bare = refused(400, 'pools_draft_invalid');
+    expect(applyFailureMessage(bare, t, 'fallback')).toBe('An English sentence from the API.');
+  });
+});
+
 describe('foughtBoutsAtStake', () => {
   it('reads the count of the refusal that asks for the discard', () => {
     const failure = refused(409, 'scored_bouts_would_be_discarded', { scoredMatches: 3 });
