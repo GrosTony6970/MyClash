@@ -73,7 +73,11 @@ const STATIC_ROUTES: ReadonlyArray<{
   { path: '/fighters', priority: 0.6, changeFrequency: 'daily' },
 ];
 
-/** Parse an ISO date without throwing on the junk a nullable column can hold. */
+/**
+ * Parse an ISO date without throwing on a malformed or older network answer.
+ * The date columns are NOT NULL DATE (0001, 0223); `SitemapSources` still admits
+ * null, a missing field and any string, because it types what a fetch returned.
+ */
 function toDate(value: string | null | undefined): Date | undefined {
   if (!value) return undefined;
   const parsed = new Date(value);
