@@ -162,6 +162,9 @@ export default function PoolsPage() {
   // UI state
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A Generate taken whose follow of the out entrants failed (Call 27): said on every tab until the
+  // next Generate taken or a Tournament switch. A refused Generate leaves it: the bouts are as said.
+  const [outFollowFailed, setOutFollowFailed] = useState(false);
   const [showForceConfirm, setShowForceConfirm] = useState(false);
   // How many fought bouts a forced regeneration would delete; null = not asked.
   const [foughtAtStake, setFoughtAtStake] = useState<number | null>(null);
@@ -271,6 +274,7 @@ export default function PoolsPage() {
     // in for this one's until (or, on a failed read, after) the load lands.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the per-Tournament view on a switch, before the fetch below
     setPools(null);
+    setOutFollowFailed(false);
     void loadPools(selectedTournament, controller.signal);
     // Checked whenever a Tournament's pools load, not only after an edit here:
     // a referee set on a Match or a bout moved on the grid makes a clash without
@@ -321,10 +325,9 @@ export default function PoolsPage() {
         discard,
       });
 
-      // The response body is deliberately unread: the GET endpoint below is
-      // the source of truth for the full Pool[] shape (members included), and
-      // the generate POST returns a "matchCount only" summary.
-      const r = await apiRequest(
+      // One field of the answer is read, `outFollowFailed` (Call 27): the GET endpoint below is the
+      // source of truth for the full Pool[] shape (members included).
+      const r = await apiRequest<{ outFollowFailed?: boolean }>(
         apiUrl,
         `/api/v1/tournaments/${selectedTournament}/generate-pools${force ? '?force=true' : ''}`,
         { method: 'POST', body },
@@ -338,6 +341,7 @@ export default function PoolsPage() {
       }
 
       setExistingPhase(true);
+      setOutFollowFailed(r.data.outFollowFailed === true);
       await loadPools(selectedTournament);
 
       // Check conflicts
@@ -689,6 +693,16 @@ export default function PoolsPage() {
       {activeTab !== 'standings' && seatKind === 'team' && teamListUnchecked(teamList) && (
         <div className="mb-4">
           <UncheckedFightersNotice />
+        </div>
+      )}
+      {/* A Generate taken whose follow of the out entrants failed (Call 27). On every tab: a
+          taken Generate opens the Matches tab. */}
+      {outFollowFailed && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm text-warning"
+        >
+          {t('admin.common.outFollowFailed')}
         </div>
       )}
       {/* The teams that break a team rule (Call 23), on the tab that generates: it blocks nothing. */}

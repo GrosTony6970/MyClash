@@ -13,7 +13,7 @@ describe('POST tournaments/:id/populate-bracket', () => {
       populateBracket: vi.fn(async () => ({ phaseId: 'p-1', slotsSeeded: 4, moved: true })),
     };
     const supabase = { getAuthUser: vi.fn(async () => ({ id: 'user-1' })) };
-    const controller = new PhasesController(phases as never, supabase as never, {} as never);
+    const controller = new PhasesController(phases as never, supabase as never);
 
     const answer = await controller.populateBracket(
       TOURNAMENT,

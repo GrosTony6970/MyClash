@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AIUsageService } from '../ai-usage/ai-usage.service';
+import { BoutWritesService } from '../bout-writes/bout-writes.service';
 import { EventsService } from '../events/events.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PhasesService } from '../phases/phases.service';
@@ -214,6 +215,7 @@ export class OrganizerAIAssistantService {
     private readonly phases: PhasesService,
     private readonly placement: MatchPlacementService,
     private readonly refereeBoard: AssignmentBoardService,
+    private readonly boutWrites: BoutWritesService,
   ) {}
 
   async createDraft(eventId: string, actorUserId: string, dto: CreateOrganizerAIDraftDto) {
@@ -643,7 +645,7 @@ export class OrganizerAIAssistantService {
         String(action['tournamentId']),
       ]);
       const kind = await this.tournamentKind(eventId, String(action['tournamentId']));
-      const result = await this.phases.generatePools(
+      const result = await this.boutWrites.generatePools(
         String(action['tournamentId']),
         {
           poolCount: this.optionalNumber(action['poolCount']),

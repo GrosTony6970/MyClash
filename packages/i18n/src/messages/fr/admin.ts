@@ -654,6 +654,8 @@ export const admin = {
     networkError: 'Erreur réseau',
     noData: 'Aucune donnée.',
     orgNameRequired: "Nom de l'organisation requis",
+    outFollowFailed:
+      "Enregistré, mais les combats de poule non disputés d'un participant sorti n'ont pas tous été déclarés forfaits. Réintégrez ce participant, puis sortez-le à nouveau.",
     passwordMinLength: 'Le mot de passe ne respecte pas les exigences',
     poolGenerationFailed: 'Échec de la génération des poules.',
     poolLockedScoringStarted:

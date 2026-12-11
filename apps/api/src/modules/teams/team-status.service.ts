@@ -11,12 +11,14 @@ import type { BoutDeps } from '../matches/fighter-bouts';
 import type { ForfeitVoidActor } from '../matches/forfeit-void';
 import { bringBackRecords, takeOutBouts, type TakenOut } from '../matches/out-bouts';
 import { forfeitRulesRefusal, teamForfeitRules } from '../penalties/forfeit-rules-in-force';
+import { inOutOrder } from '../phases/out-entrants';
 import type { SetTeamOutDto } from './dto/teams.dto';
 import { runningTeamBouts } from './team-bout-running';
 import { refuseBackWhileFull } from './team-cap';
 import {
   liveStatusRecords,
   outOpponentTeams,
+  outTeamsOf,
   readTeamOut,
   teamOutCause,
   teamSideOf,
@@ -50,8 +52,8 @@ export interface Followed extends TakenOut {
  * team out with Matches not forfeited: no retry repairs it (a press for the stored status is
  * refused), Bring back then Take out does (Call 84 step 3); when the Tournament is full, Bring back
  * is refused (ruling 1366): raise its maximum, or take another team out, first. A Take out that
- * lands while "Generate Pools" runs (after its read of the teams, before its insert) leaves the
- * same state, the follow having found no bout: the same repair, or regenerate the Pools. Named.
+ * lands while "Generate Pools" runs (after its read of the teams, before its insert) finds no bout
+ * to forfeit; Generate's own follow after its last insert forfeits them (`followOutTeams`).
  */
 @Injectable()
 export class TeamStatusService {
@@ -103,6 +105,47 @@ export class TeamStatusService {
       forfeited: followed.forfeited,
       broughtBack: followed.broughtBack,
     };
+  }
+
+  /**
+   * After a Pool writer (ruling 1375, through `BoutWritesService`): every team out of the
+   * Tournament follows its status again, so a Pool bout written under a team already out is
+   * forfeited, and one put back by hand on a Pool remade since is forfeited too (ruling 1378). The
+   * race (Race 5): a Take out writes the status, then its follow reads the bouts; a writer inserts
+   * its bouts, then this reads the status; whichever runs second sees the other's write. The teams
+   * follow in the order they went out (ruling 131). A team whose follow throws is logged and kept,
+   * the others still follow, then one hand-off; then it throws, naming the teams that did not
+   * follow and a hand-off that failed. Nobody out: one read, and nothing else.
+   */
+  async followOutTeams(tournamentId: string, actor: ForfeitVoidActor): Promise<void> {
+    const out = await outTeamsOf(this.supabase.service, tournamentId);
+    if (out.length === 0) return;
+    const rules = await this.rulesOf(tournamentId);
+    const merged: Followed = { forfeited: 0, boutPerUnit: new Map(), broughtBack: 0, putBack: [] };
+    const failed: string[] = [];
+    for (const team of inOutOrder(out)) {
+      try {
+        const followed = await this.follow(team, rules, actor);
+        this.tookOut(merged, followed);
+        merged.broughtBack += followed.broughtBack;
+        merged.putBack.push(...followed.putBack);
+      } catch (error) {
+        this.logger.error(`Team ${team.id} did not follow a Pool write`, (error as Error).stack);
+        failed.push(`${team.name}: ${(error as Error).message}`);
+      }
+    }
+    try {
+      await this.handOn(merged);
+    } catch (error) {
+      // Kept beside the teams that did not follow: thrown alone, it would drop their names.
+      this.logger.error(`The Pools were not handed on after a Pool write`, (error as Error).stack);
+      failed.push(`the hand-off: ${(error as Error).message}`);
+    }
+    if (failed.length > 0) {
+      throw new Error(
+        `The out teams of Tournament ${tournamentId} did not all follow: ${failed.join('; ')}`,
+      );
+    }
   }
 
   /** Call 84 steps 3 to 6, and Bring back's place under the cap (ruling 1366), before any write. */

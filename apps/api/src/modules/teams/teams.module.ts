@@ -17,7 +17,9 @@ import { TeamStatusService } from './team-status.service';
   // HemaRatingsModule gives the members write `HemaRatingsService`, to freeze ratings (slice 7a);
   // it imports BullMQ's queue and OrganizationsModule only.
   // PhasesModule gives the team status door `MatchCompletionService`, and FrozenResultsModule its
-  // over-Event guard (slice 8, Call 84): no cycle, nothing imports this module but the app's root.
+  // over-Event guard (slice 8, Call 84). It exports `TeamStatusService` to `BoutWritesModule`
+  // (the follow after a Pool write, slice 9), the only module above it besides the app's root:
+  // nothing this module imports reaches either (`module-graph.test.ts`).
   imports: [
     OrganizationsModule,
     MatchesModule,
@@ -27,5 +29,6 @@ import { TeamStatusService } from './team-status.service';
   ],
   controllers: [TeamsController, PublicTeamsController],
   providers: [TeamsService, TeamCompositionService, PublicTeamsService, TeamStatusService],
+  exports: [TeamStatusService],
 })
 export class TeamsModule {}

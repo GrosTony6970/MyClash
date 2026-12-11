@@ -19,7 +19,7 @@ const phases = {
 };
 const supabase = { getAuthUser: vi.fn(() => Promise.resolve({ id: OWNER })) };
 const req = { headers: { authorization: 'Bearer token' } };
-const controller = new PhasesController(phases as never, supabase as never, {} as never);
+const controller = new PhasesController(phases as never, supabase as never);
 
 beforeEach(() => {
   vi.clearAllMocks();

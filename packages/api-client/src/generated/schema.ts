@@ -3603,23 +3603,6 @@ export interface paths {
     patch: operations['LeagueMembershipRequestsController_review'];
     trace?: never;
   };
-  '/api/v1/tournaments/{tournamentId}/generate-pools': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Generate pool phase with Berger round-robin matches */
-    post: operations['PhasesController_generatePools'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/pools/{poolId}': {
     parameters: {
       query?: never;
@@ -7206,6 +7189,178 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/generate-pools': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate pool phase with Berger round-robin matches */
+    post: operations['BoutWritesController_generatePools'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the teams of a team Tournament */
+    get: operations['TeamsController_list'];
+    put?: never;
+    /** Create a team (slug from its name; size defaults to the Tournament) */
+    post: operations['TeamsController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a team (409 while a bout names it) */
+    delete: operations['TeamsController_remove'];
+    options?: never;
+    head?: never;
+    /** Save a team's name, colour, seed, or remove its logo */
+    patch: operations['TeamsController_update'];
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/members': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs; 409 team_composition when it breaks a team rule not accepted) */
+    put: operations['TeamsController_replaceMembers'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable) */
+    post: operations['TeamsController_accept'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/out': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited; outStatus null brings it back: what its status forfeited comes back (409 team_status_changed, team_out_switch, team_withdraw_bout_running, team_back_full, forfeit_rules_invalid; an Event over: super admin only) */
+    patch: operations['TeamsController_setOut'];
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/refresh-ratings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Read every team member's rating again, before the draw (409 entrant_kind_mismatch, team_rules_unreadable, team_rule_no_rating, ratings_frozen_by_draw, hema_ratings_not_synced) */
+    post: operations['TeamsController_refreshRatings'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/logo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Upload a team logo (PNG, JPEG or WebP, 10 MB) */
+    post: operations['TeamsController_uploadLogo'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventSlug}/tournaments/{tournamentSlug}/teams': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public list of the teams of a team Tournament */
+    get: operations['PublicTeamsController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventSlug}/tournaments/{tournamentSlug}/teams/{teamSlug}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public page of a team: its members, its bouts and who scored */
+    get: operations['PublicTeamsController_page'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/events/{eventId}/my-schedule': {
     parameters: {
       query?: never;
@@ -8188,161 +8343,6 @@ export interface paths {
     put?: never;
     /** Declare the orders of both teams of a match, or start without them */
     post: operations['OrdersController_createMatchOrders'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List the teams of a team Tournament */
-    get: operations['TeamsController_list'];
-    put?: never;
-    /** Create a team (slug from its name; size defaults to the Tournament) */
-    post: operations['TeamsController_create'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams/{teamId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Delete a team (409 while a bout names it) */
-    delete: operations['TeamsController_remove'];
-    options?: never;
-    head?: never;
-    /** Save a team's name, colour, seed, or remove its logo */
-    patch: operations['TeamsController_update'];
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/members': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /** Save a team's size, seats, reserves and captain at once (409 by name; none while its bout runs; 409 team_composition when it breaks a team rule not accepted) */
-    put: operations['TeamsController_replaceMembers'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/accept': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable) */
-    post: operations['TeamsController_accept'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/out': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /** Take a team out of its Tournament, Withdrawn or Disqualified: its unfought Pool Matches are forfeited; outStatus null brings it back: what its status forfeited comes back (409 team_status_changed, team_out_switch, team_withdraw_bout_running, team_back_full, forfeit_rules_invalid; an Event over: super admin only) */
-    patch: operations['TeamsController_setOut'];
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams/refresh-ratings': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Read every team member's rating again, before the draw (409 entrant_kind_mismatch, team_rules_unreadable, team_rule_no_rating, ratings_frozen_by_draw, hema_ratings_not_synced) */
-    post: operations['TeamsController_refreshRatings'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/teams/{teamId}/logo': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Upload a team logo (PNG, JPEG or WebP, 10 MB) */
-    post: operations['TeamsController_uploadLogo'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/{eventSlug}/tournaments/{tournamentSlug}/teams': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Public list of the teams of a team Tournament */
-    get: operations['PublicTeamsController_list'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/{eventSlug}/tournaments/{tournamentSlug}/teams/{teamSlug}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Public page of a team: its members, its bouts and who scored */
-    get: operations['PublicTeamsController_page'];
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -12123,18 +12123,6 @@ export interface components {
       status: 'approved' | 'rejected';
       reviewNote?: string;
     };
-    GeneratePoolsDto: {
-      poolCount?: number;
-      targetSize?: number;
-      enforceSchoolSeparation?: boolean;
-      enforceSkillBalance?: boolean;
-      seed?: number;
-      /** @enum {string} */
-      teamSpread?: 'seed' | 'rating' | 'random';
-      /** Format: uuid */
-      liceId?: string;
-      discardScoredResults?: number;
-    };
     PoolRefereeRoleDto: {
       role: string;
       /** Format: uuid */
@@ -13200,6 +13188,67 @@ export interface components {
       /** @enum {string} */
       status?: 'ready' | 'rejected';
     };
+    GeneratePoolsDto: {
+      poolCount?: number;
+      targetSize?: number;
+      enforceSchoolSeparation?: boolean;
+      enforceSkillBalance?: boolean;
+      seed?: number;
+      /** @enum {string} */
+      teamSpread?: 'seed' | 'rating' | 'random';
+      /** Format: uuid */
+      liceId?: string;
+      discardScoredResults?: number;
+    };
+    CreateTeamDto: {
+      name: string;
+      size?: number;
+      color?: string | null;
+      seed?: number | null;
+    };
+    UpdateTeamDto: {
+      name?: string;
+      color?: string | null;
+      seed?: number | null;
+      logoUrl?: null;
+    };
+    ReplaceTeamMembersDto: {
+      size: number;
+      seats: {
+        position: number;
+        /** Format: uuid */
+        personId: string;
+      }[];
+      reserves: string[];
+      /** Format: uuid */
+      captainPersonId: string | null;
+      accept?: (
+        | 'size'
+        | 'reserves'
+        | 'club_same'
+        | 'club_mixed'
+        | 'women'
+        | 'member_rating'
+        | 'team_rating_total'
+      )[];
+    };
+    AcceptTeamRulesDto: {
+      kinds: (
+        | 'size'
+        | 'reserves'
+        | 'club_same'
+        | 'club_mixed'
+        | 'women'
+        | 'member_rating'
+        | 'team_rating_total'
+      )[];
+    };
+    SetTeamOutDto: {
+      /** @enum {string|null} */
+      outStatus: 'withdrawn' | 'disqualified' | null;
+      /** @enum {string|null} */
+      expected: 'withdrawn' | 'disqualified' | null;
+    };
     SchedulePlacementsDto: {
       placements: {
         /** Format: uuid */
@@ -13534,55 +13583,6 @@ export interface components {
       skip?: true;
       /** Format: uuid */
       replaces?: string | null;
-    };
-    CreateTeamDto: {
-      name: string;
-      size?: number;
-      color?: string | null;
-      seed?: number | null;
-    };
-    UpdateTeamDto: {
-      name?: string;
-      color?: string | null;
-      seed?: number | null;
-      logoUrl?: null;
-    };
-    ReplaceTeamMembersDto: {
-      size: number;
-      seats: {
-        position: number;
-        /** Format: uuid */
-        personId: string;
-      }[];
-      reserves: string[];
-      /** Format: uuid */
-      captainPersonId: string | null;
-      accept?: (
-        | 'size'
-        | 'reserves'
-        | 'club_same'
-        | 'club_mixed'
-        | 'women'
-        | 'member_rating'
-        | 'team_rating_total'
-      )[];
-    };
-    AcceptTeamRulesDto: {
-      kinds: (
-        | 'size'
-        | 'reserves'
-        | 'club_same'
-        | 'club_mixed'
-        | 'women'
-        | 'member_rating'
-        | 'team_rating_total'
-      )[];
-    };
-    SetTeamOutDto: {
-      /** @enum {string|null} */
-      outStatus: 'withdrawn' | 'disqualified' | null;
-      /** @enum {string|null} */
-      expected: 'withdrawn' | 'disqualified' | null;
     };
     SubscribeDto: {
       /** Format: uri */
@@ -19377,40 +19377,6 @@ export interface operations {
       };
     };
   };
-  PhasesController_generatePools: {
-    parameters: {
-      query?: {
-        /** @description Overwrite existing pool phase */
-        force?: boolean;
-      };
-      header?: never;
-      path: {
-        tournamentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['GeneratePoolsDto'];
-      };
-    };
-    responses: {
-      /** @description Pool phase created */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Pool phase already exists (use ?force=true) */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
   PhasesController_deletePool: {
     parameters: {
       query?: never;
@@ -24762,6 +24728,285 @@ export interface operations {
       };
     };
   };
+  BoutWritesController_generatePools: {
+    parameters: {
+      query?: {
+        /** @description Overwrite existing pool phase */
+        force?: boolean;
+      };
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GeneratePoolsDto'];
+      };
+    };
+    responses: {
+      /** @description Pool phase created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Pool phase already exists (use ?force=true) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateTeamDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_remove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateTeamDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_replaceMembers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceTeamMembersDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_accept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptTeamRulesDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_setOut: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetTeamOutDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_refreshRatings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_uploadLogo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        teamId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /** Format: binary */
+          file?: string;
+        };
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PublicTeamsController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventSlug: string;
+        tournamentSlug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PublicTeamsController_page: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventSlug: string;
+        tournamentSlug: string;
+        teamSlug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   MyScheduleController_getMySchedule: {
     parameters: {
       query?: never;
@@ -26345,251 +26590,6 @@ export interface operations {
     };
     responses: {
       201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_list: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateTeamDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_remove: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-        teamId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-        teamId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateTeamDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_replaceMembers: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-        teamId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ReplaceTeamMembersDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_accept: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-        teamId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['AcceptTeamRulesDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_setOut: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-        teamId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SetTeamOutDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_refreshRatings: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  TeamsController_uploadLogo: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-        teamId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'multipart/form-data': {
-          /** Format: binary */
-          file?: string;
-        };
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  PublicTeamsController_list: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventSlug: string;
-        tournamentSlug: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  PublicTeamsController_page: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventSlug: string;
-        tournamentSlug: string;
-        teamSlug: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
         headers: {
           [name: string]: unknown;
         };

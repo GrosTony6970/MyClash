@@ -132,7 +132,7 @@
     },
     "apps/api/src/modules/matches/fighter-status.service.ts": {
       "verdict": "individual-only",
-      "hits": 13,
+      "hits": 14,
       "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); the design names this file as one that must not gain a team path"
     },
     "apps/api/src/modules/matches/follow-rules-change.ts": {
@@ -331,11 +331,6 @@
       "hits": 0,
       "byHand": true,
       "why": "the reopen preview names dependent bracket bouts through the view's `red_name`, `blue_name` (`nameBouts`); view 0284 names a team side by its team. `onResultChanged` clears by side through its callees (`clearDownstreamOf`, `clearDependentPairing`, both through `clearedSeat`)"
-    },
-    "apps/api/src/modules/phases/phases.controller.ts": {
-      "verdict": "no-side-read",
-      "hits": 1,
-      "why": "the add body names a Registration or a team (`AddPoolMemberDto`) and hands each to its own service door; remove hands the seat key on; it keys and compares no side"
     },
     "apps/api/src/modules/phases/phases.service.ts": {
       "verdict": "side-key",

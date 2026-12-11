@@ -645,6 +645,8 @@ export const admin = {
     networkError: 'Network error',
     noData: 'No data.',
     orgNameRequired: 'Organization name required',
+    outFollowFailed:
+      'Saved, but the unfought Pool bouts of an entrant who is out were not all forfeited. Bring that entrant back, then take them out again.',
     passwordMinLength: 'Password does not meet the requirements',
     poolGenerationFailed: 'Pool generation failed.',
     poolLockedScoringStarted: 'Pool is locked because scoring has started in at least one match.',

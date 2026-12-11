@@ -72,6 +72,19 @@ describe('NestJS DI wiring — injected services must be value-imported', () => 
     valueImports('../teams/team-status.service.ts', 'FrozenResultsGuard');
   });
 
+  // Slice 9 (ruling 1375): the one caller of the Pool writers re-checks the out entrants after the
+  // write, and the assistant writes Pools through it. Required parameters: `import type` fails
+  // the boot, but only there.
+  it('bout-writes.service value-imports the writer and both follows; the assistant, the service', () => {
+    valueImports('../bout-writes/bout-writes.service.ts', 'PhasesService');
+    valueImports('../bout-writes/bout-writes.service.ts', 'FighterStatusService');
+    valueImports('../bout-writes/bout-writes.service.ts', 'TeamStatusService');
+    valueImports(
+      '../organizer-ai-assistant/organizer-ai-assistant.service.ts',
+      'BoutWritesService',
+    );
+  });
+
   it('swiss-advance.service value-imports its two collaborators', () => {
     valueImports('../swiss/swiss-advance.service.ts', 'SwissPairingService');
     valueImports('../swiss/swiss-advance.service.ts', 'SwissRoundStateService');

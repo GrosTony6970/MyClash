@@ -135,10 +135,7 @@ const DOORS: Array<[string, Door]> = [
     'the organiser chat',
     (s, req) => new OrganizerChatController(service(), s).createConversation(ID, {} as never, req),
   ],
-  [
-    'a Pool',
-    (s, req) => new PhasesController(service(), s, service()).renamePool(ID, { name: 'A' }, req),
-  ],
+  ['a Pool', (s, req) => new PhasesController(service(), s).renamePool(ID, { name: 'A' }, req)],
   [
     'the PIN staff accounts',
     (s, req) => new StaffController(service(), s, service()).listAccounts(ID, req),

@@ -3,9 +3,12 @@ import { teamOutStatusOf, type TeamOutStatus } from '@myclash/types/team-out';
 import { insertAuditLog } from '../../common/audit-log';
 import { databaseFailed } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { readEveryRowById } from '../../common/read-every-row-by-id';
 import type { Cause } from '../matches/fighter-cause';
 import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { OutSide } from '../matches/out-bouts';
+import { orRefused } from '../phases/entrant-reads';
 import type { SupabaseService } from '../supabase/supabase.service';
 
 /**
@@ -75,7 +78,11 @@ export async function readTeamOut(
     .maybeSingle();
   if (error) throw databaseFailed('the read of teams', error);
   if (!data) throw new NotFoundException(`Team ${teamId} not found`);
-  const row = data as TeamOutRow;
+  return teamOutOf(data as TeamOutRow);
+}
+
+/** A team row as the door and the follow read it. */
+function teamOutOf(row: TeamOutRow): TeamOut {
   return {
     id: row.id,
     name: row.name,
@@ -83,6 +90,25 @@ export async function readTeamOut(
     outStatus: teamOutStatusOf(row.out_status),
     outSince: row.out_since ?? null,
   };
+}
+
+/**
+ * Every team out of the Tournament, by id, page after page (the follow after a Pool writer,
+ * ruling 1375). None out: one read.
+ */
+export async function outTeamsOf(db: Client, tournamentId: string): Promise<TeamOut[]> {
+  const { rows } = await orRefused(
+    readEveryRowById<Row>((after) => {
+      const query = db
+        .from('teams')
+        .select<string, Row>('id, name, tournament_id, out_status, out_since')
+        .eq('tournament_id', tournamentId)
+        .not('out_status', 'is', null)
+        .order('id', { ascending: true });
+      return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return rows.map((row) => teamOutOf(row as unknown as TeamOutRow));
 }
 
 /**

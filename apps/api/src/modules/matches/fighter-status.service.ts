@@ -3,6 +3,7 @@ import type { ForfeitRulesInForce } from '@myclash/types/forfeit-rules';
 import { cardAndForfeitRules, forfeitRulesRefusal } from '../penalties/forfeit-rules-in-force';
 // Value imports ON PURPOSE: `import type` erases the DI metadata of a required parameter.
 import { MatchCompletionService } from '../phases/match-completion.service';
+import { inOutOrder, outSinceByEntrantOf } from '../phases/out-entrants';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { BoutDeps } from './fighter-bouts';
 import { isOut, outOpponents, readFighter, type Fighter } from './fighter-cause';
@@ -221,6 +222,43 @@ export class FighterStatusService {
     } catch (error) {
       logged('The hand-off of a rules change', error);
       return { ...followed, handOffFailed: true };
+    }
+  }
+
+  /**
+   * After a Pool writer (ruling 1375, through `BoutWritesService`): each Fighter out of the
+   * Tournament is settled again, with no hand change, so a Pool bout written under a Fighter
+   * already out is forfeited (Race 5: whichever of the writer and the Withdraw runs second sees
+   * the other's write). In the order they went out (ruling 131), with ONE hand-off after the last
+   * (`followRulesChange`'s shape). A settle that fails is logged and kept, the rest go on; then
+   * it throws, naming the Registrations that did not follow and a hand-off that failed. Nobody
+   * out: one read, and nothing else.
+   */
+  async followOutFighters(tournamentId: string, actor: ForfeitVoidActor): Promise<void> {
+    const out = await outSinceByEntrantOf(this.supabase.service, tournamentId, 'individual');
+    if (out.size === 0) return;
+    const rules = await this.rulesInForce(tournamentId);
+    const held: HandOff = { putBack: [], boutPerUnit: new Map() };
+    const failed: string[] = [];
+    for (const { id } of inOutOrder([...out].map(([id, outSince]) => ({ id, outSince })))) {
+      try {
+        await this.settle({ registrationId: id, tournamentId, rules, actor }, held);
+      } catch (error) {
+        this.logger.error(`Registration ${id} did not follow a Pool write`, (error as Error).stack);
+        failed.push(`Registration ${id}: ${(error as Error).message}`);
+      }
+    }
+    try {
+      await this.handOn(undefined, held);
+    } catch (error) {
+      // Kept beside the Registrations that did not follow: thrown alone, it would drop them.
+      this.logger.error(`The Pools were not handed on after a Pool write`, (error as Error).stack);
+      failed.push(`the hand-off: ${(error as Error).message}`);
+    }
+    if (failed.length > 0) {
+      throw new Error(
+        `The out Fighters of Tournament ${tournamentId} did not all follow: ${failed.join('; ')}`,
+      );
     }
   }
 

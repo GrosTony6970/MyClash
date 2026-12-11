@@ -54,10 +54,12 @@ const supabase = { service: { from: mockSupabaseFrom } };
 const aiUsage = { generateWithCap: mockGenerateWithCap };
 const orgs = { assertOrgRole: mockAssertOrgRole };
 const events = { createTournament: mockCreateTournament };
-const phases = {
-  generatePools: mockGeneratePools,
-  generateBracket: mockGenerateBracket,
-};
+const phases = { generateBracket: mockGenerateBracket };
+/**
+ * The one caller of the Pool writers, which re-checks the out entrants after the write (ruling
+ * 1375): the assistant's Pools go through it, never through `PhasesService`.
+ */
+const boutWrites = { generatePools: mockGeneratePools };
 
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },
@@ -103,6 +105,7 @@ export function service(placementOwner: unknown = placement) {
     phases as never,
     placementOwner as never,
     refereeBoard as never,
+    boutWrites as never,
   );
 }
 

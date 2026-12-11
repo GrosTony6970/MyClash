@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AIUsageModule } from '../ai-usage/ai-usage.module';
+import { BoutWritesModule } from '../bout-writes/bout-writes.module';
 import { EventsModule } from '../events/events.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PhasesModule } from '../phases/phases.module';
@@ -22,6 +23,9 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
     MatchPlacementModule,
     // assign_referee asks the referee checker (ADR-016); PhasesModule does not re-export it.
     RefereesModule,
+    // generate_pools writes through the one caller of the Pool writers, which re-checks the out
+    // entrants after the write (ruling 1375).
+    BoutWritesModule,
   ],
   controllers: [OrganizerAIAssistantController],
   providers: [OrganizerAIAssistantService],

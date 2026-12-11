@@ -27,19 +27,22 @@ async function apply(entrantKind: 'team' | 'individual', action: Record<string, 
     tournaments: { rows: [{ id: T, event_id: 'event-1', entrant_kind: entrantKind }] },
     audit_log: { rows: [] },
   });
-  const generatePools = vi.fn().mockResolvedValue({ poolCount: 2 });
+  const generatePools = vi.fn().mockResolvedValue({ poolCount: 2, outFollowFailed: true });
+  const writer = vi.fn();
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
+  // The Pools go through the one caller of the Pool writers (ruling 1375), not `PhasesService`.
   const assistant = new OrganizerAIAssistantService(
     supabase as never,
     {} as never,
     orgs as never,
     {} as never,
+    { generatePools: writer } as never,
+    {} as never,
+    {} as never,
     { generatePools } as never,
-    {} as never,
-    {} as never,
   );
-  await assistant.applyDraft('event-1', 'draft-1', 'user-1');
-  return { generatePools, supabase };
+  const applied = await assistant.applyDraft('event-1', 'draft-1', 'user-1');
+  return { generatePools, writer, applied, supabase };
 }
 
 const modelAction = {
@@ -94,6 +97,22 @@ describe('the assistant generates Pools for a team Tournament', () => {
     const { generatePools } = await apply('team', { ...modelAction, teamSpread: 'best' });
 
     expect(generatePools.mock.calls[0]?.[1]).toEqual({ targetSize: 4, discardScoredResults: 0 });
+  });
+});
+
+describe('the assistant generates Pools through the one caller of the Pool writers', () => {
+  // Ruling 1375: that caller re-checks the out entrants after the write; the writer alone does not.
+  it('sends its arguments whole there, never to the writer, and keeps the follow’s answer', async () => {
+    const { generatePools, writer, applied } = await apply('team', { teamSpread: 'seed' });
+
+    expect(generatePools.mock.calls).toEqual([
+      [T, { targetSize: 4, teamSpread: 'seed', discardScoredResults: 0 }, false, 'user-1'],
+    ]);
+    expect(writer).not.toHaveBeenCalled();
+    // The write landed: the draft is applied, and its answer carries the follow's trace.
+    expect(applied.appliedResults.map(({ result }) => result)).toEqual([
+      { poolCount: 2, outFollowFailed: true },
+    ]);
   });
 });
 

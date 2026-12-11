@@ -10,13 +10,13 @@
  * bout yet.
  *
  * Driven through the controller with the real organization check over seeded
- * tables. The Pools service is a stub, so "refused" means "never reached".
+ * tables. The Pool writes service is a stub, so "refused" means "never reached".
  */
 import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { PhasesController } from './phases.controller';
+import { BoutWritesController } from './bout-writes.controller';
 
 const T_A = '11111111-1111-4111-8111-111111111111';
 const EVENT_A = '22222222-2222-4222-8222-222222222222';
@@ -26,7 +26,7 @@ const DTO = { poolCount: 2 };
 
 let db: ReturnType<typeof mockSupabase>;
 let generatePools: Mock;
-let controller: PhasesController;
+let controller: BoutWritesController;
 
 beforeEach(() => {
   db = mockSupabase({
@@ -52,7 +52,7 @@ beforeEach(() => {
     service: db.service,
     getAuthUser: vi.fn(async (token: string) => ({ id: token })),
   };
-  controller = new PhasesController(
+  controller = new BoutWritesController(
     { generatePools } as never,
     supabase as never,
     new OrganizationsService(supabase as never),

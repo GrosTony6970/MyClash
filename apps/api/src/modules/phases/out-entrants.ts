@@ -49,6 +49,18 @@ export async function outSinceByEntrantOf(
   );
 }
 
+/**
+ * Out entrants in the order they went out (ruling 131: of two out on one bout, the first to leave
+ * forfeits it): by `out_since`, one with none last, then by id.
+ */
+export function inOutOrder<T extends { id: string; outSince: string | null }>(sides: T[]): T[] {
+  const at = (side: T) => {
+    const time = Date.parse(side.outSince ?? '');
+    return Number.isNaN(time) ? Infinity : time;
+  };
+  return [...sides].sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 /** The out entrants a fill may replace: those `seated` does not hold (`'drop-all'`: every one). */
 function movableOf(out: Iterable<string>, seated: ReadonlySet<string> | 'drop-all'): Set<string> {
   return new Set([...out].filter((id) => seated === 'drop-all' || !seated.has(id)));

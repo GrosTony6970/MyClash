@@ -20,12 +20,10 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { assertCanManageTournament } from '../../common/auth/registration-authz';
-import { OrganizationsService } from '../organizations/organizations.service';
 import { PhasesService } from './phases.service';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
-import { AddPoolMemberDto, GenerateBracketDto, GeneratePoolsDto } from './dto/phases.dto';
+import { AddPoolMemberDto, GenerateBracketDto } from './dto/phases.dto';
 import { EditBracketConfigDto } from './dto/edit-bracket-config.dto';
 import { ReseedBracketDto } from './dto/reseed-bracket.dto';
 import { PopulateBracketDto } from './dto/populate-bracket.dto';
@@ -40,50 +38,7 @@ export class PhasesController {
   constructor(
     private readonly phases: PhasesService,
     private readonly supabase: SupabaseService,
-    private readonly orgs: OrganizationsService,
   ) {}
-
-  /**
-   * POST /api/v1/tournaments/:tournamentId/generate-pools
-   *
-   * Generates pool phase: creates phase, pools, pool_members, and
-   * round-robin matches (Berger tables) for each pool.
-   *
-   * Idempotent: returns 409 if pool phase already exists.
-   * Use ?force=true to regenerate (deletes existing phase first).
-   *
-   * Admin of the Event's club (operator ruling 103), as the Swiss generate and
-   * this controller's other Pool writes; discarding scored bouts also needs the
-   * owner, checked in the service.
-   */
-  @BlockOnCompletedEvent()
-  @Post('tournaments/:tournamentId/generate-pools')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Generate pool phase with Berger round-robin matches' })
-  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
-  @ApiQuery({
-    name: 'force',
-    required: false,
-    type: Boolean,
-    description: 'Overwrite existing pool phase',
-  })
-  @ApiResponse({ status: 201, description: 'Pool phase created' })
-  @ApiResponse({ status: 409, description: 'Pool phase already exists (use ?force=true)' })
-  async generatePools(
-    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
-    @Body() dto: GeneratePoolsDto,
-    @Req() req: FastifyRequest,
-    @Query('force') force?: string,
-  ) {
-    const userId = await resolveRequestUserId(req, this.supabase);
-    await assertCanManageTournament(
-      { supabase: this.supabase, orgs: this.orgs },
-      tournamentId,
-      userId,
-      'admin',
-    );
-    return this.phases.generatePools(tournamentId, dto, force === 'true', userId);
-  }
 
   /** PATCH /api/v1/pools/:poolId */
   @Patch('pools/:poolId')

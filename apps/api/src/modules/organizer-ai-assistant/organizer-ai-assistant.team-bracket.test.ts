@@ -83,6 +83,7 @@ function makeAssistant(phaseType?: 'double_elim') {
     phases,
     {} as never,
     {} as never,
+    {} as never,
   );
   return { assistant, supabase, orgs };
 }
