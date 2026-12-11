@@ -81,8 +81,14 @@ export async function aPersonInANewClub(
   club: string,
 ): Promise<string | null> {
   const { orgSlug } = runContext();
-  await page.goto(`/org/${orgSlug}/events/${eventId}/persons`);
-  await page.getByTestId('persons-add').click({ timeout: 30_000 });
+  // `networkidle`, then a count of one: just after navigation the page holds a streamed copy
+  // and a client copy of the "Add participant" button, and a click in that window finds two
+  // (the same wait as specs `01`, `02` and `03`). Not `.first()`: it would hide a real second
+  // button.
+  await page.goto(`/org/${orgSlug}/events/${eventId}/persons`, { waitUntil: 'networkidle' });
+  const add = page.getByTestId('persons-add');
+  await expect(add).toHaveCount(1, { timeout: 30_000 });
+  await add.click();
   const dialog = page.getByRole('dialog', { name: 'Add participant' });
   await dialog.getByTestId('person-given-name').fill(person.givenName);
   await dialog.getByTestId('person-family-name').fill(person.familyName);
