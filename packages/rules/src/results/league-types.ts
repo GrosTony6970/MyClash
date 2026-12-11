@@ -70,6 +70,12 @@ export interface LeagueRankingRow {
   clubName: string | null;
   clubCity: string | null;
   rank: number;
+  /**
+   * The row's place in its table, 1 to n, in the ranker's order: tied Fighters share a rank but
+   * not a position. Stored (migration 0309); the standings read sorts by it. The ranker is its one
+   * owner (ruling 1376).
+   */
+  position: number;
   totalPoints: number;
   participationCount: number;
   medalCount: number;

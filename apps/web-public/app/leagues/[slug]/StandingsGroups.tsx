@@ -94,7 +94,7 @@ function FighterName({ row, layout }: { row: LeagueStandingRow; layout: string }
  * The standings body: one section per `ranking_group_key`, each with its
  * champion card(s) (rank-1 rows) above a table carrying a Medals column, a
  * deciding-tie-break chip, and the per-tournament breakdown. A pure server
- * component — rows arrive pre-sorted (group then rank) from the API.
+ * component — rows arrive pre-sorted (group then position) from the API.
  */
 export async function StandingsGroups({
   rows,
@@ -105,8 +105,8 @@ export async function StandingsGroups({
 }) {
   const t = await getServerT();
 
-  // Rows arrive ordered by ranking_group_key then rank, so grouping by
-  // insertion order preserves both.
+  // Rows arrive ordered by ranking_group_key then position (the ranker's
+  // order, ties included), so grouping by insertion order preserves both.
   const groups = new Map<string, LeagueStandingRow[]>();
   for (const row of rows) {
     const key = row.ranking_group_key || '';

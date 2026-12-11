@@ -89,6 +89,7 @@ export function computeRankingsFromContributions(
         clubName: contribution.clubName,
         clubCity: contribution.clubCity,
         rank: 0,
+        position: 0,
         totalPoints: 0,
         participationCount: 0,
         medalCount: 0,
@@ -137,6 +138,7 @@ export function computeRankingsFromContributions(
       const rank =
         previous && tiedOnChain(previous, row, config.tieBreakers) ? previousRank : index + 1;
       row.rank = rank;
+      row.position = index + 1;
       previous = row;
       previousRank = rank;
     });

@@ -31,6 +31,7 @@ function row(overrides: Partial<LeagueRankingRow>): LeagueRankingRow {
     clubName: null,
     clubCity: null,
     rank: 0,
+    position: 0,
     totalPoints: 0,
     participationCount: 0,
     medalCount: 0,

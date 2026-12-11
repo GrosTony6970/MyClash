@@ -67,7 +67,7 @@ export function decidingTiebreakBetween(
 /**
  * Attach a `decidingTiebreak` to every standings row, comparing each row to the
  * one directly above it. Rows must already be ordered by `ranking_group_key`
- * then `rank` (the standings query order): the leader of each group — and any
+ * then `position` (the standings query order, 0309): the leader of each group — and any
  * row whose predecessor is in a different group — gets null, since there is no
  * fighter above it to be separated from.
  */

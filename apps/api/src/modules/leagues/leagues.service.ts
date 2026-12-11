@@ -1985,8 +1985,10 @@ export class LeaguesService {
         '*, global_persons(display_name, slug, deleted_at, merged_into_id, account_deleted_at, clubs(name, city))',
       )
       .eq('league_id', leagueId)
+      // `position` is the ranker's order inside a table (ruling 1376, migration 0309): tied
+      // Fighters share a rank, so a sort by rank left their order to the database.
       .order('ranking_group_key', { ascending: true })
-      .order('rank', { ascending: true });
+      .order('position', { ascending: true });
     if (group) q = q.eq('ranking_group_key', group) as typeof q;
     const { data, error } = await q;
     if (error) throw databaseFailed('the read of league_rankings', error);

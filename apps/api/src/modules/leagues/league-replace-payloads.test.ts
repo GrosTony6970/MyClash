@@ -19,13 +19,24 @@ import { toRankingPayload, toTournamentResultPayload } from './league-replace-pa
 
 const MIGRATIONS_DIR = join(process.cwd(), '..', '..', 'packages', 'db', 'migrations');
 
-function readReplaceMigration(): string {
-  const file = readdirSync(MIGRATIONS_DIR).find((name) =>
-    /^\d{4}_league_replace_functions\.sql$/u.test(name),
+/**
+ * The newest migration that defines `functionName`: the last one, by number, that creates it. A
+ * later `create or replace` is the one the database runs (0309 redefines
+ * `replace_league_rankings`), so the oldest file would compare against a field list that is gone.
+ */
+function readReplaceMigration(functionName: string): string {
+  const defines = new RegExp(
+    `create\\s+or\\s+replace\\s+function\\s+public\\.${functionName}\\s*\\(`,
+    'iu',
   );
-  // Refuses to find nothing: a renamed migration must red this, not skip it.
-  expect(file, 'no *_league_replace_functions.sql in packages/db/migrations').toBeTruthy();
-  return readFileSync(join(MIGRATIONS_DIR, file as string), 'utf8');
+  const texts = readdirSync(MIGRATIONS_DIR)
+    .filter((name) => /^\d{4}_.+\.sql$/u.test(name))
+    .sort()
+    .map((name) => readFileSync(join(MIGRATIONS_DIR, name), 'utf8'))
+    .filter((sql) => defines.test(sql));
+  // Refuses to find nothing: a renamed function must red this, not skip it.
+  expect(texts.length, `no migration defines public.${functionName}`).toBeGreaterThan(0);
+  return texts[texts.length - 1]!;
 }
 
 /**
@@ -53,6 +64,7 @@ const RANKING: LeagueRankingRow = {
   clubName: null,
   clubCity: null,
   rank: 1,
+  position: 1,
   totalPoints: 30,
   participationCount: 2,
   medalCount: 1,
@@ -78,16 +90,22 @@ const CONTRIBUTION: LeagueTournamentContribution = {
   doubleHits: 3,
 };
 
-describe('league replace payloads match migration 0190', () => {
+describe('league replace payloads match the newest definition of each function', () => {
   it('the rankings payload carries exactly the fields the function expands', () => {
-    const fields = recordsetFields(readReplaceMigration(), 'replace_league_rankings');
+    const fields = recordsetFields(
+      readReplaceMigration('replace_league_rankings'),
+      'replace_league_rankings',
+    );
 
     expect(fields.length).toBeGreaterThan(0);
     expect([...fields].sort()).toEqual(Object.keys(toRankingPayload(RANKING)).sort());
   });
 
   it('the tournament-results payload carries exactly the fields the function expands', () => {
-    const fields = recordsetFields(readReplaceMigration(), 'replace_league_tournament_results');
+    const fields = recordsetFields(
+      readReplaceMigration('replace_league_tournament_results'),
+      'replace_league_tournament_results',
+    );
 
     expect(fields.length).toBeGreaterThan(0);
     expect([...fields].sort()).toEqual(Object.keys(toTournamentResultPayload(CONTRIBUTION)).sort());

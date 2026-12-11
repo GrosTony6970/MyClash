@@ -1,16 +1,17 @@
 import type { LeagueRankingRow, LeagueTournamentContribution } from '@myclash/rules/results';
 
 /**
- * The JSONB rows the two `replace_league_*` functions expand (migration 0190).
+ * The JSONB rows the two `replace_league_*` functions expand (migration 0190;
+ * 0309 redefines `replace_league_rankings` with `position`).
  *
  * Exported, and separate from the service, for one reason: the migration and
  * these mappings are two halves of one contract that nothing else checks. The
  * Supabase double ignores an rpc payload, and `db-schema-conformance.test.ts`
  * only reads `.from(...).select(...)` — it knows nothing about `.rpc()`. So a
  * key renamed on either side would fail at runtime and nowhere else.
- * `league-replace-payloads.test.ts` reads the migration's
- * `jsonb_to_recordset(...) as r(...)` field list and compares it against the
- * keys these produce.
+ * `league-replace-payloads.test.ts` reads the `jsonb_to_recordset(...) as r(...)`
+ * field list of the newest migration defining each function and compares it
+ * against the keys these produce.
  *
  * The scoping columns are NOT here. `league_id` and `tournament_id` come from
  * the function's own parameters, because the delete is scoped by those and an
@@ -23,6 +24,7 @@ export function toRankingPayload(row: LeagueRankingRow): Record<string, unknown>
     ranking_group_key: row.rankingGroupKey,
     global_person_id: row.fighterId,
     rank: row.rank,
+    position: row.position,
     total_points: row.totalPoints,
     participation_count: row.participationCount,
     medal_count: row.medalCount,
