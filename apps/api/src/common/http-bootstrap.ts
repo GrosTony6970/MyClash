@@ -35,8 +35,9 @@ function addRequestLog(app: NestFastifyApplication): void {
  *
  * One owner. `main.ts` calls it, and the edge tests (`http-edge*.http.test.ts`) call it on their
  * own small app, so what they pin is what production runs. The Fastify server's own options
- * (its log line, the proxy trust) are `fastifyAdapterOptions` (`fastify-adapter-options.ts`),
- * which `trust-proxy.test.ts` reads.
+ * (its log line, the proxy trust, the request timeout) are `fastifyAdapterOptions`
+ * (`fastify-adapter-options.ts`), which `trust-proxy.test.ts` and `request-timeout.http.test.ts`
+ * read.
  *
  * `requestLog: false` leaves the request log out, for a test suite that is not about it and would
  * otherwise write a line to stdout for every request it sends.

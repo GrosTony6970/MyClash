@@ -6430,6 +6430,14 @@ on a local address, so it is the address Traefik observed rather than a client-s
 `X-Forwarded-For` entry. A hop count alone (`trustProxy: 1`) no longer works: fastify 5.12
 takes it and trusts no one, in silence.
 
+The same options (`fastifyAdapterOptions`, `apps/api/src/common/fastify-adapter-options.ts`) set
+`requestTimeout` to 120 s (ruling 1383): a request whose headers and body have not all arrived by
+then is answered 408 and closed, so a body that stops arriving no longer holds its connection and an
+upload's read slot for ever (Fastify's default is no limit; GHSA-5jx6-q7gq-p2vm). Node checks every
+30 s, so the cut lands between 120 and 150 s. At 1 Mbit/s that carries about 15 MB: a 12 MiB Event
+photo passes, a 15 MiB photo and a 50 MiB archive restore do not. Traefik's entry point still reads
+a request for 60 s at most (its default), so behind the edge Traefik cuts first.
+
 Two limits worth knowing about: the throttler store is in-memory, so counters are
 per API container and reset on every redeploy; and there is no edge-level
 (Traefik) rate limiting, so the Nest guard is the only limiter in front of the API.

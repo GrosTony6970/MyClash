@@ -13,23 +13,41 @@ export interface LogStream {
 }
 
 /**
+ * How long the API waits for a whole request, headers and body (ruling 1383). Past it, Node answers
+ * 408 and closes the connection. Without it (Fastify's default is 0, no limit) a body that stops
+ * arriving holds its connection, and an upload's read slot, for ever: GHSA-5jx6-q7gq-p2vm names
+ * this setting as the workaround.
+ *
+ * 120 s, the same as Traefik's `readTimeout` on our entry points (ruling 1384), so neither layer
+ * cuts a request the other lets through. At a venue's 1 Mbit/s upload it carries about 15 MB: a
+ * 12 MiB Event photo (101 s) passes; a 15 MiB Fighter or Workshop photo (126 s), a 16 MiB backup
+ * chunk (134 s; the screen sizes chunks to about 20 s) and a 50 MiB archive restore (419 s) are cut.
+ * Node checks every `connectionsCheckingInterval` (30 s), so a cut lands up to 30 s late, and it
+ * cuts only while its `headersTimeout` (60 s, Node's default, which we keep) is not above this.
+ */
+export const API_REQUEST_TIMEOUT_MS = 120_000;
+
+/**
  * The options of the API's Fastify server. One owner: `main.ts` builds the server with them and the
  * edge tests (`testing/http-edge-app.ts`) build theirs with them too, so what they pin is what
  * production runs.
  *
  * `logger`: Fastify's own line per request, on in production. `stream` sends it somewhere else
- * than stdout.
+ * than stdout. `requestTimeout` is `API_REQUEST_TIMEOUT_MS`; a test hands in a short one.
  */
 export function fastifyAdapterOptions({
   logger,
   stream,
+  requestTimeout = API_REQUEST_TIMEOUT_MS,
 }: {
   logger: boolean;
   stream?: LogStream;
+  requestTimeout?: number;
 }): FastifyServerOptions {
   return {
     logger: logger ? { serializers: { req: requestLine }, ...(stream ? { stream } : {}) } : false,
     logController: new LogSafeLogController(),
+    requestTimeout,
     // Traefik is the only proxy in front of us: `req.ip` is the address it saw
     // (common/trust-proxy.ts). Not `true`, and not a hop count.
     trustProxy: trustOneLocalProxy,
