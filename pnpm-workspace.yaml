@@ -41,6 +41,14 @@ allowBuilds:
   # hooks. Letting the dependency write them too is a second, unowned writer.
   simple-git-hooks: false
 
+# Supply-chain carve-out: TEMPORARY. pnpm refuses a package published less than
+# its minimum release age (one day) ago, the defence against a hijacked release
+# (ruling 773). An entry names one exact version, so it cannot widen.
+minimumReleaseAgeExclude:
+  # ruling 1380, 2026-12-11: published 2026-12-11 11:19 UTC for GHSA-5jx6-q7gq-p2vm;
+  # remove after 2026-12-12 11:19 UTC
+  - fastify@5.12.9
+
 # Peer-range carve-outs, read by `pnpm peers check` (the `quality:peers` gate)
 # as well as by install. Every entry below is upstream version lag, not
 # breakage — no release of the package accepts our version yet.
@@ -107,13 +115,14 @@ overrides:
   # malformed URLs, request and header validation bypasses). >=5.12.5 clears
   # GHSA-4mh8-r7rc-xpvc. >=5.12.6 clears GHSA-389g-gv7q-r4x8 (a header validation
   # bypass through case-sensitive propertyNames). >=5.12.8 clears GHSA-3qgw-9275-xf8w (a
-  # crash on a handlerTimeout with a streaming response). A tilde: the fix is a patch of 5.12.
+  # crash on a handlerTimeout with a streaming response). >=5.12.9 clears GHSA-5jx6-q7gq-p2vm
+  # (memory amplification from tiny request body chunks). A tilde: the fix is a patch of 5.12.
   # The override REPLACES @nestjs/platform-fastify's own exact ask (12.5.0 asks for exactly
   # 5.12.8; 11.2.6 asked for 5.11.3, inside the advisory range, which is why the pin was
   # written), so raising Nest alone never moves fastify: the floor here must move with it.
-  # The API's own `^5.12.8` asks for the same. Its other job is the ceiling: one fastify,
+  # The API's own `^5.12.9` asks for the same. Its other job is the ceiling: one fastify,
   # below 5.13, for both consumers.
-  fastify: ~5.12.8
+  fastify: ~5.12.9
   # >=3.1.6 clears CVE-2026-75899/75931/75975/76172 (SSRF and host confusion).
   # The pin is the floor AND the ceiling in practice: ^3.1.5 resolved to exactly
   # 3.1.5, which is inside the advisory range, so the pin written to close the
