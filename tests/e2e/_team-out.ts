@@ -119,16 +119,19 @@ export async function boutState(api: Api, matchId: string): Promise<BoutState> {
 
 /** The live forfeit record of a bout (`GET matches/:id/forfeit` answers a bare null when none). */
 export interface ForfeitRecord {
+  id: string;
   reason: string;
   auto_created: boolean;
   forfeiting_team_id: string | null;
+  forfeiting_registration_id: string | null;
 }
 
 export async function liveForfeit(api: Api, matchId: string): Promise<ForfeitRecord | null> {
   const body = (await (await api.ok(await api.get(`matches/${matchId}/forfeit`))).text()).trim();
   if (!body || body === 'null') return null;
-  const { reason, auto_created, forfeiting_team_id } = JSON.parse(body) as ForfeitRecord;
-  return { reason, auto_created, forfeiting_team_id };
+  const row = JSON.parse(body) as ForfeitRecord;
+  const { id, reason, auto_created, forfeiting_team_id, forfeiting_registration_id } = row;
+  return { id, reason, auto_created, forfeiting_team_id, forfeiting_registration_id };
 }
 
 /** The Teams screen of one team Tournament, once its rows are read. */

@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`63` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`64` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -139,6 +139,7 @@ the pass/fail record.
 | `61` | team seat weapons        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `62` | team out                 | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                   |
 | `63` | bracket fill and size    | `E2E_BRACKET_FILL`                                                                                                                                                                                                       |
+| `64` | pool writers out         | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 
 </div>
 
@@ -1731,6 +1732,27 @@ Fighters (Ana to Noé) are invented. The spec header names the break that turns 
 - Both tests use the run's Event: three Pools of four with a bracket of 8 made before any bout, and
   a Tournament of six with no Pool.
 
+## A Pool writer and an entrant who is out (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/64-pool-writers-out.spec.ts` checks that a
+Pool writer forfeits the new bouts of an entrant who is out (slice 9, rulings 1375, 1378). After
+its write, every Pool writer (Generate Pools, a seat added, moved or removed, a bout made by hand)
+re-checks the out entrants of the Tournament and runs their status's follow. The teams (Lyon,
+Paris, Nice, Rennes) and the Fighters (Anna, Ben, Chloé) are invented. Each test names the break
+that turns it red.
+
+| step | what it proves                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1378 | Lyon out, its two records voided by hand; Rennes seated in Lyon's Pool: the Pool's new bouts of Lyon are forfeited, three stay |
+| 1375 | Anna withdrawn; a bout of Anna v Ben made by hand in her Pool is forfeited at once, with an automatic record                   |
+
+- **Every writer's answer says `outFollowFailed: false`.** The field is always there; `true` means
+  the write was saved but the follow failed (the Pools page then shows a warning line).
+- **Only through the API.** The spec writes nothing to a database: it runs where none is reachable.
+  The race itself (a status written while the writer runs) cannot be timed from here; the unit
+  tests and a check on a real database outside the repo hold its end state.
+- Each test makes its own Event, flipped to `test` after (or deleted with `E2E_CLEANUP=1`).
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1821,6 +1843,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 61  | A weapon label per seat, tab to TV      | `61-team-seat-weapons.spec.ts`      | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 62  | A team out of its Tournament            | `62-team-out.spec.ts`               | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 63  | The stored fill and the size refusals   | `63-bracket-fill-and-size.spec.ts`  | opt-in (`E2E_BRACKET_FILL=1`); see above              |
+| 64  | A Pool writer and an entrant who is out | `64-pool-writers-out.spec.ts`       | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

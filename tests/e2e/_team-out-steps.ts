@@ -103,9 +103,11 @@ export async function stepOne(page: Page, api: Api, eventId: string, cup: out.Te
   expect(forfeited).toMatchObject({ end_reason: 'forfeit', winner_team_id: cup.team('Paris').id });
   await expectRuleScore(api, cup, lyonParis, forfeited);
   expect(await out.liveForfeit(api, lyonParis.id)).toEqual({
+    id: expect.any(String),
     reason: 'voluntary',
     auto_created: true,
     forfeiting_team_id: cup.team('Lyon').id,
+    forfeiting_registration_id: null,
   });
   expect(await out.boutState(api, lyonNice.id), 'Lyon–Nice as it was').toEqual(before.nice);
   expect(await out.boutState(api, lyonMetz.id), 'Lyon–Metz as it was').toEqual(before.metz);
@@ -281,9 +283,11 @@ export async function stepSeven(
     'Lyon–Nice is forfeited by the status',
   );
   expect(record).toEqual({
+    id: expect.any(String),
     reason: 'conduct_violation',
     auto_created: true,
     forfeiting_team_id: lyonId,
+    forfeiting_registration_id: null,
   });
   const { orgSlug } = runContext();
   await page.goto(`/org/${orgSlug}/events/${eventId}/pools?tournamentId=${cup.id}#standings`);
