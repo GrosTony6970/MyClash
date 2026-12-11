@@ -160,9 +160,33 @@ it proves something this chain does not.
 
 ## Traps
 
-**A red gate is not necessarily yours.** Before debugging, re-run the gate on a clean HEAD
-(`git stash`). If it is red there too, it belongs to whoever introduced it — say so and move on
+**A red gate is not necessarily yours.** Before debugging, re-run the gate on a clean checkout of
+the base (a separate worktree at that commit, or commit your work first). Never a bare
+`git stash pop`: the stash list holds other sessions' backups (CLAUDE.md). If it is red there too, it belongs to whoever introduced it — say so and move on
 rather than absorbing someone else's failure into your slice.
+
+**Known flakes** (green alone, red under the load of the full run): run a red one alone before you
+debug it.
+
+- `apps/api/src/modules/admin/system-versions.service.test.ts` (5 s timeout)
+- `apps/web-admin/app/admin/backups/page.upload.test.tsx`
+- `apps/api/src/common/http-edge.logs.http.test.ts` (ECONNRESET)
+- `apps/web-admin/app/org/[slug]/events/[eventId]/pools/page.seat-edit.test.tsx`
+- `apps/api/src/common/auth/public-routes.test.ts`
+- `packages/ui/src/scan/dist-check.test.ts`
+- `apps/web-admin/app/org/[slug]/events/[eventId]/bracket/page.forfeit-fault.test.tsx`
+- `apps/web-staff/src/components/blind-order-reads.test.ts` ("both sides cleared at once")
+- `apps/web-staff/src/components/blind-order-start.test.ts`
+- `apps/api/src/modules/supabase/storage-timeout-fetch.test.ts`
+- `apps/api/src/modules/photos/photos.download.wire.test.ts`
+- `apps/api/src/modules/photos/photo-bucket.test.ts`
+- `apps/api/src/modules/photos/photo-bucket.get.test.ts`
+- `apps/api/src/modules/photos/photo-bucket.link.test.ts`
+- `packages/ui/src/components/MatchTimeline.render.test.tsx`
+- `apps/web-admin/app/org/[slug]/events/[eventId]/workshops/page.roster-message.test.tsx`
+- `apps/web-admin/app/org/[slug]/events/[eventId]/bracket/page.discard.test.tsx`
+- `apps/api/src/app.module.boot.test.ts`
+- `apps/web-staff/src/offline/keep-storage.test.ts`
 
 **The complexity baseline is line-keyed.** Entries point at a file _and line_, so any edit above a
 baselined function re-points it and the gate goes red on untouched code. Re-point rather than
