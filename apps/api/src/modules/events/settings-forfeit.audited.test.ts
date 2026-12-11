@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLUB_START_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { writesTo } from '../../common/testing/supabase-chain';
-import { settleRules } from '../matches/fighter-status.service';
+import { settleRules } from '../matches/fighter-settle-rpc';
 import { assertOrgRole, expectedOf, refusal, RPC, type Row } from './rules-write.fixtures';
 import { forfeitHarness, runningWith, save } from './settings-forfeit.fixtures';
 

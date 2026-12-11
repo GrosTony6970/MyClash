@@ -13,7 +13,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { PenaltiesService } from '../penalties/penalties.service';
-import { isEntryStatusChanged } from './fighter-status.service';
+import { isEntryStatusChanged } from './fighter-settle-rpc';
 import { fighterStatusOver, settleRpc, swissRpc, type SettleCall } from './fighter-status.fixtures';
 import { MatchForfeitsService } from './match-forfeits.service';
 

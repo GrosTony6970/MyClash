@@ -12,7 +12,7 @@ import { CLUB_START_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { writesTo } from '../../common/testing/supabase-chain';
 import { lastFunctionParams } from '../../common/testing/migration-function';
-import { settleRules } from '../matches/fighter-status.service';
+import { settleRules } from '../matches/fighter-settle-rpc';
 import { assertOrgRole, ON_TF_1_0_0, refusal, RPC, type Row } from './rules-write.fixtures';
 import {
   CARD_RULES,

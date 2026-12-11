@@ -19,7 +19,7 @@ import { forfeitRulesChanges, stableStringify } from '@myclash/rulesets';
 import type { RulesChange } from '@myclash/types';
 import { FORFEIT_UNKNOWN_PATH } from '@myclash/types/forfeit-rules-change';
 import type { ForfeitChanges } from '@myclash/types/forfeit-rules';
-import { settleRules } from '../matches/fighter-status.service';
+import { settleRules } from '../matches/fighter-settle-rpc';
 import type { StatusRules } from '../matches/follow-rules-change';
 import { FORFEIT_RULES_INVALID, forfeitRulesAnswer } from '../penalties/forfeit-rules-in-force';
 

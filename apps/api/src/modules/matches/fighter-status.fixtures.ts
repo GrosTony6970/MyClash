@@ -2,9 +2,9 @@ import { vi } from 'vitest';
 import type { ChainResult, RecordedWrite } from '../../common/testing/supabase-chain';
 import { PenaltiesService } from '../penalties/penalties.service';
 import { MatchForfeitsService } from './match-forfeits.service';
+import { settleRules } from './fighter-settle-rpc';
 import {
   FighterStatusService,
-  settleRules,
   type SettleInput,
   type SettleResult,
 } from './fighter-status.service';

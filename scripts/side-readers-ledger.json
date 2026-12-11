@@ -125,9 +125,14 @@
       "hits": 2,
       "why": "decision 7: a Fighter status acts on a Registration; the Fighter's own half of the reconcile (why they are out, which records come back); its bouts are read and forfeited by `out-bouts.ts`, the side a Registration (`unfoughtBoutsOf`, `:59`-`:64`)"
     },
+    "apps/api/src/modules/matches/fighter-settle-rpc.ts": {
+      "verdict": "individual-only",
+      "hits": 3,
+      "why": "decision 7: a Fighter status acts on a Registration; the settle call's refusal names the Registration it did not settle (`refusalOf`), moved out of `fighter-status.service.ts` (slice 9, Call 16)"
+    },
     "apps/api/src/modules/matches/fighter-status.service.ts": {
       "verdict": "individual-only",
-      "hits": 16,
+      "hits": 13,
       "why": "decision 7: a Fighter status and the automatic forfeit rules act on a Registration; a team has no Fighter status (non-goal; a team's out status, slice 8, is the organiser's hand alone); the design names this file as one that must not gain a team path"
     },
     "apps/api/src/modules/matches/follow-rules-change.ts": {

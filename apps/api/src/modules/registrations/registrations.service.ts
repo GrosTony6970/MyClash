@@ -7,9 +7,9 @@ import {
 import type { IdentityMintReason } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
 import { GlobalPersonResolverService } from '../identity/global-person-resolver.service';
+import { isEntryStatusChanged } from '../matches/fighter-settle-rpc';
 import {
   FighterStatusService,
-  isEntryStatusChanged,
   type EntryStatus,
   type SettleInput,
 } from '../matches/fighter-status.service';
