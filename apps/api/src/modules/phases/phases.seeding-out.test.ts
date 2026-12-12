@@ -103,7 +103,7 @@ describe('ruling 1365: out before the bracket was made gives the seat first', ()
   );
 });
 
-describe('top 2 of each Pool: an out Fighter is replaced inside her Pool', () => {
+describe('by Pool place (top 2 asked): an out Fighter is replaced from any Pool, Pool-mates kept apart', () => {
   const TOP_2 = { seedingMode: 'top-n-per-pool', topNPerPool: 2 } as const;
 
   it('Pool A Anna (out), Ben, Chloé; Pool B Dan, Eve: Pool A sends Ben and Chloé', async () => {
@@ -116,14 +116,15 @@ describe('top 2 of each Pool: an out Fighter is replaced inside her Pool', () =>
       out: { anna: 'withdrawn' },
     });
     await refill(world, TOP_2);
-    // Base: Anna 1 (slot 1 Anna v Ben), Chloé out of the bracket.
+    // Base: Anna 1 (slot 1 Anna v Ben), Chloé out of the bracket. Slice 10: Ben and Dan are the
+    // two places 1, Eve and Chloé the places 2, kept out of a Pool-mate's bout (ruling 1392).
     expect(slotWrites(world.db)).toEqual([
-      seat('slot-1', 'ben', 'chloe'),
-      seat('slot-2', 'dan', 'eve'),
+      seat('slot-1', 'ben', 'eve'),
+      seat('slot-2', 'dan', 'chloe'),
     ]);
   });
 
-  it('Pool A of two, Anna (out) and Ben: nobody in Pool A can replace her', async () => {
+  it('Pool A of two, Anna (out) and Ben: nobody can replace her', async () => {
     const world = seedingWorld({
       size: 4,
       pools: [
@@ -133,9 +134,10 @@ describe('top 2 of each Pool: an out Fighter is replaced inside her Pool', () =>
       out: { anna: 'withdrawn' },
     });
     await refill(world, TOP_2);
+    // Base: Anna–Ben and Dan–Eve, Pool-mates in both bouts (ruling 1392).
     expect(slotWrites(world.db)).toEqual([
-      seat('slot-1', 'anna', 'ben'),
-      seat('slot-2', 'dan', 'eve'),
+      seat('slot-1', 'anna', 'eve'),
+      seat('slot-2', 'dan', 'ben'),
     ]);
   });
 

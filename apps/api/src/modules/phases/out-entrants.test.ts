@@ -12,8 +12,11 @@ import {
   selectsFor,
 } from '../../common/testing/supabase-chain';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { seedLayoutOf } from '@myclash/rules/results';
+import { singleElimBracket } from '@myclash/rules/scheduling';
 import {
   NONE_MOVABLE,
+  seatByPoolPlace,
   outSinceByEntrantOf,
   outTiersOf,
   seatCountOf,
@@ -128,6 +131,37 @@ describe('seatCountOf and seatedSidesOf', () => {
 
   it('names who holds a seeded side', () => {
     expect([...seatedSidesOf(SLOTS)]).toEqual(['anna', 'dan', 'ben']);
+  });
+});
+
+describe('seatByPoolPlace: the placement’s search, and its trace', () => {
+  // Pools of 1, 2 and 3 in a bracket of 6: only the exact search keeps every Pool second out of
+  // her winner's half (`bracket-r1-placement.test.ts`).
+  const pools = [['a1'], ['b1', 'b2'], ['c1', 'c2', 'c3']].map((ids, k) => ({
+    poolId: `p${k + 1}`,
+    rows: ids.map((entrantId, i) => ({ rank: i + 1, entrantId })),
+  }));
+  const layout = seedLayoutOf(
+    singleElimBracket(6).slots.map((s) => ({
+      round: s.round,
+      position: s.position,
+      sourceARef: s.homeSource,
+      sourceBRef: s.awaySource,
+    })),
+  );
+  const ids = (seating: { rankings: { entrantId: string }[] }) =>
+    seating.rankings.map((row) => row.entrantId);
+
+  it('searched to its end: the best order, and says so', () => {
+    const seating = seatByPoolPlace(pools, NONE_MOVABLE, 6, layout);
+    expect(ids(seating)).toEqual(['a1', 'c1', 'b1', 'c2', 'b2', 'c3']);
+    expect(seating.placementExhaustive).toBe(true);
+  });
+
+  it('out of budget: the best found, and the trace the fill’s audit line carries', () => {
+    const seating = seatByPoolPlace(pools, NONE_MOVABLE, 6, layout, 1);
+    expect(ids(seating)).toEqual(['c1', 'b1', 'a1', 'c2', 'b2', 'c3']);
+    expect(seating.placementExhaustive).toBe(false);
   });
 });
 

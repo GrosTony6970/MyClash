@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { RankedEntrant } from '@myclash/rules/results';
+import {
+  buildCrossPoolSnakeRanking,
+  placePoolQualifiers,
+  type PoolRanking,
+  type RankedEntrant,
+  type SeedLayout,
+} from '@myclash/rules/results';
 import { replacedOut } from '@myclash/types/replaced-out';
 import type { EntrantKind } from '../events/tournament-kind';
 import { OwnWordsError } from '../../common/log-reason';
@@ -133,13 +139,57 @@ export function seatRanking(
     seatCount,
   );
   if (!replaced.includes(true)) return rows;
-  const goneRanks = rows.filter((_, index) => replaced[index]).map((row) => row.rank);
+  return closedUp(rows, (_, index) => replaced[index]!);
+}
+
+/** The rows without the gone ones, each kept row's rank less the gone rows ranked above it. */
+function closedUp(
+  rows: RankedEntrant[],
+  gone: (row: RankedEntrant, index: number) => boolean,
+): RankedEntrant[] {
+  const goneRanks = rows.filter(gone).map((row) => row.rank);
   return rows
-    .filter((_, index) => !replaced[index])
+    .filter((row, index) => !gone(row, index))
     .map((row) => ({
       ...row,
       rank: row.rank - goneRanks.filter((rank) => rank < row.rank).length,
     }));
+}
+
+/** Who a fill by Pool place seats, as seeds 1…n, and whether their placement was searched fully. */
+export interface PoolPlaceSeating {
+  rankings: RankedEntrant[];
+  placementExhaustive: boolean;
+}
+
+/**
+ * The fill by Pool place (slice 10 Call 8). A: the cross-Pool order over every place of every
+ * Pool. B: one `seatRankingInTiers` over that whole order, so an out entrant gives her seat to
+ * anyone still in, from any Pool, those out before the bracket was made first (rulings 1388,
+ * 1365); the rows it drops are the replaced. C: each Pool without the replaced, its ranks closed
+ * up, and the order made again, its first `seatCount` rows seated (ruling 1394: the Pools keep
+ * their balance). Then their seeds, place by place, Pool-mates apart in round 1 where an order
+ * inside the places can do it (`placePoolQualifiers`, ruling 1392). Nothing movable (a
+ * double-elimination bracket, ruling 1354): B replaces nobody and C is A.
+ */
+export function seatByPoolPlace(
+  pools: PoolRanking[],
+  tiers: OutTiers,
+  seatCount: number,
+  layout: SeedLayout,
+  budget?: number,
+): PoolPlaceSeating {
+  const order = buildCrossPoolSnakeRanking(pools);
+  const kept = new Set(seatRankingInTiers(order, tiers, seatCount).map((row) => row.entrantId));
+  const replaced = new Set(order.map((row) => row.entrantId).filter((id) => !kept.has(id)));
+  const poolsC = pools.map((pool) => ({
+    poolId: pool.poolId,
+    rows: closedUp(pool.rows, (row) => replaced.has(row.entrantId)),
+  }));
+  const seated = buildCrossPoolSnakeRanking(poolsC).slice(0, seatCount);
+  const ids = new Set(seated.map((row) => row.entrantId));
+  const { seeds, exhaustive } = placePoolQualifiers(poolsC, ids, layout, budget);
+  return { rankings: seeds, placementExhaustive: exhaustive };
 }
 
 interface SeedSides {
@@ -167,7 +217,10 @@ export function seatedSidesOf(
   return seated;
 }
 
-/** Ruling 1354: a double-elimination bracket moves nobody; an out entrant keeps its seed there. */
+/**
+ * Ruling 1354: a double-elimination bracket moves nobody. By Pool place or overall rank an out
+ * entrant keeps her seed there; by rating, draw or seed the list leaves the out entrants out.
+ */
 export function skipAppliesTo(phaseType: string): boolean {
   return phaseType === 'single_elim';
 }

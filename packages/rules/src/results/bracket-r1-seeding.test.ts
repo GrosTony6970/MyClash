@@ -8,9 +8,10 @@ import {
 } from './bracket-r1-seeding';
 import { rankBySeed, type SeedableEntrant } from './r1-ranking';
 
-// Standard size-8 seed distribution as the generator emits it:
-// [[1,8],[5,4],[3,6],[7,2]] (seed 1 vs 8, etc.). buildR1SeedingPlan must place
-// rank K into the side labelled "seed K", NOT pair adjacent ranks.
+// A size-8 seed distribution written by hand, [[1,8],[5,4],[3,6],[7,2]] (the
+// generator's is [[1,8],[4,5],[2,7],[3,6]]); only the labels matter here:
+// buildR1SeedingPlan must place rank K into the side labelled "seed K", NOT
+// pair adjacent ranks.
 const slots8 = [
   { id: 's1', position: 1, seedA: 1, seedB: 8 },
   { id: 's2', position: 2, seedA: 5, seedB: 4 },
@@ -156,40 +157,39 @@ describe('parseSeed', () => {
 });
 
 describe('buildCrossPoolSnakeRanking', () => {
-  it('alternates pool-order and reverse-pool-order across rounds (4 pools × top-2)', () => {
-    const ranking = buildCrossPoolSnakeRanking(
-      [
-        {
-          poolId: 'P1',
-          rows: [
-            { rank: 1, entrantId: 'P1-1' },
-            { rank: 2, entrantId: 'P1-2' },
-          ],
-        },
-        {
-          poolId: 'P2',
-          rows: [
-            { rank: 1, entrantId: 'P2-1' },
-            { rank: 2, entrantId: 'P2-2' },
-          ],
-        },
-        {
-          poolId: 'P3',
-          rows: [
-            { rank: 1, entrantId: 'P3-1' },
-            { rank: 2, entrantId: 'P3-2' },
-          ],
-        },
-        {
-          poolId: 'P4',
-          rows: [
-            { rank: 1, entrantId: 'P4-1' },
-            { rank: 2, entrantId: 'P4-2' },
-          ],
-        },
-      ],
-      2,
-    );
+  it('alternates pool-order and reverse-pool-order, place by place (4 Pools of 2, every place)', () => {
+    const ranking = buildCrossPoolSnakeRanking([
+      {
+        poolId: 'P1',
+        rows: [
+          { rank: 1, entrantId: 'P1-1' },
+          { rank: 2, entrantId: 'P1-2' },
+        ],
+      },
+      {
+        poolId: 'P2',
+        rows: [
+          { rank: 1, entrantId: 'P2-1' },
+          { rank: 2, entrantId: 'P2-2' },
+        ],
+      },
+      {
+        poolId: 'P3',
+        rows: [
+          { rank: 1, entrantId: 'P3-1' },
+          { rank: 2, entrantId: 'P3-2' },
+        ],
+      },
+      {
+        poolId: 'P4',
+        rows: [
+          { rank: 1, entrantId: 'P4-1' },
+          { rank: 2, entrantId: 'P4-2' },
+        ],
+      },
+    ]);
+    // Seeded as it is in a bracket of 8, P1-1 (1) would meet P1-2 (8): the order is not the
+    // seeds. The placement keeps them apart (E7, `bracket-r1-placement.test.ts`).
     expect(ranking).toEqual([
       { rank: 1, entrantId: 'P1-1' },
       { rank: 2, entrantId: 'P2-1' },
@@ -203,33 +203,30 @@ describe('buildCrossPoolSnakeRanking', () => {
   });
 
   it('skips missing rows so uneven pool sizes leave the last seed sides empty', () => {
-    const ranking = buildCrossPoolSnakeRanking(
-      [
-        {
-          poolId: 'P1',
-          rows: [
-            { rank: 1, entrantId: 'P1-1' },
-            { rank: 2, entrantId: 'P1-2' },
-          ],
-        },
-        {
-          poolId: 'P2',
-          rows: [
-            { rank: 1, entrantId: 'P2-1' },
-            { rank: 2, entrantId: 'P2-2' },
-          ],
-        },
-        { poolId: 'P3', rows: [{ rank: 1, entrantId: 'P3-1' }] }, // no #2
-        {
-          poolId: 'P4',
-          rows: [
-            { rank: 1, entrantId: 'P4-1' },
-            { rank: 2, entrantId: 'P4-2' },
-          ],
-        },
-      ],
-      2,
-    );
+    const ranking = buildCrossPoolSnakeRanking([
+      {
+        poolId: 'P1',
+        rows: [
+          { rank: 1, entrantId: 'P1-1' },
+          { rank: 2, entrantId: 'P1-2' },
+        ],
+      },
+      {
+        poolId: 'P2',
+        rows: [
+          { rank: 1, entrantId: 'P2-1' },
+          { rank: 2, entrantId: 'P2-2' },
+        ],
+      },
+      { poolId: 'P3', rows: [{ rank: 1, entrantId: 'P3-1' }] }, // no #2
+      {
+        poolId: 'P4',
+        rows: [
+          { rank: 1, entrantId: 'P4-1' },
+          { rank: 2, entrantId: 'P4-2' },
+        ],
+      },
+    ]);
     // P3#2 absent → only 7 entries; ranks remain dense (1..7)
     expect(ranking).toEqual([
       { rank: 1, entrantId: 'P1-1' },
@@ -242,15 +239,12 @@ describe('buildCrossPoolSnakeRanking', () => {
     ]);
   });
 
-  it('takes only top-1 when topN=1 — no reversal kicks in', () => {
-    const ranking = buildCrossPoolSnakeRanking(
-      [
-        { poolId: 'P1', rows: [{ rank: 1, entrantId: 'P1-1' }] },
-        { poolId: 'P2', rows: [{ rank: 1, entrantId: 'P2-1' }] },
-        { poolId: 'P3', rows: [{ rank: 1, entrantId: 'P3-1' }] },
-      ],
-      1,
-    );
+  it('Pools of one: place 1 only, so no reversal kicks in', () => {
+    const ranking = buildCrossPoolSnakeRanking([
+      { poolId: 'P1', rows: [{ rank: 1, entrantId: 'P1-1' }] },
+      { poolId: 'P2', rows: [{ rank: 1, entrantId: 'P2-1' }] },
+      { poolId: 'P3', rows: [{ rank: 1, entrantId: 'P3-1' }] },
+    ]);
     expect(ranking).toEqual([
       { rank: 1, entrantId: 'P1-1' },
       { rank: 2, entrantId: 'P2-1' },

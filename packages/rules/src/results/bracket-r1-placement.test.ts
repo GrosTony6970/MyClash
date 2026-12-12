@@ -330,7 +330,7 @@ describe('placePoolQualifiers: who it places', () => {
   });
 });
 
-describe('buildCrossPoolSnakeRanking with no topN', () => {
+describe('buildCrossPoolSnakeRanking over every place', () => {
   it('takes every place of every Pool, the longest Pool last, ranks dense', () => {
     expect(buildCrossPoolSnakeRanking(poolsOf(3, 1, 2))).toEqual(
       seeds('P1a', 'P2a', 'P3a', 'P3b', 'P1b', 'P1c'),

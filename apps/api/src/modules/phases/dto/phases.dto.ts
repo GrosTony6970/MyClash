@@ -80,7 +80,7 @@ export const generateBracketSchema = z
     grandFinalReset: z.boolean().optional(),
     /**
      * Number of fighters to qualify from the pool phase (top N by standings).
-     * Defaults to next power of 2 ≤ total pool finishers.
+     * Defaults to the entrants still in (active Registrations, or the teams still in).
      */
     qualifyCount: z.number().int().min(2).optional(),
     /**

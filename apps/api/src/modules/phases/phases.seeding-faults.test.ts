@@ -18,7 +18,8 @@ import { withStampedRules } from './match-rules.fixtures';
  * shows the seeding stops before it writes on top of what it could not read.
  *
  * Longsword (t-1) has four fighters and no Pools: a bracket of four, seed 1 meets seed 4 and
- * seed 3 meets seed 2. Slot 1 has its placeholder bout; slot 2 has none.
+ * seed 2 meets seed 3 (slot 2's sides are written here as seed 3 v seed 2; the generator writes
+ * seed 2 on side A, which changes nothing below). Slot 1 has its placeholder bout; slot 2 has none.
  */
 
 const T = 't-1';

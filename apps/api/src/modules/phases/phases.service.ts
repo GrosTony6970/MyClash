@@ -81,6 +81,7 @@ import {
   outSinceByEntrantOf,
   outTiersOf,
   seatCountOf,
+  seatByPoolPlace,
   seatedSidesOf,
   seatRankingInTiers,
   skipAppliesTo,
@@ -128,12 +129,13 @@ import {
 import { computePoolReschedule } from './pool-reschedule';
 import { poolMatchSortKey } from './pool-match-sort';
 import {
-  buildCrossPoolSnakeRanking,
   buildR1SeedingPlan,
   diffR1SeedingPlan,
   parseSeed,
   seedingSourceKind,
+  seedLayoutOf,
   type RankedEntrant,
+  type SeedLayout,
 } from '@myclash/rules/results';
 import { rankBySeed, rankByRating, rankRandom, type SeedableEntrant } from '@myclash/rules/results';
 // Value import, not `import type`: Nest DI metadata.
@@ -229,6 +231,8 @@ type SeedingResolution =
       source: R1RankingSource;
       warnings: SeedingWarning[];
       randomSeed?: number;
+      /** By Pool place only: whether the placement's search ran to its end (its budget). */
+      placementExhaustive?: boolean;
     }
   | {
       ok: false;
@@ -1201,7 +1205,14 @@ export class PhasesService {
       strategy,
       seedingMode,
       topNPerPool: topN,
-      slotCount: slots.length,
+      layout: seedLayoutOf(
+        slots.map((s) => ({
+          round: s.stored.round,
+          position: s.position,
+          sourceARef: s.stored.source_a_ref,
+          sourceBRef: s.stored.source_b_ref,
+        })),
+      ),
       // A reseed draws fresh: the organiser pressing it asks for a new draw, not a replay.
       randomSeed: options.strategy
         ? undefined
@@ -1230,7 +1241,7 @@ export class PhasesService {
         new ConflictException({ message: resolved.refusal, reason: resolved.reason })
       );
     }
-    const { rankings, source, warnings } = resolved;
+    const { rankings, source, warnings, placementExhaustive } = resolved;
     const usedRandomSeed = resolved.randomSeed;
 
     // 7. Compute the plan.
@@ -1339,6 +1350,8 @@ export class PhasesService {
         source,
         // Recorded so a contested draw can be replayed exactly.
         randomSeed: usedRandomSeed ?? null,
+        // By Pool place: false when the placement's search ran out of budget (best found kept).
+        ...(placementExhaustive === undefined ? {} : { placementExhaustive }),
       },
     });
 
@@ -1405,8 +1418,8 @@ export class PhasesService {
       strategy: SeedingStrategy;
       seedingMode: 'overall' | 'top-n-per-pool';
       topNPerPool?: number;
-      /** R0+R1 slot count — the default for `topNPerPool`. */
-      slotCount: number;
+      /** Where each seed meets the draw, from the R0+R1 slots: the placement by Pool place's. */
+      layout: SeedLayout;
       randomSeed?: number;
       perPool: PerPoolStandings | null;
       /** The Tournament's kind: a team Tournament ranks its teams (call 3). */
@@ -1472,29 +1485,21 @@ export class PhasesService {
 
     // After the gates: "not yet" reads nothing more, nor does a refused request (Call 90).
     if (input.seedingMode === 'top-n-per-pool') {
-      const topN = input.topNPerPool ?? Math.floor((input.slotCount * 2) / perPool.length);
-      if (topN <= 0) {
-        throw new BadRequestException(
-          'topNPerPool must be >= 1 (or omit it to default to bracket_size / pool_count).',
-        );
+      // The N no longer changes who is seated (ruling 1387): every place counts. One below 1 is
+      // still refused until the request loses it.
+      if (input.topNPerPool !== undefined && input.topNPerPool <= 0) {
+        throw new BadRequestException('topNPerPool must be >= 1.');
       }
       const movable = await this.movableOut(tournamentId, input);
+      const pools = perPool.map((p) => ({
+        poolId: p.poolId,
+        rows: p.rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
+      }));
       return {
         ok: true,
         source: 'pool-standings',
         warnings: [],
-        rankings: buildCrossPoolSnakeRanking(
-          perPool.map((p) => ({
-            poolId: p.poolId,
-            // An out entrant is replaced inside its Pool, by its next one (ruling 1364).
-            rows: seatRankingInTiers(
-              p.rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
-              movable,
-              topN,
-            ),
-          })),
-          topN,
-        ),
+        ...seatByPoolPlace(pools, movable, input.seatCount, input.layout),
       };
     }
 
@@ -2349,6 +2354,7 @@ export class PhasesService {
         EmbeddedSlotSides & {
           id: string;
           round: number;
+          position: number;
           source_a_ref: string | null;
           source_b_ref: string | null;
         }
@@ -2367,19 +2373,18 @@ export class PhasesService {
 
     // Rounds 0 and 1, the same set populateBracket seeds — a play-in round's
     // slots carry "seed N" refs too.
-    const seedSlots = input.rawSlots
-      .filter((slot) => slot.round === 0 || slot.round === 1)
-      .map((slot) => {
-        const sides = slotSideKeys(slot);
-        return {
-          id: slot.id,
-          position: 0,
-          seedA: parseSeed(slot.source_a_ref),
-          seedB: parseSeed(slot.source_b_ref),
-          entrantAId: sides.a,
-          entrantBId: sides.b,
-        };
-      });
+    const roundsOneAndZero = input.rawSlots.filter((slot) => slot.round === 0 || slot.round === 1);
+    const seedSlots = roundsOneAndZero.map((slot) => {
+      const sides = slotSideKeys(slot);
+      return {
+        id: slot.id,
+        position: slot.position,
+        seedA: parseSeed(slot.source_a_ref),
+        seedB: parseSeed(slot.source_b_ref),
+        entrantAId: sides.a,
+        entrantBId: sides.b,
+      };
+    });
     // Nothing seeded means nothing to diff — an ungenerated bracket, or one
     // whose first round is entirely fed by advancement.
     if (!seedSlots.some((slot) => slot.seedA != null || slot.seedB != null)) return notApplicable;
@@ -2409,7 +2414,15 @@ export class PhasesService {
       strategy: input.strategy,
       seedingMode: input.seedingMode,
       topNPerPool: input.topNPerPool,
-      slotCount: seedSlots.length,
+      // The fill's layout, from the same slots: the drift reproduces its placement (Call 11).
+      layout: seedLayoutOf(
+        roundsOneAndZero.map((slot) => ({
+          round: slot.round,
+          position: slot.position,
+          sourceARef: slot.source_a_ref,
+          sourceBRef: slot.source_b_ref,
+        })),
+      ),
       randomSeed: input.randomSeed,
       perPool: input.perPool,
       kind: storedKind(input.entrantKind),

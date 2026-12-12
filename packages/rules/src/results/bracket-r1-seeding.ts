@@ -134,8 +134,8 @@ export function seedingSourceKind(
 /**
  * The cross-Pool order: the order of preference, place by place. Place 1
  * takes every Pool's #1 in Pool order, place 2 every Pool's #2 in REVERSED
- * Pool order, place 3 in Pool order, … through `topN` places, or every place
- * (the longest Pool's length) when no `topN` is given. Every Pool's place n
+ * Pool order, place 3 in Pool order, … through every place (the longest
+ * Pool's length). Every Pool's place n
  * comes before any Pool's place n + 1, so the first S rows are who a bracket
  * of S seats takes. A Pool's place n is its n-th row by rank (`byPlace`), so a
  * rank tie or gap loses no row. A Pool with no place n is skipped, leaving the
@@ -145,9 +145,9 @@ export function seedingSourceKind(
  * this list as it is pairs Pool-mates in round 1. `placePoolQualifiers` gives
  * the seats their seeds.
  */
-export function buildCrossPoolSnakeRanking(pools: PoolRanking[], topN?: number): RankedEntrant[] {
+export function buildCrossPoolSnakeRanking(pools: PoolRanking[]): RankedEntrant[] {
   const placed = pools.map(byPlace);
-  const places = topN ?? Math.max(0, ...placed.map((rows) => rows.length));
+  const places = Math.max(0, ...placed.map((rows) => rows.length));
   const out: RankedEntrant[] = [];
   for (let n = 1; n <= places; n++) {
     const order = n % 2 === 1 ? placed : [...placed].reverse();

@@ -50,13 +50,6 @@ const TOP_3_SEATED = [
   seat('slot-3', 'eve', 'chloe'),
   seat('slot-4', 'ivan', 'ben'),
 ];
-/** The top 2 of each Pool, snake: six rows, seeds 7 and 8 empty. */
-const TOP_2_SEATED = [
-  seat('slot-1', 'anna', null),
-  seat('slot-2', 'jade', 'fanny'),
-  seat('slot-3', 'eve', null),
-  seat('slot-4', 'ivan', 'ben'),
-];
 
 /** The populate's own read of the bracket, its first read: the stored config comes from it. */
 const POPULATE_PHASES_SELECT =
@@ -109,15 +102,17 @@ describe('the automatic re-fill keeps the stored top N (Call 1)', () => {
     await refill(w);
     const audit = writesTo(w.db, 'audit_log');
     expect(audit).toHaveLength(1);
-    // Base: topNPerPool null, rankingsCount 6, slotsSeeded 2.
+    // Base: topNPerPool null, rankingsCount 6, slotsSeeded 2. Slice 10: the ranking holds the
+    // seated only (8, Call 9; rulings 1387, 1392), and the placement's search ran to its end.
     expect((audit[0]!.row as { payload_json: unknown }).payload_json).toEqual({
       seedingMode: 'top-n-per-pool',
       topNPerPool: 3,
       slotsSeeded: 4,
-      rankingsCount: 9,
+      rankingsCount: 8,
       strategy: 'snake',
       source: 'pool-standings',
       randomSeed: null,
+      placementExhaustive: true,
     });
   });
 
@@ -241,10 +236,11 @@ describe('the bracket read sends the stored fill choice (Call 3)', () => {
 });
 
 describe('a fill that names its N', () => {
-  it('stored 3, the button with top 2: the top 2 seated and 2 stored', async () => {
+  it('stored 3, the button with top 2: every place counts, and 2 stored', async () => {
     const w = world({ config: TOP_3 });
     await button(w, { seedingMode: 'top-n-per-pool', topNPerPool: 2 });
-    expect(slotWrites(w.db)).toEqual(TOP_2_SEATED);
+    // Base: TOP_2_SEATED. The next in line takes the empty places (ruling 1387).
+    expect(slotWrites(w.db)).toEqual(TOP_3_SEATED);
     expect(configWritten(w)).toMatchObject({ populateTopNPerPool: 2 });
   });
 
@@ -255,10 +251,11 @@ describe('a fill that names its N', () => {
     expect(configWritten(w)).toMatchObject({ populateTopNPerPool: 3 });
   });
 
-  it('nothing stored, top N with no N: the default N, and no N stored', async () => {
+  it('nothing stored, top N with no N: every place counts, and no N stored', async () => {
     const w = world();
     await button(w, { seedingMode: 'top-n-per-pool' });
-    expect(slotWrites(w.db)).toEqual(TOP_2_SEATED);
+    // Base: the default N 2, TOP_2_SEATED (ruling 1387).
+    expect(slotWrites(w.db)).toEqual(TOP_3_SEATED);
     expect(configWritten(w)).toEqual({
       bracketSize: 8,
       seedingStrategy: 'snake',
