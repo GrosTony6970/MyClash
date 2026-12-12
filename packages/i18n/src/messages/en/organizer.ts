@@ -1970,6 +1970,7 @@ export const organizer = {
     autoPopulateModeTopNPerPool: 'Top-N per pool',
     autoPopulateTopNLabel: 'Top N',
     autoPopulatePoolsNotFinished: 'Pools have not finished yet',
+    autoPopulateNoPoolData: 'No pool has a result yet: generate the pools and fight them first.',
     autoPopulateSuccess: 'Bracket populated from pool standings',
     autoPopulateSuccessFromSeed: 'Bracket populated from registration seed (no pool data)',
     autoPopulateSuccessFromSeedTeam: 'Bracket populated in team seed order (no pool data)',
@@ -2025,7 +2026,7 @@ export const organizer = {
     reseedButton: 'Re-seed Round 1',
     reseedTitle: 'Re-seed Round 1',
     reseedHint:
-      'Choose a strategy and re-apply seeding to Round 1 only. Matches that have started cannot be reseeded.',
+      'Fills Round 1 again with this strategy, as “Auto-populate bracket” does. Standard and By pool rank keep the stored fill choice. A random draw draws again. Refused while a pool is still running, or once a Round 1 match has started.',
     reseedStrategyLabel: 'Strategy',
     reseedApply: 'Apply',
     reseedApplying: 'Applying…',

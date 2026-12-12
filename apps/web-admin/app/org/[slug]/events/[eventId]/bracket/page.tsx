@@ -64,6 +64,7 @@ import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
+import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
 import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
@@ -794,22 +795,13 @@ export default function BracketPage() {
         body,
       });
       if (!r.ok) {
-        // The API emits two distinct 409s here ("Pools have not finished yet"
-        // vs "No pool data available — generate pools and play matches
-        // first.") and the operator needs to know which one fired. The seam
-        // gives the server's reason precedence on every 4xx, so the two
-        // fallbacks below are only reached when it attached none.
-        // A strategy the Tournament's kind refuses (a team has no rating yet) is said in the
-        // reader's language, before the API's English sentence.
+        // A strategy the Tournament's kind refuses (a team has no rating yet), and the Pools
+        // gate's two 409s (a Pool still running, no Pool result yet: the operator needs to know
+        // which one fired), are said in the reader's language, before the API's English sentence.
         setError(
           kindRefusal(r, t) ??
-            failureMessage(
-              r,
-              t,
-              r.kind === 'http' && r.status === 409
-                ? t('organizer.bracket.autoPopulatePoolsNotFinished')
-                : t('admin.common.populateFailed'),
-            ),
+            fillGateRefusal(r, t) ??
+            failureMessage(r, t, t('admin.common.populateFailed')),
         );
         return;
       }
@@ -1025,23 +1017,15 @@ export default function BracketPage() {
         body: { strategy: reseedStrategy },
       });
       if (!r.ok) {
-        // Two refusals with a sentence of their own. The 409 names the state —
-        // a bout is scored, so a reseed would rewrite a played draw. The 501
-        // is the one that was BROKEN: the exception filter scrubs every ≥500
-        // body to "Internal server error", so reading the message put that
-        // placeholder on screen and the fallback below could not fire. The
-        // seam gives a scrubbed 5xx to the fallback, which is the sentence
-        // that actually names an unimplemented strategy.
-        const fallback =
-          r.kind === 'http' && r.status === 501
-            ? t('admin.common.strategyNotImplemented')
-            : t('admin.common.reseedFailed');
-        // A strategy the Tournament's kind refuses is a 409 too, and not a started Round 1.
+        // A 409 names the state: a Round 1 bout has started, so a reseed would rewrite a played
+        // draw. A strategy the Tournament's kind refuses, and the fill's Pools gate (the reseed is
+        // a fill, ruling 1391), are 409s too, and not a started Round 1.
         setReseedError(
           kindRefusal(r, t) ??
+            fillGateRefusal(r, t) ??
             (r.kind === 'http' && r.status === 409
               ? t('organizer.phaseVisibility.reseedBlocked')
-              : failureMessage(r, t, fallback)),
+              : failureMessage(r, t, t('admin.common.reseedFailed'))),
         );
         return;
       }

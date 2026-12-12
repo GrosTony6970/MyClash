@@ -1980,6 +1980,8 @@ export const organizer = {
     autoPopulateModeTopNPerPool: 'Top-N par poule',
     autoPopulateTopNLabel: 'Top N',
     autoPopulatePoolsNotFinished: 'Les poules ne sont pas encore terminées',
+    autoPopulateNoPoolData:
+      "Aucune poule n'a encore de résultat : générez les poules et faites disputer leurs combats d'abord.",
     autoPopulateSuccess: 'Tableau rempli à partir du classement des poules',
     autoPopulateSuccessFromSeed:
       "Tableau rempli dans l'ordre des têtes de série (aucune donnée de poule)",
@@ -2036,7 +2038,7 @@ export const organizer = {
     reseedButton: 'Re-tirer le 1er tour',
     reseedTitle: 'Re-tirer le 1er tour',
     reseedHint:
-      'Choisissez une stratégie et appliquez-la au 1er tour. Les matchs déjà lancés ne peuvent pas être re-tirés.',
+      "Remplit à nouveau le 1er tour avec cette stratégie, comme « Remplir le tableau ». Standard et Par rang de poule gardent le choix de remplissage enregistré. Un tirage aléatoire est refait. Refusé tant qu'une poule n'est pas finie, ou dès qu'un match du 1er tour a commencé.",
     reseedStrategyLabel: 'Stratégie',
     reseedApply: 'Appliquer',
     reseedApplying: 'Application...',

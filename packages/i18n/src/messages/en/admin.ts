@@ -662,7 +662,6 @@ export const admin = {
     signupFailed: 'Signup failed',
     slugMinLength: 'Slug must be at least 3 characters',
     someGroupsNotScheduled: 'Some selected groups could not be scheduled.',
-    strategyNotImplemented: 'Strategy not implemented',
     suggestionFailed: 'Failed to generate suggestion',
     titleAndSlugRequired: 'Title and slug are required',
     validEmailRequired: 'Valid email required',
