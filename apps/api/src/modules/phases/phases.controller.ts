@@ -184,8 +184,8 @@ export class PhasesController {
   /**
    * POST /api/v1/tournaments/:tournamentId/populate-bracket
    *
-   * Seed bracket R1 from the global cross-pool ranking (default) or
-   * cross-pool snake-fanned top-N per pool. Refuses with 409 if the
+   * Seed bracket R1 by overall rank (default) or by Pool place: every place
+   * of every Pool, Pool-mates apart in round 1. Refuses with 409 if the
    * pool phase exists but at least one pool is still in progress.
    */
   @Post('tournaments/:tournamentId/populate-bracket')

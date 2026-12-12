@@ -29,17 +29,12 @@ const refill: Fill = ({ service }) =>
 /** The organiser's "Auto-populate bracket", the page's stored choice unchanged. */
 const button: Fill = ({ service }) =>
   service.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
-/** The button with "top 2 of each Pool" sent (HEAD's request, which S8 removes). */
-const buttonTop2: Fill = ({ service }) =>
-  service.populateBracket(T, { seedingMode: 'top-n-per-pool', topNPerPool: 2 }, 'user-1', {
-    seats: 'drop-out',
-  });
+/** The button with "By Pool place" picked on the page. */
+const buttonByPlace: Fill = ({ service }) =>
+  service.populateBracket(T, { seedingMode: 'by-pool-place' }, 'user-1', { seats: 'drop-out' });
 
-/** The stored fill choice: by Pool place (HEAD's name), with a stored N `n` or none. */
-const byPlace = (n?: number) => ({
-  populateSeedingMode: 'top-n-per-pool',
-  ...(n === undefined ? {} : { populateTopNPerPool: n }),
-});
+/** The stored fill choice: by Pool place. */
+const BY_PLACE = { populateSeedingMode: 'by-pool-place' };
 
 /** Pools of `size`, cut from the field in order (Anna … first). */
 const poolsOf = (count: number, size: number) =>
@@ -76,16 +71,16 @@ const E7 = [
 ];
 
 const STORY = {
-  /** Three Pools of four, a bracket of 8, top 2 asked. */
+  /** Three Pools of four, a bracket of 8. */
   nextInLine: { size: 8, pools: poolsOf(3, 4) },
-  /** Pools Anna … Fanny and Gus … Lena, a bracket of 10 (a play-in), Anna withdrawn, no N. */
-  w1: { size: 10, pools: poolsOf(2, 6), out: ANNA_OUT, config: byPlace() },
-  /** Three Pools of three, a bracket of 8, Anna withdrawn, N 3. */
-  w2: { size: 8, pools: poolsOf(3, 3), out: ANNA_OUT, config: byPlace(3) },
-  /** Three Pools of four, a bracket of 8, Anna withdrawn, no N. */
-  w3: { size: 8, pools: poolsOf(3, 4), out: ANNA_OUT, config: byPlace() },
-  /** Four Pools of three, a bracket of 8, N 1. */
-  e7: { size: 8, pools: poolsOf(4, 3), config: byPlace(1) },
+  /** Pools Anna … Fanny and Gus … Lena, a bracket of 10 (a play-in), Anna withdrawn. */
+  w1: { size: 10, pools: poolsOf(2, 6), out: ANNA_OUT, config: BY_PLACE },
+  /** Three Pools of three, a bracket of 8, Anna withdrawn. */
+  w2: { size: 8, pools: poolsOf(3, 3), out: ANNA_OUT, config: BY_PLACE },
+  /** Three Pools of four, a bracket of 8, Anna withdrawn. */
+  w3: { size: 8, pools: poolsOf(3, 4), out: ANNA_OUT, config: BY_PLACE },
+  /** Four Pools of three, a bracket of 8. */
+  e7: { size: 8, pools: poolsOf(4, 3), config: BY_PLACE },
 } satisfies Record<string, Setup>;
 /** W2's world after a fill that kept Anna (she went out after it): she holds seed 1. */
 const W6: Setup = {
@@ -94,17 +89,18 @@ const W6: Setup = {
 };
 
 describe('the next in line takes an empty place (ruling 1387)', () => {
-  it('three Pools of four, a bracket of 8, top 2 asked: every place counts, seeds 7 and 8 filled', async () => {
+  it('three Pools of four, a bracket of 8: every place counts, seeds 7 and 8 filled', async () => {
     const world = seedingWorld(STORY.nextInLine);
-    await buttonTop2(world);
-    // Base: the top 2 of each Pool, six seated, seeds 7 and 8 empty (Anna and Eve face nobody).
+    await buttonByPlace(world);
+    // Base (top 2 asked): the top 2 of each Pool, six seated, seeds 7 and 8 empty (Anna and Eve
+    // face nobody).
     expect(slotWrites(world.db)).toEqual(E5);
   });
 
   it('a team Tournament: the same, in the team columns', async () => {
     const world = seedingWorld({ ...STORY.nextInLine, kind: 'team' });
-    await buttonTop2(world);
-    // Base: the top 2 of each Pool, team Anna and team Eve facing an empty seed.
+    await buttonByPlace(world);
+    // Base (top 2 asked): the top 2 of each Pool, team Anna and team Eve facing an empty seed.
     expect(slotWrites(world.db)).toEqual([
       teamSeat('slot-1', 'anna', 'gus'),
       teamSeat('slot-2', 'jade', 'fanny'),
@@ -156,10 +152,10 @@ describe('a replaced out entrant: the order is made again without her (ruling 13
 });
 
 describe('an out entrant gives her place to anyone still in, from any Pool (ruling 1388)', () => {
-  it('W2, three Pools of three, N 3: Anna replaced, Ivan (Pool 3) seated', async () => {
+  it('W2, three Pools of three: Anna replaced, Ivan (Pool 3) seated', async () => {
     const world = seedingWorld(STORY.w2);
     await refill(world);
-    // Base: Anna kept (her Pool held no fourth for N 3), Ivan cut: ANNA_KEPT.
+    // Base (N 3 stored): Anna kept (her Pool held no fourth), Ivan cut: ANNA_KEPT.
     expect(slotWrites(world.db)).toEqual(W2);
   });
 
@@ -172,10 +168,10 @@ describe('an out entrant gives her place to anyone still in, from any Pool (ruli
       ],
       out: { anna: 'withdrawn', dan: 'withdrawn' },
       outSince: { anna: BEFORE_MADE },
-      config: byPlace(2),
+      config: BY_PLACE,
     });
     await refill(world);
-    // Base: Anna kept in Pool 1 (nobody behind Ben), Dan replaced in Pool 2 by Fanny. One Pool 2
+    // Base (N 2 stored): Anna kept in Pool 1 (nobody behind Ben), Dan replaced in Pool 2 by Fanny. One Pool 2
     // pair cannot be avoided (Pool 2 holds three of four seats): Dan and Eve sit in opposite halves.
     expect(slotWrites(world.db)).toEqual([
       seat('slot-1', 'dan', 'fanny'),
@@ -194,20 +190,16 @@ describe('W6: the re-fill keeps a seated out entrant, the button replaces her (r
   it('the organiser’s button on the same bracket: W2’s seats', async () => {
     const world = seedingWorld(W6);
     await button(world);
-    // Base: Anna kept by the button too (her Pool held no fourth for N 3): ANNA_KEPT.
+    // Base (N 3 stored): Anna kept by the button too (her Pool held no fourth): ANNA_KEPT.
     expect(slotWrites(world.db)).toEqual(W2);
   });
 });
 
 describe('Pool-mates apart in round 1 (ruling 1392)', () => {
-  it.each([
-    // Base: the top 1 of each Pool, four seated, seeds 5 to 8 empty.
-    ['N 1', byPlace(1)],
-    // Base: the order as it is, every bout two Pool-mates (Anna–Ben, Jade–Karl, Dan–Eve, Gus–Hana).
-    ['N 2 (the N no longer changes who is seated)', byPlace(2)],
-  ])('four Pools of three, a bracket of 8, %s: E7', async (_, config) => {
-    const world = seedingWorld({ ...STORY.e7, config });
+  it('four Pools of three, a bracket of 8: E7', async () => {
+    const world = seedingWorld(STORY.e7);
     await refill(world);
+    // Base (N 1 stored): the top 1 of each Pool, four seated, seeds 5 to 8 empty.
     expect(slotWrites(world.db)).toEqual(E7);
   });
 });
@@ -224,7 +216,7 @@ describe('a double-elimination bracket moves nobody (ruling 1354)', () => {
 
 describe('the drift check reproduces the fill (Call 11)', () => {
   it.each([
-    ['the next in line', STORY.nextInLine, buttonTop2, byPlace(2)],
+    ['the next in line', STORY.nextInLine, buttonByPlace, BY_PLACE],
     ['W1', STORY.w1, refill, STORY.w1.config],
     ['W2', STORY.w2, refill, STORY.w2.config],
     ['W3', STORY.w3, refill, STORY.w3.config],

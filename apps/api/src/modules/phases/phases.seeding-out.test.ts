@@ -103,8 +103,8 @@ describe('ruling 1365: out before the bracket was made gives the seat first', ()
   );
 });
 
-describe('by Pool place (top 2 asked): an out Fighter is replaced from any Pool, Pool-mates kept apart', () => {
-  const TOP_2 = { seedingMode: 'top-n-per-pool', topNPerPool: 2 } as const;
+describe('by Pool place: an out Fighter is replaced from any Pool, Pool-mates kept apart', () => {
+  const BY_PLACE = { seedingMode: 'by-pool-place' } as const;
 
   it('Pool A Anna (out), Ben, Chloé; Pool B Dan, Eve: Pool A sends Ben and Chloé', async () => {
     const world = seedingWorld({
@@ -115,8 +115,8 @@ describe('by Pool place (top 2 asked): an out Fighter is replaced from any Pool,
       ],
       out: { anna: 'withdrawn' },
     });
-    await refill(world, TOP_2);
-    // Base: Anna 1 (slot 1 Anna v Ben), Chloé out of the bracket. Slice 10: Ben and Dan are the
+    await refill(world, BY_PLACE);
+    // Base (top 2 asked): Anna 1 (slot 1 Anna v Ben), Chloé out of the bracket. Slice 10: Ben and Dan are the
     // two places 1, Eve and Chloé the places 2, kept out of a Pool-mate's bout (ruling 1392).
     expect(slotWrites(world.db)).toEqual([
       seat('slot-1', 'ben', 'eve'),
@@ -133,27 +133,12 @@ describe('by Pool place (top 2 asked): an out Fighter is replaced from any Pool,
       ],
       out: { anna: 'withdrawn' },
     });
-    await refill(world, TOP_2);
-    // Base: Anna–Ben and Dan–Eve, Pool-mates in both bouts (ruling 1392).
+    await refill(world, BY_PLACE);
+    // Base (top 2 asked): Anna–Ben and Dan–Eve, Pool-mates in both bouts (ruling 1392).
     expect(slotWrites(world.db)).toEqual([
       seat('slot-1', 'anna', 'eve'),
       seat('slot-2', 'dan', 'ben'),
     ]);
-  });
-
-  it('top 0 of each Pool: refused, and no out read for a refused request', async () => {
-    const world = seedingWorld({
-      size: 4,
-      pools: [
-        ['anna', 'ben', 'chloe'],
-        ['dan', 'eve'],
-      ],
-      out: { anna: 'withdrawn' },
-    });
-    await expect(refill(world, { seedingMode: 'top-n-per-pool', topNPerPool: 0 })).rejects.toThrow(
-      'topNPerPool must be >= 1',
-    );
-    expect(queriedTables(world.db.from)).not.toContain('registrations');
   });
 });
 

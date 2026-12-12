@@ -42,10 +42,9 @@ const FIGHTERS = [
   'Noé',
 ].map((givenName) => ({ givenName, familyName: 'Remplissage' }));
 
-/** The bracket read, with the fill choice it stores (slice 9, Call 3). */
+/** The bracket read, with the fill choice it stores (slice 9, Call 3; no N since ruling 1393). */
 export interface FilledBracket extends Bracket {
-  populateSeedingMode: 'overall' | 'top-n-per-pool' | null;
-  populateTopNPerPool: number | null;
+  populateSeedingMode: 'overall' | 'by-pool-place' | null;
 }
 
 export const readFilled = (api: Api, tournamentId: string) =>

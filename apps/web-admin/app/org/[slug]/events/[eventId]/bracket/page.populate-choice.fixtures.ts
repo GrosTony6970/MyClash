@@ -6,8 +6,8 @@
 import { vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 
-/** A bracket of four, its Pools finished, with the stored fill choice (null: never filled). */
-export function bracket(mode: 'overall' | 'top-n-per-pool' | null, topN: number | null) {
+/** A bracket of four, its Pools finished, with the stored fill mode (null: never filled). */
+export function bracket(mode: 'overall' | 'by-pool-place' | null) {
   return {
     phaseId: 'ph1',
     phaseType: 'single_elim',
@@ -16,7 +16,6 @@ export function bracket(mode: 'overall' | 'top-n-per-pool' | null, topN: number 
     byeCount: 0,
     rounds: 2,
     populateSeedingMode: mode,
-    populateTopNPerPool: topN,
     totalSlots: 1,
     hasPoolPhase: true,
     poolsCompleted: true,
@@ -70,7 +69,7 @@ export function serve() {
       }
       if (path === '/api/v1/tournaments/t1/generate-bracket?force=true') {
         // A new bracket: nothing filled yet, so nothing stored.
-        server.saved = { ...server.saved, t1: bracket(null, null) };
+        server.saved = { ...server.saved, t1: bracket(null) };
         return { ok: true, data: server.saved['t1'] };
       }
       const [, tournamentId = '', read] = TOURNAMENT_PATH.exec(path) ?? [];
@@ -98,19 +97,11 @@ export function bracketReads(tournamentId: string): number {
     .mock.calls.filter(([, path]) => path === `/api/v1/tournaments/${tournamentId}/bracket`).length;
 }
 
-/** The fill's mode select: the one select that offers "top N of each Pool". */
+/** The fill's mode select: the one select that offers "By Pool place". */
 export function modeSelect(page: HTMLElement): HTMLSelectElement {
   const found = [...page.querySelectorAll('select')].filter((select) =>
-    [...select.options].some((option) => option.value === 'top-n-per-pool'),
+    [...select.options].some((option) => option.value === 'by-pool-place'),
   );
   if (found.length !== 1) throw new Error(`${found.length} fill mode selects`);
   return found[0]!;
-}
-
-/** The "Top N" box, or null while the mode is "Overall" (the page hides it then). */
-export function topNBox(page: HTMLElement): HTMLInputElement | null {
-  const label = [...page.querySelectorAll('label')].find(
-    (candidate) => candidate.querySelector('span')?.textContent?.trim() === 'Top N',
-  );
-  return label?.querySelector('input') ?? null;
 }

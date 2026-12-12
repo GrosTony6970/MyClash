@@ -50,7 +50,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Story A (recon A Q3): three Pools of four; the stored fill choice is the top 3 of each Pool. */
+/** Story A (recon A Q3): three Pools of four; the stored fill choice is by Pool place. */
 const STORY_A: Setup = {
   size: 8,
   pools: [
@@ -58,10 +58,10 @@ const STORY_A: Setup = {
     ['eve', 'fanny', 'gus', 'hana'],
     ['ivan', 'jade', 'karl', 'lena'],
   ],
-  config: { populateSeedingMode: 'top-n-per-pool', populateTopNPerPool: 3 },
+  config: { populateSeedingMode: 'by-pool-place' },
 };
-/** The top 3 of each Pool, snake (`phases.populate-stored-topn.test.ts`). */
-const TOP_3_SEATED = [
+/** Every place of the three Pools, in their order: E5 (`phases.populate-stored-mode.test.ts`). */
+const E5 = [
   seat('slot-1', 'anna', 'gus'),
   seat('slot-2', 'jade', 'fanny'),
   seat('slot-3', 'eve', 'chloe'),
@@ -72,16 +72,15 @@ const TOP_3_SEATED = [
 const STORY_B: Setup = { size: 8, seeds: [...FIELD].reverse() };
 
 describe('the reseed seats what the fill seats', () => {
-  it('story A, "by Pool rank": the stored top 3 of each Pool', async () => {
+  it('story A, "by Pool rank": the stored choice, by Pool place', async () => {
     const world = seedingWorld(STORY_A);
     await reseed(world, 'by-pool-rank');
     // Base: the overall rank, BASE_8 (Anna … Hana).
-    expect(slotWrites(world.db)).toEqual(TOP_3_SEATED);
+    expect(slotWrites(world.db)).toEqual(E5);
     expect(configWritten(world)).toEqual({
       bracketSize: 8,
       seedingStrategy: 'by-pool-rank',
-      populateSeedingMode: 'top-n-per-pool',
-      populateTopNPerPool: 3,
+      populateSeedingMode: 'by-pool-place',
     });
   });
 
@@ -89,7 +88,7 @@ describe('the reseed seats what the fill seats', () => {
     const world = seedingWorld(STORY_A);
     await reseed(world, 'by-pool-rank');
     const bracket = await after(world, STORY_A).service.getTournamentBracket(T);
-    // Base: stale (the slots by overall rank, the stored choice the top 3).
+    // Base: stale (the slots by overall rank, the stored choice by Pool place).
     expect(bracket!.seedingDrift).toMatchObject({ state: 'fresh', changedSlotIds: [] });
   });
 
@@ -128,7 +127,7 @@ describe('the reseed seats what the fill seats', () => {
       await reseed(world, pick);
       const later = after(world, setup);
       await refill(later);
-      // Base: A's re-fill wrote the top 3 over the overall rank; B's the Pool rank over the seeds.
+      // Base: A's re-fill wrote the Pool places over the overall rank; B's the Pool rank over the seeds.
       expect(slotWrites(later.db)).toEqual(slotWrites(world.db));
     },
   );
@@ -188,7 +187,6 @@ describe('the reseed does what the fill does after the slots', () => {
         entity_id: 'bracket-1',
         payload_json: {
           seedingMode: 'overall',
-          topNPerPool: null,
           slotsSeeded: 4,
           rankingsCount: 12,
           strategy: 'snake',

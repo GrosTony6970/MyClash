@@ -1966,9 +1966,8 @@ export const organizer = {
       refereeNone: 'Unassigned',
     },
     autoPopulateButton: 'Auto-populate bracket',
-    autoPopulateModeOverall: 'Global ranking',
-    autoPopulateModeTopNPerPool: 'Top-N per pool',
-    autoPopulateTopNLabel: 'Top N',
+    autoPopulateModeOverall: 'Overall rank',
+    autoPopulateModeByPoolPlace: 'By Pool place',
     autoPopulatePoolsNotFinished: 'Pools have not finished yet',
     autoPopulateNoPoolData: 'No pool has a result yet: generate the pools and fight them first.',
     autoPopulateSwissNotFinished:

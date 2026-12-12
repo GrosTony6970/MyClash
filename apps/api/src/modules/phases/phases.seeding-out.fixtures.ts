@@ -105,7 +105,7 @@ export interface Setup {
   size: number;
   /** The overall standings, best first (each a rank of its own). */
   field?: readonly string[];
-  /** Top-n per Pool: each Pool's rows, best first. */
+  /** Each Pool's rows, best first: a fill by overall rank (default) or by Pool place reads them. */
   pools?: readonly (readonly string[])[];
   /** What the slots hold now, in seed order; nobody seated by default. */
   stored?: readonly (string | null)[];

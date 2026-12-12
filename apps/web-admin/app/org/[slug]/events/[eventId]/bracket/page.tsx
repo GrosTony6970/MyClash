@@ -100,8 +100,7 @@ interface BracketResult {
   repechageEntryRound?: number | null;
   seedingStrategy?: string;
   /** The last fill's choice, which the next automatic re-fill reuses; null: never filled. */
-  populateSeedingMode: 'overall' | 'top-n-per-pool' | null;
-  populateTopNPerPool: number | null;
+  populateSeedingMode: 'overall' | 'by-pool-place' | null;
   bronzeSlotId?: string | null;
   totalSlots: number;
   /** The slots as the bracket read declares them. */
@@ -412,8 +411,7 @@ export default function BracketPage() {
   // Auto-populate bracket: seeds R1 from pool standings (or registration
   // seed when no pool phase exists). Gated server-side on pool completion.
   const [populating, setPopulating] = useState(false);
-  const [populateMode, setPopulateMode] = useState<'overall' | 'top-n-per-pool'>('overall');
-  const [populateTopN, setPopulateTopN] = useState<number | ''>('');
+  const [populateMode, setPopulateMode] = useState<'overall' | 'by-pool-place'>('overall');
   const [populateMessage, setPopulateMessage] = useState<string | null>(null);
   /**
    * A draw that SUCCEEDED but that the organiser should look at — currently
@@ -529,7 +527,7 @@ export default function BracketPage() {
         if (JSON.stringify(saved) !== savedPodiumRef.current) {
           adoptSavedPodium(savedPodiumRef, setEditPodium, saved);
         }
-        adoptSavedPopulate(savedPopulateRef, setPopulateMode, setPopulateTopN, data);
+        adoptSavedPopulate(savedPopulateRef, setPopulateMode, data);
       } else {
         // Gone on the server, deleted here or by another organiser: the 30 s
         // re-read (ruling 110a) is how this page learns it.
@@ -766,7 +764,7 @@ export default function BracketPage() {
       setBracketPhaseId(result.phaseId);
       setExistingBracket(true);
       adoptSavedPodium(savedPodiumRef, setEditPodium, podiumFromBracket(result));
-      adoptSavedPopulate(savedPopulateRef, setPopulateMode, setPopulateTopN, result);
+      adoptSavedPopulate(savedPopulateRef, setPopulateMode, result);
       // Aborts a re-read already on its way: its answer predates this write.
       refreshBracket();
     } finally {
@@ -780,10 +778,6 @@ export default function BracketPage() {
     setError(null);
     setPopulateMessage(null);
     try {
-      const body: Record<string, unknown> = { seedingMode: populateMode };
-      if (populateMode === 'top-n-per-pool' && populateTopN !== '') {
-        body['topNPerPool'] = populateTopN;
-      }
       // `source` names the ORDERING the BE actually applied, not just the
       // table the fighters came from — a shuffled draw must not be reported
       // as "from pool standings".
@@ -792,7 +786,7 @@ export default function BracketPage() {
         warnings?: Array<{ code: string; fighters: string[]; ranks: number[] }>;
       }>(apiUrl, `/api/v1/tournaments/${selectedTournament}/populate-bracket`, {
         method: 'POST',
-        body,
+        body: { seedingMode: populateMode },
       });
       if (!r.ok) {
         // A strategy the Tournament's kind refuses (a team has no rating yet), the Pools gate's
@@ -1463,37 +1457,18 @@ export default function BracketPage() {
                   </span>
                   <select
                     value={populateMode}
-                    onChange={(e) =>
-                      setPopulateMode(e.target.value as 'overall' | 'top-n-per-pool')
-                    }
+                    onChange={(e) => setPopulateMode(e.target.value as 'overall' | 'by-pool-place')}
                     disabled={populating}
                     className="rounded-md border border-border px-2 py-1.5 text-sm"
                   >
                     <option value="overall">
                       {t('organizer.bracket.autoPopulateModeOverall')}
                     </option>
-                    <option value="top-n-per-pool">
-                      {t('organizer.bracket.autoPopulateModeTopNPerPool')}
+                    <option value="by-pool-place">
+                      {t('organizer.bracket.autoPopulateModeByPoolPlace')}
                     </option>
                   </select>
                 </label>
-                {populateMode === 'top-n-per-pool' && (
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted">
-                      {t('organizer.bracket.autoPopulateTopNLabel')}
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      value={populateTopN}
-                      onChange={(e) =>
-                        setPopulateTopN(e.target.value === '' ? '' : Number(e.target.value))
-                      }
-                      disabled={populating}
-                      className="w-20 rounded-md border border-border px-2 py-1.5 text-sm"
-                    />
-                  </label>
-                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2177,21 +2152,20 @@ function adoptSavedPodium(
 }
 
 /**
- * The fill form takes the stored fill choice, but only when the SAVED pair changed since it last
- * took one (Race 2): a re-read with the same pair keeps a choice not pressed yet; a new pair (another
- * organiser's fill) shows. No mode stored: "Overall", the server's own default.
+ * The fill form takes the stored fill mode, but only when the SAVED mode changed since it last
+ * took one (Race 2): a re-read with the same mode keeps a choice not pressed yet; a new mode
+ * (another organiser's fill) shows. No mode stored, or one the page does not know (stored before
+ * ruling 1393 renamed it, on a stack not wiped): "Overall rank", the server's own default, which
+ * the strict request accepts.
  */
 function adoptSavedPopulate(
   savedRef: RefObject<string | null>,
-  setMode: (mode: 'overall' | 'top-n-per-pool') => void,
-  setTopN: (topN: number | '') => void,
-  bracket: Pick<BracketResult, 'populateSeedingMode' | 'populateTopNPerPool'>,
+  setMode: (mode: 'overall' | 'by-pool-place') => void,
+  bracket: Pick<BracketResult, 'populateSeedingMode'>,
 ): void {
   const mode = bracket.populateSeedingMode;
-  const topN = bracket.populateTopNPerPool;
-  const saved = JSON.stringify({ mode, topN });
+  const saved = JSON.stringify(mode);
   if (saved === savedRef.current) return;
   savedRef.current = saved;
-  setMode(mode ?? 'overall');
-  setTopN(topN ?? '');
+  setMode(mode === 'by-pool-place' ? 'by-pool-place' : 'overall');
 }

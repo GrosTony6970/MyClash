@@ -94,7 +94,7 @@ import { assertRefereeBoardUnlocked } from '../referees/referee-lock';
 import type { GenerateBracketDto, GeneratePoolsDto } from './dto/phases.dto';
 import type { EditBracketConfigDto } from './dto/edit-bracket-config.dto';
 import type { ReseedBracketDto, SeedingStrategy } from './dto/reseed-bracket.dto';
-import type { PopulateBracketDto } from './dto/populate-bracket.dto';
+import { knownSeedingMode, type PopulateBracketDto } from './dto/populate-bracket.dto';
 // Value import (not `import type`): NestJS DI dependency. A type-only import is
 // erased at runtime so the @Optional() param silently resolves to `undefined`.
 import { BracketAdvanceService } from './bracket-advance.service';
@@ -1054,7 +1054,7 @@ export class PhasesService {
     },
   ): Promise<{
     phaseId: string;
-    seedingMode: 'overall' | 'top-n-per-pool';
+    seedingMode: 'overall' | 'by-pool-place';
     slotsSeeded: number;
     skipped?: string;
     /** Whether the bracket changed: a populate that draws the same one again moves nothing. */
@@ -1115,12 +1115,8 @@ export class PhasesService {
     if (kind === 'team') assertTeamBracketType(phaseRow['type'] as string);
 
     // 3. Resolve seeding mode (DTO > persisted > default).
-    const persistedMode = config['populateSeedingMode'] as 'overall' | 'top-n-per-pool' | undefined;
-    const seedingMode: 'overall' | 'top-n-per-pool' = dto.seedingMode ?? persistedMode ?? 'overall';
-    // The N likewise: the automatic re-fill and an empty box send none, so the stored one counts
-    // (ruling 1379). Neither: the default N, `resolveSeedingRankings`'s own.
-    const storedTopN = config['populateTopNPerPool'] as number | undefined;
-    const topN = seedingMode === 'top-n-per-pool' ? (dto.topNPerPool ?? storedTopN) : undefined;
+    const persistedMode = knownSeedingMode(config['populateSeedingMode']);
+    const seedingMode: 'overall' | 'by-pool-place' = dto.seedingMode ?? persistedMode ?? 'overall';
 
     // 4. Seed slots for this phase: round 0 (play-in) AND round 1. For
     //    non-power-of-two fields the generator emits a play-in round whose
@@ -1204,7 +1200,6 @@ export class PhasesService {
     const resolved = await this.resolveSeedingRankings(tournamentId, {
       strategy,
       seedingMode,
-      topNPerPool: topN,
       layout: seedLayoutOf(
         slots.map((s) => ({
           round: s.stored.round,
@@ -1248,9 +1243,10 @@ export class PhasesService {
     const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
     const plan = buildR1SeedingPlan(rankings, slots);
 
-    // 8. Persist the seeding mode and the N this fill used (a fill by overall
-    //    rank drops the N) on the phase config: the automatic re-fill reads
-    //    both back (step 3), and the drift check compares with this fill. And
+    // 8. Persist the seeding mode this fill used on the phase config: the
+    //    automatic re-fill reads it back (step 3), and the drift check compares
+    //    with this fill. An N stored before ruling 1393 is left as it is and
+    //    never read (the wipe clears it). And
     //    the PRNG seed so it reproduces this draw exactly (and a contested draw
     //    can be replayed). Written FIRST, before any slot: a failure here writes
     //    nothing, and a failure in the slots below leaves the seed stored, so
@@ -1261,8 +1257,6 @@ export class PhasesService {
     //    drift check, replay the reseed.
     if (options.strategy) config['seedingStrategy'] = options.strategy;
     config['populateSeedingMode'] = seedingMode;
-    if (seedingMode === 'overall') delete config['populateTopNPerPool'];
-    else if (topN !== undefined) config['populateTopNPerPool'] = topN;
     if (usedRandomSeed !== undefined) {
       config['seedingRandomSeed'] = usedRandomSeed;
     }
@@ -1343,7 +1337,6 @@ export class PhasesService {
       entityId: phaseId,
       payload: {
         seedingMode,
-        topNPerPool: topN ?? null,
         slotsSeeded,
         rankingsCount: rankings.length,
         strategy,
@@ -1389,7 +1382,7 @@ export class PhasesService {
     if (!poolPhase) return { hasPoolPhase: false, perPool: null };
     if (!this.poolStandings) return { hasPoolPhase: true, perPool: null };
     // Need per-pool data to (a) check completion + (b) feed the snake builder
-    // for top-n-per-pool mode. Fetched by-pool regardless of mode for a single
+    // for by-pool-place mode. Fetched by-pool regardless of mode for a single
     // source of truth.
     const byPoolResponse = await this.poolStandings.getPoolStandings(tournamentId, 'by-pool');
     return { hasPoolPhase: true, perPool: 'pools' in byPoolResponse ? byPoolResponse.pools : [] };
@@ -1416,8 +1409,7 @@ export class PhasesService {
     tournamentId: string,
     input: {
       strategy: SeedingStrategy;
-      seedingMode: 'overall' | 'top-n-per-pool';
-      topNPerPool?: number;
+      seedingMode: 'overall' | 'by-pool-place';
       /** Where each seed meets the draw, from the R0+R1 slots: the placement by Pool place's. */
       layout: SeedLayout;
       randomSeed?: number;
@@ -1483,13 +1475,9 @@ export class PhasesService {
       return this.rankedByRegistrations(tournamentId, input);
     }
 
-    // After the gates: "not yet" reads nothing more, nor does a refused request (Call 90).
-    if (input.seedingMode === 'top-n-per-pool') {
-      // The N no longer changes who is seated (ruling 1387): every place counts. One below 1 is
-      // still refused until the request loses it.
-      if (input.topNPerPool !== undefined && input.topNPerPool <= 0) {
-        throw new BadRequestException('topNPerPool must be >= 1.');
-      }
+    // After the gates: "not yet" reads nothing more (Call 90).
+    if (input.seedingMode === 'by-pool-place') {
+      // Every place of every Pool counts (rulings 1387, 1393).
       const movable = await this.movableOut(tournamentId, input);
       const pools = perPool.map((p) => ({
         poolId: p.poolId,
@@ -2253,8 +2241,7 @@ export class PhasesService {
       bronzeSlotId?: string;
       // Stamped by populateBracket so the auto-hook can reapply the operator's
       // last choice — and so the drift diff can replay the same draw exactly.
-      populateSeedingMode?: 'overall' | 'top-n-per-pool';
-      populateTopNPerPool?: number;
+      populateSeedingMode?: unknown;
       seedingRandomSeed?: number;
     };
     // Surface the same "pools done" gate the populateBracket
@@ -2274,8 +2261,7 @@ export class PhasesService {
       phaseType,
       madeAt: (phase as { created_at: string }).created_at,
       strategy: (config.seedingStrategy as SeedingStrategy | undefined) ?? 'snake',
-      seedingMode: config.populateSeedingMode ?? 'overall',
-      topNPerPool: config.populateTopNPerPool,
+      seedingMode: knownSeedingMode(config.populateSeedingMode) ?? 'overall',
       randomSeed: config.seedingRandomSeed,
       rawSlots,
       matchBySlot,
@@ -2315,8 +2301,7 @@ export class PhasesService {
       repechageEntryRound: config.repechageEntryRound ?? 1,
       seedingStrategy: config.seedingStrategy ?? 'snake',
       // The last fill's choice: the page's fill form starts from it (null: never filled).
-      populateSeedingMode: config.populateSeedingMode ?? null,
-      populateTopNPerPool: config.populateTopNPerPool ?? null,
+      populateSeedingMode: knownSeedingMode(config.populateSeedingMode) ?? null,
       bronzeSlotId: config.bronzeSlotId ?? null,
       totalSlots: enrichedSlots.length,
       slots: enrichedSlots,
@@ -2347,8 +2332,7 @@ export class PhasesService {
       /** The bracket phase's `created_at` (ruling 1365). */
       madeAt: string;
       strategy: SeedingStrategy;
-      seedingMode: 'overall' | 'top-n-per-pool';
-      topNPerPool?: number;
+      seedingMode: 'overall' | 'by-pool-place';
       randomSeed?: number;
       rawSlots: Array<
         EmbeddedSlotSides & {
@@ -2413,7 +2397,6 @@ export class PhasesService {
     const resolved = await this.resolveSeedingRankings(tournamentId, {
       strategy: input.strategy,
       seedingMode: input.seedingMode,
-      topNPerPool: input.topNPerPool,
       // The fill's layout, from the same slots: the drift reproduces its placement (Call 11).
       layout: seedLayoutOf(
         roundsOneAndZero.map((slot) => ({

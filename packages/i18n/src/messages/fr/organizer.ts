@@ -1976,9 +1976,8 @@ export const organizer = {
       refereeNone: 'Non assigné',
     },
     autoPopulateButton: 'Remplir le tableau',
-    autoPopulateModeOverall: 'Classement général',
-    autoPopulateModeTopNPerPool: 'Top-N par poule',
-    autoPopulateTopNLabel: 'Top N',
+    autoPopulateModeOverall: 'Rang général',
+    autoPopulateModeByPoolPlace: 'Par place en poule',
     autoPopulatePoolsNotFinished: 'Les poules ne sont pas encore terminées',
     autoPopulateNoPoolData:
       "Aucune poule n'a encore de résultat : générez les poules et faites disputer leurs combats d'abord.",

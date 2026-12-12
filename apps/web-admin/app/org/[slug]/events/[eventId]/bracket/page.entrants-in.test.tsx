@@ -80,7 +80,7 @@ function serve({ kind = 'individual', saved = null, entrantsIn = 6, generate = n
     async (_base: string, path: string, init?: { method?: string; body?: unknown }) => {
       if (path.startsWith(GENERATE) && init?.method === 'POST') {
         generated.push(init.body);
-        return (generate ?? { ok: true, data: bracket(null, null) }) as never;
+        return (generate ?? { ok: true, data: bracket(null) }) as never;
       }
       if (path === COUNT) return countAnswer as never;
       // The Longsword Tournament: no bracket, and its count read fails.
@@ -192,7 +192,7 @@ describe('the bracket page shows the entrants still in and caps the qualify box 
   });
 
   it('a Tournament with a bracket reads no count', async () => {
-    await openPage({ saved: bracket(null, null) });
+    await openPage({ saved: bracket(null) });
 
     expect(page()).toContain('Grace');
     expect(countReads()).toBe(0);

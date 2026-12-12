@@ -12132,8 +12132,7 @@ export interface components {
     };
     PopulateBracketDto: {
       /** @enum {string} */
-      seedingMode?: 'overall' | 'top-n-per-pool';
-      topNPerPool?: number;
+      seedingMode?: 'overall' | 'by-pool-place';
     };
     EditBracketConfigDto: {
       grandFinalReset?: boolean;
