@@ -3368,6 +3368,7 @@ export const organizer = {
       emptyPool: 'No matches completed in this pool yet.',
       searchFighter: 'Filter by fighter name',
       searchTeam: 'Filter by team name',
+      inBracket: 'In the bracket',
       help: {
         rank: 'Final standing, set by the ranking metric and its tie-breakers.',
         fighter: 'The fighter and their club.',

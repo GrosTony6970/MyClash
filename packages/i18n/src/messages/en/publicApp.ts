@@ -1173,6 +1173,7 @@ export const publicApp = {
       colScore: 'Score',
       poolRegionLabel: '{pool} standings',
       emptyOverall: 'No standings yet. Results will appear once pool matches are completed.',
+      inBracket: 'In the bracket',
       derivationToggle: 'Show how this ranking was reached',
       derivationLeader: 'Leads the standings.',
       derivationBelow: 'Ranked below {name} on {criterion} ({mine} vs {theirs}).',

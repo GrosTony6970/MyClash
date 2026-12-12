@@ -216,6 +216,7 @@ describe("a team Pool's standings", () => {
           tournamentId="t-1"
           initialStandings={[toStandingRow(teamStanding('team-paris', 'Paris Rapiers', 'amber'))]}
           teams
+          seated={new Set()}
         />
       </I18nProvider>,
     );
@@ -291,6 +292,7 @@ describe("a team Pool's words", () => {
             tournamentId="t-1"
             initialStandings={rows.map(toStandingRow)}
             teams={teams}
+            seated={new Set()}
           />
         </I18nProvider>,
       ),

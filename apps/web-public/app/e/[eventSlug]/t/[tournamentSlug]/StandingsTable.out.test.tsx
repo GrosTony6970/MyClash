@@ -77,6 +77,7 @@ function poolNames(rows: PoolStandingsRow[], locale: 'en' | 'fr' = 'en'): string
         tournamentId="t-1"
         initialStandings={rows.map(toStandingRow)}
         teams
+        seated={new Set()}
       />
     </I18nProvider>,
   );
@@ -105,6 +106,7 @@ describe("a Pool's table marks an out team (ruling 1348)", () => {
           tournamentId="t-1"
           initialStandings={[LYON].map(toStandingRow)}
           teams
+          seated={new Set()}
         />
       </I18nProvider>,
     );

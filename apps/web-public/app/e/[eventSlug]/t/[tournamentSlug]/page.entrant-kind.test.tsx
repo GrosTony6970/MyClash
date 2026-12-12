@@ -65,6 +65,7 @@ function standingsOf(kind: 'individual' | 'team') {
       // One bout to come, so the bracket tab draws its bracket.
       bracketSlots: [{ id: 's1', round: 1, position: 1, status: 'scheduled', referees: [] }],
       bracketSize: 0,
+      seatedEntrantIds: [],
       bracketRounds: 0,
     },
   } as never;
@@ -87,14 +88,17 @@ function find(node: ReactNode, type: unknown): ReactElement<Record<string, unkno
   return find(node.props.children, type);
 }
 
-/** The `teams` the page hands to the component of `type` in the tab `key`. */
-async function teamsOfTab(key: string, type: unknown) {
+/** The props the page hands to the component of `type` in the tab `key`. */
+async function propsOfTab(key: string, type: unknown) {
   const tabs = find(await TournamentPage(params as never), TournamentTabs)!.props['tabs'] as Array<{
     key: string;
     panel: ReactNode;
   }>;
-  return find(tabs.find((tab) => tab.key === key)!.panel, type)!.props['teams'];
+  return find(tabs.find((tab) => tab.key === key)!.panel, type)!.props;
 }
+
+/** The `teams` the page hands to the component of `type` in the tab `key`. */
+const teamsOfTab = async (key: string, type: unknown) => (await propsOfTab(key, type))['teams'];
 
 beforeEach(() => {
   vi.mocked(apiRequest).mockReset();
@@ -110,6 +114,17 @@ describe("the Tournament page's count of entrants", () => {
     serve('individual');
     expect((await metadataOf()).description).toBe('0 fighters · TF v1');
   });
+});
+
+// Ruling 1390, Call 15: the Standings tab marks who is in the bracket, read once with the page.
+it('the standings tab is handed the seated set the read sent', async () => {
+  const read = standingsOf('individual') as { ok: true; data: Record<string, unknown> };
+  vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) =>
+    path.endsWith('/standings')
+      ? ({ ok: true, data: { ...read.data, seatedEntrantIds: ['reg-anna'] } } as never)
+      : ({ ok: false, kind: 'http', status: 404 } as never),
+  );
+  expect((await propsOfTab('standings', StandingsView))['seatedEntrantIds']).toEqual(['reg-anna']);
 });
 
 describe("the Tournament page's tabs are told the Tournament's kind", () => {

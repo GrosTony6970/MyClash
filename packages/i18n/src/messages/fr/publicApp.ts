@@ -1172,6 +1172,7 @@ export const publicApp = {
       poolRegionLabel: 'Classement {pool}',
       emptyOverall:
         'Aucun classement pour le moment. Les résultats apparaîtront une fois les combats de poule terminés.',
+      inBracket: 'Dans le tableau',
       derivationToggle: 'Voir comment ce classement a été obtenu',
       derivationLeader: 'En tête du classement.',
       derivationBelow: 'Classé derrière {name} sur {criterion} ({mine} contre {theirs}).',

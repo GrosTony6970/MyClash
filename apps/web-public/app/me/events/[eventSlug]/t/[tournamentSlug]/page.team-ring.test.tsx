@@ -82,6 +82,7 @@ const STANDINGS = {
   ],
   bracketSlots: [],
   bracketSize: 0,
+  seatedEntrantIds: [],
   bracketRounds: 0,
 };
 const entryWith = (over: Record<string, unknown>) => ({

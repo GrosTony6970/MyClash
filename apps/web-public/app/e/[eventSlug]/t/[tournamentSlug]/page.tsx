@@ -159,6 +159,7 @@ export default async function TournamentPage({ params }: Props) {
     pools,
     bracketSlots,
     bracketSize,
+    seatedEntrantIds,
     mainBracketSize,
     byeCount,
     byeSeedCount,
@@ -385,7 +386,7 @@ export default async function TournamentPage({ params }: Props) {
               <StandingsView
                 tournamentId={tournament.id}
                 pools={pools}
-                bracketSize={bracketSize}
+                seatedEntrantIds={seatedEntrantIds}
                 colorToken={tournamentColor}
                 teams={teams}
                 teamHrefs={teamHrefs}

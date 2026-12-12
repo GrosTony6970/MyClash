@@ -133,6 +133,7 @@ describe('a team`s name leads to its page', () => {
         tournamentId="t1"
         teams
         teamHrefs={HREFS}
+        seated={new Set()}
       />,
       { pools: [{ poolId: 'p1', poolName: 'Pool A', rows: [teamStanding] }] },
     );
@@ -179,6 +180,7 @@ describe('an individual Tournament draws what it drew before', () => {
         initialStandings={[toStandingRow(fighterStanding)]}
         tournamentId="t1"
         teams={false}
+        seated={new Set()}
       />,
       { pools: [{ poolId: 'p1', poolName: 'Pool A', rows: [fighterStanding] }] },
     );

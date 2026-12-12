@@ -77,7 +77,7 @@ export default function PersonalTournamentPage() {
   if (loading || (!data && !notFound)) return <HubLoading />;
   if (notFound || !data) return <HubNotFound />;
 
-  const { tournament, pools, bracketSlots, bracketSize, bracketRounds } = data;
+  const { tournament, pools, bracketSlots, bracketSize, seatedEntrantIds, bracketRounds } = data;
   // Every tab names the entrants by the Tournament's kind, never by guessing from the seats.
   const teams = tournament.entrantKind === 'team';
   // Resolve which pools are "yours" (fight in and/or referee) for the Pool List
@@ -216,7 +216,7 @@ export default function PersonalTournamentPage() {
                 <StandingsView
                   tournamentId={tournament.id}
                   pools={pools}
-                  bracketSize={bracketSize}
+                  seatedEntrantIds={seatedEntrantIds}
                   colorToken={tournamentColor}
                   teams={teams}
                   highlightSideId={highlightSideId}

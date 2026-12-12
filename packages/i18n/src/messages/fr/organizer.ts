@@ -3343,6 +3343,7 @@ export const organizer = {
       emptyPool: "Aucun combat terminé dans cette poule pour l'instant.",
       searchFighter: 'Filtrer par nom de combattant',
       searchTeam: "Filtrer par nom d'équipe",
+      inBracket: 'Dans le tableau',
       help: {
         rank: 'Classement final, déterminé par le score et ses départages.',
         fighter: 'Le combattant et son club.',

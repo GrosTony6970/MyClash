@@ -51,6 +51,7 @@ const standingsOf = (kind: 'individual' | 'team') => ({
   // One bout to come, so the bracket tab draws its bracket.
   bracketSlots: [{ id: 's1', round: 1, position: 1, status: 'scheduled', referees: [] }],
   bracketSize: 0,
+  seatedEntrantIds: [] as string[],
   bracketRounds: 0,
 });
 
@@ -85,11 +86,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The `teams` the page hands to the component of `type` in the tab `key`. */
-async function teamsOfTab(kind: 'individual' | 'team', key: string, type: unknown) {
+/** The props the page hands to the component of `type` in the tab `key`, after the read `read`. */
+async function propsOfTab(read: unknown, key: string, type: unknown) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(standingsOf(kind)) })),
+    vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(read) })),
   );
   await act(async () => {
     root.render(
@@ -100,8 +101,20 @@ async function teamsOfTab(kind: 'individual' | 'team', key: string, type: unknow
   });
   await act(async () => {});
   expect(captured.tabs, 'the page drew no tabs').not.toBeNull();
-  return find(captured.tabs!.find((tab) => tab.key === key)!.panel, type)!.props['teams'];
+  return find(captured.tabs!.find((tab) => tab.key === key)!.panel, type)!.props;
 }
+
+/** The `teams` the page hands to the component of `type` in the tab `key`. */
+async function teamsOfTab(kind: 'individual' | 'team', key: string, type: unknown) {
+  return (await propsOfTab(standingsOf(kind), key, type))['teams'];
+}
+
+// Ruling 1390, Call 15: the Standings tab marks who is in the bracket from the page's one read.
+it('the standings tab is handed the seated set the read sent', async () => {
+  const read = { ...standingsOf('individual'), seatedEntrantIds: ['reg-anna'] };
+  const props = await propsOfTab(read, 'standings', StandingsView);
+  expect(props['seatedEntrantIds']).toEqual(['reg-anna']);
+});
 
 describe("the personal space's Tournament tabs are told the Tournament's kind", () => {
   const TABS = [

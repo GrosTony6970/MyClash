@@ -107,6 +107,7 @@ describe("the reader's own row, by side key", () => {
           initialStandings={standings}
           teams
           highlightSideId={highlightSideId}
+          seated={new Set()}
         />
       </I18nProvider>,
     );

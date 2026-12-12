@@ -28,9 +28,6 @@ type SortState = { key: string | null; direction: 'asc' | 'desc' | null };
  *   natural direction: `sortDesc` columns (higher-is-better, e.g. score/wins)
  *   open **descending** so the strongest fighter leads. Cycle: preferred →
  *   opposite → off (back to the API's canonical rank order).
- * - `isDefaultOrder` is true only when neither a sort nor a filter is active —
- *   callers use it to decide whether rank-position-based chrome (e.g. the
- *   bracket qualification cut line) is still meaningful.
  */
 export function useStandingsView<T extends StandingsRowLike>(rows: readonly T[]) {
   const [query, setQuery] = useState('');
@@ -69,6 +66,5 @@ export function useStandingsView<T extends StandingsRowLike>(rows: readonly T[])
     sortKey: sort.key,
     direction: sort.direction,
     toggle,
-    isDefaultOrder: sort.key === null && query.trim() === '',
   };
 }

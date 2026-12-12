@@ -18,6 +18,7 @@ import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './page';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
+import { InBracketMark } from '../../_components/InBracketMark';
 
 interface Props {
   poolId: string;
@@ -33,6 +34,8 @@ interface Props {
   highlightSideId?: string | null;
   /** Each team's page by its side key: its name is a link (A7). None in the personal space. */
   teamHrefs?: TeamHrefs;
+  /** The entrants the bracket holds (rulings 1390, 1400): their rows are marked "In the bracket". */
+  seated: ReadonlySet<string>;
 }
 
 /** Personal-space "YOU" chip marking the viewer's own row. */
@@ -52,6 +55,7 @@ export function StandingsTable({
   teams,
   highlightSideId,
   teamHrefs,
+  seated,
 }: Props) {
   const { t } = useI18n();
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
@@ -199,6 +203,7 @@ export function StandingsTable({
                       {sideName(row.fighterName, teamHrefs?.[row.entrantId])}
                       {/* An out team keeps its row, marked (ruling 1348); a Fighter's is as it was. */}
                       <TeamOutBadge outStatus={row.outStatus} t={t} inFlexGap />
+                      {seated.has(row.entrantId) && <InBracketMark t={t} />}
                       {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                     </p>
                     {row.clubName && <p className="text-xs text-muted">{row.clubName}</p>}

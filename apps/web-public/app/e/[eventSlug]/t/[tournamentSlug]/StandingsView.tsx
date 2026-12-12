@@ -29,6 +29,7 @@ import {
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { StandingsTable } from './StandingsTable';
+import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
@@ -69,11 +70,11 @@ interface Props {
   tournamentId: string;
   pools: Pool[];
   /**
-   * Bracket size (e.g. 16) — the qualification cutoff. The Overall table draws
-   * a thick rule under fighter #N to separate who qualified for the bracket,
-   * mirroring the admin standings.
+   * The entrants the bracket seats (ruling 1390), read once with the page (Call 15): each one's
+   * row is marked "In the bracket", overall and in each Pool's table. A fill made while the page
+   * is open shows at the next load. None: no mark.
    */
-  bracketSize?: number | null;
+  seatedEntrantIds?: readonly string[];
   /** Optional tournament brand color token for the active toggle pill. */
   colorToken?: string | null;
   /**
@@ -114,13 +115,14 @@ function subscribeHash(onStoreChange: () => void): () => void {
 export function StandingsView({
   tournamentId,
   pools,
-  bracketSize,
+  seatedEntrantIds,
   colorToken,
   teams,
   highlightSideId,
   teamHrefs,
 }: Props) {
   const { t } = useI18n();
+  const seated: ReadonlySet<string> = new Set(seatedEntrantIds);
 
   // Mode is derived from the URL hash via useSyncExternalStore — the
   // SSR-safe, lint-clean way to read an external mutable source. The server
@@ -215,7 +217,7 @@ export function StandingsView({
       {mode === 'overall' ? (
         <OverallTable
           data={overall}
-          bracketSize={bracketSize ?? null}
+          seated={seated}
           teams={teams}
           highlightSideId={highlightSideId}
         />
@@ -231,6 +233,7 @@ export function StandingsView({
               teams={teams}
               highlightSideId={highlightSideId}
               teamHrefs={teamHrefs}
+              seated={seated}
             />
           ))}
         </div>
@@ -264,12 +267,12 @@ function derivationSentence(
 
 function OverallTable({
   data,
-  bracketSize,
+  seated,
   teams,
   highlightSideId,
 }: {
   data: OverallResponse | null;
-  bracketSize: number | null;
+  seated: ReadonlySet<string>;
   teams: boolean;
   highlightSideId?: string | null;
 }) {
@@ -304,9 +307,6 @@ function OverallTable({
     ...data.columns.filter((c) => c.key === 'score'),
     ...data.columns.filter((c) => c.key !== 'score'),
   ];
-  // The qualification cut line sits under fighter #N (N = bracket size) when
-  // there are fighters below it — the visual "made the bracket" boundary.
-  const cutAfterIndex = bracketSize != null && bracketSize > 0 ? bracketSize : null;
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
       <table className="w-full text-sm">
@@ -334,8 +334,6 @@ function OverallTable({
         </thead>
         <tbody>
           {data.rows.map((row, idx) => {
-            const isCut =
-              cutAfterIndex != null && idx === cutAfterIndex - 1 && idx < data.rows.length - 1;
             const isYou = isOwnSide(row.entrantId, highlightSideId);
             const isExpanded = expanded.has(row.entrantId);
             return (
@@ -343,11 +341,7 @@ function OverallTable({
                 <tr
                   data-self-row={isYou ? '' : undefined}
                   className={[
-                    isExpanded
-                      ? 'border-0'
-                      : isCut
-                        ? 'border-b-2 border-foreground'
-                        : 'border-b border-border',
+                    isExpanded ? 'border-0' : 'border-b border-border',
                     'last:border-0',
                     isYou ? 'bg-accent/5' : '',
                     idx === 0 ? 'text-foreground' : 'text-foreground-secondary',
@@ -383,6 +377,7 @@ function OverallTable({
                           <span className="truncate">{row.displayName}</span>
                           {/* An out team keeps its row, marked (ruling 1348); a Fighter's is as it was. */}
                           <TeamOutBadge outStatus={row.outStatus} t={t} inFlexGap />
+                          {seated.has(row.entrantId) && <InBracketMark t={t} />}
                           {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                         </span>
                         {row.club && (
@@ -412,12 +407,7 @@ function OverallTable({
                   ))}
                 </tr>
                 {isExpanded && (
-                  <tr
-                    className={[
-                      isCut ? 'border-b-2 border-foreground' : 'border-b border-border',
-                      'last:border-0',
-                    ].join(' ')}
-                  >
+                  <tr className="border-b border-border last:border-0">
                     <td colSpan={2 + orderedColumns.length} className="px-4 pb-3 pt-0.5">
                       <div className="flex flex-col gap-1 text-xs text-foreground-secondary">
                         <p>{derivationSentence(t, data, row, idx)}</p>

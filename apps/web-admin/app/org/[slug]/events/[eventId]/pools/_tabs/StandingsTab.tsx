@@ -1,7 +1,13 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
-import { CsvExportMenu, standingsColumnLabel, statusLabel, TournamentColorDot } from '@myclash/ui';
+import {
+  CsvExportMenu,
+  StatusBadge,
+  standingsColumnLabel,
+  statusLabel,
+  TournamentColorDot,
+} from '@myclash/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { StandingsHeaderCell } from '@/components/standings/StandingsHeaderCell';
@@ -108,9 +114,9 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
   // only shows when there's no cached data yet for the current mode.
   const [revalidating, setRevalidating] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  // Bracket size (when a bracket exists) → drives the qualification cut line in
-  // the overall standings: the top `bracketSize` fighters make the bracket.
-  const [bracketSize, setBracketSize] = useState<number | null>(null);
+  // The entrants the bracket seats, from its read (ruling 1390): each one's row is marked "In
+  // the bracket". Empty until the read answers.
+  const [seated, setSeated] = useState<ReadonlySet<string>>(() => new Set());
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
@@ -141,19 +147,20 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
       .finally(() => setRevalidating(false));
   }, [tournamentId, mode, refreshKey]);
 
-  // Fetch the bracket size (if a bracket has been generated) so the overall
-  // standings can draw the qualification cut line after the Nth fighter.
+  // Who the bracket seats. No bracket (`null`), nobody seated yet and a refused read all mark
+  // nobody: no mark, never a wrong one. A fill between this read and the standings read shows
+  // the earlier marks until the next refresh; the later read wins (plan Race 4). The likelier
+  // case: the tab's realtime filter watches only Pool bouts, so the last Pool bout's event can
+  // make this read run BEFORE the automatic re-fill writes the bracket, and a hand placement
+  // fires nothing here; the marks then wait for the 30 s poll or the Refresh button.
   useEffect(() => {
     let cancelled = false;
-    // Advisory: no bracket yet is the normal case, and it draws no cut line —
-    // the same outcome a refused read has to produce.
-    void apiRequest<{ bracketSize?: number; mainBracketSize?: number }>(
+    void apiRequest<{ seatedEntrantIds?: string[] } | null>(
       apiUrl,
       `/api/v1/tournaments/${tournamentId}/bracket`,
     ).then((r) => {
       if (cancelled) return;
-      const size = r.ok ? (r.data.bracketSize ?? r.data.mainBracketSize ?? null) : null;
-      setBracketSize(typeof size === 'number' && size > 0 ? size : null);
+      setSeated(new Set(r.ok ? r.data?.seatedEntrantIds : undefined));
     });
     return () => {
       cancelled = true;
@@ -283,7 +290,7 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
           <StandingsTable
             columns={overall.columns}
             rows={overall.rows}
-            cutAfterIndex={bracketSize}
+            seated={seated}
             showFilter
             teams={teams}
           />
@@ -327,7 +334,12 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
                   // The table alone is clipped to the corners: the header's export menu opens
                   // below it, and a Pool of one or two rows would cut it off.
                   <div className="overflow-hidden rounded-b-lg">
-                    <StandingsTable columns={byPool.columns} rows={pool.rows} teams={teams} />
+                    <StandingsTable
+                      columns={byPool.columns}
+                      rows={pool.rows}
+                      seated={seated}
+                      teams={teams}
+                    />
                   </div>
                 )}
               </section>
@@ -341,16 +353,15 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
 function StandingsTable({
   columns,
   rows,
-  cutAfterIndex,
+  seated,
   showFilter,
   teams,
 }: {
   columns: StandingsColumn[];
   rows: PoolStandingsRow[];
   teams: boolean;
-  /** Draw a qualification cut line after this many fighters (= bracket size).
-   *  Only meaningful in the overall ranking; omitted in by-pool mode. */
-  cutAfterIndex?: number | null;
+  /** The entrants the bracket seats: their rows are marked, in any order the table is in. */
+  seated: ReadonlySet<string>;
   /** Show the fuzzy fighter-name filter above the table (overall view only). */
   showFilter?: boolean;
 }) {
@@ -362,14 +373,10 @@ function StandingsTable({
     ...columns.filter((c) => c.key === 'score'),
     ...columns.filter((c) => c.key !== 'score'),
   ];
-  const { query, setQuery, view, sortKey, direction, toggle, isDefaultOrder } =
-    useStandingsView(rows);
+  const { query, setQuery, view, sortKey, direction, toggle } = useStandingsView(rows);
   const words = entrantWords(teams);
   const sortAscLabel = t('admin.common.sortAscLabel');
   const sortDescLabel = t('admin.common.sortDescLabel');
-  // The bracket cut line is index-based, so it only makes sense while the rows
-  // are in canonical rank order (no active sort/filter).
-  const showCut = cutAfterIndex != null && isDefaultOrder;
   const lastDataIndex = orderedColumns.length - 1;
   return (
     <div className="space-y-3">
@@ -463,70 +470,71 @@ function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {view.map((row, idx) => {
-            // Qualification cutoff: a black line below the Nth fighter (N =
-            // bracket size). Skip it when everyone qualifies (cut at/after the
-            // last row).
-            const isCut = showCut && idx === cutAfterIndex - 1 && idx < view.length - 1;
-            return (
-              <tr
-                key={row.entrantId}
-                className={`${
-                  isCut ? 'border-b-2 border-foreground' : 'border-b border-border'
-                } last:border-0 hover:bg-background`}
-              >
-                <td className="px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary">
-                  {row.rank}
-                </td>
-                <td className="px-4 py-2">
-                  {/* A team's row is named by the team (`sideLabel`) and carries its colour;
+          {view.map((row) => (
+            <tr
+              key={row.entrantId}
+              className="border-b border-border last:border-0 hover:bg-background"
+            >
+              <td className="px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary">
+                {row.rank}
+              </td>
+              <td className="px-4 py-2">
+                {/* A team's row is named by the team (`sideLabel`) and carries its colour;
                       a Fighter has none. */}
-                  {row.colour && (
-                    <span className="mr-1.5 inline-flex align-middle">
-                      <TournamentColorDot color={row.colour} />
-                    </span>
-                  )}
-                  <span className="font-medium text-foreground">{row.displayName}</span>
-                  {/* An out team keeps its row, marked (ruling 1348). A Fighter's row is as it
-                      was: its out status is always null, so no badge and no space. */}
-                  {teamOutStatusOf(row.outStatus) && (
-                    <>
-                      {' '}
-                      <TeamOutBadge outStatus={row.outStatus} />
-                    </>
-                  )}
-                  {row.club && (
-                    <span className="ml-2 rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
-                      {row.club.abbreviation ?? row.club.name}
-                    </span>
-                  )}
-                </td>
-                {orderedColumns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={
-                      c.key === 'score'
-                        ? 'bg-accent/5 px-4 py-2 text-center font-mono text-base font-bold tabular-nums text-foreground'
-                        : 'px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary'
-                    }
-                  >
-                    {formatStat(c, row.stats[c.key], '—')}
-                  </td>
-                ))}
-                <td className="px-4 py-2">
-                  <span
-                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                      row.status === 'completed'
-                        ? 'bg-success/10 text-success'
-                        : 'bg-border text-foreground-secondary'
-                    }`}
-                  >
-                    {statusLabel('poolState', row.status, t)}
+                {row.colour && (
+                  <span className="mr-1.5 inline-flex align-middle">
+                    <TournamentColorDot color={row.colour} />
                   </span>
+                )}
+                <span className="font-medium text-foreground">{row.displayName}</span>
+                {/* An out team keeps its row, marked (ruling 1348). A Fighter's row is as it
+                      was: its out status is always null, so no badge and no space. */}
+                {teamOutStatusOf(row.outStatus) && (
+                  <>
+                    {' '}
+                    <TeamOutBadge outStatus={row.outStatus} />
+                  </>
+                )}
+                {/* In the bracket (rulings 1390, 1400): words, not a colour alone. */}
+                {seated.has(row.entrantId) && (
+                  <>
+                    {' '}
+                    <StatusBadge semantic="ready" size="sm">
+                      {t('organizer.pools.standings.inBracket')}
+                    </StatusBadge>
+                  </>
+                )}
+                {row.club && (
+                  <span className="ml-2 rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
+                    {row.club.abbreviation ?? row.club.name}
+                  </span>
+                )}
+              </td>
+              {orderedColumns.map((c) => (
+                <td
+                  key={c.key}
+                  className={
+                    c.key === 'score'
+                      ? 'bg-accent/5 px-4 py-2 text-center font-mono text-base font-bold tabular-nums text-foreground'
+                      : 'px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary'
+                  }
+                >
+                  {formatStat(c, row.stats[c.key], '—')}
                 </td>
-              </tr>
-            );
-          })}
+              ))}
+              <td className="px-4 py-2">
+                <span
+                  className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                    row.status === 'completed'
+                      ? 'bg-success/10 text-success'
+                      : 'bg-border text-foreground-secondary'
+                  }`}
+                >
+                  {statusLabel('poolState', row.status, t)}
+                </span>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
