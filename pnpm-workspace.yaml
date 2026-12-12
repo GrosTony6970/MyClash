@@ -41,14 +41,6 @@ allowBuilds:
   # hooks. Letting the dependency write them too is a second, unowned writer.
   simple-git-hooks: false
 
-# Supply-chain carve-out: TEMPORARY. pnpm refuses a package published less than
-# its minimum release age (one day) ago, the defence against a hijacked release
-# (ruling 773). An entry names one exact version, so it cannot widen.
-minimumReleaseAgeExclude:
-  # ruling 1380, 2026-12-11: published 2026-12-11 11:19 UTC for GHSA-5jx6-q7gq-p2vm;
-  # remove after 2026-12-12 11:19 UTC
-  - fastify@5.12.9
-
 # Peer-range carve-outs, read by `pnpm peers check` (the `quality:peers` gate)
 # as well as by install. Every entry below is upstream version lag, not
 # breakage — no release of the package accepts our version yet.
