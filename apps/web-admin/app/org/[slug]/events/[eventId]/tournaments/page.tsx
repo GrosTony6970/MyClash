@@ -36,11 +36,8 @@ interface Tournament {
   weapon: string | null;
   status: string;
   color: string | null;
-  ruleset_code: string | null;
-  ruleset_version: string | null;
-  scoring_config_json: Record<string, unknown> | null;
-  ruleset_config: Record<string, unknown> | null;
-  lock_config_json: Record<string, unknown> | null;
+  /** The highest step the creation wizard saved (`wizard_step`); null when it did not start it. */
+  wizardStep: number | null;
   maxParticipants: number | null;
   maxWaitlist: number | null;
   /** Count of registered + checked_in registrations — drives the table's Registered column. */
@@ -73,26 +70,7 @@ function normalizeTournament(row: Record<string, unknown>): Tournament {
     weapon: typeof row['weapon'] === 'string' ? row['weapon'] : null,
     status: String(row['status'] ?? 'draft'),
     color: typeof row['color'] === 'string' ? row['color'] : null,
-    ruleset_code: typeof row['ruleset_code'] === 'string' ? row['ruleset_code'] : null,
-    ruleset_version: typeof row['ruleset_version'] === 'string' ? row['ruleset_version'] : null,
-    scoring_config_json:
-      row['scoring_config_json'] != null &&
-      typeof row['scoring_config_json'] === 'object' &&
-      !Array.isArray(row['scoring_config_json'])
-        ? (row['scoring_config_json'] as Record<string, unknown>)
-        : null,
-    ruleset_config:
-      row['ruleset_config'] != null &&
-      typeof row['ruleset_config'] === 'object' &&
-      !Array.isArray(row['ruleset_config'])
-        ? (row['ruleset_config'] as Record<string, unknown>)
-        : null,
-    lock_config_json:
-      row['lock_config_json'] != null &&
-      typeof row['lock_config_json'] === 'object' &&
-      !Array.isArray(row['lock_config_json'])
-        ? (row['lock_config_json'] as Record<string, unknown>)
-        : null,
+    wizardStep: typeof row['wizard_step'] === 'number' ? row['wizard_step'] : null,
     maxParticipants: typeof row['max_participants'] === 'number' ? row['max_participants'] : null,
     maxWaitlist: typeof row['max_waitlist'] === 'number' ? row['max_waitlist'] : null,
     registered: typeof row['registered'] === 'number' ? row['registered'] : 0,
@@ -419,17 +397,7 @@ export default function EventTournamentsPage() {
                       }}
                       extra={(() => {
                         if (tournament.status !== 'draft') return null;
-                        const wizardStep = computeWizardStep({
-                          id: tournament.id,
-                          name: tournament.name,
-                          slug: tournament.slug,
-                          ruleset_code: tournament.ruleset_code,
-                          ruleset_version: tournament.ruleset_version,
-                          scoring_config_json: tournament.scoring_config_json,
-                          ruleset_config: tournament.ruleset_config,
-                          lock_config_json: tournament.lock_config_json,
-                          status: tournament.status,
-                        });
+                        const wizardStep = computeWizardStep(tournament.wizardStep);
                         if (wizardStep === null) return null;
                         return (
                           <>
