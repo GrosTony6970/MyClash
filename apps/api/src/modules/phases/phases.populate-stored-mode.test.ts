@@ -106,10 +106,11 @@ describe('the automatic re-fill keeps the stored mode (Call 1)', () => {
   it('… and its audit line names no N', async () => {
     const w = world({ config: BY_PLACE });
     await refill(w);
-    // Base: topNPerPool null beside the mode (ruling 1393 removes the key).
+    // Base: topNPerPool null beside the mode (ruling 1393 removes the key); no emptySeats (1387).
     expect(auditPayload(w)).toEqual({
       seedingMode: 'by-pool-place',
       slotsSeeded: 4,
+      emptySeats: 0,
       rankingsCount: 8,
       strategy: 'snake',
       source: 'pool-standings',
@@ -183,9 +184,11 @@ describe('a fill by overall rank', () => {
     const w = world({ config: { populateSeedingMode: 'overall' } });
     await refill(w);
     expect(slotWrites(w.db)).toEqual(BASE_8);
+    // Base: no emptySeats (ruling 1387: a full fill counts none).
     expect(auditPayload(w)).toEqual({
       seedingMode: 'overall',
       slotsSeeded: 4,
+      emptySeats: 0,
       rankingsCount: 12,
       strategy: 'snake',
       source: 'pool-standings',
@@ -243,11 +246,18 @@ const readHead = async ({ service }: World) => {
   return head;
 };
 
+/**
+ * The world's slots hold nobody, and a stored mode says a fill has run (Call 12): its eight places
+ * count as empty. Never filled, none is counted. Base (each case): no emptySeats (ruling 1387).
+ */
+const ALL_EMPTY = { emptySeats: 8 };
+
 describe('the bracket read sends the stored fill choice (Call 3)', () => {
   it('stored by Pool place: the mode, beside the rest of the answer', async () => {
     // Base: populateTopNPerPool null beside the mode (ruling 1393 removes the key).
     expect(await readHead(world({ config: BY_PLACE }))).toEqual({
       ...READ_HEAD,
+      ...ALL_EMPTY,
       populateSeedingMode: 'by-pool-place',
     });
   });
@@ -256,6 +266,7 @@ describe('the bracket read sends the stored fill choice (Call 3)', () => {
     // Base: populateTopNPerPool 1.
     expect(await readHead(world({ config: BY_PLACE_OLD_N }))).toEqual({
       ...READ_HEAD,
+      ...ALL_EMPTY,
       populateSeedingMode: 'by-pool-place',
     });
   });
@@ -263,6 +274,7 @@ describe('the bracket read sends the stored fill choice (Call 3)', () => {
   it('stored by overall rank: the mode', async () => {
     expect(await readHead(world({ config: { populateSeedingMode: 'overall' } }))).toEqual({
       ...READ_HEAD,
+      ...ALL_EMPTY,
       populateSeedingMode: 'overall',
     });
   });
@@ -270,10 +282,18 @@ describe('the bracket read sends the stored fill choice (Call 3)', () => {
   it('a mode stored before the rename (Named 1): overall, as the fill reads it', async () => {
     // Base: 'top-n-per-pool', a mode the fill no longer knows.
     const w = world({ config: { populateSeedingMode: 'top-n-per-pool' } });
-    expect(await readHead(w)).toEqual({ ...READ_HEAD, populateSeedingMode: 'overall' });
+    expect(await readHead(w)).toEqual({
+      ...READ_HEAD,
+      ...ALL_EMPTY,
+      populateSeedingMode: 'overall',
+    });
   });
 
-  it('a bracket never filled: null', async () => {
-    expect(await readHead(world())).toEqual({ ...READ_HEAD, populateSeedingMode: null });
+  it('a bracket never filled: null, and nothing counted', async () => {
+    expect(await readHead(world())).toEqual({
+      ...READ_HEAD,
+      emptySeats: 0,
+      populateSeedingMode: null,
+    });
   });
 });

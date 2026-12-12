@@ -17,13 +17,14 @@ export class PopulateBracketDto extends createZodDto(populateBracketSchema) {}
 
 /**
  * The fill's choice a bracket's config holds (`populateSeedingMode`), read as the page reads it:
- * `by-pool-place`, else `overall`; nothing stored, nothing. A `top-n-per-pool` stored before
- * ruling 1393 fills by overall rank, so it reads, and is written back, as `overall`.
+ * `by-pool-place`, else `overall`; nothing (or null) stored, nothing: the one owner of "a fill
+ * has run". A `top-n-per-pool` stored before ruling 1393 fills by overall rank, so it reads, and
+ * is written back, as `overall`.
  */
 export function knownSeedingMode(stored: unknown): 'overall' | 'by-pool-place' | undefined {
   return stored === 'by-pool-place'
     ? 'by-pool-place'
-    : stored === undefined
+    : stored === undefined || stored === null
       ? undefined
       : 'overall';
 }

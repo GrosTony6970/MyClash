@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildCrossPoolSnakeRanking,
+  parseSeed,
   placePoolQualifiers,
   seedLayoutOf,
   type PoolRanking,
@@ -9,6 +10,7 @@ import {
 } from '@myclash/rules/results';
 import { replacedOut } from '@myclash/types/replaced-out';
 import type { EntrantKind } from '../events/tournament-kind';
+import { slotSideKeys, type EmbeddedSlotSides } from '../matches/bracket-slot-sides';
 import { OwnWordsError } from '../../common/log-reason';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowById } from '../../common/read-every-row-by-id';
@@ -223,6 +225,52 @@ export function seedLayoutOfRows(rows: readonly LayoutRow[]): SeedLayout {
       sourceARef: row.source_a_ref,
       sourceBRef: row.source_b_ref,
     })),
+  );
+}
+
+/** A first-round slot's seeds, and who holds each side (`sideKey`: a Fighter or a team). */
+export interface HeldSeedSides extends SeedSides {
+  id: string;
+  position: number;
+  entrantAId: string | null;
+  entrantBId: string | null;
+}
+
+/**
+ * The round-0 and round-1 slots of a bracket read, each with its seeds and who holds each side
+ * (Call 13): the drift's and the empty count's one reading. Later rounds hold no seed.
+ */
+export function seedSidesOf(
+  rows: readonly (EmbeddedSlotSides & LayoutRow & { id: string })[],
+): HeldSeedSides[] {
+  return rows
+    .filter((row) => row.round === 0 || row.round === 1)
+    .map((row) => {
+      const sides = slotSideKeys(row);
+      return {
+        id: row.id,
+        position: row.position,
+        seedA: parseSeed(row.source_a_ref),
+        seedB: parseSeed(row.source_b_ref),
+        entrantAId: sides.a,
+        entrantBId: sides.b,
+      };
+    });
+}
+
+/**
+ * The seed sides that hold nobody (Call 12): the first-round places a fill left empty (fewer
+ * entrants ranked than places), or cleared since. A side fed by a bout, or a bye, is no seed.
+ */
+export function emptySeatCountOf(
+  slots: readonly (SeedSides & { entrantAId: string | null; entrantBId: string | null })[],
+): number {
+  return slots.reduce(
+    (count, slot) =>
+      count +
+      (slot.seedA !== null && !slot.entrantAId ? 1 : 0) +
+      (slot.seedB !== null && !slot.entrantBId ? 1 : 0),
+    0,
   );
 }
 

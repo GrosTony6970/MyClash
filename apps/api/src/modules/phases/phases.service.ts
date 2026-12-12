@@ -28,7 +28,6 @@ import type { RegistrationEmbed, TeamEmbed } from '../matches/side-label';
 import {
   bracketSlotSides,
   SLOT_TEAM_EMBEDS,
-  slotSideKeys,
   type EmbeddedSlotSides,
   type WinnerOfBout,
 } from '../matches/bracket-slot-sides';
@@ -77,6 +76,7 @@ import {
   type SlotSides,
 } from './seat-columns';
 import {
+  emptySeatCountOf,
   NONE_MOVABLE,
   outSinceByEntrantOf,
   outTiersOf,
@@ -84,6 +84,7 @@ import {
   seatByPoolPlace,
   seatedSidesOf,
   seedLayoutOfRows,
+  seedSidesOf,
   seatRankingInTiers,
   skipAppliesTo,
   type OutTiers,
@@ -166,11 +167,10 @@ type R1RankingSource =
  * `fighters` carries names rather than ids for the same reason it is returned
  * rather than logged: this ends up in front of a human.
  */
-export interface SeedingWarning {
-  code: 'tied-at-cut';
-  fighters: string[];
-  ranks: number[];
-}
+export type SeedingWarning =
+  | { code: 'tied-at-cut'; fighters: string[]; ranks: number[] }
+  // First-round places the fill left holding nobody (Call 12): no notice is sent (ruling 1395).
+  | { code: 'places-empty'; count: number };
 
 /**
  * Where a bracket's seeding stands relative to the standings it was drawn from.
@@ -1068,7 +1068,7 @@ export class PhasesService {
     source: R1RankingSource;
     /**
      * Things the organiser should know about a draw that still succeeded —
-     * currently only a tie at the qualification cut. Empty on the happy path.
+     * a tie at the qualification cut, or places left empty. Empty on the happy path.
      */
     warnings: SeedingWarning[];
   }> {
@@ -1235,6 +1235,12 @@ export class PhasesService {
     // 7. Compute the plan.
     const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
     const plan = buildR1SeedingPlan(rankings, slots);
+    // The seed sides this plan leaves holding nobody (Call 12): each plan row on its slot, by id.
+    const slotOf = new Map(slots.map((slot) => [slot.id, slot]));
+    const emptySeats = emptySeatCountOf(
+      plan.map((row) => ({ ...slotOf.get(row.slotId)!, ...row })),
+    );
+    if (emptySeats > 0) warnings.push({ code: 'places-empty', count: emptySeats });
 
     // 8. Persist the seeding mode this fill used on the phase config: the
     //    automatic re-fill reads it back (step 3), and the drift check compares
@@ -1331,6 +1337,7 @@ export class PhasesService {
       payload: {
         seedingMode,
         slotsSeeded,
+        emptySeats,
         rankingsCount: rankings.length,
         strategy,
         source,
@@ -2295,6 +2302,11 @@ export class PhasesService {
       seedingStrategy: config.seedingStrategy ?? 'snake',
       // The last fill's choice: the page's fill form starts from it (null: never filled).
       populateSeedingMode: knownSeedingMode(config.populateSeedingMode) ?? null,
+      // The first-round places that hold nobody, once a fill has run (Call 12; no notice, 1395).
+      emptySeats:
+        knownSeedingMode(config.populateSeedingMode) !== undefined
+          ? emptySeatCountOf(seedSidesOf(rawSlots))
+          : 0,
       bronzeSlotId: config.bronzeSlotId ?? null,
       totalSlots: enrichedSlots.length,
       slots: enrichedSlots,
@@ -2351,17 +2363,7 @@ export class PhasesService {
     // Rounds 0 and 1, the same set populateBracket seeds — a play-in round's
     // slots carry "seed N" refs too.
     const roundsOneAndZero = input.rawSlots.filter((slot) => slot.round === 0 || slot.round === 1);
-    const seedSlots = roundsOneAndZero.map((slot) => {
-      const sides = slotSideKeys(slot);
-      return {
-        id: slot.id,
-        position: slot.position,
-        seedA: parseSeed(slot.source_a_ref),
-        seedB: parseSeed(slot.source_b_ref),
-        entrantAId: sides.a,
-        entrantBId: sides.b,
-      };
-    });
+    const seedSlots = seedSidesOf(roundsOneAndZero);
     // Nothing seeded means nothing to diff — an ungenerated bracket, or one
     // whose first round is entirely fed by advancement.
     if (!seedSlots.some((slot) => slot.seedA != null || slot.seedB != null)) return notApplicable;

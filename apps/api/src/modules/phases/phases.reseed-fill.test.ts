@@ -179,7 +179,7 @@ describe('the reseed does what the fill does after the slots', () => {
     const world = seedingWorld(STORY_B);
     await reseed(world, 'snake');
     const audit = writesTo(world.db, 'audit_log').map((write) => write.row);
-    // Base: payload { strategy, r1SlotCount, randomSeed }.
+    // Base: payload { strategy, r1SlotCount, randomSeed }. Its emptySeats: slice 10 Call 12.
     expect(audit).toEqual([
       expect.objectContaining({
         action: 'phase.bracket_reseeded',
@@ -188,6 +188,7 @@ describe('the reseed does what the fill does after the slots', () => {
         payload_json: {
           seedingMode: 'overall',
           slotsSeeded: 4,
+          emptySeats: 0,
           rankingsCount: 12,
           strategy: 'snake',
           source: 'pool-standings',
