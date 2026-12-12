@@ -2552,6 +2552,8 @@ export const admin = {
       actionTitle: 'Button',
       inputEyebrow: '08 — Input',
       inputTitle: 'FormField',
+      choiceEyebrow: '09 — Choice',
+      choiceTitle: 'ChoiceCards',
     },
     typography: {
       displayUsage: 'Fraunces · headings, ruleset & league names',
@@ -2594,6 +2596,17 @@ export const admin = {
       share: 'Share',
       disabled: 'Disabled',
       loading: 'Loading',
+    },
+    choiceDemo: {
+      usage: 'web-admin · a choice whose options each need a sentence; a closed card says why',
+      legend: 'How a team bout runs',
+      relayTitle: 'Relay',
+      relayText: 'Each Fighter fights a stretch; the score carries over.',
+      survivorTitle: 'Survivor',
+      survivorText: 'A Fighter stays on until beaten.',
+      duelsTitle: 'Series of duels',
+      duelsText: 'One duel per seat; the team with more wins takes the bout.',
+      duelsWhy: 'Set every phase to one round first.',
     },
     formDemo: {
       orgNameLabel: 'Organisation name',

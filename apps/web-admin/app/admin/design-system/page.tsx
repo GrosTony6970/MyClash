@@ -12,7 +12,10 @@ import {
   StatusBadge,
   type StatusBadgeVariant,
 } from '@myclash/ui';
+import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ChoiceCards } from '@/components/ChoiceCards';
+import { Section, Specimen, Swatch } from './parts';
 
 /**
  * /admin/design-system — the canonical visual contract for admin.myclash.fr.
@@ -325,6 +328,15 @@ export default function DesignSystemPage() {
         </div>
       </Section>
 
+      {/* ── ChoiceCards ─────────────────────────────────────────────────── */}
+      <Section
+        eyebrow={t('admin.designSystem.sections.choiceEyebrow')}
+        title={t('admin.designSystem.sections.choiceTitle')}
+      >
+        <p className="mb-4 text-xs text-muted">{t('admin.designSystem.choiceDemo.usage')}</p>
+        <ChoiceCardsDemo />
+      </Section>
+
       {/* Footer mark */}
       <div className="mt-16 flex items-center justify-center">
         <FoilMark className="text-muted" width={64} />
@@ -333,66 +345,33 @@ export default function DesignSystemPage() {
   );
 }
 
-// ── Local helpers ─────────────────────────────────────────────────────────
-
-function Section({
-  eyebrow,
-  title,
-  children,
-}: {
-  eyebrow: string;
-  title: React.ReactNode;
-  children: React.ReactNode;
-}) {
+/** Three cards, the last closed with its reason: the shape the team bout pick takes. */
+function ChoiceCardsDemo() {
+  const { t } = useI18n();
+  const [value, setValue] = useState<'relay' | 'survivor' | 'duels'>('relay');
   return (
-    <section className="mt-16 border-t border-border pt-10 first:mt-0 first:border-t-0 first:pt-0">
-      <div className="mb-6 flex items-center gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">{eyebrow}</p>
-        <FoilMark className="text-muted" width={32} />
-      </div>
-      <h2 className="mb-6 font-display font-semibold text-lg sm:text-xl tracking-tight text-foreground">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function Specimen({
-  label,
-  usage,
-  sample,
-}: {
-  label: string;
-  usage: string;
-  sample: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-5">
-      <p className="font-mono text-[11px] uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 text-xs text-muted">{usage}</p>
-      <div className="mt-4">{sample}</div>
-    </div>
-  );
-}
-
-function Swatch({
-  name,
-  hex,
-  className,
-  caption,
-}: {
-  name: string;
-  hex: string;
-  className: string;
-  caption: string;
-}) {
-  return (
-    <div>
-      <div className={`h-20 w-full rounded-md ${className}`} />
-      <p className="mt-2 font-mono text-[11px] text-foreground-secondary">{name}</p>
-      <p className="font-mono text-[10px] text-muted">{hex}</p>
-      <p className="mt-0.5 text-xs text-muted">{caption}</p>
-    </div>
+    <ChoiceCards
+      legend={t('admin.designSystem.choiceDemo.legend')}
+      value={value}
+      onChange={setValue}
+      options={[
+        {
+          value: 'relay',
+          title: t('admin.designSystem.choiceDemo.relayTitle'),
+          description: t('admin.designSystem.choiceDemo.relayText'),
+        },
+        {
+          value: 'survivor',
+          title: t('admin.designSystem.choiceDemo.survivorTitle'),
+          description: t('admin.designSystem.choiceDemo.survivorText'),
+        },
+        {
+          value: 'duels',
+          title: t('admin.designSystem.choiceDemo.duelsTitle'),
+          description: t('admin.designSystem.choiceDemo.duelsText'),
+          disabledWhy: t('admin.designSystem.choiceDemo.duelsWhy'),
+        },
+      ]}
+    />
   );
 }

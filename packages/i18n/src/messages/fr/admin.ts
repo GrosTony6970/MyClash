@@ -2561,6 +2561,8 @@ export const admin = {
       actionTitle: 'Button',
       inputEyebrow: '08 — Saisie',
       inputTitle: 'FormField',
+      choiceEyebrow: '09 — Choix',
+      choiceTitle: 'ChoiceCards',
     },
     typography: {
       displayUsage: 'Fraunces · titres, noms de rulesets et de ligues',
@@ -2604,6 +2606,18 @@ export const admin = {
       share: 'Partager',
       disabled: 'Désactivé',
       loading: 'Chargement',
+    },
+    choiceDemo: {
+      usage:
+        'web-admin · un choix dont chaque option demande une phrase ; une carte fermée dit pourquoi',
+      legend: "Comment se déroule un match d'équipe",
+      relayTitle: 'Relais',
+      relayText: 'Chaque combattant fait une partie ; le score continue.',
+      survivorTitle: 'Survivant',
+      survivorText: "Un combattant reste en piste jusqu'à sa défaite.",
+      duelsTitle: 'Série de duels',
+      duelsText: "Un duel par place ; l'équipe qui en gagne le plus gagne le match.",
+      duelsWhy: "Mettez d'abord chaque phase à une manche.",
     },
     formDemo: {
       orgNameLabel: "Nom de l'organisation",
