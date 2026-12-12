@@ -26,6 +26,7 @@ import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema
 import { randomInt } from 'node:crypto';
 import type { RegistrationEmbed, TeamEmbed } from '../matches/side-label';
 import {
+  bracketEntrantIdsOf,
   bracketSlotSides,
   SLOT_TEAM_EMBEDS,
   type EmbeddedSlotSides,
@@ -2307,6 +2308,8 @@ export class PhasesService {
         knownSeedingMode(config.populateSeedingMode) !== undefined
           ? emptySeatCountOf(seedSidesOf(rawSlots))
           : 0,
+      // Who holds a place in the bracket: the Standings tab's "In the bracket" (rulings 1390, 1400).
+      seatedEntrantIds: bracketEntrantIdsOf(rawSlots),
       bronzeSlotId: config.bronzeSlotId ?? null,
       totalSlots: enrichedSlots.length,
       slots: enrichedSlots,

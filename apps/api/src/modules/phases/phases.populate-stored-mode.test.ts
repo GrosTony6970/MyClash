@@ -225,6 +225,8 @@ const READ_HEAD = {
   repechageEntrySize: null,
   repechageEntryRound: 1,
   seedingStrategy: 'snake',
+  // The world's slots hold nobody: nobody is in the bracket (ruling 1390).
+  seatedEntrantIds: [],
   bronzeSlotId: null,
   totalSlots: 4,
   hasPoolPhase: true,

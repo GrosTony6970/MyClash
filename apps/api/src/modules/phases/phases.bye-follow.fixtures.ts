@@ -90,7 +90,8 @@ export function byeWorld(setup: ByeSetup) {
       : singleElimBracket(setup.legacy, { bracketSize: setup.size })
   ).slots;
   const slots = generated.filter((slot) => slot.round <= 2).map((slot) => slotRowOf(slot, setup));
-  // A bye has no bout; a round-2 bout is `m-r2-slot-N` (`boutsOf` names those of rounds 0 and 1).
+  // A bye has no bout; a round-2 bout is `m-r2-slot-N`, after its slot (`boutsOf` alone names it
+  // `m-r2-N`): the swapped-bout story reads its writes by that id.
   const withBout = slots.filter((slot) => slot['source_b_type'] !== 'bye');
   const bouts = boutsOf(withBout, setup.running ?? [], setup.swapped ?? []).map((bout) => {
     const slotId = String(bout['bracket_slot_id']);

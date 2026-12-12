@@ -32,6 +32,16 @@ export function slotSideKeys(slot: EmbeddedSlotSides): { a: string | null; b: st
   };
 }
 
+/**
+ * The entrants that hold a place in the bracket (rulings 1390, 1400): every Fighter or team on any
+ * side of any of these slots, each once, in any round (a hand placement, a losers' bracket too).
+ * The Standings tabs mark them "In the bracket".
+ */
+export function bracketEntrantIdsOf(slots: readonly EmbeddedSlotSides[]): string[] {
+  const held = slots.flatMap((slot) => Object.values(slotSideKeys(slot)));
+  return [...new Set(held.filter((id): id is string => id !== null))];
+}
+
 /** The recorded winner of a bout, by its two columns (`winnerColumns`). */
 export interface WinnerOfBout {
   winner_registration_id: string | null;

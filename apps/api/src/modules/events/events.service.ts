@@ -70,6 +70,7 @@ import {
 } from './public-pool-sides';
 import { TEAM_SIDE_EMBEDS } from '../matches/bout-side-labels';
 import {
+  bracketEntrantIdsOf,
   bracketSlotSides,
   SLOT_TEAM_EMBEDS,
   type EmbeddedSlotSides,
@@ -1643,6 +1644,7 @@ export class EventsService {
         pools: [],
         bracketSlots: [],
         bracketSize: 0,
+        seatedEntrantIds: [],
         bracketRounds: 0,
         ...noSwissPhase(),
       };
@@ -1701,6 +1703,7 @@ export class EventsService {
         : {
             bracketSlots: [],
             bracketSize: 0,
+            seatedEntrantIds: [],
             bracketRounds: 0,
             // A Swiss phase has no bracket, so it must NOT wear the single-elim
             // default: `computeFinalRanking` reads this to choose its ordering,
@@ -3131,6 +3134,9 @@ export class EventsService {
     return {
       bracketSlots: enrichedSlots,
       bracketSize: Number(config['bracketSize'] ?? 0),
+      // Who holds a place in the bracket, from the slots above: the public Standings tab's
+      // "In the bracket" (rulings 1390, 1400). The slots already show each side's id.
+      seatedEntrantIds: bracketEntrantIdsOf(rawSlots),
       mainBracketSize: Number(config['mainBracketSize'] ?? config['bracketSize'] ?? 0),
       byeCount: Number(config['byeCount'] ?? 0),
       byeSeedCount: Number(config['byeSeedCount'] ?? 0),

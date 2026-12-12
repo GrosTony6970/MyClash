@@ -76,6 +76,7 @@ export function r1Slots(
  * Each slot's placeholder bout, not started unless `running` names it: side `a` red, side `b`
  * blue, or the other way round where `swapped` names the slot (0294 swaps the bout, not its slot).
  * Each holds its rules copy, as every bout does (0229), embedded as the bracket read reads it.
+ * A round-1 bout is `m-N`, another round's `m-r<round>-N`.
  */
 export const boutsOf = (
   slots: readonly SupabaseRow[],
@@ -85,7 +86,7 @@ export const boutsOf = (
   slots.map((slot) => {
     const [red, blue] = swapped.includes(String(slot['id'])) ? ['b', 'a'] : ['a', 'b'];
     return {
-      id: `m-${slot['round'] === 0 ? 'r0-' : ''}${String(slot['position'])}`,
+      id: `m-${slot['round'] === 1 ? '' : `r${String(slot['round'])}-`}${String(slot['position'])}`,
       phase_id: 'bracket-1',
       bracket_slot_id: slot['id'],
       status: running.includes(String(slot['id'])) ? 'running' : 'scheduled',

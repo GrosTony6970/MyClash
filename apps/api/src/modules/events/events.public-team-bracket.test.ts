@@ -10,7 +10,7 @@
  */
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
@@ -35,6 +35,10 @@ const BRUNO = {
     family_name: 'Morel',
     clubs: { name: 'Nantes HEMA', abbreviation: null },
   },
+};
+const CLARA = {
+  id: 'reg-clara',
+  persons: { given_name: 'Clara', family_name: 'Vidal', clubs: null },
 };
 
 const tournament = (slug: string) => ({
@@ -113,21 +117,46 @@ beforeEach(() => {
         },
       ],
     },
-    tournaments: { rows: [tournament('teams'), tournament('solo')] },
+    tournaments: {
+      rows: [
+        tournament('teams'),
+        tournament('solo'),
+        // Shown to a member of the club only, its bracket filled already.
+        { ...tournament('draft'), status: 'draft' },
+        // No phase at all: the read's no-bracket-phase answer.
+        tournament('pools-only'),
+        // Clara placed by hand straight into round 2 (ruling 1400).
+        tournament('later'),
+      ],
+    },
+    organization_members: {
+      rows: [{ organization_id: 'org-a', user_id: 'u-member', role: 'read_only' }],
+    },
     custom_rulesets: { rows: [] },
     tournament_ruleset_repins: { rows: [] },
-    registrations: { rows: [ANNA, BRUNO] },
+    registrations: { rows: [ANNA, BRUNO, CLARA] },
     referee_assignments: { rows: [] },
     phases: {
-      rows: [
-        { id: 'phase-teams', tournament_id: 'id-teams', type: 'single_elim', config_json: {} },
-        { id: 'phase-solo', tournament_id: 'id-solo', type: 'single_elim', config_json: {} },
-      ],
+      rows: ['teams', 'solo', 'draft', 'later'].map((slug) => ({
+        id: `phase-${slug}`,
+        tournament_id: `id-${slug}`,
+        type: 'single_elim',
+        config_json: {},
+      })),
     },
     bracket_slots: {
       rows: [
         slot('teams', { team_a: LYON, team_b: NANTES }),
         slot('solo', { registration_a_id: ANNA.id, registration_b_id: BRUNO.id }),
+        slot('draft', { registration_a_id: ANNA.id, registration_b_id: BRUNO.id }),
+        slot('later', { registration_a_id: ANNA.id, registration_b_id: BRUNO.id }),
+        {
+          ...slot('later', { registration_a_id: CLARA.id }),
+          id: 'slot-later-r2',
+          round: 2,
+          source_a_ref: 'winner of R1P1',
+          source_b_ref: 'winner of R1P2',
+        },
       ],
     },
     matches: {
@@ -271,5 +300,66 @@ describe('the public bracket', () => {
     };
 
     expect(await slotsOf('solo')).toEqual([{ ...before, ...added }]);
+  });
+});
+
+/** The base's reads of the public answer of a running Tournament with a bracket. */
+const PUBLIC_READ_CALLS = [
+  'events',
+  'tournaments',
+  'custom_rulesets',
+  'tournament_ruleset_repins',
+  'phases',
+  'registrations',
+  'registrations',
+  'matches',
+  'bracket_slots',
+  'matches',
+  'matches',
+  'registrations',
+  'registrations',
+  'referee_assignments',
+];
+
+const MEMBER = {
+  headers: {},
+  cookies: {},
+  identity: { kind: 'claimed', userId: 'u-member', email: null },
+  staffSession: null,
+} as never;
+
+/** The public answer's seated entrants (ruling 1390), sorted. */
+const seatedOf = async (slug: string, reader = ANON) => {
+  const answer = await controller.getPublicTournamentStandings('open', slug, reader);
+  return [...answer.seatedEntrantIds].sort();
+};
+
+describe('the public answer names the entrants seated in the bracket (1390)', () => {
+  it('every entrant on a slot side, Fighters or teams: ids the slots already show', async () => {
+    // Base: undefined.
+    expect(await seatedOf('teams')).toEqual([LYON.id, NANTES.id].sort());
+    expect(await seatedOf('solo')).toEqual([ANNA.id, BRUNO.id].sort());
+  });
+
+  it('an entrant placed by hand in round 2 is named, and the slots already show her', async () => {
+    const seated = await seatedOf('later');
+    expect(seated).toEqual([ANNA.id, BRUNO.id, CLARA.id].sort());
+    // Nothing new is shown: the ids are the sides the slots send.
+    const shown = (await slotsOf('later')).flatMap((s) => [s.redSideId, s.blueSideId]);
+    expect([...new Set(shown.filter((id) => id !== null))].sort()).toEqual(seated);
+  });
+
+  it('a draft Tournament with a filled bracket, read by a member of the club: none', async () => {
+    expect(await seatedOf('draft', MEMBER)).toEqual([]);
+  });
+
+  it('a Tournament with no bracket: none', async () => {
+    expect(await seatedOf('pools-only')).toEqual([]);
+  });
+
+  it('no read added: the tables the base read, in its order, and no function', async () => {
+    await controller.getPublicTournamentStandings('open', 'solo', ANON);
+    expect(queriedTables(db.from)).toEqual(PUBLIC_READ_CALLS);
+    expect(db.rpc.mock.calls).toEqual([]);
   });
 });
