@@ -19651,15 +19651,8 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description At least one R1 match has already started */
+      /** @description A Round 1 bout started, or the Pools are not finished */
       409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Seeding strategy not yet implemented */
-      501: {
         headers: {
           [name: string]: unknown;
         };

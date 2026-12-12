@@ -987,12 +987,11 @@ export class PhasesService {
   /**
    * POST /api/v1/phases/:id/reseed
    *
-   * Re-applies Round 1 seeding without regenerating the bracket structure.
-   * Refuses when any R1 match has already started (status != 'scheduled').
-   *
-   * Unlike populateBracket, a `random` reseed always draws a FRESH PRNG seed —
-   * the operator pressing this button is asking for a new draw, not a replay of
-   * the stored one. The seed used is persisted and audit-logged either way.
+   * "Re-seed Round 1" is a fill (ruling 1391): `populateBracket` with the strategy the organiser
+   * picks, the bracket's stored fill choice and the button's seats. So it waits for the Pools,
+   * refuses once a Round-1 bout started, stores the strategy before any slot, and advances the
+   * byes, as the fill does; the automatic re-fill after it replays it. A draw is drawn fresh and
+   * stored, so the re-fill replays the new one.
    */
   async reseedBracketRoundOne(phaseId: string, actorUserId: string, dto: ReseedBracketDto) {
     const phase = await this.getPhaseWithOrg(phaseId);
@@ -1001,186 +1000,11 @@ export class PhasesService {
       throw new BadRequestException(`Phase ${phaseId} is not a bracket phase`);
     }
     const tournamentId = phase['tournament_id'] as string;
-    const tournament = phase['tournaments'] as Record<string, unknown> | null;
-    const event = tournament?.['events'] as Record<string, unknown> | null;
-    const orgId = event?.['organization_id'];
-    if (!this.orgs || typeof orgId !== 'string') {
-      throw new BadRequestException('Phase organization could not be resolved');
-    }
-    await this.orgs.assertOrgRole(orgId, actorUserId, 'admin');
-    const kind = storedKind(tournament?.['entrant_kind']);
-    if (kind === 'team') assertTeamBracketType(phaseType);
-
-    // Load all R1 bracket slots for this phase.
-    const r1Round = phaseType === 'double_elim' ? 1 : 1;
-    const { data: r1Slots, error: slotsErr } = await this.supabase.service
-      .from('bracket_slots')
-      .select(
-        'id, round, position, source_a_ref, source_b_ref, registration_a_id, registration_b_id',
-      )
-      .eq('phase_id', phaseId)
-      // Include round 0 (play-in) alongside round 1 so a re-seed also re-seeds
-      // the play-in matches, and so the "already started" gate below covers
-      // in-flight play-in matches too. No-op for power-of-two brackets.
-      .in('round', [0, r1Round])
-      .order('round', { ascending: true })
-      .order('position', { ascending: true });
-    if (slotsErr) throw databaseFailed('the read of bracket_slots', slotsErr);
-    const slots = (r1Slots ?? []) as Array<{
-      id: string;
-      round: number;
-      position: number;
-      source_a_ref: string | null;
-      source_b_ref: string | null;
-      registration_a_id: string | null;
-      registration_b_id: string | null;
-    }>;
-
-    // Refuse if any R1 match has started.
-    const slotIds = slots.map((s) => s.id);
-    if (slotIds.length > 0) {
-      const { data: blockingMatches, error: blockingErr } = await this.supabase.service
-        .from('matches')
-        .select('id, bracket_slot_id, status')
-        .in('bracket_slot_id', slotIds)
-        .not('status', 'eq', 'scheduled')
-        .not('status', 'eq', 'voided');
-      // A fault is not "none started": the reseed would move the fighters of a bout under way.
-      if (blockingErr) throw databaseFailed('the read of matches', blockingErr);
-      if ((blockingMatches ?? []).length > 0) {
-        throw new ConflictException({
-          message: 'Cannot reseed Round 1 — at least one match has already started.',
-          blockingMatchIds: (blockingMatches ?? []).map((m) => (m as { id: string }).id),
-        });
-      }
-    }
-
-    // Resolve the rank order for the chosen strategy.
-    let rankings: RankedEntrant[];
-    let usedRandomSeed: number | undefined;
-    let warnings: SeedingWarning[] = [];
-    const seatCount = seatCountOf(
-      slots.map((s) => ({ seedA: parseSeed(s.source_a_ref), seedB: parseSeed(s.source_b_ref) })),
-    );
-    const madeAt = phase['created_at'] as string;
-    if (dto.strategy === 'by-pool-rank') {
-      rankings = await this.rankFromCompletedPools(tournamentId, {
-        kind,
-        phaseType,
-        seatCount,
-        madeAt,
-      });
-    } else {
-      // No stored seed passed on purpose: a reseed is a new draw. Every out entrant is movable
-      // (ruling 1364), as in `rankFromCompletedPools`.
-      const resolved = await this.resolveRegistrationRanking(tournamentId, kind, dto.strategy, {
-        phaseType,
-        seatCount,
-        seated: 'drop-all',
-        madeAt,
-      });
-      rankings = resolved.rankings;
-      usedRandomSeed = resolved.randomSeed;
-      warnings = resolved.warnings;
-    }
-
-    const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
-
-    // Map rank K onto the slot side labelled "seed K". The generator already
-    // encodes the standard distribution (seed K vs seed size+1−K, seeds 1 & 2
-    // in opposite halves) in source_a_ref/source_b_ref, so every strategy
-    // shares this one placement step.
-    const plan = buildR1SeedingPlan(
-      rankings,
-      slots.map((s) => ({
-        id: s.id,
-        position: s.position,
-        seedA: parseSeed(s.source_a_ref),
-        seedB: parseSeed(s.source_b_ref),
-      })),
-    );
-    const planBySlotId = new Map(plan.map((p) => [p.slotId, p]));
-
-    // The config the strategy is stamped into, read before any write: a fault here writes nothing.
-    // A fault is not an empty config either: the write after the slots would wipe the bracket's shape.
-    const { data: phaseRow, error: phaseErr } = await this.supabase.service
-      .from('phases')
-      .select('config_json')
-      .eq('id', phaseId)
-      .maybeSingle();
-    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
-    const config = ((phaseRow as { config_json?: Record<string, unknown> })?.config_json ??
-      {}) as Record<string, unknown>;
-
-    for (const slot of slots) {
-      const entrantA = planBySlotId.get(slot.id)?.entrantAId ?? null;
-      const entrantB = planBySlotId.get(slot.id)?.entrantBId ?? null;
-      const { error: updateErr } = await this.supabase.service
-        .from('bracket_slots')
-        .update({ ...seatColumns(kind, 'a', entrantA), ...seatColumns(kind, 'b', entrantB) })
-        .eq('id', slot.id);
-      if (updateErr) throw databaseFailed('the write of bracket_slots', updateErr);
-
-      // Update any scheduled match for this slot to point to the new fighters.
-      const { data: existingMatches, error: matchReadErr } = await this.supabase.service
-        .from('matches')
-        .select('id, status')
-        .eq('bracket_slot_id', slot.id)
-        .eq('status', 'scheduled');
-      // A fault is not "no bout yet": a second bout would be made for the slot.
-      if (matchReadErr) throw databaseFailed('the read of matches', matchReadErr);
-      if (entrantA && entrantB) {
-        const sides = {
-          ...seatColumns(kind, 'red', entrantA),
-          ...seatColumns(kind, 'blue', entrantB),
-        };
-        if ((existingMatches ?? []).length > 0) {
-          const matchId = (existingMatches![0] as { id: string }).id;
-          const { error: matchErr } = await this.supabase.service
-            .from('matches')
-            .update(sides)
-            .eq('id', matchId);
-          if (matchErr) throw databaseFailed('the write of matches', matchErr);
-        } else {
-          const { error: matchErr } = await this.supabase.service.from('matches').insert({
-            phase_id: phaseId,
-            bracket_slot_id: slot.id,
-            ...sides,
-            ...rulesetStamp,
-            status: 'scheduled',
-            red_score: 0,
-            blue_score: 0,
-          });
-          if (matchErr) throw databaseFailed('the write of matches', matchErr);
-        }
-      }
-    }
-
-    // Persist the chosen strategy in config_json for future reference.
-    config['seedingStrategy'] = dto.strategy;
-    if (usedRandomSeed !== undefined) {
-      config['seedingRandomSeed'] = usedRandomSeed;
-    }
-    const { error: configErr } = await this.supabase.service
-      .from('phases')
-      .update({ config_json: config })
-      .eq('id', phaseId);
-    if (configErr) throw databaseFailed('the write of phases', configErr);
-
-    await insertAuditLog(this.supabase.service, {
-      actorUserId,
-      action: 'phase.bracket_reseeded',
-      entityType: 'phase',
-      entityId: phaseId,
-      payload: {
-        strategy: dto.strategy,
-        r1SlotCount: slots.length,
-        randomSeed: usedRandomSeed ?? null,
-      },
+    const { moved: _moved, ...answer } = await this.populateBracket(tournamentId, {}, actorUserId, {
+      seats: 'drop-out',
+      strategy: dto.strategy,
     });
-
-    await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
-    return { phaseId, strategy: dto.strategy, r1SlotCount: slots.length, warnings };
+    return answer;
   }
 
   /**
@@ -1198,12 +1022,19 @@ export class PhasesService {
    * `seats` (required, Call 90): the automatic re-fill sends `'keep-seated'`, so an out entrant (a
    * Fighter or a team) that holds a seeded slot keeps it (ruling 1351); the button sends
    * `'drop-out'`, so every out entrant gives its seat when one still in can take it (ruling 1364).
+   *
+   * `strategy` (a reseed, ruling 1391): the organiser's pick instead of the stored strategy, stored
+   * with the config before any slot; a draw is drawn fresh rather than replayed.
    */
   async populateBracket(
     tournamentId: string,
     dto: PopulateBracketDto,
     actorUserId: string,
-    options: { silentIfGateNotMet?: boolean; seats: 'keep-seated' | 'drop-out' },
+    options: {
+      silentIfGateNotMet?: boolean;
+      seats: 'keep-seated' | 'drop-out';
+      strategy?: SeedingStrategy;
+    },
   ): Promise<{
     phaseId: string;
     seedingMode: 'overall' | 'top-n-per-pool';
@@ -1344,8 +1175,9 @@ export class PhasesService {
     //    ORDER; the pool-completion gate inside still decides the TIMING for
     //    every strategy, because a tournament with pools populates its bracket
     //    after pools regardless of how the fighters are ranked (and the
-    //    auto-hook depends on that gate firing exactly once).
-    const strategy = (config['seedingStrategy'] as SeedingStrategy | undefined) ?? 'snake';
+    //    auto-hook depends on that gate firing exactly once). A reseed's pick wins.
+    const strategy =
+      options.strategy ?? (config['seedingStrategy'] as SeedingStrategy | undefined) ?? 'snake';
     const { perPool } = await this.loadPoolSeedingContext(tournamentId);
     // The sides as stored, read before this populate writes them (ruling 1351).
     const storedSides = slots.map((s) => {
@@ -1357,7 +1189,10 @@ export class PhasesService {
       seedingMode,
       topNPerPool: topN,
       slotCount: slots.length,
-      randomSeed: config['seedingRandomSeed'] as number | undefined,
+      // A reseed draws fresh: the organiser pressing it asks for a new draw, not a replay.
+      randomSeed: options.strategy
+        ? undefined
+        : (config['seedingRandomSeed'] as number | undefined),
       perPool,
       kind,
       phaseType: phaseRow['type'] as string,
@@ -1377,7 +1212,10 @@ export class PhasesService {
           warnings: [],
         };
       }
-      throw resolved.click ?? new ConflictException(resolved.refusal);
+      throw (
+        resolved.click ??
+        new ConflictException({ message: resolved.refusal, reason: resolved.reason })
+      );
     }
     const { rankings, source, warnings } = resolved;
     const usedRandomSeed = resolved.randomSeed;
@@ -1394,7 +1232,10 @@ export class PhasesService {
     //    nothing, and a failure in the slots below leaves the seed stored, so
     //    the next populate draws the same bracket and then advances the byes.
     //    Written last, its failure left a bracket that looked seeded with its
-    //    byes never advanced (step 10 is the only place they advance).
+    //    byes never advanced (step 10 is the only place they advance). A
+    //    reseed stores its strategy here too, so a re-fill after it, and the
+    //    drift check, replay the reseed.
+    if (options.strategy) config['seedingStrategy'] = options.strategy;
     config['populateSeedingMode'] = seedingMode;
     if (seedingMode === 'overall') delete config['populateTopNPerPool'];
     else if (topN !== undefined) config['populateTopNPerPool'] = topN;
@@ -1473,7 +1314,7 @@ export class PhasesService {
     // 11. Audit log.
     await insertAuditLog(this.supabase.service, {
       actorUserId,
-      action: 'phase.bracket_populated',
+      action: options.strategy ? 'phase.bracket_reseeded' : 'phase.bracket_populated',
       entityType: 'phase',
       entityId: phaseId,
       payload: {
@@ -1739,43 +1580,6 @@ export class PhasesService {
         })),
       })),
     };
-  }
-
-  /**
-   * Overall pool-standings order, for an explicit `by-pool-rank` reseed.
-   *
-   * Throws rather than degrading: the operator picked this strategy precisely
-   * to assert "seed from how they placed in pools", so incomplete pools are an
-   * error, not a cue to fall back to registration order.
-   *
-   * Every out entrant is movable here (ruling 1364): the reseed gives a seated one's seat away too,
-   * when an entrant still in can take it.
-   */
-  private async rankFromCompletedPools(
-    tournamentId: string,
-    bracket: { kind: EntrantKind; phaseType: string; seatCount: number; madeAt: string },
-  ): Promise<RankedEntrant[]> {
-    if (!this.poolStandings) {
-      throw new BadRequestException('Pool standings are unavailable — cannot seed by pool rank.');
-    }
-    const byPoolResponse = await this.poolStandings.getPoolStandings(tournamentId, 'by-pool');
-    const perPool = 'pools' in byPoolResponse ? byPoolResponse.pools : [];
-    if (perPool.length === 0) {
-      throw new BadRequestException(
-        'Seeding strategy "by-pool-rank" requires pool results — this tournament has no pool data.',
-      );
-    }
-    if (!perPool.every((p) => p.status === 'completed')) {
-      throw new ConflictException('Pools have not finished yet');
-    }
-    const movable = await this.movableOut(tournamentId, { ...bracket, seated: 'drop-all' });
-    const overallResponse = await this.poolStandings.getPoolStandings(tournamentId, 'overall');
-    const rows = 'rows' in overallResponse ? overallResponse.rows : [];
-    return seatRankingInTiers(
-      rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
-      movable,
-      bracket.seatCount,
-    );
   }
 
   /**

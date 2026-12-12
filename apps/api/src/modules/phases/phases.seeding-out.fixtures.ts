@@ -128,10 +128,12 @@ export interface Setup {
   randomSeed?: number;
   /** No Pool phase: the bracket is seeded straight from the Registrations. */
   noPools?: boolean;
+  /** The entrants' seeds (Registrations or teams), seed 1 first; the field's order by default. */
+  seeds?: readonly string[];
   /** Registrations of the Tournament outside the field, by status (a waitlist entry). */
   others?: Readonly<Record<string, string>>;
   /**
-   * A team Tournament (D7): the field are teams, seeded in field order, each with one rated Slot
+   * A team Tournament (D7): the field are teams, seeded as `seeds` says, each with one rated Slot
    * holder; the slots and bouts hold them in the team columns, with the bracket read's embeds.
    */
   kind?: 'team';
@@ -195,7 +197,7 @@ const registrationOf = (
 });
 
 /**
- * A team of the field: seeded in field order, its one Slot holder rated as `registrationOf`'s
+ * A team of the field: seed `index + 1`, its one Slot holder rated as `registrationOf`'s
  * Fighter; out with its time when `status` names it.
  */
 const teamOf = (id: string, index: number, status: string, outSince?: string): SupabaseRow => ({
@@ -280,16 +282,24 @@ export function standingsOf(field: readonly string[], setup: Setup) {
  */
 export function entrantTables(setup: Setup, field: readonly string[]): Record<string, TableSeed> {
   const statusOf = (id: string) => setup.out?.[id] ?? 'registered';
+  const seedIndex = (id: string, i: number) => {
+    const at = setup.seeds ? setup.seeds.indexOf(id) : i;
+    if (at < 0) throw new Error(`Setup.seeds names no ${id}`);
+    return at;
+  };
   if (setup.kind === 'team') {
-    return {
-      teams: { rows: field.map((id, i) => teamOf(id, i, statusOf(id), setup.outSince?.[id])) },
-    };
+    const teams = field.map((id, i) =>
+      teamOf(id, seedIndex(id, i), statusOf(id), setup.outSince?.[id]),
+    );
+    return { teams: { rows: teams } };
   }
   const others = Object.entries(setup.others ?? {});
   return {
     registrations: {
       rows: [
-        ...field.map((id, i) => registrationOf(id, i, statusOf(id), setup.outSince?.[id])),
+        ...field.map((id, i) =>
+          registrationOf(id, seedIndex(id, i), statusOf(id), setup.outSince?.[id]),
+        ),
         ...others.map(([id, status]) => registrationOf(id, field.length, status)),
       ],
     },

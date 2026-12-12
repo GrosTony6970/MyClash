@@ -72,8 +72,8 @@ export function buildR1SeedingPlan(
  *
  * Sound because the plan is deterministic: `populateBracket` reuses the
  * persisted `seedingRandomSeed` and every ranker pre-sorts by id, so
- * recomputing reproduces the draw exactly. (`reseedBracketRoundOne` is the one
- * path that draws fresh.)
+ * recomputing reproduces the draw exactly. A reseed by draw draws fresh and
+ * stores its seed before any slot, so the drift replays it too.
  *
  * A side whose `seed*` is NULL is SKIPPED, not compared. `buildR1SeedingPlan`
  * writes null for a non-seed side, but a play-in slot's side B is legitimately

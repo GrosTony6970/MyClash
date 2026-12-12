@@ -176,7 +176,8 @@ describe('populateBracket and reseedBracketRoundOne — a team double eliminatio
     expect(
       await refusal(service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' })),
     ).toMatchObject({ reason: 'team_tournament_not_supported' });
-    expect(queriedTables(supabase.from)).toEqual(['phases']);
+    // The phase, then the fill's read of the bracket: the reseed is a fill (ruling 1391).
+    expect(queriedTables(supabase.from)).toEqual(['phases', 'phases']);
     expect(supabase.writes).toEqual([]);
   });
 });

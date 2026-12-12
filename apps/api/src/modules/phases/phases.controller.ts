@@ -234,8 +234,10 @@ export class PhasesController {
   @ApiOperation({ summary: 'Re-apply Round 1 seeding without regenerating (org admin+)' })
   @ApiParam({ name: 'phaseId', type: 'string', format: 'uuid' })
   @ApiResponse({ status: 200, description: 'Round 1 reseeded' })
-  @ApiResponse({ status: 409, description: 'At least one R1 match has already started' })
-  @ApiResponse({ status: 501, description: 'Seeding strategy not yet implemented' })
+  @ApiResponse({
+    status: 409,
+    description: 'A Round 1 bout started, or the Pools are not finished',
+  })
   async reseedBracket(
     @Param('phaseId', ParseUUIDPipe) phaseId: string,
     @Body() dto: ReseedBracketDto,

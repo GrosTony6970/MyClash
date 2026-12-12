@@ -245,90 +245,25 @@ const PHASE_WITH_ORG: ChainResult = {
   error: null,
 };
 
-describe('reseedBracketRoundOne — a failed database call stops the reseed (ruling 1162)', () => {
-  it('reseeds both slots and stamps the strategy when every call answers', async () => {
-    const { service, supabase } = makeService({
-      phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
-    });
-
-    await service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' });
-
-    expect(writesTo(supabase, 'bracket_slots')).toHaveLength(2);
-    expect(writesTo(supabase, 'phases').map((write) => write.row)).toEqual([
-      { config_json: { bracketSize: 4, seedingStrategy: 'snake' } },
-    ]);
-  });
-
-  it('a failed "has a Round-1 bout started" read is a fault, and no slot is written', async () => {
+/**
+ * A reseed is a fill (ruling 1391): the fill's cases above are its own. What the old reseed did
+ * otherwise is the one fault left to show: it wrote its config after the slots.
+ */
+describe('reseedBracketRoundOne — its config goes before its slots (ruling 1391)', () => {
+  it('a failed write of the config writes no slot and no bout', async () => {
     quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
-      matches: [TIMEOUT, NONE],
-    });
-
-    await expect(
-      service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' }),
-    ).rejects.toThrow(new OwnWordsError('the read of matches: query_canceled (57014)'));
-    expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
-  });
-
-  it("a failed read of a slot's bout is a fault, and no second bout is made", async () => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
-      matches: [{ data: [], error: null }, NO_ANSWER, NONE],
-    });
-
-    await expect(
-      service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' }),
-    ).rejects.toThrow(new OwnWordsError('the read of matches: no code'));
-    expect(writesTo(supabase, 'matches')).toEqual([]);
-  });
-
-  it.each([
-    {
-      write: 'the update of slot 1 bout',
-      matches: [{ data: [], error: null }, { data: [SLOT_1_BOUT], error: null }, NO_ANSWER, NONE],
-    },
-    {
-      write: 'the insert of a bout for slot 1',
-      matches: [{ data: [], error: null }, { data: [], error: null }, NO_ANSWER, NONE],
-    },
-  ])('a failed write of a bout is a fault ($write)', async ({ matches }) => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE],
-      matches,
-    });
-
-    await expect(
-      service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' }),
-    ).rejects.toThrow(new OwnWordsError('the write of matches: no code'));
-    expect(writesTo(supabase, 'phases')).toEqual([]);
-  });
-
-  it('a failed read of the config is a fault, read before any write: nothing is written', async () => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: [PHASE_WITH_ORG, NO_ANSWER, NONE],
-    });
-
-    await expect(
-      service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' }),
-    ).rejects.toThrow(new OwnWordsError('the read of phases: no code'));
-    // No slot or bout rewritten, and no config write to wipe the bracket's shape.
-    expect(supabase.writes).toEqual([]);
-  });
-
-  it('a failed write of the config is a fault', async () => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NO_ANSWER, NONE],
+    // The phase, the bracket, the Pool phase (none), then the config write fails.
+    const { service, supabase, advanceByeSlots } = makeService({
+      phases: [PHASE_WITH_ORG, { data: bracket(), error: null }, NONE, NO_ANSWER, NONE],
     });
 
     await expect(
       service.reseedBracketRoundOne('bracket-1', 'user-1', { strategy: 'snake' }),
     ).rejects.toThrow(new OwnWordsError('the write of phases: no code'));
+    // Base: both slots and their bouts written, then the config write (it answered).
+    expect(writesTo(supabase, 'bracket_slots')).toEqual([]);
+    expect(writesTo(supabase, 'matches')).toEqual([]);
+    expect(advanceByeSlots).not.toHaveBeenCalled();
     expect(writesTo(supabase, 'audit_log')).toEqual([]);
   });
 });

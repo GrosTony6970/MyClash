@@ -315,9 +315,11 @@ describe('reseedBracketRoundOne — a team Tournament', () => {
     expect(bouts.map((write) => write.op)).toEqual(['update', 'insert']);
     expect(bouts[0]?.row).toEqual(teamBout('team-a', 'team-d'));
     expect(scopedTo(bouts[0], 'id')).toBe('m-1');
+    // The bout the reseed makes is the fill's: it carries its label (ruling 1391; the base, none).
     expect(bouts[1]?.row).toMatchObject({
       bracket_slot_id: 'slot-2',
       ...teamBout('team-c', 'team-b'),
+      match_number_label: '2',
     });
     expect(selectsFor(supabase.from, 'phases')).toContain(
       'id, tournament_id, type, created_at, tournaments(event_id, entrant_kind, events(organization_id))',
