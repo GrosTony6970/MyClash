@@ -1716,15 +1716,16 @@ that turn it red.
 
 ## The stored fill and the size refusals (opt-in)
 
-`E2E_BRACKET_FILL=1 pnpm test:e2e:prod tests/e2e/63-bracket-fill-and-size.spec.ts` checks two
-bracket fixes of slice 9 (rulings 1373, 1379) on the bracket page and the server. The twelve
-Fighters (Ana to Noé) are invented. The spec header names the break that turns each step red.
+`E2E_BRACKET_FILL=1 pnpm test:e2e:prod tests/e2e/63-bracket-fill-and-size.spec.ts` checks the
+stored fill choice (slice 9, ruling 1349; with no N since slice 10, ruling 1393) and the size
+refusals (ruling 1373) on the bracket page and the server. The twelve Fighters (Ana to Noé) are
+invented. The spec header names the break that turns each step red.
 
 | step | what it proves                                                                                                      |
 | ---- | ------------------------------------------------------------------------------------------------------------------- |
-| 1    | a fill by the top 3 of each Pool, then a Pool bout fought again: the automatic re-fill keeps the 3, no banner       |
-| 2    | the page reloaded shows the stored choice: "Top-N per pool" and 3                                                   |
-| 3    | a fill by overall rank stores no N                                                                                  |
+| 1    | a fill by Pool place, then a Pool bout fought again: the re-fill keeps the stored mode, the same seats, no banner   |
+| 2    | the page reloaded shows "By Pool place", and has no "Top N" box                                                     |
+| 3    | a fill by overall rank stores overall                                                                               |
 | 4    | six still in: Generate refuses a qualify count of 8 and a bracket of 16, with their numbers; a bracket of 8 is made |
 | 5    | the bracket page says "Fighters still in: 6", and 8 typed in the qualify box leaves 6                               |
 
@@ -1758,16 +1759,20 @@ that turns it red.
 
 `E2E_BRACKET_FILL=1 pnpm test:e2e:prod tests/e2e/65-bracket-seating.spec.ts` checks the bracket
 seating of slice 10 on the bracket page and the server. Part 1 (push 1, item 17 and ruling 1391):
-the bracket follows its fill, and the reseed is a fill. Its worlds are those of `63`
-(`_bracket-fill.ts`), and so are its invented Fighters (Ana to Noé). The spec header names the
-break that turns each test red.
+the bracket follows its fill, and the reseed is a fill. Part 2 (push 2, rulings 1387, 1388,
+1392-1395): who a fill by Pool place seats, at which seed, and the places that stay empty. Its
+worlds are those of `63` (`_bracket-fill.ts`), and so are its invented Fighters (Ana to Noé). The
+spec header names the break that turns each test red.
 
-| step | what it proves                                                                                                       |
-| ---- | -------------------------------------------------------------------------------------------------------------------- |
-| 1    | Pools won by the higher seed; "Re-seed Round 1", "Standard": the fill's seats, "fresh", no banner                    |
-| 1    | "Random draw", then a swap by hand: the re-fill after a Pool bout fought again runs, and puts the draw back          |
-| 2    | seven Fighters, a bracket of 8 for 6: seed 1 withdraws, and the new seed 1 replaces her in round 2 after her bye     |
-| 3    | double elimination by rating: seed 4 withdraws, nobody is left to take it, so its bout is empty and Start is refused |
+| step | what it proves                                                                                                             |
+| ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Pools won by the higher seed; "Re-seed Round 1", "Standard": the fill's seats, "fresh", no banner                          |
+| 1    | "Random draw", then a swap by hand: the re-fill after a Pool bout fought again runs, and puts the draw back                |
+| 2    | seven Fighters, a bracket of 8 for 6: seed 1 withdraws, and the new seed 1 replaces her in round 2 after her bye           |
+| 3    | double elimination by rating: seed 4 withdraws, nobody is left to take it, so its bout is empty and Start is refused       |
+| 4    | four Pools of three, a bracket of 8, "By Pool place" on the page: eight seated, no round-1 bout of two Pool-mates, "fresh" |
+| 5    | two Pools of six, a bracket of 10 (a play-in), Pool 1's winner withdraws: five of each Pool seated, Pool 2's sixth not     |
+| 6    | a Fighter removed from her Pool before the bouts: twelve places, eleven seated, and the page says one place holds nobody   |
 
 - **Pool rank and Registration seed differ on purpose.** The higher seed wins every Pool bout, so a
   reseed that seeds by Registration seed (the old reseed) cannot seat as the fill.
@@ -1866,7 +1871,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 62  | A team out of its Tournament            | `62-team-out.spec.ts`               | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 63  | The stored fill and the size refusals   | `63-bracket-fill-and-size.spec.ts`  | opt-in (`E2E_BRACKET_FILL=1`); see above              |
 | 64  | A Pool writer and an entrant who is out | `64-pool-writers-out.spec.ts`       | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
-| 65  | Seating: reseed, a bye, an emptied bout | `65-bracket-seating.spec.ts`        | opt-in (`E2E_BRACKET_FILL=1`); see above              |
+| 65  | Seating: reseed, byes, by Pool place    | `65-bracket-seating.spec.ts`        | opt-in (`E2E_BRACKET_FILL=1`); see above              |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

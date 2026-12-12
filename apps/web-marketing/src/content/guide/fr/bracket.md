@@ -17,10 +17,25 @@ combattants des poules.
 
 ## Le remplir à partir des poules
 
-Quand les poules sont finies, cliquez sur **Remplir le tableau**. Choisissez
-**Classement général** (les meilleurs de toutes les poules) ou **Top-N par poule** (les N premiers
-de chaque poule). MyClash place les combattants au premier tour selon le classement des poules,
-et signale toute égalité à la limite de qualification.
+Quand les poules sont finies, cliquez sur **Remplir le tableau**. Choisissez **Rang général** (les
+meilleurs de toutes les poules) ou **Par place en poule** (poule par poule : le premier de chaque
+poule, puis le deuxième de chaque poule, et ainsi de suite). MyClash place les combattants au
+premier tour selon le classement des poules.
+
+**Par place en poule** sépare au premier tour deux combattants d'une même poule, et met les deux
+meilleurs d'une poule dans des moitiés opposées du tableau, chaque fois que c'est possible. Si un
+combattant se retire, le suivant de sa poule monte : chaque poule garde sa part des places. Cela se
+fait au remplissage de la fin des poules, à **Remplir le tableau** et à **Re-tirer le 1er tour**.
+Le remplissage automatique après un résultat de poule modifié garde un combattant retiré qui a
+déjà sa place. Un premier de poule est toujours tête de série devant tous les deuxièmes. Avec des
+poules très inégales, un combat du premier tour peut donc encore opposer deux combattants de la
+même poule.
+
+Un combattant qui n'est dans aucune poule n'est placé par aucun de ces deux choix. **Re-tirer le
+1er tour** avec **Par classement HEMA** ou **Tirage aléatoire** ignore les poules et classe tous
+les combattants encore en lice. Quand personne ne reste pour une place, la page du tableau indique
+combien de places du 1er tour sont vides. Leurs combats attendent que vous y placiez quelqu'un à
+la main.
 
 ![Gestion du tableau : la configuration et le podium qui attend ses combattants](../../../assets/guide/08-bracket.png)
 

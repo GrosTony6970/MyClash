@@ -590,9 +590,9 @@ What is **not** derivable from the DDL, and so belongs here:
     Then come the out entrants that went out after the bracket phase was made, then those that went
     out before it (`out_since` against the phase's `created_at`). An equal time counts as before,
     and a forced regenerate makes a new phase, so a new reference. The rule covers every ranking: by
-    Pool rank (overall, and top n per Pool, where an out entrant is replaced inside its own Pool),
-    by rating, by draw and by stored seed. A draw runs over the whole list, in and out, so a re-fill
-    with nothing else changed draws the same. `by-swiss-rank` ranks the Swiss standings as before.
+    Pool rank (by overall rank, and by Pool place, where it runs over every Pool at once: the next
+    item), by rating, by draw and by stored seed. A draw runs over the whole list, in and out, so a
+    re-fill with nothing else changed draws the same. `by-swiss-rank` ranks the Swiss standings as before.
     Who may give a seat (`movableOf`): the automatic re-fill after a Pool result
     (`seats: 'keep-seated'`) and the drift check ("out of date") treat an out entrant that holds a
     seeded slot as in (rulings 1349, 1351; `seatedSidesOf`), so a later withdrawal shows no banner.
@@ -605,6 +605,69 @@ What is **not** derivable from the DDL, and so belongs here:
     of the final ranking (ruling 1350; the ranking code does not change). The "made the bracket"
     line of the overall Pool standings does not change: it counts every row, out entrants included
     (named).
+  - **Who a fill by Pool place seats** (slice 10; rulings 1387, 1388, 1393, 1394, 1397;
+    `seatByPoolPlace` in `apps/api/src/modules/phases/out-entrants.ts`). The fill choice is
+    "Overall rank" or "By Pool place", with no number (ruling 1393). By Pool place fills every place
+    of every Pool, Pool by Pool, until the seats are full. A place left over goes to the next
+    Fighter in that order ("next in line", ruling 1387). It takes three passes. Pass A makes the
+    cross-Pool order: every Pool's place 1 in Pool order, then every place 2 in the reverse order,
+    and so on (`buildCrossPoolSnakeRanking`). Pass B runs the rule of the item above once over
+    that whole order (`seatRankingInTiers`): an out entrant keeps her place only when nobody still
+    in, from any Pool, is left to take it; otherwise she gives it to the next in line (ruling 1388).
+    Ruling 1365's tiers order the out entrants across the Pools. Pass C takes each replaced entrant
+    out of her Pool, closes up her Pool's places, makes the order again and seats its first rows
+    (ruling 1394). So each Pool keeps its balance. Example: two Pools of six, a bracket of 10, Pool
+    1's winner withdrawn: by Pool place seats five of each Pool, Pool 1's sixth moves up, and Pool
+    2's sixth is not seated. An out entrant that nobody can replace keeps her place in her Pool and
+    is seeded at her own place, as if still in (ruling 1389). Double elimination moves nobody
+    (ruling 1354), so pass C is pass A. The two fills that read Pool results, by Pool place and by
+    overall rank, never seat an entrant who is in no Pool. A fill by rating or by draw ignores the
+    Pools on purpose and ranks every entrant still in, in a Pool or not (ruling 1397). With a Pool
+    phase, "Standard" is the Pool rank, so a fill by seed happens only with no Pools. A place that
+    nobody can take stays empty and is counted (§11sexies.2).
+  - **Which seed each one gets: Pool-mates apart** (rulings 1392, 1396, 1399; by Pool place only,
+    overall rank seeds by rank as before; `placePoolQualifiers` in
+    `packages/rules/src/results/bracket-r1-seeding.ts`, server-only). The rule:
+    1. Seeds go place by place. An entrant's place is 1 plus her seated Pool-mates ranked above
+       her, so a replaced winner's Pool-mates move up. The place-1 entrants take the first seeds,
+       the place-2 entrants the next, and so on: a Pool winner always seeds above every Pool
+       second (ruling 1396).
+    2. Inside each place, the order is the one with the lowest score. The score has three terms,
+       compared in order: the round-1 bouts of two Pool-mates; the Pool seconds in their Pool
+       winner's half; and a direct seed's possible play-in opponents (the two entrants of the
+       round-0 bout that feeds her) from her own Pool (ruling 1399).
+    3. A quick answer comes first: a greedy choice by the first two terms, seeds ascending, then a
+       repair that swaps two entrants of one place while the score goes down. Most brackets end
+       here, at (0, 0, 0).
+    4. Otherwise an exact search (`bestInsidePlaces`,
+       `packages/rules/src/results/bracket-r1-placement-search.ts`, branch and bound) tries every
+       order inside the places, within 1,000,000 partial assignments (`PLACEMENT_BUDGET`). It keeps
+       the best order it found, never worse than the repair's. The audit line of every fill by Pool
+       place carries `placementExhaustive`: true when the quick answer is (0, 0, 0) or the search
+       tried every order, false when the budget ran out. No other fill has the field: not by
+       overall rank, and not by rating, by draw or by Swiss rank under a stored "By Pool place".
+
+    The halves, the first-round opponents and the play-in feeds come from the bracket's own
+    round-0 and round-1 slots (`seedLayoutOfRows`), read the same way by the fill and by the drift
+    check, so the drift replays the fill. "When it can be avoided": a pair, a second in her winner's
+    half or a play-in Pool-mate stays only when no order inside the places avoids it. An entrant is
+    never moved to another place (ruling 1396). The rare pair that stays, named: the Sabre
+    Tournament has Pool A of four (Anna, Ben, Chloé, Dan) and Pool B of two (Eve, Fanny), and a
+    bracket of 8 for 6. The winners Anna and Eve take seeds 1 and 2 and their byes, the seconds take
+    3 and 4, Chloé and Dan 5 and 6. Round 1 is 4 v 5 and 3 v 6, so one bout is two Pool A Fighters
+    in every order. Only Ben taking Eve's bye would avoid it, and ruling 1396 refuses that. The same
+    holds whenever one Pool holds more than half of the places that meet in round 1. A bout against
+    the winner of a play-in counts only in the third term; round 2 after a bye is not checked.
+    **The cost (named).** The drift check replays the placement on every bracket read that checks
+    drift: the admin page's poll, the Pools page's Standings tab
+    (`pools/_tabs/StandingsTab.tsx`), the final ranking (`finalranking/useFinalRankingData.ts`),
+    the print pack (`print/usePrintPackData.ts`), `staff.service.ts`,
+    `tournament-placement.service.ts` and `people-context.service.ts` (once per Tournament). The search runs only when the quick answer
+    is not (0, 0, 0). Over 80,844 play-in brackets of up to 64 seats, the worst call took about
+    0.1-0.15 s, and 40 ran out of budget: all of them uneven shapes (a Pool of 1 beside a Pool of 10,
+    22 to 48 seats), each flagged `placementExhaustive: false`. Near-equal Pools never ran out (0 of
+    13,599, worst 0.9 ms). A cache is the remedy if a real event shows the cost.
+
   - **Draws, seats and counts** (rulings 1347, 1366, 1367). An out team enters no new Pool draw and
     takes no Pool seat: the draw reads the teams still in (`readTeamsForDraw`), the list of teams
     with no Pool leaves it out, and a seat for it is refused 400 `team_is_out`. The Event overview's
@@ -4648,7 +4711,9 @@ When a match completes, `BracketAdvanceService.onMatchCompleted(matchId)` fires 
 
 Single-elimination defaults to arbitrary-size play-ins for non-power-of-two fields. For `n` qualified fighters, the main bracket is the largest power of two below `n`; `n - p` round-0 play-in matches are created from the lowest seeds, and the highest `p - (n - p)` seeds enter the main bracket directly. Example: 18 fighters create two play-ins (`15v18`, `16v17`) feeding the seed-15 and seed-16 slots in the Round of 16. Explicit `bracketSize` keeps the legacy power-of-two bye-slot behavior. Main elimination brackets are capped at 128 slots.
 
-Generate Bracket refuses, before it writes, a bracket whose places would wait for nobody (ruling 1373; `refuseBracketAboveEntrants`, `apps/api/src/modules/phases/bracket-shape.ts`). It reads the entrants still in at every Generate (`countBracketEntrants`, `phases/entrant-reads.ts`: the teams still in, else the active Registrations) and refuses in this order. First, fewer than 2 to seat ("Need at least 2 …"; the count is the qualify count, else the entrants still in). Second, a qualify count above the entrants still in, of either type: 400 `bracket_above_entrants` with `entrantsIn` and `qualifyCount`. Third, in single elimination, an explicit `bracketSize` that is a power of two and above twice the fighter count: two byes would meet in the first round, and the bout after them would wait for ever. That is 400 `bracket_byes_meet` with `bracketSize`, `fighterCount` and `largestSize`, the largest power of two up to twice the fighter count. A size that is not a power of two keeps the builder's own refusal. Double elimination has no byes; its generator already refuses a size above the count. Claude's `draft_bracket` asks the same check (§28.5d). The bracket page reads the count while the Tournament has no bracket (`GET tournaments/:tournamentId/bracket-entrants`, `{ entrantsIn }`, behind the bracket read's member check). It shows "Fighters still in: n" ("Teams still in: n") under the qualify box and caps the box at that count, never below 2. A failed read shows no line and no cap: Generate then refuses with the server's count. The page says both refusals in the reader's language (`apps/web-admin/src/lib/bracket-size-refusal.ts`). The count is the one at the page's read, and the one at Generate's read wins (named). Named, not fixed (ruling 1373's leftovers): a fill can still leave a place empty when the top N of each Pool gives fewer rows than places, when a Registration still in is in no Pool, or when a Swiss phase has fewer rows than the qualify count. Those bouts wait (ruling 960 refuses their Start).
+Generate Bracket refuses, before it writes, a bracket whose places would wait for nobody (ruling 1373; `refuseBracketAboveEntrants`, `apps/api/src/modules/phases/bracket-shape.ts`). It reads the entrants still in at every Generate (`countBracketEntrants`, `phases/entrant-reads.ts`: the teams still in, else the active Registrations) and refuses in this order. First, fewer than 2 to seat ("Need at least 2 …"; the count is the qualify count, else the entrants still in). Second, a qualify count above the entrants still in, of either type: 400 `bracket_above_entrants` with `entrantsIn` and `qualifyCount`. Third, in single elimination, an explicit `bracketSize` that is a power of two and above twice the fighter count: two byes would meet in the first round, and the bout after them would wait for ever. That is 400 `bracket_byes_meet` with `bracketSize`, `fighterCount` and `largestSize`, the largest power of two up to twice the fighter count. A size that is not a power of two keeps the builder's own refusal. Double elimination has no byes; its generator already refuses a size above the count. Claude's `draft_bracket` asks the same check (§28.5d). The bracket page reads the count while the Tournament has no bracket (`GET tournaments/:tournamentId/bracket-entrants`, `{ entrantsIn }`, behind the bracket read's member check). It shows "Fighters still in: n" ("Teams still in: n") under the qualify box and caps the box at that count, never below 2. A failed read shows no line and no cap: Generate then refuses with the server's count. The page says both refusals in the reader's language (`apps/web-admin/src/lib/bracket-size-refusal.ts`). The count is the one at the page's read, and the one at Generate's read wins (named).
+
+**The places a fill leaves empty** (ruling 1373's leftovers; rulings 1387, 1395, 1397). By Pool place, the fill takes every place of every Pool, so the Pools leave a place empty only when they hold fewer entrants than places (§5.2). By Pool place and by overall rank, an entrant in no Pool is never seated: a Registration still in but removed from her Pool counts in Generate's count and takes no place. A fill by rating or by draw ignores the Pools and ranks every entrant still in, in a Pool or not; with a Pool phase, "Standard" is the Pool rank, so a fill by seed happens only with no Pools. A Swiss phase with fewer rows than places leaves places empty too. So does a double-elimination bracket filled by rating, by draw or by seed once a Fighter is out: its list leaves her out, so a place empties when the Fighters still in are fewer than its places (ruling 1354; spec 65 step 3). A side the organiser clears by hand (the slot override) also holds nobody. The fill counts the places that hold nobody (`emptySeatCountOf` in `apps/api/src/modules/phases/out-entrants.ts`: the seed sides of rounds 0 and 1 that hold no entrant). When some do, its answer carries the warning `{ code: 'places-empty', count }`; its audit line always carries `emptySeats`. The bracket read returns `emptySeats`, counted over its own slots once a fill has stored its mode, else 0. The bracket page shows one warning line from the read ("First-round places that hold nobody: n.", `data-testid="places-empty"`), so the count of the automatic re-fill shows too. There is no notice, push or email (ruling 1395). Those bouts wait (ruling 960 refuses their Start).
 
 | Type          | Description                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4696,8 +4761,10 @@ entrant of another Tournament and an unknown id get the same 400. The database d
 slot's team to its Tournament, so this API check is the guard.
 
 The slot's own bout follows the slot (`syncMatchToSlot`): its sides are rewritten, a cleared side
-written as null, and the row is never deleted or voided (it may carry a piste and a time). A bout
-already under way refuses the edit 409 before the slot is written. Nothing downstream changes.
+written as null, and the row is never deleted or voided (it may carry a piste and a time). An edit
+that keeps the same two entrants, sides exchanged, leaves the bout's colours (ruling 1398,
+§11sexies.6). A bout already under way refuses the edit 409 before the slot is written. Nothing
+downstream changes.
 
 A team Tournament takes single elimination only: double elimination is refused 409
 `team_tournament_not_supported` at generation, fill and reseed, whoever the actor (call 2).
@@ -4727,9 +4794,11 @@ Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, w
 
 **After a fill, round 2 follows the seed holder** (slice 10, item 17; `advanceFromSlot` in `'follow-seed'` mode, the rule in `phases/bye-follow.ts`). A bout's winner fills an empty round-2 side only (`'fill-empty'`, the default). The fill's `advanceByeSlots` replaces a round-2 side that holds another entrant, and writes nothing when it holds the same one. Before a replacing write it reads the downstream slot's live bout: a bout that has started keeps its side, and a warning is logged (a read, then the write: a Start between the two leaves the slot and its bout apart, logged; reachable only where two byes meet, which Generate refuses since ruling 1373). A bye seed the fill leaves empty (fewer entrants ranked than byes) clears the round-2 side it feeds, with the same guard, so the old holder leaves round 2. An out entrant seated on a bye side (nobody still in can take her place, ruling 1364) takes the bye and is moved to round 2 as anyone. A hand override moves nothing downstream (§11sexies.5): only a fill makes round 2 follow.
 
-**A seed side the fill leaves empty is cleared on its bout too** (`fillBoutSides`, `seat-columns.ts`). The fill names a side it seats and clears a seed side it leaves empty; a side fed by a bout (`winner of …`) or a bye is never named. A bout whose colours were swapped (0294) is written in its slot's order again, so the entrant who left holds neither colour and nobody holds both. A slot whose bout has started is left alone, with a warning (`seatSlotMatch`); the fill already refuses once a Round 1 bout has started.
+**A seed side the fill leaves empty is cleared on its bout too** (`fillBoutSides`, `seat-columns.ts`). The fill names a side it seats and clears a seed side it leaves empty; a side fed by a bout (`winner of …`) or a bye is never named. A slot whose bout has started is left alone, with a warning (`seatSlotMatch`); the fill already refuses once a Round 1 bout has started.
 
-**The stored fill choice** (rulings 1349, 1379; `populateBracket`). The fill stores its seeding mode (`populateSeedingMode`) and, by top N of each Pool, the N it used (`populateTopNPerPool`) on the phase's `config_json`, before any slot. A fill by overall rank deletes the stored N. The automatic re-fill after a Pool result sends no mode and no N, so it uses the stored ones, and the drift check ("out of date") compares with that same fill. The "Auto-populate bracket" button with an empty "Top N" box also keeps the stored N: an emptied box cannot ask for the default N while an N is stored (named). With neither, the fill uses the default N. The bracket read returns both (`populateSeedingMode`, `populateTopNPerPool`, null when not stored), and the bracket page starts its choice from them. It adopts them again only when the stored pair changed since its last adoption, so the 30 s re-read never wipes a choice the organiser has not pressed yet. A switch of Tournament, and a bracket made again, start from the new stored pair. The audit line of a fill logs the N it used.
+**A bout keeps its colours while its two entrants stay** (ruling 1398; `writeSides` in `apps/api/src/modules/phases/bracket-match-sync.ts`, the write that seats a slot's live bout). It covers the fill, the bye follow, the advance after a bout, and the slot override. A write that seats both colours on a bout that already holds those two entrants, in either colour order, is not made, so a colour swap the organiser made (0294) stays, with the scores and stamps it moved. Only a change of entrant writes the colours, in slot order. So an override that only exchanges sides a and b of a slot leaves the bout's colours as they are: the colour swap is the tool for colours. A write that seats one colour only (the other fed by a bout, or emptied) also clears the other colour where the bout holds that same entrant, so no write leaves one entrant on both colours. One other write touches a bout's colours: when the bout that feeds it is reset (un-completed, or its result changed), `clearDependentPairing` (`apps/api/src/modules/phases/bracket-dependents.ts`) clears both colours of the later bout. The next advance writes them again in slot order, so a colour swap made on the later bout goes with the reset (named).
+
+**The stored fill choice** (rulings 1349, 1393; `populateBracket`). The fill stores its mode (`populateSeedingMode`: `overall` or `by-pool-place`) on the phase's `config_json`, before any slot. A reseed stores its strategy there too (`seedingStrategy`, §11sexies.5). There is no N: ruling 1393 removed it and supersedes ruling 1379. The request is `{ seedingMode? }` and strict (`PopulateBracketDto`), so a request that still names `topNPerPool` or the mode `top-n-per-pool` is refused 400. A bracket page left open across the deploy with its choice on "Top-N per pool" sends the old fields and gets that 400, in the server's English; a reload fixes it (named). One left on "Global ranking" sends `{ seedingMode: 'overall' }`, which is accepted. A `populateTopNPerPool` stored before is left in place and never read. A stored mode is read through `knownSeedingMode` (`apps/api/src/modules/phases/dto/populate-bracket.dto.ts`): `by-pool-place`, else `overall`. So an old `top-n-per-pool` fills, checks drift and reads as overall, and the next fill stores `overall`. The automatic re-fill after a Pool result sends no mode, so it uses the stored one, and the drift check ("out of date") compares with that same fill. The bracket read returns the mode (`populateSeedingMode`, null when not stored), and the bracket page starts its choice from it: "By Pool place" for `by-pool-place`, else "Overall rank". It adopts the mode again only when the stored mode changed since its last adoption, so the 30 s re-read never wipes a choice the organiser has not pressed yet. A switch of Tournament, and a bracket made again, start from the new stored mode. The fill's 409s name their reason (§11sexies.5). The audit line of a fill logs the mode, `rankingsCount` (by Pool place, the seated only), `emptySeats` (§11sexies.2) and, by Pool place, `placementExhaustive` (§5.2).
 
 ### 11sexies.7 A bracket that could not fill itself
 

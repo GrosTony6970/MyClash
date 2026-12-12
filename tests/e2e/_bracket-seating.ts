@@ -5,22 +5,30 @@ import {
   POINT_CAP,
   scoreMatch,
   seedMap,
+  seedOfRef,
   type Bracket,
   type BracketSlot,
 } from './_bracket';
 import { higherSeedColor, readFilled, type FilledBracket } from './_bracket-fill';
 import { runContext } from './_context';
-import { readPoolMatches, resetMatch, type PoolTournament } from './_pool';
+import {
+  readPoolMatches,
+  readPoolStandings,
+  resetMatch,
+  type PoolMatch,
+  type PoolTournament,
+} from './_pool';
 
 /**
  * The steps of `65-bracket-seating.spec.ts` (slice 10). Its worlds are those of
- * `_bracket-fill.ts` (`aPoolCup`, `aCupOfSix`): the Fighters are invented. Free of workspace
- * imports, as its siblings.
+ * `_bracket-fill.ts` (`aPoolCup`, `twelveInPools`, `aCupOfSix`): the Fighters are invented. Free
+ * of workspace imports, as its siblings.
  */
 
-/** The bracket read with the strategy it stores. */
+/** The bracket read with the strategy it stores, and its first-round places that hold nobody. */
 export interface SeatingBracket extends FilledBracket {
   seedingStrategy: string;
+  emptySeats: number;
 }
 
 export const readSeating = (api: Api, tournamentId: string) =>
@@ -46,10 +54,15 @@ export async function refightPoolBout(api: Api, cup: PoolTournament): Promise<vo
   await scoreMatch(api, bout.id, higherSeedColor(cup, bout), POINT_CAP, sequence);
 }
 
-/** "Re-seed Round 1" on the bracket page with `strategy` ("Standard" is `snake`), applied. */
-export async function reseedOnScreen(page: Page, tournamentId: string, strategy: string) {
+/** The bracket page of one Tournament (specs 63 and 65). */
+export async function bracketPage(page: Page, tournamentId: string): Promise<void> {
   const { orgSlug, eventId } = runContext();
   await page.goto(`/org/${orgSlug}/events/${eventId}/bracket?tournamentId=${tournamentId}`);
+}
+
+/** "Re-seed Round 1" on the bracket page with `strategy` ("Standard" is `snake`), applied. */
+export async function reseedOnScreen(page: Page, tournamentId: string, strategy: string) {
+  await bracketPage(page, tournamentId);
   await page.getByRole('button', { name: 'Re-seed Round 1', exact: true }).click({
     timeout: 30_000,
   });
@@ -59,9 +72,64 @@ export async function reseedOnScreen(page: Page, tournamentId: string, strategy:
   await expect(page.getByText('Round 1 reseeded.')).toBeVisible({ timeout: 30_000 });
 }
 
-/** The organiser's "Auto-populate bracket" by API (the button's door). */
-export async function populate(api: Api, tournamentId: string): Promise<void> {
-  await api.ok(await api.post(`tournaments/${tournamentId}/populate-bracket`, { data: {} }));
+/**
+ * The organiser's "Auto-populate bracket" by API (the button's door): the stored fill choice, or
+ * the one `data` names.
+ */
+export async function populate(
+  api: Api,
+  tournamentId: string,
+  data: { seedingMode?: 'overall' | 'by-pool-place' } = {},
+): Promise<void> {
+  await api.ok(await api.post(`tournaments/${tournamentId}/populate-bracket`, { data }));
+}
+
+/** Each Pool's rows, best first, in the Pool order the fill reads; and each entrant's Pool. */
+export async function poolsOf(api: Api, tournamentId: string) {
+  const pools = await readPoolStandings(api, tournamentId);
+  const poolOf = new Map<string, string>();
+  for (const pool of pools) for (const row of pool.rows) poolOf.set(row.entrantId, pool.poolId);
+  return { pools, poolOf };
+}
+
+/** The Registrations seated on a seed side of rounds 0 and 1. */
+export const seatedIds = (bracket: Bracket) => new Set(seedMap(bracket).keys());
+
+/** The places of the bracket: its seed sides in rounds 0 and 1, held or not. */
+export const placeCount = (bracket: Bracket) =>
+  bracket.slots
+    .filter((s) => s.round <= 1)
+    .flatMap((s) => [s.source_a_ref, s.source_b_ref])
+    .filter((ref) => seedOfRef(ref) !== null).length;
+
+/** The round-1 bouts whose two sides are seeds: `[red, blue]`, each null when empty. */
+export const seedBouts = (bracket: Bracket) =>
+  bracket.slots
+    .filter(
+      (s) =>
+        s.round === 1 && seedOfRef(s.source_a_ref) !== null && seedOfRef(s.source_b_ref) !== null,
+    )
+    .map((s) => [s.redRegistrationId, s.blueRegistrationId] as const);
+
+/** The organiser removes a Fighter from her Pool (the Pools page's Remove), before any bout. */
+export async function removeFromPool(api: Api, cup: PoolTournament, registrationId: string) {
+  const pools = await api.json<Array<{ poolId: string; matches?: PoolMatch[] }>>(
+    await api.get(`tournaments/${cup.id}/pools-with-matches`),
+  );
+  const pool = pools.find((p) =>
+    (p.matches ?? []).some((m) =>
+      [m.red_registration_id, m.blue_registration_id].includes(registrationId),
+    ),
+  );
+  expect(pool, 'she has bouts in a Pool').toBeTruthy();
+  await api.ok(await api.delete(`pools/${pool!.poolId}/members/${registrationId}`));
+}
+
+/** The Registration of the Fighter named `givenName`. */
+export function registrationOf(cup: PoolTournament, givenName: string): string {
+  const person = cup.fighters.find((f) => f.givenName === givenName);
+  expect(person, `no Fighter ${givenName}`).toBeTruthy();
+  return cup.registrationIdByPersonId.get(person!.id)!;
 }
 
 /** The Registration seated at `seed n` in rounds 0 and 1. */

@@ -21,9 +21,9 @@ import {
 
 /**
  * The world of `63-bracket-fill-and-size.spec.ts` and `65-bracket-seating.spec.ts`: a Tournament of
- * twelve Fighters in three Pools of four whose bracket of 8 is made before the Pools are fought,
- * and a Tournament with no Pool. The Fighters are invented. Free of workspace imports, as its
- * siblings.
+ * twelve Fighters in Pools (three of four unless told) whose bracket is made before the Pools are
+ * fought, and a Tournament with no Pool. The Fighters are invented. Free of workspace imports, as
+ * its siblings.
  */
 
 /** Twelve invented Fighters, seeded in this order. */
@@ -57,27 +57,39 @@ export function higherSeedColor(cup: PoolTournament, bout: PoolMatch): 'red' | '
   return lower === 'red' ? 'blue' : 'red';
 }
 
+/** The twelve Fighters in `poolCount` Pools, no bracket made and no bout fought yet. */
+export async function twelveInPools(
+  api: Api,
+  eventId: string,
+  token: string,
+  poolCount: number,
+): Promise<PoolTournament> {
+  const fighters = await ensureRoster(api, eventId, FIGHTERS);
+  return createPoolTournament(api, eventId, {
+    name: `Bracket fill ${token}`,
+    slug: `bracket-fill-${token}`,
+    fighters,
+    poolCount,
+  });
+}
+
 /**
- * Three Pools of four, a single-elimination bracket of 8 generated first (as an organiser does in
- * the morning), then every Pool bout fought by the API, won by the `winner` seed: the lower one by
- * default. Won by the higher seed, the Pool rank is the reverse of the Registration seeds, so a
- * seeding by Registration seed and a seeding by Pool rank cannot agree. The last bout's automatic
- * fill has run when its answer comes back (the scoring door awaits it).
+ * Three Pools of four (or `shape`), a single-elimination bracket of 8 (or `shape.qualify`)
+ * generated first (as an organiser does in the morning), then every Pool bout fought by the API,
+ * won by the `winner` seed: the lower one by default. Won by the higher seed, the Pool rank is the
+ * reverse of the Registration seeds, so a seeding by Registration seed and a seeding by Pool rank
+ * cannot agree. The last bout's automatic fill has run when its answer comes back (the scoring
+ * door awaits it).
  */
 export async function aPoolCup(
   api: Api,
   eventId: string,
   token: string,
   winner: 'lower' | 'higher' = 'lower',
+  shape: { pools: number; qualify: number } = { pools: 3, qualify: 8 },
 ): Promise<PoolTournament> {
-  const fighters = await ensureRoster(api, eventId, FIGHTERS);
-  const cup = await createPoolTournament(api, eventId, {
-    name: `Bracket fill ${token}`,
-    slug: `bracket-fill-${token}`,
-    fighters,
-    poolCount: 3,
-  });
-  await generateBracket(api, cup.id, { phaseType: 'single_elim', qualifyCount: 8 });
+  const cup = await twelveInPools(api, eventId, token, shape.pools);
+  await generateBracket(api, cup.id, { phaseType: 'single_elim', qualifyCount: shape.qualify });
   if (winner === 'lower') {
     await playPoolPhase(api, cup);
   } else {

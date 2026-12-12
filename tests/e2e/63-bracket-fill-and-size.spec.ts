@@ -10,6 +10,7 @@ import {
   seats,
   slotOfSeed,
 } from './_bracket-fill';
+import { bracketPage } from './_bracket-seating';
 import { runContext } from './_context';
 import { lowerSeedColor, readPoolMatches, resetMatch } from './_pool';
 
@@ -37,12 +38,6 @@ const BRACKET_FILL = ['1', 'true', 'yes'].includes(
 const title = BRACKET_FILL
   ? 'bracket fill and size'
   : 'bracket fill and size (set E2E_BRACKET_FILL=1 to run)';
-
-/** The bracket page of one Tournament, its fill form ready. */
-async function bracketPage(page: Page, tournamentId: string): Promise<void> {
-  const { orgSlug, eventId } = runContext();
-  await page.goto(`/org/${orgSlug}/events/${eventId}/bracket?tournamentId=${tournamentId}`);
-}
 
 const fillMode = (page: Page) => page.getByRole('combobox', { name: 'Auto-populate bracket' });
 const topN = (page: Page) => page.getByRole('spinbutton', { name: 'Top N' });

@@ -72,9 +72,10 @@ Nobody is eliminated; the ranking comes from the standings.
 
 ## From the pools to the bracket
 
-**Auto-populate bracket** fills the first round from the pool standings: **Global ranking** (the
-best of all pools) or **Top-N per pool** (the first N of each pool). When the last pool bout ends,
-MyClash fills a generated bracket by itself.
+**Auto-populate bracket** fills the first round from the pool standings: **Overall rank** (the
+best of all pools) or **By Pool place** (pool by pool, the winners first, then the seconds, and so
+on, with two fighters of one pool kept apart in the first round whenever it can). When the last
+pool bout ends, MyClash fills a generated bracket by itself.
 
 ## Which one to pick
 

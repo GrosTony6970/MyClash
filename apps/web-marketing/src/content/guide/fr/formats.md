@@ -78,10 +78,11 @@ Personne n'est éliminé ; le classement sort des résultats.
 
 ## Des poules au tableau
 
-**Remplir le tableau** remplit le premier tour à partir du classement des poules :
-**Classement général** (les meilleurs de toutes les poules) ou **Top-N par poule** (les N premiers
-de chaque poule). Quand le dernier combat de poule se termine, MyClash remplit seul un tableau
-déjà généré.
+**Remplir le tableau** remplit le premier tour à partir du classement des poules : **Rang
+général** (les meilleurs de toutes les poules) ou **Par place en poule** (poule par poule, les
+premiers d'abord, puis les deuxièmes, et ainsi de suite, deux combattants d'une même poule séparés
+au premier tour si possible). Quand le dernier combat de poule se termine, MyClash remplit seul un
+tableau déjà généré.
 
 ## Lequel choisir
 
