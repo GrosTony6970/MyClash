@@ -483,7 +483,7 @@ export const admin = {
     matchFormatHint:
       'Les valeurs par défaut proviennent du jeu de règles. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez le lien Réinitialiser pour rétablir la valeur par défaut du jeu de règles.',
     settingsSectionsNav: 'Sections de réglages',
-    draftStep: 'Brouillon — étape {step} sur 4',
+    draftStep: 'Brouillon — étape {step} sur 3',
   },
   // A change to a Tournament's scoring rules: the confirmation dialog, and the API's refusals by
   // their code (rules-change-refusal.ts in web-admin). The changed lines are common.rulesChange.

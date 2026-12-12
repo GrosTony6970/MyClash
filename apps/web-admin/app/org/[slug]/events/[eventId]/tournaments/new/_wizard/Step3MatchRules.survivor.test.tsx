@@ -9,10 +9,10 @@ import {
   TOURNAMENT_ROW,
 } from '../../[tournamentId]/settings/page.fixtures';
 import { control } from '../../[tournamentId]/settings/page.rules.fixtures';
-import { Step2MatchFormat } from './Step2MatchFormat';
+import { Step3MatchRules } from './Step3MatchRules';
 
 /**
- * Step 2 and survivor (slice 3b, S4; rulings 1231, 1286; wizard plan, decision 8): the Survivor
+ * Step 3 and survivor (slice 3b, S4; rulings 1231, 1286; wizard plan, decision 8): the Survivor
  * card counts points only, and hides the point cap on a team Tournament while the rest of the
  * format plays it. A survivor rule stored beside best-of 3 (through the API: the card sets one
  * round and hides Rounds) shows the reason in the reader's language and Next sends nothing. An
@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
   useRouter: () => ({ replace: () => undefined, push: () => undefined }),
   usePathname: () => '/org/org/events/ev1/tournaments/new',
-  useSearchParams: () => new URLSearchParams('id=t-1&step=2'),
+  useSearchParams: () => new URLSearchParams('id=t-1&step=3'),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children?: ReactNode }) => (
@@ -42,7 +42,7 @@ afterEach(() => page.unmount());
 const TOURNAMENT = '/api/v1/tournaments/t-1';
 const SURVIVOR = { count: 'points', every: 5, who: 'own' } as const;
 
-/** Step 2 of a Tournament of `kind` holding `format`. */
+/** Step 3 of a Tournament of `kind` holding `format`. */
 async function openStep(
   kind: 'team' | 'individual',
   format: Record<string, unknown> = {},
@@ -54,7 +54,12 @@ async function openStep(
     effectiveRules: { ...EFFECTIVE_RULES, matchFormat: normalizeMatchFormatConfig(format) },
   };
   page = await openEventPage(
-    <Step2MatchFormat tournamentId="t-1" onNext={() => {}} onBack={() => {}} readOnly={false} />,
+    <Step3MatchRules
+      tournamentId="t-1"
+      onFinish={async () => {}}
+      onBack={() => {}}
+      readOnly={false}
+    />,
     { ...TOURNAMENT_READS, [TOURNAMENT]: row },
     { [`PATCH ${TOURNAMENT}`]: row },
     { locale },
@@ -98,7 +103,7 @@ describe('survivor on a team Tournament', () => {
     await pressNext();
 
     expect(patches()).toEqual([
-      { rulesetConfig: { matchFormat: { teamSwap: SURVIVOR } }, wizardStep: 2 },
+      { rulesetConfig: { matchFormat: { teamSwap: SURVIVOR } }, wizardStep: 3 },
     ]);
   });
 
@@ -129,7 +134,7 @@ describe("an individual Tournament holding a club's survivor rule (call 8)", () 
     await pressNext();
 
     expect(patches()).toEqual([
-      { rulesetConfig: { matchFormat: { bestOf: { finals: 3 } } }, wizardStep: 2 },
+      { rulesetConfig: { matchFormat: { bestOf: { finals: 3 } } }, wizardStep: 3 },
     ]);
   });
 });

@@ -8,14 +8,9 @@ import type { RulesChange, RulesExpected } from '@myclash/types';
 import type { ForfeitChanges } from '@myclash/types/forfeit-rules';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { rulesChangeRefusal } from '@/lib/rules-change-refusal';
+import type { RulesetPair } from '../../../_shared/ruleset-move';
 
 const apiUrl = getPublicApiUrl();
-
-/** A ruleset and the version of it a Tournament is pinned to. */
-export interface RulesetPair {
-  code: string;
-  version: string;
-}
 
 /** What the re-pin preview answers: the lamps, and the changes the audit row will record. */
 export interface RepinPreview {

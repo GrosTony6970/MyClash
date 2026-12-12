@@ -4,22 +4,14 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminPageHeader, useToast } from '@myclash/ui';
-import { Step1Basics } from './Step1Basics';
-import { Step2MatchFormat } from './Step2MatchFormat';
-import { Step3Display } from './Step3Display';
-import { Step4Advanced } from './Step4Advanced';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useEventStatus } from '../../../_hooks/useEventStatus';
+import { Step1Tournament } from './Step1Tournament';
+import { Step2Format } from './Step2Format';
+import { Step3MatchRules } from './Step3MatchRules';
 
-type Step = 1 | 2 | 3 | 4;
-
-const STEPS: Array<{ n: Step; key: string }> = [
-  { n: 1, key: 'organizer.tournaments.wizard.basics' },
-  { n: 2, key: 'organizer.tournaments.wizard.matchFormat' },
-  { n: 3, key: 'organizer.tournaments.wizard.display' },
-  { n: 4, key: 'organizer.tournaments.wizard.advanced' },
-];
+export type Step = 1 | 2 | 3;
 
 interface Props {
   slug: string;
@@ -28,116 +20,161 @@ interface Props {
   initialStep: Step;
 }
 
+/**
+ * The creation wizard (wizard plan, decisions 1 and 6): only what makes this Tournament different,
+ * on three steps that share their fields and their names with the first three settings tabs. The
+ * first step makes a draft; the last one opens its settings, which hold the rest.
+ */
 export function WizardShell({ slug, eventId, initialTournamentId, initialStep }: Props) {
   const { t } = useI18n();
-
   const router = useRouter();
-  const toast = useToast();
   const [tournamentId, setTournamentId] = useState<string | null>(initialTournamentId);
   const [step, setStep] = useState<Step>(initialStep);
   // An archived Event: the server refuses every save of the wizard (ruling 377).
   const { isReadOnly: readOnly } = useEventStatus(eventId);
+  const publish = usePublish();
+  const list = `/org/${slug}/events/${eventId}/tournaments`;
 
-  function goNext() {
-    if (step < 4) setStep((step + 1) as Step);
+  /** Opens `next` of the draft, and puts it in the address: a reload opens the same step. */
+  function open(id: string, next: Step) {
+    window.history.replaceState(null, '', `${window.location.pathname}?id=${id}&step=${next}`);
+    setTournamentId(id);
+    setStep(next);
   }
-  function goBack() {
-    if (step > 1) setStep((step - 1) as Step);
-  }
-  async function finish(publish: boolean) {
-    // The list is opened either way, after the publish answered (the list reads the
-    // status): the Tournament itself does exist. What the organiser must not believe
-    // is that a refused publish left it live (O14): ONE toast says what it is, never a
-    // green "saved" beside a red reason.
-    if (publish && tournamentId) {
-      const r = await apiRequest(getPublicApiUrl(), `/api/v1/tournaments/${tournamentId}`, {
-        method: 'PATCH',
-        body: { status: 'published' },
-      });
-      if (r.ok) toast.success(t('organizer.tournaments.wizard.publishedToast'));
-      else {
-        const reason = failureMessage(r, t, t('organizer.tournaments.wizard.publishFailedReason'));
-        toast.error(t('organizer.tournaments.wizard.publishFailedToast', { reason: reason ?? '' }));
-      }
-    } else {
-      toast.success(t('organizer.tournaments.wizard.savedDraftToast'));
-    }
-    router.push(`/org/${slug}/events/${eventId}/tournaments`);
+  async function finish(id: string, andPublish: boolean) {
+    await publish(id, andPublish);
+    router.push(`${list}/${id}/settings`);
   }
 
   return (
-    <main className={`mx-auto w-full px-6 py-12 lg:px-8 ${step === 3 ? 'max-w-5xl' : 'max-w-2xl'}`}>
+    <main className="mx-auto w-full max-w-2xl px-6 py-12 lg:px-8">
       <AdminPageHeader
         eyebrow={t('organizer.tournaments.wizard.eyebrow')}
         title={t('organizer.tournaments.wizard.title')}
       />
-
-      <ol className="flex items-center gap-2 mt-6 mb-8 text-xs font-medium">
-        {STEPS.map((s) => (
-          <li
-            key={s.n}
-            role={s.n < step ? 'button' : undefined}
-            tabIndex={s.n < step ? 0 : undefined}
-            className={[
-              'flex items-center gap-1 px-3 py-1.5 rounded-full',
-              s.n === step
-                ? 'bg-accent text-accent-foreground'
-                : s.n < step
-                  ? 'bg-border text-foreground-secondary cursor-pointer'
-                  : 'bg-background text-muted',
-            ].join(' ')}
-            onClick={() => s.n < step && setStep(s.n)}
-            onKeyDown={(e) => {
-              if (s.n < step && (e.key === 'Enter' || e.key === ' ')) {
-                e.preventDefault();
-                setStep(s.n);
-              }
-            }}
-          >
-            <span>
-              {s.n}/{STEPS.length}
-            </span>
-            <span>{t(s.key)}</span>
-          </li>
-        ))}
-      </ol>
-
+      <StepIndicator step={step} onStep={setStep} />
       <div className="rounded-lg border border-border bg-surface p-6 shadow-sm">
-        {step === 1 && (
-          <Step1Basics
-            eventId={eventId}
-            initialTournamentId={tournamentId}
-            readOnly={readOnly}
-            onCreated={(id) => {
-              setTournamentId(id);
-              goNext();
-            }}
-          />
-        )}
-        {step === 2 && tournamentId && (
-          <Step2MatchFormat {...{ tournamentId, readOnly }} onNext={goNext} onBack={goBack} />
-        )}
-        {step === 3 && tournamentId && (
-          <Step3Display {...{ tournamentId, readOnly }} onNext={goNext} onBack={goBack} />
-        )}
-        {step === 4 && tournamentId && (
-          <Step4Advanced
-            tournamentId={tournamentId}
-            eventId={eventId}
-            readOnly={readOnly}
-            onBack={goBack}
-            onFinish={finish}
-          />
-        )}
+        <OpenStep
+          {...{ step, eventId, tournamentId, readOnly }}
+          onStep={setStep}
+          onOpen={open}
+          onFinish={finish}
+        />
       </div>
-
       <button
         type="button"
-        onClick={() => router.push(`/org/${slug}/events/${eventId}/tournaments`)}
+        onClick={() => router.push(list)}
         className="mt-4 text-xs text-muted hover:text-foreground-secondary"
       >
         {t('actions.cancel')}
       </button>
     </main>
+  );
+}
+
+/** The step on screen. A later step needs the draft the first one makes. */
+function OpenStep({
+  step,
+  eventId,
+  tournamentId,
+  readOnly,
+  onStep,
+  onOpen,
+  onFinish,
+}: {
+  step: Step;
+  eventId: string;
+  tournamentId: string | null;
+  readOnly: boolean;
+  /** Back, to a step already saved. */
+  onStep: (step: Step) => void;
+  /** On, once the step before is saved. */
+  onOpen: (id: string, step: Step) => void;
+  onFinish: (id: string, publish: boolean) => Promise<void>;
+}) {
+  if (step === 1 || !tournamentId) {
+    return (
+      <Step1Tournament {...{ eventId, tournamentId, readOnly }} onSaved={(id) => onOpen(id, 2)} />
+    );
+  }
+  if (step === 2) {
+    return (
+      <Step2Format
+        {...{ eventId, tournamentId, readOnly }}
+        onBack={() => onStep(1)}
+        onNext={() => onOpen(tournamentId, 3)}
+      />
+    );
+  }
+  return (
+    <Step3MatchRules
+      {...{ tournamentId, readOnly }}
+      onBack={() => onStep(2)}
+      onFinish={(publish) => onFinish(tournamentId, publish)}
+    />
+  );
+}
+
+/**
+ * The finish's one toast (O14). The settings open either way, after the publish answered: the
+ * Tournament does exist. What the organiser must not believe is that a refused publish left it
+ * live: ONE toast says what it is, never a green "saved" beside a red reason.
+ */
+function usePublish() {
+  const { t } = useI18n();
+  const toast = useToast();
+  return async (id: string, andPublish: boolean) => {
+    if (!andPublish) {
+      toast.success(t('organizer.tournaments.wizard.savedDraftToast'));
+      return;
+    }
+    const r = await apiRequest(getPublicApiUrl(), `/api/v1/tournaments/${id}`, {
+      method: 'PATCH',
+      body: { status: 'published' },
+    });
+    if (r.ok) {
+      toast.success(t('organizer.tournaments.wizard.publishedToast'));
+      return;
+    }
+    const reason = failureMessage(r, t, t('organizer.tournaments.wizard.publishFailedReason'));
+    toast.error(t('organizer.tournaments.wizard.publishFailedToast', { reason: reason ?? '' }));
+  };
+}
+
+/** The three steps; one already passed opens again by a click. */
+function StepIndicator({ step, onStep }: { step: Step; onStep: (step: Step) => void }) {
+  const { t } = useI18n();
+  const steps: Array<[Step, string]> = [
+    [1, t('organizer.tournaments.settings.tabs.tournament')],
+    [2, t('organizer.tournaments.settings.tabs.format')],
+    [3, t('organizer.tournaments.settings.tabs.matchRules')],
+  ];
+  return (
+    <ol className="flex items-center gap-2 mt-6 mb-8 text-xs font-medium">
+      {steps.map(([n, name]) => {
+        const passed = n < step;
+        const tone = passed
+          ? 'bg-border text-foreground-secondary cursor-pointer'
+          : n === step
+            ? 'bg-accent text-accent-foreground'
+            : 'bg-background text-muted';
+        return (
+          <li key={n}>
+            <button
+              type="button"
+              disabled={!passed}
+              aria-current={n === step ? 'step' : undefined}
+              onClick={() => onStep(n)}
+              className={`flex items-center gap-1 rounded-full px-3 py-1.5 ${tone}`}
+            >
+              <span>
+                {n}/{steps.length}
+              </span>
+              <span>{name}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

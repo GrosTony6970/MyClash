@@ -49,7 +49,7 @@ export function TournamentVenuesEditor({
     <div className="space-y-4">
       <div>
         <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-          {t('organizer.tournaments.venuesEditor.title')}
+          {t('organizer.tournaments.settings.tabs.format')}
         </h2>
         <p className="mt-1 text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
       </div>

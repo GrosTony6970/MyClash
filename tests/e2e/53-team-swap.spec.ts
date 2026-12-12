@@ -78,14 +78,15 @@ test.describe('the swap rule', () => {
     const tournaments = `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments`;
 
     // `networkidle`: the wizard renders twice while it hydrates (`02-create-tournament.spec.ts`).
-    await page.goto(`${tournaments}/new?id=${tournament.id}&step=2`, { waitUntil: 'networkidle' });
+    await page.goto(`${tournaments}/new?id=${tournament.id}&step=3`, { waitUntil: 'networkidle' });
     const wizardRule = page.getByRole('group', { name: 'Swap rule' });
     await expect(wizardRule).toHaveCount(1, { timeout: 30_000 });
     await wizardRule.getByLabel('Who swaps').selectOption('together');
     await expect(wizardRule.getByLabel('Counted in')).toHaveValue('seconds');
     await expect(wizardRule.getByLabel('Every')).toHaveValue('30');
-    await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(page).toHaveURL(/[?&]step=3/);
+    // The last step's button opens the Tournament's settings.
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${tournament.id}/settings`));
     await expect
       .poll(() => storedSwap(api, tournament.id), { timeout: 20_000 })
       .toEqual({ who: 'together', count: 'seconds', every: 30 });

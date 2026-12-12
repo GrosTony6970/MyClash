@@ -5,16 +5,15 @@ import { useEffect, useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 import { type EntrantKind } from '../../../_shared/entrant-kind';
-import { TournamentFields } from '../../../_shared/TournamentFields';
+import { TournamentFields, type TournamentFieldsValue } from '../../../_shared/TournamentFields';
 import { TournamentLogoField } from '../../../_shared/TournamentLogoField';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { kindRefusal } from '@/lib/named-refusal';
 import { rulesChangeRefusal } from '@/lib/rules-change-refusal';
+import { tournamentFormOf, tournamentSaveBody } from '../../../_shared/tournament-form';
 import { useSavedSnapshot } from '../../../_shared/useSavedSnapshot';
 import type { TabProps } from './tab-props';
-import { saveBody, type TournamentBasics } from './basics-save';
-import { basicsOf } from './basics-load';
 
 const apiUrl = getPublicApiUrl();
 
@@ -36,7 +35,7 @@ export function TournamentTab({
   const { t } = useI18n();
   const toast = useToast();
   const { refetchEvents } = useOrganizerSelectedEvent();
-  const [data, setData] = useState<TournamentBasics | null>(null);
+  const [data, setData] = useState<TournamentFieldsValue | null>(null);
   // The logo as read: it saves at once (`TournamentLogoField`), never through this tab's Save.
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   // Registrations plus teams, as read: above zero the kind is fixed (`entrant_kind_is_settled`).
@@ -51,7 +50,7 @@ export function TournamentTab({
     void apiRequest<Record<string, unknown>>(apiUrl, `/api/v1/tournaments/${tournamentId}`).then(
       (r) => {
         if (!live || !r.ok) return;
-        const { form, entrantCount: entrants } = basicsOf(r.data);
+        const { form, entrantCount: entrants } = tournamentFormOf(r.data);
         setData(form);
         setLogoUrl((r.data['logo_url'] as string | null) ?? null);
         setEntrantCount(entrants);
@@ -71,7 +70,7 @@ export function TournamentTab({
       const sent = data;
       const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
         method: 'PATCH',
-        body: saveBody(sent, storedKind),
+        body: tournamentSaveBody(sent, storedKind),
       });
       if (!r.ok) {
         // A switch to team under a live League link (ruling 981), a change of kind once the

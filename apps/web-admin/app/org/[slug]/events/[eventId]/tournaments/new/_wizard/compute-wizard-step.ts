@@ -1,7 +1,7 @@
 /** The wizard's last step: a draft that recorded it has nothing left to resume. */
-export const WIZARD_LAST_STEP = 4;
+export const WIZARD_LAST_STEP = 3;
 
-export type ResumeStep = 2 | 3 | 4;
+export type ResumeStep = 2 | 3;
 
 /**
  * The step "Resume setup" opens for a draft, from the step its wizard recorded (`wizard_step`,

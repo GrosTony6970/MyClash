@@ -5,8 +5,8 @@ import { openArchivedPage, type, type OpenedPage } from '../../archived-page.fix
 import {
   TOURNAMENT_READS,
   button,
-  filePicker,
   isClosed,
+  PINNED,
   press,
 } from '../[tournamentId]/settings/page.fixtures';
 import NewTournamentPage from './page';
@@ -14,8 +14,8 @@ import NewTournamentPage from './page';
 /**
  * The Tournament wizard of an archived Event (ruling 377). The server refuses a
  * new Tournament there, and every save of a draft one. So each step still shows
- * what was set, and the button that saves it is closed: step 1 on a new
- * Tournament, and each step of a draft the organiser resumes from the list.
+ * what was set, and what saves it is closed: the button of each step, and the
+ * ruleset of the last one, which applies at once. "Cancel" is the way out.
  */
 const NAVIGATION = vi.hoisted(() => ({ search: new URLSearchParams(), left: [] as string[] }));
 vi.mock('next/navigation', () => ({
@@ -42,24 +42,6 @@ function openWizard(search = ''): Promise<OpenedPage> {
   return openArchivedPage(<NewTournamentPage />, TOURNAMENT_READS);
 }
 
-/** Each later step of a resumed draft, and the buttons it must still DRAW, closed. */
-const STEPS: Array<[step: number, closed: string[]]> = [
-  [1, ['Next']],
-  [2, ['Next']],
-  [3, ['Replace logo', 'Remove', 'Next']],
-  [
-    4,
-    [
-      'Save changes',
-      'Move pool matches now',
-      'Move Swiss matches now',
-      'Move bracket matches now',
-      'Customise this format',
-      'Finish',
-    ],
-  ],
-];
-
 let page: OpenedPage;
 afterEach(() => page.unmount());
 
@@ -76,47 +58,31 @@ describe('the Tournament wizard of an archived Event', () => {
     expect(page.writes()).toEqual([]);
   });
 
-  it.each(STEPS)('saves nothing from step %i of a resumed draft', async (step, closed) => {
+  it.each([
+    [1, 'Next'],
+    [2, 'Next'],
+    [3, 'Finish'],
+  ])('saves nothing from step %i of a resumed draft, and says why', async (step, label) => {
     page = await openWizard(`id=t-1&step=${step}`);
 
-    for (const label of closed) expect.soft(isClosed(button(label)), label).toBe(true);
-    await press(page, closed);
+    expect(isClosed(button(label))).toBe(true);
+    expect(button(label).title).toBe('This event is archived and read-only.');
+    await press(page, [label]);
     await page.pressEverything();
 
     expect(page.writes()).toEqual([]);
   });
 
-  it('closes the logo picker of step 3: a picked file is an upload at once', async () => {
+  it('closes the ruleset of the last step: a pick is a save at once', async () => {
     page = await openWizard('id=t-1&step=3');
-
-    expect(filePicker()).not.toBeNull();
-    expect(isClosed(filePicker())).toBe(true);
+    const ruleset = [...document.body.querySelectorAll('select')].find((s) => s.value === PINNED);
+    expect(isClosed(ruleset!)).toBe(true);
   });
 
-  it('says on the Venues save of step 4 why it is closed', async () => {
-    page = await openWizard('id=t-1&step=4');
-
-    expect(button('Save changes').title).toBe('This event is archived and read-only.');
-  });
-
-  it('still leaves the wizard by "Use defaults and finish", which saves nothing', async () => {
-    page = await openWizard('id=t-1&step=4');
-
-    expect(isClosed(button('Use defaults and finish →'))).toBe(false);
-    await press(page, ['Use defaults and finish →']);
-
-    expect(page.writes()).toEqual([]);
+  it('leaves by "Cancel"', async () => {
+    page = await openWizard('id=t-1&step=3');
+    await act(async () => button('Cancel').click());
     expect(NAVIGATION.left).toEqual(['/org/org/events/ev1/tournaments']);
-  });
-
-  it('publishes nothing by "Use defaults and finish", even with "Publish on finish" ticked', async () => {
-    page = await openWizard('id=t-1&step=4');
-    const publishBox = [
-      ...document.body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
-    ].pop()!;
-    await act(async () => publishBox.click());
-    await press(page, ['Use defaults and finish →']);
     expect(page.writes()).toEqual([]);
-    expect(NAVIGATION.left).toEqual(['/org/org/events/ev1/tournaments']);
   });
 });

@@ -38,16 +38,14 @@ function shownOf(r: ApiResult<ForfeitRulesRead>, readOnly: boolean): ForfeitRule
  */
 async function readForfeitRules(
   eventId: string,
-  tournamentId: string | null,
+  tournamentId: string,
   pick: string,
   storedPin: string | null,
 ): Promise<ForfeitRulesShown> {
   const read = (path: string) => apiRequest<ForfeitRulesRead>(apiUrl, path);
   if (!pick) return shownOf(await read(`/api/v1/events/${eventId}/forfeit-rules`), false);
-  const route = tournamentId
-    ? `/api/v1/tournaments/${tournamentId}/forfeit-rules`
-    : `/api/v1/events/${eventId}/forfeit-rules`;
-  if (tournamentId && pick === storedPin) return shownOf(await read(route), false);
+  const route = `/api/v1/tournaments/${tournamentId}/forfeit-rules`;
+  if (pick === storedPin) return shownOf(await read(route), false);
   const picked = await read(`${route}?penaltyRulesetId=${encodeURIComponent(pick)}`);
   if (picked.ok || picked.kind !== 'unauthenticated' || picked.status !== 403) {
     return shownOf(picked, false);
@@ -62,32 +60,27 @@ export interface StoredForfeit {
 }
 
 /**
- * What a Tournament's forfeit block shows under the penalty ruleset `pick` (`''` is None), read by
- * the Tournament when one exists (a resumed draft, Match rules), else by its Event. A read only. An
- * answer made for another pick is dropped: null until the pick on screen has its own.
- *
- * A Tournament's read waits for `stored` (null until its row is read): before it, the pick on
- * screen is not the Tournament's. Each new `stored`, a save's, reads again, so rules that did not
- * parse and a Reset saved show what the server now holds.
+ * What a Tournament's forfeit block shows under the penalty ruleset `pick` (`''` is None). A read
+ * only. An answer made for another pick is dropped: null until the pick on screen has its own. Each
+ * new `stored`, a save's, reads again, so rules that did not parse and a Reset saved show what the
+ * server now holds.
  */
 export function useForfeitRules(
   eventId: string,
-  tournamentId: string | null,
+  tournamentId: string,
   pick: string,
-  stored: StoredForfeit | null,
+  stored: StoredForfeit,
 ): ForfeitRulesShown | null {
-  const waiting = tournamentId !== null && stored === null;
-  const key = `${tournamentId ?? ''}|${pick}`;
+  const key = `${tournamentId}|${pick}`;
   const [answer, setAnswer] = useState<{ key: string; shown: ForfeitRulesShown } | null>(null);
   useEffect(() => {
-    if (waiting) return;
     let live = true;
-    void readForfeitRules(eventId, tournamentId, pick, stored?.pin ?? null).then((shown) => {
+    void readForfeitRules(eventId, tournamentId, pick, stored.pin).then((shown) => {
       if (live) setAnswer({ key, shown });
     });
     return () => {
       live = false;
     };
-  }, [eventId, tournamentId, pick, stored, waiting, key]);
-  return !waiting && answer?.key === key ? answer.shown : null;
+  }, [eventId, tournamentId, pick, stored, key]);
+  return answer?.key === key ? answer.shown : null;
 }

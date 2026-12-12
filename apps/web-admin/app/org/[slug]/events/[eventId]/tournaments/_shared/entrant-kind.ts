@@ -32,13 +32,12 @@ export interface TeamSettings {
 }
 
 /**
- * A save's body, fitted to the kind. A team Tournament has no waitlist and takes no forfeit rules,
- * so the form hides both and the body leaves both out: a hidden field is not sent. It sends its
- * default team size and its blind line-up, which an individual body never holds. The kind is sent
- * only when it differs from `storedKind`, as `patchOf` sends only the forfeit rules changed: a save
- * made from a stale screen cannot set the kind back, an individual body stays the one it always
- * was, and a closed choice (the Tournament holds entrants) never differs. A create's stored kind is
- * the server's default, individual.
+ * A save's body, fitted to the kind. A team Tournament has no waitlist, so the form hides it and
+ * the body leaves it out: a hidden field is not sent. It sends its default team size and its blind
+ * line-up, which an individual body never holds. The kind is sent only when it differs from
+ * `storedKind`: a save made from a stale screen cannot set the kind back, an individual body stays
+ * the one it always was, and a closed choice (the Tournament holds entrants) never differs. A
+ * create's stored kind is the server's default, individual.
  */
 export function bodyForKind(
   body: Record<string, unknown>,
@@ -48,7 +47,7 @@ export function bodyForKind(
 ): Record<string, unknown> {
   const sent = kind !== storedKind ? { entrantKind: kind } : {};
   if (kind === 'individual') return { ...body, ...sent };
-  const { maxWaitlist: _maxWaitlist, forfeitRules: _forfeitRules, ...rest } = body;
+  const { maxWaitlist: _maxWaitlist, ...rest } = body;
   return { ...rest, ...sent, teamDefaultSize: team.teamDefaultSize, blindLineUp: team.blindLineUp };
 }
 

@@ -48,6 +48,7 @@ describe('the settings tabs', () => {
 
   it.each([
     ['tournament', 'Tournament'],
+    ['format', 'Format'],
     ['match-rules', 'Match rules'],
     ['scoring-pad', 'Scoring pad'],
     ['ruleset-values', 'Ruleset values'],

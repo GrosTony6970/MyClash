@@ -9,7 +9,7 @@ import {
   TOURNAMENT_ROW,
 } from '../[tournamentId]/settings/page.fixtures';
 import { rowOf } from '../[tournamentId]/settings/page.rules.fixtures';
-import { Step2MatchFormat } from '../new/_wizard/Step2MatchFormat';
+import { Step3MatchRules } from '../new/_wizard/Step3MatchRules';
 
 /**
  * The Match rules form, one owner for the wizard and the settings tab (wizard plan, B5, B6, D20),
@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
   useRouter: () => ({ replace: () => undefined, push: () => undefined }),
   usePathname: () => '/org/org/events/ev1/tournaments/new',
-  useSearchParams: () => new URLSearchParams('id=t-1&step=2'),
+  useSearchParams: () => new URLSearchParams('id=t-1&step=3'),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children?: ReactNode }) => (
@@ -47,7 +47,12 @@ async function openStep(scoringUnit: 'points' | 'venues' = 'points') {
     },
   };
   page = await openEventPage(
-    <Step2MatchFormat tournamentId="t-1" onNext={() => {}} onBack={() => {}} readOnly={false} />,
+    <Step3MatchRules
+      tournamentId="t-1"
+      onFinish={async () => {}}
+      onBack={() => {}}
+      readOnly={false}
+    />,
     {
       ...TOURNAMENT_READS,
       '/api/v1/tournaments/t-1': { ...TOURNAMENT_ROW, effectiveRules },

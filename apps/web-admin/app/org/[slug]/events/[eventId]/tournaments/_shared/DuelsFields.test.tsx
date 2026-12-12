@@ -9,7 +9,7 @@ import {
   TOURNAMENT_ROW,
 } from '../[tournamentId]/settings/page.fixtures';
 import { openTab } from '../[tournamentId]/settings/page.rules.fixtures';
-import { Step2MatchFormat } from '../new/_wizard/Step2MatchFormat';
+import { Step3MatchRules } from '../new/_wizard/Step3MatchRules';
 
 /**
  * The organiser picks the "Series of duels" card (slice 6 plan, B11b; rulings 1239, 1240, 1245;
@@ -26,7 +26,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1', tournamentId: 't-1' }),
   useRouter: () => ({ replace: () => undefined, push: () => undefined }),
   usePathname: () => '/org/org/events/ev1/tournaments/new',
-  useSearchParams: () => new URLSearchParams('id=t-1&step=2'),
+  useSearchParams: () => new URLSearchParams('id=t-1&step=3'),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children?: ReactNode }) => (
@@ -64,7 +64,7 @@ const DUELS_4 = {
 };
 const SECONDS = { who: 'together', count: 'seconds', every: 30 } as const;
 
-/** Step 2 of a Tournament of `kind` holding `format`, `row` over its row. */
+/** Step 3 of a Tournament of `kind` holding `format`, `row` over its row. */
 async function openStep(
   kind: 'team' | 'individual',
   format: Record<string, unknown> = {},
@@ -78,7 +78,12 @@ async function openStep(
     effectiveRules: { ...EFFECTIVE_RULES, matchFormat: normalizeMatchFormatConfig(format) },
   };
   page = await openEventPage(
-    <Step2MatchFormat tournamentId="t-1" onNext={() => {}} onBack={() => {}} readOnly={false} />,
+    <Step3MatchRules
+      tournamentId="t-1"
+      onFinish={async () => {}}
+      onBack={() => {}}
+      readOnly={false}
+    />,
     {
       ...TOURNAMENT_READS,
       [TOURNAMENT]: row,
@@ -125,7 +130,7 @@ async function choose(select: HTMLSelectElement, value: string) {
 const BEST_OF = ['Pool best-of', 'Bracket best-of', 'Finals best-of'];
 const bestOfShown = () => BEST_OF.filter((label) => labels().some((l) => l?.startsWith(label)));
 
-describe('the series of duels on the wizard’s Step 2', () => {
+describe('the series of duels on the wizard’s Step 3', () => {
   it('draws nothing on an individual Tournament: its best-of as today', async () => {
     await openStep('individual');
     expect(card('Series of duels')).toBeNull();
@@ -162,7 +167,7 @@ describe('the series of duels on the wizard’s Step 2', () => {
 
     await click(next());
     expect(patches()).toEqual([
-      { rulesetConfig: { matchFormat: { teamDuels: DUELS_4 } }, wizardStep: 2 },
+      { rulesetConfig: { matchFormat: { teamDuels: DUELS_4 } }, wizardStep: 3 },
     ]);
   });
 
@@ -184,7 +189,7 @@ describe('the series of duels on the wizard’s Step 2', () => {
     await choose(countOf('Duels in the bracket'), '5');
     await click(next());
     expect(patches()).toEqual([
-      { rulesetConfig: { matchFormat: { teamDuels: { bracket: { count: 5 } } } }, wizardStep: 2 },
+      { rulesetConfig: { matchFormat: { teamDuels: { bracket: { count: 5 } } } }, wizardStep: 3 },
     ]);
   });
 
@@ -195,7 +200,7 @@ describe('the series of duels on the wizard’s Step 2', () => {
     expect(bestOfShown()).toEqual(BEST_OF);
     await click(next());
     expect(patches()).toEqual([
-      { rulesetConfig: { matchFormat: { teamDuels: null } }, wizardStep: 2 },
+      { rulesetConfig: { matchFormat: { teamDuels: null } }, wizardStep: 3 },
     ]);
   });
 
@@ -209,7 +214,7 @@ describe('the series of duels on the wizard’s Step 2', () => {
     expect(patches()).toEqual([
       {
         rulesetConfig: { matchFormat: { bestOf: { pool: 1 }, teamDuels: DUELS_4 } },
-        wizardStep: 2,
+        wizardStep: 3,
       },
     ]);
   });
@@ -219,7 +224,7 @@ describe('the series of duels on the wizard’s Step 2', () => {
     await click(card('Series of duels')!);
     await click(next());
     expect(patches()).toEqual([
-      { rulesetConfig: { matchFormat: { teamSwap: null, teamDuels: DUELS_4 } }, wizardStep: 2 },
+      { rulesetConfig: { matchFormat: { teamSwap: null, teamDuels: DUELS_4 } }, wizardStep: 3 },
     ]);
   });
 

@@ -1,0 +1,167 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '@myclash/next-i18n/client';
+import { useToast } from '@myclash/ui';
+import { apiRequest, failureMessage, type ApiResult } from '@myclash/api-client';
+import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
+import { useWeaponOptions } from '@/hooks/useWeaponOptions';
+import { getPublicApiUrl } from '@/lib/api-url';
+import { kindRefusal } from '@/lib/named-refusal';
+import { rulesChangeRefusal } from '@/lib/rules-change-refusal';
+import type { EntrantKind } from '../../_shared/entrant-kind';
+import { RulesFormState } from '../../_shared/RulesFormState';
+import {
+  NEW_TOURNAMENT,
+  tournamentCreateBody,
+  tournamentFormOf,
+  tournamentSaveBody,
+} from '../../_shared/tournament-form';
+import { TournamentFields, type TournamentFieldsValue } from '../../_shared/TournamentFields';
+import { StepNav, StepTitle } from './StepNav';
+import { slugify, typedForm } from './typed-form';
+
+const apiUrl = getPublicApiUrl();
+
+/**
+ * Step 1, what makes the Tournament itself: the fields of the settings Tournament tab. Next makes
+ * the draft (with no ruleset and no penalty list: step 3 picks them), or saves it again when the
+ * organiser comes back to it.
+ */
+export function Step1Tournament({
+  eventId,
+  tournamentId,
+  onSaved,
+  readOnly,
+}: {
+  eventId: string;
+  /** The draft, once it exists: resumed from the list, or made by this step. */
+  tournamentId: string | null;
+  onSaved: (id: string) => void;
+  readOnly: boolean;
+}) {
+  const { t } = useI18n();
+  const draft = useDraftForm(tournamentId);
+  const { saving, send } = useSendStep(eventId, tournamentId, onSaved);
+  const { form } = draft;
+
+  return (
+    <div className="space-y-4">
+      <StepTitle>{t('organizer.tournaments.settings.tabs.tournament')}</StepTitle>
+      {form ? (
+        <TournamentFields
+          value={form}
+          onChange={draft.change}
+          kindFixed={draft.entrantCount > 0}
+          slugLocked={tournamentId !== null}
+        />
+      ) : (
+        <RulesFormState
+          status={draft.failed ? 'failed' : 'loading'}
+          onRetry={draft.reload}
+          failed={t('organizer.tournaments.wizard.draftReadFailed')}
+        />
+      )}
+      <StepNav
+        onNext={() => void (form && send(form, draft.storedKind))}
+        nextLabel={t('actions.next')}
+        nextTestId="tournament-create"
+        busy={saving}
+        held={!form?.name.trim()}
+        readOnly={readOnly}
+      />
+    </div>
+  );
+}
+
+/** Next: the draft made or saved, or the refusal said in the reader's words. */
+function useSendStep(eventId: string, tournamentId: string | null, onSaved: (id: string) => void) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { refetchEvents } = useOrganizerSelectedEvent();
+  const [saving, setSaving] = useState(false);
+
+  async function send(form: TournamentFieldsValue, storedKind: EntrantKind) {
+    setSaving(true);
+    const r = await sendStep(eventId, tournamentId, form, storedKind);
+    setSaving(false);
+    if (r.ok) {
+      // The menu's Teams entry follows the Event's kinds of Tournament: read the list again. The
+      // context keeps the newest answer, so an older read landing late cannot undo it.
+      void refetchEvents();
+      return onSaved(tournamentId ?? r.data.id);
+    }
+    const otherwise = tournamentId
+      ? t('admin.common.updateFailed')
+      : t('admin.common.createFailed');
+    const message =
+      kindRefusal(r, t) ?? rulesChangeRefusal(r, t) ?? failureMessage(r, t, otherwise);
+    if (message) toast.error(message);
+  }
+  return { saving, send };
+}
+
+/** Makes the draft, or saves the one that exists. */
+function sendStep(
+  eventId: string,
+  tournamentId: string | null,
+  form: TournamentFieldsValue,
+  storedKind: EntrantKind,
+): Promise<ApiResult<{ id: string }>> {
+  return tournamentId
+    ? apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
+        method: 'PATCH',
+        body: tournamentSaveBody(form, storedKind),
+      })
+    : apiRequest(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
+        method: 'POST',
+        body: tournamentCreateBody(form, slugify(form.slug) || slugify(form.name)),
+      });
+}
+
+/**
+ * The step's form: empty for a new Tournament, whose name fills the link name and the weapon
+ * (`typedForm`), or the draft's own row. No form before that row is read: a Next over an empty one
+ * would clear the draft's weapon, colour and caps.
+ */
+function useDraftForm(tournamentId: string | null) {
+  const weapons = useWeaponOptions();
+  const [form, setForm] = useState<TournamentFieldsValue | null>(
+    tournamentId ? null : NEW_TOURNAMENT,
+  );
+  const [failed, setFailed] = useState(false);
+  const [weaponPicked, setWeaponPicked] = useState(false);
+  const [storedKind, setStoredKind] = useState<EntrantKind>('individual');
+  const [entrantCount, setEntrantCount] = useState(0);
+
+  const read = useCallback(() => {
+    if (!tournamentId) return () => undefined;
+    let live = true;
+    void apiRequest<Record<string, unknown>>(apiUrl, `/api/v1/tournaments/${tournamentId}`).then(
+      (r) => {
+        if (!live) return;
+        setFailed(!r.ok);
+        if (!r.ok) return;
+        const row = tournamentFormOf(r.data);
+        setForm(row.form);
+        setStoredKind(row.form.entrantKind);
+        setEntrantCount(row.entrantCount);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [tournamentId]);
+  useEffect(() => read(), [read]);
+
+  function change(after: TournamentFieldsValue) {
+    if (!form) return;
+    if (after.weapon !== form.weapon) setWeaponPicked(true);
+    setForm(tournamentId ? after : typedForm(form, after, weaponPicked ? null : weapons));
+  }
+  const reload = () => {
+    setFailed(false);
+    read();
+  };
+  return { form, change, failed, reload, storedKind, entrantCount };
+}

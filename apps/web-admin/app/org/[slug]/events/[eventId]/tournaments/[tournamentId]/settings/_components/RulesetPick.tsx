@@ -1,32 +1,21 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { useConfirm, useToast } from '@myclash/ui';
+import { useToast } from '@myclash/ui';
+import { isArchivedEventRefusal, type ApiFailure } from '@myclash/api-client';
 import {
-  apiRequest,
-  failureMessage,
-  isArchivedEventRefusal,
-  type ApiFailure,
-} from '@myclash/api-client';
-import { getPublicApiUrl } from '@/lib/api-url';
-import { withPinnedVersion } from '@/lib/selectable-rulesets';
-import { needsAuditOf, rulesChangeRefusal } from '@/lib/rules-change-refusal';
+  pairKey,
+  pairOf,
+  RulesetSelect,
+  useRulesetMove,
+  useRulesetOptions,
+} from '../../../_shared/ruleset-move';
 import type { RulesRow } from '../../../_shared/useEffectiveRules';
+import type { Ruleset } from '../../../_shared/useRulesetChoices';
 import { useDirtyReport } from '../../../_shared/useSavedSnapshot';
 import { RepinRulesetDialog } from './RepinRulesetDialog';
-import { storedRulesOf, useRepinDialog, type RulesetPair } from './useRepinDialog';
-import type { Ruleset } from './useRulesetChoices';
-
-const apiUrl = getPublicApiUrl();
-
-const keyOf = (pair: RulesetPair) => `${pair.code}:${pair.version}`;
-
-/** The pair a row is pinned to. */
-const pairOf = (row: RulesRow): RulesetPair => ({
-  code: String(row['ruleset_code'] ?? ''),
-  version: String(row['ruleset_version'] ?? ''),
-});
+import { storedRulesOf, useRepinDialog } from './useRepinDialog';
 
 interface Props {
   tournamentId: string;
@@ -44,114 +33,57 @@ interface Props {
 
 /**
  * The Tournament's ruleset on the Match rules tab (wizard plan, D18): the pick, then "Change
- * ruleset", never the tab's Save (`useRulesetMove`).
+ * ruleset", never the tab's Save. A started Tournament's move goes through the audited re-pin.
  */
-export function RulesetPick({ rulesets, readOnly, onPendingChange, ...props }: Props) {
+export function RulesetPick({ tournamentId, row, rulesets, dirty, readOnly, ...props }: Props) {
   const { t } = useI18n();
-  const id = useId();
-  const pinned = pairOf(props.row);
-  const [picked, setPicked] = useState<RulesetPair>(pinned);
-  const pending = keyOf(picked) !== keyOf(pinned);
-  useDirtyReport(pending, onPendingChange);
-  const choices = withPinnedVersion(rulesets, pinned, (code, version) =>
-    t('organizer.tournaments.settings.rulesetEarlierEndRules', { code, version }),
-  );
-  const labelOf = (pair: RulesetPair) =>
-    choices.find((r) => keyOf(r) === keyOf(pair))?.label ?? pair.code;
-  const move = useRulesetMove({ ...props, from: labelOf(pinned), labelOf });
+  const toast = useToast();
+  const pinned = pairOf(row);
+  const [picked, setPicked] = useState(pinned);
+  const pending = pairKey(picked) !== pairKey(pinned);
+  useDirtyReport(pending, props.onPendingChange);
+  const { options, labelOf } = useRulesetOptions(rulesets, pinned);
+  const stored = storedRulesOf(row);
+  const repin = useRepinDialog({
+    tournamentId,
+    stored,
+    otherRefusal: useOwnerOnlyWords(),
+    onRepinned: () => {
+      props.onMoved();
+      toast.success(t('admin.orgTournaments.repinRulesetSuccess'));
+    },
+  });
+  const move = useRulesetMove({
+    tournamentId,
+    dirty,
+    onMoved: props.onMoved,
+    onNeedsAudit: (to) => void repin.open(to),
+  });
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-foreground-secondary">
-        {t('organizer.tournaments.settings.ruleset')}
-      </label>
-      <select
-        id={id}
-        value={keyOf(picked)}
-        onChange={(e) => {
-          const [code, version] = e.target.value.split(':');
-          setPicked({ code: code!, version: version! });
-        }}
-        className="w-full rounded-md border border-border px-3 py-2 text-sm"
-      >
-        {choices.map((r) => (
-          <option key={keyOf(r)} value={keyOf(r)}>
-            {r.label}
-          </option>
-        ))}
-      </select>
+      <RulesetSelect options={options} value={picked} onChange={setPicked} />
       {pending && (
         <button
           type="button"
           onClick={() => void move.change(picked)}
-          disabled={readOnly}
+          disabled={readOnly || move.moving}
           className="mt-2 rounded-md border border-accent px-3 py-1.5 text-sm font-semibold text-accent hover:bg-accent/10"
         >
           {t('admin.orgTournaments.changeRuleset')}
         </button>
       )}
-      {move.dialogs}
+      {repin.target && (
+        <RepinOf
+          repin={repin}
+          from={labelOf(pinned)}
+          to={labelOf(repin.target)}
+          name={stored.name}
+        />
+      )}
+      {move.dialog}
     </div>
   );
-}
-
-/**
- * A move of the pair. It tries the ordinary PATCH first (a Tournament that has not started); the
- * lock's coded refusal (`rules_change_needs_audit`, its list empty: the pair moves only through
- * the re-pin) opens the audited re-pin instead. Every other refusal is said (an archived Event's
- * too, ruling 234).
- *
- * A move replaces the stored match rules (`ruleset-move-config.ts`), so with edits not saved it
- * asks first, and after it the tab reads the rules again. The race handled: an edit typed while
- * the move is out is dropped by that read, whose form is the server's answer under the new pair.
- */
-function useRulesetMove({
-  tournamentId,
-  row,
-  dirty,
-  onMoved,
-  from,
-  labelOf,
-}: Pick<Props, 'tournamentId' | 'row' | 'dirty' | 'onMoved'> & {
-  from: string;
-  labelOf: (pair: RulesetPair) => string;
-}) {
-  const { t } = useI18n();
-  const toast = useToast();
-  const question = useMoveQuestion();
-  const stored = storedRulesOf(row);
-  const moved = (words: string) => {
-    onMoved();
-    toast.success(words);
-  };
-  const repin = useRepinDialog({
-    tournamentId,
-    stored,
-    otherRefusal: useOwnerOnlyWords(),
-    onRepinned: () => moved(t('admin.orgTournaments.repinRulesetSuccess')),
-  });
-
-  async function change(to: RulesetPair) {
-    if (dirty && !(await question.ask())) return;
-    const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
-      method: 'PATCH',
-      body: { rulesetCode: to.code, rulesetVersion: to.version },
-    });
-    if (r.ok) return moved(t('admin.orgTournaments.changeRulesetSuccess'));
-    if (needsAuditOf(r)) return repin.open(to);
-    const message = rulesChangeRefusal(r, t) ?? failureMessage(r, t, t('admin.common.saveFailed'));
-    if (message) toast.error(message);
-  }
-
-  const dialogs = (
-    <>
-      {repin.target && (
-        <RepinOf repin={repin} from={from} to={labelOf(repin.target)} name={stored.name} />
-      )}
-      {question.dialog}
-    </>
-  );
-  return { change, dialogs };
 }
 
 /**
@@ -192,19 +124,4 @@ function RepinOf({
       onClose={repin.close}
     />
   );
-}
-
-/** "Change the ruleset?": the edits not saved on the tab are lost if the organiser goes on. */
-function useMoveQuestion() {
-  const { t } = useI18n();
-  const { confirm, confirmDialog } = useConfirm();
-  const ask = () =>
-    confirm({
-      title: t('organizer.tournaments.settings.rulesetMoveTitle'),
-      description: t('organizer.tournaments.settings.rulesetMoveBody'),
-      confirmLabel: t('admin.orgTournaments.changeRuleset'),
-      cancelLabel: t('organizer.tournaments.settings.rulesetMoveKeep'),
-      danger: true,
-    });
-  return { ask, dialog: confirmDialog };
 }

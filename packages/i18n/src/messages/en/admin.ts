@@ -476,7 +476,7 @@ export const admin = {
     matchFormatHint:
       'Defaults come from the ruleset. Any value you change here is stored as a per-tournament override; use the Reset link to restore the ruleset default.',
     settingsSectionsNav: 'Settings sections',
-    draftStep: 'Draft — step {step} of 4',
+    draftStep: 'Draft — step {step} of 3',
   },
   // A change to a Tournament's scoring rules: the confirmation dialog, and the API's refusals by
   // their code (rules-change-refusal.ts in web-admin). The changed lines are common.rulesChange.

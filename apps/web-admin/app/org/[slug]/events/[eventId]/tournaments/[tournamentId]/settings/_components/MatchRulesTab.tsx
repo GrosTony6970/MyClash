@@ -20,7 +20,7 @@ import type { RulesForm, RulesRow } from '../../../_shared/useEffectiveRules';
 import { useForfeitRules } from '../../../_shared/useForfeitRules';
 import { useDirtyReport } from '../../../_shared/useSavedSnapshot';
 import { RulesetPick } from './RulesetPick';
-import { useRulesetChoices } from './useRulesetChoices';
+import { useRulesetChoices } from '../../../_shared/useRulesetChoices';
 import { useTabRules } from './useTabRules';
 import type { TabProps } from './tab-props';
 

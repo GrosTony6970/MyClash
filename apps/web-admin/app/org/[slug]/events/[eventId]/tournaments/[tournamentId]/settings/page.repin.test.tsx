@@ -348,7 +348,7 @@ describe('a ruleset move on the Match rules tab', () => {
     await act(async () => button('Change ruleset').click());
     await page.settle();
 
-    expect(dialog()?.textContent).toContain('The changes you have not saved on this tab are lost.');
+    expect(dialog()?.textContent).toContain('Your changes that are not saved are lost.');
     const keep = [...dialog()!.querySelectorAll('button')].find(
       (b) => b.textContent === 'Keep editing',
     )!;

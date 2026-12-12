@@ -9,10 +9,10 @@ import {
   TOURNAMENT_ROW,
 } from '../../[tournamentId]/settings/page.fixtures';
 import { control } from '../../[tournamentId]/settings/page.rules.fixtures';
-import { Step2MatchFormat } from './Step2MatchFormat';
+import { Step3MatchRules } from './Step3MatchRules';
 
 /**
- * Step 2's swap rule (slice 3a, calls 3, 6 and 8; ruling 1288): the same fields as the settings
+ * Step 3's swap rule (slice 3a, calls 3, 6 and 8; ruling 1288): the same fields as the settings
  * tab (`TeamSwapFields`), on a team Tournament only. Next sends a rule chosen from none whole, and
  * waits while the scoring refuses the rule. The server's 400 for it is said in the reader's
  * language, never in the server's English (hard rule 6).
@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
   useRouter: () => ({ replace: () => undefined, push: () => undefined }),
   usePathname: () => '/org/org/events/ev1/tournaments/new',
-  useSearchParams: () => new URLSearchParams('id=t-1&step=2'),
+  useSearchParams: () => new URLSearchParams('id=t-1&step=3'),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children?: ReactNode }) => (
@@ -50,7 +50,7 @@ const SWAP_400 = refused({
   details: null,
 });
 
-/** Step 2 of a Tournament of `kind` holding `format`; its PATCH answers `answer`. */
+/** Step 3 of a Tournament of `kind` holding `format`; its PATCH answers `answer`. */
 async function openStep(
   kind: 'team' | 'individual',
   format: Record<string, unknown> = {},
@@ -62,7 +62,12 @@ async function openStep(
     effectiveRules: { ...EFFECTIVE_RULES, matchFormat: normalizeMatchFormatConfig(format) },
   };
   page = await openEventPage(
-    <Step2MatchFormat tournamentId="t-1" onNext={() => {}} onBack={() => {}} readOnly={false} />,
+    <Step3MatchRules
+      tournamentId="t-1"
+      onFinish={async () => {}}
+      onBack={() => {}}
+      readOnly={false}
+    />,
     { ...TOURNAMENT_READS, [TOURNAMENT]: row },
     { [`PATCH ${TOURNAMENT}`]: options.answer ?? row },
     { locale: options.locale },
@@ -95,7 +100,7 @@ describe("the wizard's swap rule", () => {
 
     await pressNext();
 
-    expect(patches()).toEqual([{ wizardStep: 2 }]);
+    expect(patches()).toEqual([{ wizardStep: 3 }]);
   });
 
   it('a rule chosen from none is sent whole with the step', async () => {
@@ -109,7 +114,7 @@ describe("the wizard's swap rule", () => {
         rulesetConfig: {
           matchFormat: { teamSwap: { who: 'together', count: 'seconds', every: 30 } },
         },
-        wizardStep: 2,
+        wizardStep: 3,
       },
     ]);
   });
