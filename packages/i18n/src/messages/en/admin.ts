@@ -425,7 +425,7 @@ export const admin = {
   orgTournaments: {
     defaultValue: 'Default: {value}',
     resetTo: 'Reset to {value}',
-    tfRulesetLegend: 'Ruleset (TF v1) — per-tournament overrides',
+    tfRulesetLegend: 'Values of the TF v1 ruleset',
     tfRulesetHint:
       'Defaults come from the ruleset. Any value you change here is stored as a per-tournament override; use "Reset" to restore the ruleset default.',
     customiseFormat: 'Customise this format',

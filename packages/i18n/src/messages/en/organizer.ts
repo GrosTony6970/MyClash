@@ -947,8 +947,8 @@ export const organizer = {
       weapon: 'Weapon',
       ruleset: 'Ruleset',
       penaltyRuleset: 'Penalty ruleset',
-      recommended: 'Recommended',
-      penaltyRulesetBlankHint: 'No ruleset selected — built-in FFAMHE v2026 default will apply.',
+      penaltyRulesetHelp:
+        "Sets the cards and forfeits. None: the Event's penalty ruleset applies, or the built-in one if the Event has none.",
       nameRequired: 'Name is required.',
       publishOnFinish: 'Publish on finish',
       finish: 'Finish',

@@ -955,9 +955,8 @@ export const organizer = {
       weapon: 'Arme',
       ruleset: 'Règlement',
       penaltyRuleset: 'Règlement de pénalités',
-      recommended: 'Recommandé',
-      penaltyRulesetBlankHint:
-        'Aucun règlement choisi — le défaut intégré FFAMHE v2026 sera appliqué.',
+      penaltyRulesetHelp:
+        "Fixe les cartons et les forfaits. Aucun : le règlement de pénalités de l'événement s'applique, ou celui intégré si l'événement n'en a pas.",
       nameRequired: 'Le nom est obligatoire.',
       publishOnFinish: 'Publier à la fin',
       finish: 'Terminer',

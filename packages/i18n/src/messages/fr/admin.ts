@@ -431,7 +431,7 @@ export const admin = {
   orgTournaments: {
     defaultValue: 'Par défaut : {value}',
     resetTo: 'Revenir à {value}',
-    tfRulesetLegend: 'Jeu de règles (TF v1) — surcharges par tournoi',
+    tfRulesetLegend: 'Valeurs du règlement TF v1',
     tfRulesetHint:
       'Les valeurs par défaut proviennent du jeu de règles. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez « Réinitialiser » pour rétablir la valeur par défaut du jeu de règles.',
     customiseFormat: 'Personnaliser ce format',
