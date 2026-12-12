@@ -28,8 +28,9 @@ Les combats du tableau se marquent ensuite sur la tablette, comme ceux des poule
 vainqueur passe seul au tour suivant.
 
 Si un résultat de poule change après le remplissage du tableau, un bandeau le signale et propose
-la correction. **Re-tirer le 1er tour** replace le premier tour, tant qu'aucun de ses combats n'a
-commencé.
+la correction. **Re-tirer le 1er tour** remplit à nouveau le premier tour, comme **Remplir le
+tableau**, avec la stratégie que vous choisissez et le dernier choix de remplissage. Il est refusé
+tant qu'une poule n'est pas finie, et dès qu'un combat du premier tour a commencé.
 
 <aside class="guide-warn">
   <p><strong>Difficile à annuler.</strong> <strong>Régénérer le tableau</strong> et

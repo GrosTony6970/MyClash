@@ -1,0 +1,86 @@
+import { expect, type Page } from '@playwright/test';
+import type { Api } from './_api';
+import {
+  nextExchangeSequence,
+  POINT_CAP,
+  scoreMatch,
+  seedMap,
+  type Bracket,
+  type BracketSlot,
+} from './_bracket';
+import { higherSeedColor, readFilled, type FilledBracket } from './_bracket-fill';
+import { runContext } from './_context';
+import { readPoolMatches, resetMatch, type PoolTournament } from './_pool';
+
+/**
+ * The steps of `65-bracket-seating.spec.ts` (slice 10). Its worlds are those of
+ * `_bracket-fill.ts` (`aPoolCup`, `aCupOfSix`): the Fighters are invented. Free of workspace
+ * imports, as its siblings.
+ */
+
+/** The bracket read with the strategy it stores. */
+export interface SeatingBracket extends FilledBracket {
+  seedingStrategy: string;
+}
+
+export const readSeating = (api: Api, tournamentId: string) =>
+  readFilled(api, tournamentId) as Promise<SeatingBracket>;
+
+/** The organiser swaps the two Fighters of a round-1 slot by hand (the bracket page's override). */
+export async function swapSides(api: Api, slot: BracketSlot): Promise<void> {
+  await api.ok(
+    await api.patch(`bracket-slots/${slot.id}`, {
+      data: { registrationAId: slot.blueRegistrationId, registrationBId: slot.redRegistrationId },
+    }),
+  );
+}
+
+/**
+ * One fought Pool bout (the higher seed won them all) put back in play and fought again, the same
+ * winner: its answer comes back once the automatic re-fill has run.
+ */
+export async function refightPoolBout(api: Api, cup: PoolTournament): Promise<void> {
+  const bout = (await readPoolMatches(api, cup.id)).find((m) => m.status === 'completed')!;
+  await resetMatch(api, bout.id, 'e2e bracket seating: the same result again');
+  const sequence = await nextExchangeSequence(api, bout.id);
+  await scoreMatch(api, bout.id, higherSeedColor(cup, bout), POINT_CAP, sequence);
+}
+
+/** "Re-seed Round 1" on the bracket page with `strategy` ("Standard" is `snake`), applied. */
+export async function reseedOnScreen(page: Page, tournamentId: string, strategy: string) {
+  const { orgSlug, eventId } = runContext();
+  await page.goto(`/org/${orgSlug}/events/${eventId}/bracket?tournamentId=${tournamentId}`);
+  await page.getByRole('button', { name: 'Re-seed Round 1', exact: true }).click({
+    timeout: 30_000,
+  });
+  const dialog = page.getByRole('dialog', { name: 'Re-seed Round 1' });
+  await dialog.getByRole('combobox').selectOption(strategy);
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText('Round 1 reseeded.')).toBeVisible({ timeout: 30_000 });
+}
+
+/** The organiser's "Auto-populate bracket" by API (the button's door). */
+export async function populate(api: Api, tournamentId: string): Promise<void> {
+  await api.ok(await api.post(`tournaments/${tournamentId}/populate-bracket`, { data: {} }));
+}
+
+/** The Registration seated at `seed n` in rounds 0 and 1. */
+export function holderOfSeed(bracket: Bracket, n: number): string {
+  const holder = [...seedMap(bracket)].find(([, seed]) => seed === n)?.[0];
+  expect(holder, `nobody holds seed ${n}`).toBeTruthy();
+  return holder!;
+}
+
+/** The slot of `round`, `position`. */
+export function slotAt(bracket: Bracket, round: number, position: number) {
+  const slot = bracket.slots.find((s) => s.round === round && s.position === position);
+  expect(slot, `no slot R${round}P${position}`).toBeTruthy();
+  return slot!;
+}
+
+/** A Start of the bout by its clock (the pad's door), its status and its problem `code`. */
+export async function startAnswer(api: Api, matchId: string) {
+  const res = await api.post(`matches/${matchId}/clock`, { data: { action: 'start' } });
+  const body = (await res.json().catch(() => ({}))) as { code?: string };
+  return { status: res.status(), code: body.code };
+}

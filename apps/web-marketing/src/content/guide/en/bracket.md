@@ -27,7 +27,9 @@ The bouts of the bracket are then scored on the pad like the pool bouts. Each wi
 the next round by themself.
 
 If a pool result changes after the bracket was filled, a banner says so and proposes the fix.
-**Re-seed Round 1** places the first round again, as long as none of its bouts has started.
+**Re-seed Round 1** fills the first round again, as **Auto-populate bracket** does, with the
+strategy you pick and the fill choice you made last. It is refused while a pool is still running,
+and once a bout of the first round has started.
 
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> <strong>Regenerate bracket</strong> and

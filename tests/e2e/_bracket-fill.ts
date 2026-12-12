@@ -4,19 +4,29 @@ import {
   createBracketTournament,
   ensureRoster,
   generateBracket,
+  POINT_CAP,
   readBracket,
+  scoreMatch,
   type Bracket,
   type BracketTournament,
 } from './_bracket';
-import { createPoolTournament, playPoolPhase, type PoolTournament } from './_pool';
+import {
+  createPoolTournament,
+  lowerSeedColor,
+  playPoolPhase,
+  readPoolMatches,
+  type PoolMatch,
+  type PoolTournament,
+} from './_pool';
 
 /**
- * The world of `63-bracket-fill-and-size.spec.ts`: a Tournament of twelve Fighters in three Pools
- * of four whose bracket of 8 is made before the Pools are fought, and a Tournament of six with no
- * Pool. The Fighters are invented. Free of workspace imports, as its siblings.
+ * The world of `63-bracket-fill-and-size.spec.ts` and `65-bracket-seating.spec.ts`: a Tournament of
+ * twelve Fighters in three Pools of four whose bracket of 8 is made before the Pools are fought,
+ * and a Tournament with no Pool. The Fighters are invented. Free of workspace imports, as its
+ * siblings.
  */
 
-/** Twelve invented Fighters, seeded in this order; the lower seed wins every Pool bout. */
+/** Twelve invented Fighters, seeded in this order. */
 const FIGHTERS = [
   'Ana',
   'Bruno',
@@ -41,12 +51,26 @@ export interface FilledBracket extends Bracket {
 export const readFilled = (api: Api, tournamentId: string) =>
   readBracket(api, tournamentId) as Promise<FilledBracket>;
 
+/** The side of a Pool bout holding the higher seed. */
+export function higherSeedColor(cup: PoolTournament, bout: PoolMatch): 'red' | 'blue' {
+  const lower = lowerSeedColor(cup, bout);
+  expect(lower, `bout ${bout.id} is a real pairing`).not.toBeNull();
+  return lower === 'red' ? 'blue' : 'red';
+}
+
 /**
  * Three Pools of four, a single-elimination bracket of 8 generated first (as an organiser does in
- * the morning), then every Pool bout fought by the API. The last bout's automatic fill has run when
- * its answer comes back (the scoring door awaits it).
+ * the morning), then every Pool bout fought by the API, won by the `winner` seed: the lower one by
+ * default. Won by the higher seed, the Pool rank is the reverse of the Registration seeds, so a
+ * seeding by Registration seed and a seeding by Pool rank cannot agree. The last bout's automatic
+ * fill has run when its answer comes back (the scoring door awaits it).
  */
-export async function aPoolCup(api: Api, eventId: string, token: string): Promise<PoolTournament> {
+export async function aPoolCup(
+  api: Api,
+  eventId: string,
+  token: string,
+  winner: 'lower' | 'higher' = 'lower',
+): Promise<PoolTournament> {
   const fighters = await ensureRoster(api, eventId, FIGHTERS);
   const cup = await createPoolTournament(api, eventId, {
     name: `Bracket fill ${token}`,
@@ -55,17 +79,24 @@ export async function aPoolCup(api: Api, eventId: string, token: string): Promis
     poolCount: 3,
   });
   await generateBracket(api, cup.id, { phaseType: 'single_elim', qualifyCount: 8 });
-  await playPoolPhase(api, cup);
+  if (winner === 'lower') {
+    await playPoolPhase(api, cup);
+  } else {
+    for (const bout of await readPoolMatches(api, cup.id)) {
+      await scoreMatch(api, bout.id, higherSeedColor(cup, bout), POINT_CAP);
+    }
+  }
   return cup;
 }
 
-/** Six of the same Fighters in a Tournament with no Pool. */
+/** Six (or `count`) of the same Fighters in a Tournament with no Pool, seeded in order. */
 export async function aCupOfSix(
   api: Api,
   eventId: string,
   token: string,
+  count = 6,
 ): Promise<BracketTournament> {
-  const fighters = await ensureRoster(api, eventId, FIGHTERS.slice(0, 6));
+  const fighters = await ensureRoster(api, eventId, FIGHTERS.slice(0, count));
   return createBracketTournament(api, eventId, {
     name: `Bracket size ${token}`,
     slug: `bracket-size-${token}`,

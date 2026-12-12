@@ -596,8 +596,9 @@ What is **not** derivable from the DDL, and so belongs here:
     Who may give a seat (`movableOf`): the automatic re-fill after a Pool result
     (`seats: 'keep-seated'`) and the drift check ("out of date") treat an out entrant that holds a
     seeded slot as in (rulings 1349, 1351; `seatedSidesOf`), so a later withdrawal shows no banner.
-    The organiser's button (`'drop-out'`) and the reseed treat every out entrant as one that may
-    give its seat. A double-elimination bracket (Fighters only) moves nobody (ruling 1354,
+    The organiser's button (`'drop-out'`) and the reseed, which is the button's fill with the
+    strategy the organiser picks (ruling 1391, §11sexies.5), treat every out entrant as one that
+    may give its seat. A double-elimination bracket (Fighters only) moves nobody (ruling 1354,
     `skipAppliesTo`): by Pool rank the out Fighter keeps her seed; by rating, draw or seed the list
     leaves the out Fighters out, as before. Generate seats nobody; when the organiser names no
     count, its size counts only the entrants still in. A replaced entrant heads the Pools-only tail
@@ -4701,14 +4702,32 @@ already under way refuses the edit 409 before the slot is written. Nothing downs
 A team Tournament takes single elimination only: double elimination is refused 409
 `team_tournament_not_supported` at generation, fill and reseed, whoever the actor (call 2).
 
-A reseed of a single-elimination bracket treats every out entrant (a withdrawn or disqualified
-Fighter, an out team) as one that may give its seat: it gives it to an entrant still in when one
-is left over, else it keeps a seed (rulings 1364, 1365; §5.2, "A team can be out of its
-Tournament").
+**The reseed is a fill** (ruling 1391). `POST /api/v1/phases/:phaseId/reseed` keeps its route, its
+body (`ReseedBracketDto`, the strategy) and `@BlockOnCompletedEvent()`. `reseedBracketRoundOne`
+refuses a phase that is not a bracket (400), then runs `populateBracket` with the button's seats
+(`'drop-out'`) and the strategy the organiser picked. The picked strategy wins over the stored one.
+The fill stores it (`seedingStrategy`) on `config_json` before any slot, beside the stored fill
+choice, which the reseed uses as it is. A reseed by draw draws fresh: it does not replay the stored
+seed, and it stores its new seed before any slot, so the automatic re-fill after it replays the new
+draw. "Standard" seeds by Pool rank when the Tournament has Pools, as the fill does. Everything else
+is the fill's: every out entrant may give its seat (a withdrawn or disqualified Fighter, an out
+team; rulings 1364, 1365; §5.2, "A team can be out of its Tournament"), the refusal once a Round 1
+bout has started (409 with `blockingMatchIds`), the Pools gate (409 with `reason`
+`pools_not_finished` or `no_pool_data`), the byes advanced (§11sexies.6), the answer and the audit
+payload. Only the audit action differs: `phase.bracket_reseeded`. A seeding that cannot run yet is
+refused 400 with a `code`: `swiss_phase_missing` (by Swiss rank, no Swiss phase),
+`swiss_not_finished` (by Swiss rank, the Swiss phase not over; `details` carries `roundsCompleted`
+and `roundCount`) and `pool_rank_needs_pools` (by Pool rank, no Pool phase). The bracket page says
+the Pools gate and these three codes in the reader's language, on the fill and on the reseed
+(`apps/web-admin/src/lib/fill-gate-refusal.ts`).
 
 ### 11sexies.6 Bye handling
 
 Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, which seeds round 1 (the generator leaves every slot empty): `registration_a_id` on an individual Tournament, `team_a_id` on a team Tournament. In a single-elimination bracket, the fill seats an out entrant only when no entrant still in can take its seat, so an out entrant never leaves a seed empty and makes no bye; the automatic re-fill keeps an out entrant that already holds a seeded slot (rulings 1349, 1351, 1364, 1365; §5.2, "A team can be out of its Tournament"). `advanceByeSlots(phaseId)` runs at the end of `populateBracket`, not at bracket generation. It reads the seeded side as one key (`sideKey`) and propagates it into its downstream slots, in the columns of the Tournament's kind, so round-2 matches can form as soon as the other seed completes. A team on a bye advances as a Fighter does. A bye slot has no bout.
+
+**After a fill, round 2 follows the seed holder** (slice 10, item 17; `advanceFromSlot` in `'follow-seed'` mode, the rule in `phases/bye-follow.ts`). A bout's winner fills an empty round-2 side only (`'fill-empty'`, the default). The fill's `advanceByeSlots` replaces a round-2 side that holds another entrant, and writes nothing when it holds the same one. Before a replacing write it reads the downstream slot's live bout: a bout that has started keeps its side, and a warning is logged (a read, then the write: a Start between the two leaves the slot and its bout apart, logged; reachable only where two byes meet, which Generate refuses since ruling 1373). A bye seed the fill leaves empty (fewer entrants ranked than byes) clears the round-2 side it feeds, with the same guard, so the old holder leaves round 2. An out entrant seated on a bye side (nobody still in can take her place, ruling 1364) takes the bye and is moved to round 2 as anyone. A hand override moves nothing downstream (§11sexies.5): only a fill makes round 2 follow.
+
+**A seed side the fill leaves empty is cleared on its bout too** (`fillBoutSides`, `seat-columns.ts`). The fill names a side it seats and clears a seed side it leaves empty; a side fed by a bout (`winner of …`) or a bye is never named. A bout whose colours were swapped (0294) is written in its slot's order again, so the entrant who left holds neither colour and nobody holds both. A slot whose bout has started is left alone, with a warning (`seatSlotMatch`); the fill already refuses once a Round 1 bout has started.
 
 **The stored fill choice** (rulings 1349, 1379; `populateBracket`). The fill stores its seeding mode (`populateSeedingMode`) and, by top N of each Pool, the N it used (`populateTopNPerPool`) on the phase's `config_json`, before any slot. A fill by overall rank deletes the stored N. The automatic re-fill after a Pool result sends no mode and no N, so it uses the stored ones, and the drift check ("out of date") compares with that same fill. The "Auto-populate bracket" button with an empty "Top N" box also keeps the stored N: an emptied box cannot ask for the default N while an N is stored (named). With neither, the fill uses the default N. The bracket read returns both (`populateSeedingMode`, `populateTopNPerPool`, null when not stored), and the bracket page starts its choice from them. It adopts them again only when the stored pair changed since its last adoption, so the 30 s re-read never wipes a choice the organiser has not pressed yet. A switch of Tournament, and a bracket made again, start from the new stored pair. The audit line of a fill logs the N it used.
 
