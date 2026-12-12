@@ -65,6 +65,7 @@ export function basicsOf(row: Record<string, unknown>): {
       name: row['name'] as string,
       slug: row['slug'] as string,
       weapon: row['weapon'] as string,
+      color: (row['color'] as string | null) ?? null,
       rulesetCode: row['ruleset_code'] as string,
       rulesetVersion: row['ruleset_version'] as string,
       penaltyRulesetId: (row['penalty_ruleset_id'] as string | null) ?? null,

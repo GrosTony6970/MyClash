@@ -4,27 +4,15 @@ import {
   type ForfeitPatch,
 } from '@myclash/types/forfeit-rules';
 import { bodyForKind, type EntrantKind } from '../../../_shared/entrant-kind';
+import type { TournamentFieldsValue } from '../../../_shared/TournamentFields';
 import { patchOf } from '../../../_shared/patch-of';
 import type { StoredForfeit } from '../../../_shared/useForfeitRules';
 
-/** The Basics tab's form. */
-export interface TournamentBasics {
-  /** Individual Fighters or teams; fixed once the Tournament holds an entrant. */
-  entrantKind: EntrantKind;
-  /** A team Tournament's default team size; null for none. */
-  teamDefaultSize: number | null;
-  /** A team Tournament's blind line-up: each team's Order entered blind at the Start. */
-  blindLineUp: boolean;
-  name: string;
-  slug: string;
-  weapon: string | null;
+/** The Tournament tab's form: the shared Tournament fields, then its rules' pins. */
+export interface TournamentBasics extends TournamentFieldsValue {
   rulesetCode: string;
   rulesetVersion: string;
   penaltyRulesetId: string | null;
-  /** Slice 4: cap on registered + checked_in. Null = unlimited. */
-  maxParticipants: number | null;
-  /** Slice 4: cap on waitlist size. Null = unlimited. */
-  maxWaitlist: number | null;
   /** The changes of the forfeit rules in the form: a leaf at null is a Reset (ruling 65). */
   forfeitRules: ForfeitPatch | null;
 }
@@ -47,6 +35,7 @@ export function saveBody(
     // weapon — the DTO is nullish and the service maps null to a clear.
     name: data.name,
     weapon: data.weapon,
+    color: data.color,
     // Ruleset is deliberately NOT saved here — a ruleset change is applied
     // through `changeRuleset` so it can fall back to the audited re-pin
     // ceremony, and so an unrelated Save never 403s (and loses these

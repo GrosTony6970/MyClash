@@ -1,12 +1,8 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
-import { useRef, useState } from 'react';
-import { useToast, statusLabel } from '@myclash/ui';
+import { statusLabel } from '@myclash/ui';
 import { TOURNAMENT_SIDE_COLORS } from '@myclash/types';
-import { validateLogoFile } from '../../../../../../../../../src/lib/validate-logo-file';
-import { apiRequest, failureMessage } from '@myclash/api-client';
-import { getPublicApiUrl } from '@/lib/api-url';
 import { DISPLAY_FORM, protestLimitValid } from '../../../_shared/display-form';
 import { ProtestLimitFields } from '../../../_shared/ProtestLimitFields';
 import { RulesFormState } from '../../../_shared/RulesFormState';
@@ -14,28 +10,21 @@ import { usePenaltyEntries } from '../../../_shared/usePenaltyEntries';
 import { useTabRules } from './useTabRules';
 import type { TabProps } from './tab-props';
 
-const apiUrl = getPublicApiUrl();
-
 // Derived, not retyped — see Step3Display: the old literal list reached only 8
 // of the 11 tokens the API accepts.
 const COLORS = TOURNAMENT_SIDE_COLORS;
 
 /**
  * The scoring buttons, side colours and pinned penalties in force (`effectiveRules.scoring`), and
- * a Save of only what the organiser changed (operator rulings 43, 46). The logo saves at once.
+ * a Save of only what the organiser changed (operator rulings 43, 46).
  */
 export function DisplayTab({ tournamentId, readOnly, readOnlyWhy, ...props }: TabProps) {
   const { t } = useI18n();
 
-  const toast = useToast();
   const rules = useTabRules(tournamentId, DISPLAY_FORM, props);
   const { form: data, setForm: setData, saving } = rules;
   // Effective penalty ruleset entries → the quick-pick pin picker and the protest offer below.
   const { entries: penaltyEntries, read: penaltyListRead } = usePenaltyEntries(tournamentId);
-  // Set by an upload or a removal; until then, the row's own.
-  const [newLogo, setNewLogo] = useState<string | null | undefined>(undefined);
-  const [uploadingLogo, setUploadingLogo] = useState(false);
-  const logoInput = useRef<HTMLInputElement | null>(null);
 
   const heading = (
     <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
@@ -55,55 +44,6 @@ export function DisplayTab({ tournamentId, readOnly, readOnlyWhy, ...props }: Ta
   const hasAfterblow = Boolean(
     (rules.row?.['ruleset_grammar'] as { hasAfterblow?: boolean } | undefined)?.hasAfterblow,
   );
-  const logoUrl =
-    newLogo === undefined ? ((rules.row?.['logo_url'] as string | null) ?? null) : newLogo;
-
-  async function uploadLogo(file: File) {
-    const check = validateLogoFile(file);
-    if (!check.ok) {
-      toast.error(t(check.errorKey));
-      return;
-    }
-    setUploadingLogo(true);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const r = await apiRequest<{ url: string }>(
-        apiUrl,
-        `/api/v1/tournaments/${tournamentId}/logo`,
-        { method: 'POST', body: fd },
-      );
-      if (!r.ok) {
-        const message = failureMessage(r, t, t('organizer.events.logoUploadFailed'));
-        if (message) toast.error(message);
-        return;
-      }
-      setNewLogo(r.data.url);
-      toast.success(t('organizer.events.logoUploadSuccess'));
-    } finally {
-      setUploadingLogo(false);
-      if (logoInput.current) logoInput.current.value = '';
-    }
-  }
-
-  async function removeLogo() {
-    setUploadingLogo(true);
-    try {
-      const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
-        method: 'PATCH',
-        body: { logoUrl: null },
-      });
-      if (!r.ok) {
-        const message = failureMessage(r, t, t('admin.common.removeFailed'));
-        if (message) toast.error(message);
-        return;
-      }
-      setNewLogo(null);
-    } finally {
-      setUploadingLogo(false);
-    }
-  }
-
   // A protest limit the API would refuse blocks the Save (`ProtestLimitFields` says why).
   const limitInvalid = !protestLimitValid(data.protestLimit);
 
@@ -118,64 +58,6 @@ export function DisplayTab({ tournamentId, readOnly, readOnlyWhy, ...props }: Ta
   return (
     <div className="space-y-6">
       {heading}
-
-      {/* Closed whole on an archived Event, or for a reader below admin: a picked file is an upload at once. */}
-      <fieldset disabled={readOnly} className="space-y-2">
-        <legend className="text-xs font-medium text-foreground-secondary">
-          {t('organizer.tournaments.settings.logoLabel')}
-        </legend>
-        <div className="flex items-center gap-3">
-          <div className="h-16 w-16 rounded-full overflow-hidden border border-border bg-background flex items-center justify-center shrink-0">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- user-uploaded logo from external API origin; next/image optimization not configured for this host
-              <img
-                src={logoUrl}
-                alt={t('organizer.tournaments.settings.logoPreviewAlt')}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-[10px] text-muted">—</span>
-            )}
-          </div>
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <input
-                ref={logoInput}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void uploadLogo(file);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => logoInput.current?.click()}
-                disabled={uploadingLogo}
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50"
-              >
-                {uploadingLogo
-                  ? t('organizer.tournaments.settings.logoUploading')
-                  : logoUrl
-                    ? t('organizer.tournaments.settings.logoReplace')
-                    : t('organizer.tournaments.settings.logoUpload')}
-              </button>
-              {logoUrl && (
-                <button
-                  type="button"
-                  onClick={() => void removeLogo()}
-                  disabled={uploadingLogo}
-                  className="rounded-md px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
-                >
-                  {t('organizer.tournaments.settings.logoRemove')}
-                </button>
-              )}
-            </div>
-            <p className="text-[11px] text-muted">{t('organizer.tournaments.settings.logoHelp')}</p>
-          </div>
-        </div>
-      </fieldset>
 
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium text-foreground-secondary">

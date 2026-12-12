@@ -66,6 +66,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
       {
         name: 'Longsword',
         weapon: 'Longsword',
+        color: null,
         penaltyRulesetId: 'pr-1',
         maxParticipants: null,
         maxWaitlist: null,
@@ -89,6 +90,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
       {
         name: 'Longsword',
         weapon: 'Longsword',
+        color: null,
         penaltyRulesetId: 'pr-1',
         maxParticipants: 8,
         teamDefaultSize: 4,
@@ -122,6 +124,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
       {
         name: 'Longsword',
         weapon: 'Longsword',
+        color: null,
         penaltyRulesetId: 'pr-1',
         maxParticipants: null,
         entrantKind: 'team',
@@ -226,6 +229,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
       {
         name: 'Longsword',
         weapon: 'Longsword',
+        color: null,
         penaltyRulesetId: 'pr-1',
         maxParticipants: 8,
         teamDefaultSize: 3,

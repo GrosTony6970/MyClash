@@ -13,6 +13,7 @@ const FORM: TournamentBasics = {
   name: 'Team Longsword',
   slug: 'team-longsword',
   weapon: null,
+  color: null,
   rulesetCode: 'TF_v1',
   rulesetVersion: '1.0.0',
   penaltyRulesetId: 'pr-1',

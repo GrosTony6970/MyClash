@@ -1,10 +1,10 @@
 /**
- * Shared 16-swatch palette for tournament identity color (the pill
- * shown next to a tournament's name across the admin UI).
+ * The 15 colours a Tournament's identity colour is picked from (the pill shown next to a
+ * tournament's name across the admin UI).
  *
  * Used by:
- *   - The new-tournament wizard's Step 1 Basics (color picker).
- *   - The settings page Display tab.
+ *   - The colour field of `_shared/TournamentFields` (the wizard's first step and the
+ *     Tournament settings tab).
  *   - The tournaments table's pill-class-for helper.
  *
  * Keep in sync with the ColorToken palette in

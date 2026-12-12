@@ -108,7 +108,7 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
   });
 
   it('closes the logo picker', async () => {
-    page = await openTab('scoring-pad');
+    page = await openTab('tournament');
 
     expect(filePicker()).not.toBeNull();
     expect(isClosed(filePicker())).toBe(true);

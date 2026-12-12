@@ -60,7 +60,7 @@ describe('the settings of a Tournament in an archived Event', () => {
   });
 
   it('closes the logo picker itself: a picked file is an upload at once', async () => {
-    page = await openTab('scoring-pad');
+    page = await openTab('tournament');
 
     expect(filePicker()).not.toBeNull();
     expect(isClosed(filePicker())).toBe(true);
