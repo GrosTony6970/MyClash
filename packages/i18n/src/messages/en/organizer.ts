@@ -949,6 +949,12 @@ export const organizer = {
       publishFailedToast: 'Saved as a draft, not published. {reason}',
       publishFailedReason: 'The server could not publish it.',
       draftReadFailed: 'Could not load this tournament.',
+      // "Cancel" once the draft exists: delete it, keep it, or stay.
+      cancelTitle: 'Leave the setup?',
+      cancelBody: 'This tournament is saved as a draft. You can finish it later from the list.',
+      cancelUnsaved: 'The changes you made on this step are not saved. They will be lost.',
+      cancelDelete: 'Delete this draft',
+      cancelKeep: 'Keep it for later',
       rulesetAtOnce: 'Applies at once. Each ruleset brings its own match rules, shown below.',
     },
     settings: {

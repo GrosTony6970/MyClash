@@ -7,6 +7,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { PhaseVenuePicks } from '../../_shared/PhaseVenuePicks';
 import { usePhaseVenues } from '../../_shared/usePhaseVenues';
+import { useDirtyReport } from '../../_shared/useSavedSnapshot';
 import { StepNav, StepTitle } from './StepNav';
 
 const apiUrl = getPublicApiUrl();
@@ -22,16 +23,19 @@ export function Step2Format({
   onBack,
   onNext,
   readOnly,
+  onDirtyChange,
 }: {
   tournamentId: string;
   eventId: string;
   onBack: () => void;
   onNext: () => void;
   readOnly: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
   const toast = useToast();
   const phases = usePhaseVenues(tournamentId, eventId);
+  useDirtyReport(phases.dirty, onDirtyChange);
   const [recording, setRecording] = useState(false);
 
   async function next() {

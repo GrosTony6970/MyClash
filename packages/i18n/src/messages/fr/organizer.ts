@@ -956,6 +956,13 @@ export const organizer = {
       publishFailedToast: 'Enregistré comme brouillon, non publié. {reason}',
       publishFailedReason: 'Le serveur n’a pas pu le publier.',
       draftReadFailed: "Ce tournoi n'a pas pu être chargé.",
+      cancelTitle: 'Quitter la création ?',
+      cancelBody:
+        'Ce tournoi est enregistré comme brouillon. Vous pourrez le terminer plus tard depuis la liste.',
+      cancelUnsaved:
+        'Les modifications faites à cette étape ne sont pas enregistrées. Elles seront perdues.',
+      cancelDelete: 'Supprimer ce brouillon',
+      cancelKeep: 'Le garder pour plus tard',
       rulesetAtOnce:
         "S'applique tout de suite. Chaque règlement apporte ses propres règles des matchs, affichées ci-dessous.",
     },

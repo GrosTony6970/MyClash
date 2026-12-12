@@ -11,6 +11,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { rulesChangeRefusal } from '@/lib/rules-change-refusal';
 import type { EntrantKind } from '../../_shared/entrant-kind';
 import { RulesFormState } from '../../_shared/RulesFormState';
+import { sameForm, useDirtyReport } from '../../_shared/useSavedSnapshot';
 import {
   NEW_TOURNAMENT,
   tournamentCreateBody,
@@ -33,15 +34,17 @@ export function Step1Tournament({
   tournamentId,
   onSaved,
   readOnly,
+  onDirtyChange,
 }: {
   eventId: string;
   /** The draft, once it exists: resumed from the list, or made by this step. */
   tournamentId: string | null;
   onSaved: (id: string) => void;
   readOnly: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
-  const draft = useDraftForm(tournamentId);
+  const draft = useDraftForm(tournamentId, onDirtyChange);
   const { saving, send } = useSendStep(eventId, tournamentId, onSaved);
   const { form } = draft;
 
@@ -124,11 +127,13 @@ function sendStep(
  * (`typedForm`), or the draft's own row. No form before that row is read: a Next over an empty one
  * would clear the draft's weapon, colour and caps.
  */
-function useDraftForm(tournamentId: string | null) {
+function useDraftForm(tournamentId: string | null, onDirtyChange?: (dirty: boolean) => void) {
   const weapons = useWeaponOptions();
   const [form, setForm] = useState<TournamentFieldsValue | null>(
     tournamentId ? null : NEW_TOURNAMENT,
   );
+  const [stored, setStored] = useState(form);
+  useDirtyReport(form !== null && !sameForm(form, stored), onDirtyChange);
   const [failed, setFailed] = useState(false);
   const [weaponPicked, setWeaponPicked] = useState(false);
   const [storedKind, setStoredKind] = useState<EntrantKind>('individual');
@@ -144,6 +149,7 @@ function useDraftForm(tournamentId: string | null) {
         if (!r.ok) return;
         const row = tournamentFormOf(r.data);
         setForm(row.form);
+        setStored(row.form);
         setStoredKind(row.form.entrantKind);
         setEntrantCount(row.entrantCount);
       },

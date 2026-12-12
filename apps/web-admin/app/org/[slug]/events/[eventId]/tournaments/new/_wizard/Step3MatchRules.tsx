@@ -19,6 +19,7 @@ import {
 } from '../../_shared/ruleset-move';
 import { RulesFormState } from '../../_shared/RulesFormState';
 import { useEffectiveRules, type RulesForm, type RulesRow } from '../../_shared/useEffectiveRules';
+import { useDirtyReport } from '../../_shared/useSavedSnapshot';
 import { useRulesetChoices, type Ruleset } from '../../_shared/useRulesetChoices';
 import { RulesChangeElsewhere } from './RulesChangeElsewhere';
 import { StepNav, StepTitle } from './StepNav';
@@ -35,26 +36,20 @@ export function Step3MatchRules({
   onBack,
   onFinish,
   readOnly,
+  onDirtyChange,
 }: {
   tournamentId: string;
   onBack: () => void;
   /** Resolves once the finish (and its publish) has answered: the button stays closed till then. */
   onFinish: (publish: boolean) => Promise<void>;
   readOnly: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
   const [dirty, setDirty] = useState(false);
+  useDirtyReport(dirty, onDirtyChange);
   const rules = useEffectiveRules(tournamentId, MATCH_RULES_FORM, setDirty);
-  const [publish, setPublish] = useState(false);
-  const [finishing, setFinishing] = useState(false);
-
-  async function finish() {
-    // Recorded, not inferred: the step is sent with whatever changed, alone when nothing did.
-    if ((await rules.save({ wizardStep: 3 })) !== 'saved') return;
-    setFinishing(true);
-    await onFinish(publish);
-    setFinishing(false);
-  }
+  const { publish, setPublish, finishing, finish } = useFinish(rules.save, onFinish);
 
   return (
     <div className="space-y-4">
@@ -77,6 +72,23 @@ export function Step3MatchRules({
       </StepNav>
     </div>
   );
+}
+
+/** The step saved, then the wizard's finish, published or not. */
+function useFinish(
+  save: RulesForm<MatchRulesForm>['save'],
+  onFinish: (publish: boolean) => Promise<void>,
+) {
+  const [publish, setPublish] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  async function finish() {
+    // Recorded, not inferred: the step is sent with whatever changed, alone when nothing did.
+    if ((await save({ wizardStep: 3 })) !== 'saved') return;
+    setFinishing(true);
+    await onFinish(publish);
+    setFinishing(false);
+  }
+  return { publish, setPublish, finishing, finish };
 }
 
 function PublishBox({

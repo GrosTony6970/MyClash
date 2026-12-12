@@ -3,10 +3,11 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AdminPageHeader, useToast } from '@myclash/ui';
+import { AdminPageHeader, useLeaveGuard, useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useEventStatus } from '../../../_hooks/useEventStatus';
+import { CancelWizard } from './CancelWizard';
 import { Step1Tournament } from './Step1Tournament';
 import { Step2Format } from './Step2Format';
 import { Step3MatchRules } from './Step3MatchRules';
@@ -32,6 +33,9 @@ export function WizardShell({ slug, eventId, initialTournamentId, initialStep }:
   const [step, setStep] = useState<Step>(initialStep);
   // An archived Event: the server refuses every save of the wizard (ruling 377).
   const { isReadOnly: readOnly } = useEventStatus(eventId);
+  // The open step holds edits not saved: a step back, a link and closing the browser tab ask first.
+  const [dirty, setDirty] = useState(false);
+  const { askToLeave, confirmDialog } = useLeaveGuard(dirty, { t, navigate: router.push });
   const publish = usePublish();
   const list = `/org/${slug}/events/${eventId}/tournaments`;
 
@@ -40,6 +44,9 @@ export function WizardShell({ slug, eventId, initialTournamentId, initialStep }:
     window.history.replaceState(null, '', `${window.location.pathname}?id=${id}&step=${next}`);
     setTournamentId(id);
     setStep(next);
+  }
+  async function goTo(passed: Step) {
+    if (await askToLeave()) setStep(passed);
   }
   async function finish(id: string, andPublish: boolean) {
     await publish(id, andPublish);
@@ -52,22 +59,18 @@ export function WizardShell({ slug, eventId, initialTournamentId, initialStep }:
         eyebrow={t('organizer.tournaments.wizard.eyebrow')}
         title={t('organizer.tournaments.wizard.title')}
       />
-      <StepIndicator step={step} onStep={setStep} />
+      <StepIndicator step={step} onStep={(passed) => void goTo(passed)} />
       <div className="rounded-lg border border-border bg-surface p-6 shadow-sm">
         <OpenStep
           {...{ step, eventId, tournamentId, readOnly }}
-          onStep={setStep}
+          onStep={(passed) => void goTo(passed)}
+          onDirtyChange={setDirty}
           onOpen={open}
           onFinish={finish}
         />
       </div>
-      <button
-        type="button"
-        onClick={() => router.push(list)}
-        className="mt-4 text-xs text-muted hover:text-foreground-secondary"
-      >
-        {t('actions.cancel')}
-      </button>
+      <CancelWizard {...{ tournamentId, dirty, readOnly, list }} />
+      {confirmDialog}
     </main>
   );
 }
@@ -81,6 +84,7 @@ function OpenStep({
   onStep,
   onOpen,
   onFinish,
+  onDirtyChange,
 }: {
   step: Step;
   eventId: string;
@@ -91,16 +95,18 @@ function OpenStep({
   /** On, once the step before is saved. */
   onOpen: (id: string, step: Step) => void;
   onFinish: (id: string, publish: boolean) => Promise<void>;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
+  const shared = { readOnly, onDirtyChange };
   if (step === 1 || !tournamentId) {
     return (
-      <Step1Tournament {...{ eventId, tournamentId, readOnly }} onSaved={(id) => onOpen(id, 2)} />
+      <Step1Tournament {...{ eventId, tournamentId, ...shared }} onSaved={(id) => onOpen(id, 2)} />
     );
   }
   if (step === 2) {
     return (
       <Step2Format
-        {...{ eventId, tournamentId, readOnly }}
+        {...{ eventId, tournamentId, ...shared }}
         onBack={() => onStep(1)}
         onNext={() => onOpen(tournamentId, 3)}
       />
@@ -108,7 +114,7 @@ function OpenStep({
   }
   return (
     <Step3MatchRules
-      {...{ tournamentId, readOnly }}
+      {...{ tournamentId, ...shared }}
       onBack={() => onStep(2)}
       onFinish={(publish) => onFinish(tournamentId, publish)}
     />
