@@ -980,6 +980,8 @@ export const organizer = {
         scoringPad: "Tablette d'arbitrage",
         rulesetValues: 'Valeurs du règlement',
       },
+      rulesetValuesNone:
+        "Ce règlement n'a pas de valeurs propres à régler. Les règles des matchs sont dans l'onglet Règles des matchs.",
       forfeitFold: 'Forfaits et cartons noirs',
       rulesetMoveTitle: 'Changer le règlement ?',
       rulesetMoveBody:

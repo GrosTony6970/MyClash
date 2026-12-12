@@ -9,7 +9,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { TournamentTab } from './_components/TournamentTab';
 import { MatchRulesTab } from './_components/MatchRulesTab';
 import { ScoringPadTab } from './_components/ScoringPadTab';
-import { AdvancedTab } from './_components/AdvancedTab';
+import { RulesetValuesTab } from './_components/RulesetValuesTab';
 import { LocksTab } from './_components/LocksTab';
 import { RecapTab } from './_components/RecapTab';
 import { RulesetDriftBanner } from './_components/RulesetDriftBanner';
@@ -156,7 +156,7 @@ export default function TournamentSettingsPage() {
           {active === 'scoring-pad' && (
             <ScoringPadTab {...tab} onOpenMatchRules={() => void selectTab('match-rules')} />
           )}
-          {active === 'ruleset-values' && <AdvancedTab {...tab} />}
+          {active === 'ruleset-values' && <RulesetValuesTab {...tab} />}
           {active === 'locks' && <LocksTab {...tab} />}
           {active === 'recap' && (
             <RecapTab tournamentId={params.tournamentId} closedWhy={adminOnly} />

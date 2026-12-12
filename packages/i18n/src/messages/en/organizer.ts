@@ -975,6 +975,9 @@ export const organizer = {
         scoringPad: 'Scoring pad',
         rulesetValues: 'Ruleset values',
       },
+      // The Ruleset values tab, for a ruleset that has none (any but TF v1 and its copies).
+      rulesetValuesNone:
+        'This ruleset has no values of its own to set. The match rules are on the Match rules tab.',
       // The Match rules tab: its forfeit fold, and the question before a ruleset move drops edits.
       forfeitFold: 'Forfeits and black cards',
       rulesetMoveTitle: 'Change the ruleset?',

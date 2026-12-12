@@ -80,7 +80,6 @@ export function Step4Advanced({
       <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
         {t('organizer.tournaments.wizard.advanced')}
       </h2>
-      <p className="text-xs text-muted">{t('admin.orgTournaments.advancedWizardHint')}</p>
 
       <div className="rounded-md border border-border p-4">
         <TournamentVenuesEditor

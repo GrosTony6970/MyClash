@@ -11,9 +11,9 @@ import { useTabRules } from './useTabRules';
 /**
  * TF_v1's own settings in force (`effectiveRules.tf`), for TF_v1 and a fork of it, and a Save of
  * only what the organiser changed (operator rulings 43, 46, 48, 52). A ruleset whose engine is
- * not TF_v1's has none: the API answers `tf: null`, and the tab shows no controls.
+ * not TF_v1's has none: the API answers `tf: null`, and the tab says so, with nothing to save.
  */
-export function AdvancedTab({ tournamentId, readOnly, readOnlyWhy, ...props }: TabProps) {
+export function RulesetValuesTab({ tournamentId, readOnly, readOnlyWhy, ...props }: TabProps) {
   const { t } = useI18n();
   const rules = useTabRules(tournamentId, TF_FORM, props);
   const { customise, customising, confirmDialog } = useCustomiseFormat(tournamentId, rules.reload);
@@ -26,19 +26,23 @@ export function AdvancedTab({ tournamentId, readOnly, readOnlyWhy, ...props }: T
         {t('organizer.tournaments.settings.tabs.rulesetValues')}
       </h2>
 
-      {rules.form ? (
+      {!rules.form && <RulesFormState status={rules.status} onRetry={rules.reload} />}
+      {rules.form && !tf && (
+        <p className="text-sm text-muted">
+          {t('organizer.tournaments.settings.rulesetValuesNone')}
+        </p>
+      )}
+      {tf && (
         <>
-          {tf && (
-            <TfRulesetControls
-              tf={tf}
-              start={start}
-              onChange={(next) => rules.setForm({ tf: next })}
-              locked={rules.row?.['ruleset_is_system'] !== false}
-              onCustomise={() => void customise()}
-              customising={customising}
-              readOnly={readOnly}
-            />
-          )}
+          <TfRulesetControls
+            tf={tf}
+            start={start}
+            onChange={(next) => rules.setForm({ tf: next })}
+            locked={rules.row?.['ruleset_is_system'] !== false}
+            onCustomise={() => void customise()}
+            customising={customising}
+            readOnly={readOnly}
+          />
 
           <button
             type="button"
@@ -50,8 +54,6 @@ export function AdvancedTab({ tournamentId, readOnly, readOnlyWhy, ...props }: T
             {rules.saving ? t('common.saving') : t('organizer.tournaments.settings.save')}
           </button>
         </>
-      ) : (
-        <RulesFormState status={rules.status} onRetry={rules.reload} />
       )}
       {confirmDialog}
       {rules.auditDialog}

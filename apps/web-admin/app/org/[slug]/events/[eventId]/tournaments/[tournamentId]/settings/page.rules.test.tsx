@@ -6,6 +6,7 @@ import { type } from '../../../archived-page.fixtures';
 import { button, EFFECTIVE_RULES } from './page.fixtures';
 import {
   control,
+  hasSave,
   labelled,
   openTab,
   rowOf,
@@ -322,7 +323,7 @@ describe('the Display tab', () => {
   });
 });
 
-describe('the Advanced tab', () => {
+describe('the Ruleset values tab', () => {
   const ruleRow = { ruleset_is_system: false };
 
   it('shows no forfeit rule: the penalty ruleset owns them (rulings 63, 68)', async () => {
@@ -354,11 +355,10 @@ describe('the Advanced tab', () => {
     expect(document.getElementById(labelled('Win bonus').htmlFor)?.tagName).toBe('INPUT');
   });
 
-  it('shows no TF_v1 controls for a ruleset whose engine is not TF_v1, and sends nothing', async () => {
+  it('says a ruleset whose engine is not TF_v1 has no values, and offers no Save', async () => {
     opened = await openTab('ruleset-values', { effectiveRules: { tf: null } });
     expect(document.body.textContent).not.toContain('Win bonus');
-    await save();
-    expect(opened.saved).toEqual([]);
-    expect(noChanges()).toBe(true);
+    expect(document.body.textContent).toContain('This ruleset has no values of its own to set.');
+    expect(hasSave()).toBe(false);
   });
 });

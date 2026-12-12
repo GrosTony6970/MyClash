@@ -476,8 +476,6 @@ export const admin = {
     matchFormatHint:
       'Defaults come from the ruleset. Any value you change here is stored as a per-tournament override; use the Reset link to restore the ruleset default.',
     settingsSectionsNav: 'Settings sections',
-    advancedWizardHint:
-      'These values come from the ruleset and can be overridden per tournament. Auto-lock is now configured separately from the tournament settings page after creation.',
     draftStep: 'Draft — step {step} of 4',
   },
   // A change to a Tournament's scoring rules: the confirmation dialog, and the API's refusals by

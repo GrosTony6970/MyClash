@@ -483,8 +483,6 @@ export const admin = {
     matchFormatHint:
       'Les valeurs par défaut proviennent du jeu de règles. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez le lien Réinitialiser pour rétablir la valeur par défaut du jeu de règles.',
     settingsSectionsNav: 'Sections de réglages',
-    advancedWizardHint:
-      'Ces valeurs proviennent du jeu de règles et peuvent être surchargées par tournoi. Le verrouillage automatique se configure désormais séparément depuis la page de réglages du tournoi après la création.',
     draftStep: 'Brouillon — étape {step} sur 4',
   },
   // A change to a Tournament's scoring rules: the confirmation dialog, and the API's refusals by
