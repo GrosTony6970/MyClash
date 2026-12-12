@@ -13,7 +13,7 @@ import { aMatch, readMatch } from './_pad';
  * an organiser CHANGES those rules for one Tournament, nor the audit a change
  * needs once the Tournament has started. This spec does, on one Match:
  *
- *   1. before any bout runs, the Basics tab saves a changed injury rule — a loss
+ *   1. before any bout runs, the Match rules tab saves a changed injury rule — a loss
  *      at 9 for the opponent, the fighter continues — and no disqualification
  *      count, and the rules in force read them back;
  *   2. once a bout runs, the same Save is refused until the organiser gives a
@@ -46,7 +46,7 @@ interface ForfeitRulesInForce {
 test.describe('forfeit settings', () => {
   test.skip(!FORFEIT, 'set E2E_FORFEIT=1 to set forfeit rules on screen and decide a forfeit');
 
-  test('a rule saved on the Basics tab, then changed under audit, decides the forfeit', async ({
+  test('a rule saved on the Match rules tab, then changed under audit, decides the forfeit', async ({
     page,
     request,
   }) => {
@@ -55,10 +55,12 @@ test.describe('forfeit settings', () => {
     const { orgSlug, eventId, eventSlug, baseURL } = runContext();
     const match = await aMatch(api, 'forfeit-rules');
     const tournamentName = 'Pad forfeit-rules';
-    const settingsUrl = `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${match.tournamentId}/settings#tournament`;
+    const settingsUrl = `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${match.tournamentId}/settings#match-rules`;
 
     // ── 1. Before any bout runs, a plain Save ─────────────────────────────
+    // The fold opens by itself only once the Tournament stores a change: none yet.
     await page.goto(settingsUrl);
+    await page.getByRole('button', { name: 'Forfeits and black cards' }).click({ timeout: 30_000 });
     await expect(page.getByTestId('forfeit-injury-outcome')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('forfeit-injury-outcome').selectOption('fixed_loss');
     await page.getByTestId('forfeit-injury-score').fill(String(FIRST_SCORE));
@@ -69,7 +71,7 @@ test.describe('forfeit settings', () => {
     await expect
       .poll(async () => (await rulesInForce(api, match.tournamentId)).inForce, {
         timeout: 20_000,
-        message: 'the Basics tab must store the changed injury rule',
+        message: 'the Match rules tab must store the changed injury rule',
       })
       .toMatchObject({
         reasons: {

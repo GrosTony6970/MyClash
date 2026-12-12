@@ -1297,7 +1297,7 @@ of the bracket says afterwards:
 ## Forfeit rules, set on screen and audited (opt-in)
 
 `E2E_FORFEIT=1 pnpm test:e2e:prod tests/e2e/45-forfeit-settings.spec.ts` drives
-the organiser's forfeit rules on a Tournament's Basics tab, on one Match of the
+the organiser's forfeit rules on a Tournament's Match rules tab, on one Match of the
 shared Event:
 
 | step       | what it proves                                                                                          |
