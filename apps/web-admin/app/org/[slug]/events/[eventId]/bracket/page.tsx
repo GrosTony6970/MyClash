@@ -1390,7 +1390,7 @@ export default function BracketPage() {
                 // that exists in two languages.
                 data-drift-state={bracket.seedingDrift?.state}
               >
-                <p className="text-xs font-medium text-warning">
+                <p role="status" className="text-xs font-medium text-warning">
                   ⚠ {t(driftBanner.headline.key, driftBanner.headline.values)}
                 </p>
                 {driftBanner.remedies.map((remedy) => (
@@ -1408,7 +1408,11 @@ export default function BracketPage() {
             {/* The places a fill left empty, from the read: the automatic re-fill's count shows
                 too. The page is the only place that says it, no notice (ruling 1395). */}
             {(bracket.emptySeats ?? 0) > 0 && (
-              <p className="mb-4 text-xs font-medium text-warning" data-testid="places-empty">
+              <p
+                role="status"
+                className="mb-4 text-xs font-medium text-warning"
+                data-testid="places-empty"
+              >
                 ⚠ {t('organizer.bracket.placesEmpty', { count: bracket.emptySeats })}
               </p>
             )}
@@ -1463,7 +1467,7 @@ export default function BracketPage() {
                 before the click. */}
             <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-sm">
               {bracket.poolsCompleted === false && (
-                <p className="text-xs font-medium text-warning">
+                <p role="status" className="text-xs font-medium text-warning">
                   ⚠ {t('organizer.bracket.autoPopulatePoolsNotFinished')}
                 </p>
               )}
@@ -1512,8 +1516,18 @@ export default function BracketPage() {
                 >
                   {populating ? '…' : t('organizer.bracket.autoPopulateButton')}
                 </button>
-                {populateMessage && <span className="text-xs text-success">{populateMessage}</span>}
-                {populateWarning && <span className="text-xs text-warning">{populateWarning}</span>}
+                {/* Statuses, as `PageAlert` draws a success: a screen reader hears the fill's
+                    answer without moving there. */}
+                {populateMessage && (
+                  <span role="status" className="text-xs text-success">
+                    {populateMessage}
+                  </span>
+                )}
+                {populateWarning && (
+                  <span role="status" className="text-xs text-warning">
+                    {populateWarning}
+                  </span>
+                )}
               </div>
             </div>
             {bracket.phaseType === 'double_elim' && (
