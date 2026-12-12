@@ -21,6 +21,7 @@ import {
   outTiersOf,
   seatCountOf,
   seatedSidesOf,
+  seedLayoutOfRows,
   seatRanking,
   seatRankingInTiers,
   skipAppliesTo,
@@ -131,6 +132,31 @@ describe('seatCountOf and seatedSidesOf', () => {
 
   it('names who holds a seeded side', () => {
     expect([...seatedSidesOf(SLOTS)]).toEqual(['anna', 'dan', 'ben']);
+  });
+});
+
+describe('seedLayoutOfRows: the fill’s and the drift’s one reading of the slots', () => {
+  it('a play-in of 10 as stored: the layout of its slots, seeds 1 and 2 in opposite halves', () => {
+    const slots = singleElimBracket(10).slots.filter((s) => s.round <= 1);
+    const layout = seedLayoutOfRows(
+      slots.map((s) => ({
+        round: s.round,
+        position: s.position,
+        source_a_ref: s.homeSource,
+        source_b_ref: s.awaySource,
+      })),
+    );
+    expect(layout).toEqual(
+      seedLayoutOf(
+        slots.map((s) => ({
+          round: s.round,
+          position: s.position,
+          sourceARef: s.homeSource,
+          sourceBRef: s.awaySource,
+        })),
+      ),
+    );
+    expect([layout.halfOf.get(1), layout.halfOf.get(2)]).toEqual(['top', 'bottom']);
   });
 });
 

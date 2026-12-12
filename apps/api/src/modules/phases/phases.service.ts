@@ -83,6 +83,7 @@ import {
   seatCountOf,
   seatByPoolPlace,
   seatedSidesOf,
+  seedLayoutOfRows,
   seatRankingInTiers,
   skipAppliesTo,
   type OutTiers,
@@ -133,7 +134,6 @@ import {
   diffR1SeedingPlan,
   parseSeed,
   seedingSourceKind,
-  seedLayoutOf,
   type RankedEntrant,
   type SeedLayout,
 } from '@myclash/rules/results';
@@ -1200,14 +1200,7 @@ export class PhasesService {
     const resolved = await this.resolveSeedingRankings(tournamentId, {
       strategy,
       seedingMode,
-      layout: seedLayoutOf(
-        slots.map((s) => ({
-          round: s.stored.round,
-          position: s.position,
-          sourceARef: s.stored.source_a_ref,
-          sourceBRef: s.stored.source_b_ref,
-        })),
-      ),
+      layout: seedLayoutOfRows(slots.map((s) => s.stored)),
       // A reseed draws fresh: the organiser pressing it asks for a new draw, not a replay.
       randomSeed: options.strategy
         ? undefined
@@ -2398,14 +2391,7 @@ export class PhasesService {
       strategy: input.strategy,
       seedingMode: input.seedingMode,
       // The fill's layout, from the same slots: the drift reproduces its placement (Call 11).
-      layout: seedLayoutOf(
-        roundsOneAndZero.map((slot) => ({
-          round: slot.round,
-          position: slot.position,
-          sourceARef: slot.source_a_ref,
-          sourceBRef: slot.source_b_ref,
-        })),
-      ),
+      layout: seedLayoutOfRows(roundsOneAndZero),
       randomSeed: input.randomSeed,
       perPool: input.perPool,
       kind: storedKind(input.entrantKind),

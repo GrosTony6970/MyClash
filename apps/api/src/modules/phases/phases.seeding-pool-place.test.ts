@@ -6,7 +6,8 @@
  * base answered. Each 1394 world also says what "next in order" would answer: the first order
  * closed up without her, the reading 1394 refused.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { warningsOf } from '../../common/testing/quiet-failed-calls';
 import { selectsFor } from '../../common/testing/supabase-chain';
 import {
   BEFORE_MADE,
@@ -215,6 +216,14 @@ describe('a double-elimination bracket moves nobody (ruling 1354)', () => {
 });
 
 describe('the drift check reproduces the fill (Call 11)', () => {
+  // The fixture's bouts hold no rules copy, so the bracket read's list warns: kept, not printed,
+  // and every line is that warning.
+  const COPYLESS = /^Bout \S+ holds no copy of its rules: listed with no duels$/;
+  let warnings: () => string[] = () => [];
+  beforeEach(() => {
+    warnings = warningsOf('ListBoard');
+  });
+  afterEach(() => vi.restoreAllMocks());
   it.each([
     ['the next in line', STORY.nextInLine, buttonByPlace, BY_PLACE],
     ['W1', STORY.w1, refill, STORY.w1.config],
@@ -229,5 +238,6 @@ describe('the drift check reproduces the fill (Call 11)', () => {
     const after = seedingWorld({ ...setup, config, slots: slotsAfter(filled.db, setup.size) });
     const bracket = await after.service.getTournamentBracket(T);
     expect(bracket!.seedingDrift).toMatchObject({ state: 'fresh', changedSlotIds: [] });
+    expect(warnings().filter((line) => !COPYLESS.test(line))).toEqual([]);
   });
 });

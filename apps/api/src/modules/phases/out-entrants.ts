@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildCrossPoolSnakeRanking,
   placePoolQualifiers,
+  seedLayoutOf,
   type PoolRanking,
   type RankedEntrant,
   type SeedLayout,
@@ -202,6 +203,26 @@ export function seatCountOf(slots: readonly SeedSides[]): number {
   return slots.reduce(
     (count, slot) => count + (slot.seedA !== null ? 1 : 0) + (slot.seedB !== null ? 1 : 0),
     0,
+  );
+}
+
+/** A round-0 or round-1 `bracket_slots` row, the columns the seed layout reads. */
+interface LayoutRow {
+  round: number;
+  position: number;
+  source_a_ref: string | null;
+  source_b_ref: string | null;
+}
+
+/** The seed layout of these slot rows: the fill's and the drift's one reading (Call 11). */
+export function seedLayoutOfRows(rows: readonly LayoutRow[]): SeedLayout {
+  return seedLayoutOf(
+    rows.map((row) => ({
+      round: row.round,
+      position: row.position,
+      sourceARef: row.source_a_ref,
+      sourceBRef: row.source_b_ref,
+    })),
   );
 }
 
