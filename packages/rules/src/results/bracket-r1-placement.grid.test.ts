@@ -310,7 +310,13 @@ function check(sizes: number[], bracket: Bracket, missed: string[]) {
   }
 }
 
-describe('placePoolQualifiers over the grid: the best score inside places', () => {
+// Each grid test's time limit. The grid is heavy on purpose: "4 Pools of every size" checks
+// 12,848 cases (0.5 s alone on a dev machine) and ran 5.1-5.6 s on CI (run 48982658254, both
+// in the plain run under a non-UTC timezone and under coverage), past vitest's 5 s default;
+// the whole file took 14 s there. 60 s leaves ten times CI's measure.
+const GRID_LIMIT = { timeout: 60_000 };
+
+describe('placePoolQualifiers over the grid: the best score inside places', GRID_LIMIT, () => {
   const regular = brackets(32);
   for (let count = 2; count <= 8; count++) {
     it(`${count} Pools, regular shapes, 4-32 seats`, () => {
