@@ -13,7 +13,8 @@ import {
   selectsFor,
   writesTo,
 } from '../../common/testing/supabase-chain';
-import { FOUR, seat, seedingWorld, slotWrites, T } from './phases.seeding-out.fixtures';
+import { FOUR, seedingWorld, T } from './phases.seeding-out.fixtures';
+import { seat, slotWrites } from './phases.seeding-writes.fixtures';
 
 type World = ReturnType<typeof seedingWorld>;
 

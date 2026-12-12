@@ -2,8 +2,6 @@ import { vi } from 'vitest';
 import { doubleElimBracket, singleElimBracket } from '@myclash/rules/scheduling';
 import {
   mockSupabase,
-  scopedTo,
-  writesTo,
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
@@ -77,6 +75,7 @@ export function r1Slots(
 /**
  * Each slot's placeholder bout, not started unless `running` names it: side `a` red, side `b`
  * blue, or the other way round where `swapped` names the slot (0294 swaps the bout, not its slot).
+ * Each holds its rules copy, as every bout does (0229), embedded as the bracket read reads it.
  */
 export const boutsOf = (
   slots: readonly SupabaseRow[],
@@ -97,6 +96,7 @@ export const boutsOf = (
       blue_team_id: slot[`team_${blue}_id`] ?? null,
       red_score: 0,
       blue_score: 0,
+      match_rules: { ruleset_config: {} },
     };
   });
 
@@ -340,60 +340,3 @@ export function seedingWorld(setup: Setup) {
   );
   return { db, service };
 }
-
-type Db = ReturnType<typeof seedingWorld>['db'];
-
-/** The first-round slots of a bracket of `size` as a story's fill left them: what it wrote. */
-export function slotsAfter(db: Db, size: number): SupabaseRow[] {
-  const written = new Map(
-    writesTo(db, 'bracket_slots').map((write) => [scopedTo(write, 'id'), write.row as SupabaseRow]),
-  );
-  return r1Slots(size).map((slot) => ({ ...slot, ...written.get(slot['id']) }));
-}
-
-/** One slot write as the fill makes it: both columns of each side, the team ones cleared. */
-export const seat = (slotId: string, a: string | null, b: string | null) => [
-  slotId,
-  { registration_a_id: a, team_a_id: null, registration_b_id: b, team_b_id: null },
-];
-
-/** The slot writes of the story, in order, each with the slot it scoped. */
-export const slotWrites = (db: Db) =>
-  writesTo(db, 'bracket_slots').map((write) => [scopedTo(write, 'id'), write.row]);
-
-/** A bracket of 8 seeded by the overall rank, nobody out: the base's plan. */
-export const BASE_8 = [
-  seat('slot-1', 'anna', 'hana'),
-  seat('slot-2', 'dan', 'eve'),
-  seat('slot-3', 'ben', 'gus'),
-  seat('slot-4', 'chloe', 'fanny'),
-];
-/** Anna (1st) replaced: Ben 1 … Ivan 8. */
-export const ANNA_REPLACED = [
-  seat('slot-1', 'ben', 'ivan'),
-  seat('slot-2', 'eve', 'fanny'),
-  seat('slot-3', 'chloe', 'hana'),
-  seat('slot-4', 'dan', 'gus'),
-];
-/** Ben (2nd) replaced: Chloé takes seed 2, every seed below moves up one, Ivan 8. */
-export const BEN_REPLACED = [
-  seat('slot-1', 'anna', 'ivan'),
-  seat('slot-2', 'eve', 'fanny'),
-  seat('slot-3', 'chloe', 'hana'),
-  seat('slot-4', 'dan', 'gus'),
-];
-/** Chloé (3rd) replaced: Dan takes seed 3, every seed below moves up one, Ivan 8. */
-export const CHLOE_REPLACED = [
-  seat('slot-1', 'anna', 'ivan'),
-  seat('slot-2', 'eve', 'fanny'),
-  seat('slot-3', 'ben', 'hana'),
-  seat('slot-4', 'dan', 'gus'),
-];
-/** One slot write of a team bracket: the team columns, the Registration ones cleared. */
-export const teamSeat = (slotId: string, a: string | null, b: string | null) => [
-  slotId,
-  { registration_a_id: null, team_a_id: a, registration_b_id: null, team_b_id: b },
-];
-
-/** A bracket of 4 for Anna, Ben, Chloé, Dan: the base's plan. */
-export const BASE_4 = [seat('slot-1', 'anna', 'dan'), seat('slot-2', 'ben', 'chloe')];

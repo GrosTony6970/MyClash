@@ -9,14 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { filtersFor, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
-import {
-  BEFORE_MADE,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-  teamSeat,
-} from './phases.seeding-out.fixtures';
+import { BEFORE_MADE, seedingWorld, T } from './phases.seeding-out.fixtures';
+import { slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
 
 type World = ReturnType<typeof seedingWorld>;
 

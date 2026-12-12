@@ -10,17 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { queriedTables, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import type { SeedingStrategy } from './dto/reseed-bracket.dto';
 import { byeWorld } from './phases.bye-follow.fixtures';
-import {
-  BASE_8,
-  FIELD,
-  FOUR,
-  seat,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-  teamSeat,
-} from './phases.seeding-out.fixtures';
+import { FIELD, FOUR, seedingWorld, T } from './phases.seeding-out.fixtures';
+import { BASE_8, seat, slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
 
 type Setup = Parameters<typeof seedingWorld>[0];
 type World = Pick<ReturnType<typeof seedingWorld>, 'db' | 'service'>;

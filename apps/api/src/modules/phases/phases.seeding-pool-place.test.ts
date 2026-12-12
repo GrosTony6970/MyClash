@@ -9,16 +9,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { warningsOf } from '../../common/testing/quiet-failed-calls';
 import { selectsFor } from '../../common/testing/supabase-chain';
-import {
-  BEFORE_MADE,
-  FIELD,
-  seat,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-  teamSeat,
-} from './phases.seeding-out.fixtures';
+import { BEFORE_MADE, FIELD, seedingWorld, T } from './phases.seeding-out.fixtures';
+import { seat, slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
 
 type Setup = Parameters<typeof seedingWorld>[0];
 type World = ReturnType<typeof seedingWorld>;
@@ -216,9 +208,7 @@ describe('a double-elimination bracket moves nobody (ruling 1354)', () => {
 });
 
 describe('the drift check reproduces the fill (Call 11)', () => {
-  // The fixture's bouts hold no rules copy, so the bracket read's list warns: kept, not printed,
-  // and every line is that warning.
-  const COPYLESS = /^Bout \S+ holds no copy of its rules: listed with no duels$/;
+  // The fixture's bouts hold their rules copy, so the bracket read's list warns nothing.
   let warnings: () => string[] = () => [];
   beforeEach(() => {
     warnings = warningsOf('ListBoard');
@@ -238,6 +228,6 @@ describe('the drift check reproduces the fill (Call 11)', () => {
     const after = seedingWorld({ ...setup, config, slots: slotsAfter(filled.db, setup.size) });
     const bracket = await after.service.getTournamentBracket(T);
     expect(bracket!.seedingDrift).toMatchObject({ state: 'fresh', changedSlotIds: [] });
-    expect(warnings().filter((line) => !COPYLESS.test(line))).toEqual([]);
+    expect(warnings()).toEqual([]);
   });
 });

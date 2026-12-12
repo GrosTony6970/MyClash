@@ -11,14 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { singleElimBracket } from '@myclash/rules/scheduling';
 import { queriedTables, writesTo } from '../../common/testing/supabase-chain';
-import {
-  FOUR,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-  without,
-} from './phases.seeding-out.fixtures';
+import { FOUR, seedingWorld, T, without } from './phases.seeding-out.fixtures';
+import { slotsAfter, slotWrites } from './phases.seeding-writes.fixtures';
 
 type Setup = Parameters<typeof seedingWorld>[0];
 type World = ReturnType<typeof seedingWorld>;

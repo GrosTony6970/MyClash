@@ -6,15 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { queriedTables, selectsFor } from '../../common/testing/supabase-chain';
-import {
-  FIELD,
-  FOUR,
-  r1Slots,
-  seedingWorld,
-  slotsAfter,
-  T,
-  without,
-} from './phases.seeding-out.fixtures';
+import { FIELD, FOUR, r1Slots, seedingWorld, T, without } from './phases.seeding-out.fixtures';
+import { slotsAfter } from './phases.seeding-writes.fixtures';
 
 const ALL_FOUR = ['slot-1', 'slot-2', 'slot-3', 'slot-4'];
 

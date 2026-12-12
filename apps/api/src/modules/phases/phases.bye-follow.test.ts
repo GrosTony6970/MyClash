@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { scopedTo, writesTo } from '../../common/testing/supabase-chain';
-import { FIELD, T, seat, slotWrites } from './phases.seeding-out.fixtures';
+import { FIELD, T } from './phases.seeding-out.fixtures';
+import { seat, slotWrites } from './phases.seeding-writes.fixtures';
 import { byeWorld } from './phases.bye-follow.fixtures';
 
 type World = ReturnType<typeof byeWorld>;

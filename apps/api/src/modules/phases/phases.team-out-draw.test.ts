@@ -18,14 +18,8 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { withStampedRules } from './match-rules.fixtures';
-import {
-  BEFORE_MADE,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-  teamSeat,
-} from './phases.seeding-out.fixtures';
+import { BEFORE_MADE, seedingWorld, T } from './phases.seeding-out.fixtures';
+import { slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
 import { PhasesService } from './phases.service';
 
 type World = ReturnType<typeof seedingWorld>;

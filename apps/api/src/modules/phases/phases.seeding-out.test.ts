@@ -14,22 +14,24 @@ import {
   writesTo,
 } from '../../common/testing/supabase-chain';
 import {
-  ANNA_REPLACED,
-  BASE_4,
-  BASE_8,
   BEFORE_MADE,
-  BEN_REPLACED,
-  CHLOE_REPLACED,
   FIELD,
   FOUR,
   r1Slots,
-  seat,
   seedingWorld,
-  slotsAfter,
-  slotWrites,
   T,
   without,
 } from './phases.seeding-out.fixtures';
+import {
+  ANNA_REPLACED,
+  BASE_4,
+  BASE_8,
+  BEN_REPLACED,
+  CHLOE_REPLACED,
+  seat,
+  slotsAfter,
+  slotWrites,
+} from './phases.seeding-writes.fixtures';
 
 type World = ReturnType<typeof seedingWorld>;
 

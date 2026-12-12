@@ -127,6 +127,9 @@
     // The bracket seeded by Pool rank while a Fighter is out (slice 8, D5), shared by its two
     // test files. It imports vitest.
     "src/modules/phases/phases.seeding-out.fixtures.ts",
+    // What those stories' fills wrote and the writes they expect, split out when the world reached
+    // the 400-line cap. Imported by tests and nothing else.
+    "src/modules/phases/phases.seeding-writes.fixtures.ts",
     // A fill whose byes advance for real, over a double that applies its slot writes (slice 10,
     // S2), shared by the fill's story tests. It imports vitest.
     "src/modules/phases/phases.bye-follow.fixtures.ts",

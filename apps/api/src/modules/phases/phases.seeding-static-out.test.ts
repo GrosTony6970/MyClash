@@ -16,17 +16,8 @@ import {
 } from '../../common/testing/supabase-chain';
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
-import {
-  BASE_4,
-  BEFORE_MADE,
-  FIELD,
-  FOUR,
-  seat,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-} from './phases.seeding-out.fixtures';
+import { BEFORE_MADE, FIELD, FOUR, seedingWorld, T } from './phases.seeding-out.fixtures';
+import { BASE_4, seat, slotsAfter, slotWrites } from './phases.seeding-writes.fixtures';
 
 type World = ReturnType<typeof seedingWorld>;
 

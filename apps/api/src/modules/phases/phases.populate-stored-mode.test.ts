@@ -9,15 +9,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { queriedTables, selectsFor, writesTo } from '../../common/testing/supabase-chain';
-import {
-  BASE_8,
-  seat,
-  seedingWorld,
-  slotsAfter,
-  slotWrites,
-  T,
-  teamSeat,
-} from './phases.seeding-out.fixtures';
+import { seedingWorld, T } from './phases.seeding-out.fixtures';
+import { BASE_8, seat, slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
 
 const POOLS = [
   ['anna', 'ben', 'chloe', 'dan'],
