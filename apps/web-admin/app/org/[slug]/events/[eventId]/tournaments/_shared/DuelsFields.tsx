@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { mostDuelsOf } from '@myclash/types';
 import { duelsRefusal } from '@myclash/types/team-duels';
@@ -16,8 +16,8 @@ import { isTeam, swapRefused, type SwapRules } from './TeamSwapFields';
  * and whether it fights every duel, the length hint, the HEMA Ratings line and the seats warning.
  *
  * The settings never change another setting for the organiser (call 38). While duels are on and
- * every phase's best-of is 1, the best-of selectors (`children`, the surface's own) are hidden: a
- * duel is one round. A best-of above 1 stays shown beside the refusal words, and the save waits
+ * every phase's best-of is 1, the per-phase grid hides its Rounds row (`bestOfHidden`): a duel is
+ * one round. A best-of above 1 stays shown beside the refusal words, and the save waits
  * (`teamRulesHeld`); a swap rule beside duels shows its own refusal (`swap_with_duels`).
  */
 
@@ -57,54 +57,43 @@ export const teamRulesHeld = (rules: SwapRules, venues: boolean): boolean =>
   swapRefused(rules, venues) || duelsRefused(rules);
 
 /** Whether the best-of selectors are hidden (call 38): duels on, and every phase's best-of 1. */
-const bestOfHidden = (form: WizardMatchFormat): boolean =>
+export const bestOfHidden = (form: WizardMatchFormat): boolean =>
   form.teamDuels !== null && PHASES.every((phase) => form.bestOf[phase] === 1);
 
-/** The section, then the surface's best-of selectors (`children`) unless duels hide them. */
-export function DuelsFields({
-  rules,
-  tournamentId,
-  children,
-}: {
-  rules: SwapRules;
-  tournamentId: string;
-  children: ReactNode;
-}) {
+/** The section, on a team Tournament only. */
+export function DuelsFields({ rules, tournamentId }: { rules: SwapRules; tournamentId: string }) {
   const { t } = useI18n();
   const id = useId();
   const { form, setForm } = rules;
-  if (!form || !isTeam(rules)) return children;
+  if (!form || !isTeam(rules)) return null;
   const duels = form.teamDuels;
   const set = (teamDuels: TeamDuels | null) => setForm({ ...form, teamDuels });
   return (
-    <>
-      <div className="space-y-3 rounded-md border border-border p-3">
-        <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <input
-            type="checkbox"
-            checked={duels !== null}
-            aria-describedby={`${id}-help`}
-            onChange={(e) =>
-              set(e.target.checked ? duelsOf(kindOfRow(rules.row ?? {}).teamDefaultSize) : null)
-            }
-          />
-          {t('organizer.tournaments.settings.duels.switch')}
-        </label>
-        <p id={`${id}-help`} className="text-xs text-muted">
-          {t('organizer.tournaments.settings.duels.help')}
-        </p>
-        {duels && <DuelsOn duels={duels} set={set} tournamentId={tournamentId} />}
-        {/* In the page while empty: a `status` region is announced only once it is there. */}
-        <div role="status">
-          {duelsRefused(rules) && (
-            <p className="text-xs font-medium text-danger">
-              {t('organizer.tournaments.settings.duels.withBestOf')}
-            </p>
-          )}
-        </div>
+    <div className="space-y-3 rounded-md border border-border p-3">
+      <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <input
+          type="checkbox"
+          checked={duels !== null}
+          aria-describedby={`${id}-help`}
+          onChange={(e) =>
+            set(e.target.checked ? duelsOf(kindOfRow(rules.row ?? {}).teamDefaultSize) : null)
+          }
+        />
+        {t('organizer.tournaments.settings.duels.switch')}
+      </label>
+      <p id={`${id}-help`} className="text-xs text-muted">
+        {t('organizer.tournaments.settings.duels.help')}
+      </p>
+      {duels && <DuelsOn duels={duels} set={set} tournamentId={tournamentId} />}
+      {/* In the page while empty: a `status` region is announced only once it is there. */}
+      <div role="status">
+        {duelsRefused(rules) && (
+          <p className="text-xs font-medium text-danger">
+            {t('organizer.tournaments.settings.duels.withBestOf')}
+          </p>
+        )}
       </div>
-      {bestOfHidden(form) ? null : children}
-    </>
+    </div>
   );
 }
 

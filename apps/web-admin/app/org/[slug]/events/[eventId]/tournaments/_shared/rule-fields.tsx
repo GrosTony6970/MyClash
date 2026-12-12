@@ -1,19 +1,18 @@
 'use client';
 
 import { useId } from 'react';
-import type { Translator } from '@myclash/next-i18n/client';
-import type { WizardMatchFormat } from '../../../_shared/match-format-form';
-import { startAffordance } from '../../../_shared/start-affordance';
+import { startAffordance } from './start-affordance';
 
 /**
- * The Match format tab's fields: a name linked to its control by id, with the "modified" badge
- * and Reset beside it. Their own file so the tab stays inside the file-size budget.
+ * The fields of the Match rules form (`MatchRulesFields`, the wizard and the settings tab): a name
+ * linked to its control by id, with the "modified" badge and Reset beside it.
  */
 
 /**
  * A field's name, linked to its control by id, with the "modified" badge and Reset beside it
  * (`startAffordance`, outside the `<label>`). A null start value (no limit) reads as the 0 the
- * field shows for it, and Reset puts the null back.
+ * field shows for it, and Reset puts the null back. `hideLabel`: a cell of the per-phase grid,
+ * whose row and column headers name it on screen; the label stays for a screen reader.
  */
 function FieldHead<T>({
   id,
@@ -21,6 +20,7 @@ function FieldHead<T>({
   value,
   start,
   onReset,
+  hideLabel = false,
   describe = (s) => String(s ?? 0),
 }: {
   id: string;
@@ -28,13 +28,16 @@ function FieldHead<T>({
   value: T;
   start: T | undefined;
   onReset: (v: T) => void;
+  hideLabel?: boolean;
   /** How the start value reads in the badge's words. */
   describe?: (s: T) => string;
 }) {
   const shown = startAffordance(value, start, describe, onReset);
   return (
     <div className="mb-1 flex items-center gap-2 text-xs font-medium text-foreground-secondary">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
+        {label}
+      </label>
       {shown.badge}
       <span className="ml-auto">{shown.reset}</span>
     </div>
@@ -51,6 +54,7 @@ export function NumberField<T extends number | null>({
   max,
   suffix,
   hint,
+  hideLabel,
 }: {
   label: string;
   value: T;
@@ -61,11 +65,19 @@ export function NumberField<T extends number | null>({
   max: number;
   suffix?: string;
   hint?: string;
+  hideLabel?: boolean;
 }) {
   const id = useId();
   return (
     <div>
-      <FieldHead id={id} label={label} value={value} start={defaultValue} onReset={onChange} />
+      <FieldHead
+        id={id}
+        label={label}
+        value={value}
+        start={defaultValue}
+        onReset={onChange}
+        hideLabel={hideLabel}
+      />
       <div className="flex items-center gap-2">
         <input
           id={id}
@@ -74,7 +86,7 @@ export function NumberField<T extends number | null>({
           min={min}
           max={max}
           onChange={(e) => onChange(Number(e.target.value) as T)}
-          className="w-32 rounded-md border border-border px-3 py-2 text-sm"
+          className="w-24 rounded-md border border-border px-3 py-2 text-sm"
         />
         {suffix && <span className="text-xs text-muted">{suffix}</span>}
       </div>
@@ -90,6 +102,7 @@ export function SelectField({
   onChange,
   options,
   hint,
+  hideLabel,
 }: {
   label: string;
   value: string;
@@ -98,11 +111,19 @@ export function SelectField({
   onChange: (v: string) => void;
   options: Array<{ value: string; label: string }>;
   hint?: string;
+  hideLabel?: boolean;
 }) {
   const id = useId();
   return (
     <div>
-      <FieldHead id={id} label={label} value={value} start={defaultValue} onReset={onChange} />
+      <FieldHead
+        id={id}
+        label={label}
+        value={value}
+        start={defaultValue}
+        onReset={onChange}
+        hideLabel={hideLabel}
+      />
       <select
         id={id}
         value={value}
@@ -158,51 +179,5 @@ export function CheckField({
       />
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
-  );
-}
-
-const PHASES = ['pool', 'bracket', 'finals'] as const;
-
-/** Venues mode: the won venues that end a round, per phase, and whether a decided round stops. */
-export function VenuesFields({
-  data,
-  start,
-  set,
-  t,
-}: {
-  data: WizardMatchFormat;
-  /** What the ruleset starts from; none: no badge, no Reset. */
-  start: WizardMatchFormat | null;
-  set: (next: Partial<WizardMatchFormat>) => void;
-  t: Translator;
-}) {
-  const labels = {
-    pool: t('organizer.tournaments.settings.venuesPerRoundPool'),
-    bracket: t('organizer.tournaments.settings.venuesPerRoundBracket'),
-    finals: t('organizer.tournaments.settings.venuesPerRoundFinals'),
-  };
-  return (
-    <>
-      {PHASES.map((phase) => (
-        <NumberField
-          key={phase}
-          label={labels[phase]}
-          value={data.venuesPerRound[phase]}
-          defaultValue={start?.venuesPerRound[phase]}
-          onChange={(v) => set({ venuesPerRound: { ...data.venuesPerRound, [phase]: v } })}
-          min={1}
-          max={50}
-        />
-      ))}
-      <CheckField
-        label={t('organizer.tournaments.settings.stopWhenDecidedLabel')}
-        hint={t('organizer.tournaments.settings.stopWhenDecidedHelp')}
-        checked={data.stopWhenDecided}
-        defaultValue={start?.stopWhenDecided}
-        onChange={(v) => set({ stopWhenDecided: v })}
-        on={t('admin.common.yes')}
-        off={t('admin.common.no')}
-      />
-    </>
   );
 }

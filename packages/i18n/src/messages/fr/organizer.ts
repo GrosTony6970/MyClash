@@ -1091,13 +1091,25 @@ export const organizer = {
       scoringNormal: 'Normal',
       scoringReverse: 'Inverse (zéro perd)',
       pointCapHelp:
-        'Le premier combattant à atteindre ce score gagne; le match se termine alors automatiquement.',
+        "Sens normal : le premier combattant qui atteint ce score gagne. Sens inversé : chaque combattant part de ce score, et le premier qui tombe à 0 perd. Le match s'arrête alors de lui-même.",
       timerModeHelp:
         'Le décompte part du temps de match vers 0:00. Le mode croissant part de 0:00 vers le haut.',
-      timePoolHelp: 'Limite de temps pour les matchs de poule (secondes). 0 = pas de limite.',
-      timeBracketHelp: 'Limite de temps pour les matchs de tableau (secondes). 0 = pas de limite.',
-      timeFinalsHelp:
-        'Limite de temps pour les finales et matchs de médaille (secondes). 0 = pas de limite.',
+      phaseGrid: {
+        caption: 'Réglages par phase',
+        pool: 'Poules',
+        bracket: 'Tableau',
+        finals: 'Finales',
+        time: 'Durée du match',
+        timeHelp: 'En secondes. 0 = pas de limite. Les finales comptent les matchs de médaille.',
+        rounds: 'Manches',
+        venues: 'Venues gagnées par manche',
+      },
+      ruleSections: {
+        scoring: 'Score',
+        clock: 'Chronomètre',
+        perPhase: 'Par phase',
+        doubles: 'Doubles et contre-frappe',
+      },
       softClockHelp:
         "Quand le décompte passe sous ce nombre de secondes, la saisie des points est bloquée jusqu'à l'arrêt du chrono.",
       maxDoubleHitsHelp:

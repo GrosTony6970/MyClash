@@ -1085,12 +1085,26 @@ export const organizer = {
       scoringDirection: 'Scoring direction',
       scoringNormal: 'Normal',
       scoringReverse: 'Reverse (zero loses)',
-      pointCapHelp: 'First fighter to reach this score wins; the match then ends automatically.',
+      pointCapHelp:
+        'Normal direction: the first fighter to reach this score wins. Reverse direction: each fighter starts at this score, and the first to fall to 0 loses. The match then ends by itself.',
       timerModeHelp:
         'Countdown runs from the match time down to 0:00. Count up runs from 0:00 upward.',
-      timePoolHelp: 'Time limit for pool matches (seconds). 0 = no limit.',
-      timeBracketHelp: 'Time limit for bracket matches (seconds). 0 = no limit.',
-      timeFinalsHelp: 'Time limit for finals and medal matches (seconds). 0 = no limit.',
+      phaseGrid: {
+        caption: 'Settings per phase',
+        pool: 'Pools',
+        bracket: 'Bracket',
+        finals: 'Finals',
+        time: 'Match time',
+        timeHelp: 'In seconds. 0 = no limit. Finals include the medal matches.',
+        rounds: 'Rounds',
+        venues: 'Won venues per round',
+      },
+      ruleSections: {
+        scoring: 'Scoring',
+        clock: 'Clock',
+        perPhase: 'Per phase',
+        doubles: 'Doubles and afterblow',
+      },
       softClockHelp:
         'Once the countdown drops below this many seconds, scoring locks until the clock is stopped.',
       maxDoubleHitsHelp:

@@ -8,7 +8,7 @@
 import type { RulesStart } from '@myclash/types';
 import type { TeamSwapRule } from '@myclash/types/team-swap';
 import type { TeamDuels } from '@/lib/duel-seats';
-import type { LevelAtTimeChains } from '../new/_wizard/LevelAtTimeEditor';
+import type { LevelAtTimeChains } from './LevelAtTimeEditor';
 import type { RulesFormSpec } from './useEffectiveRules';
 
 export interface WizardMatchFormat {
