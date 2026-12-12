@@ -34,6 +34,9 @@ rating** or **Random draw** ignores the pools and ranks every fighter still in. 
 left for a place, the bracket page says how many first-round places hold nobody. Their bouts wait
 until you place someone there by hand.
 
+Every fighter who holds a place in the bracket, in any round, one you placed by hand included, is
+marked **In the bracket** on the pools' **Standings** tab and on the public standings.
+
 ![Bracket management: the configuration and the podium waiting for its fighters](../../../assets/guide/08-bracket.png)
 
 The bouts of the bracket are then scored on the pad like the pool bouts. Each winner moves on to

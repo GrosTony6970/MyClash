@@ -602,9 +602,24 @@ What is **not** derivable from the DDL, and so belongs here:
     `skipAppliesTo`): by Pool rank the out Fighter keeps her seed; by rating, draw or seed the list
     leaves the out Fighters out, as before. Generate seats nobody; when the organiser names no
     count, its size counts only the entrants still in. A replaced entrant heads the Pools-only tail
-    of the final ranking (ruling 1350; the ranking code does not change). The "made the bracket"
-    line of the overall Pool standings does not change: it counts every row, out entrants included
-    (named).
+    of the final ranking (ruling 1350; the ranking code does not change).
+  - **"In the bracket" on the Standings** (rulings 1390, 1400). The Pools page's Standings tab and
+    the public Standings mark each row whose entrant holds a place in the bracket, in the overall
+    view and in each Pool's; no line is drawn under a rank. An entrant holds a place when she is on
+    any side of any slot, in any round: a hand placement in round 2 or later and a losers' bracket
+    count, an out entrant that holds a slot too (`bracketEntrantIdsOf` in
+    `apps/api/src/modules/matches/bracket-slot-sides.ts`). Fighters and teams alike, by side key.
+    Both bracket reads send the list as `seatedEntrantIds`: the admin read (`getTournamentBracket`),
+    which the tab already made, and the public Tournament read (`getPublicTournamentStandings`,
+    through `getPublishedBracket`), which the public page reads once per page load. No read is
+    added. With no bracket, before any fill or hand placement (Generate seats nobody), and with a
+    refused read, no row is marked. The admin tab reads the bracket again at its Refresh button, at
+    a realtime event of a Pool bout and at its 30 s poll. A switch between the overall view and the
+    Pools' opens a new realtime channel. It re-reads the bracket only when that channel is off
+    (`disable_realtime`) or down, through its catch-up read. With the channel up, a switch reads
+    nothing and restarts the 30 s poll. So a hand placement, or the automatic fill after a Pool
+    bout (whose event can reach the tab before the fill writes the bracket), shows on the tab only
+    at the next of those reads (named). The public Standings show a change at the next page load.
   - **Who a fill by Pool place seats** (slice 10; rulings 1387, 1388, 1393, 1394, 1397;
     `seatByPoolPlace` in `apps/api/src/modules/phases/out-entrants.ts`). The fill choice is
     "Overall rank" or "By Pool place", with no number (ruling 1393). By Pool place fills every place

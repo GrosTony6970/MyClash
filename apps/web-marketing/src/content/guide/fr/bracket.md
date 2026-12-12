@@ -37,6 +37,10 @@ les combattants encore en lice. Quand personne ne reste pour une place, la page 
 combien de places du 1er tour sont vides. Leurs combats attendent que vous y placiez quelqu'un à
 la main.
 
+Chaque combattant qui a une place dans le tableau, à n'importe quel tour, y compris celui que vous
+avez placé à la main, porte la mention **Dans le tableau** dans l'onglet **Classements** des poules
+et dans les classements publics.
+
 ![Gestion du tableau : la configuration et le podium qui attend ses combattants](../../../assets/guide/08-bracket.png)
 
 Les combats du tableau se marquent ensuite sur la tablette, comme ceux des poules. Chaque

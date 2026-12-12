@@ -1775,13 +1775,19 @@ invented Fighters (Ana to Noé). The spec header names the break that turns each
 | 5    | two Pools of six, a bracket of 10 (a play-in), Pool 1's winner withdraws: five of each Pool seated, Pool 2's sixth not        |
 | 6    | a Fighter removed from her Pool before the bouts: twelve places, eleven seated, and the page says one place holds nobody      |
 | 7    | a bracket of 8 made after three Pools: no mark; the fill by overall rank marks the eight seated, admin and public, both views |
-| 7    | one of the four placed by hand straight into round 2 is marked too (1400); no row has the old "made the bracket" rule         |
+| 7    | one placed by hand in round 2 is marked too (1400), on the tab at Refresh; no row has the old "made the bracket" rule         |
 
 - **Pool rank and Registration seed differ on purpose.** The higher seed wins every Pool bout, so a
   reseed that seeds by Registration seed (the old reseed) cannot seat as the fill.
 - **A swap by hand proves the re-fill ran.** A re-fill replays the stored draw, so without the swap
   the seats after it are the same whether it ran or not.
 - It shares the flag of `63`: both fight Pools and fill brackets.
+- **The Standings tab reads no bracket write.** It reads the bracket again at its Refresh button,
+  a Pool bout's realtime event or its 30 s poll. A switch between the overall view and the Pools'
+  opens a new realtime channel. It re-reads the bracket only when that channel is off
+  (`disable_realtime`) or down, through its catch-up read. With the channel up, a switch reads
+  nothing and restarts the 30 s poll. So part 3 presses Refresh after the hand placement and waits
+  for the tab's bracket read before it reads a mark.
 - **Part 3 needs the public site** (`E2E_PUBLIC_URL`). Its test makes an Event of its own and
   publishes it, since the public page reads only a published Tournament; the Event goes back to
   `test` after (deleted with `E2E_CLEANUP=1`).

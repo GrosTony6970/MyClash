@@ -76,7 +76,8 @@ export interface TournamentData {
   bracketSlots: BracketSlot[];
   bracketSize: number;
   /** The entrants seated in the bracket: each one on any side of any of its slots (rulings 1390,
-   *  1400). Empty before a fill, and with no bracket. The API always sends it. */
+   *  1400). Empty before a fill or a hand placement, and with no bracket. The API always sends
+   *  it. */
   seatedEntrantIds: string[];
   mainBracketSize?: number;
   byeCount?: number;

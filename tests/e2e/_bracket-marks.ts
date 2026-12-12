@@ -43,10 +43,13 @@ async function expectMarks(
 
 /**
  * Marc's Standings tab of the Tournament, overall then by Pool, once the tab's own read of the
- * bracket has answered. `refresh`: the tab is already open; its Refresh button reads again. The
- * tab reads no bracket write and no change of view (plan Race 4): only that button, a Pool bout's
- * realtime event or the 30 s poll read the bracket again. Else a fresh load from a blank page, so
- * the wait sees this tab's read, not one of the page before.
+ * bracket has answered. `refresh`: the tab is already open; its Refresh button reads again. Else a
+ * fresh load from a blank page, so the wait sees this tab's read, not one of the page before.
+ * The tab reads no bracket write (plan Race 4): that button, a Pool bout's realtime event or the
+ * 30 s poll read the bracket again. A switch between the overall view and the Pools' opens a new
+ * realtime channel. It re-reads the bracket only when that channel is off (`disable_realtime`) or
+ * down, through its catch-up read. With the channel up, a switch reads nothing and restarts the
+ * 30 s poll.
  */
 export async function adminMarks(
   page: Page,
@@ -70,7 +73,14 @@ export async function adminMarks(
       `/org/${orgSlug}/events/${ids.eventId}/pools?tournamentId=${ids.tournamentId}#standings`,
     );
   }
-  expect((await bracketRead).ok(), `${when}: the tab's bracket read`).toBe(true);
+  const answer = await bracketRead;
+  expect(answer.ok(), `${when}: the tab's bracket read`).toBe(true);
+  // The answer the tab draws its marks from names exactly the expected entrants. A wrong mark
+  // below is then the tab's fault, never a stale answer.
+  const body = (await answer.json()) as { seatedEntrantIds?: string[] } | null;
+  expect([...(body?.seatedEntrantIds ?? [])].sort(), `${when}: the answer's seated`).toEqual(
+    [...seated].sort(),
+  );
   await page.getByRole('button', { name: 'Overall', exact: true }).click({ timeout: 30_000 });
   await expectMarks(page, rows, seated, `${when}, admin overall`);
   await page.getByRole('button', { name: 'By pool', exact: true }).click();

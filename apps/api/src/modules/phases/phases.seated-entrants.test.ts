@@ -70,7 +70,7 @@ const READ_CALLS = [
 const sorted = (ids: readonly string[]) => [...ids].sort();
 
 describe('the bracket read names the entrants seated in the bracket (1390)', () => {
-  it('a bracket of 10 filled: the ten holders of the seed sides of rounds 0 and 1', async () => {
+  it('a bracket of 10 filled: the ten the fill placed', async () => {
     const { bracket } = await read({ size: 10, slots: await filledTen() });
     // Base: undefined.
     expect(sorted(bracket.seatedEntrantIds)).toEqual(sorted(TEN));
