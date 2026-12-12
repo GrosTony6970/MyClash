@@ -1986,6 +1986,10 @@ export const organizer = {
     // is only actionable if the organiser knows who is tied.
     seedingTiedAtCut:
       'Tied on every configured tiebreak: {fighters}. Which of them qualified was arbitrary — extend the tiebreak chain or run a barrage if that matters.',
+    // The bracket read's count of first-round places a fill left empty (no plural form: the
+    // count follows a colon).
+    placesEmpty:
+      'First-round places that hold nobody: {count}. Their bouts wait until someone is placed there by hand.',
     autoPopulateNoPoolsTitle: 'Auto-populate without pool data?',
     autoPopulateNoPoolsBody:
       'This tournament has no pool phase. The bracket will be seeded in seed order: the seeded fighters first, lowest seed first, then the others by bib number. Continue?',

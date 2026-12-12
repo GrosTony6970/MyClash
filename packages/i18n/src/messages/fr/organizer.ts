@@ -1997,6 +1997,8 @@ export const organizer = {
     autoPopulateSuccessFromSwiss: 'Tableau rempli depuis le classement suisse',
     seedingTiedAtCut:
       'À égalité sur tous les départages configurés : {fighters}. Le choix entre eux était arbitraire — allongez la chaîne de départages ou organisez un barrage si cela compte.',
+    placesEmpty:
+      "Places du 1er tour sans personne : {count}. Leurs matchs attendent que quelqu'un y soit placé à la main.",
     autoPopulateNoPoolsTitle: 'Remplir le tableau sans données de poule ?',
     autoPopulateNoPoolsBody:
       "Ce tournoi n'a pas de phase de poules. Le tableau sera classé dans l'ordre des têtes de série : d'abord les combattants classés, du plus petit numéro de tête de série au plus grand, puis les autres par numéro de dossard. Continuer ?",

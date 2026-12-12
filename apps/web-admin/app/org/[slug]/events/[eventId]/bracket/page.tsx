@@ -129,7 +129,17 @@ interface BracketResult {
    * banner. Four states, not a boolean — see `seeding-drift-banner.ts`.
    */
   seedingDrift?: SeedingDrift;
+  /** The first-round places that hold nobody once a fill has run (Call 12); 0 before. */
+  emptySeats?: number;
 }
+
+/**
+ * A fill's warnings (the API's `SeedingWarning`). The page draws the empty places from the bracket
+ * read, which it re-reads after the fill, so the fill's own `places-empty` is not read.
+ */
+type SeedingWarning =
+  | { code: 'tied-at-cut'; fighters: string[]; ranks: number[] }
+  | { code: 'places-empty'; count: number };
 
 interface OverrideModalState {
   slotId: string;
@@ -783,7 +793,7 @@ export default function BracketPage() {
       // as "from pool standings".
       const r = await apiRequest<{
         source?: 'pool-standings' | 'swiss-standings' | 'registration-seed' | 'rating' | 'random';
-        warnings?: Array<{ code: string; fighters: string[]; ranks: number[] }>;
+        warnings?: SeedingWarning[];
       }>(apiUrl, `/api/v1/tournaments/${selectedTournament}/populate-bracket`, {
         method: 'POST',
         body: { seedingMode: populateMode },
@@ -1395,6 +1405,13 @@ export default function BracketPage() {
                 ))}
               </div>
             )}
+            {/* The places a fill left empty, from the read: the automatic re-fill's count shows
+                too. The page is the only place that says it, no notice (ruling 1395). */}
+            {(bracket.emptySeats ?? 0) > 0 && (
+              <p className="mb-4 text-xs font-medium text-warning" data-testid="places-empty">
+                ⚠ {t('organizer.bracket.placesEmpty', { count: bracket.emptySeats })}
+              </p>
+            )}
             <div className="flex flex-wrap items-end gap-6 text-sm">
               <div>
                 <p className="text-xs text-muted">
@@ -1439,8 +1456,8 @@ export default function BracketPage() {
               </button>
             </div>
 
-            {/* Auto-populate row: pick mode (overall / top-N per pool),
-                optional N, click to fan pool standings into R1. Server
+            {/* Auto-populate row: pick mode (Overall rank / By Pool place),
+                click to fan pool standings into R1. Server
                 gates on pool completion + R1-not-started; we mirror the
                 pool-completion gate client-side so the warning surfaces
                 before the click. */}

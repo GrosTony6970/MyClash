@@ -1,14 +1,22 @@
 /**
- * What the bracket page reads, for the test of its fill choice (`page.populate-choice.test.tsx`):
+ * What the bracket page reads, for the tests of its fill choice (`page.populate-choice.test.tsx`)
+ * and of its empty places (`page.places-empty.test.tsx`):
  * two Tournaments, each with a bracket of four filled from finished Pools and the fill choice the
  * server stored. The test file mocks `apiRequest`; `serve()` answers it.
  */
 import { vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 
-/** A bracket of four, its Pools finished, with the stored fill mode (null: never filled). */
-export function bracket(mode: 'overall' | 'by-pool-place' | null) {
+/**
+ * A bracket of four, its Pools finished, with the stored fill mode (null: never filled), and the
+ * first-round places that hold nobody when the story says (`emptySeats`).
+ */
+export function bracket(
+  mode: 'overall' | 'by-pool-place' | null,
+  more: { emptySeats?: number } = {},
+) {
   return {
+    ...more,
     phaseId: 'ph1',
     phaseType: 'single_elim',
     bracketSize: 4,
