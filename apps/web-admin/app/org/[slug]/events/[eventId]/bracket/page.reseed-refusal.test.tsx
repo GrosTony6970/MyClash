@@ -171,3 +171,45 @@ describe('the bracket page names the Pools gate on both fill clicks', () => {
     expect(page()).not.toContain('Pools have not finished yet');
   });
 });
+
+/** A 400 that names its refusal in its top-level `code`, the API's sentence in `detail`. */
+const badRequest = (
+  detail: string,
+  code: string,
+  details: Record<string, number> | null = null,
+) => ({
+  ok: false,
+  kind: 'http',
+  status: 400,
+  detail,
+  code,
+  details,
+  validationErrors: null,
+});
+
+describe('the bracket page names a seeding that cannot run yet on both fill clicks', () => {
+  it('a reseed by Pool rank with no Pool phase: said in French', async () => {
+    const english = 'Seeding strategy "by-pool-rank" requires a pool phase.';
+    await openPage(badRequest(english, 'pool_rank_needs_pools'), 'fr');
+    await tap('Re-tirer le 1er tour');
+    await tap('Appliquer');
+
+    expect(sent).toEqual(['/api/v1/phases/ph1/reseed']);
+    expect(page()).toContain('Le tirage par rang de poule demande une phase de poules');
+    // Base: the API's English sentence.
+    expect(page()).not.toContain(english);
+  });
+
+  it('a fill by Swiss rank before the Swiss phase is over: said in French', async () => {
+    const english = 'by-swiss-rank seeding needs the Swiss phase to be finished.';
+    const rounds = { roundsCompleted: 2, roundCount: 5 };
+    await openPage(badRequest(english, 'swiss_not_finished', rounds), 'fr');
+    await tap('Remplir le tableau');
+
+    expect(sent).toEqual(['/api/v1/tournaments/t1/populate-bracket']);
+    expect(page()).toContain('Le tirage par rang suisse demande une phase suisse terminée');
+    expect(page()).toContain('(rondes terminées : 2 sur 5)');
+    // Base: the API's English sentence.
+    expect(page()).not.toContain(english);
+  });
+});

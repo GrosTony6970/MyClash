@@ -175,15 +175,38 @@ describe('the auto-populate after a Swiss bout', () => {
     expect(captureApiException).not.toHaveBeenCalled();
   });
 
+  // Each 400 names its refusal in its `code`, so the bracket page says it in the reader's language.
+  // A Swiss phase not over sends its rounds too: the page says "2 of 5 rounds are complete".
   it.each([
-    ['by-swiss-rank', 'by-swiss-rank seeding needs the Swiss phase to be finished'],
-    ['by-pool-rank', 'Seeding strategy "by-pool-rank" requires a pool phase'],
-  ])("an organiser's click (%s) keeps its 400", async (strategy, words) => {
-    const { phases } = world({ strategy });
+    [
+      'by-swiss-rank',
+      true,
+      'needs the Swiss phase to be finished',
+      { code: 'swiss_not_finished', roundsCompleted: 2, roundCount: 5 },
+    ],
+    [
+      'by-swiss-rank',
+      false,
+      'needs a Swiss phase on this tournament',
+      { code: 'swiss_phase_missing' },
+    ],
+    [
+      'by-pool-rank',
+      true,
+      '"by-pool-rank" requires a pool phase',
+      { code: 'pool_rank_needs_pools' },
+    ],
+  ] as const)(
+    "an organiser's click (%s, a Swiss phase: %s) keeps its 400 and names its code",
+    async (strategy, hasSwiss, words, named) => {
+      const { phases } = world({ strategy, hasSwiss, roundsCompleted: 2 });
 
-    const click = phases.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
+      const click = phases.populateBracket(T, {}, 'user-1', { seats: 'drop-out' });
 
-    await expect(click).rejects.toBeInstanceOf(BadRequestException);
-    await expect(click).rejects.toThrow(words);
-  });
+      await expect(click).rejects.toBeInstanceOf(BadRequestException);
+      await expect(click).rejects.toThrow(words);
+      const refusal = (await click.catch((err: unknown) => err)) as BadRequestException;
+      expect(refusal.getResponse()).toEqual({ message: expect.stringContaining(words), ...named });
+    },
+  );
 });

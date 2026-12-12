@@ -1971,6 +1971,12 @@ export const organizer = {
     autoPopulateTopNLabel: 'Top N',
     autoPopulatePoolsNotFinished: 'Pools have not finished yet',
     autoPopulateNoPoolData: 'No pool has a result yet: generate the pools and fight them first.',
+    autoPopulateSwissNotFinished:
+      'Seeding by Swiss rank needs a finished Swiss phase ({roundsCompleted} of {roundCount} rounds are complete). Finish its rounds, or finalise the standings early if the phase is cut short.',
+    autoPopulateSwissPhaseMissing:
+      'Seeding by Swiss rank needs a Swiss phase, and this tournament has none. Pick another strategy, or generate the Swiss phase first.',
+    autoPopulatePoolRankNeedsPools:
+      'Seeding by pool rank needs a pool phase, and this tournament has none. Pick another strategy, or generate pools first.',
     autoPopulateSuccess: 'Bracket populated from pool standings',
     autoPopulateSuccessFromSeed: 'Bracket populated from registration seed (no pool data)',
     autoPopulateSuccessFromSeedTeam: 'Bracket populated in team seed order (no pool data)',

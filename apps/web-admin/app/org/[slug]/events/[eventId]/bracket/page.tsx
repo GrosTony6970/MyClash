@@ -795,9 +795,11 @@ export default function BracketPage() {
         body,
       });
       if (!r.ok) {
-        // A strategy the Tournament's kind refuses (a team has no rating yet), and the Pools
-        // gate's two 409s (a Pool still running, no Pool result yet: the operator needs to know
-        // which one fired), are said in the reader's language, before the API's English sentence.
+        // A strategy the Tournament's kind refuses (a team has no rating yet), the Pools gate's
+        // two 409s (a Pool still running, no Pool result yet: the operator needs to know which one
+        // fired), and the 400 codes of a seeding that cannot run yet (by Swiss rank with no Swiss
+        // phase or before it is over, by Pool rank with no Pool phase) are said in the reader's
+        // language, before the API's English sentence.
         setError(
           kindRefusal(r, t) ??
             fillGateRefusal(r, t) ??
@@ -1019,7 +1021,8 @@ export default function BracketPage() {
       if (!r.ok) {
         // A 409 names the state: a Round 1 bout has started, so a reseed would rewrite a played
         // draw. A strategy the Tournament's kind refuses, and the fill's Pools gate (the reseed is
-        // a fill, ruling 1391), are 409s too, and not a started Round 1.
+        // a fill, ruling 1391), are 409s too, and not a started Round 1. The fill's 400 codes of a
+        // seeding that cannot run yet (Swiss phase missing or not over, no Pool phase) are said too.
         setReseedError(
           kindRefusal(r, t) ??
             fillGateRefusal(r, t) ??

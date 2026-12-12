@@ -238,8 +238,21 @@ type SeedingResolution =
       click?: BadRequestException;
     };
 
-/** The Swiss phase a bracket seeds from is not over, or not there yet: not a fault, a wait. */
-class SwissNotFinished extends BadRequestException {}
+/**
+ * The Swiss phase a bracket seeds from is not over, or not there yet: not a fault, a wait. Its 400
+ * names which in its `code` (`swiss_phase_missing`, `swiss_not_finished`), so the bracket page says
+ * it in the reader's language. A phase not over sends its rounds too: the API's error filter puts
+ * `roundsCompleted` and `roundCount` in the answer's `details`, and the page says them.
+ */
+class SwissNotFinished extends BadRequestException {
+  constructor(
+    message: string,
+    code: 'swiss_phase_missing' | 'swiss_not_finished',
+    rounds?: { roundsCompleted: number; roundCount: number },
+  ) {
+    super({ message, code, ...rounds });
+  }
+}
 
 const swissIsOver = (standings: SwissStandingsResponse): boolean =>
   Boolean(standings.finalized) ||
@@ -1420,9 +1433,11 @@ export class PhasesService {
       // instead. Refusing is the entire behavioural difference between
       // `by-pool-rank` and the default.
       if (strategy === 'by-pool-rank') {
-        const click = new BadRequestException(
-          'Seeding strategy "by-pool-rank" requires a pool phase — this tournament has none. Pick another strategy or generate pools first.',
-        );
+        const click = new BadRequestException({
+          message:
+            'Seeding strategy "by-pool-rank" requires a pool phase — this tournament has none. Pick another strategy or generate pools first.',
+          code: 'pool_rank_needs_pools',
+        });
         if (!(await this.swissUnderWay(tournamentId))) throw click;
         return { ok: false, reason: 'swiss_not_finished', refusal: click.message, click };
       }
@@ -1745,11 +1760,15 @@ export class PhasesService {
     if (!standings.phaseId) {
       throw new SwissNotFinished(
         'by-swiss-rank seeding needs a Swiss phase on this tournament; none was found.',
+        'swiss_phase_missing',
       );
     }
     if (!swissIsOver(standings)) {
+      const { roundsCompleted, roundCount } = standings;
       throw new SwissNotFinished(
-        `by-swiss-rank seeding needs the Swiss phase to be finished — ${standings.roundsCompleted} of ${standings.roundCount} rounds are complete. Finalise it early if the phase is being cut short.`,
+        `by-swiss-rank seeding needs the Swiss phase to be finished — ${roundsCompleted} of ${roundCount} rounds are complete. Finalise it early if the phase is being cut short.`,
+        'swiss_not_finished',
+        { roundsCompleted, roundCount },
       );
     }
     if (standings.rows.length === 0) {

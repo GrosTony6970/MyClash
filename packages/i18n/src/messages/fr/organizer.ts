@@ -1982,6 +1982,12 @@ export const organizer = {
     autoPopulatePoolsNotFinished: 'Les poules ne sont pas encore terminées',
     autoPopulateNoPoolData:
       "Aucune poule n'a encore de résultat : générez les poules et faites disputer leurs combats d'abord.",
+    autoPopulateSwissNotFinished:
+      'Le tirage par rang suisse demande une phase suisse terminée (rondes terminées : {roundsCompleted} sur {roundCount}). Finissez ses rondes, ou figez le classement plus tôt si la phase est écourtée.',
+    autoPopulateSwissPhaseMissing:
+      "Le tirage par rang suisse demande une phase suisse, et ce tournoi n'en a pas. Choisissez une autre stratégie, ou générez d'abord la phase suisse.",
+    autoPopulatePoolRankNeedsPools:
+      "Le tirage par rang de poule demande une phase de poules, et ce tournoi n'en a pas. Choisissez une autre stratégie, ou générez d'abord les poules.",
     autoPopulateSuccess: 'Tableau rempli à partir du classement des poules',
     autoPopulateSuccessFromSeed:
       "Tableau rempli dans l'ordre des têtes de série (aucune donnée de poule)",
