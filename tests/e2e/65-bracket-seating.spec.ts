@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { apiFor } from './_api';
+import * as blind from './_blind';
 import { generateBracket, readBracket } from './_bracket';
 import {
   aCupOfSix,
@@ -9,6 +10,7 @@ import {
   slotOfSeed,
   twelveInPools,
 } from './_bracket-fill';
+import { adminMarks, publicMarks } from './_bracket-marks';
 import {
   bracketPage,
   holderOfSeed,
@@ -29,6 +31,7 @@ import {
 import { runContext } from './_context';
 import { withdraw } from './_out-fighters';
 import { playPoolPhase, type PoolStandings } from './_pool';
+import { publicBase } from './_team-out-steps';
 
 /**
  * Bracket seating (slice 10), on the real screens and server (run with E2E_BRACKET_FILL=1). The
@@ -61,17 +64,29 @@ import { playPoolPhase, type PoolStandings } from './_pool';
  *      fill by overall rank seats eleven: Lina, in no Pool, is on no slot, and the bracket page
  *      says one first-round place holds nobody.
  *
+ * Part 3, push 3: the "In the bracket" mark on the Standings (rulings 1390, 1400), on an Event of
+ * the test's own, published (the public page reads only a published Tournament).
+ *
+ *   7. Twelve Fighters, three Pools fought, a bracket of 8 made after them (no automatic fill):
+ *      Marc's Standings tab and the public Standings mark nobody, overall and per Pool. Marc fills
+ *      by overall rank with the button: the eight seated rows are marked, the four others not, on
+ *      both. Then he places one of the four by hand straight into round 2: she holds a place, so
+ *      she is marked too (1400). No row carries the old "made the bracket" rule.
+ *
  * The breaks that turn it red (each on its own image): the reseed's old body in place of the fill
  * (1: "Standard" seats by Registration seed); the re-fill after a Pool bout skipped (1: the swap by
  * hand stays); the bye's `'follow-seed'` dropped (2: round 2 keeps the Fighter who left); the
  * fill's clear of an emptied seed side dropped (3: the bout starts); the order cut at the Pools'
  * first places (4: four seated); pass C dropped, the first order closed up instead (5: Pool 2's
  * sixth seated); the placement replaced by the order (4: every round-1 bout is two Pool-mates);
- * the page's empty-places line removed (6).
+ * the page's empty-places line removed (6); `seatedEntrantIds` dropped from the admin bracket read
+ * (7: no mark on Marc's tab after the fill); dropped from the public read (7: the admin tab
+ * marked, the public page not).
  */
 const BRACKET_FILL = ['1', 'true', 'yes'].includes(
   (process.env.E2E_BRACKET_FILL ?? '').toLowerCase(),
 );
+const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
 
 const title = BRACKET_FILL ? 'bracket seating' : 'bracket seating (set E2E_BRACKET_FILL=1 to run)';
 
@@ -82,6 +97,17 @@ test.describe(title, () => {
     !BRACKET_FILL,
     'Fights three Pools and fills brackets; opt in with E2E_BRACKET_FILL=1.',
   );
+
+  // Part 3's Event goes back to `test` (deleted with E2E_CLEANUP=1).
+  test.afterAll(async ({ playwright }) => {
+    const ctx = await playwright.request.newContext({
+      baseURL: runContext().baseURL,
+      ignoreHTTPSErrors: true,
+      storageState: 'tests/e2e/.auth/admin.json',
+    });
+    await blind.hideOwnEvents(ctx, CLEANUP);
+    await ctx.dispose();
+  });
 
   test('the reseed is a fill: "Standard" seats as the fill, and the re-fill keeps a draw', async ({
     request,
@@ -262,5 +288,56 @@ test.describe(title, () => {
       '⚠ First-round places that hold nobody: 1. Their bouts wait until someone is placed there by hand.',
       { timeout: 30_000 },
     );
+  });
+
+  test('"In the bracket" marks every row the bracket seats, on both Standings', async ({
+    request,
+    page,
+    browser,
+  }) => {
+    test.setTimeout(600_000);
+    const api = apiFor(request);
+    const event = await blind.anOwnEvent(api, 'bracket-marks');
+    const cup = await twelveInPools(api, event.id, token(), 3);
+    await blind.publish(api, event.id, cup.id);
+    await playPoolPhase(api, cup);
+    await generateBracket(api, cup.id, { phaseType: 'single_elim', qualifyCount: 8 });
+    expect(seatedCount(await readSeating(api, cup.id)), 'made after the Pools: no fill yet').toBe(
+      0,
+    );
+    const rows = (await poolsOf(api, cup.id)).pools.flatMap((pool) => pool.rows);
+    expect(rows, 'twelve rows').toHaveLength(12);
+    const { slug } = await api.json<{ slug: string }>(await api.get(`tournaments/${cup.id}`));
+    const path = `${publicBase}/e/${event.slug}/t/${slug}`;
+    const ids = { eventId: event.id, tournamentId: cup.id };
+
+    // 7. Before the fill: no mark, overall and per Pool, on both.
+    await adminMarks(page, ids, rows, new Set(), 'before the fill');
+    await publicMarks(browser, path, rows, new Set(), 'before the fill');
+
+    // Marc fills by overall rank with the button: the eight seated are marked, the four not.
+    await bracketPage(page, cup.id, event.id);
+    await page.getByRole('combobox', { name: 'Auto-populate bracket' }).selectOption('overall');
+    await page.getByRole('button', { name: 'Auto-populate bracket' }).click();
+    await expect(page.getByText('Bracket populated from pool standings')).toBeVisible({
+      timeout: 30_000,
+    });
+    const filled = await readSeating(api, cup.id);
+    const seated = seatedIds(filled);
+    expect(seated.size, 'eight seated').toBe(8);
+    await adminMarks(page, ids, rows, seated, 'after the fill');
+    await publicMarks(browser, path, rows, seated, 'after the fill');
+
+    // Ruling 1400: one of the four placed by hand straight into round 2 holds a place too.
+    const placed = rows.find((row) => !seated.has(row.entrantId))!;
+    await api.ok(
+      await api.patch(`bracket-slots/${slotAt(filled, 2, 1).id}`, {
+        data: { registrationAId: placed.entrantId },
+      }),
+    );
+    const marked = new Set([...seated, placed.entrantId]);
+    // The tab is still open; it shows the placement at its Refresh button (plan Race 4).
+    await adminMarks(page, ids, rows, marked, 'placed by hand in round 2', true);
+    await publicMarks(browser, path, rows, marked, 'placed by hand in round 2');
   });
 });
