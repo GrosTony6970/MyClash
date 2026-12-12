@@ -54,9 +54,16 @@ export async function refightPoolBout(api: Api, cup: PoolTournament): Promise<vo
   await scoreMatch(api, bout.id, higherSeedColor(cup, bout), POINT_CAP, sequence);
 }
 
-/** The bracket page of one Tournament (specs 63 and 65). */
-export async function bracketPage(page: Page, tournamentId: string): Promise<void> {
-  const { orgSlug, eventId } = runContext();
+/**
+ * The bracket page of one Tournament (specs 62, 63 and 65), in the run's Event unless the spec
+ * made its own (`eventId`).
+ */
+export async function bracketPage(
+  page: Page,
+  tournamentId: string,
+  eventId = runContext().eventId,
+): Promise<void> {
+  const { orgSlug } = runContext();
   await page.goto(`/org/${orgSlug}/events/${eventId}/bracket?tournamentId=${tournamentId}`);
 }
 

@@ -8,6 +8,7 @@ import {
   type Bracket,
   type Person,
 } from './_bracket';
+import { bracketPage } from './_bracket-seating';
 import { runContext } from './_context';
 import {
   createPoolTournament,
@@ -138,7 +139,7 @@ export async function populate(api: Api, cup: FighterCup): Promise<Record<string
 
 /** "Re-seed Round 1" on the bracket page, by Pool rank, applied. */
 export async function reseedByPoolRank(page: Page, eventId: string, cup: FighterCup) {
-  await page.goto(`/org/${runContext().orgSlug}/events/${eventId}/bracket?tournamentId=${cup.id}`);
+  await bracketPage(page, cup.id, eventId);
   await page.getByRole('button', { name: 'Re-seed Round 1', exact: true }).click({
     timeout: 30_000,
   });
@@ -150,7 +151,7 @@ export async function reseedByPoolRank(page: Page, eventId: string, cup: Fighter
 
 /** "Auto-populate bracket" on a bracket with no Pool: its "no pool data" question answered. */
 export async function autoPopulateOnScreen(page: Page, eventId: string, cup: FighterCup) {
-  await page.goto(`/org/${runContext().orgSlug}/events/${eventId}/bracket?tournamentId=${cup.id}`);
+  await bracketPage(page, cup.id, eventId);
   const button = page.getByRole('button', { name: 'Auto-populate bracket', exact: true }).first();
   await button.click({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Seed in seed order', exact: true }).click();
