@@ -64,7 +64,7 @@ export async function setDuels(api: Api, tournamentId: string, teamDuels: TeamDu
 export async function switchOn(page: Page, api: Api, eventId: string, tournamentId: string) {
   const { orgSlug, baseURL } = runContext();
   await page.goto(
-    `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${tournamentId}/settings#match-format`,
+    `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${tournamentId}/settings#match-rules`,
   );
   await page.getByRole('radio', { name: /^Series of duels/ }).check({ timeout: 30_000 });
   await expect(page.getByText('3 duels: plan about 3 times the bout length.')).toBeVisible();

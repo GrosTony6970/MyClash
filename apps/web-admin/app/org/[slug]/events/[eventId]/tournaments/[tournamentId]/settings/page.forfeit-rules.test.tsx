@@ -56,7 +56,7 @@ function open(
   reads: Record<string, unknown> = {},
   row: Record<string, unknown> = {},
 ) {
-  return openTab('basics', {
+  return openTab('tournament', {
     row: { forfeit_rules: stored, ...row },
     reads: { [PICK_2]: rulesOf({ disqualifyAfter: 7 }), ...reads },
   });
@@ -77,7 +77,7 @@ const sentForfeit = () => (opened.saved.at(-1) as Record<string, unknown>)['forf
 const asked = () => document.body.querySelector('[role="dialog"]') !== null;
 /** Taps the Display tab, as the organiser leaves Basics: the page asks first if it is dirty. */
 async function leave() {
-  await act(async () => button('Display').click());
+  await act(async () => button('Scoring pad').click());
   await opened.page.settle();
 }
 
@@ -139,7 +139,7 @@ describe('the forfeit rules on the Basics tab', () => {
     expect(sentForfeit()).toEqual({ reasons: { voluntary: { opponentScore: null } } });
     await leave();
     expect(asked()).toBe(false);
-    expect(window.location.hash).toBe('#display');
+    expect(window.location.hash).toBe('#scoring-pad');
   });
 
   it('Reset an edit not saved: the ruleset’s value, and nothing to save', async () => {
@@ -150,7 +150,7 @@ describe('the forfeit rules on the Basics tab', () => {
     expect(field('injury-score').value).toBe('6');
     await leave();
     expect(asked()).toBe(false);
-    expect(window.location.hash).toBe('#display');
+    expect(window.location.hash).toBe('#scoring-pad');
   });
 
   it('ask before a tab switch throws an edit of a forfeit field away', async () => {
@@ -321,7 +321,7 @@ describe('the forfeit rules on the Basics tab', () => {
     await leave();
 
     expect(asked()).toBe(false);
-    expect(window.location.hash).toBe('#display');
+    expect(window.location.hash).toBe('#scoring-pad');
   });
 
   it('say the penalty ruleset’s own rules cannot be read, which no Reset here fixes', async () => {

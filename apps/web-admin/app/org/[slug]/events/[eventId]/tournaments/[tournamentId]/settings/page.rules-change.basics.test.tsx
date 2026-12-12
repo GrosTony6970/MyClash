@@ -70,7 +70,7 @@ async function setName(value: string) {
 
 describe('a forfeit change on a started Tournament', () => {
   it('opens the dialog with the Fighters it moves, in the roster’s words (rulings 163, 169)', async () => {
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.patches.push(needsAudit([DISQUALIFY], [PAUL]));
     await setForfeitScore('41');
     await save();
@@ -82,7 +82,7 @@ describe('a forfeit change on a started Tournament', () => {
   });
 
   it('resends the forfeit rules alone with the audit; a name typed beside stays to be saved (ruling 151)', async () => {
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.patches.push(needsAudit([DISQUALIFY], [PAUL]), audited(AFTER));
     await setName('Longsword Open');
     await setForfeitScore('41');
@@ -101,7 +101,7 @@ describe('a forfeit change on a started Tournament', () => {
   });
 
   it('marks the forfeit rules alone saved: with a name typed beside, leaving the tab asks first', async () => {
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.patches.push(needsAudit([DISQUALIFY]), audited(AFTER));
     await setName('Longsword Open');
     await setForfeitScore('41');
@@ -109,23 +109,23 @@ describe('a forfeit change on a started Tournament', () => {
     await confirmWith(opened);
     expect(dialog()).toBeNull();
 
-    await pressButton(opened, 'Display');
+    await pressButton(opened, 'Scoring pad');
     expect(dialog(), 'leaving did not ask').not.toBeNull();
   });
 
   it('and with nothing typed beside, leaving the tab asks nothing (the twin)', async () => {
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.patches.push(needsAudit([DISQUALIFY]), audited(AFTER));
     await setForfeitScore('41');
     await save();
     await confirmWith(opened);
 
-    await pressButton(opened, 'Display');
+    await pressButton(opened, 'Scoring pad');
     expect(dialog()).toBeNull();
   });
 
   it('opens no dialog for a card pin locked with it: the card words (a guard)', async () => {
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.patches.push(refusedWith(403, 'card_change_locked'));
     await setForfeitScore('41');
     await save();
@@ -137,7 +137,7 @@ describe('a forfeit change on a started Tournament', () => {
     ['changes', 'Reset each change below, then save.'],
     ['ruleset', 'Fix the penalty ruleset.'],
   ])('says why rules that cannot be read refuse it (cause %s)', async (cause, words) => {
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.patches.push(refusedWith(409, 'forfeit_rules_invalid', { cause }));
     await setForfeitScore('41');
     await save();
@@ -152,7 +152,7 @@ describe('the rules the next audit sends back', () => {
       ...STARTED_ROW,
       forfeit_rules: { disqualifyAfter: 2, blackCardOpponentScore: 6 },
     };
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.gets.push({ ok: true, data: read } as Answer);
     opened.patches.push(needsAudit([DISQUALIFY]), audited(null), needsAudit([DISQUALIFY]));
     await setForfeitScore('41');
@@ -167,7 +167,7 @@ describe('the rules the next audit sends back', () => {
 
   it('a later save wins over that read when it answers late (Pass 6 item 3)', async () => {
     let answerRead!: (answer: Answer) => void;
-    opened = await openRules('basics');
+    opened = await openRules('tournament');
     opened.gets.push(new Promise<Answer>((resolve) => (answerRead = resolve)));
     const saved = { ...STARTED_ROW, name: 'Longsword Open', forfeit_rules: { disqualifyAfter: 2 } };
     opened.patches.push(
@@ -211,7 +211,7 @@ describe('a ruleset change refused', () => {
       ranking: 'same',
       rankingCompatible: true,
     };
-    opened = await openRules('basics', STARTED_ROW, {
+    opened = await openRules('tournament', STARTED_ROW, {
       [preview]: { fromCode: 'TF_v1', toCode: 'Generic_PointsCap', diff, changes: [] },
     });
     opened.patches.push(refusedWith(403, 'FORBIDDEN'), needsAudit([]));

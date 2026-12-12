@@ -42,7 +42,7 @@ const REASON =
 function openOn(kind: 'team' | 'individual', format: Record<string, unknown> = {}) {
   // Two reads, as two JSON answers are: equal values, never the same object.
   const start = { ...EFFECTIVE_RULES.start, matchFormat: normalizeMatchFormatConfig(format) };
-  return openTab('match-format', {
+  return openTab('match-rules', {
     row: { entrant_kind: kind },
     effectiveRules: { matchFormat: normalizeMatchFormatConfig(format), start },
   });
@@ -194,7 +194,7 @@ describe('a team Tournament', () => {
     await set('Who swaps', 'together');
     expect(box().textContent).not.toContain('modified');
     // Leaving the tab asks first only when it holds unsaved edits.
-    await act(async () => button('Display').click());
+    await act(async () => button('Scoring pad').click());
     await opened.page.settle();
 
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();

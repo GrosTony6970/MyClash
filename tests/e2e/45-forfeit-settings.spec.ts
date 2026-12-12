@@ -55,7 +55,7 @@ test.describe('forfeit settings', () => {
     const { orgSlug, eventId, eventSlug, baseURL } = runContext();
     const match = await aMatch(api, 'forfeit-rules');
     const tournamentName = 'Pad forfeit-rules';
-    const settingsUrl = `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${match.tournamentId}/settings#basics`;
+    const settingsUrl = `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${match.tournamentId}/settings#tournament`;
 
     // ── 1. Before any bout runs, a plain Save ─────────────────────────────
     await page.goto(settingsUrl);

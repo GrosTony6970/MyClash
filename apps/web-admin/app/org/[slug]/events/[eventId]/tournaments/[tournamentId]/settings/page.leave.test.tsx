@@ -50,11 +50,11 @@ async function tap(label: string) {
 }
 
 const TAB_LABEL: Record<string, string> = {
-  basics: 'Basics',
-  'match-format': 'Match format',
-  venues: 'Venues',
-  display: 'Display',
-  advanced: 'Advanced',
+  tournament: 'Tournament',
+  'match-rules': 'Match rules',
+  format: 'Format',
+  'scoring-pad': 'Scoring pad',
+  'ruleset-values': 'Ruleset values',
 };
 
 /** The tab's first live field gets another value, as a keystroke or a pick gives it. */
@@ -82,22 +82,22 @@ describe('the settings of a Tournament ask before an edit is lost', () => {
     expect(autoLock().getAttribute('aria-checked')).toBe('true');
     await act(async () => autoLock().click());
 
-    await tap('Basics');
+    await tap('Tournament');
     expect(question()?.textContent).toContain('Leave without saving?');
     await tap('Stay');
     expect(question()).toBeNull();
     expect(tabShown()).toBe('#locks');
     expect(autoLock().getAttribute('aria-checked')).toBe('false');
 
-    await tap('Basics');
+    await tap('Tournament');
     await tap('Leave');
-    expect(tabShown()).toBe('#basics');
+    expect(tabShown()).toBe('#tournament');
     expect(page.writes()).toEqual([]);
 
     // The edit went with its tab: nothing is unsaved any more.
-    await tap('Display');
+    await tap('Scoring pad');
     expect(question()).toBeNull();
-    expect(tabShown()).toBe('#display');
+    expect(tabShown()).toBe('#scoring-pad');
   });
 
   it('forgets a left edit on a tab with no form, as on any other', async () => {
@@ -107,9 +107,9 @@ describe('the settings of a Tournament ask before an edit is lost', () => {
     await tap('Leave');
     expect(tabShown()).toBe('#recap');
     // Recap holds no form and reports nothing: the closed tab's own "nothing unsaved" counts.
-    await tap('Display');
+    await tap('Scoring pad');
     expect(question()).toBeNull();
-    expect(tabShown()).toBe('#display');
+    expect(tabShown()).toBe('#scoring-pad');
   });
 
   it('switches with no question once the edit is saved', async () => {
@@ -118,20 +118,20 @@ describe('the settings of a Tournament ask before an edit is lost', () => {
     await tap('Save changes');
     expect(page.writes()).toEqual([SAVE]);
 
-    await tap('Basics');
+    await tap('Tournament');
     expect(question()).toBeNull();
-    expect(tabShown()).toBe('#basics');
+    expect(tabShown()).toBe('#tournament');
   });
 
   it('switches with no question from a tab nobody touched', async () => {
-    await openTab('display');
+    await openTab('scoring-pad');
     await tap('Auto-lock');
     expect(question()).toBeNull();
     expect(tabShown()).toBe('#locks');
   });
 
   // Each form tab reports its own edits; its read alone is no edit.
-  it.each(['basics', 'match-format', 'venues', 'display', 'advanced'])(
+  it.each(['tournament', 'match-rules', 'format', 'scoring-pad', 'ruleset-values'])(
     'the %s tab asks once a field is changed, and not before',
     async (tab) => {
       await openTab(tab);
@@ -147,13 +147,13 @@ describe('the settings of a Tournament ask before an edit is lost', () => {
   );
 
   it('names the Tournament it sets', async () => {
-    await openTab('basics');
+    await openTab('tournament');
     expect(document.body.querySelector('h1')?.textContent).toBe('Longsword');
   });
 
   // The header kept the old name after Basics saved a new one.
   it('names it by its new name once Basics saves one', async () => {
-    await openTab('basics');
+    await openTab('tournament');
     const name = document.body.querySelector<HTMLInputElement>('section input:not([type])')!;
     act(() => type(name, 'Longsword Open'));
     await tap('Save changes');

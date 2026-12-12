@@ -972,11 +972,14 @@ export const organizer = {
       subtitle: "Configurez les règles, le chronomètre, l'affichage et le comportement avancé.",
       adminOnly: 'Seul un administrateur du club peut modifier ces réglages.',
       backToList: 'Retour à la liste des tournois',
-      basics: 'Bases',
-      matchFormat: 'Format des matchs',
       teamRules: "Règles d'équipe",
-      display: 'Affichage',
-      advanced: 'Avancé',
+      tabs: {
+        tournament: 'Tournoi',
+        format: 'Format',
+        matchRules: 'Règles des matchs',
+        scoringPad: "Tablette d'arbitrage",
+        rulesetValues: 'Valeurs du règlement',
+      },
       locks: 'Verrouillage auto',
       recap: 'Récap',
       drift: {
@@ -1004,7 +1007,6 @@ export const organizer = {
         completedBracketsHelp:
           "Quand tous les assauts d'un tableau sont terminés, verrouille ce tableau après le délai. Uniquement si le verrouillage auto est activé.",
       },
-      venues: 'Lieux',
       name: 'Nom',
       slug: 'Slug URL',
       slugLocked: 'Le slug est verrouillé après la création.',

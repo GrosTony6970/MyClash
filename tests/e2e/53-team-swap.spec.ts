@@ -90,7 +90,7 @@ test.describe('the swap rule', () => {
       .poll(() => storedSwap(api, tournament.id), { timeout: 20_000 })
       .toEqual({ who: 'together', count: 'seconds', every: 30 });
 
-    await page.goto(`${tournaments}/${tournament.id}/settings#match-format`);
+    await page.goto(`${tournaments}/${tournament.id}/settings#match-rules`);
     const tabRule = page.getByRole('group', { name: 'Swap rule' });
     await expect(tabRule.getByLabel('Who swaps')).toHaveValue('together', { timeout: 30_000 });
     await expect(tabRule.getByLabel('Every')).toHaveValue('30');

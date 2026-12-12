@@ -19,7 +19,7 @@ export function MatchFormatTab({ tournamentId, readOnly, readOnlyWhy, ...props }
   return (
     <div className="space-y-4">
       <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-        {t('organizer.tournaments.settings.matchFormat')}
+        {t('organizer.tournaments.settings.tabs.matchRules')}
       </h2>
       <p className="text-xs text-muted">{t('admin.orgTournaments.matchFormatHint')}</p>
       {rules.form ? (

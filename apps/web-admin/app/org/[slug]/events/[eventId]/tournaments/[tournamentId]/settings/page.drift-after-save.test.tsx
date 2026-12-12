@@ -47,7 +47,7 @@ const shown = () => document.body.textContent?.includes(BANNER) ?? false;
 
 /** Opens Match format with the banner on; every later drift read answers `later`. */
 async function openDrifted(later: Answer = { ok: true, data: { drifted: false } } as Answer) {
-  opened = await openRules('match-format');
+  opened = await openRules('match-rules');
   const answer = vi.mocked(ApiClient.apiRequest).getMockImplementation()!;
   vi.mocked(ApiClient.apiRequest).mockImplementation(async (base, path, init) =>
     path === `${TOURNAMENT}/ruleset-drift` ? later : answer(base, path, init),

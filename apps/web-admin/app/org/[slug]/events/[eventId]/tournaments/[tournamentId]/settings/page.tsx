@@ -22,16 +22,27 @@ import { useEventStatus } from '../../../_hooks/useEventStatus';
 const apiUrl = getPublicApiUrl();
 
 type TabKey =
-  'basics' | 'match-format' | 'team-rules' | 'venues' | 'display' | 'advanced' | 'locks' | 'recap';
+  | 'tournament'
+  | 'format'
+  | 'match-rules'
+  | 'team-rules'
+  | 'scoring-pad'
+  | 'ruleset-values'
+  | 'locks'
+  | 'recap';
 
-/** `team`: listed for a team Tournament only (slice 7a, Call 21). */
+/**
+ * The tabs, cut as the creation wizard is (wizard plan, decision 17): Tournament, Format, Match
+ * rules, then what the wizard leaves to the settings. `team`: listed for a team Tournament only
+ * (slice 7a, Call 21; decision 17b).
+ */
 const TABS: Array<{ key: TabKey; labelKey: string; team?: true }> = [
-  { key: 'basics', labelKey: 'organizer.tournaments.settings.basics' },
-  { key: 'match-format', labelKey: 'organizer.tournaments.settings.matchFormat' },
+  { key: 'tournament', labelKey: 'organizer.tournaments.settings.tabs.tournament' },
+  { key: 'format', labelKey: 'organizer.tournaments.settings.tabs.format' },
+  { key: 'match-rules', labelKey: 'organizer.tournaments.settings.tabs.matchRules' },
   { key: 'team-rules', labelKey: 'organizer.tournaments.settings.teamRules', team: true },
-  { key: 'venues', labelKey: 'organizer.tournaments.settings.venues' },
-  { key: 'display', labelKey: 'organizer.tournaments.settings.display' },
-  { key: 'advanced', labelKey: 'organizer.tournaments.settings.advanced' },
+  { key: 'scoring-pad', labelKey: 'organizer.tournaments.settings.tabs.scoringPad' },
+  { key: 'ruleset-values', labelKey: 'organizer.tournaments.settings.tabs.rulesetValues' },
   { key: 'locks', labelKey: 'organizer.tournaments.settings.locks' },
   { key: 'recap', labelKey: 'organizer.tournaments.settings.recap' },
 ];
@@ -40,9 +51,9 @@ const TABS: Array<{ key: TabKey; labelKey: string; team?: true }> = [
 const tabsFor = (kind: string | null) => TABS.filter((tab) => !tab.team || kind === 'team');
 
 function readHashTab(tabs: typeof TABS): TabKey {
-  if (typeof window === 'undefined') return 'basics';
+  if (typeof window === 'undefined') return 'tournament';
   const hash = window.location.hash.replace('#', '');
-  return tabs.find((tab) => tab.key === hash)?.key ?? 'basics';
+  return tabs.find((tab) => tab.key === hash)?.key ?? 'tournament';
 }
 
 export default function TournamentSettingsPage() {
@@ -70,12 +81,12 @@ export default function TournamentSettingsPage() {
     onDirtyChange: setDirty,
     onRulesSaved: () => setRulesSavedAt((n) => n + 1),
   };
-  const [active, setActive] = useState<TabKey>('basics');
+  const [active, setActive] = useState<TabKey>('tournament');
 
   useEffect(() => {
     // Again once the kind is read: `#team-rules` opens its tab on a team Tournament only.
     const listed = tabsFor(kind);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync active tab from window.location.hash on mount (SSR-safe initial 'basics', client reads real hash)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync active tab from window.location.hash on mount (SSR-safe initial 'tournament', client reads real hash)
     setActive(readHashTab(listed));
     function onHash() {
       setActive(readHashTab(listed));
@@ -138,12 +149,12 @@ export default function TournamentSettingsPage() {
         </nav>
 
         <section>
-          {active === 'basics' && <BasicsTab {...tab} onNameSaved={setName} />}
-          {active === 'match-format' && <MatchFormatTab {...tab} />}
+          {active === 'tournament' && <BasicsTab {...tab} onNameSaved={setName} />}
+          {active === 'match-rules' && <MatchFormatTab {...tab} />}
           {active === 'team-rules' && <TeamRulesTab {...tab} />}
-          {active === 'venues' && <TournamentVenuesEditor {...tab} eventId={params.eventId} />}
-          {active === 'display' && <DisplayTab {...tab} />}
-          {active === 'advanced' && <AdvancedTab {...tab} />}
+          {active === 'format' && <TournamentVenuesEditor {...tab} eventId={params.eventId} />}
+          {active === 'scoring-pad' && <DisplayTab {...tab} />}
+          {active === 'ruleset-values' && <AdvancedTab {...tab} />}
           {active === 'locks' && <LocksTab {...tab} />}
           {active === 'recap' && (
             <RecapTab tournamentId={params.tournamentId} closedWhy={adminOnly} />

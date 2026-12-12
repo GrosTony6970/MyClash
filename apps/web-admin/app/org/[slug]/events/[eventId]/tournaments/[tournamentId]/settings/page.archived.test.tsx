@@ -60,14 +60,14 @@ describe('the settings of a Tournament in an archived Event', () => {
   });
 
   it('closes the logo picker itself: a picked file is an upload at once', async () => {
-    page = await openTab('display');
+    page = await openTab('scoring-pad');
 
     expect(filePicker()).not.toBeNull();
     expect(isClosed(filePicker())).toBe(true);
   });
 
   it('closes the ruleset change and the drift acknowledgement', async () => {
-    page = await openTab('basics');
+    page = await openTab('tournament');
 
     expect.soft(isClosed(button('Acknowledge'))).toBe(true);
     // The button is drawn only once the ruleset in the select is another one.

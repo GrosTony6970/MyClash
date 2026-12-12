@@ -52,7 +52,7 @@ const pageText = () => document.body.textContent ?? '';
 
 /** Opens Match format, changes the cap, and confirms the dialog the save opens. */
 async function auditedCap(answer: ReturnType<typeof audited>) {
-  opened = await openRules('match-format');
+  opened = await openRules('match-rules');
   opened.patches.push(needsAudit([CAP_CHANGE]), answer);
   await act(async () => type(control('Point cap'), '9'));
   await save();
@@ -114,7 +114,7 @@ describe('the result view after the audited save', () => {
 describe('a save that could not read its row back', () => {
   it('reads the Tournament again: the next audit sends back what that read answered', async () => {
     const read = { ...STARTED_ROW, ruleset_config: { matchFormat: { pointCap: 9, x: 1 } } };
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.gets.push({ ok: true, data: read } as never);
     opened.patches.push(needsAudit([CAP_CHANGE]), audited(null), needsAudit([CAP_CHANGE]));
     await act(async () => type(control('Point cap'), '9'));
@@ -130,7 +130,7 @@ describe('a save that could not read its row back', () => {
   it('a plain save answered while that read was out wins over it', async () => {
     let answerRead!: (answer: Answer) => void;
     const plain = { ...STARTED_ROW, scoring_config_json: { afterblowMode: 'deductive' } };
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.gets.push(new Promise<Answer>((resolve) => (answerRead = resolve)));
     opened.patches.push(
       needsAudit([CAP_CHANGE]),
@@ -154,7 +154,7 @@ describe('a save that could not read its row back', () => {
   });
 
   it('and when that read fails: says reload, is clean, and keeps the rules it knew (ruling 167)', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.gets.push(refusedWith(503, null));
     opened.patches.push(needsAudit([CAP_CHANGE]), audited(null));
     await act(async () => type(control('Point cap'), '9'));

@@ -466,7 +466,7 @@ export function Step3Display({
         <DisplayPreview data={data} logoUrl={logoUrl} rulesetCode={rulesetCode} />
       </div>
 
-      {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="display" />}
+      {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="scoring-pad" />}
       <div className="flex justify-between mt-6">
         <button
           type="button"

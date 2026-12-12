@@ -80,7 +80,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
   it('an individual Tournament lists no Team rules tab, and #team-rules opens Basics', async () => {
     opened = await openTab('team-rules');
     expect(navLabels()).not.toContain('Team rules');
-    expect(heading()).toBe('Basics');
+    expect(heading()).toBe('Tournament');
   });
 
   it('a team Tournament lists it, and #team-rules opens it once the kind is read', async () => {
@@ -90,7 +90,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
   });
 
   it('Basics switches an empty individual Tournament to team: the tab is listed, no reload', async () => {
-    opened = await openTab('basics', { reads: { [TEAMS]: [] } });
+    opened = await openTab('tournament', { reads: { [TEAMS]: [] } });
     storedAfterSave({ entrant_kind: 'team' });
     expect(navLabels()).not.toContain('Team rules');
     await act(async () => radio('team').click());
@@ -100,7 +100,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
   });
 
   it('Basics switches an empty team Tournament to individual: the tab goes, no reload', async () => {
-    opened = await openTab('basics', { row: { ...TEAM_ROW, team_rules: [] } });
+    opened = await openTab('tournament', { row: { ...TEAM_ROW, team_rules: [] } });
     storedAfterSave({ entrant_kind: 'individual' });
     expect(navLabels()).toContain('Team rules');
     await act(async () => radio('individual').click());
@@ -121,7 +121,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
     await tap('Save changes');
     expect(opened.saved).toEqual([{ teamRules: [] }]);
     expect(navLabels()).not.toContain('Team rules');
-    expect(heading()).toBe('Basics');
+    expect(heading()).toBe('Tournament');
   });
 
   it('leaving the tab with an edit asks first', async () => {
@@ -130,7 +130,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
       '[data-rule="team_rating_total"] input',
     )!;
     act(() => type(cap, '4600'));
-    await tap('Basics');
+    await tap('Tournament');
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
       'Leave without saving?',
     );
@@ -141,7 +141,7 @@ describe('the header read again after a save', () => {
   // The first read of the Tournament never landed (a slow or failed network); a save is taken
   // later. The read after the save still names the page.
   it('names the page when the first read gave no name', async () => {
-    opened = await openTab('match-format', { read: 'failed' });
+    opened = await openTab('match-rules', { read: 'failed' });
     expect(document.body.querySelector('h1')?.textContent).toBe('Tournament settings');
     opened.heal();
     await tap('Retry');
@@ -154,7 +154,7 @@ describe('the header read again after a save', () => {
 
 describe('Calls 22 and 35: the teams a taken save breaks, named once, whichever tab saved', () => {
   it('nothing is read before a save', async () => {
-    opened = await openTab('basics', { row: TEAM_ROW, reads: { [TEAMS]: [] } });
+    opened = await openTab('tournament', { row: TEAM_ROW, reads: { [TEAMS]: [] } });
     expect(teamsReads()).toBe(0);
     expect(line()).toBeNull();
   });
@@ -162,7 +162,7 @@ describe('Calls 22 and 35: the teams a taken save breaks, named once, whichever 
   it('a Basics save that removes the weapon: the Teams list read again, Lyon named', async () => {
     // With no weapon, Lyon's cap finding is "missing data" (Call 4): the list says so.
     const reads = { [TEAMS]: [team('Lyon', 'missing'), team('Paris', 'meets')] };
-    opened = await openTab('basics', { row: TEAM_ROW, reads });
+    opened = await openTab('tournament', { row: TEAM_ROW, reads });
     const weapon = [...document.body.querySelectorAll<HTMLSelectElement>('section select')][0]!;
     await act(async () => type(weapon, ''));
     await tap('Save changes');
@@ -172,7 +172,7 @@ describe('Calls 22 and 35: the teams a taken save breaks, named once, whichever 
 
   it('a Match format save of a series of 4 duels: the same read, Paris named', async () => {
     const reads = { [TEAMS]: [team('Lyon', 'accepted'), team('Paris', 'breaks')] };
-    opened = await openTab('match-format', { row: TEAM_ROW, reads });
+    opened = await openTab('match-rules', { row: TEAM_ROW, reads });
     // The "Series of duels" team bout card.
     const duels = [...document.body.querySelectorAll('label')].find((l) =>
       l.textContent?.startsWith('Series of duels'),

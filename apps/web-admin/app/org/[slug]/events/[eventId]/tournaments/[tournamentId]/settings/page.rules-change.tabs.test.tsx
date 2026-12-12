@@ -48,9 +48,9 @@ afterEach(() => opened.page.unmount());
 
 /** Each tab, the field its save changes, and two values for it. */
 const TABS: Array<[tab: string, field: string, first: string, second: string]> = [
-  ['match-format', 'Point cap', '9', '11'],
-  ['display', 'Fighter 1', 'green', 'blue'],
-  ['advanced', 'Win bonus', '6', '7'],
+  ['match-rules', 'Point cap', '9', '11'],
+  ['scoring-pad', 'Fighter 1', 'green', 'blue'],
+  ['ruleset-values', 'Win bonus', '6', '7'],
 ];
 
 async function edit(field: string, value: string) {
@@ -67,7 +67,7 @@ const FINALS_TIME: RulesChange = {
 
 describe('a locked change on the Match format tab', () => {
   it('opens the dialog: every change listed, the locked one tagged, no Fighters section', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.patches.push(needsAudit([CAP_CHANGE, FINALS_TIME]));
     await edit('Point cap', '9');
     await save();
@@ -80,7 +80,7 @@ describe('a locked change on the Match format tab', () => {
   });
 
   it('keeps the confirm closed until a 10-character reason and the stored name', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.patches.push(needsAudit([CAP_CHANGE]));
     await edit('Point cap', '9');
     await save();
@@ -95,7 +95,7 @@ describe('a locked change on the Match format tab', () => {
   });
 
   it('resends the same body with the audit, closes, says saved, and leaves the tab clean', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     const after = { ...STARTED_ROW, ruleset_config: { matchFormat: { pointCap: 9 } } };
     opened.patches.push(needsAudit([CAP_CHANGE]), audited(after));
     await edit('Point cap', '9');
@@ -163,7 +163,7 @@ describe.each(TABS)('the %s tab', (tab, field, first, second) => {
 
 describe('a refusal of a rules save, in words', () => {
   it('says what closed the rules: the Event (ruling 148)', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.patches.push(refusedWith(403, 'rules_change_closed', { closedBy: 'event' }));
     await edit('Point cap', '9');
     await save();
@@ -174,7 +174,7 @@ describe('a refusal of a rules save, in words', () => {
   });
 
   it('keeps the dialog open with the reload words when the rules moved since', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.patches.push(needsAudit([CAP_CHANGE]), refusedWith(409, 'rules_changed_since_read'));
     await edit('Point cap', '9');
     await save();
@@ -189,7 +189,7 @@ describe('a refusal of a rules save, in words', () => {
 
 describe('Cancel', () => {
   it('sends nothing, and the edit stays to be saved again', async () => {
-    opened = await openRules('match-format');
+    opened = await openRules('match-rules');
     opened.patches.push(needsAudit([CAP_CHANGE]));
     await edit('Point cap', '9');
     await save();

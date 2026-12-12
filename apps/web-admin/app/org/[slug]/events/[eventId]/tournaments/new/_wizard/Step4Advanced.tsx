@@ -104,7 +104,9 @@ export function Step4Advanced({
         />
       )}
 
-      {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="advanced" />}
+      {rules.needsAudit && (
+        <RulesChangeElsewhere tournamentId={tournamentId} tab="ruleset-values" />
+      )}
       <div className="flex items-center gap-3 justify-between mt-6">
         <button
           type="button"

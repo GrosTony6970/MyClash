@@ -275,7 +275,9 @@ describe('the Tournaments section of the Event dashboard', () => {
     const edit = [...document.body.querySelectorAll('tbody a')].find(
       (a) => a.textContent === 'Edit',
     );
-    expect(edit?.getAttribute('href')).toBe('/org/club/events/ev1/tournaments/t-1/settings#basics');
+    expect(edit?.getAttribute('href')).toBe(
+      '/org/club/events/ev1/tournaments/t-1/settings#tournament',
+    );
   });
 
   it('archives after a yes, and reloads the table', async () => {

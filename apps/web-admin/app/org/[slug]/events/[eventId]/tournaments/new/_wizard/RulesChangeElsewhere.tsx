@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 /** The settings tab a wizard step's rules live on. */
-export type SettingsTab = 'basics' | 'match-format' | 'display' | 'advanced';
+export type SettingsTab = 'tournament' | 'match-rules' | 'scoring-pad' | 'ruleset-values';
 
 /**
  * A wizard step's change that needs the audit (`rules_change_needs_audit`; ruling 168): the wizard

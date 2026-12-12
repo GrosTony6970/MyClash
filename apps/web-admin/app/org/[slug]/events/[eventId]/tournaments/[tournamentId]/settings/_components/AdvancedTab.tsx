@@ -23,7 +23,7 @@ export function AdvancedTab({ tournamentId, readOnly, readOnlyWhy, ...props }: T
   return (
     <div className="space-y-6">
       <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-        {t('organizer.tournaments.settings.advanced')}
+        {t('organizer.tournaments.settings.tabs.rulesetValues')}
       </h2>
 
       {rules.form ? (

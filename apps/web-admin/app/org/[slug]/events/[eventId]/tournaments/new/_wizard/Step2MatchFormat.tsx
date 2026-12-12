@@ -55,7 +55,7 @@ export function Step2MatchFormat({
     <div className="space-y-4">
       {heading}
       <MatchRulesFields rules={rules} tournamentId={tournamentId} />
-      {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="match-format" />}
+      {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="match-rules" />}
       <div className="flex justify-between mt-6">
         <button
           type="button"

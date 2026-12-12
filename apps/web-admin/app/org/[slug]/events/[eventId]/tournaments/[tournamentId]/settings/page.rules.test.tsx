@@ -63,7 +63,7 @@ describe('the Match format tab', () => {
   };
 
   it('shows the format in force, and an untouched Save sends nothing', async () => {
-    opened = await openTab('match-format', { effectiveRules: CAP_7 });
+    opened = await openTab('match-rules', { effectiveRules: CAP_7 });
     expect(valueOf('Point cap')).toBe('7');
     expect(valueOf('Pool match time')).toBe('90');
     expect(valueOf('Soft clock')).toBe('5');
@@ -74,7 +74,7 @@ describe('the Match format tab', () => {
   });
 
   it('sends exactly the field changed, and a change undone after a save', async () => {
-    opened = await openTab('match-format', { effectiveRules: CAP_7 });
+    opened = await openTab('match-rules', { effectiveRules: CAP_7 });
     await set('Pool match time', '120');
     await save();
     await set('Pool match time', '90');
@@ -92,7 +92,7 @@ describe('the Match format tab', () => {
         timeLimitsSeconds: { pool: 120, bracket: 90, finals: 90 },
       }),
     };
-    opened = await openTab('match-format', { effectiveRules: { start } });
+    opened = await openTab('match-rules', { effectiveRules: { start } });
     expect(rowOf('Pool match time').textContent).toContain('modified');
     expect(rowOf('Point cap').textContent).not.toContain('modified');
 
@@ -109,7 +109,7 @@ describe('the Match format tab', () => {
       ...EFFECTIVE_RULES.start,
       matchFormat: { ...normalizeMatchFormatConfig({}), maxDoubleHits: null },
     };
-    opened = await openTab('match-format', { effectiveRules: { start } });
+    opened = await openTab('match-rules', { effectiveRules: { start } });
     await reset('Max double hits');
     await save();
     expect(opened.saved).toEqual([{ rulesetConfig: { matchFormat: { maxDoubleHits: null } } }]);
@@ -121,7 +121,7 @@ describe('the Match format tab', () => {
       matchFormat: normalizeMatchFormatConfig({ bestOf: { pool: 3, bracket: 11 } }),
     };
     const matchFormat = normalizeMatchFormatConfig({ bestOf: { pool: 9, bracket: 1 } });
-    opened = await openTab('match-format', { effectiveRules: { matchFormat, start } });
+    opened = await openTab('match-rules', { effectiveRules: { matchFormat, start } });
     const shown = (text: string) =>
       (control(text) as unknown as HTMLSelectElement).selectedOptions[0]?.textContent;
 
@@ -139,7 +139,7 @@ describe('the Match format tab', () => {
   });
 
   it('scores by venues: shows the venue fields, hides the cap and the direction, and saves the unit', async () => {
-    opened = await openTab('match-format', { effectiveRules: CAP_7 });
+    opened = await openTab('match-rules', { effectiveRules: CAP_7 });
     const has = (text: string) =>
       [...document.querySelectorAll('label')].some((l) => l.textContent?.startsWith(text));
     expect(has('Pool won venues per round')).toBe(false);
@@ -165,7 +165,7 @@ describe('the Match format tab', () => {
       scoringUnit: 'venues',
       scoringDirection: 'reverse_zero_loses',
     });
-    opened = await openTab('match-format', { effectiveRules: { matchFormat } });
+    opened = await openTab('match-rules', { effectiveRules: { matchFormat } });
     await set('Score by', 'points');
     expect(valueOf('Scoring direction')).toBe('reverse_zero_loses');
 
@@ -177,7 +177,7 @@ describe('the Match format tab', () => {
   });
 
   it('offers no unit choice on a ruleset without venues', async () => {
-    opened = await openTab('match-format', {
+    opened = await openTab('match-rules', {
       effectiveRules: CAP_7,
       row: { ruleset_grammar: { hasAfterblow: false, hasMaxDoubles: false, hasVenues: false } },
     });
@@ -188,7 +188,7 @@ describe('the Match format tab', () => {
   });
 
   it('shows no badge and no Reset when what the ruleset starts from is unknown', async () => {
-    opened = await openTab('match-format', { effectiveRules: { ...CAP_7, start: null } });
+    opened = await openTab('match-rules', { effectiveRules: { ...CAP_7, start: null } });
     await set('Point cap', '9');
     expect(valueOf('Point cap')).toBe('9');
     expect(rowOf('Point cap').textContent).not.toContain('modified');
@@ -204,7 +204,7 @@ describe('the Display tab', () => {
   };
 
   it('shows the buttons and colours in force, and an untouched Save sends nothing', async () => {
-    opened = await openTab('display', { effectiveRules: { scoring: SCORING } });
+    opened = await openTab('scoring-pad', { effectiveRules: { scoring: SCORING } });
     expect(valueOf('Fighter 1')).toBe('green');
     const values = [
       ...document.body.querySelectorAll<HTMLInputElement>('input[type="number"]'),
@@ -218,7 +218,7 @@ describe('the Display tab', () => {
   });
 
   it('sends only the side colour changed', async () => {
-    opened = await openTab('display');
+    opened = await openTab('scoring-pad');
     await set('Fighter 1', 'green');
     await save();
     expect(opened.saved).toEqual([
@@ -228,7 +228,7 @@ describe('the Display tab', () => {
 
   it('sets a protest limit and the penalty it offers, and says when none is offered', async () => {
     const NO_OFFER = 'The pad will count and warn, and offer no penalty.';
-    opened = await openTab('display');
+    opened = await openTab('scoring-pad');
     expect(valueOf('Protest limit')).toBe('');
     expect(valueOf('Penalty offered past the limit')).toBe('');
     expect(document.body.textContent).not.toContain(NO_OFFER);
@@ -253,7 +253,7 @@ describe('the Display tab', () => {
         { id: 'pe-3', ref_number: '10', short_name: 'Brutal', group_number: 1, sanctions: [] },
       ],
     };
-    opened = await openTab('display', {
+    opened = await openTab('scoring-pad', {
       reads: { [`${TOURNAMENT}/penalty-ruleset`]: penaltyList },
     });
     // Sorted as a person reads them: 2 before 10, the letter ref after the numbers.
@@ -275,7 +275,7 @@ describe('the Display tab', () => {
   const INVALID_LIMIT = 'A whole number, 0 or more.';
 
   it.each(['2.5', '-1'])('a protest limit of %s blocks the Save and says why', async (limit) => {
-    opened = await openTab('display');
+    opened = await openTab('scoring-pad');
     await set('Protest limit', limit);
     expect(document.body.textContent).toContain(INVALID_LIMIT);
 
@@ -292,7 +292,7 @@ describe('the Display tab', () => {
       ...EFFECTIVE_RULES.scoring,
       display: { ...EFFECTIVE_RULES.scoring.display, protests: { limit: 2, offerPenaltyRef: '1' } },
     };
-    opened = await openTab('display', { effectiveRules: { scoring } });
+    opened = await openTab('scoring-pad', { effectiveRules: { scoring } });
     await set('Protest limit', typed);
     expect(document.body.textContent).not.toContain(INVALID_LIMIT);
 
@@ -305,7 +305,7 @@ describe('the Display tab', () => {
       ...EFFECTIVE_RULES.scoring,
       display: { ...EFFECTIVE_RULES.scoring.display, protests: { limit: 2, offerPenaltyRef: '8' } },
     };
-    opened = await openTab('display', { effectiveRules: { scoring } });
+    opened = await openTab('scoring-pad', { effectiveRules: { scoring } });
     const select = control('Penalty offered past the limit') as HTMLSelectElement;
     expect(select.value).toBe('8');
     expect(select.selectedOptions[0]?.textContent).toBe('8 (not in the penalty list)');
@@ -326,7 +326,7 @@ describe('the Advanced tab', () => {
   const ruleRow = { ruleset_is_system: false };
 
   it('shows no forfeit rule: the penalty ruleset owns them (rulings 63, 68)', async () => {
-    opened = await openTab('advanced', { row: ruleRow });
+    opened = await openTab('ruleset-values', { row: ruleRow });
     expect(document.body.textContent).toContain('Win bonus');
     expect(document.body.textContent).not.toContain('Disqualify after');
     expect(document.body.textContent).not.toContain('Forfeit counts as draw');
@@ -334,7 +334,7 @@ describe('the Advanced tab', () => {
 
   it('badges against what the ruleset starts from, and Reset writes it (ruling 51)', async () => {
     const start = { ...EFFECTIVE_RULES.start, tf: { ...EFFECTIVE_RULES.start.tf, winBonus: 5 } };
-    opened = await openTab('advanced', { row: ruleRow, effectiveRules: { start } });
+    opened = await openTab('ruleset-values', { row: ruleRow, effectiveRules: { start } });
     expect(rowOf('Win bonus').textContent).toContain('modified');
 
     await reset('Win bonus');
@@ -343,19 +343,19 @@ describe('the Advanced tab', () => {
   });
 
   it('shows no badge when what the ruleset starts from is unknown', async () => {
-    opened = await openTab('advanced', { row: ruleRow, effectiveRules: { start: null } });
+    opened = await openTab('ruleset-values', { row: ruleRow, effectiveRules: { start: null } });
     await set('Win bonus', '6');
     expect(rowOf('Win bonus').textContent).not.toContain('modified');
   });
 
   it('a field name is a label of its control, never of its Reset', async () => {
     const start = { ...EFFECTIVE_RULES.start, tf: { ...EFFECTIVE_RULES.start.tf, winBonus: 5 } };
-    opened = await openTab('advanced', { row: ruleRow, effectiveRules: { start } });
+    opened = await openTab('ruleset-values', { row: ruleRow, effectiveRules: { start } });
     expect(document.getElementById(labelled('Win bonus').htmlFor)?.tagName).toBe('INPUT');
   });
 
   it('shows no TF_v1 controls for a ruleset whose engine is not TF_v1, and sends nothing', async () => {
-    opened = await openTab('advanced', { effectiveRules: { tf: null } });
+    opened = await openTab('ruleset-values', { effectiveRules: { tf: null } });
     expect(document.body.textContent).not.toContain('Win bonus');
     await save();
     expect(opened.saved).toEqual([]);

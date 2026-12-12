@@ -263,7 +263,7 @@ describe('the series of duels on the settings tab', () => {
 
   it('hides the best-of beside duels and saves a change of one phase alone', async () => {
     const matchFormat = normalizeMatchFormatConfig({ teamDuels: DUELS_4 });
-    const opened = await openTab('match-format', {
+    const opened = await openTab('match-rules', {
       row: TEAM_ROW,
       effectiveRules: { matchFormat },
       reads,
@@ -287,7 +287,7 @@ describe('the series of duels on the settings tab', () => {
   // in its own words, never the server's English.
   it('words the stale read of a phase saved onto a series turned off elsewhere', async () => {
     const matchFormat = normalizeMatchFormatConfig({ teamDuels: DUELS_4 });
-    const opened = await openTab('match-format', {
+    const opened = await openTab('match-rules', {
       row: TEAM_ROW,
       effectiveRules: { matchFormat },
       reads,
@@ -320,7 +320,7 @@ describe('the series of duels on the settings tab', () => {
       teamDuels: DUELS_4,
       bestOf: { pool: 3, bracket: 1, finals: 1 },
     });
-    const opened = await openTab('match-format', {
+    const opened = await openTab('match-rules', {
       row: TEAM_ROW,
       effectiveRules: { matchFormat },
       reads,

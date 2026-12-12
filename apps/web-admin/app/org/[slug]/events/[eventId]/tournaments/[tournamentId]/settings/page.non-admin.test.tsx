@@ -96,7 +96,7 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
   });
 
   it('closes the ruleset change and the drift acknowledgement', async () => {
-    page = await openTab('basics');
+    page = await openTab('tournament');
 
     expect.soft(isClosed(button('Acknowledge'))).toBe(true);
     const ruleset = [...document.body.querySelectorAll('select')].find((s) => s.value === PINNED);
@@ -108,7 +108,7 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
   });
 
   it('closes the logo picker', async () => {
-    page = await openTab('display');
+    page = await openTab('scoring-pad');
 
     expect(filePicker()).not.toBeNull();
     expect(isClosed(filePicker())).toBe(true);
@@ -130,14 +130,14 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
   });
 
   it('says why in French', async () => {
-    page = await openTab('basics', LEAS_ROW, {}, 'fr');
+    page = await openTab('tournament', LEAS_ROW, {}, 'fr');
 
     expect(said(ADMIN_ONLY_FR)).toBe(true);
   });
 
   it('closes the page when the API refuses the Tournament read itself', async () => {
     // A read_only member: the Venues tab still draws, its own reads are not the Tournament's.
-    page = await openTab('venues', FORBIDDEN_READ);
+    page = await openTab('format', FORBIDDEN_READ);
 
     expect(said(ADMIN_ONLY)).toBe(true);
     expect(isClosed(button('Save changes'))).toBe(true);
@@ -147,14 +147,14 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
     ['a failed read', FAILED_READ],
     ['an edge’s 403', EDGE_REFUSED_READ],
   ])('leaves the page as it was after %s: the server still refuses', async (_, answer) => {
-    page = await openTab('venues', answer);
+    page = await openTab('format', answer);
 
     expect(said(ADMIN_ONLY)).toBe(false);
     expect(isClosed(button('Save changes'))).toBe(false);
   });
 
   it('prefers the archived sentence on a Save when the Event is archived too', async () => {
-    window.history.replaceState(null, '', '/#basics');
+    window.history.replaceState(null, '', '/#tournament');
     page = await openArchivedPage(<TournamentSettingsPage />, {
       ...TOURNAMENT_READS,
       [TOURNAMENT]: LEAS_ROW,
@@ -177,7 +177,7 @@ describe('the settings of a Tournament, for its club’s admin', () => {
     ['says so', TOURNAMENT_ROW],
     ['does not say', SILENT_ROW],
   ])('saves when the read %s, and draws no line', async (_, row) => {
-    page = await openTab('basics', row);
+    page = await openTab('tournament', row);
     await act(async () => type(control('Name'), 'Longsword MARKER'));
     await act(async () => button('Save changes').click());
     await page.settle();

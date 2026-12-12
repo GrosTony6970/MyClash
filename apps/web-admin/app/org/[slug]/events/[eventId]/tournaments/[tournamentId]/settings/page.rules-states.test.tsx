@@ -28,7 +28,7 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
 let opened: OpenedTab;
 afterEach(() => opened.page.unmount());
 
-const TABS = ['match-format', 'display', 'advanced', 'locks'];
+const TABS = ['match-rules', 'scoring-pad', 'ruleset-values', 'locks'];
 const retry = () =>
   [...document.body.querySelectorAll<HTMLButtonElement>('[role="alert"] button')].find(
     (b) => b.textContent === 'Retry',
@@ -36,7 +36,7 @@ const retry = () =>
 
 describe.each(TABS)('the %s tab', (tab) => {
   it('shows no Save before its rules are read, and its Save once they are', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     const read = opened.hold();
     await switchTo(opened.page, tab);
     expect(hasSave()).toBe(false);

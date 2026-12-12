@@ -123,7 +123,7 @@ test.describe('protests', () => {
     // Before the bout starts, as an organiser would; the Display settings are
     // not under the started-Tournament lock, but nothing here leans on that.
     await page.goto(
-      `${baseURL}/org/${orgSlug}/events/${event.id}/tournaments/${match.tournamentId}/settings#display`,
+      `${baseURL}/org/${orgSlug}/events/${event.id}/tournaments/${match.tournamentId}/settings#scoring-pad`,
     );
     const limitInput = page.getByLabel('Protest limit', { exact: true });
     await expect(limitInput).toBeVisible({ timeout: 30_000 });

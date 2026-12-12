@@ -369,7 +369,7 @@ export function Step1Basics({
       />
 
       {needsAudit && initialTournamentId && (
-        <RulesChangeElsewhere tournamentId={initialTournamentId} tab="basics" />
+        <RulesChangeElsewhere tournamentId={initialTournamentId} tab="tournament" />
       )}
       <div className="flex justify-end">
         <button

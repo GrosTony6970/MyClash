@@ -29,7 +29,7 @@ afterEach(() => opened.page.unmount());
 
 describe("the Match format tab's point cap", () => {
   it('stops at 100', async () => {
-    opened = await openTab('match-format');
+    opened = await openTab('match-rules');
     expect(control('Point cap').getAttribute('max')).toBe('100');
   });
 });

@@ -54,7 +54,7 @@ async function save() {
 
 describe('the kind of entrant in the settings Basics tab', () => {
   it('an individual Tournament sends the body it always did: no kind, no team size', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     const before = eventListReads();
     expect(radio('individual').checked).toBe(true);
     expect(field('Max participants')).not.toBeNull();
@@ -76,7 +76,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
   });
 
   it('a team Tournament hides the waitlist and the forfeit rules, and sends neither nor its kind', async () => {
-    opened = await openTab('basics', { row: TEAM });
+    opened = await openTab('tournament', { row: TEAM });
     expect(radio('team').checked).toBe(true);
     expect(field('Max teams')!.value).toBe('8');
     expect(field('Max waitlist')).toBeNull();
@@ -98,7 +98,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
   });
 
   it('a team Tournament reads its blind line-up and saves the change', async () => {
-    opened = await openTab('basics', { row: { ...TEAM, blind_line_up: true } });
+    opened = await openTab('tournament', { row: { ...TEAM, blind_line_up: true } });
     const blind = () => q<HTMLInputElement>('[data-testid="blind-line-up"]')!;
     expect(blind().checked).toBe(true);
     await act(async () => blind().click());
@@ -108,12 +108,12 @@ describe('the kind of entrant in the settings Basics tab', () => {
   });
 
   it('an individual Tournament shows no blind line-up', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     expect(q('[data-testid="blind-line-up"]')).toBeNull();
   });
 
   it('a switch to team sends the team body, and the menu reads the Event list again', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     const before = eventListReads();
     await act(async () => radio('team').click());
     await save();
@@ -152,7 +152,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
 
   // Ruling 981: an empty individual Tournament linked to a League by mistake, then switched to team.
   it('a switch to team under a live League link says to remove the link first', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     refusePatch('league_link_blocks_team');
     await act(async () => radio('team').click());
     await save();
@@ -165,7 +165,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
   // Ruling 1101: an empty individual Tournament given a double elimination bracket, then switched to
   // team. The page reads no phase, so the choice stays open and the save's refusal says why.
   it('a switch to team of a Tournament with Pools or a bracket says to delete them first', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     refusePatch('kind_locked_by_phase');
     await act(async () => radio('team').click());
     await save();
@@ -177,7 +177,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
 
   // A Fighter registered in another tab after the page read the empty Tournament.
   it('a switch of a Tournament that gained an entrant since it was read says its kind is fixed now', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     refusePatch('entrant_kind_settled');
     await act(async () => radio('team').click());
     await save();
@@ -190,7 +190,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
   // Slice 6 (B11b): a team Tournament holding a series of duels switched to individual. The API
   // refuses the switch (400 `duels_on_individual`); the page says it in the reader's words.
   it('a switch to individual while duels are set says to turn duels off first', async () => {
-    opened = await openTab('basics', { row: TEAM });
+    opened = await openTab('tournament', { row: TEAM });
     const served = vi.mocked(ApiClient.apiRequest).getMockImplementation()!;
     vi.mocked(ApiClient.apiRequest).mockImplementation(async (base, path, init) =>
       init?.method === 'PATCH'
@@ -215,7 +215,7 @@ describe('the kind of entrant in the settings Basics tab', () => {
   });
 
   it('a Tournament that holds entrants shows its kind fixed, says why, and sends no kind', async () => {
-    opened = await openTab('basics', { row: { ...TEAM, entrant_count: 5 } });
+    opened = await openTab('tournament', { row: { ...TEAM, entrant_count: 5 } });
     expect(radio('team').disabled).toBe(true);
     expect(radio('individual').disabled).toBe(true);
     expect(document.body.textContent).toContain(

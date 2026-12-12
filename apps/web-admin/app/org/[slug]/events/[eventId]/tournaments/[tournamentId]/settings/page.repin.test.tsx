@@ -111,7 +111,7 @@ let saves: Array<{ method: string; path: string; body: unknown }>;
 let answers: Record<string, unknown>;
 
 beforeEach(async () => {
-  window.history.replaceState(null, '', '/#basics');
+  window.history.replaceState(null, '', '/#tournament');
   page = await openEventPage(<TournamentSettingsPage />, READS);
   saves = [];
   answers = { [`PATCH ${TOURNAMENT}`]: FOUGHT };

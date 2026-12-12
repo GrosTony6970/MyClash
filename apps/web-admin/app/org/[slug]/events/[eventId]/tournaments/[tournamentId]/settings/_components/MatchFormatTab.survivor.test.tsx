@@ -38,7 +38,7 @@ const UNPLAYABLE = 'This rule cannot be played: Each team on its own, 5 points';
 /** A Tournament of `kind` whose rules in force (and start) hold `format`. */
 function openOn(kind: 'team' | 'individual', format: Record<string, unknown>) {
   const start = { ...EFFECTIVE_RULES.start, matchFormat: normalizeMatchFormatConfig(format) };
-  return openTab('match-format', {
+  return openTab('match-rules', {
     row: { entrant_kind: kind },
     effectiveRules: { matchFormat: normalizeMatchFormatConfig(format), start },
   });

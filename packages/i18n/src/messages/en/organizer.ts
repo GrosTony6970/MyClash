@@ -967,11 +967,14 @@ export const organizer = {
       // Under the header, and on each closed Save, for a reader below admin (ruling 102).
       adminOnly: 'Only a club admin can change these settings.',
       backToList: 'Back to tournaments',
-      basics: 'Basics',
-      matchFormat: 'Match format',
       teamRules: 'Team rules',
-      display: 'Display',
-      advanced: 'Advanced',
+      tabs: {
+        tournament: 'Tournament',
+        format: 'Format',
+        matchRules: 'Match rules',
+        scoringPad: 'Scoring pad',
+        rulesetValues: 'Ruleset values',
+      },
       locks: 'Auto-lock',
       recap: 'Recap',
       drift: {
@@ -999,7 +1002,6 @@ export const organizer = {
         completedBracketsHelp:
           'When every match in a bracket is finished, lock that bracket after the delay. Only applies when auto-lock is enabled.',
       },
-      venues: 'Venues',
       name: 'Name',
       slug: 'URL slug',
       slugLocked: 'The slug is locked after creation.',

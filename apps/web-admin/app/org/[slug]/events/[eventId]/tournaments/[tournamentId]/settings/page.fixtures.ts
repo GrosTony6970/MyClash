@@ -141,14 +141,14 @@ export const RECAP_TAKEN: Record<string, unknown> = {
 
 /** Each tab, and the buttons it must still DRAW, closed, when its saves are refused. */
 export const TABS: Array<[tab: string, closed: string[]]> = [
-  ['basics', ['Save changes']],
-  ['match-format', ['Save changes']],
+  ['tournament', ['Save changes']],
+  ['match-rules', ['Save changes']],
   [
-    'venues',
+    'format',
     ['Save changes', 'Move pool matches now', 'Move Swiss matches now', 'Move bracket matches now'],
   ],
-  ['display', ['Replace logo', 'Remove', 'Save changes']],
-  ['advanced', ['Customise this format', 'Save changes']],
+  ['scoring-pad', ['Replace logo', 'Remove', 'Save changes']],
+  ['ruleset-values', ['Customise this format', 'Save changes']],
   ['locks', ['Save changes']],
 ];
 

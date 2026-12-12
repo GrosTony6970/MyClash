@@ -63,9 +63,9 @@ const link = () =>
 
 describe('a wizard step whose change needs the audit', () => {
   it.each([
-    [2, 'Next', 'match-format'],
-    [3, 'Next', 'display'],
-    [4, 'Finish', 'advanced'],
+    [2, 'Next', 'match-rules'],
+    [3, 'Next', 'scoring-pad'],
+    [4, 'Finish', 'ruleset-values'],
   ])('step %i says so inline, with a link to the settings tab', async (step, label, tab) => {
     await openRefused(step, 'rules_change_needs_audit');
     await act(async () => button(label).click());

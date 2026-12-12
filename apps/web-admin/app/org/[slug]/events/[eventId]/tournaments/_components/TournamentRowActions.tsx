@@ -104,7 +104,7 @@ export function TournamentRowActions({
     <>
       <div className="flex flex-wrap gap-2">
         <Link
-          href={`/org/${slug}/events/${eventId}/tournaments/${tournament.id}/settings#basics`}
+          href={`/org/${slug}/events/${eventId}/tournaments/${tournament.id}/settings#tournament`}
           className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background"
         >
           {t('organizer.tournaments.edit')}

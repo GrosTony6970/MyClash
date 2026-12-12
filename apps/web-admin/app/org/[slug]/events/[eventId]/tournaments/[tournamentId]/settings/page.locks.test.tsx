@@ -80,7 +80,7 @@ describe('the Locks tab', () => {
   });
 
   it('shows the auto-lock in force once its rules are read, none before', async () => {
-    opened = await openTab('basics');
+    opened = await openTab('tournament');
     const read = opened.hold();
     await switchTo(opened.page, 'locks');
     expect(switches()).toEqual([]);

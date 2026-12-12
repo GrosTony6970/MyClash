@@ -213,7 +213,9 @@ describe('the forfeit rules in Step 1 of the wizard', () => {
 
       expect(document.body.textContent).toContain(sentence);
       const link = container.querySelector('a[href*="/settings"]');
-      expect(link?.getAttribute('href')).toBe('/org/org/events/ev1/tournaments/t1/settings#basics');
+      expect(link?.getAttribute('href')).toBe(
+        '/org/org/events/ev1/tournaments/t1/settings#tournament',
+      );
     },
   );
 });

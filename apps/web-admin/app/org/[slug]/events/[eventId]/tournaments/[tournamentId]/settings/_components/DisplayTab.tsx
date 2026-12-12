@@ -39,7 +39,7 @@ export function DisplayTab({ tournamentId, readOnly, readOnlyWhy, ...props }: Ta
 
   const heading = (
     <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-      {t('organizer.tournaments.settings.display')}
+      {t('organizer.tournaments.settings.tabs.scoringPad')}
     </h2>
   );
   if (!data) {

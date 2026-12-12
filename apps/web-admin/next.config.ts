@@ -61,7 +61,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/org/:slug/events/:eventId/tournaments/:tournamentId/scoring-config',
-        destination: '/org/:slug/events/:eventId/tournaments/:tournamentId/settings#match-format',
+        destination: '/org/:slug/events/:eventId/tournaments/:tournamentId/settings#match-rules',
         permanent: true,
       },
       {

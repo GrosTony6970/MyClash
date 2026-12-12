@@ -42,7 +42,7 @@ const READS = {
 
 describe('the Basics tab of a Tournament on an earlier version of its ruleset', () => {
   it('shows that version as its choice, named for its earlier end rules', async () => {
-    window.history.replaceState(null, '', '/#basics');
+    window.history.replaceState(null, '', '/#tournament');
     page = await openEventPage(<TournamentSettingsPage />, READS, {});
 
     const picker = [...document.body.querySelectorAll('select')].find((select) =>

@@ -235,7 +235,7 @@ export function BasicsTab({
   return (
     <div className="space-y-4">
       <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-        {t('organizer.tournaments.settings.basics')}
+        {t('organizer.tournaments.settings.tabs.tournament')}
       </h2>
 
       <EntrantKindField

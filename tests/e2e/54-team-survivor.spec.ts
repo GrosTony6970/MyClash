@@ -77,7 +77,7 @@ test.describe('survivor', () => {
       }),
     );
     await page.goto(
-      `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${tournament.id}/settings#match-format`,
+      `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${tournament.id}/settings#match-rules`,
     );
     const rule = page.getByRole('group', { name: 'Swap rule' });
     await expect(rule.getByLabel('Who swaps')).toHaveValue('none', { timeout: 30_000 });
