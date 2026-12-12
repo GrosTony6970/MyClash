@@ -1222,7 +1222,6 @@ export const organizer = {
       none: 'Non attribué',
       empty:
         "Aucun lieu n'est rattaché à cet événement. Ajoutez des lieux à l'événement avant de les attribuer ici.",
-      loading: 'Chargement des lieux…',
       saved: 'Lieux enregistrés.',
       saveError: "Impossible d'enregistrer les lieux.",
       loadError: 'Impossible de charger les lieux.',

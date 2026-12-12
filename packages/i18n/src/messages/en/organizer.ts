@@ -1221,7 +1221,6 @@ export const organizer = {
       none: 'Not assigned',
       empty:
         'No venues are linked to this event yet. Add venues to the event before assigning them here.',
-      loading: 'Loading venues…',
       saved: 'Venues saved.',
       saveError: 'Could not save venues.',
       loadError: 'Could not load venues.',
