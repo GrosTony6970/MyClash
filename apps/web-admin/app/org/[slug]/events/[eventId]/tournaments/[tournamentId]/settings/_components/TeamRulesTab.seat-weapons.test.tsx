@@ -6,7 +6,7 @@ import { TeamRulesTab } from './TeamRulesTab';
 
 /**
  * The Team rules tab's one Save with the "Weapon per seat" block (slice 7c; Calls 69, 73). Marc set
- * a rating cap in June, then removed the weapon on Basics; in December he names seat 2 Rapier.
+ * a rating cap in June, then removed the weapon on the Tournament tab; in December he names seat 2 Rapier.
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1', tournamentId: 't-1' }),
@@ -35,7 +35,7 @@ const ACTIVE = ['Longsword', 'Rapier', 'Sabre'].map((name) => ({
 }));
 const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1200 };
 const NEEDS_WEAPON =
-  'Ratings are per weapon, and this tournament has none. Choose its weapon on the Basics tab, or remove the rating rules.';
+  'Ratings are per weapon, and this tournament has none. Choose its weapon on the Tournament tab, or remove the rating rules.';
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: 't-1',

@@ -415,14 +415,14 @@ export const organizer = {
         defaultSizeOutsideBasics:
           'The size rule allows {min} to {max}. Widen the rule on the Team rules tab first, then change the default size.',
         defaultSizeOutsideRule:
-          'The default team size is {size}: outside {min} to {max}. First save a size rule that also holds {size}, then change the default size on the Basics tab, then save this rule.',
+          'The default team size is {size}: outside {min} to {max}. First save a size rule that also holds {size}, then change the default size on the Tournament tab, then save this rule.',
         range: '{rule}, "{field}": a whole number from {min} to {max}.',
         order: '{rule}: "At least" is above "At most".',
         noneSet: '{rule}: set at least one number.',
         bounds:
           'A number of a team rule is outside what MyClash allows. Check each rule and save again.',
         needsWeapon:
-          'Ratings are per weapon, and this tournament has none. Choose its weapon on the Basics tab, or remove the rating rules.',
+          'Ratings are per weapon, and this tournament has none. Choose its weapon on the Tournament tab, or remove the rating rules.',
       },
     },
     // Each team's verdict on the Teams screen, and "Refresh ratings" (slice 7a, T10).

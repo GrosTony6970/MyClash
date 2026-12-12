@@ -418,14 +418,14 @@ export const organizer = {
         defaultSizeOutsideBasics:
           "La règle de taille permet de {min} à {max}. Élargissez d'abord la règle dans l'onglet Règles d'équipe, puis changez la taille par défaut.",
         defaultSizeOutsideRule:
-          "La taille d'équipe par défaut est {size} : hors de {min} à {max}. Enregistrez d'abord une règle de taille qui inclut aussi {size}, puis changez la taille par défaut dans l'onglet Bases, puis enregistrez cette règle.",
+          "La taille d'équipe par défaut est {size} : hors de {min} à {max}. Enregistrez d'abord une règle de taille qui inclut aussi {size}, puis changez la taille par défaut dans l'onglet Tournoi, puis enregistrez cette règle.",
         range: '{rule}, « {field} » : un nombre entier de {min} à {max}.',
         order: '{rule} : « Au moins » est au-dessus de « Au plus ».',
         noneSet: '{rule} : indiquez au moins un nombre.',
         bounds:
           "Un nombre d'une règle d'équipe est hors de ce que MyClash permet. Vérifiez chaque règle et enregistrez à nouveau.",
         needsWeapon:
-          "Les notes dépendent de l'arme, et ce tournoi n'en a pas. Choisissez son arme dans l'onglet Bases, ou retirez les règles de note.",
+          "Les notes dépendent de l'arme, et ce tournoi n'en a pas. Choisissez son arme dans l'onglet Tournoi, ou retirez les règles de note.",
       },
     },
     // Le verdict de chaque équipe sur l'écran Équipes, et « Relire les notes » (7a, T10).

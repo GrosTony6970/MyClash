@@ -251,7 +251,7 @@ describe("Call 39, Marc's two tabs: the rule 3 to 3, the default size 3", () => 
     await save();
     expect(sent()).toEqual([{ teamRules: [{ kind: 'size', min: 4, max: 4 }] }]);
     expect(text()).toContain(
-      'The default team size is 3: outside 4 to 4. First save a size rule that also holds 3, then change the default size on the Basics tab, then save this rule.',
+      'The default team size is 3: outside 4 to 4. First save a size rule that also holds 3, then change the default size on the Tournament tab, then save this rule.',
     );
     expect(text()).not.toContain('An English sentence from the server.');
   });
@@ -261,7 +261,7 @@ describe("Call 39, Marc's two tabs: the rule 3 to 3, the default size 3", () => 
     fill('size', ['4', '4']);
     await save();
     expect(text()).toContain(
-      "La taille d'équipe par défaut est 3 : hors de 4 à 4. Enregistrez d'abord une règle de taille qui inclut aussi 3, puis changez la taille par défaut dans l'onglet Bases, puis enregistrez cette règle.",
+      "La taille d'équipe par défaut est 3 : hors de 4 à 4. Enregistrez d'abord une règle de taille qui inclut aussi 3, puis changez la taille par défaut dans l'onglet Tournoi, puis enregistrez cette règle.",
     );
     expect(text()).not.toContain('An English sentence from the server.');
   });
@@ -329,7 +329,7 @@ describe('Call 40: the bounds are checked before the save, in the reader’s wor
   });
 });
 
-describe('a rating rule with no weapon (the weapon removed later on Basics)', () => {
+describe('a rating rule with no weapon (the weapon removed later on the Tournament tab)', () => {
   it('Marc edits only the Reserves rule: refused, and the words name the way out', async () => {
     const rules = [
       { kind: 'reserves', max: 1 },
@@ -340,7 +340,7 @@ describe('a rating rule with no weapon (the weapon removed later on Basics)', ()
     fill('reserves', ['2']);
     await save();
     expect(text()).toContain(
-      'Ratings are per weapon, and this tournament has none. Choose its weapon on the Basics tab, or remove the rating rules.',
+      'Ratings are per weapon, and this tournament has none. Choose its weapon on the Tournament tab, or remove the rating rules.',
     );
   });
 });

@@ -161,7 +161,7 @@ export function seatWeaponUnknownOf(r: ApiFailure): { seat: number; value: strin
 /**
  * A refused Team rules save, in words (Calls 39, 40): the default size against the rule names the
  * way out with its numbers; a weapon label that left the weapon list names its number (slice 7c);
- * a rating rule with no weapon names the Basics tab; a refusal of the
+ * a rating rule with no weapon names the Tournament tab; a refusal of the
  * Tournament's kind (`entrant_kind_field`: the Tournament turned individual meanwhile) says so;
  * any other 400 is a bound, never the server's English (`failureMessage` puts `validationErrors`
  * first). Null for any other answer: the caller's `failureMessage` says it.
