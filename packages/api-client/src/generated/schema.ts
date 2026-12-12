@@ -12615,6 +12615,8 @@ export interface components {
       entrantKind?: 'individual' | 'team';
       teamDefaultSize?: number | null;
       blindLineUp?: boolean;
+      /** @enum {number} */
+      wizardStep?: 1;
     };
     UpdateTournamentDto: {
       name?: string;

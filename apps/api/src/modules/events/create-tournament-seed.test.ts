@@ -302,7 +302,11 @@ describe('createTournament — seeds scoring_config_json', () => {
     expect(parsed.matchFormat.bestOf).toMatchObject(OWN_BEST_OF);
   });
 
-  it('records wizard_step 1, so the seed is not read as a completed wizard', async () => {
+  // The wizard's create says its step; a script, the assistant and MCP do not.
+  it.each([
+    ['records the step the wizard sends', { wizardStep: 1 }, 1],
+    ['records no step when the caller sends none', {}, null],
+  ])('%s', async (_, sent, recorded) => {
     let payload: Record<string, unknown> | null = null;
     const from = vi.fn().mockImplementation((table: string) => {
       if (table === 'events') {
@@ -333,8 +337,9 @@ describe('createTournament — seeds scoring_config_json', () => {
       {} as never,
       createRulesetRegistry(),
     );
-    await svc.createTournament('e1', { slug: 's', name: 'T', rulesetCode: 'TF_v1' } as never, 'u1');
-    expect((payload as Record<string, unknown> | null)?.['wizard_step']).toBe(1);
+    const dto = { slug: 's', name: 'T', rulesetCode: 'TF_v1', ...sent };
+    await svc.createTournament('e1', dto as never, 'u1');
+    expect((payload as Record<string, unknown> | null)?.['wizard_step']).toBe(recorded);
   });
 });
 

@@ -3265,8 +3265,8 @@ export class EventsService {
         status: 'draft',
         ruleset_config: rulesetConfig,
         scoring_config_json: scoringConfig,
-        // Step 1 is complete by definition once the row exists.
-        wizard_step: 1,
+        // Null unless the wizard made it: no step, no "Resume setup" in the list.
+        wizard_step: dto.wizardStep ?? null,
       })
       .select('*')
       .single();

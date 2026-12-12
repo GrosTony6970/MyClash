@@ -208,6 +208,8 @@ export function Step1Basics({
               color: color || undefined,
               maxParticipants: parsedMaxParticipants ?? undefined,
               maxWaitlist: parsedMaxWaitlist ?? undefined,
+              // This create is the wizard's: the list offers "Resume setup" from here.
+              wizardStep: 1,
             }),
           },
         );

@@ -172,6 +172,7 @@ describe('the kind of entrant in Step 1 of the wizard', () => {
       entrantKind: 'team',
       teamDefaultSize: 3,
       blindLineUp: false,
+      wizardStep: 1,
     });
     expect(context.refetchEvents).toHaveBeenCalledTimes(1);
   });
@@ -194,6 +195,7 @@ describe('the kind of entrant in Step 1 of the wizard', () => {
       forfeitRules: { reasons: { injury: { opponentScore: 41 } } },
       maxParticipants: 16,
       maxWaitlist: 5,
+      wizardStep: 1,
     });
     expect(context.refetchEvents).toHaveBeenCalledTimes(1);
   });

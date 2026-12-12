@@ -418,6 +418,12 @@ export const createTournamentSchema = z
      * (`tournament-kind.ts`).
      */
     blindLineUp: z.boolean().optional(),
+    /**
+     * The creation wizard's first step, done by this create. Only the wizard sends it: a Tournament
+     * made any other way (a script, the assistant, MCP) records no step, so the list offers no
+     * "Resume setup" for a setup nobody started.
+     */
+    wizardStep: z.literal(1).optional(),
   })
   .strict();
 export class CreateTournamentDto extends createZodDto(createTournamentSchema) {}
