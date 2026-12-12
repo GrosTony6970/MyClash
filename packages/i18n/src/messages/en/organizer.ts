@@ -1163,6 +1163,13 @@ export const organizer = {
       buttonValueHeader: 'Point value',
       afterblowAttackerHeader: 'Attacker point',
       afterblowDefenderHeader: 'Defender point',
+      // The Scoring pad tab: the column that shows a button on the pad, and the afterblow mode in
+      // force said above the afterblow buttons, with the way to the tab that sets it.
+      buttonOnPadHeader: 'On pad',
+      afterblowModeNoteFull: 'Afterblow mode: Full. The defender scores their points.',
+      afterblowModeNoteDeductive:
+        "Afterblow mode: Deductive. The defender's points are subtracted from the attacker's.",
+      afterblowModeChange: 'Change it on Match rules',
       logoLabel: 'Tournament logo',
       logoHelp:
         'Optional. Overrides the parent event logo for this tournament. PNG, JPEG, or WebP up to 10 MB.',
@@ -4144,6 +4151,7 @@ export const organizer = {
     startTime: 'Start time',
     endTime: 'End time',
     buttonName: 'Button {n} name',
+    buttonColumn: 'Button {n}: {column}',
     deletionReason: 'Reason',
     newPisteName: 'New piste name',
     newAreaName: 'New area name',

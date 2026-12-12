@@ -1,16 +1,17 @@
 'use client';
 
 /**
- * Live sample for step-3 "Display": a compact mock scoreboard + scoring
- * buttons reflecting the chosen side colours, visible buttons and logo, so
- * the operator sees what it'll look like. Pure/presentational — reuses the
- * scoreboard palette via `displayPreviewModel` (sideStyle).
+ * Live sample of the Scoring pad settings tab and the wizard's "Display" step:
+ * a compact mock scoreboard + scoring buttons reflecting the chosen side
+ * colours, visible buttons and logo, so the operator sees what it'll look
+ * like. Pure/presentational — reuses the scoreboard palette via
+ * `displayPreviewModel` (sideStyle). The caller places it.
  */
 
 import { useI18n } from '@myclash/next-i18n/client';
 import type { SideColorStyle } from '@myclash/ui';
 import { displayPreviewModel } from './display-preview-model';
-import type { DisplayState } from '../../_shared/display-form';
+import type { DisplayState } from './display-form';
 
 function FighterPanel({
   style,
@@ -39,25 +40,13 @@ function FighterPanel({
   );
 }
 
-export function DisplayPreview({
-  data,
-  logoUrl,
-  rulesetCode,
-}: {
-  data: DisplayState;
-  logoUrl: string | null;
-  rulesetCode: string;
-}) {
+export function DisplayPreview({ data, logoUrl }: { data: DisplayState; logoUrl: string | null }) {
   const { t } = useI18n();
 
-  const m = displayPreviewModel({
-    sideColors: data.sideColors,
-    buttons: data.buttons,
-    rulesetCode,
-  });
+  const m = displayPreviewModel(data);
 
   return (
-    <aside className="mt-6 lg:mt-0 lg:sticky lg:top-6 lg:self-start">
+    <aside>
       <p className="mb-2 text-xs font-medium text-foreground-secondary">
         {t('organizer.tournaments.wizard.displayPreviewTitle')}
       </p>

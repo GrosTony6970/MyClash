@@ -8,7 +8,7 @@ import { apiRequest, isApiForbidden } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { TournamentTab } from './_components/TournamentTab';
 import { MatchRulesTab } from './_components/MatchRulesTab';
-import { DisplayTab } from './_components/DisplayTab';
+import { ScoringPadTab } from './_components/ScoringPadTab';
 import { AdvancedTab } from './_components/AdvancedTab';
 import { LocksTab } from './_components/LocksTab';
 import { RecapTab } from './_components/RecapTab';
@@ -153,7 +153,9 @@ export default function TournamentSettingsPage() {
           {active === 'match-rules' && <MatchRulesTab {...tab} />}
           {active === 'team-rules' && <TeamRulesTab {...tab} />}
           {active === 'format' && <TournamentVenuesEditor {...tab} eventId={params.eventId} />}
-          {active === 'scoring-pad' && <DisplayTab {...tab} />}
+          {active === 'scoring-pad' && (
+            <ScoringPadTab {...tab} onOpenMatchRules={() => void selectTab('match-rules')} />
+          )}
           {active === 'ruleset-values' && <AdvancedTab {...tab} />}
           {active === 'locks' && <LocksTab {...tab} />}
           {active === 'recap' && (

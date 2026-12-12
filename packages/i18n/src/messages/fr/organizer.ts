@@ -1168,6 +1168,11 @@ export const organizer = {
       buttonValueHeader: 'Valeur du point',
       afterblowAttackerHeader: 'Point attaquant',
       afterblowDefenderHeader: 'Point défenseur',
+      buttonOnPadHeader: 'Sur la tablette',
+      afterblowModeNoteFull: 'Mode contre-frappe : Complet. Le défenseur marque ses points.',
+      afterblowModeNoteDeductive:
+        "Mode contre-frappe : Déductif. Les points du défenseur sont soustraits de ceux de l'attaquant.",
+      afterblowModeChange: 'Le changer dans Règles des matchs',
       logoLabel: 'Logo du tournoi',
       logoHelp:
         "Optionnel. Remplace le logo de l'événement parent pour ce tournoi. PNG, JPEG ou WebP, jusqu'à 10 Mo.",
@@ -4127,6 +4132,7 @@ export const organizer = {
     startTime: 'Heure de début',
     endTime: 'Heure de fin',
     buttonName: 'Nom du bouton {n}',
+    buttonColumn: 'Bouton {n} : {column}',
     deletionReason: 'Motif',
     newPisteName: 'Nom de la nouvelle piste',
     newAreaName: 'Nom du nouvel espace',

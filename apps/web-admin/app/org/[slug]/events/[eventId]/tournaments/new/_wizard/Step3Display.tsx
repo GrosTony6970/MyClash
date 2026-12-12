@@ -11,7 +11,7 @@ import { RulesFormState } from '../../_shared/RulesFormState';
 import { useEffectiveRules } from '../../_shared/useEffectiveRules';
 import { usePenaltyEntries } from '../../_shared/usePenaltyEntries';
 import { RulesChangeElsewhere } from './RulesChangeElsewhere';
-import { DisplayPreview } from './DisplayPreview';
+import { DisplayPreview } from '../../_shared/DisplayPreview';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 
@@ -66,7 +66,6 @@ export function Step3Display({
     );
   }
 
-  const rulesetCode = String(rules.row?.['ruleset_code'] ?? '');
   // The RULESET's own answer, not a guess from its code.
   const hasAfterblow = Boolean(
     (rules.row?.['ruleset_grammar'] as { hasAfterblow?: boolean } | undefined)?.hasAfterblow,
@@ -463,7 +462,9 @@ export function Step3Display({
             penaltyListRead={penaltyListRead}
           />
         </div>
-        <DisplayPreview data={data} logoUrl={logoUrl} rulesetCode={rulesetCode} />
+        <div className="mt-6 lg:mt-0 lg:sticky lg:top-6 lg:self-start">
+          <DisplayPreview data={data} logoUrl={logoUrl} />
+        </div>
       </div>
 
       {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} tab="scoring-pad" />}
