@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Api } from './_api';
 import { POINT_CAP, scoreMatch, seedOfRef } from './_bracket';
+import { bracketPage } from './_bracket-seating';
 import { runContext } from './_context';
 import { poll } from './_pool';
 import {
@@ -217,9 +218,7 @@ export async function expectBracketBanner(
   tournamentId: string,
   state: 'none' | 'pending' | 'stale',
 ): Promise<void> {
-  await page.goto(
-    `/org/${runContext().orgSlug}/events/${eventId}/bracket?tournamentId=${tournamentId}`,
-  );
+  await bracketPage(page, tournamentId, eventId);
   // The banner sits in the card of the populate button: once the button shows, the card is read.
   await expect(
     page.getByRole('button', { name: 'Auto-populate bracket', exact: true }).first(),

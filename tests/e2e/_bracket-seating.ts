@@ -55,8 +55,8 @@ export async function refightPoolBout(api: Api, cup: PoolTournament): Promise<vo
 }
 
 /**
- * The bracket page of one Tournament (specs 62, 63 and 65), in the run's Event unless the spec
- * made its own (`eventId`).
+ * The bracket page of one Tournament (specs 34, 62, 63 and 65), in the run's Event unless the
+ * spec made its own (`eventId`).
  */
 export async function bracketPage(
   page: Page,

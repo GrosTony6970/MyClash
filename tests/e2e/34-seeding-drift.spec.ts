@@ -9,6 +9,7 @@ import {
   POINT_CAP,
   type Bracket,
 } from './_bracket';
+import { bracketPage } from './_bracket-seating';
 import {
   createPoolTournament,
   playPoolPhase,
@@ -64,7 +65,7 @@ test.describe(title, () => {
   }) => {
     test.setTimeout(900_000);
     const api = apiFor(request);
-    const { orgSlug, eventId } = runContext();
+    const { eventId } = runContext();
     const token = Date.now().toString(36);
 
     // ── A played pool phase, seeded straight down ──────────────────────────
@@ -197,10 +198,7 @@ test.describe(title, () => {
     expect(r1Seeding(stale), 'a refused re-seed must leave the draw alone').toEqual(seedingBefore);
 
     // ── The banner, on the page an organiser is actually looking at ────────
-    await expectDriftBanner(
-      page,
-      `/org/${orgSlug}/events/${eventId}/bracket?tournamentId=${tournament.id}`,
-    );
+    await expectDriftBanner(page, tournament.id);
 
     // ── The cheap remedy the banner names, taken for real ──────────────────
     // Putting the started bout back is all that stands between here and a
@@ -262,8 +260,8 @@ function r1Seeding(bracket: Bracket): Seeding {
  * names). `data-remedy` carries the one thing that must hold: the cheap fix is
  * offered BEFORE the one that deletes every bout already fought.
  */
-async function expectDriftBanner(page: Page, url: string): Promise<void> {
-  await page.goto(url);
+async function expectDriftBanner(page: Page, tournamentId: string): Promise<void> {
+  await bracketPage(page, tournamentId);
   const banner = page.getByTestId('seeding-drift');
   await expect(banner, 'a stale bracket must warn on the page').toBeVisible();
   await expect(banner).toHaveAttribute('data-drift-state', 'stale');
