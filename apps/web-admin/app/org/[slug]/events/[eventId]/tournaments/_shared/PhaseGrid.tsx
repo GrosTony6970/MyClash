@@ -158,6 +158,7 @@ function VenuesRow({ data, start, set }: Rows) {
   return (
     <GridRow
       label={t('organizer.tournaments.settings.phaseGrid.venues')}
+      hint={t('organizer.tournaments.settings.phaseGrid.venuesHelp')}
       cell={(p) => (
         <NumberField
           hideLabel

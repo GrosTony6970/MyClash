@@ -7,8 +7,7 @@ import { startAffordance } from './start-affordance';
 import type { RulesetConfigTF } from './tf-form';
 
 /**
- * The TF-family ruleset controls, shared by the create wizard (Step 4) and the
- * tournament settings Advanced tab.
+ * The TF-family ruleset controls of the settings Ruleset values tab.
  *
  * The RULESET CONSTANTS (winBonus / deep / shallow) ARE the format. On the locked built-in they
  * are read-only + greyed, with "Customise this format" to fork into an editable org copy. On a
@@ -90,6 +89,7 @@ function TfConstantFields({ tf, start, onChange, disabled }: FieldsProps & { dis
         max={20}
         disabled={disabled}
       />
+      <p className="text-xs text-muted">{t('admin.orgTournaments.winBonusHelp')}</p>
       <NumField
         label={t('admin.orgTournaments.deepTarget')}
         value={tf.targetValues.deepTarget}
@@ -108,6 +108,7 @@ function TfConstantFields({ tf, start, onChange, disabled }: FieldsProps & { dis
         max={10}
         disabled={disabled}
       />
+      <p className="text-xs text-muted">{t('admin.orgTournaments.targetsHelp')}</p>
     </>
   );
 }

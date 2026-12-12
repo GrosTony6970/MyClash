@@ -138,10 +138,10 @@ describe('rulesChangeRefusal', () => {
       'organizer.tournaments.settings.teamSwap.swapWithDuels',
     );
     expect(swapRefusalMessage(refused(400, 'swap_with_duels'), english)).toBe(
-      'A swap rule cannot be used with a series of duels. Choose no swap rule, or turn duels off.',
+      'A swap rule cannot be used with a series of duels. Choose no swap rule, or pick Relay or Survivor as the team bout.',
     );
-    expect(swapRefusalMessage(refused(400, 'swap_with_duels'), french)).toMatch(
-      /^Une règle de changement .* duels\.$/,
+    expect(swapRefusalMessage(refused(400, 'swap_with_duels'), french)).toBe(
+      "Une règle de changement ne peut pas servir avec une série de duels. Ne choisissez aucune règle de changement, ou choisissez Relais ou Survivant comme match d'équipe.",
     );
   });
 
@@ -149,13 +149,13 @@ describe('rulesChangeRefusal', () => {
   it.each([
     [
       'duels_with_best_of',
-      'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or turn duels off.',
-      'Une série de duels ne peut pas servir avec des manches gagnantes. Mettez 1 manche dans chaque phase, ou désactivez les duels.',
+      'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or pick Relay as the team bout.',
+      "Une série de duels ne peut pas servir avec des manches gagnantes. Mettez 1 manche dans chaque phase, ou choisissez Relais comme match d'équipe.",
     ],
     [
       'duels_on_individual',
-      'An individual Tournament has no teams. Turn duels off first.',
-      "Un tournoi individuel n'a pas d'équipes. Désactivez d'abord les duels.",
+      'An individual Tournament has no teams. First pick Relay as the team bout on Match rules.',
+      "Un tournoi individuel n'a pas d'équipes. Choisissez d'abord Relais comme match d'équipe dans Règles des matchs.",
     ],
   ])('words the 400 %s in English and in French', (code, inEnglish, inFrench) => {
     expect(duelsRefusalMessage(refused(400, code), english)).toBe(inEnglish);

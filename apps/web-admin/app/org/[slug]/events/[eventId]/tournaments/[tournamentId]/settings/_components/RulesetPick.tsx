@@ -62,16 +62,14 @@ export function RulesetPick({ tournamentId, row, rulesets, dirty, readOnly, ...p
 
   return (
     <div>
-      <RulesetSelect options={options} value={picked} onChange={setPicked} />
+      <RulesetSelect
+        options={options}
+        value={picked}
+        onChange={setPicked}
+        help={t('organizer.tournaments.settings.rulesetHelp')}
+      />
       {pending && (
-        <button
-          type="button"
-          onClick={() => void move.change(picked)}
-          disabled={readOnly || move.moving}
-          className="mt-2 rounded-md border border-accent px-3 py-1.5 text-sm font-semibold text-accent hover:bg-accent/10"
-        >
-          {t('admin.orgTournaments.changeRuleset')}
-        </button>
+        <ChangeButton onClick={() => void move.change(picked)} disabled={readOnly || move.moving} />
       )}
       {repin.target && (
         <RepinOf
@@ -83,6 +81,20 @@ export function RulesetPick({ tournamentId, row, rulesets, dirty, readOnly, ...p
       )}
       {move.dialog}
     </div>
+  );
+}
+
+function ChangeButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="mt-2 rounded-md border border-accent px-3 py-1.5 text-sm font-semibold text-accent hover:bg-accent/10"
+    >
+      {t('admin.orgTournaments.changeRuleset')}
+    </button>
   );
 }
 

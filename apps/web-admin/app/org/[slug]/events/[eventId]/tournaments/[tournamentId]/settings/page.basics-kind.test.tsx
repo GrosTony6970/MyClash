@@ -186,7 +186,7 @@ describe('the kind of entrant in the settings Tournament tab', () => {
 
   // Slice 6 (B11b): a team Tournament holding a series of duels switched to individual. The API
   // refuses the switch (400 `duels_on_individual`); the page says it in the reader's words.
-  it('a switch to individual while duels are set says to turn duels off first', async () => {
+  it('a switch to individual while duels are set says to pick another team bout first', async () => {
     opened = await openTab('tournament', { row: TEAM });
     const served = vi.mocked(ApiClient.apiRequest).getMockImplementation()!;
     vi.mocked(ApiClient.apiRequest).mockImplementation(async (base, path, init) =>
@@ -206,7 +206,7 @@ describe('the kind of entrant in the settings Tournament tab', () => {
     await save();
 
     expect(document.body.textContent).toContain(
-      'An individual Tournament has no teams. Turn duels off first.',
+      'An individual Tournament has no teams. First pick Relay as the team bout on Match rules.',
     );
     expect(document.body.textContent).not.toContain('can only be used by a team Tournament');
   });

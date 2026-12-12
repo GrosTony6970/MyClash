@@ -449,8 +449,12 @@ export const admin = {
     formatLockedHint:
       'This is a built-in format, locked so every tournament using it scores the same way. Customise it to get an editable copy for your organisation.',
     winBonus: 'Win bonus',
+    winBonusHelp:
+      'The points each pool win adds to a fighter before the ranking score is worked out.',
     deepTarget: 'Deep target points',
     shallowTarget: 'Shallow target points',
+    targetsHelp:
+      "What a hit to each target is worth in the ruleset. The pad's buttons keep their own points: set them on Scoring pad.",
     modifiedBadge: 'modified',
     reset: 'Reset',
     forfeitRulesHelp:
@@ -466,8 +470,11 @@ export const admin = {
     rulesReadFailed: 'Could not load the rules.',
     noChangesToSave: 'No changes to save',
     maxParticipants: 'Max participants',
+    maxParticipantsHelp:
+      'Once this many fighters are registered, the next can only join the waitlist.',
     noCap: 'No cap',
     maxWaitlist: 'Max waitlist',
+    maxWaitlistHelp: 'How many fighters may wait for a place. 0: no waitlist.',
     waitlistNeedsCap: 'Set a participant cap above to make the waitlist meaningful.',
     buttonLabelPlaceholder: 'Label',
     remove: 'Remove',

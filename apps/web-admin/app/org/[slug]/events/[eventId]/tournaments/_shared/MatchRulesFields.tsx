@@ -121,6 +121,7 @@ function ScoringSection({ rules, data, start, set }: Part) {
       {grammarOf(rules.row).hasVenues && (
         <SelectField
           label={t('organizer.tournaments.settings.scoringUnitLabel')}
+          hint={t('organizer.tournaments.settings.scoringUnitHelp')}
           value={data.scoringUnit}
           defaultValue={start?.scoringUnit}
           onChange={(v) => set({ scoringUnit: v as MatchFormat['scoringUnit'] })}

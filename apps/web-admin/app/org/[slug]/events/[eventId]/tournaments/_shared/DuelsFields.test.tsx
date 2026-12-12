@@ -232,7 +232,7 @@ describe('the series of duels on the wizard’s Step 3', () => {
     await openStep('team', { teamDuels: DUELS_4, bestOf: { pool: 3, bracket: 1, finals: 1 } });
 
     expect(text()).toContain(
-      'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or turn duels off.',
+      'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or pick Relay as the team bout.',
     );
     expect(bestOfShown()).toEqual(BEST_OF);
     expect(next().disabled).toBe(true);
@@ -244,7 +244,7 @@ describe('the series of duels on the wizard’s Step 3', () => {
     await openStep('team', { teamDuels: DUELS_4, teamSwap: SECONDS });
 
     expect(text()).toContain(
-      'A swap rule cannot be used with a series of duels. Choose no swap rule, or turn duels off.',
+      'A swap rule cannot be used with a series of duels. Choose no swap rule, or pick Relay or Survivor as the team bout.',
     );
     expect(next().disabled).toBe(true);
   });

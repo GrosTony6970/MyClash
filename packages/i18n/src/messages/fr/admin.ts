@@ -455,8 +455,12 @@ export const admin = {
     formatLockedHint:
       "Il s'agit d'un format intégré, verrouillé afin que chaque tournoi qui l'utilise soit noté de la même manière. Personnalisez-le pour obtenir une copie modifiable pour votre organisation.",
     winBonus: 'Bonus de victoire',
+    winBonusHelp:
+      'Les points que chaque victoire en poule ajoute à un combattant avant le calcul du score de classement.',
     deepTarget: 'Points cible profonde',
     shallowTarget: 'Points cible superficielle',
+    targetsHelp:
+      "Ce que vaut une touche sur chaque cible dans le règlement. Les boutons de la tablette gardent leurs propres points : réglez-les dans Tablette d'arbitrage.",
     modifiedBadge: 'modifié',
     reset: 'Réinitialiser',
     forfeitRulesHelp:
@@ -472,8 +476,12 @@ export const admin = {
     rulesReadFailed: 'Impossible de charger les règles.',
     noChangesToSave: 'Aucune modification à enregistrer',
     maxParticipants: 'Participants max.',
+    maxParticipantsHelp:
+      "Une fois ce nombre de combattants inscrits, le suivant ne peut que rejoindre la liste d'attente.",
     noCap: 'Aucune limite',
     maxWaitlist: "Liste d'attente max.",
+    maxWaitlistHelp:
+      "Combien de combattants peuvent attendre une place. 0 : pas de liste d'attente.",
     waitlistNeedsCap:
       "Définissez une limite de participants ci-dessus pour que la liste d'attente ait un sens.",
     buttonLabelPlaceholder: 'Libellé',

@@ -126,6 +126,7 @@ function SideColors({ data, set }: PadPart) {
       <legend className="text-xs font-medium text-foreground-secondary">
         {t('organizer.tournaments.settings.sideColors')}
       </legend>
+      <p className="text-xs text-muted">{t('organizer.tournaments.settings.sideColorsHelp')}</p>
       <div className="flex gap-3">
         {(['red', 'blue'] as const).map((side) => (
           <label key={side} className="flex-1">
@@ -159,6 +160,9 @@ function CleanButtons({ data, set }: PadPart) {
   return (
     <ScoringButtonsField
       legend={t('organizer.tournaments.settings.cleanButtons')}
+      note={
+        <p className="text-xs text-muted">{t('organizer.tournaments.settings.cleanButtonsHelp')}</p>
+      }
       buttons={data.buttons.clean}
       onChange={(clean) => set({ buttons: { ...data.buttons, clean } })}
       points={[{ key: 'value', header: t('organizer.tournaments.settings.buttonValueHeader') }]}
