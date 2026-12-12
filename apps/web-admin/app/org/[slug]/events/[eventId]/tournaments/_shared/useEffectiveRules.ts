@@ -15,7 +15,7 @@ import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client
 import { getPublicApiUrl } from '@/lib/api-url';
 import { needsAuditOf, rulesChangeRefusal, type NeedsAudit } from '@/lib/rules-change-refusal';
 import { patchOf } from './patch-of';
-import { sameForm, useDirtyReport } from './useSavedSnapshot';
+import { useDirtyReport } from './useSavedSnapshot';
 
 const apiUrl = getPublicApiUrl();
 
@@ -25,11 +25,12 @@ export type RulesRow = Record<string, unknown> & { effectiveRules?: EffectiveRul
 export type RulesStatus = 'loading' | 'failed' | 'ready';
 
 /**
- * How a rules screen reads its form from the rules in force, and the PATCH body of a form. A
+ * How a rules screen reads its form from the rules in force and the row beside them (the Match
+ * rules tab reads the card pin and the forfeit changes there), and the PATCH body of a form. A
  * module-level constant: the read runs again when it changes.
  */
 export interface RulesFormSpec<F> {
-  formOf: (rules: EffectiveRules) => F;
+  formOf: (rules: EffectiveRules, row: RulesRow) => F;
   bodyOf: (form: F) => Record<string, unknown>;
 }
 
@@ -176,10 +177,12 @@ function sayUnlessLocked(
 }
 
 /**
- * The read half: the row, the form shown and the form saved, and whether they differ (reported to
- * the page, which asks before an edit is lost). Its mount read starts from `loading`; `reload`
- * (Retry, after "Customise this format") clears the form first, so no form of an older read is
- * shown beside, or saved against, this one's answer.
+ * The read half: the row, the form shown and the form saved, and whether a save would send
+ * anything (reported to the page, which asks before an edit is lost). It is the save's own test
+ * (`patchOf`): a forfeit Reset saved stays a null in the form saved, and an edit undone after it
+ * removes the leaf instead, which sends nothing, so it is nothing unsaved. Its mount read starts
+ * from `loading`; `reload` (Retry, after "Customise this format", after a ruleset move) clears the
+ * form first, so no form of an older read is shown beside, or saved against, this one's answer.
  */
 function useRulesRead<F>(
   tournamentId: string,
@@ -192,7 +195,7 @@ function useRulesRead<F>(
   const [saved, setSaved] = useState<F | null>(null);
   const latestRead = useRef(0);
   useDirtyReport(
-    form !== null && saved !== null && !sameForm(spec.bodyOf(form), spec.bodyOf(saved)),
+    form !== null && saved !== null && patchOf(spec.bodyOf(saved), spec.bodyOf(form)) !== null,
     onDirtyChange,
   );
 
@@ -205,7 +208,7 @@ function useRulesRead<F>(
         setStatus('failed');
         return;
       }
-      const shown = spec.formOf(rules);
+      const shown = spec.formOf(rules, r.data);
       setRow(r.data);
       setForm(shown);
       setSaved(shown);

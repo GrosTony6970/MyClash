@@ -34,7 +34,7 @@ const CLOSED_BY_EVENT_KEY = 'admin.rulesChange.refusal.closedByEvent';
 
 /**
  * `forfeit_rules_invalid` (409) says what cannot be read (`details.cause`): the Tournament's own
- * change, which a Reset repairs, or its penalty ruleset's rules. The Basics block's own two
+ * change, which a Reset repairs, or its penalty ruleset's rules. The forfeit block's own two
  * sentences: one owner of those words.
  */
 const FORFEIT_INVALID = 'forfeit_rules_invalid';

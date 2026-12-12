@@ -16,12 +16,12 @@ describe('tfForm', () => {
 
 describe('TF_FORM', () => {
   it('sends the settings under rulesetConfig', () => {
-    const form = TF_FORM.formOf(rulesWith(TF));
+    const form = TF_FORM.formOf(rulesWith(TF), {});
     expect(TF_FORM.bodyOf(form)).toEqual({ rulesetConfig: TF });
   });
 
   it('has nothing to show or send for a ruleset whose engine is not TF_v1', () => {
-    const form = TF_FORM.formOf(rulesWith(null));
+    const form = TF_FORM.formOf(rulesWith(null), {});
     expect(form).toEqual({ tf: null });
     expect(TF_FORM.bodyOf(form)).toEqual({});
   });

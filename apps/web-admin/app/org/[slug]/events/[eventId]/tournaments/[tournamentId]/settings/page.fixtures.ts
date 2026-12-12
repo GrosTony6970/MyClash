@@ -83,7 +83,7 @@ export const FORFEIT_RULES_READ = {
 /** What every tab and every step reads, by path. */
 export const TOURNAMENT_READS: Record<string, unknown> = {
   [TOURNAMENT]: TOURNAMENT_ROW,
-  // The forfeit block of Basics and Step 1 (ruling 70): the Tournament's own pin, None (the
+  // The forfeit block of Match rules and Step 1 (ruling 70): the Tournament's own pin, None (the
   // Event's, else the built-in) and the wizard's default pick.
   [`${TOURNAMENT}/forfeit-rules`]: FORFEIT_RULES_READ,
   '/api/v1/events/ev1/forfeit-rules': FORFEIT_RULES_READ,

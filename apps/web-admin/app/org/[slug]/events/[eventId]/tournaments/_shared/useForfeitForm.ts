@@ -11,8 +11,8 @@ import { useForfeitRules, type StoredForfeit } from './useForfeitRules';
 
 /**
  * The forfeit changes of a Tournament in Step 1 of the wizard (ruling 65): the form, a resumed
- * draft's pin and changes as stored, and the rules they are laid over. The Basics tab holds its
- * form in its own state instead, so its one dirty report covers it.
+ * draft's pin and changes as stored, and the rules they are laid over. The Match rules tab holds
+ * them in its rules form instead (`match-rules-form.ts`), so its one dirty report covers them.
  */
 export function useForfeitForm(eventId: string, tournamentId: string | null, pick: string) {
   const [value, setValue] = useState<ForfeitPatch | null>(null);

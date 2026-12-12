@@ -67,7 +67,7 @@ describe('the settings of a Tournament in an archived Event', () => {
   });
 
   it('closes the ruleset change and the drift acknowledgement', async () => {
-    page = await openTab('tournament');
+    page = await openTab('match-rules');
 
     expect.soft(isClosed(button('Acknowledge'))).toBe(true);
     // The button is drawn only once the ruleset in the select is another one.

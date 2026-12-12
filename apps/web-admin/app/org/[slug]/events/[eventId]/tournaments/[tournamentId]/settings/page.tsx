@@ -6,8 +6,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { AdminPageHeader, useLeaveGuard } from '@myclash/ui';
 import { apiRequest, isApiForbidden } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { BasicsTab } from './_components/BasicsTab';
-import { MatchFormatTab } from './_components/MatchFormatTab';
+import { TournamentTab } from './_components/TournamentTab';
+import { MatchRulesTab } from './_components/MatchRulesTab';
 import { DisplayTab } from './_components/DisplayTab';
 import { AdvancedTab } from './_components/AdvancedTab';
 import { LocksTab } from './_components/LocksTab';
@@ -68,7 +68,7 @@ export default function TournamentSettingsPage() {
   const [dirty, setDirty] = useState(false);
   const { askToLeave, confirmDialog } = useLeaveGuard(dirty, { t, navigate: router.push });
   // Each save of the rules: the drift banner reads again (revision 10 fold 7), and so does the
-  // header, so a change of kind on Basics lists or drops the "Team rules" tab at once.
+  // header, so a change of kind on the Tournament tab lists or drops the "Team rules" tab at once.
   const [rulesSavedAt, setRulesSavedAt] = useState(0);
   const { name, setName, mayEdit, kind } = useTournamentHeader(params.tournamentId, rulesSavedAt);
   const tabs = tabsFor(kind);
@@ -149,8 +149,8 @@ export default function TournamentSettingsPage() {
         </nav>
 
         <section>
-          {active === 'tournament' && <BasicsTab {...tab} onNameSaved={setName} />}
-          {active === 'match-rules' && <MatchFormatTab {...tab} />}
+          {active === 'tournament' && <TournamentTab {...tab} onNameSaved={setName} />}
+          {active === 'match-rules' && <MatchRulesTab {...tab} />}
           {active === 'team-rules' && <TeamRulesTab {...tab} />}
           {active === 'format' && <TournamentVenuesEditor {...tab} eventId={params.eventId} />}
           {active === 'scoring-pad' && <DisplayTab {...tab} />}
@@ -168,15 +168,15 @@ export default function TournamentSettingsPage() {
 
 /**
  * The Tournament's name, for the header; null until it is read, and if the read fails. The
- * setter takes the name Basics saved: the header used to keep the old one.
+ * setter takes the name the Tournament tab saved: the header used to keep the old one.
  *
  * `mayEdit` is false when the read says its reader is below admin, or when the API refuses the
  * read itself (a read_only member): the server refuses them every save here (ruling 101). A read
  * that does not say (pending, failed, an edge's 403) leaves the page open: the server still refuses.
  *
  * `kind` is the Tournament's kind of entrant (`entrant_kind`), null until read: the "Team rules"
- * tab is listed for a team Tournament only. Read again on each taken save (`savedAt`): Basics can
- * change the kind, and the tab list follows it with no reload. That read leaves a name already set.
+ * tab is listed for a team Tournament only. Read again on each taken save (`savedAt`): the
+ * Tournament tab can change the kind, and the tab list follows it with no reload. That read leaves a name already set.
  */
 function useTournamentHeader(tournamentId: string, savedAt: number) {
   const [name, setName] = useState<string | null>(null);
@@ -190,7 +190,7 @@ function useTournamentHeader(tournamentId: string, savedAt: number) {
     ).then((r) => {
       if (!current) return;
       if (r.ok) {
-        // A name Basics saved (`setName`) stays: one writer of it. A read gives the name only
+        // A name the Tournament tab saved (`setName`) stays: one writer of it. A read gives the name only
         // while none is set, so a save taken before the first read landed still gets it.
         setName((prev) => prev ?? r.data.name ?? null);
         setKind(r.data.entrant_kind ?? null);

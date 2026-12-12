@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import type { BucketDiff } from '@myclash/rulesets';
@@ -112,6 +112,8 @@ type RefusalWords = (failure: ApiFailure, fallback: string) => string | null;
 
 interface RepinDialogOptions {
   tournamentId: string;
+  /** The stored name and raw rules of the last row the tab read or saved: what the POST sends back. */
+  stored: StoredRules;
   /**
    * The screen's own words for a refusal that carries no rules-change code, or null for the
    * request's own words. Asked of the preview and the confirm alike: one gate, one sentence.
@@ -122,17 +124,20 @@ interface RepinDialogOptions {
 
 /**
  * The audited re-pin of a Tournament's ruleset: the dialog's state, its preview and its POST.
- * `remember` takes the stored rules of every row the tab reads or saves, so `expected` is always
- * the screen's last known row. A refusal with a rules-change code is worded here; any other is
- * the caller's to word (`otherRefusal`). Two re-pins on one stale read are the server's: the
- * second gets `rules_changed_since_read`, worded with the reload words.
+ * `stored` is the tab's last known row, so `expected` is what the screen last read or saved. A
+ * refusal with a rules-change code is worded here; any other is the caller's to word
+ * (`otherRefusal`). Two re-pins on one stale read are the server's: the second gets
+ * `rules_changed_since_read`, worded with the reload words.
  */
-export function useRepinDialog({ tournamentId, otherRefusal, onRepinned }: RepinDialogOptions) {
+export function useRepinDialog({
+  tournamentId,
+  stored,
+  otherRefusal,
+  onRepinned,
+}: RepinDialogOptions) {
   const { t } = useI18n();
   const wordsOf: RefusalWords = (r, fallback) =>
     rulesChangeRefusal(r, t) ?? otherRefusal(r) ?? failureMessage(r, t, fallback);
-  const remembered = useRemembered();
-  const { stored, remember } = remembered;
   const [target, setTarget] = useState<RulesetPair | null>(null);
   const { preview, previewError, load, clear } = useRepinPreview(tournamentId, wordsOf);
   const [busy, setBusy] = useState(false);
@@ -151,7 +156,7 @@ export function useRepinDialog({ tournamentId, otherRefusal, onRepinned }: Repin
   }
 
   async function confirm(words: { justification: string; typedName: string }) {
-    if (!target || !stored) return;
+    if (!target) return;
     setBusy(true);
     setError(null);
     // `apiRequest` answers every failure as a value; it does not throw.
@@ -161,26 +166,9 @@ export function useRepinDialog({ tournamentId, otherRefusal, onRepinned }: Repin
       setError(wordsOf(r, t('admin.common.saveFailed')));
       return;
     }
-    remember(storedRulesOf(r.data.tournament));
     close();
     onRepinned(target);
   }
 
-  return { ...remembered, target, preview, previewError, busy, error, open, close, confirm };
-}
-
-/**
- * The stored rules the tab last knew, and how many times it was told: a read sent before a later
- * `remember` is dropped when it lands (`stamp`; Pass 6 item 3). ONE identity for `remember`: the
- * tab's loader effect depends on it, and web-admin has no React Compiler.
- */
-function useRemembered() {
-  const [stored, setStored] = useState<StoredRules | null>(null);
-  const told = useRef(0);
-  const remember = useCallback((next: StoredRules) => {
-    told.current++;
-    setStored(next);
-  }, []);
-  const stamp = useCallback(() => told.current, []);
-  return { stored, remember, stamp };
+  return { target, preview, previewError, busy, error, open, close, confirm };
 }

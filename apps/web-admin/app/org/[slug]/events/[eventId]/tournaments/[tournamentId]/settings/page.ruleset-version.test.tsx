@@ -8,7 +8,7 @@ import TournamentSettingsPage from './page';
 /**
  * Ruling "TF_v1 version": a built-in's older version stays registered for the
  * bouts fought under it, and the picker offers the latest only. A Tournament
- * still pinned to the older one keeps its own choice on the Basics tab, named
+ * still pinned to the older one keeps its own choice on the Match rules tab, named
  * for the earlier end rules it keeps, never a blank choice.
  */
 vi.mock('next/navigation', () => ({
@@ -40,9 +40,9 @@ const READS = {
   ],
 };
 
-describe('the Basics tab of a Tournament on an earlier version of its ruleset', () => {
+describe('the Match rules tab of a Tournament on an earlier version of its ruleset', () => {
   it('shows that version as its choice, named for its earlier end rules', async () => {
-    window.history.replaceState(null, '', '/#tournament');
+    window.history.replaceState(null, '', '/#match-rules');
     page = await openEventPage(<TournamentSettingsPage />, READS, {});
 
     const picker = [...document.body.querySelectorAll('select')].find((select) =>

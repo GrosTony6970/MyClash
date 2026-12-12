@@ -980,6 +980,11 @@ export const organizer = {
         scoringPad: "Tablette d'arbitrage",
         rulesetValues: 'Valeurs du règlement',
       },
+      forfeitFold: 'Forfaits et cartons noirs',
+      rulesetMoveTitle: 'Changer le règlement ?',
+      rulesetMoveBody:
+        "Le nouveau règlement apporte ses propres règles des matchs. Elles remplacent celles ci-dessous, y compris le déroulement du match d'équipe. Les modifications non enregistrées de cet onglet sont perdues.",
+      rulesetMoveKeep: 'Continuer à modifier',
       locks: 'Verrouillage auto',
       recap: 'Récap',
       drift: {

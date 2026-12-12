@@ -96,7 +96,7 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
   });
 
   it('closes the ruleset change and the drift acknowledgement', async () => {
-    page = await openTab('tournament');
+    page = await openTab('match-rules');
 
     expect.soft(isClosed(button('Acknowledge'))).toBe(true);
     const ruleset = [...document.body.querySelectorAll('select')].find((s) => s.value === PINNED);
@@ -166,7 +166,7 @@ describe('the settings of a Tournament, for a reader who is not its club’s adm
 });
 
 describe('the settings of a Tournament, for its club’s admin', () => {
-  /** The Basics save's body, the MARKER name in it. */
+  /** The Tournament tab save's body, the MARKER name in it. */
   const sentName = () =>
     vi
       .mocked(ApiClient.apiRequest)

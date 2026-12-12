@@ -3,15 +3,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ApiClient from '@myclash/api-client';
 import type { RulesExpected } from '@myclash/types';
 import { openEventPage, type, type OpenedPage } from '../../../archived-page.fixtures';
-import { button, TOURNAMENT_ID, TOURNAMENT_READS, TOURNAMENT_ROW } from './page.fixtures';
+import {
+  button,
+  EFFECTIVE_RULES,
+  FORFEIT_RULES_READ,
+  TOURNAMENT_ID,
+  TOURNAMENT_READS,
+  TOURNAMENT_ROW,
+} from './page.fixtures';
+import { control } from './page.rules.fixtures';
 import TournamentSettingsPage from './page';
 
 /**
- * The audited re-pin on the Basics tab (the audited settings change, revision 12): a ruleset
- * change refused because bouts were fought opens the dialog. It shows what changes, opens its
- * confirm only on the typed name of the Tournament as stored, sends the typed name and the RAW
- * rules the tab last read or saved (`expected`), and says the reload words when the rules moved
- * since.
+ * The ruleset move on the Match rules tab (the audited settings change, revision 12; wizard plan,
+ * D18): a ruleset change refused because bouts were fought opens the re-pin dialog. It shows what
+ * changes, opens its confirm only on the typed name of the Tournament as stored, sends the typed
+ * name and the RAW rules the tab last read or saved (`expected`), and says the reload words when
+ * the rules moved since. A move asks first when the tab holds unsaved edits, and the tab reads the
+ * rules again after it: the move replaced them.
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1', tournamentId: 't-1' }),
@@ -56,6 +65,8 @@ const READ_EXPECTED: RulesExpected = {
 const READS = {
   ...TOURNAMENT_READS,
   [TOURNAMENT]: ROW,
+  // The pick on screen once a save answered another pin (a co-organiser's): read by the pick.
+  [`${TOURNAMENT}/forfeit-rules?penaltyRulesetId=pr-1`]: FORFEIT_RULES_READ,
   [`${TOURNAMENT}/repin-preview?rulesetCode=Generic_PointsCap&rulesetVersion=1.0.0`]: {
     fromCode: 'TF_v1',
     toCode: 'Generic_PointsCap',
@@ -109,15 +120,21 @@ let page: OpenedPage;
 let saves: Array<{ method: string; path: string; body: unknown }>;
 /** What the server answers each save, by `METHOD path`. */
 let answers: Record<string, unknown>;
+/** The Tournament as the server stores it now: what a read of it answers. */
+let stored: Record<string, unknown>;
 
 beforeEach(async () => {
-  window.history.replaceState(null, '', '/#tournament');
+  window.history.replaceState(null, '', '/#match-rules');
   page = await openEventPage(<TournamentSettingsPage />, READS);
   saves = [];
   answers = { [`PATCH ${TOURNAMENT}`]: FOUGHT };
+  stored = ROW;
   const reads = vi.mocked(ApiClient.apiRequest).getMockImplementation()!;
   vi.mocked(ApiClient.apiRequest).mockImplementation(async (base, path, init) => {
-    if (!init?.method || init.method === 'GET') return reads(base, path, init);
+    if (!init?.method || init.method === 'GET') {
+      if (path === TOURNAMENT) return { ok: true, data: stored } as never;
+      return reads(base, path, init);
+    }
     saves.push({ method: init.method, path, body: init.body });
     return answers[`${init.method} ${path}`] as Awaited<ReturnType<typeof ApiClient.apiRequest>>;
   });
@@ -156,7 +173,7 @@ async function fill(reason: string, name: string) {
 const REASON = 'The cap was set wrong before the pools.';
 const repinBody = () => saves.find((s) => s.path === REPIN)?.body as Record<string, unknown>;
 
-describe('the re-pin dialog on the Basics tab', () => {
+describe('the re-pin dialog on the Match rules tab', () => {
   it('shows what changes, from the preview, in words', async () => {
     await askRepin();
     expect(dialog()!.textContent).toContain('Point cap: 10 → 5');
@@ -200,6 +217,7 @@ describe('the re-pin dialog on the Basics tab', () => {
       penalty_ruleset_version: '3',
     };
     answers[`PATCH ${TOURNAMENT}`] = { ok: true, data: written };
+    await act(async () => type(control('Point cap'), '7'));
     await act(async () => button('Save changes').click());
     await page.settle();
     answers[`PATCH ${TOURNAMENT}`] = FOUGHT;
@@ -228,6 +246,7 @@ describe('the re-pin dialog on the Basics tab', () => {
       forfeit_rules: { disqualifyAfter: 3 },
     };
     answers[`POST ${REPIN}`] = { ok: true, data: { tournament: first, rulesetChange: {} } };
+    stored = first;
     await askRepin();
     await fill(REASON, 'Longsword');
     await act(async () => confirmButton().click());
@@ -259,6 +278,7 @@ describe('the re-pin dialog on the Basics tab', () => {
       scoring_config_json: { afterblowMode: 'none', buttons: { clean: [] } },
     };
     answers[`PATCH ${TOURNAMENT}`] = { ok: true, data: switched };
+    stored = switched;
     await pick(TARGET);
     await act(async () => button('Change ruleset').click());
     await page.settle();
@@ -307,5 +327,53 @@ describe('the re-pin dialog on the Basics tab', () => {
     expect(dialog()!.textContent).toContain(
       'The rules of this tournament changed since this page read them. Reload the page and check them again.',
     );
+  });
+});
+
+describe('a ruleset move on the Match rules tab', () => {
+  /** What the Points cap ruleset stores once the move wrote it: its own cap, a MARKER. */
+  const MOVED = {
+    ...ROW,
+    ruleset_code: 'Generic_PointsCap',
+    effectiveRules: {
+      ...EFFECTIVE_RULES,
+      matchFormat: { ...EFFECTIVE_RULES.matchFormat, pointCap: 15 },
+    },
+  };
+  const moves = () => saves.filter((s) => s.path === TOURNAMENT);
+
+  it('asks first when the tab holds unsaved edits: Keep editing sends nothing', async () => {
+    await act(async () => type(control('Point cap'), '7'));
+    await pick(TARGET);
+    await act(async () => button('Change ruleset').click());
+    await page.settle();
+
+    expect(dialog()?.textContent).toContain('The changes you have not saved on this tab are lost.');
+    const keep = [...dialog()!.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Keep editing',
+    )!;
+    await act(async () => keep.click());
+    await page.settle();
+    expect(moves()).toEqual([]);
+    expect(control('Point cap').value).toBe('7');
+  });
+
+  it('moves after a yes, then reads the rules again: the new ruleset’s are shown', async () => {
+    answers[`PATCH ${TOURNAMENT}`] = { ok: true, data: MOVED };
+    stored = MOVED;
+    await act(async () => type(control('Point cap'), '7'));
+    await pick(TARGET);
+    await act(async () => button('Change ruleset').click());
+    await page.settle();
+    const yes = [...dialog()!.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Change ruleset',
+    )!;
+    await act(async () => yes.click());
+    await page.settle();
+
+    expect(moves().map((m) => m.body)).toEqual([
+      { rulesetCode: 'Generic_PointsCap', rulesetVersion: '1.0.0' },
+    ]);
+    expect(control('Point cap').value).toBe('15');
   });
 });

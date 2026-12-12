@@ -63,7 +63,7 @@ export interface StoredForfeit {
 
 /**
  * What a Tournament's forfeit block shows under the penalty ruleset `pick` (`''` is None), read by
- * the Tournament when one exists (a resumed draft, Basics), else by its Event. A read only. An
+ * the Tournament when one exists (a resumed draft, Match rules), else by its Event. A read only. An
  * answer made for another pick is dropped: null until the pick on screen has its own.
  *
  * A Tournament's read waits for `stored` (null until its row is read): before it, the pick on

@@ -975,6 +975,12 @@ export const organizer = {
         scoringPad: 'Scoring pad',
         rulesetValues: 'Ruleset values',
       },
+      // The Match rules tab: its forfeit fold, and the question before a ruleset move drops edits.
+      forfeitFold: 'Forfeits and black cards',
+      rulesetMoveTitle: 'Change the ruleset?',
+      rulesetMoveBody:
+        'The new ruleset brings its own match rules. They replace the ones below, the team bout included. The changes you have not saved on this tab are lost.',
+      rulesetMoveKeep: 'Keep editing',
       locks: 'Auto-lock',
       recap: 'Recap',
       drift: {

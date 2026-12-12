@@ -10,7 +10,7 @@ import type { RepinPreview } from './useRepinDialog';
 interface RepinRulesetDialogProps {
   fromLabel: string;
   toLabel: string;
-  /** The name the server holds, not the Basics field's unsaved edit. */
+  /** The name the server holds, not the Tournament tab's unsaved edit. */
   tournamentName: string;
   /** Null while the preview loads, or when it failed (`previewError` then says why). */
   preview: RepinPreview | null;

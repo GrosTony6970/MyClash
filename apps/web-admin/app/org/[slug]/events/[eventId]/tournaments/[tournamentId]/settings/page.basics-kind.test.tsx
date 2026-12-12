@@ -6,9 +6,9 @@ import { button } from './page.fixtures';
 import { openTab, type OpenedTab } from './page.rules.fixtures';
 
 /**
- * The settings Basics tab shows a Tournament's kind of entrant (Team Tournaments, slice 1b-1). A
- * team Tournament has no waitlist and takes no forfeit rules: the tab hides both and its Save does
- * not send them. Once the Tournament holds an entrant the kind is fixed, said, and not sent.
+ * The settings Tournament tab shows a Tournament's kind of entrant (Team Tournaments, slice 1b-1).
+ * A team Tournament has no waitlist: the tab hides it and its Save does not send it. Its forfeit
+ * rules are on Match rules (`page.forfeit-rules.test.tsx`). Once the Tournament holds an entrant the kind is fixed, said, and not sent.
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1', tournamentId: 't-1' }),
@@ -42,7 +42,6 @@ const TEAM = {
 const q = <T extends Element>(selector: string) => document.body.querySelector<T>(selector);
 const radio = (kind: string) => q<HTMLInputElement>(`input[name="entrant-kind"][value="${kind}"]`)!;
 const field = (label: string) => q<HTMLInputElement>(`input[aria-label="${label}"]`);
-const forfeitBlock = () => q('[data-testid="forfeit-injury-score"]');
 /** How many times the page read the club's Event list, which the menu's Teams entry follows. */
 const eventListReads = () =>
   vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(EVENTS_READ)).length;
@@ -52,14 +51,13 @@ async function save() {
   await opened.page.settle();
 }
 
-describe('the kind of entrant in the settings Basics tab', () => {
+describe('the kind of entrant in the settings Tournament tab', () => {
   it('an individual Tournament sends the body it always did: no kind, no team size', async () => {
     opened = await openTab('tournament');
     const before = eventListReads();
     expect(radio('individual').checked).toBe(true);
     expect(field('Max participants')).not.toBeNull();
     expect(field('Max waitlist')).not.toBeNull();
-    expect(forfeitBlock()).not.toBeNull();
     await save();
 
     expect(opened.saved).toEqual([
@@ -67,7 +65,6 @@ describe('the kind of entrant in the settings Basics tab', () => {
         name: 'Longsword',
         weapon: 'Longsword',
         color: null,
-        penaltyRulesetId: 'pr-1',
         maxParticipants: null,
         maxWaitlist: null,
       },
@@ -76,12 +73,11 @@ describe('the kind of entrant in the settings Basics tab', () => {
     expect(eventListReads()).toBe(before);
   });
 
-  it('a team Tournament hides the waitlist and the forfeit rules, and sends neither nor its kind', async () => {
+  it('a team Tournament hides the waitlist, and sends neither it nor its kind', async () => {
     opened = await openTab('tournament', { row: TEAM });
     expect(radio('team').checked).toBe(true);
     expect(field('Max teams')!.value).toBe('8');
     expect(field('Max waitlist')).toBeNull();
-    expect(forfeitBlock()).toBeNull();
     expect(q<HTMLInputElement>('[data-testid="team-default-size"]')!.value).toBe('3');
     await act(async () => type(q<HTMLInputElement>('[data-testid="team-default-size"]')!, '4'));
     await save();
@@ -91,7 +87,6 @@ describe('the kind of entrant in the settings Basics tab', () => {
         name: 'Longsword',
         weapon: 'Longsword',
         color: null,
-        penaltyRulesetId: 'pr-1',
         maxParticipants: 8,
         teamDefaultSize: 4,
         blindLineUp: false,
@@ -125,7 +120,6 @@ describe('the kind of entrant in the settings Basics tab', () => {
         name: 'Longsword',
         weapon: 'Longsword',
         color: null,
-        penaltyRulesetId: 'pr-1',
         maxParticipants: null,
         entrantKind: 'team',
         teamDefaultSize: null,
@@ -230,7 +224,6 @@ describe('the kind of entrant in the settings Basics tab', () => {
         name: 'Longsword',
         weapon: 'Longsword',
         color: null,
-        penaltyRulesetId: 'pr-1',
         maxParticipants: 8,
         teamDefaultSize: 3,
         blindLineUp: false,

@@ -20,7 +20,13 @@ import type { RulesForm } from './useEffectiveRules';
  * whether a save must wait for it (`swapRefused`), and whether survivor hides the point cap.
  */
 
-export type SwapRules = Pick<RulesForm<WizardMatchFormat>, 'row' | 'form' | 'setForm' | 'rules'>;
+/**
+ * What the shared Match rules fields read and set: the match format, never a wider form's other
+ * keys, which a host keeps itself (`matchRulesPart`).
+ */
+export type SwapRules = Pick<RulesForm<WizardMatchFormat>, 'row' | 'form' | 'rules'> & {
+  setForm: (next: WizardMatchFormat) => void;
+};
 
 /** The Tournament's kind, as `GET /tournaments/:id` answers it (call 8), read by the folder's one reader. */
 export const isTeam = (rules: SwapRules) =>
