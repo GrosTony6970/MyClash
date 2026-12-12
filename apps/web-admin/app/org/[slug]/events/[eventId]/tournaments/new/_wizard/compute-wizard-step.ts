@@ -5,7 +5,7 @@ export type ResumeStep = 2 | 3;
 
 /**
  * The step "Resume setup" opens for a draft, from the step its wizard recorded (`wizard_step`,
- * migration 0144: the highest step saved). Null when there is nothing to resume: the last step
+ * migrations 0144 and 0310: the highest step saved). Null when there is nothing to resume: the last step
  * was saved, or no step was recorded at all.
  *
  * Only the recorded step counts. An older guess read the JSON blobs the server writes itself

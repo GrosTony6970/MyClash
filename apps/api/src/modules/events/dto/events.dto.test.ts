@@ -211,3 +211,19 @@ describe('the blind line-up switch', () => {
     expect(door.safeParse({ ...body, blindLineUp: 'on' }).success).toBe(false);
   });
 });
+
+// The creation wizard's step: the create is its first, a save any of its three (0310).
+describe('the wizard step', () => {
+  const create = { name: 'Sabre', slug: 'sabre' };
+  it.each([
+    ['a create', CreateTournamentDto.schema, create, [1], [0, 2, 3]],
+    ['a save', schema, {}, [1, 2, 3], [0, 4, 1.5]],
+  ])('%s takes its own steps, and refuses the others', (_door, door, body, taken, refused) => {
+    for (const wizardStep of taken) {
+      expect(door.safeParse({ ...body, wizardStep }).success, `${wizardStep}`).toBe(true);
+    }
+    for (const wizardStep of refused) {
+      expect(door.safeParse({ ...body, wizardStep }).success, `${wizardStep}`).toBe(false);
+    }
+  });
+});
