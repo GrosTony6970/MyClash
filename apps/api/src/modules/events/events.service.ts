@@ -3584,6 +3584,8 @@ export class EventsService {
     // by the condition below rather than overwritten by a stale hash.
     if (scoringChanged) await this.hashIntoSave(currentJson, updates, penaltyChanged);
     const data = await this.writeTournamentSave(currentJson, updates);
+    // The pair moved: its version is pinned now, as a create pins it.
+    if (codeChanged || versionChanged) await this.freezePairOf({ ...currentJson, ...updates });
     // Freeze the newly-pinned penalty ruleset's current version (best-effort).
     if (penaltyChanged && nextPenaltyRulesetId) {
       await freezePenaltyRulesetVersion(this.supabase, nextPenaltyRulesetId, userId);
@@ -3842,6 +3844,15 @@ export class EventsService {
     return fork as Record<string, unknown>;
   }
 
+  /** Freezes the version of the pair a move just wrote (`freezeRulesetVersion`). */
+  private freezePairOf(row: Record<string, unknown>): Promise<void> {
+    return freezeRulesetVersion(
+      this.supabase,
+      String(row['ruleset_code']),
+      String(row['ruleset_version']),
+    );
+  }
+
   /** Re-point a tournament to a (code, version) without touching its config. */
   private async repointTournamentToRuleset(
     tournamentId: string,
@@ -3936,6 +3947,7 @@ export class EventsService {
       diff,
       changes,
     });
+    await this.freezePairOf({ ruleset_code: move.toCode, ruleset_version: move.toVersion });
     return {
       tournament,
       rulesetChange: { fromCode: move.fromCode, toCode: move.toCode, diff, changes },

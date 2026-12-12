@@ -21,6 +21,7 @@ import { DEFAULT_TARGETS, type RulesetMetadata, type RulesetRegistry } from '@my
 import { buildScoringButtons } from '@myclash/types';
 import { isCodedRuleset } from '@myclash/types/effective-rules';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { reportDatabaseFault } from '../../common/database-failed';
 import { deepMergeJson } from '../../common/deep-merge';
 import {
   codedConfigFromRow,
@@ -136,11 +137,18 @@ async function loadSystemRulesetOverrides(
   return row.tf_config ?? null;
 }
 
+/** The door of the freeze's reports (ruling 1155: the pin is saved by then). */
+const FREEZE_DOOR = 'events/ruleset-freeze';
+
 /**
  * Mark every matching `custom_ruleset_versions` row as frozen. Called after a
- * tournament is created/updated to pin a (code, version) so future edits to
- * that version are rejected (and the operator is prompted to publish a new
- * version instead).
+ * Tournament's pair is written: the create, a plain move before any bout
+ * (`updateTournament`) and the audited re-pin. The editor closes a frozen
+ * version and its history shows it; the API's own edit guard counts the
+ * Tournaments that pin the code.
+ *
+ * The pin is saved by then, so a failure is reported, never thrown: a 500 over
+ * a saved Tournament would have its caller send the move again.
  *
  * No-op for system rulesets (the parent row is is_system=true) and for
  * versions that have never been snapshotted (drafts pinned to a tournament
@@ -152,20 +160,22 @@ export async function freezeRulesetVersion(
   code: string,
   version: string,
 ): Promise<void> {
-  const { data: parent } = await supabase.service
+  const { data: parent, error: readError } = await supabase.service
     .from('custom_rulesets')
     .select('id, is_system')
     .eq('code', code)
     .maybeSingle();
+  if (readError) reportDatabaseFault('the read of custom_rulesets', readError, FREEZE_DOOR);
   if (!parent) return;
   const parentRow = parent as { id: string; is_system: boolean };
   if (parentRow.is_system) return;
 
-  await supabase.service
+  const { error } = await supabase.service
     .from('custom_ruleset_versions')
     .update({ is_frozen: true })
     .eq('custom_ruleset_id', parentRow.id)
     .eq('version', version);
+  if (error) reportDatabaseFault('the write of custom_ruleset_versions', error, FREEZE_DOOR);
 }
 
 // ── Ruleset grammar ──────────────────────────────────────────────────────────
