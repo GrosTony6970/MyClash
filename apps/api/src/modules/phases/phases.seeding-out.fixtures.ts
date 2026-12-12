@@ -74,20 +74,31 @@ export function r1Slots(
     }));
 }
 
-/** Each slot's placeholder bout, not started unless `running` names it. */
-const boutsOf = (slots: readonly SupabaseRow[], running: readonly string[]): SupabaseRow[] =>
-  slots.map((slot) => ({
-    id: `m-${String(slot['position'])}`,
-    phase_id: 'bracket-1',
-    bracket_slot_id: slot['id'],
-    status: running.includes(String(slot['id'])) ? 'running' : 'scheduled',
-    red_registration_id: slot['registration_a_id'],
-    blue_registration_id: slot['registration_b_id'],
-    red_team_id: slot['team_a_id'] ?? null,
-    blue_team_id: slot['team_b_id'] ?? null,
-    red_score: 0,
-    blue_score: 0,
-  }));
+/**
+ * Each slot's placeholder bout, not started unless `running` names it: side `a` red, side `b`
+ * blue, or the other way round where `swapped` names the slot (0294 swaps the bout, not its slot).
+ */
+const boutsOf = (
+  slots: readonly SupabaseRow[],
+  running: readonly string[],
+  swapped: readonly string[],
+): SupabaseRow[] =>
+  slots.map((slot) => {
+    const [red, blue] = swapped.includes(String(slot['id'])) ? ['b', 'a'] : ['a', 'b'];
+    return {
+      id: `m-${slot['round'] === 0 ? 'r0-' : ''}${String(slot['position'])}`,
+      phase_id: 'bracket-1',
+      bracket_slot_id: slot['id'],
+      status: running.includes(String(slot['id'])) ? 'running' : 'scheduled',
+      started_at: null,
+      red_registration_id: slot[`registration_${red}_id`],
+      blue_registration_id: slot[`registration_${blue}_id`],
+      red_team_id: slot[`team_${red}_id`] ?? null,
+      blue_team_id: slot[`team_${blue}_id`] ?? null,
+      red_score: 0,
+      blue_score: 0,
+    };
+  });
 
 interface Setup {
   type?: BracketType;
@@ -104,6 +115,8 @@ interface Setup {
   out?: Readonly<Record<string, Exclude<Status, 'registered'>>>;
   /** The slot ids whose bout is under way. */
   running?: readonly string[];
+  /** The slot ids whose bout holds its sides swapped, as 0294 leaves it. */
+  swapped?: readonly string[];
   /** A Pool bout back in play. */
   poolsOpen?: boolean;
   /**
@@ -293,7 +306,7 @@ export function seedingWorld(setup: Setup) {
     ...withStampedRules({
       phases: { rows: phasesOf(type, setup.size, setup) },
       bracket_slots: { rows: slots },
-      matches: { rows: boutsOf(slots, setup.running ?? []) },
+      matches: { rows: boutsOf(slots, setup.running ?? [], setup.swapped ?? []) },
       ...entrantTables(setup, field),
       tournaments: { rows: [{ id: T, weapon: 'longsword', ...tournamentOf(setup) }] },
       audit_log: { rows: [] },

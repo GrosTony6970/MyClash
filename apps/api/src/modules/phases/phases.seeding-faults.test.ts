@@ -59,7 +59,12 @@ const R1_SLOTS: SupabaseRow[] = [
     registration_b_id: null,
   },
 ];
-const SLOT_1_BOUT: SupabaseRow = { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled' };
+const SLOT_1_BOUT: SupabaseRow = {
+  id: 'm-1',
+  bracket_slot_id: 'slot-1',
+  status: 'scheduled',
+  started_at: null,
+};
 const FIGHTERS: SupabaseRow[] = [1, 2, 3, 4].map((seed) => ({
   id: `reg-${seed}`,
   tournament_id: T,

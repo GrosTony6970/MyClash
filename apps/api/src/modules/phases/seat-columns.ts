@@ -44,6 +44,28 @@ export function clearedSeat<S extends Seat>(seat: S): SeatColumns<S> {
   return { [registration]: null, [team]: null } as SeatColumns<S>;
 }
 
+/**
+ * The sides a fill names on a slot's bout: red from the slot's side `a`, blue from `b`. One rule:
+ * a side the fill seats is written, and a seed side it leaves empty is cleared; a side fed by a
+ * bout (`winner of …`) or a bye is never named. Naming the emptied side too covers a bout whose
+ * colours were swapped (0294, only where both sides are seeds): both colours are written, so the
+ * bout takes its slot's order again, the entrant who left holds neither and nobody holds both.
+ */
+export function fillBoutSides(
+  kind: EntrantKind,
+  update: { entrantAId: string | null; entrantBId: string | null },
+  seeds: { seedA: number | null; seedB: number | null },
+): Partial<SideColumns> {
+  const side = <S extends 'red' | 'blue'>(seat: S, id: string | null, seed: number | null) => {
+    if (id) return seatColumns(kind, seat, id);
+    return seed !== null ? clearedSeat(seat) : {};
+  };
+  return {
+    ...side('red', update.entrantAId, seeds.seedA),
+    ...side('blue', update.entrantBId, seeds.seedB),
+  };
+}
+
 /** Whether a slot or a bout already holds what a write names: that write changes nothing. */
 export const holdsSeats = <Row extends SlotSides | SideColumns>(
   row: Row,

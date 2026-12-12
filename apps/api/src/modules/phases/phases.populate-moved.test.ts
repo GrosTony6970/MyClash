@@ -40,7 +40,12 @@ const slot = (position: number, a: string, b: string): SupabaseRow => ({
   source_b_ref: b,
 });
 const R1_SLOTS = [slot(1, 'seed 1', 'seed 4'), slot(2, 'seed 3', 'seed 2')];
-const SLOT_1_BOUT: SupabaseRow = { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled' };
+const SLOT_1_BOUT: SupabaseRow = {
+  id: 'm-1',
+  bracket_slot_id: 'slot-1',
+  status: 'scheduled',
+  started_at: null,
+};
 const teamSlot = (a: string, b: string) => ({ team_a_id: a, team_b_id: b });
 const teamBout = (red: string, blue: string) => ({ red_team_id: red, blue_team_id: blue });
 
@@ -57,7 +62,7 @@ const SLOTS: SupabaseRow[] = [
 ];
 const BOUTS: SupabaseRow[] = [
   { ...SLOT_1_BOUT, ...teamBout('team-a', 'team-d') },
-  { id: 'm-2', bracket_slot_id: 'slot-2', status: 'scheduled', ...teamBout('team-c', 'team-b') },
+  { ...SLOT_1_BOUT, id: 'm-2', bracket_slot_id: 'slot-2', ...teamBout('team-c', 'team-b') },
 ];
 
 function populating(slots: SupabaseRow[], bouts: SupabaseRow[], byesMoved = false) {

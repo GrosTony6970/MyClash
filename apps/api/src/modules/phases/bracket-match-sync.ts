@@ -139,6 +139,9 @@ export async function syncMatchToSlot(
  * A populate's half: the sides it knows, on the slot's live bout, or the bout it makes (`toMake`,
  * when both sides are known) where the slot has none. A bout made meanwhile by another populate or
  * by an advance is the slot's bout. True when it changed a bout or made one.
+ *
+ * A bout started since the populate's own started check (a tablet pressed Start in between) is
+ * left as it is and logged, as `syncMatchToSlot` skips one: its Fighters are no longer ours to move.
  */
 export async function seatSlotMatch(
   supabase: Client,
@@ -147,6 +150,10 @@ export async function seatSlotMatch(
   toMake: Record<string, unknown> | null,
 ): Promise<boolean> {
   const bout = await loadSlotMatch(supabase, slotId);
+  if (bout && hasStarted(bout)) {
+    logger.warn(`Slot ${slotId} seated while match ${bout.id} is ${bout.status} — row left alone`);
+    return false;
+  }
   if (bout) return writeSides(supabase, bout, sides);
   if (!toMake) return false;
   const { error } = await supabase.from('matches').insert(toMake);

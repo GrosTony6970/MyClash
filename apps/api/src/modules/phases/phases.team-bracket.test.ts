@@ -64,7 +64,12 @@ const R1_SLOTS: SupabaseRow[] = [
   },
 ];
 /** The placeholder bout of slot 1; slot 2 has none, so its bout is inserted. */
-const SLOT_1_BOUT: SupabaseRow = { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled' };
+const SLOT_1_BOUT: SupabaseRow = {
+  id: 'm-1',
+  bracket_slot_id: 'slot-1',
+  status: 'scheduled',
+  started_at: null,
+};
 
 const team = (id: string, seed: number | null, hour: string, tournamentId = TEAM_T) => ({
   id,

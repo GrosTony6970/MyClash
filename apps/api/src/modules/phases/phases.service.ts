@@ -70,6 +70,7 @@ import {
 } from './team-bracket-ranking';
 import {
   EMPTY_SLOT_SIDES,
+  fillBoutSides,
   holdsSeats,
   seatColumns,
   sidesOfSlot,
@@ -1436,14 +1437,12 @@ export class PhasesService {
       // tell who lost, every `loser of WBR1Px` ref went unfilled, and the
       // entire losers bracket (plus the grand final and reset) stalled
       // permanently. Byes need no special case here: they never get a
-      // matches row, so the UPDATE below simply matches nothing.
-      const knownSides = {
-        ...(update.entrantAId ? seatColumns(kind, 'red', update.entrantAId) : {}),
-        ...(update.entrantBId ? seatColumns(kind, 'blue', update.entrantBId) : {}),
-      };
+      // matches row, so the UPDATE below simply matches nothing. A seed side
+      // this fill leaves empty is cleared on the bout too, as on its slot.
+      const sides = fillBoutSides(kind, update, slotById.get(update.slotId)!);
       const bothSidesKnown = !!update.entrantAId && !!update.entrantBId;
 
-      if (Object.keys(knownSides).length > 0) {
+      if (Object.keys(sides).length > 0) {
         const toMake = bothSidesKnown
           ? {
               phase_id: phaseId,
@@ -1458,7 +1457,7 @@ export class PhasesService {
             }
           : null;
         // The slot's LIVE bout: a voided one keeps its slot beside it (0094).
-        if (await seatSlotMatch(this.supabase.service, update.slotId, knownSides, toMake)) {
+        if (await seatSlotMatch(this.supabase.service, update.slotId, sides, toMake)) {
           moved = true;
         }
       }

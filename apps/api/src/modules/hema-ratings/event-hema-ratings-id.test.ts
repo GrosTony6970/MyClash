@@ -227,7 +227,7 @@ describe("bracket seeding by rating rates a fighter by the roster row's id first
       ].map((row) => ({ ...row, tournament_id: 'tournament-1', status: 'registered' })),
     },
     tournaments,
-    matches: { data: [], error: null },
+    matches: { rows: [] },
     audit_log: { rows: [] },
   });
 

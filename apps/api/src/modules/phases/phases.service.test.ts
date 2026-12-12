@@ -3023,7 +3023,7 @@ describe('PhasesService', () => {
           rows: [
             { id: 'match-elsewhere', bracket_slot_id: 'slot-elsewhere', status: 'scheduled' },
             { id: 'match-r1p1', bracket_slot_id: 'slot-r1p1', status: 'scheduled' },
-          ],
+          ].map((bout) => ({ ...bout, started_at: null })),
         },
         // Canned by choice: this read's filters are not what the test asserts.
         // Its `.order('seed', { nullsFirst: false })` is modelled now, so it
@@ -3091,7 +3091,7 @@ describe('PhasesService', () => {
           rows: [
             { id: 'match-r1p1', bracket_slot_id: 'slot-r1p1', status: 'scheduled' },
             { id: 'match-r1p2', bracket_slot_id: 'slot-r1p2', status: 'scheduled' },
-          ],
+          ].map((bout) => ({ ...bout, started_at: null })),
         },
         // Two Fighters on seed 2. Ranked by the seed itself, one of them overwrote the other.
         registrations: {

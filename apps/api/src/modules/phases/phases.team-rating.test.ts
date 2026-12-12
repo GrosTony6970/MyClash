@@ -218,7 +218,9 @@ const bracketSeed = (config: Record<string, unknown>): Record<string, TableSeed>
       },
     ],
   },
-  matches: { rows: [{ id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled' }] },
+  matches: {
+    rows: [{ id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null }],
+  },
 });
 /** Each slot's written team sides, by slot id. */
 const slotTeams = (supabase: ReturnType<typeof mockSupabase>) =>

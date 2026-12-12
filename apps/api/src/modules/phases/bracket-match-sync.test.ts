@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { ConflictException } from '@nestjs/common';
+import { describe, it, expect, vi } from 'vitest';
+import { ConflictException, Logger } from '@nestjs/common';
 import {
   mockSupabase,
   selectsFor,
@@ -117,6 +117,24 @@ describe('a failed read of the slot’s bout is a fault, never "no bout" (ruling
 });
 
 const NONE: ChainResult = { data: null, error: null };
+
+describe('seatSlotMatch', () => {
+  /**
+   * A tablet can start a bout between the fill's started check and this write. The fill's own
+   * sides would then move the Fighters of a bout under way, or clear one (slice 10 Call 2).
+   */
+  it('leaves a bout started since the fill’s started check, and says so', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const db = mockSupabase({ matches: { rows: [LIVE_RUNNING] } });
+    const sides = { red_registration_id: 'reg-a', red_team_id: null };
+    await expect(seatSlotMatch(db.service as never, 'slot-1', sides, null)).resolves.toBe(false);
+    expect(db.writes).toEqual([]);
+    expect(warn.mock.calls).toEqual([
+      ['Slot slot-1 seated while match m-live is running — row left alone'],
+    ]);
+    warn.mockRestore();
+  });
+});
 
 describe('assertSlotMatchRewritable', () => {
   /**
