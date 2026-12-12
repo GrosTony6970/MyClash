@@ -12,14 +12,14 @@ import { openTab } from '../[tournamentId]/settings/page.rules.fixtures';
 import { Step2MatchFormat } from '../new/_wizard/Step2MatchFormat';
 
 /**
- * The organiser turns a series of duels on (slice 6 plan, B11b; rulings 1239, 1240, 1245; calls 1,
- * 38). Lyon Blades and Paris Rapiers enter the team Open, 4 seats by default. "Series of duels"
- * offers 4 duels per phase (the default team size, else 3), the Pools fighting all, the bracket
- * and the finals stopping when decided; it says the length to plan and that HEMA Ratings takes no
- * duel. A duel is one round: with every best-of at 1 the best-of selectors are hidden, and a
- * best-of of 3 stays shown beside the refusal, Next held. A swap rule beside duels says its own
- * refusal. The settings never change another setting (call 38). An individual Tournament shows
- * none of it.
+ * The organiser picks the "Series of duels" card (slice 6 plan, B11b; rulings 1239, 1240, 1245;
+ * calls 1, 38; wizard plan, decision 8). Lyon Blades and Paris Rapiers enter the team Open, 4
+ * seats by default. The card offers 4 duels per phase (the default team size, else 3), the Pools
+ * fighting all, the bracket and the finals stopping when decided; it says the length to plan and
+ * that HEMA Ratings takes no duel. A duel is one round: the card sets one round in every phase and
+ * drops a swap rule (the fields it hides), and the best-of selectors hide. A mix stored through the
+ * API (duels beside best-of 3, or beside a swap rule) stays shown with its refusal, Next held. An
+ * individual Tournament shows none of it.
  */
 // The settings page reads its Tournament from the route; the wizard from `?id=`.
 vi.mock('next/navigation', () => ({
@@ -91,10 +91,11 @@ async function openStep(
 
 const text = () => document.body.textContent ?? '';
 const labels = () => [...document.querySelectorAll('label')].map((l) => l.textContent);
-const theSwitch = () =>
+/** A team bout card's radio, by the card's title; null when there is no such card. */
+const card = (title: string) =>
   [...document.querySelectorAll('label')]
-    .find((l) => l.textContent === 'Series of duels')
-    ?.querySelector('input') ?? null;
+    .find((l) => l.textContent?.startsWith(title))
+    ?.querySelector<HTMLInputElement>('input[type="radio"]') ?? null;
 /** One phase's group of fields, by its legend. */
 const phase = (legend: string) =>
   [...document.querySelectorAll('fieldset')].find(
@@ -127,22 +128,23 @@ const bestOfShown = () => BEST_OF.filter((label) => labels().some((l) => l?.star
 describe('the series of duels on the wizard’s Step 2', () => {
   it('draws nothing on an individual Tournament: its best-of as today', async () => {
     await openStep('individual');
-    expect(theSwitch()).toBeNull();
+    expect(card('Series of duels')).toBeNull();
     expect(text()).not.toContain('Series of duels');
     expect(bestOfShown()).toEqual(BEST_OF);
   });
 
-  it('is off on a team Tournament holding none: no phase, no line, the best-of shown', async () => {
+  it('is Relay on a team Tournament holding none: no phase, no line, the best-of shown', async () => {
     await openStep('team');
-    expect(theSwitch()?.checked).toBe(false);
+    expect(card('Relay')?.checked).toBe(true);
+    expect(card('Series of duels')?.checked).toBe(false);
     expect(text()).toContain('duel N is seat N against seat N');
     expect(text()).not.toContain('HEMA Ratings');
     expect(bestOfShown()).toEqual(BEST_OF);
   });
 
-  it('turned on: the team size per phase, the Pools fight all, the lines, best-of hidden', async () => {
+  it('picked: the team size per phase, the Pools fight all, the lines, best-of hidden', async () => {
     await openStep('team');
-    await click(theSwitch()!);
+    await click(card('Series of duels')!);
 
     expect(
       ['Duels in the Pools', 'Duels in the bracket', 'Duels in the finals'].map(
@@ -166,7 +168,7 @@ describe('the series of duels on the wizard’s Step 2', () => {
 
   it('counts 3 per phase with no default team size', async () => {
     await openStep('team', {}, { row: { team_default_size: null } });
-    await click(theSwitch()!);
+    await click(card('Series of duels')!);
     expect(countOf('Duels in the Pools').value).toBe('3');
     expect(text()).toContain('3 duels: plan about 3 times the bout length.');
   });
@@ -186,10 +188,10 @@ describe('the series of duels on the wizard’s Step 2', () => {
     ]);
   });
 
-  it('turned off: sends null, and the best-of comes back', async () => {
+  it('Relay picked instead: sends null, and the best-of comes back', async () => {
     await openStep('team', { teamDuels: DUELS_4 });
     expect(bestOfShown()).toEqual([]);
-    await click(theSwitch()!);
+    await click(card('Relay')!);
     expect(bestOfShown()).toEqual(BEST_OF);
     await click(next());
     expect(patches()).toEqual([
@@ -197,9 +199,32 @@ describe('the series of duels on the wizard’s Step 2', () => {
     ]);
   });
 
-  it('beside a best-of of 3: the refusal, the best-of left shown as set, Next held', async () => {
+  it('picked beside a best-of of 3: one round set in every phase, best-of hidden, both sent', async () => {
     await openStep('team', { bestOf: { pool: 3, bracket: 1, finals: 1 } });
-    await click(theSwitch()!);
+    await click(card('Series of duels')!);
+
+    expect(text()).not.toContain('cannot be used with best-of rounds');
+    expect(bestOfShown()).toEqual([]);
+    await click(next());
+    expect(patches()).toEqual([
+      {
+        rulesetConfig: { matchFormat: { bestOf: { pool: 1 }, teamDuels: DUELS_4 } },
+        wizardStep: 2,
+      },
+    ]);
+  });
+
+  it('picked beside a swap rule: the rule goes, the series comes, both sent', async () => {
+    await openStep('team', { teamSwap: SECONDS });
+    await click(card('Series of duels')!);
+    await click(next());
+    expect(patches()).toEqual([
+      { rulesetConfig: { matchFormat: { teamSwap: null, teamDuels: DUELS_4 } }, wizardStep: 2 },
+    ]);
+  });
+
+  it('stored beside a best-of of 3: the refusal, the best-of left shown as set, Next held', async () => {
+    await openStep('team', { teamDuels: DUELS_4, bestOf: { pool: 3, bracket: 1, finals: 1 } });
 
     expect(text()).toContain(
       'A series of duels cannot be used with best-of rounds. Set best-of to 1 in every phase, or turn duels off.',
@@ -210,9 +235,8 @@ describe('the series of duels on the wizard’s Step 2', () => {
     expect(patches()).toEqual([]);
   });
 
-  it('beside a swap rule: the swap rule’s own refusal, Next held', async () => {
-    await openStep('team', { teamSwap: SECONDS });
-    await click(theSwitch()!);
+  it('stored beside a swap rule: the rule shown with its own refusal, Next held', async () => {
+    await openStep('team', { teamDuels: DUELS_4, teamSwap: SECONDS });
 
     expect(text()).toContain(
       'A swap rule cannot be used with a series of duels. Choose no swap rule, or turn duels off.',
@@ -291,15 +315,17 @@ describe('the series of duels on the settings tab', () => {
     expect(text()).not.toContain('An English sentence.');
   });
 
-  it('holds the save beside a best-of of 3, with the refusal', async () => {
-    const matchFormat = normalizeMatchFormatConfig({ bestOf: { pool: 3, bracket: 1, finals: 1 } });
+  it('holds the save of duels stored beside a best-of of 3, with the refusal', async () => {
+    const matchFormat = normalizeMatchFormatConfig({
+      teamDuels: DUELS_4,
+      bestOf: { pool: 3, bracket: 1, finals: 1 },
+    });
     const opened = await openTab('match-format', {
       row: TEAM_ROW,
       effectiveRules: { matchFormat },
       reads,
     });
     page = opened.page;
-    await click(theSwitch()!);
 
     expect(text()).toContain('A series of duels cannot be used with best-of rounds.');
     expect(save().disabled).toBe(true);

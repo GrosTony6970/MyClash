@@ -277,10 +277,23 @@ interface ControlProps {
   /** A line under the title (a club ruleset's "team Tournaments only"). */
   hint?: string;
   disabled?: boolean;
+  /**
+   * The "who" choices offered (a team bout card's own: Relay has no survivor, Survivor is only
+   * its own). One choice is no choice: "Who swaps" is not shown. Default: all four.
+   */
+  whos?: ReadonlyArray<Who | 'none'>;
 }
 
+/** Every "who" choice, in the order offered. */
+const WHOS = ['none', 'together', 'alternating', 'own'] as const;
+
 /** What the fields offer for `value`, and the refusals they say. */
-function swapView(value: TeamSwapRule | null, scoring: SwapScoring, t: Translator) {
+function swapView(
+  value: TeamSwapRule | null,
+  scoring: SwapScoring,
+  t: Translator,
+  whos: ReadonlyArray<Who | 'none'>,
+) {
   const refusal = refusalOf(value, scoring);
   const counts = value ? countsFor(value.who, scoring) : null;
   // A refused rule's count is shown as it stands, never offered.
@@ -289,7 +302,7 @@ function swapView(value: TeamSwapRule | null, scoring: SwapScoring, t: Translato
   return {
     refusal,
     reasons: refusal ? [refusal] : (counts?.refused ?? []),
-    whoOptions: (['none', 'together', 'alternating', 'own'] as const).map((who) => ({
+    whoOptions: whos.map((who) => ({
       value: who,
       label: t(WHO_KEY[who]),
     })),
@@ -309,10 +322,11 @@ export function TeamSwapControl({
   affordance,
   hint,
   disabled,
+  whos = WHOS,
 }: ControlProps) {
   const { t } = useI18n();
   const id = useId();
-  const { refusal, reasons, whoOptions, countOptions } = swapView(value, scoring, t);
+  const { refusal, reasons, whoOptions, countOptions } = swapView(value, scoring, t, whos);
 
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-md border border-border p-3">
@@ -324,14 +338,16 @@ export function TeamSwapControl({
         {affordance?.badge}
         <span className="ml-auto">{affordance?.reset}</span>
       </div>
-      <SwapSelect
-        id={`${id}-who`}
-        label={t('organizer.tournaments.settings.teamSwap.who')}
-        value={value?.who ?? 'none'}
-        options={whoOptions}
-        onChange={(who) => onChange(withWho(value, who as Who | 'none', scoring))}
-        describedBy={refusal ? `${id}-reasons` : undefined}
-      />
+      {whoOptions.length > 1 && (
+        <SwapSelect
+          id={`${id}-who`}
+          label={t('organizer.tournaments.settings.teamSwap.who')}
+          value={value?.who ?? 'none'}
+          options={whoOptions}
+          onChange={(who) => onChange(withWho(value, who as Who | 'none', scoring))}
+          describedBy={refusal ? `${id}-reasons` : undefined}
+        />
+      )}
       {value && (
         <SwapSelect
           id={`${id}-count`}

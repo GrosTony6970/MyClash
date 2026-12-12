@@ -30,7 +30,7 @@ import {
  * used up after 5 points taken, a team with no names is out at 15 taken in total, and the bout
  * ends at once (`team_out`). The operator's 3b stories, as far as a browser reaches them:
  *
- *   - the organiser picks "Each team on its own": the count is points, the point cap box goes;
+ *   - the organiser picks the Survivor card: the count is points, the point cap box goes;
  *   - online, the hit that puts a team out ends the bout `team_out` on the server, and the
  *     bracket advances; the organiser voids that hit, and the bout is back in play;
  *   - ruling 1289 on the wire: an End at 9-3 with time left and nobody out is refused
@@ -56,7 +56,7 @@ const queuedKinds = async (page: Parameters<typeof lineUp.queuedRows>[0]) =>
 test.describe('survivor', () => {
   test.skip(!TEAM_TOURNAMENT, 'set E2E_TEAM_TOURNAMENT=1 to score a team bout under survivor');
 
-  test('the organiser picks "Each team on its own": points only, and the point cap box goes', async ({
+  test('the organiser picks the Survivor card: points only, and the point cap box goes', async ({
     page,
     request,
   }) => {
@@ -83,7 +83,9 @@ test.describe('survivor', () => {
     await expect(rule.getByLabel('Who swaps')).toHaveValue('none', { timeout: 30_000 });
     await expect(page.getByLabel('Point cap')).toHaveCount(1);
 
-    await rule.getByLabel('Who swaps').selectOption('own');
+    // The Survivor team bout card (wizard plan, decision 8): its rule has one "who", so no select.
+    await page.getByRole('radio', { name: /^Survivor/ }).check();
+    await expect(rule.getByLabel('Who swaps')).toHaveCount(0);
     await expect(rule.getByLabel('Counted in')).toHaveValue('points');
     await expect(rule.getByLabel('Counted in').locator('option:not([disabled])')).toHaveCount(1);
     await expect(rule.getByLabel('Each fighter may take')).toHaveValue('5');

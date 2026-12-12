@@ -173,8 +173,9 @@ describe('Calls 22 and 35: the teams a taken save breaks, named once, whichever 
   it('a Match format save of a series of 4 duels: the same read, Paris named', async () => {
     const reads = { [TEAMS]: [team('Lyon', 'accepted'), team('Paris', 'breaks')] };
     opened = await openTab('match-format', { row: TEAM_ROW, reads });
-    const duels = [...document.body.querySelectorAll('label')].find(
-      (l) => l.textContent === 'Series of duels',
+    // The "Series of duels" team bout card.
+    const duels = [...document.body.querySelectorAll('label')].find((l) =>
+      l.textContent?.startsWith('Series of duels'),
     )!;
     await act(async () => duels.querySelector('input')!.click());
     await tap('Save changes');

@@ -1167,6 +1167,15 @@ export const organizer = {
       saved: 'Saved.',
       // A team Tournament's series of duels (slice 6). The warning counts the most duels of a
       // phase; t() has no plurals, so one seat has its own sentence.
+      teamBout: {
+        legend: 'How a team bout runs',
+        relayTitle: 'Relay',
+        relayText:
+          'The teams change Fighter by a swap rule, or not at all; the score carries on from one Fighter to the next.',
+        survivorTitle: 'Survivor',
+        survivorText:
+          'Each Fighter may take a set number of points; a team whose every Fighter has taken them loses.',
+      },
       duels: {
         seatsShort: '{team} has {seats} seats for {duels} duels',
         seatsShortOne: '{team} has 1 seat for {duels} duels',

@@ -7,11 +7,13 @@ import {
   MAX_DOUBLE_HIT_OUTCOME_OPTIONS,
   type WizardMatchFormat,
 } from './match-format-form';
-import { bestOfHidden, DuelsFields, teamRulesHeld } from './DuelsFields';
+import { teamRulesHeld } from './DuelsFields';
 import { LevelAtTimeEditor, levelChainsAreValid } from './LevelAtTimeEditor';
 import { PhaseGrid } from './PhaseGrid';
 import { CheckField, NumberField, SelectField } from './rule-fields';
-import { survivorHidesCap, TeamSwapFields, type SwapRules } from './TeamSwapFields';
+import { roundsHidden } from './team-bout';
+import { TeamBoutCards } from './TeamBoutCards';
+import { isTeam, survivorHidesCap, type SwapRules } from './TeamSwapFields';
 
 /**
  * The Match rules form: the ONE owner of its fields, for the wizard's step and the settings tab
@@ -82,8 +84,12 @@ export function MatchRulesFields({
   const part: Part = { rules, data, start, set: (next) => setForm({ ...data, ...next }) };
   return (
     <div className="space-y-6">
-      <DuelsFields rules={rules} tournamentId={tournamentId} />
-      <TeamSwapFields rules={rules} venues={venuesOn(rules)} start={start?.teamSwap} />
+      <TeamBoutCards
+        rules={rules}
+        tournamentId={tournamentId}
+        venues={venuesOn(rules)}
+        start={start?.teamSwap}
+      />
       <ScoringSection {...part} />
       <ClockSection {...part} />
       <Section title={t('organizer.tournaments.settings.ruleSections.perPhase')}>
@@ -92,7 +98,7 @@ export function MatchRulesFields({
           start={start}
           loaded={rules.rules?.matchFormat.bestOf}
           set={part.set}
-          rounds={!bestOfHidden(data)}
+          rounds={!roundsHidden(data, isTeam(rules))}
           venues={venuesOn(rules)}
         />
       </Section>

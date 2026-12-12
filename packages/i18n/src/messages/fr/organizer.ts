@@ -1173,6 +1173,15 @@ export const organizer = {
       saved: 'Enregistré.',
       // A team Tournament's series of duels (slice 6). The warning counts the most duels of a
       // phase; t() has no plurals, so one seat has its own sentence.
+      teamBout: {
+        legend: "Comment se déroule un match d'équipe",
+        relayTitle: 'Relais',
+        relayText:
+          "Les équipes changent de combattant selon une règle de changement, ou jamais ; le score continue d'un combattant à l'autre.",
+        survivorTitle: 'Survivant',
+        survivorText:
+          'Chaque combattant peut encaisser un nombre de points fixé ; une équipe dont tous les combattants les ont encaissés perd.',
+      },
       duels: {
         seatsShort: '{team} a {seats} places pour {duels} duels',
         seatsShortOne: '{team} a 1 place pour {duels} duels',

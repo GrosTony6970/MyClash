@@ -12,10 +12,12 @@ import { control } from '../../[tournamentId]/settings/page.rules.fixtures';
 import { Step2MatchFormat } from './Step2MatchFormat';
 
 /**
- * Step 2 and survivor (slice 3b, S4; rulings 1231, 1286): "Each team on its own" counts points
- * only, and hides the point cap on a team Tournament while the rest of the format plays it. A
- * best-of above 1 shows the reason in the reader's language and Next sends nothing. An individual
- * Tournament made from a club's survivor rule shows its cap and is never refused (call 8).
+ * Step 2 and survivor (slice 3b, S4; rulings 1231, 1286; wizard plan, decision 8): the Survivor
+ * card counts points only, and hides the point cap on a team Tournament while the rest of the
+ * format plays it. A survivor rule stored beside best-of 3 (through the API: the card sets one
+ * round and hides Rounds) shows the reason in the reader's language and Next sends nothing. An
+ * individual Tournament made from a club's survivor rule shows its cap and its rounds, and is never
+ * refused (call 8).
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
@@ -62,6 +64,13 @@ async function openStep(
 async function set(text: string, value: string) {
   await act(async () => type(control(text), value));
 }
+/** Picks a team bout card by its title. */
+async function pick(title: string) {
+  const card = [...document.querySelectorAll('label')].find((l) =>
+    l.textContent?.startsWith(title),
+  );
+  await act(async () => card!.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+}
 const next = () => [...document.querySelectorAll('button')].at(-1)!;
 async function pressNext() {
   await act(async () => next().click());
@@ -81,7 +90,7 @@ describe('survivor on a team Tournament', () => {
     await openStep('team');
     expect(hasCap()).toBe(true);
 
-    await set('Who swaps', 'own');
+    await pick('Survivor');
     expect([...(control('Counted in') as HTMLSelectElement).options].map((o) => o.value)).toEqual([
       'points',
     ]);
@@ -97,12 +106,10 @@ describe('survivor on a team Tournament', () => {
     ['en', 'Finals best-of', 'Point cap', 'plays one round per bout'],
     ['fr', 'Manches finales', 'Plafond de points', 'se joue en une manche par assaut'],
   ] as const)(
-    'best-of 3 picked (%s): the reason, the cap back, and Next sends nothing',
+    'stored beside best-of 3 (%s): the rounds shown, the reason, the cap back, Next sends nothing',
     async (locale, finals, cap, words) => {
-      await openStep('team', { teamSwap: SURVIVOR }, locale);
-      expect(hasCap(cap)).toBe(false);
-
-      await set(finals, '3');
+      await openStep('team', { teamSwap: SURVIVOR, bestOf: { finals: 3 } }, locale);
+      expect(control(finals).value).toBe('3');
       await pressNext();
 
       expect(text()).toContain(words);

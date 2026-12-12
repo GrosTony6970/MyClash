@@ -1,5 +1,6 @@
 'use client';
 
+import type { ComponentProps } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ruleInForce, type TeamSwapRule } from '@myclash/types/team-swap';
 import {
@@ -31,7 +32,11 @@ export const isTeam = (rules: SwapRules) =>
  * phases' best-of; a Swiss one no screen shows (set by Import or the API) is read from the rules
  * in force, so survivor's one check sees every phase.
  */
-const scoringOf = (rules: SwapRules, form: WizardMatchFormat, venues: boolean): SwapScoring => ({
+export const scoringOf = (
+  rules: SwapRules,
+  form: WizardMatchFormat,
+  venues: boolean,
+): SwapScoring => ({
   scoringUnit: venues ? 'venues' : 'points',
   bestOf: { ...rules.rules?.matchFormat.bestOf, ...form.bestOf },
   scoringDirection: form.scoringDirection,
@@ -55,15 +60,18 @@ export function survivorHidesCap(rules: SwapRules, venues: boolean): boolean {
 /**
  * The rule's fields, on a team Tournament only (call 8). `start` (the settings tab) is the rule
  * the ruleset starts a Tournament from: the badge and Reset compare the whole rule, as one value.
+ * `whos`: the "who" choices the team bout card offers.
  */
 export function TeamSwapFields({
   rules,
   venues,
   start,
+  whos,
 }: {
   rules: SwapRules;
   venues: boolean;
   start?: TeamSwapRule | null;
+  whos?: ComponentProps<typeof TeamSwapControl>['whos'];
 }) {
   const { t } = useI18n();
   const { form, setForm } = rules;
@@ -81,6 +89,7 @@ export function TeamSwapFields({
       scoring={scoringOf(rules, form, venues)}
       affordance={affordance}
       onChange={set}
+      whos={whos}
     />
   );
 }

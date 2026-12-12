@@ -58,7 +58,7 @@ export async function setDuels(api: Api, tournamentId: string, teamDuels: TeamDu
 }
 
 /**
- * Marc turns "Series of duels" on, on the Tournament's match format, and saves (step 1). The
+ * Marc picks the "Series of duels" card, on the Tournament's match format, and saves (step 1). The
  * counts start at the team size, 3; the Pools fight all, the bracket and the finals stop.
  */
 export async function switchOn(page: Page, api: Api, eventId: string, tournamentId: string) {
@@ -66,7 +66,7 @@ export async function switchOn(page: Page, api: Api, eventId: string, tournament
   await page.goto(
     `${baseURL}/org/${orgSlug}/events/${eventId}/tournaments/${tournamentId}/settings#match-format`,
   );
-  await page.getByLabel('Series of duels').check({ timeout: 30_000 });
+  await page.getByRole('radio', { name: /^Series of duels/ }).check({ timeout: 30_000 });
   await expect(page.getByText('3 duels: plan about 3 times the bout length.')).toBeVisible();
   await expect(page.getByText('Duels are not sent to HEMA Ratings.')).toBeVisible();
   await page.getByRole('button', { name: 'Save changes' }).click();
