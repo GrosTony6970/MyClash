@@ -101,9 +101,9 @@ function isPowerOf2(n: number): boolean {
  *
  * Uses the standard recursive bracket construction:
  * - Size 2: [[1, 2]]
- * - Size 4: [[1,4], [3,2]]  (1 vs 4, 3 vs 2)
- * - Size 8: [[1,8],[5,4],[3,6],[7,2]]
- * - Size 16: [[1,16],[9,8],[5,12],[13,4],[3,14],[11,6],[7,10],[15,2]]
+ * - Size 4: [[1,4], [2,3]]  (1 vs 4, 2 vs 3)
+ * - Size 8: [[1,8],[4,5],[2,7],[3,6]]
+ * - Size 16: [[1,16],[8,9],[4,13],[5,12],[2,15],[7,10],[3,14],[6,11]]
  *
  * This ensures seed 1 and seed 2 are in opposite halves, and top seeds
  * are protected from meeting early.

@@ -29,12 +29,18 @@ export {
   buildR1SeedingPlan,
   diffR1SeedingPlan,
   parseSeed,
+  placePoolQualifiers,
+  seedLayoutOf,
   seedingSourceKind,
 } from './bracket-r1-seeding';
 export type {
   BracketR1Slot,
+  DrawHalf,
+  Placement,
   PoolRanking,
   RankedEntrant,
+  SeedLayout,
+  SeedLayoutSlot,
   SlotSeedUpdate,
 } from './bracket-r1-seeding';
 
