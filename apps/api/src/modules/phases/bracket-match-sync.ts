@@ -165,8 +165,10 @@ export async function seatSlotMatch(
 }
 
 /**
- * The one write of a slot's live bout: a fill's (`seatSlotMatch`), and every advance's and slot
- * override's (`syncMatchToSlot`). True when it changed an entrant.
+ * The write that seats a slot's live bout: a fill's (`seatSlotMatch`), and every advance's and slot
+ * override's (`syncMatchToSlot`). True when it changed an entrant. One other write touches a bout's
+ * colours: when its feeding bout is reset, `clearDependentPairing` (`bracket-dependents.ts`) clears
+ * both colours.
  *
  * Ruling 1398: a write that seats both colours on a bout that already holds those two entrants, in
  * either colour order, is not made, so a colour swap an organiser made (0294) stays. Only a change
