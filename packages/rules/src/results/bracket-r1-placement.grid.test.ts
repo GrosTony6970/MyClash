@@ -9,22 +9,24 @@ import {
 } from './bracket-r1-seeding';
 
 // The placement of ruling 1392 over a grid of Pools and brackets, checked
-// against this file's own scorer and searches (not the module's). Rulings 1392
-// and 1396 read literally: the seeds go place by place, and inside each place
-// the order with the lowest score over every order. A score is (first-round
-// Pool-mate pairs, Pool seconds in their winner's half), pairs first.
+// against this file's own scorer and searches (not the module's). Rulings 1392,
+// 1396 and 1399 read literally: the seeds go place by place, and inside each
+// place the order with the lowest score over every order. A score is
+// (first-round Pool-mate pairs, Pool seconds in their winner's half, direct
+// seeds' play-in opponents of their own Pool), in that order.
 //
 // Each case: ranks dense, the seated placed once, place by place, no swap
 // inside a place lowers the score, the module's search exhaustive, and the
-// score equal to the best — (0, 0) is the best by itself; above it, at most 8
-// seats against a brute force over every order inside each place, else against
-// this file's own exact search. A case that misses joins `missed`, which must
-// stay empty.
+// score equal to the best — (0, 0, 0) is the best by itself; above it, against
+// a brute force over every order inside each place wherever those orders are
+// at most `BRUTE_MOST` (so the module's "a seed that touches no term takes the
+// first left" is checked too), else against this file's own exact search. A
+// case that misses joins `missed`, which must stay empty.
 //
 // Measured at slice 10 task S6: one swap at a time missed 20 regular cases at
 // most 8 seats; two swaps together cleared them but not uneven shapes ([1, 2, 3]
 // in 6 needs a three-way move; [1, 4, 6] in 10 kept an avoidable pair; [5, 4, 6]
-// in 15 kept a half). The module now searches exactly above (0, 0).
+// in 15 kept a half). The module now searches exactly above (0, 0, 0).
 
 interface Who {
   pool: number;
@@ -129,12 +131,13 @@ function whoOf(pools: PoolRanking[], seated: Set<string>): Map<string, Who> {
   return who;
 }
 
-/** (Pool-mate pairs in round 1, Pool seconds in their winner's half), as one number. */
+/** (Pool-mate pairs in round 1, seconds in their winner's half, play-in Pool-mates), as one number. */
 function scoreOf(order: string[], who: Map<string, Who>, layout: SeedLayout): number {
   const winnerSeed = new Map<number, number>();
   order.forEach((id, i) => who.get(id)!.place === 1 && winnerSeed.set(who.get(id)!.pool, i + 1));
   let pairs = 0;
   let halves = 0;
+  let playIns = 0;
   order.forEach((id, i) => {
     const seed = i + 1;
     const me = who.get(id)!;
@@ -144,8 +147,25 @@ function scoreOf(order: string[], who: Map<string, Who>, layout: SeedLayout): nu
     const half = layout.halfOf.get(seed);
     const winner = winnerSeed.get(me.pool);
     if (me.place === 2 && half !== undefined && half === layout.halfOf.get(winner!)) halves++;
+    for (const feeder of layout.playInOf.get(seed) ?? []) {
+      const rival = order[feeder - 1];
+      if (rival !== undefined && who.get(rival)!.pool === me.pool) playIns++;
+    }
   });
-  return pairs * 1000 + halves;
+  return pairs * 1_000_000 + halves * 1000 + playIns;
+}
+
+/** Each seed's play-in rivals: a direct seed's two play-in seeds, and theirs the direct seed. */
+function rivalsOf(layout: SeedLayout): Map<number, number[]> {
+  const rivals = new Map<number, number[]>();
+  const add = (a: number, b: number) => rivals.set(a, [...(rivals.get(a) ?? []), b]);
+  for (const [seed, feeders] of layout.playInOf) {
+    for (const feeder of feeders) {
+      add(seed, feeder);
+      add(feeder, seed);
+    }
+  }
+  return rivals;
 }
 
 function permutations<T>(items: T[]): T[][] {
@@ -166,16 +186,28 @@ function placesOf(order: string[], who: Map<string, Who>): string[][] {
   return tiers;
 }
 
+/** The brute force's ceiling: the orders inside each place, multiplied. */
+const BRUTE_MOST = 100_000;
+
+/** How many orders inside each place there are (the product of the places' factorials). */
+function ordersInside(order: string[], who: Map<string, Who>): number {
+  let count = 1;
+  for (const tier of placesOf(order, who)) {
+    for (let k = 2; k <= tier.length; k++) count *= k;
+  }
+  return count;
+}
+
 /** The lowest score over every order inside each place, the places kept. */
 function bruteBest(order: string[], who: Map<string, Who>, layout: SeedLayout): number {
-  const tiers = placesOf(order, who);
+  const tiers = placesOf(order, who).map((tier) => permutations(tier));
   let best = Infinity;
   const walk = (k: number, prefix: string[]) => {
     if (k === tiers.length) {
       best = Math.min(best, scoreOf(prefix, who, layout));
       return;
     }
-    for (const p of permutations(tiers[k]!)) walk(k + 1, [...prefix, ...p]);
+    for (const p of tiers[k]!) walk(k + 1, [...prefix, ...p]);
   };
   walk(0, []);
   return best;
@@ -183,30 +215,36 @@ function bruteBest(order: string[], who: Map<string, Who>, layout: SeedLayout): 
 
 /**
  * Whether some order inside each place scores below `target`: a depth-first search over the
- * seeds that can score (a first-round opponent, or a half for places 1 and 2), the seeds of the
- * smallest places first; a pair or a half is counted once both its ends are given.
+ * seeds that can score (a first-round opponent, a half for places 1 and 2, or a play-in rival),
+ * the seeds of the smallest places first; a pair, a half or a play-in Pool-mate is counted once
+ * both its ends are given.
  */
 function lowerExists(order: string[], who: Map<string, Who>, layout: SeedLayout, target: number) {
   const place = (id: string) => who.get(id)!.place;
+  const pool = (id: string) => who.get(id)!.pool;
   const tierOf = new Map(placesOf(order, who).flatMap((tier) => tier.map((id) => [id, tier])));
+  const rivals = rivalsOf(layout);
   const seedOf = new Map<string, number>();
   const at = new Map<number, string>();
   const scoring = order
     .map((id, i) => ({ seed: i + 1, tier: tierOf.get(id)! }))
     .filter(({ seed, tier }) => {
       const p = place(tier[0]!);
-      return layout.opponentOf.has(seed) || (p <= 2 && layout.halfOf.has(seed));
+      const rival = rivals.has(seed);
+      return layout.opponentOf.has(seed) || (p <= 2 && layout.halfOf.has(seed)) || rival;
     })
     .sort((a, b) => a.tier.length - b.tier.length || a.seed - b.seed);
   const cost = (seed: number, id: string) => {
     const opponent = at.get(layout.opponentOf.get(seed) ?? 0);
-    const pair = opponent !== undefined && who.get(opponent)!.pool === who.get(id)!.pool;
-    const mate = [...seedOf.keys()].find(
-      (o) => who.get(o)!.pool === who.get(id)!.pool && place(o) + place(id) === 3,
-    );
+    const pair = opponent !== undefined && pool(opponent) === pool(id);
+    const mate = [...seedOf.keys()].find((o) => pool(o) === pool(id) && place(o) + place(id) === 3);
     const half = layout.halfOf.get(seed);
     const sameHalf = mate !== undefined && half !== undefined && place(id) <= 2;
-    return (pair ? 1000 : 0) + (sameHalf && half === layout.halfOf.get(seedOf.get(mate)!) ? 1 : 0);
+    const playIns = (rivals.get(seed) ?? []).filter(
+      (r) => at.has(r) && pool(at.get(r)!) === pool(id),
+    );
+    const halves = sameHalf && half === layout.halfOf.get(seedOf.get(mate)!) ? 1000 : 0;
+    return (pair ? 1_000_000 : 0) + halves + playIns.length;
   };
   const go = (k: number, sum: number): boolean => {
     if (sum >= target) return false;
@@ -262,8 +300,9 @@ function check(sizes: number[], bracket: Bracket, missed: string[]) {
   expect(noSwapLowers(order, who, bracket.layout), `${name}: a swap still lowers it`).toBe(true);
   const score = scoreOf(order, who, bracket.layout);
   if (score === 0) return;
-  const shown = (n: number) => `(${Math.floor(n / 1000)}, ${n % 1000})`;
-  if (seated.size <= 8) {
+  const shown = (n: number) =>
+    `(${Math.floor(n / 1_000_000)}, ${Math.floor(n / 1000) % 1000}, ${n % 1000})`;
+  if (ordersInside(order, who) <= BRUTE_MOST) {
     const best = bruteBest(order, who, bracket.layout);
     if (score > best) missed.push(`${name}: ${shown(score)}, best ${shown(best)}`);
   } else if (lowerExists(order, who, bracket.layout, score)) {

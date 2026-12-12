@@ -1,9 +1,18 @@
+import type { SeedLayout } from './bracket-r1-layout';
 import {
   bestInsidePlaces,
   lowers,
   PLACEMENT_BUDGET,
   type PlacementScore,
 } from './bracket-r1-placement-search';
+
+export {
+  parseSeed,
+  seedLayoutOf,
+  type DrawHalf,
+  type SeedLayout,
+  type SeedLayoutSlot,
+} from './bracket-r1-layout';
 
 export interface RankedEntrant {
   rank: number;
@@ -31,18 +40,6 @@ export interface SlotSeedUpdate {
 export interface PoolRanking {
   poolId: string;
   rows: Array<{ rank: number; entrantId: string }>;
-}
-
-/**
- * Parse the seed integer from a bracket slot source ref. The bracket generator
- * (packages/rulesets single-elim/double-elim) labels seeded R1 sides as
- * "seed N" (single space). Byes and play-in feeders ("winner of R0Px") return
- * null so those sides stay empty.
- */
-export function parseSeed(ref: string | null | undefined): number | null {
-  if (!ref) return null;
-  const m = /^seed (\d+)$/.exec(ref);
-  return m ? Number(m[1]) : null;
 }
 
 /**
@@ -164,73 +161,7 @@ function byPlace(pool: PoolRanking): PoolRanking['rows'] {
   return [...pool.rows].sort((a, b) => a.rank - b.rank);
 }
 
-// ── The placement by Pool place (ruling 1392) ───────────────────────────────
-
-export type DrawHalf = 'top' | 'bottom';
-
-/**
- * Where each seed meets the draw, read from a bracket's round-0 and round-1
- * slots. `halfOf`: the half of the draw a seed sits in (empty when round 1 has
- * a single slot: no halves). `opponentOf`: a seed's first-round opponent, only
- * where both sides of a slot are seeds. A seed facing a play-in winner or a
- * bye has no first-round opponent.
- */
-export interface SeedLayout {
-  halfOf: ReadonlyMap<number, DrawHalf>;
-  opponentOf: ReadonlyMap<number, number>;
-}
-
-/** The fields of a bracket slot the layout reads (`bracket_slots`' own). */
-export interface SeedLayoutSlot {
-  round: number;
-  position: number;
-  sourceARef: string | null;
-  sourceBRef: string | null;
-}
-
-/** A round-1 side fed by play-in n (single elimination, or double's `WBR0P`). */
-const PLAY_IN_REF = /^winner of (?:WB)?R0P(\d+)$/;
-
-/**
- * An R1 slot at position ≤ R1-slot-count / 2 is the top half; an R0 slot
- * takes the half of the R1 slot its winner feeds. Only rounds 0 and 1 are
- * read: a losers bracket starts at a later round.
- */
-export function seedLayoutOf(slots: readonly SeedLayoutSlot[]): SeedLayout {
-  const roundOne = slots.filter((slot) => slot.round === 1);
-  const halfOf = new Map<number, DrawHalf>();
-  const opponentOf = new Map<number, number>();
-  const playInHalf = new Map<number, DrawHalf>();
-  for (const slot of roundOne) {
-    pairSeeds(slot, opponentOf);
-    if (roundOne.length < 2) continue;
-    const half: DrawHalf = slot.position <= roundOne.length / 2 ? 'top' : 'bottom';
-    for (const ref of [slot.sourceARef, slot.sourceBRef]) {
-      const seed = parseSeed(ref);
-      if (seed !== null) halfOf.set(seed, half);
-      const playIn = PLAY_IN_REF.exec(ref ?? '');
-      if (playIn) playInHalf.set(Number(playIn[1]), half);
-    }
-  }
-  for (const slot of slots.filter((s) => s.round === 0)) {
-    pairSeeds(slot, opponentOf);
-    const half = playInHalf.get(slot.position);
-    if (half === undefined) continue;
-    for (const ref of [slot.sourceARef, slot.sourceBRef]) {
-      const seed = parseSeed(ref);
-      if (seed !== null) halfOf.set(seed, half);
-    }
-  }
-  return { halfOf, opponentOf };
-}
-
-function pairSeeds(slot: SeedLayoutSlot, opponentOf: Map<number, number>): void {
-  const a = parseSeed(slot.sourceARef);
-  const b = parseSeed(slot.sourceBRef);
-  if (a === null || b === null) return;
-  opponentOf.set(a, b);
-  opponentOf.set(b, a);
-}
+// ── The placement by Pool place (rulings 1392, 1399) ────────────────────────
 
 /** A seated entrant: her Pool (its index) and her place among its seated. */
 interface Seatable {
@@ -269,7 +200,8 @@ function sameHalf(layout: SeedLayout, seed: number, other: number | undefined): 
  * tier order: the first that (R1) is not of the Pool of the seed's first-round
  * opponent when that opponent is placed, and (R2) as her Pool's place 2, does
  * not sit in the half of her Pool's place 1. None: the first that meets R1.
- * None: the first.
+ * None: the first. The play-in term (ruling 1399) is left to the repair and
+ * the exact search: a third rule here moved E12 at an equal score.
  */
 function pickFor(
   seed: number,
@@ -302,19 +234,24 @@ function greedyOrder(tiers: Seatable[][], layout: SeedLayout): Seatable[] {
   return [...bySeed.values()];
 }
 
-/** (first-round Pool-mate pairs, Pool seconds in their place 1's half). */
+/**
+ * (first-round Pool-mate pairs, Pool seconds in their place 1's half, direct
+ * seeds' play-in opponents of their own Pool).
+ */
 function scoreOf(order: readonly Seatable[], layout: SeedLayout): PlacementScore {
   const winnerSeed = new Map<number, number>();
   order.forEach((e, i) => e.place === 1 && winnerSeed.set(e.pool, i + 1));
   let pairs = 0;
   let halves = 0;
+  let playIns = 0;
   order.forEach((e, i) => {
     const seed = i + 1;
     const opponent = layout.opponentOf.get(seed);
     if (opponent !== undefined && opponent > seed && order[opponent - 1]?.pool === e.pool) pairs++;
     if (e.place === 2 && sameHalf(layout, seed, winnerSeed.get(e.pool))) halves++;
+    for (const f of layout.playInOf.get(seed) ?? []) if (order[f - 1]?.pool === e.pool) playIns++;
   });
-  return [pairs, halves];
+  return [pairs, halves, playIns];
 }
 
 interface Scored {
@@ -361,10 +298,12 @@ export interface Placement {
  * The seats' seeds, place by place (ruling 1392): a Pool's 1st is never seeded
  * below another Pool's 2nd (ruling 1396), and among every order inside each
  * place the one with the lowest score: first-round Pool-mate pairs first, then
- * Pool seconds in their Pool winner's half. The greedy choice and one-swap
- * repair answer most brackets at once (score (0, 0)); above it an exact search
- * (`bestInsidePlaces`) runs within `budget` orders, and `exhaustive` is false
- * when it ran out (the best found is kept, never worse than the repair's).
+ * Pool seconds in their Pool winner's half, then a direct seed's play-in
+ * opponents of her own Pool (ruling 1399). The greedy choice and one-swap
+ * repair answer most brackets at once (score (0, 0, 0)); above it an exact
+ * search (`bestInsidePlaces`) runs within `budget` partial assignments (search
+ * nodes), and `exhaustive` is false when it ran out (the best found is kept,
+ * never worse than the repair's).
  * Pass the Pools' rows as the seating left them; `seated` is who takes a seat,
  * a subset of those rows (an id in no Pool is not placed). Places are counted
  * among the seated, so a replaced Pool winner's Pool-mates move up a place.
@@ -378,10 +317,9 @@ export function placePoolQualifiers(
   budget = PLACEMENT_BUDGET,
 ): Placement {
   const quick = repair(greedyOrder(tiersOf(poolPlacesOf(pools, seated)), layout), layout);
-  const best =
-    quick.score[0] === 0 && quick.score[1] === 0
-      ? { order: quick.order, exhaustive: true }
-      : bestInsidePlaces(quick.order, quick.score, layout, budget);
+  const best = quick.score.every((term) => term === 0)
+    ? { order: quick.order, exhaustive: true }
+    : bestInsidePlaces(quick.order, quick.score, layout, budget);
   return {
     seeds: best.order.map((e, i) => ({ rank: i + 1, entrantId: e.entrantId })),
     exhaustive: best.exhaustive,

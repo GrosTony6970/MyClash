@@ -27,11 +27,12 @@ function layoutOf(slots: readonly Generated[]): SeedLayout {
   );
 }
 
-/** A layout as two plain objects, so a whole-layout assertion reads as a table. */
+/** A layout as three plain objects, so a whole-layout assertion reads as a table. */
 function view(layout: SeedLayout) {
   return {
     halves: Object.fromEntries(layout.halfOf),
     opponents: Object.fromEntries(layout.opponentOf),
+    playIns: Object.fromEntries(layout.playInOf),
   };
 }
 
@@ -78,6 +79,7 @@ describe('seedLayoutOf', () => {
     expect(view(layoutOf(singleElimBracket(4).slots))).toEqual({
       halves: { 1: T, 4: T, 2: B, 3: B },
       opponents: { 1: 4, 4: 1, 2: 3, 3: 2 },
+      playIns: {},
     });
   });
 
@@ -85,6 +87,7 @@ describe('seedLayoutOf', () => {
     expect(view(layoutOf(singleElimBracket(8).slots))).toEqual({
       halves: { 1: T, 8: T, 4: T, 5: T, 2: B, 7: B, 3: B, 6: B },
       opponents: { 1: 8, 8: 1, 4: 5, 5: 4, 2: 7, 7: 2, 3: 6, 6: 3 },
+      playIns: {},
     });
   });
 
@@ -106,7 +109,11 @@ describe('seedLayoutOf', () => {
       opponents[a!] = b!;
       opponents[b!] = a!;
     });
-    expect(view(layoutOf(singleElimBracket(16).slots))).toEqual({ halves, opponents });
+    expect(view(layoutOf(singleElimBracket(16).slots))).toEqual({
+      halves,
+      opponents,
+      playIns: {},
+    });
   });
 
   it('a play-in of 6: a play-in seed takes the half of the round-1 slot its winner feeds', () => {
@@ -114,6 +121,7 @@ describe('seedLayoutOf', () => {
     expect(view(layoutOf(singleElimBracket(6).slots))).toEqual({
       halves: { 1: T, 4: T, 5: T, 2: B, 3: B, 6: B },
       opponents: { 3: 6, 6: 3, 4: 5, 5: 4 },
+      playIns: { 1: [4, 5], 2: [3, 6] },
     });
   });
 
@@ -121,6 +129,7 @@ describe('seedLayoutOf', () => {
     expect(view(layoutOf(singleElimBracket(10).slots))).toEqual({
       halves: { 1: T, 8: T, 9: T, 4: T, 5: T, 2: B, 7: B, 10: B, 3: B, 6: B },
       opponents: { 7: 10, 10: 7, 8: 9, 9: 8, 4: 5, 5: 4, 3: 6, 6: 3 },
+      playIns: { 1: [8, 9], 2: [7, 10] },
     });
   });
 
@@ -128,6 +137,7 @@ describe('seedLayoutOf', () => {
     expect(view(layoutOf(singleElimBracket(6, { bracketSize: 8 }).slots))).toEqual({
       halves: { 1: T, 4: T, 5: T, 2: B, 3: B, 6: B },
       opponents: { 4: 5, 5: 4, 3: 6, 6: 3 },
+      playIns: {},
     });
   });
 
@@ -144,15 +154,17 @@ describe('seedLayoutOf', () => {
   });
 
   it('double elimination of 16 cut to a bracket of 8 reads as a single bracket of 16', () => {
-    expect(view(layoutOf(doubleElimBracket(16, { bracketSize: 8 }).slots))).toEqual(
-      view(layoutOf(singleElimBracket(16).slots)),
-    );
+    // Every round-1 side is a play-in winner: no direct seed, so no play-in to count.
+    const cut = view(layoutOf(doubleElimBracket(16, { bracketSize: 8 }).slots));
+    expect(cut).toEqual(view(layoutOf(singleElimBracket(16).slots)));
+    expect(cut.playIns).toEqual({});
   });
 
   it('a bracket of 3: round 1 has one slot, so there are no halves', () => {
     expect(view(layoutOf(singleElimBracket(3).slots))).toEqual({
       halves: {},
       opponents: { 2: 3, 3: 2 },
+      playIns: { 1: [2, 3] },
     });
   });
 });
@@ -358,7 +370,8 @@ describe('buildCrossPoolSnakeRanking over every place', () => {
 
 describe('placePoolQualifiers: the exact search', () => {
   // Pools of 1, 2 and 3 in a bracket of 6: the greedy choice and one swap at a time leave a Pool
-  // second in her winner's half, (0, 1); only a three-way move inside place 1 reaches (0, 0).
+  // second in her winner's half, (0, 1, 1); only a three-way move inside place 1 reaches
+  // (0, 0, 1), and no order clears the last play-in Pool-mate without a half.
   const pools = poolsOf(1, 2, 3);
   const slots = singleElimBracket(6).slots;
 
@@ -368,7 +381,7 @@ describe('placePoolQualifiers: the exact search', () => {
 
   it('out of budget, keeps the best found and says it was not exhaustive', () => {
     const placement = placePoolQualifiers(pools, firstOf(pools, 6), layoutOf(slots), 1);
-    // The repair's answer, (0, 1): the one order the budget let the search try was no better.
+    // The repair's answer, (0, 1, 1): the one node the budget let the search make was no better.
     expect(placement).toEqual({
       seeds: seeds('P3a', 'P2a', 'P1a', 'P3b', 'P2b', 'P3c'),
       exhaustive: false,
