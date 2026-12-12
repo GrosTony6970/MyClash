@@ -5,6 +5,7 @@
  * empties the round-2 side it feeds (Context 19). Each case says what the base answered.
  */
 import { describe, expect, it } from 'vitest';
+import { scopedTo, writesTo } from '../../common/testing/supabase-chain';
 import { FIELD, T, seat, slotWrites } from './phases.seeding-out.fixtures';
 import { byeWorld } from './phases.bye-follow.fixtures';
 
@@ -78,5 +79,37 @@ describe('a fill makes round 2 follow the seed holder of each bye', () => {
       ['r2-slot-1', { registration_a_id: 'anna', team_a_id: null }],
       ['r2-slot-2', { registration_a_id: null, team_a_id: null }],
     ]);
+  });
+});
+
+/**
+ * Ruling 1398 for the bye follow: five in a bracket of 8 (seeds 1-3 have byes), so round 2's
+ * second bout is Ben v Chloé from the first fill; Marc swapped it (red Chloé, blue Ben). A fill
+ * that keeps all five seats leaves round 2 alone.
+ */
+describe('a bye follow keeps the colours of a round-2 bout whose two entrants stay', () => {
+  const swappedRoundTwo = () =>
+    byeWorld({
+      size: 8,
+      legacy: 5,
+      noPools: true,
+      field: FIELD.slice(0, 5),
+      stored: FIELD.slice(0, 5),
+      round2: { 'r2-slot-1': { a: 'anna' }, 'r2-slot-2': { a: 'ben', b: 'chloe' } },
+      swapped: ['r2-slot-2'],
+    });
+
+  it.each([
+    ['the automatic re-fill', refill],
+    ['the organiser’s button', button],
+  ])('%s: Chloé keeps red', async (_, fill) => {
+    const world = swappedRoundTwo();
+    await fill(world);
+    expect(roundTwoWrites(world)).toEqual([]);
+    // Base: m-r2-slot-2 written back in slot order (red Ben, blue Chloé), once per bye feeding it.
+    const swappedBoutWrites = writesTo(world.db, 'matches').filter(
+      (write) => scopedTo(write, 'id') === 'm-r2-slot-2',
+    );
+    expect(swappedBoutWrites).toEqual([]);
   });
 });

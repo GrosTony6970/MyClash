@@ -4,7 +4,7 @@ import { hasBeenFought } from '../matches/fought-match';
 import { sidesOf } from '../matches/bout-sides';
 import { matchRulesetForPhase, restampAfterInsert } from './match-ruleset';
 import type { SideColumns } from '../matches/winner-columns';
-import { boutSidesOfSlot, holdsEntrants, type SlotSides } from './seat-columns';
+import { boutSidesOfSlot, clearedSeat, holdsEntrants, type SlotSides } from './seat-columns';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 /**
@@ -98,8 +98,8 @@ export async function assertSlotMatchRewritable(supabase: Client, slotId: string
  * abort the other downstream slots in its loop; an operator clicked Save, so
  * they get a 409.
  *
- * True when it changed the row or made it: the same sides written again are no change, nor is a
- * colour swap they undo.
+ * True when it changed the row or made it. A bout that already holds the slot's two entrants, in
+ * either colour order, is not written (`writeSides`, ruling 1398): its colours stay.
  */
 export async function syncMatchToSlot(
   supabase: Client,
@@ -164,10 +164,37 @@ export async function seatSlotMatch(
   return writeSides(supabase, meanwhile, sides);
 }
 
+/**
+ * The one write of a slot's live bout: a fill's (`seatSlotMatch`), and every advance's and slot
+ * override's (`syncMatchToSlot`). True when it changed an entrant.
+ *
+ * Ruling 1398: a write that seats both colours on a bout that already holds those two entrants, in
+ * either colour order, is not made, so a colour swap an organiser made (0294) stays. Only a change
+ * of entrant writes the colours, in slot order. The swap moved every per-colour column of the bout
+ * (scores, hits, stamps); writing the ids back alone would part them from those.
+ *
+ * A write that seats one colour only (the other fed by a bout, or emptied) also clears the other
+ * colour where the bout holds that same entrant: a swapped bout keeps her there, so the write alone
+ * would give her both colours.
+ */
 async function writeSides(supabase: Client, bout: SlotMatch, sides: Partial<SideColumns>) {
-  const { error } = await supabase.from('matches').update(sides).eq('id', bout.id);
+  const seated = sidesOf(sides);
+  if (seated.red && seated.blue && holdsEntrants(bout, sides)) return false;
+  const write = { ...sides, ...twinCleared(bout, sides) };
+  const { error } = await supabase.from('matches').update(write).eq('id', bout.id);
   if (error) throw databaseFailed('the write of matches', error);
-  return !holdsEntrants(bout, sides);
+  return !holdsEntrants(bout, write);
+}
+
+/** The colour a write does not name, cleared when the bout holds there the entrant it seats. */
+function twinCleared(bout: SlotMatch, sides: Partial<SideColumns>): Partial<SideColumns> {
+  const seated = sidesOf(sides);
+  const named = (colour: 'red' | 'blue') =>
+    `${colour}_registration_id` in sides || `${colour}_team_id` in sides;
+  const held = sidesOf({ ...bout });
+  if (seated.red && !named('blue') && held.blue === seated.red) return clearedSeat('blue');
+  if (seated.blue && !named('red') && held.red === seated.blue) return clearedSeat('red');
+  return {};
 }
 
 /**

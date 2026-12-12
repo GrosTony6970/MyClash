@@ -49,7 +49,8 @@ export function clearedSeat<S extends Seat>(seat: S): SeatColumns<S> {
  * a side the fill seats is written, and a seed side it leaves empty is cleared; a side fed by a
  * bout (`winner of …`) or a bye is never named. Naming the emptied side too covers a bout whose
  * colours were swapped (0294, only where both sides are seeds): both colours are written, so the
- * bout takes its slot's order again, the entrant who left holds neither and nobody holds both.
+ * bout takes its slot's order again, the entrant who left holds neither and nobody holds both. A
+ * bout that keeps its two entrants is not written at all (`writeSides`, ruling 1398).
  */
 export function fillBoutSides(
   kind: EntrantKind,

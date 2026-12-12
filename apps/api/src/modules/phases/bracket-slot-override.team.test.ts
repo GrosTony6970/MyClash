@@ -57,8 +57,11 @@ const slot = (id: string, phaseId: string, sides: Partial<SupabaseRow> = {}): Su
 
 let db: ReturnType<typeof mockSupabase>;
 let controller: BracketSlotsController;
+/** The team slot's bout, made at generation and not started: the override rewrites it. */
+let teamBout: SupabaseRow;
 
 beforeEach(() => {
+  teamBout = { id: 'm-team', bracket_slot_id: TEAM_SLOT, status: 'scheduled', started_at: null };
   db = mockSupabase({
     events: { rows: [{ id: EVENT, organization_id: 'org-1' }] },
     tournaments: {
@@ -88,10 +91,7 @@ beforeEach(() => {
       ],
     },
     registrations: { rows: [{ id: ANNA, tournament_id: OPEN_LONGSWORD }] },
-    // The slot's bout, made at generation and not started: the override rewrites it.
-    matches: {
-      rows: [{ id: 'm-team', bracket_slot_id: TEAM_SLOT, status: 'scheduled', started_at: null }],
-    },
+    matches: { rows: [teamBout] },
     organization_members: {
       rows: [{ organization_id: 'org-1', user_id: 'u-admin', role: 'admin' }],
     },
@@ -108,6 +108,9 @@ beforeEach(() => {
 });
 
 const ADMIN = { headers: { authorization: 'Bearer u-admin' }, cookies: {} } as never;
+/** `loadSlotMatch`'s read of a slot's live bout: the started check, then the sync's. */
+const BOUT_READ =
+  'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id';
 const slotWrite = () => writesTo(db, 'bracket_slots').map((write) => write.row);
 
 async function refusal(attempt: Promise<unknown>) {
@@ -133,6 +136,26 @@ describe('the bracket slot override, by side', () => {
     await controller.overrideSlot(TEAM_SLOT, { teamAId: null }, ADMIN);
 
     expect(slotWrite()).toEqual([{ registration_a_id: null, team_a_id: null }]);
+  });
+
+  /**
+   * Ruling 1398, the slot override as the fill: Marc swapped the bout (red Lions, blue Wolves,
+   * 0294), then saves the slot with the same two teams. Base: the bout written back in slot order.
+   */
+  it('keeps the colours of a swapped bout when the same two teams are saved', async () => {
+    Object.assign(teamBout, {
+      red_registration_id: null,
+      red_team_id: LIONS,
+      blue_registration_id: null,
+      blue_team_id: WOLVES,
+    });
+    await controller.overrideSlot(TEAM_SLOT, { teamAId: WOLVES, teamBId: LIONS }, ADMIN);
+
+    expect(slotWrite()).toEqual([
+      { registration_a_id: null, team_a_id: WOLVES, registration_b_id: null, team_b_id: LIONS },
+    ]);
+    expect(writesTo(db, 'matches')).toEqual([]);
+    expect(selectsFor(db.from, 'matches')).toEqual([BOUT_READ, BOUT_READ]);
   });
 
   it('refuses a team of another Tournament with the same 400 as an unknown id', async () => {

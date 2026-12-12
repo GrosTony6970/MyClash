@@ -117,6 +117,9 @@ describe('a failed read of the slot’s bout is a fault, never "no bout" (ruling
 });
 
 const NONE: ChainResult = { data: null, error: null };
+/** `loadSlotMatch`'s read of a slot's live bout. */
+const BOUT_READ =
+  'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id';
 
 describe('seatSlotMatch', () => {
   /**
@@ -248,34 +251,46 @@ describe('syncMatchToSlot — a slot of teams', () => {
     expect(writes[0]?.row).toMatchObject({ bracket_slot_id: 'slot-1', ...TEAM_SIDES });
   });
 
-  // Ruling 1214: the sides are written every time; what moved the row is another matter.
+  const boutHolding = (held: Record<string, string | null>) =>
+    seeded([
+      { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null, ...held },
+    ]);
+
   it.each([
-    ['with no side yet', {}, true],
-    ['with another team on a side', { ...TEAM_SIDES, blue_team_id: 'team-c' }, true],
-    ['with these sides already', TEAM_SIDES, false],
-    [
-      'with its colours swapped (0294)',
-      { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-a' },
-      false,
-    ],
+    ['with no side yet', {}],
+    ['with another team on a side', { ...TEAM_SIDES, blue_team_id: 'team-c' }],
     [
       'with one of these teams on the other side and another team',
       { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-c' },
-      true,
     ],
-  ])('rewrites the existing bout %s, and answers whether it changed', async (_, held, moved) => {
-    const supabase = seeded([
-      { id: 'm-1', bracket_slot_id: 'slot-1', status: 'scheduled', started_at: null, ...held },
-    ]);
+  ])('rewrites the existing bout %s, in slot order: it changed', async (_, held) => {
+    const supabase = boutHolding(held);
     const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
-    await expect(changed).resolves.toBe(moved);
+    await expect(changed).resolves.toBe(true);
 
     const writes = writesTo(supabase, 'matches');
     expect(writes.map((write) => write.op)).toEqual(['update']);
     expect(writes[0]?.row).toEqual(TEAM_SIDES);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([
-      'id, status, started_at, red_registration_id, red_team_id, blue_registration_id, blue_team_id',
-    ]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([BOUT_READ]);
+  });
+
+  /**
+   * Ruling 1398, for an advance and a slot override as for a fill: the swap (0294) moved every
+   * per-colour column of the bout, so the bout is left as it is. Base: both written in slot order
+   * (the swapped one's ids put back under its swapped scores).
+   */
+  it.each([
+    ['with these sides already', TEAM_SIDES],
+    [
+      'with its colours swapped (0294)',
+      { ...TEAM_SIDES, red_team_id: 'team-b', blue_team_id: 'team-a' },
+    ],
+  ])('leaves the existing bout %s unwritten: nothing changed', async (_, held) => {
+    const supabase = boutHolding(held);
+    const changed = syncMatchToSlot(supabase.service as never, TEAM_SLOT, { onStarted: 'skip' });
+    await expect(changed).resolves.toBe(false);
+    expect(writesTo(supabase, 'matches')).toEqual([]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([BOUT_READ]);
   });
 
   it('leaves a bout under way as it is: nothing changed', async () => {

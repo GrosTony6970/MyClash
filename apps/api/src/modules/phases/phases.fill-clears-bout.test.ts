@@ -62,16 +62,18 @@ describe('a seed the fill leaves empty is cleared on its bout', () => {
     const world = danOut();
     await button(world);
     expect(slotWrites(world.db)).toEqual(SEED_4_EMPTY);
-    // Base: m-1 { red Anna } only, Dan left blue on a bout whose slot no longer holds him.
-    expect(boutWrites(world)).toEqual([both('m-1', 'anna', null), both('m-2', 'ben', 'chloe')]);
+    // Base: m-1 { red Anna } only, Dan left blue on a bout whose slot no longer holds him. Ben v
+    // Chloé keeps its two entrants: no write (ruling 1398).
+    expect(boutWrites(world)).toEqual([both('m-1', 'anna', null)]);
   });
 
   it('the same bout with its colours swapped (red Dan, blue Anna): Anna red, nobody blue', async () => {
     const world = danOut(['slot-1']);
     await button(world);
     expect(slotWrites(world.db)).toEqual(SEED_4_EMPTY);
-    // Base: m-1 { red Anna } with no blue key: blue Anna left, so Anna held both colours.
-    expect(boutWrites(world)).toEqual([both('m-1', 'anna', null), both('m-2', 'ben', 'chloe')]);
+    // Base: m-1 { red Anna } with no blue key: blue Anna left, so Anna held both colours. Ben v
+    // Chloé: no write (ruling 1398).
+    expect(boutWrites(world)).toEqual([both('m-1', 'anna', null)]);
   });
 
   it('the swapped bout, Anna withdrawn instead (she held blue): Ben red, nobody blue', async () => {
@@ -154,8 +156,80 @@ describe('a seed the fill leaves empty is cleared on its bout', () => {
         blue_team_id: blue,
       },
     ];
-    // Base: m-1 { red team Anna } only, team Dan kept blue.
-    expect(boutWrites(world)).toEqual([teams('m-1', 'anna', null), teams('m-2', 'ben', 'chloe')]);
+    // Base: m-1 { red team Anna } only, team Dan kept blue. Ben v Chloé: no write (ruling 1398).
+    expect(boutWrites(world)).toEqual([teams('m-1', 'anna', null)]);
+  });
+});
+
+/**
+ * Ruling 1398: Marc swapped the colours of a first-round bout before it started (0294); a Pool bout
+ * is corrected and the bracket fills again. Where the bout keeps its two entrants, in either colour
+ * order, the fill writes nothing on it: the swap stays. Only a change of entrant writes the colours,
+ * in slot order (S1's rule). Each case says what the base answered.
+ */
+describe('a bout whose two entrants stay keeps its colours (ruling 1398)', () => {
+  /** A bracket of 4 seated Anna v Dan, Ben v Chloé, Anna's bout swapped (red Dan, blue Anna). */
+  const swappedFour = (field: readonly string[], kind?: 'team') =>
+    seedingWorld({ kind, size: 4, stored: FOUR, field, swapped: ['slot-1'] });
+  /** A Pool bout corrected: Eve now ranks 4th, above Dan. */
+  const EVE_ABOVE_DAN = ['anna', 'ben', 'chloe', 'eve', 'dan'];
+
+  it.each([
+    ['the automatic re-fill', refill],
+    ['the organiser’s button', button],
+  ])('%s, the same four: no bout write, Dan keeps red', async (_, fill) => {
+    const world = swappedFour(FOUR);
+    await expect(fill(world)).resolves.toMatchObject({ moved: false });
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'anna', 'dan'),
+      seat('slot-2', 'ben', 'chloe'),
+    ]);
+    // Base: m-1 { red Anna, blue Dan } and m-2 { Ben, Chloé } written: the swap undone, silently.
+    expect(writesTo(world.db, 'matches')).toEqual([]);
+    // One read of each slot's bout, as the base; no bout scoped by its id.
+    expect(selectsFor(world.db.from, 'matches')).toEqual([
+      'id, bracket_slot_id, status',
+      BOUT_READ,
+      BOUT_READ,
+    ]);
+    expect(filtersFor(world.db.from, 'matches', 'eq')).toEqual([
+      ['bracket_slot_id', 'slot-1'],
+      ['bracket_slot_id', 'slot-2'],
+    ]);
+  });
+
+  it.each([
+    ['the automatic re-fill', refill],
+    ['the organiser’s button', button],
+  ])('%s, Eve now above Dan: the swapped bout takes Anna red, Eve blue', async (_, fill) => {
+    const world = swappedFour(EVE_ABOVE_DAN);
+    await expect(fill(world)).resolves.toMatchObject({ moved: true });
+    expect(slotWrites(world.db)).toEqual([
+      seat('slot-1', 'anna', 'eve'),
+      seat('slot-2', 'ben', 'chloe'),
+    ]);
+    // Base: the same m-1 write, and m-2 { Ben, Chloé } written again.
+    expect(boutWrites(world)).toEqual([both('m-1', 'anna', 'eve')]);
+  });
+
+  /** One bout write of a team bracket: the team columns, the Registration ones cleared. */
+  const teams = (boutId: string, red: string | null, blue: string | null) => [
+    boutId,
+    { red_registration_id: null, red_team_id: red, blue_registration_id: null, blue_team_id: blue },
+  ];
+
+  it('a team Tournament, the same four: no bout write, team Dan keeps red', async () => {
+    const world = swappedFour(FOUR, 'team');
+    await expect(refill(world)).resolves.toMatchObject({ moved: false });
+    // Base: m-1 { red team Anna, blue team Dan } and m-2 { Ben, Chloé } written.
+    expect(writesTo(world.db, 'matches')).toEqual([]);
+  });
+
+  it('a team Tournament, team Eve now above team Dan: team Anna red, team Eve blue', async () => {
+    const world = swappedFour(EVE_ABOVE_DAN, 'team');
+    await expect(refill(world)).resolves.toMatchObject({ moved: true });
+    // Base: the same m-1 write, and m-2 { Ben, Chloé } written again.
+    expect(boutWrites(world)).toEqual([teams('m-1', 'anna', 'eve')]);
   });
 });
 

@@ -24,7 +24,7 @@ import {
 
 type Slot = ReturnType<typeof singleElimBracket>['slots'][number];
 
-export interface ByeSetup extends Omit<Setup, 'type' | 'slots' | 'swapped' | 'kind'> {
+export interface ByeSetup extends Omit<Setup, 'type' | 'slots' | 'kind'> {
   /**
    * The fighter count of an explicit-size bracket (`singleElimBracket(legacy, { bracketSize:
    * size })`): its `bye` sides hold nobody. None: the bracket of `size`, byes none.
@@ -92,7 +92,7 @@ export function byeWorld(setup: ByeSetup) {
   const slots = generated.filter((slot) => slot.round <= 2).map((slot) => slotRowOf(slot, setup));
   // A bye has no bout; a round-2 bout is `m-r2-slot-N` (`boutsOf` names those of rounds 0 and 1).
   const withBout = slots.filter((slot) => slot['source_b_type'] !== 'bye');
-  const bouts = boutsOf(withBout, setup.running ?? [], []).map((bout) => {
+  const bouts = boutsOf(withBout, setup.running ?? [], setup.swapped ?? []).map((bout) => {
     const slotId = String(bout['bracket_slot_id']);
     return slotId.startsWith('r2-') ? { ...bout, id: `m-${slotId}` } : bout;
   });

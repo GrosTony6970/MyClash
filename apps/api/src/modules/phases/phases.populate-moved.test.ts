@@ -121,10 +121,8 @@ describe('whether a populate moved the bracket', () => {
 
     await expect(result).resolves.toMatchObject({ moved: true });
 
-    expect(writesTo(supabase, 'matches').map((write) => scopedTo(write, 'id'))).toEqual([
-      'm-1',
-      'm-2',
-    ]);
+    // m-2 keeps its two teams: no write (ruling 1398).
+    expect(writesTo(supabase, 'matches').map((write) => scopedTo(write, 'id'))).toEqual(['m-1']);
   });
 
   it('a bout made meanwhile by another populate is seated, not a refusal', async () => {
@@ -146,7 +144,8 @@ describe('whether a populate moved the bracket', () => {
     ).resolves.toMatchObject({ moved: true });
 
     const written = writesTo(supabase, 'matches');
-    expect(written.map((write) => scopedTo(write, 'id'))).toEqual(['m-other', 'm-2']);
+    // m-2 keeps its two teams: no write (ruling 1398).
+    expect(written.map((write) => scopedTo(write, 'id'))).toEqual(['m-other']);
     expect(written[0]?.row).toMatchObject(teamBout('team-a', 'team-d'));
   });
 
