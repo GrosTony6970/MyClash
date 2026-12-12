@@ -127,6 +127,12 @@
     // The bracket seeded by Pool rank while a Fighter is out (slice 8, D5), shared by its two
     // test files. It imports vitest.
     "src/modules/phases/phases.seeding-out.fixtures.ts",
+    // A fill whose byes advance for real, over a double that applies its slot writes (slice 10,
+    // S2), shared by the fill's story tests. It imports vitest.
+    "src/modules/phases/phases.bye-follow.fixtures.ts",
+    // The bye follow's guard words, bout read and query order, shared by its two unit test files
+    // without the fill's world. Imported by tests and nothing else.
+    "src/modules/phases/bye-follow.fixtures.ts",
     // A bout under its Tournament's forfeit rules, shared by the rules and draw tests (C5).
     // Imported by tests and nothing else.
     "src/modules/matches/match-forfeits.rules.fixtures.ts",

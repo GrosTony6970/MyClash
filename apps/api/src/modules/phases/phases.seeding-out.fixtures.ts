@@ -78,7 +78,7 @@ export function r1Slots(
  * Each slot's placeholder bout, not started unless `running` names it: side `a` red, side `b`
  * blue, or the other way round where `swapped` names the slot (0294 swaps the bout, not its slot).
  */
-const boutsOf = (
+export const boutsOf = (
   slots: readonly SupabaseRow[],
   running: readonly string[],
   swapped: readonly string[],
@@ -100,7 +100,7 @@ const boutsOf = (
     };
   });
 
-interface Setup {
+export interface Setup {
   type?: BracketType;
   size: number;
   /** The overall standings, best first (each a rank of its own). */
@@ -150,7 +150,7 @@ export const OUT_SINCE = '2026-11-01T14:00:00.000Z';
 /** A time before the bracket was made. */
 export const BEFORE_MADE = '2026-11-01T09:00:00.000Z';
 
-const tournamentOf = (setup: Setup) => ({
+export const tournamentOf = (setup: Setup) => ({
   event_id: 'event-1',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.1.0',
@@ -158,7 +158,7 @@ const tournamentOf = (setup: Setup) => ({
 });
 
 /** The Pool phase, and the bracket with its Tournament as the populate embeds it. */
-const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] => [
+export const phasesOf = (type: BracketType, size: number, setup: Setup): SupabaseRow[] => [
   ...(setup.noPools ? [] : [{ id: 'pool-1', tournament_id: T, type: 'pool', config_json: {} }]),
   {
     id: 'bracket-1',
@@ -259,7 +259,7 @@ const swissOf = (field: readonly string[]) => ({
 });
 
 /** The standings service: each Pool's rows, and the overall rows, ranked in turn. */
-function standingsOf(field: readonly string[], setup: Setup) {
+export function standingsOf(field: readonly string[], setup: Setup) {
   const ranked = (ids: readonly string[]) => ids.map((id, i) => ({ rank: i + 1, entrantId: id }));
   const pools = (setup.pools ?? [field]).map((rows, i) => ({
     poolId: `pool-${i + 1}`,
@@ -278,7 +278,7 @@ function standingsOf(field: readonly string[], setup: Setup) {
  * The field's table: a team Tournament's teams, else the Registrations (and `others`). A team
  * Tournament has no Registration: a read of one is a fault of the story.
  */
-function entrantTables(setup: Setup, field: readonly string[]): Record<string, TableSeed> {
+export function entrantTables(setup: Setup, field: readonly string[]): Record<string, TableSeed> {
   const statusOf = (id: string) => setup.out?.[id] ?? 'registered';
   if (setup.kind === 'team') {
     return {

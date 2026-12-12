@@ -31,6 +31,7 @@ import {
   type SeatColumns,
   type SlotSides,
 } from './seat-columns';
+import { fedColumns, startedDownstream, type FedMode, type FedRefs } from './bye-follow';
 import { databaseFailed } from '../../common/database-failed';
 import { logReason } from '../../common/log-reason';
 
@@ -124,7 +125,9 @@ export class BracketAdvanceService {
 
   /**
    * Called after seeds are populated at bracket generation time — advances bye slots immediately.
-   * The seeded side of a bye is side A, a Registration or a team; a bye with no seed placed waits.
+   * The seeded side of a bye is side A, a Registration or a team. Round 2 follows the fill
+   * (`'follow-seed'`): the side a bye feeds takes its seed holder, replacing another entrant, and
+   * is emptied when the fill left the bye's seed empty; a side whose bout has started is left.
    *
    * A failure reaches the caller (ruling 1162): the populate's. An organiser's click gets an error
    * and retries; the auto-populate after the last Pool bout reports it and tells the organisers
@@ -159,9 +162,9 @@ export class BracketAdvanceService {
           team_a_id: string | null;
         };
         const seeded = sideKey(s.registration_a_id, s.team_a_id);
-        if (seeded === null) continue;
         const selfRef = buildSelfRef(s.round, s.position, phase.type as string, config);
-        if (await this.advanceFromSlot(phaseId, kind, selfRef, seeded, null)) moved = true;
+        const fed = await this.advanceFromSlot(phaseId, kind, selfRef, seeded, null, 'follow-seed');
+        if (fed) moved = true;
       }
       return moved;
     } catch (err) {
@@ -232,14 +235,16 @@ export class BracketAdvanceService {
   /**
    * Fill the sides this result feeds. `winner` and `loser` are side keys (`sideKey`); each is
    * written into the columns of the Tournament's kind (`seatColumns`), the other kind cleared.
-   * True when a slot or its bout changed.
+   * `mode` says which sides are written (`FedMode`, `bye-follow.ts`). True when a slot or its
+   * bout changed.
    */
   private async advanceFromSlot(
     phaseId: string,
     kind: EntrantKind,
     selfRef: string,
-    winner: string,
+    winner: string | null,
     loser: string | null,
+    mode: FedMode = 'fill-empty',
   ): Promise<boolean> {
     const fed: FedRefs = {
       winnerRef: `winner of ${selfRef}`,
@@ -267,6 +272,7 @@ export class BracketAdvanceService {
     for (const rawSlot of downstream) {
       const ds = rawSlot as DownstreamSlotRow;
       let updated: DownstreamSlotRow = ds;
+      let changed = false;
 
       // Sides A and B are resolved INDEPENDENTLY. They used to share one
       // if/else-if chain, which wrote at most one side per call — fine for
@@ -282,13 +288,23 @@ export class BracketAdvanceService {
       // through writeSlotSide so a failed write throws rather than silently
       // corrupting the in-memory slot handed to `syncMatchToSlot`.
       for (const seat of ['a', 'b'] as const) {
-        const entrant = fedEntrant(ds, seat, fed);
-        if (entrant === null) continue;
-        const columns = seatColumns(kind, seat, entrant);
+        const columns = fedColumns(kind, ds, seat, fed, mode);
+        if (columns === null) continue;
+        // A side that holds someone (`'follow-seed'` only) changes only while its bout waits.
+        if (
+          sidesOfSlot(ds)[seat] !== null &&
+          (await startedDownstream(this.supabase.service, ds.id))
+        ) {
+          this.logger.warn(`Slot ${ds.id} side ${seat}: round 2 left: its bout has started`);
+          continue;
+        }
         await this.writeSlotSide(ds.id, columns);
         updated = { ...updated, ...columns };
+        changed = true;
         moved = true;
       }
+      // A bye with no seed moves nobody: its next bout follows only a side it cleared.
+      if (winner === null && !changed) continue;
 
       // The slot as it now stands, handed to the ONE owner of its matches row.
       // `onStarted: 'skip'` because advancement is automatic and this loop
@@ -369,25 +385,4 @@ interface DownstreamSlotRow extends SyncableSlot {
   source_a_type: string;
   source_a_ref: string;
   source_b_ref: string;
-}
-
-/** The two refs a completed slot feeds, and the side key each one carries. */
-interface FedRefs {
-  winnerRef: string;
-  loserRef: string;
-  winner: string;
-  loser: string | null;
-}
-
-/**
- * The entrant this result puts on one side of a downstream slot, or null: the side is fed by
- * another bout, its loser is not known, or the side is filled already, of either kind
- * (advancement fills a side only while it is empty, which is what makes it idempotent).
- */
-function fedEntrant(slot: DownstreamSlotRow, seat: 'a' | 'b', fed: FedRefs): string | null {
-  if (sidesOfSlot(slot)[seat] !== null) return null;
-  const ref = seat === 'a' ? slot.source_a_ref : slot.source_b_ref;
-  if (ref === fed.winnerRef) return fed.winner;
-  if (ref === fed.loserRef) return fed.loser;
-  return null;
 }
