@@ -468,6 +468,8 @@ export const admin = {
       'Only an admin can read another penalty ruleset’s rules: these are the pinned ruleset’s.',
     forfeitReasonField: '{reason} — {field}',
     rulesReadFailed: 'Could not load the rules.',
+    // The Tournament was read, its rules could not be (a stored setting the engine refuses).
+    rulesUnreadable: 'Could not load the rules. Pick another ruleset above to repair them.',
     noChangesToSave: 'No changes to save',
     maxParticipants: 'Max participants',
     maxParticipantsHelp:

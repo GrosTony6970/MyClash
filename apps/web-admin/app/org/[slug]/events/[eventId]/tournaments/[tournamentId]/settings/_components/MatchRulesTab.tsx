@@ -41,43 +41,62 @@ export function MatchRulesTab({ tournamentId, readOnly, readOnlyWhy, ...props }:
     onDirtyChange: setFormDirty,
     onRulesSaved: props.onRulesSaved,
   });
-  const part = matchRulesPart(rules);
-
   return (
     <div className="space-y-4">
       <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
         {t('organizer.tournaments.settings.tabs.matchRules')}
       </h2>
       <p className="text-xs text-muted">{t('admin.orgTournaments.matchFormatHint')}</p>
-      {rules.form && rules.row ? (
-        <>
-          <RulesPins
-            tournamentId={tournamentId}
-            rules={rules}
-            readOnly={readOnly}
-            dirty={formDirty}
-            onPendingChange={setPickPending}
-            onMoved={() => {
-              rules.reload();
-              props.onRulesSaved?.();
-            }}
-          />
-          <MatchRulesFields rules={part} tournamentId={tournamentId} />
-          <button
-            type="button"
-            onClick={() => void rules.saveTab()}
-            disabled={rules.saving || readOnly || matchRulesHeld(part)}
-            title={readOnlyWhy}
-            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
-          >
-            {rules.saving ? t('common.saving') : t('organizer.tournaments.settings.save')}
-          </button>
-          {rules.auditDialog}
-        </>
+      {/* With rules that cannot be read, the ruleset alone: a move to another one repairs them. */}
+      <RulesPins
+        tournamentId={tournamentId}
+        rules={rules}
+        readOnly={readOnly}
+        dirty={formDirty}
+        onPendingChange={setPickPending}
+        onMoved={() => {
+          rules.reload();
+          props.onRulesSaved?.();
+        }}
+      />
+      {rules.form ? (
+        <FieldsAndSave {...{ tournamentId, rules, readOnly, readOnlyWhy }} />
       ) : (
-        <RulesFormState status={rules.status} onRetry={rules.reload} />
+        <RulesFormState
+          status={rules.status}
+          onRetry={rules.reload}
+          failed={rules.row ? t('admin.orgTournaments.rulesUnreadable') : undefined}
+        />
       )}
     </div>
+  );
+}
+
+/** The match rules, the tab's one Save, and the audit a locked change asks for. */
+function FieldsAndSave({
+  tournamentId,
+  rules,
+  readOnly,
+  readOnlyWhy,
+}: Pick<TabProps, 'tournamentId' | 'readOnly' | 'readOnlyWhy'> & {
+  rules: ReturnType<typeof useTabRules<MatchRulesForm>>;
+}) {
+  const { t } = useI18n();
+  const part = matchRulesPart(rules);
+  return (
+    <>
+      <MatchRulesFields rules={part} tournamentId={tournamentId} />
+      <button
+        type="button"
+        onClick={() => void rules.saveTab()}
+        disabled={rules.saving || readOnly || matchRulesHeld(part)}
+        title={readOnlyWhy}
+        className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
+      >
+        {rules.saving ? t('common.saving') : t('organizer.tournaments.settings.save')}
+      </button>
+      {rules.auditDialog}
+    </>
   );
 }
 
@@ -98,7 +117,7 @@ function RulesPins({
   const { slug, eventId } = useParams<{ slug: string; eventId: string }>();
   const { rulesets, penaltyRulesets } = useRulesetChoices(slug, eventId);
   const { form, row, setForm } = rules;
-  if (!form || !row) return null;
+  if (!row) return null;
   return (
     <>
       <RulesetPick
@@ -108,13 +127,15 @@ function RulesPins({
         readOnly={readOnly}
         {...pick}
       />
-      <PenaltyPickField
-        value={form.penaltyRulesetId ?? ''}
-        options={penaltyRulesets}
-        onChange={(id) => setForm({ ...form, penaltyRulesetId: id || null })}
-      />
+      {form && (
+        <PenaltyPickField
+          value={form.penaltyRulesetId ?? ''}
+          options={penaltyRulesets}
+          onChange={(id) => setForm({ ...form, penaltyRulesetId: id || null })}
+        />
+      )}
       {/* A team Tournament takes no forfeit rules (ruling 972): hidden, and not sent. */}
-      {kindOfRow(row).kind === 'individual' && (
+      {form && kindOfRow(row).kind === 'individual' && (
         <ForfeitFold
           eventId={eventId}
           tournamentId={tournamentId}

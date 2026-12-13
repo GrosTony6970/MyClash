@@ -247,6 +247,28 @@ describe('the ruleset of the Match rules step', () => {
     expect(control('Point cap').value).toBe('15');
   });
 
+  it('is still offered when the rules cannot be read, and repairs them', async () => {
+    await open();
+    page.unmount();
+    row = { ...TOURNAMENT_ROW, effectiveRules: null };
+    await openStep(
+      3,
+      { [TOURNAMENT]: () => row },
+      {
+        [`PATCH ${TOURNAMENT}`]: () => {
+          row = withCap(15, { ruleset_code: 'Generic_PointsCap' });
+          return row;
+        },
+      },
+    );
+    expect(text()).toContain('Pick another ruleset above to repair them.');
+    expect(isClosed(button('Finish'))).toBe(true);
+    await set('Ruleset', TARGET);
+    await page.settle();
+    expect(control('Point cap').value).toBe('15');
+    expect(isClosed(button('Finish'))).toBe(false);
+  });
+
   it('closes the fields while the move is out', async () => {
     let land!: () => void;
     const held = new Promise<void>((resolve) => (land = resolve));

@@ -474,6 +474,8 @@ export const admin = {
       'Seul un administrateur peut lire les règles d’un autre règlement de pénalités : voici celles du règlement épinglé.',
     forfeitReasonField: '{reason} — {field}',
     rulesReadFailed: 'Impossible de charger les règles.',
+    rulesUnreadable:
+      'Impossible de charger les règles. Choisissez un autre règlement ci-dessus pour les réparer.',
     noChangesToSave: 'Aucune modification à enregistrer',
     maxParticipants: 'Participants max.',
     maxParticipantsHelp:

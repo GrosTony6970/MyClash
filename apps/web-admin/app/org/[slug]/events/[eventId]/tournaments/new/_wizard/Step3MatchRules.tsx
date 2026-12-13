@@ -54,10 +54,14 @@ export function Step3MatchRules({
   return (
     <div className="space-y-4">
       <StepTitle>{t('organizer.tournaments.settings.tabs.matchRules')}</StepTitle>
-      {rules.form && rules.row ? (
-        <StepFields {...{ tournamentId, rules, dirty, readOnly }} row={rules.row} />
-      ) : (
-        <RulesFormState status={rules.status} onRetry={rules.reload} />
+      {/* With rules that cannot be read, the ruleset alone: a move to another one repairs them. */}
+      {rules.row && <StepFields {...{ tournamentId, rules, dirty, readOnly }} row={rules.row} />}
+      {!rules.form && (
+        <RulesFormState
+          status={rules.status}
+          onRetry={rules.reload}
+          failed={rules.row ? t('admin.orgTournaments.rulesUnreadable') : undefined}
+        />
       )}
       {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} />}
       <StepNav
@@ -138,7 +142,6 @@ function StepFields({
     onNeedsAudit: () => setElsewhere(true),
   });
   const { form, setForm } = rules;
-  if (!form) return null;
   return (
     <fieldset disabled={move.moving} className="space-y-4">
       <RulesetAtOnce
@@ -148,11 +151,13 @@ function StepFields({
         disabled={readOnly}
       />
       {elsewhere && <RulesChangeElsewhere tournamentId={tournamentId} />}
-      <PenaltyPickField
-        value={form.penaltyRulesetId ?? ''}
-        options={penaltyRulesets}
-        onChange={(id) => setForm({ ...form, penaltyRulesetId: id || null })}
-      />
+      {form && (
+        <PenaltyPickField
+          value={form.penaltyRulesetId ?? ''}
+          options={penaltyRulesets}
+          onChange={(id) => setForm({ ...form, penaltyRulesetId: id || null })}
+        />
+      )}
       <MatchRulesFields rules={matchRulesPart(rules)} tournamentId={tournamentId} />
       {move.dialog}
     </fieldset>

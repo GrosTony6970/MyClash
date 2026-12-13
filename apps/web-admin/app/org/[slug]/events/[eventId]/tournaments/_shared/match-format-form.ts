@@ -9,7 +9,6 @@ import type { RulesStart } from '@myclash/types';
 import type { TeamSwapRule } from '@myclash/types/team-swap';
 import type { TeamDuels } from '@/lib/duel-seats';
 import type { LevelAtTimeChains } from './LevelAtTimeEditor';
-import type { RulesFormSpec } from './useEffectiveRules';
 
 export interface WizardMatchFormat {
   pointCap: number;
@@ -99,8 +98,3 @@ export function matchFormatBody(form: WizardMatchFormat): Record<string, unknown
   const { afterblowMode, ...matchFormat } = form;
   return { rulesetConfig: { matchFormat }, scoringConfig: { afterblowMode } };
 }
-
-export const MATCH_FORMAT_FORM: RulesFormSpec<WizardMatchFormat> = {
-  formOf: matchFormatForm,
-  bodyOf: matchFormatBody,
-};

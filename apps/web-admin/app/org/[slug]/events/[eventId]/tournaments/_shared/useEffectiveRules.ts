@@ -42,7 +42,11 @@ export type RefusedRulesSave<F> = NeedsAudit & { body: Record<string, unknown>; 
 
 export interface RulesForm<F> {
   status: RulesStatus;
-  /** The row read, with the raw columns a save answered on top. Null until the read lands. */
+  /**
+   * The row read, with the raw columns a save answered on top. Null until the read lands. With
+   * `failed`, a row says the Tournament was read and its rules could not be: Match rules still
+   * offers its ruleset, since a move to another one repairs them.
+   */
   row: RulesRow | null;
   rules: EffectiveRules | null;
   /** Null until the read lands: a screen shows no form, and no Save, before it (ruling 46). */
@@ -182,7 +186,8 @@ function sayUnlessLocked(
  * (`patchOf`): a forfeit Reset saved stays a null in the form saved, and an edit undone after it
  * removes the leaf instead, which sends nothing, so it is nothing unsaved. Its mount read starts
  * from `loading`; `reload` (Retry, after "Customise this format", after a ruleset move) clears the
- * form first, so no form of an older read is shown beside, or saved against, this one's answer.
+ * form and the row first, so nothing of an older read is shown beside, or saved against, this one's
+ * answer.
  */
 function useRulesRead<F>(
   tournamentId: string,
@@ -205,6 +210,7 @@ function useRulesRead<F>(
       if (read !== latestRead.current) return;
       const rules = r.ok ? r.data.effectiveRules : null;
       if (!r.ok || !rules) {
+        if (r.ok) setRow(r.data);
         setStatus('failed');
         return;
       }
@@ -222,6 +228,7 @@ function useRulesRead<F>(
 
   const reload = useCallback(() => {
     setStatus('loading');
+    setRow(null);
     setForm(null);
     setSaved(null);
     read();

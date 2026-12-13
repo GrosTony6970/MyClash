@@ -1,7 +1,16 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import { alertText, hasSave, openTab, switchTo, type OpenedTab } from './page.rules.fixtures';
+import { type } from '../../../archived-page.fixtures';
+import { button } from './page.fixtures';
+import {
+  alertText,
+  control,
+  hasSave,
+  openTab,
+  switchTo,
+  type OpenedTab,
+} from './page.rules.fixtures';
 
 /**
  * Every rules tab shows no form and no Save before its rules are read, an error and a Retry (and
@@ -64,5 +73,20 @@ describe.each(TABS)('the %s tab', (tab) => {
     opened = await openTab(tab, { effectiveRules: null });
     expect(alertText()).toContain('Could not load the rules');
     expect(hasSave()).toBe(false);
+  });
+});
+
+// A stored setting the engine refuses: the API answers the row and no rules in force. A move to
+// another ruleset is the one way to repair it, so the Match rules tab keeps its pick.
+describe('a Tournament whose rules cannot be read', () => {
+  it('keeps its ruleset pick on Match rules, and its move is sent', async () => {
+    opened = await openTab('match-rules', { effectiveRules: null });
+    expect(alertText()).toContain('Pick another ruleset above to repair them.');
+    expect(document.body.textContent).not.toContain('Penalty ruleset');
+
+    await act(async () => type(control('Ruleset'), 'Generic_PointsCap:1.0.0'));
+    await act(async () => button('Change ruleset').click());
+    await opened.page.settle();
+    expect(opened.saved).toEqual([{ rulesetCode: 'Generic_PointsCap', rulesetVersion: '1.0.0' }]);
   });
 });
