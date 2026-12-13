@@ -364,7 +364,7 @@ const organizerNewTournamentPagePath = path.join(
   'tournaments',
   'new',
   '_wizard',
-  'Step1Basics.tsx',
+  'Step1Tournament.tsx',
 );
 const organizerEventClubsPagePath = path.join(
   rootDir,
@@ -2464,20 +2464,17 @@ requireContains(
   'mode=hard',
 );
 // Tournament-create flow moved from the new/page.tsx shim into the wizard's
-// Step 1 (the shim is now a thin WizardShell wrapper) — assert it there.
+// first step (the shim is now a thin WizardShell wrapper) — assert it there.
+// The create names no ruleset: the server gives the standard one, and the
+// wizard's last step picks another.
 requireContains(
   organizerNewTournamentPageText,
-  'apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/new/_wizard/Step1Basics.tsx',
+  'apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/new/_wizard/Step1Tournament.tsx',
   '/api/v1/events/${eventId}/tournaments',
 );
 requireContains(
   organizerNewTournamentPageText,
-  'apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/new/_wizard/Step1Basics.tsx',
-  "useState('TF_v1')",
-);
-requireContains(
-  organizerNewTournamentPageText,
-  'apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/new/_wizard/Step1Basics.tsx',
+  'apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/new/_wizard/Step1Tournament.tsx',
   'slugify',
 );
 for (const expected of [
