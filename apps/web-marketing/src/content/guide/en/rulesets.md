@@ -73,7 +73,7 @@ Once a tournament uses a penalty ruleset, it is frozen: clone it to make changes
 
 ## Protests
 
-In a tournament's settings, on the **Display** tab, **Protest limit** caps the protests per
+In a tournament's settings, on the **Scoring pad** tab, **Protest limit** caps the protests per
 fighter and per bout (empty means no limit). **Penalty offered past the limit** chooses the
 penalty the pad offers when a fighter protests once more.
 

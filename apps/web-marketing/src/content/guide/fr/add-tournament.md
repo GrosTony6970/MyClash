@@ -14,31 +14,38 @@ sabre.
 ## Créer le tournoi
 
 Sur votre événement, ouvrez **Tournois** et cliquez sur **Créer un tournoi**. Le formulaire a
-quatre étapes : **Bases**, **Format des matchs**, **Affichage**, **Avancé**.
+trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
 
-![L'étape Bases du formulaire de création de tournoi](../../../assets/guide/02-tournament-form.png)
+![La première étape du formulaire de création de tournoi, Tournoi](../../../assets/guide/02-tournament-form.png)
 
-1. **Bases**
-   - **Nom**. Le **Slug URL** est généré à partir du nom, et l'**Arme** est devinée à partir de
-     lui. Vérifiez les deux.
-   - **Règlement** : la façon de compter un combat. Il démarre sur **TF_v1**.
-   - **Règlement de pénalités** (marqué **Recommandé**) : la liste des pénalités que propose la
-     tablette de score. Laissé vide, la liste FFAMHE 2026 intégrée s'applique.
+1. **Tournoi**
+   - **Combattants individuels** ou **Équipes**, puis le **Nom**. Le **Slug URL** est tiré du nom,
+     et l'**Arme** est devinée à partir de lui. Vérifiez les deux.
    - **Participants max.** et **Liste d'attente max.**, si vous voulez une limite. Une limite de
      liste d'attente n'a de sens qu'avec une limite de participants.
    - Dès que vous cliquez sur **Suivant** ici, le tournoi est enregistré en brouillon.
-2. **Format des matchs** : la limite de points, le chronomètre, la durée des combats en poules,
-   en tableau et en finale, les doubles touches et les contre-frappes.
-3. **Affichage** : l'apparence du tournoi sur les pages publiques et les écrans.
-4. **Avancé** : les lices du tournoi, et **Publier à la fin** si vous voulez qu'il soit public
-   tout de suite. **Utiliser les défauts et terminer** saute ce que vous n'avez pas modifié.
-   Cliquez sur **Terminer**.
+2. **Format** : le lieu où se déroulent les poules, les rondes suisses et le tableau.
+3. **Règles des matchs**
+   - Le **Règlement** vient en premier : la façon de compter un combat. Il démarre sur **TF_v1**, et
+     un choix s'applique tout de suite, car chaque règlement apporte ses propres règles des matchs.
+   - **Règlement de pénalités** : la liste des pénalités que propose la tablette de score. Avec
+     **Aucun**, la liste de votre événement s'applique, ou la liste FFAMHE 2026 intégrée si
+     l'événement n'en a pas.
+   - Ensuite, la limite de points, le chronomètre, le temps et les manches de chaque phase, les
+     doubles touches et les contre-frappes. Pour un tournoi par équipes, choisissez d'abord comment
+     se déroule un match d'équipe : **Relais**, **Survivant** ou **Série de duels**.
+   - Cochez **Publier à la fin** si vous voulez qu'il soit public tout de suite, puis cliquez sur
+     **Terminer**. Les paramètres du tournoi s'ouvrent.
+
+**Annuler** demande quoi faire du brouillon : le supprimer, ou le garder pour plus tard. Un brouillon
+gardé montre **Reprendre la configuration** dans la liste.
 
 ## Modifier les réglages plus tard
 
-Chaque tournoi a une page **Paramètres du tournoi** avec les mêmes onglets, plus **Lieux**,
-**Verrouillage auto** et
-**Récap**. Modifiez ce qu'il faut et cliquez sur **Enregistrer**.
+Chaque tournoi a une page **Paramètres du tournoi** avec les trois mêmes onglets, plus **Tablette
+d'arbitrage** (les couleurs des côtés et les boutons de la tablette), **Valeurs du règlement**,
+**Verrouillage auto** et **Récap**. Le logo du tournoi est dans l'onglet **Tournoi**, et ses règles
+de forfait dans **Règles des matchs**. Modifiez ce qu'il faut et cliquez sur **Enregistrer**.
 
 ![La page de réglages d'un tournoi](../../../assets/guide/02-tournament-settings.png)
 

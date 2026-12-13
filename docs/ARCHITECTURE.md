@@ -1325,6 +1325,45 @@ Significant families and their migrations:
 - **AI subsystem** — organization-level AI provider settings, usage/budget tracking, organizer chatbot, and generated content: `ai_generated_content` (migration `0119_generated_content.sql` — the table is `ai_generated_content`; only the filename says `generated_content`; a regenerated text is a draft in `content` while the public keeps reading `published_content` until it is published, `0278_generated_content_published_copy.sql`, ruling 889) plus `fighter_ai_settings` (migration `0120_fighter_ai_settings.sql`) for fighter self-service AI, alongside the AI provider/usage tables (migrations `0115`–`0118`).
 - **Referee compensation** — see §23 (migration `0027_referee_compensation.sql`).
 
+### 5.2a Making a Tournament, and its settings
+
+A Tournament is made by the creation wizard (`/org/[slug]/events/[eventId]/tournaments/new`), the
+assistant, MCP or a script, and is changed in its settings (`…/tournaments/[tournamentId]/settings`).
+The wizard asks only for what makes this Tournament different; its three steps are the first three
+settings tabs, on the same fields.
+
+| Wizard step | Settings tab (hash)                   | Holds                                                                                                  | Fields (`tournaments/_shared/`)                            |
+| ----------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Tournament  | Tournament (`#tournament`)            | kind, a team's size and blind line-up, name, link name, weapon, colour, caps; the logo (settings only) | `TournamentFields`, `tournament-form.ts`                   |
+| Format      | Format (`#format`)                    | the venue of each phase; "Move matches now" (settings only)                                            | `PhaseVenuePicks`, `usePhaseVenues`                        |
+| Match rules | Match rules (`#match-rules`)          | ruleset, penalty list, the forfeit rules in a fold (settings only, individual only), team bout, rules  | `ruleset-move.tsx`, `PenaltyPickField`, `MatchRulesFields` |
+|             | Team rules (`#team-rules`)            | a team Tournament only (§5.2)                                                                          |                                                            |
+|             | Scoring pad (`#scoring-pad`)          | side colours, buttons, quick penalties, protest limit, a live sample                                   | `display-form.ts`, `DisplayPreview`                        |
+|             | Ruleset values (`#ruleset-values`)    | TF v1's own numbers; a ruleset with none says so                                                       | `TfRulesetControls`                                        |
+|             | Auto-lock, Recap (`#locks`, `#recap`) |                                                                                                        |                                                            |
+
+- **The first step makes the draft.** It sends no ruleset and no penalty list: the server gives the
+  standard ruleset, and the Event's penalty list applies, else the built-in. The last button opens
+  the settings.
+- **One form, one Save per tab.** A rules tab or step reads the rules in force and sends only what the
+  organiser changed (`useEffectiveRules`, `patchOf`). "Unsaved" is the same test: what a Save would
+  send. Match rules sends the match format, the penalty ruleset and the forfeit changes together
+  (`match-rules-form.ts`).
+- **A ruleset move is never part of a Save.** It replaces the stored match rules
+  (`ruleset-move-config.ts`), so with unsaved edits it asks first, and the screen reads the rules
+  again after it. The wizard moves it at the pick; the settings at "Change ruleset". Once the
+  Tournament started, only the audited re-pin moves it. All three doors (create, save, re-pin) freeze
+  the version they pin (`freezeRulesetVersion`); a freeze that fails is reported and never undoes the
+  write.
+- **The recorded step.** `tournaments.wizard_step` (migrations `0144`, `0310`) is the highest step
+  saved, 1 to 3, and null for a Tournament the wizard did not make: only the wizard sends it. The
+  list offers "Resume setup" on the step after it; no step, or the last one, offers none. An Event
+  archive older than `0310` may carry a 4, which its restore reads as 3 (`archive-wizard-step.ts`).
+- **Cancel.** Before the draft exists it leaves. After, it asks: delete the draft (offered on a draft,
+  to a reader who may edit it; `deleteTournament` is the judge), keep it for later, or stay.
+- **The venues of the phases** say where new bouts are scheduled and move none. A read that fails
+  closes the save: one made from it would write "none" over venues nobody saw.
+
 ### 5.3 Exchange semantics
 
 The `exchanges` table is the single source of truth. The match score is **always derived** from non-voided exchanges; never stored independently. This guarantees the score is consistent with the visible exchange list and statistics computations.
@@ -1383,7 +1422,7 @@ call. It is its own entry of the Match, beside its Exchanges and cards, in the t
   the caller may not see. Only the API writes the table. Live updates carry it (`REPLICA IDENTITY
 FULL`, the `supabase_realtime` publication).
 - **Limit.** A Tournament may set a protest limit and one penalty of its list to offer past it,
-  on the Display tab of its settings. Both live in the scoring config (`display.protests`:
+  on the Scoring pad tab of its settings. Both live in the scoring config (`display.protests`:
   `limit`, `offerPenaltyRef`) and have one reader, `protestRulesOf`
   (`packages/types/src/scoring-config.ts`); a Tournament saved before the limit existed reads as
   no limit and no offer. The server decides nothing from the limit: it stores a protest at any
@@ -1642,7 +1681,7 @@ Implementation must reproduce these scores byte-for-byte.
 
 `double_penalty_formula` is a whitelisted expression key; the engine maps it to a server function (no `eval`).
 
-Forfeits are ruleset behavior, not fake exchanges. Every forfeit and disqualification rule lives in the **penalty ruleset** (`penalty_rulesets.forfeit_rules`, beside its first and second black card settings, migration `0235`); the scoring ruleset holds none (rulings 63, 68). Per reason (injury, voluntary withdrawal, conduct violation) it says what the bout counts as (the score it stood at, a 0-X loss, or a draw) and what happens to the fighter: continues, the official is asked whether they can continue, withdrawn, or disqualified. It also holds "disqualify after N forfeits" (1-10 or off; it counts the fighter's own forfeits, never a black card's or a bout under a withdrawal), "a forfeit before the first bout disqualifies", and the X of a black card forfeit's 0-X loss. The built-in FFAMHE penalty ruleset keeps what TF_v1 did before: injury keeps the score and asks; voluntary withdrawal is a 0-6 loss and asks; conduct is a 0-6 loss and disqualifies; disqualify after 2; a first black card ends its bout, a second disqualifies. A new club penalty ruleset starts with "disqualify after" off; a duplicate keeps its source's rules (rulings 67, 75). The types and the one merge live in `@myclash/types/forfeit-rules`, the schema in `@myclash/rulesets` (`ForfeitRulesSchema`). A Tournament may change these rules and its two black card settings over its penalty ruleset (`tournaments.forfeit_rules`, migration `0236`, holds only the changes; shown under the penalty ruleset pick in wizard Step 1 and on the Basics tab); once the Tournament's rules lock (§7bis.3), a change goes through the audited settings save, and the Fighters it moves follow (rulings 65, 70, 73, 142, 143). A draw is 0-0 with no winner, on a Pool or Swiss bout; in a bracket the reason counts as its 0-X loss (`forfeitOutcomeOf`; migration `0239` ties a draw record to an empty winner; rulings 64, 72). "Can the fighter continue?" is asked on Pool and Swiss bouts only (ruling 76). A black card forfeit counts toward neither counter (ruling 56); one recorded by hand follows the card's rule, and a card set to 'none' ends that bout only (ruling 82). The second black card review opens only when the second card's rule does not disqualify (ruling 86). Active forfeits are stored in `match_forfeits`, drive `matches.status/winner_registration_id`, and may be voided only before downstream dependent matches start. A forfeit stores what it did to its fighter (`fighter_outcome`); the fighter's status is worked out from every live cause (see Registration above), so voiding one forfeit writes back no status. A fighter's Pool bouts follow their status after every settle (on an Event that is over, only a super admin's; migration `0241`, `fighter-reconcile.ts`): while they are out, whatever the cause (a forfeit, a black card, a confirmed review, "disqualify after N", the organiser's hand), every scheduled or paused bout of theirs in every Pool phase is forfeited, scored by the strongest live cause (a forfeit's reason, a draw when it draws, ruling 71; a black card's 0-X; the hand as voluntary); once nothing holds them out, the bouts forfeited because they were out come back (`voided_by_return`), unless in play or fought again, and so do forfeits recorded by hand under a withdrawal since voided (ruling 105) or under the out status (rulings 118, 120). A bout the organiser put back by hand stays back for the rest of that spell out. A bout put back follows its other fighter too. The last Pool bout ended by a forfeit fills the bracket (ruling 109). A Swiss fighter's bouts and pairings follow their status the same way (see "Swiss is a first-class format", §5.4bis). A forfeit recorded again on a bout forfeited because the fighter was out belongs to what held them out: the withdrawal it hangs off or, with no live root, whatever else holds them out (the hand, a black card, a confirmed review, "disqualify after N") (`match_forfeits.under_out_status`, migration `0242`). It does not count toward "disqualify after N", and it comes back with the fighter (rulings 89, 118, 120). The organiser withdraws a fighter by hand, and undoes it, from the participants page (rulings 110, 111). In brackets, play-ins and round 2+ become walkovers; main bracket round 1 can replace an unstarted forfeiting fighter with the next eligible pool-ranked non-qualifier.
+Forfeits are ruleset behavior, not fake exchanges. Every forfeit and disqualification rule lives in the **penalty ruleset** (`penalty_rulesets.forfeit_rules`, beside its first and second black card settings, migration `0235`); the scoring ruleset holds none (rulings 63, 68). Per reason (injury, voluntary withdrawal, conduct violation) it says what the bout counts as (the score it stood at, a 0-X loss, or a draw) and what happens to the fighter: continues, the official is asked whether they can continue, withdrawn, or disqualified. It also holds "disqualify after N forfeits" (1-10 or off; it counts the fighter's own forfeits, never a black card's or a bout under a withdrawal), "a forfeit before the first bout disqualifies", and the X of a black card forfeit's 0-X loss. The built-in FFAMHE penalty ruleset keeps what TF_v1 did before: injury keeps the score and asks; voluntary withdrawal is a 0-6 loss and asks; conduct is a 0-6 loss and disqualifies; disqualify after 2; a first black card ends its bout, a second disqualifies. A new club penalty ruleset starts with "disqualify after" off; a duplicate keeps its source's rules (rulings 67, 75). The types and the one merge live in `@myclash/types/forfeit-rules`, the schema in `@myclash/rulesets` (`ForfeitRulesSchema`). A Tournament may change these rules and its two black card settings over its penalty ruleset (`tournaments.forfeit_rules`, migration `0236`, holds only the changes; shown under the penalty ruleset pick on the Match rules tab); once the Tournament's rules lock (§7bis.3), a change goes through the audited settings save, and the Fighters it moves follow (rulings 65, 70, 73, 142, 143). A draw is 0-0 with no winner, on a Pool or Swiss bout; in a bracket the reason counts as its 0-X loss (`forfeitOutcomeOf`; migration `0239` ties a draw record to an empty winner; rulings 64, 72). "Can the fighter continue?" is asked on Pool and Swiss bouts only (ruling 76). A black card forfeit counts toward neither counter (ruling 56); one recorded by hand follows the card's rule, and a card set to 'none' ends that bout only (ruling 82). The second black card review opens only when the second card's rule does not disqualify (ruling 86). Active forfeits are stored in `match_forfeits`, drive `matches.status/winner_registration_id`, and may be voided only before downstream dependent matches start. A forfeit stores what it did to its fighter (`fighter_outcome`); the fighter's status is worked out from every live cause (see Registration above), so voiding one forfeit writes back no status. A fighter's Pool bouts follow their status after every settle (on an Event that is over, only a super admin's; migration `0241`, `fighter-reconcile.ts`): while they are out, whatever the cause (a forfeit, a black card, a confirmed review, "disqualify after N", the organiser's hand), every scheduled or paused bout of theirs in every Pool phase is forfeited, scored by the strongest live cause (a forfeit's reason, a draw when it draws, ruling 71; a black card's 0-X; the hand as voluntary); once nothing holds them out, the bouts forfeited because they were out come back (`voided_by_return`), unless in play or fought again, and so do forfeits recorded by hand under a withdrawal since voided (ruling 105) or under the out status (rulings 118, 120). A bout the organiser put back by hand stays back for the rest of that spell out. A bout put back follows its other fighter too. The last Pool bout ended by a forfeit fills the bracket (ruling 109). A Swiss fighter's bouts and pairings follow their status the same way (see "Swiss is a first-class format", §5.4bis). A forfeit recorded again on a bout forfeited because the fighter was out belongs to what held them out: the withdrawal it hangs off or, with no live root, whatever else holds them out (the hand, a black card, a confirmed review, "disqualify after N") (`match_forfeits.under_out_status`, migration `0242`). It does not count toward "disqualify after N", and it comes back with the fighter (rulings 89, 118, 120). The organiser withdraws a fighter by hand, and undoes it, from the participants page (rulings 110, 111). In brackets, play-ins and round 2+ become walkovers; main bracket round 1 can replace an unstarted forfeiting fighter with the next eligible pool-ranked non-qualifier.
 
 Taking a black card back takes back what the card did (ruling 319, `penalties/black-card-undo.ts`). The void of a black card first voids the forfeit that card made on its bout, through `MatchForfeitsService.voidForfeit`: the bout returns to what it was, and the Fighter's status is settled again: if nothing else holds them out (a later forfeit, another black card under its rule, a confirmed review standing on two live cards, "disqualify after N", the organiser's hand), they are back in and their Pool bouts forfeited because they were out are back on; otherwise they stay out (rulings 106, 107). Whoever may score the bout may do it, a scoring pad included. It lands whole or not at all: where the forfeit cannot be taken back (a bout this one feeds was fought, the bout was fought again, a reserve took the Fighter's place, or the Event is over (ruling 337: the void would hand back bouts nobody can end there, and only a super admin reaches it)) the card stays and the answer is the coded refusal `black_card_undo_refused`. A pending second black card review goes with the card once fewer than two remain. The Reopen of such a bout is still refused (`forfeit_withdrew_fighter`): reopening a bout is not asking for the card back.
 
@@ -2008,7 +2047,7 @@ payload.
 **The point cap's bound** (rulings 1237, 1285). The Tournament create and
 settings body takes a cap from 1 to 100 (`matchFormatSchema`, `events.dto.ts`),
 for every Tournament, individual and team. The three screens that set it (the
-wizard's Step 2, the settings Match format tab and the club ruleset box) offer
+wizard's last step, the settings Match rules tab and the club ruleset box) offer
 up to 100. The engine's schema has no upper bound (`pointCap`, a positive whole
 number), and a club ruleset's own save parses through it. So a club ruleset
 saved through the API with a cap of 150 seeds a Tournament whose settings tab
@@ -2066,12 +2105,12 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   refused. The fork's audit row names the code (`swapRuleLeftOut`). An audit
   write that fails does not fail the fork; it is logged with the Tournament and
   the payload, so a rule left out is never silent.
-- **The rule in force.** A Basics save that switches the kind to team sends no
+- **The rule in force.** A Tournament tab save that switches the kind to team sends no
   match format, so no check runs, and a team Tournament can hold a refused rule.
   So `ruleInForce(format)` is the one reader of the rule: it answers the rule, or
   null when `swapRuleRefusal` refuses it. The pad's cue reads the rule only
   through it (§10.2, "The swap cue on the tablet"). No score reads the rule.
-- **The screens.** The wizard's Step 2 and the settings tab show the rule on a
+- **The screens.** The wizard's last step and the settings tab show the rule on a
   team Tournament only (`entrant_kind` of `GET /tournaments/:id`,
   `_shared/TeamSwapFields.tsx`). The club ruleset box always shows it, labelled
   "team Tournaments only". All three draw one owner of the fields
@@ -2272,14 +2311,17 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
     (`mcp/tools/duel-board.ts`): a duel bout's `score` is its duels won, or while it runs the
     running duel's points, and its `duels` field gives the duels won and the duel on;
   - any other bout prints as before 6b: an individual best-of keeps its last round's points.
-- **The switch (6b).** The wizard's Step 2 and the settings Match format tab draw one owner,
-  `DuelsFields` (`tournaments/_shared/DuelsFields.tsx`), on a team Tournament only: the switch, each
+- **The card (6b, then the team bout cards).** The wizard's last step and the settings Match rules
+  tab draw three cards on a team Tournament only, Relay, Survivor and Series of duels
+  (`TeamBoutCards`). The card is read from the stored format, never stored (`team-bout.ts`), and
+  writes only the fields it hides. Under "Series of duels", `DuelsFields` draws each
   phase's count (1 to 10) and "Fight all duels" or "Stop when decided", the length hint, "Duels are
-  not sent to HEMA Ratings" (ruling 1245) and the seats warning. Turned on, every phase takes the
+  not sent to HEMA Ratings" (ruling 1245) and the seats warning. Picked, every phase takes the
   Tournament's default team size, else 3; the Pools fight all, the bracket and the finals stop
   (call 1). While duels are on and every phase's best-of is 1, the best-of selectors are hidden; a
-  best-of above 1 stays shown beside the refusal words, and the save waits (`teamRulesHeld`); the
-  settings never change another setting (call 38). The seats warning, "Paris has 3 seats for 4
+  best-of above 1 stays shown beside the refusal words, and the save waits (`teamRulesHeld`). A card
+  switch drops the rule of the card it leaves, and Survivor and Series of duels set one round in
+  every phase; nothing else the organiser set changes. The seats warning, "Paris has 3 seats for 4
   duels" (`DuelSeatsLines`, beside the duel fields and on the Teams screen), counts the most duels
   of a phase and holds no save. The refusal codes are worded on the screens
   (`duelsRefusalMessage`, `src/lib/rules-change-refusal.ts`).

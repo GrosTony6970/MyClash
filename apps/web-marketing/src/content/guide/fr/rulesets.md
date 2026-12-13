@@ -79,7 +79,7 @@ Dès qu'un tournoi utilise un règlement de pénalités, il est figé : clonez-l
 
 ## Les réclamations
 
-Dans les paramètres d'un tournoi, onglet **Affichage**, **Limite de réclamations** limite les
+Dans les paramètres d'un tournoi, onglet **Tablette d'arbitrage**, **Limite de réclamations** limite les
 réclamations par combattant et par combat (vide = pas de limite).
 **Pénalité proposée au-delà de la limite** choisit la pénalité que propose la tablette quand un
 combattant réclame encore une fois.
