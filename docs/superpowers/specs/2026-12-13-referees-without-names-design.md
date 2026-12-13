@@ -51,6 +51,13 @@ Say so if one is wrong.
    2, which is half fought, when she is drawn into Pool 5: changing her there would also change who
    refereed the bouts already fought.
 
+7. **A person who referees in a role is replaced in that role.** The message and the board then speak of the
+   same place.
+
+**Decided on the same day, after the plan's review:** a bout that gets its first time after its names only
+shows the clash in red, as any change of time does. Marie is building the programme at that moment, and
+may prefer to move the Pool.
+
 ## How it works
 
 **The database notes each new name.** A trigger on the bouts writes a note when a side gets a Fighter or a
@@ -64,8 +71,10 @@ of today and those to come, and no screen or service has to remember a call:
 
 A colour swap brings no new name and writes no note. Nor does a bout that is not waiting to be fought.
 
-**The worker reads the notes** every five seconds, Event by Event, as it runs the auto-lock scan today. For
-each person it finds the duties that clash with the bouts her name just entered: a duty on one of those
+**The worker reads the notes** every five seconds, Event by Event, as it runs the auto-lock scan today. A
+note waits ten seconds first, because a Swiss round gets its times just after its names. A note that is no
+longer true is dropped: Paul won, then the result was corrected, so he is not in semi-final 1. For each
+person still there it finds the duties that clash with the bouts her name just entered: a duty on one of those
 bouts, a crew of the whole Pool one of them is in, or any duty in the Event at the same time. A clash
 with another of her bouts is not its business: the organiser may already have accepted it.
 
@@ -75,12 +84,13 @@ automatic ones included, so nobody is booked twice. The new duty counts as an au
 "Auto-assign" may change it.
 
 **The pad never waits** (hard rule 3). Its save writes the note in the same statement and nothing more. If
-the check fails, the note stays and is tried again. After five failures the fault is reported, the
-organisers are told to look, and the clash shows in red on the referee screens as it does now.
+the check fails, the note stays and is tried again. Each try waits longer, up to ten minutes.
+After the fifth the fault is reported, the organisers are told to look, and the clash shows in red on the referee screens as it does now.
 
 **Two bouts that end together** cannot take the same free referee: one worker handles one duty at a time
 and reads the Event again before each. The swap is one database function. It refuses when the duty is
-gone, or when the new person got another duty since she was judged; the worker then judges again.
+gone, or when the new person got another duty since she was judged; the worker then judges again. It also stores
+what it did, so a worker that stops before the messages sends them when it starts again.
 
 **An Event restored from an archive** keeps its referees as they were: the notes its bouts wrote are
 removed before its referees come in.
@@ -89,7 +99,8 @@ removed before its referees come in.
 for all the changes of one check, so a draw that moves three referees sends one. New referee: the message of a new duty that the
 lock sends today. Referee taken off: a new message, only on a locked plan.
 
-**Timetable.** Each side without a name gets its own key, so it blocks nobody else. A rule replaces what
+**Timetable.** A double elimination uses all its pistes in "Generate programme" too; today it is laid on
+one. Each side without a name gets its own key, so it blocks nobody else. A rule replaces what
 the shared key did by accident: a bout starts after the bouts that feed it, on whatever piste. Bouts
 with names are placed exactly as today.
 
@@ -109,6 +120,8 @@ case.
 - More than one pool round (part 2).
 - Moving a bout or a Pool, editing hours or a Workshop: they still show the clash and remove nobody, as
   ADR-016 says.
+- A replacement when a bout gets or changes its time (see above).
+- A Fighter linked to her profile after her name entered the bout: the clash shows in red.
 - A replacement for a Fighter with no linked Global Person: MyClash cannot see that she is also a
   referee. The screens already say so.
 
@@ -128,6 +141,7 @@ Each line is a test.
    Unlocked plan: only the organisers do.
 7. Eight bouts without names on four pistes start four at a time. No semi-final starts before both of its
    quarter-finals end. Bouts that all have their names get the same timetable as before.
-8. A Fighter named after her bout was placed gets the reminder.
-9. On a real database: a new side, a new member and an inserted bout each write one note; a colour swap, a
-   completed bout and a cleared side write none.
+8. A result corrected before the worker looked takes nobody off.
+9. A Fighter named after her bout was placed gets the reminder.
+10. On a real database: a new side, a new member and an inserted bout each write one note; a colour swap, a
+    completed bout and a cleared side write none.
