@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useConfirm, useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -91,33 +91,35 @@ export function RulesetSelect({
  * A move replaces the stored match rules (`ruleset-move-config.ts`), so with edits not saved it
  * asks first, and `onMoved` has the screen read the rules again. The race handled: an edit typed
  * while the move is out is dropped by that read, whose form is the server's answer under the new
- * pair. `moving` lets a screen close its fields meanwhile.
+ * pair. `onMoving` has the screen close its fields and its save meanwhile: a save sent beside the
+ * move would write the dropped edits onto the new ruleset.
  */
 export function useRulesetMove({
   tournamentId,
   dirty,
+  onMoving,
   onMoved,
   onNeedsAudit,
 }: {
   tournamentId: string;
   /** The screen holds edits not saved. */
   dirty: boolean;
+  onMoving: (moving: boolean) => void;
   onMoved: () => void;
   onNeedsAudit: (to: RulesetPair) => void;
 }) {
   const { t } = useI18n();
   const toast = useToast();
   const question = useMoveQuestion();
-  const [moving, setMoving] = useState(false);
 
   async function change(to: RulesetPair) {
     if (dirty && !(await question.ask())) return;
-    setMoving(true);
+    onMoving(true);
     const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
       method: 'PATCH',
       body: { rulesetCode: to.code, rulesetVersion: to.version },
     });
-    setMoving(false);
+    onMoving(false);
     if (r.ok) {
       onMoved();
       toast.success(t('admin.orgTournaments.changeRulesetSuccess'));
@@ -127,7 +129,7 @@ export function useRulesetMove({
     const message = rulesChangeRefusal(r, t) ?? failureMessage(r, t, t('admin.common.saveFailed'));
     if (message) toast.error(message);
   }
-  return { change, moving, dialog: question.dialog };
+  return { change, dialog: question.dialog };
 }
 
 /** "Change the ruleset?": the edits not saved on the screen are lost if the organiser goes on. */

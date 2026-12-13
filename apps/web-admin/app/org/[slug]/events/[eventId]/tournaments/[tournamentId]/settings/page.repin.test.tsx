@@ -7,6 +7,7 @@ import {
   button,
   EFFECTIVE_RULES,
   FORFEIT_RULES_READ,
+  isClosed,
   TOURNAMENT_ID,
   TOURNAMENT_READS,
   TOURNAMENT_ROW,
@@ -356,6 +357,19 @@ describe('a ruleset move on the Match rules tab', () => {
     await page.settle();
     expect(moves()).toEqual([]);
     expect(control('Point cap').value).toBe('7');
+  });
+
+  it('closes the fields and the Save while it is out: no save goes beside it', async () => {
+    let land!: (answer: unknown) => void;
+    answers[`PATCH ${TOURNAMENT}`] = new Promise((resolve) => (land = resolve));
+    stored = MOVED;
+    await pick(TARGET);
+    await act(async () => button('Change ruleset').click());
+    expect(isClosed(control('Point cap'))).toBe(true);
+    expect(isClosed(button('Save changes'))).toBe(true);
+    await act(async () => land({ ok: true, data: MOVED }));
+    await page.settle();
+    expect(isClosed(button('Save changes'))).toBe(false);
   });
 
   it('moves after a yes, then reads the rules again: the new ruleset’s are shown', async () => {

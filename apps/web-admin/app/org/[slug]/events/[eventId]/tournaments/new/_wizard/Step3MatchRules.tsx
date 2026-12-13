@@ -22,7 +22,7 @@ import { useEffectiveRules, type RulesForm, type RulesRow } from '../../_shared/
 import { useDirtyReport } from '../../_shared/useSavedSnapshot';
 import { useRulesetChoices, type Ruleset } from '../../_shared/useRulesetChoices';
 import { RulesChangeElsewhere } from './RulesChangeElsewhere';
-import { StepNav, StepTitle } from './StepNav';
+import { StepNav, StepTitle, type StepProps } from './StepNav';
 
 /**
  * Step 3, how a bout is fought: the fields of the settings Match rules tab. The ruleset is first and
@@ -36,45 +36,57 @@ export function Step3MatchRules({
   onBack,
   onFinish,
   readOnly,
-  onDirtyChange,
-}: {
+  ...report
+}: StepProps & {
   tournamentId: string;
   onBack: () => void;
   /** Resolves once the finish (and its publish) has answered: the button stays closed till then. */
   onFinish: (publish: boolean) => Promise<void>;
-  readOnly: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
   const [dirty, setDirty] = useState(false);
-  useDirtyReport(dirty, onDirtyChange);
   const rules = useEffectiveRules(tournamentId, MATCH_RULES_FORM, setDirty);
   const { publish, setPublish, finishing, finish } = useFinish(rules.save, onFinish);
+  const [moving, setMoving] = useState(false);
+  const busy = finishing || rules.saving || moving;
+  useDirtyReport(dirty, report.onDirtyChange);
+  useDirtyReport(busy, report.onBusyChange);
 
   return (
     <div className="space-y-4">
       <StepTitle>{t('organizer.tournaments.settings.tabs.matchRules')}</StepTitle>
       {/* With rules that cannot be read, the ruleset alone: a move to another one repairs them. */}
-      {rules.row && <StepFields {...{ tournamentId, rules, dirty, readOnly }} row={rules.row} />}
-      {!rules.form && (
-        <RulesFormState
-          status={rules.status}
-          onRetry={rules.reload}
-          failed={rules.row ? t('admin.orgTournaments.rulesUnreadable') : undefined}
+      {rules.row && (
+        <StepFields
+          {...{ tournamentId, rules, dirty, readOnly, busy }}
+          onMoving={setMoving}
+          row={rules.row}
         />
       )}
+      {!rules.form && <RulesUnread rules={rules} />}
       {rules.needsAudit && <RulesChangeElsewhere tournamentId={tournamentId} />}
       <StepNav
         onBack={onBack}
         onNext={() => void finish()}
         nextLabel={t('organizer.tournaments.wizard.finish')}
-        busy={finishing || rules.saving}
+        busy={busy}
         held={matchRulesHeld(matchRulesPart(rules))}
         readOnly={readOnly}
       >
-        <PublishBox checked={publish} onChange={setPublish} disabled={readOnly} />
+        <PublishBox checked={publish} onChange={setPublish} disabled={readOnly || busy} />
       </StepNav>
     </div>
+  );
+}
+
+function RulesUnread({ rules }: { rules: RulesForm<MatchRulesForm> }) {
+  const { t } = useI18n();
+  return (
+    <RulesFormState
+      status={rules.status}
+      onRetry={rules.reload}
+      failed={rules.row ? t('admin.orgTournaments.rulesUnreadable') : undefined}
+    />
   );
 }
 
@@ -118,19 +130,23 @@ function PublishBox({
   );
 }
 
-/** The ruleset, the penalty list and the match rules, closed while a ruleset move is out. */
+/** The ruleset, the penalty list and the match rules, closed while a save or a move is out. */
 function StepFields({
   tournamentId,
   rules,
   row,
   dirty,
   readOnly,
+  busy,
+  onMoving,
 }: {
   tournamentId: string;
   rules: RulesForm<MatchRulesForm>;
   row: RulesRow;
   dirty: boolean;
   readOnly: boolean;
+  busy: boolean;
+  onMoving: (moving: boolean) => void;
 }) {
   const { slug, eventId } = useParams<{ slug: string; eventId: string }>();
   const { rulesets, penaltyRulesets } = useRulesetChoices(slug, eventId);
@@ -138,12 +154,13 @@ function StepFields({
   const move = useRulesetMove({
     tournamentId,
     dirty,
+    onMoving,
     onMoved: rules.reload,
     onNeedsAudit: () => setElsewhere(true),
   });
   const { form, setForm } = rules;
   return (
-    <fieldset disabled={move.moving} className="space-y-4">
+    <fieldset disabled={busy} className="min-w-0 space-y-4">
       <RulesetAtOnce
         row={row}
         rulesets={rulesets}

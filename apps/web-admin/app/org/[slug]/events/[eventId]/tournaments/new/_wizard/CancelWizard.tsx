@@ -17,6 +17,8 @@ interface Props {
   dirty: boolean;
   /** The Event is archived: nothing here can be saved or deleted, so there is nothing to ask. */
   readOnly: boolean;
+  /** A save is out: its answer opens the next step, so leaving waits for it. */
+  busy: boolean;
   /** The list of Tournaments, where every way out goes. */
   list: string;
 }
@@ -26,7 +28,7 @@ interface Props {
  * draft stayed in the list. Before the draft exists there is nothing to keep and it just leaves;
  * after, it asks: delete the draft, keep it for later, or stay.
  */
-export function CancelWizard({ tournamentId, dirty, readOnly, list }: Props) {
+export function CancelWizard({ tournamentId, dirty, readOnly, busy, list }: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const [reading, setReading] = useState(false);
@@ -45,8 +47,8 @@ export function CancelWizard({ tournamentId, dirty, readOnly, list }: Props) {
       <button
         type="button"
         onClick={() => void cancel()}
-        disabled={reading}
-        className="mt-4 text-xs text-muted hover:text-foreground-secondary"
+        disabled={reading || busy}
+        className="mt-4 text-xs text-muted hover:text-foreground-secondary disabled:opacity-50"
       >
         {t('actions.cancel')}
       </button>

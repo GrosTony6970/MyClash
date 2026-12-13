@@ -19,7 +19,7 @@ import {
   tournamentSaveBody,
 } from '../../_shared/tournament-form';
 import { TournamentFields, type TournamentFieldsValue } from '../../_shared/TournamentFields';
-import { StepNav, StepTitle } from './StepNav';
+import { StepNav, StepTitle, type StepProps } from './StepNav';
 import { slugify, typedForm } from './typed-form';
 
 const apiUrl = getPublicApiUrl();
@@ -34,30 +34,31 @@ export function Step1Tournament({
   tournamentId,
   onSaved,
   readOnly,
-  onDirtyChange,
-}: {
+  ...report
+}: StepProps & {
   eventId: string;
   /** The draft, once it exists: resumed from the list, or made by this step. */
   tournamentId: string | null;
   onSaved: (id: string) => void;
-  readOnly: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
-  const draft = useDraftForm(tournamentId, onDirtyChange);
+  const draft = useDraftForm(tournamentId, report.onDirtyChange);
   const { saving, send } = useSendStep(eventId, tournamentId, onSaved);
+  useDirtyReport(saving, report.onBusyChange);
   const { form } = draft;
 
   return (
     <div className="space-y-4">
       <StepTitle>{t('organizer.tournaments.settings.tabs.tournament')}</StepTitle>
       {form ? (
-        <TournamentFields
-          value={form}
-          onChange={draft.change}
-          kindFixed={draft.entrantCount > 0}
-          slugLocked={tournamentId !== null}
-        />
+        <fieldset disabled={saving} className="min-w-0">
+          <TournamentFields
+            value={form}
+            onChange={draft.change}
+            kindFixed={draft.entrantCount > 0}
+            slugLocked={tournamentId !== null}
+          />
+        </fieldset>
       ) : (
         <RulesFormState
           status={draft.failed ? 'failed' : 'loading'}

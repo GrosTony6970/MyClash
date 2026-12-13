@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminPageHeader, useLeaveGuard, useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -29,28 +29,26 @@ interface Props {
 export function WizardShell({ slug, eventId, initialTournamentId, initialStep }: Props) {
   const { t } = useI18n();
   const router = useRouter();
-  const [tournamentId, setTournamentId] = useState<string | null>(initialTournamentId);
-  const [step, setStep] = useState<Step>(initialStep);
   // An archived Event: the server refuses every save of the wizard (ruling 377).
   const { isReadOnly: readOnly } = useEventStatus(eventId);
   // The open step holds edits not saved: a step back, a link and closing the browser tab ask first.
   const [dirty, setDirty] = useState(false);
   const { askToLeave, confirmDialog } = useLeaveGuard(dirty, { t, navigate: router.push });
+  // Its save is out: the step closes, and so do the ways to another step, until it is answered.
+  const [busy, setBusy] = useState(false);
+  const { tournamentId, step, setStep, open, here } = useWizardStep(
+    initialTournamentId,
+    initialStep,
+  );
   const publish = usePublish();
   const list = `/org/${slug}/events/${eventId}/tournaments`;
 
-  /** Opens `next` of the draft, and puts it in the address: a reload opens the same step. */
-  function open(id: string, next: Step) {
-    window.history.replaceState(null, '', `${window.location.pathname}?id=${id}&step=${next}`);
-    setTournamentId(id);
-    setStep(next);
-  }
   async function goTo(passed: Step) {
     if (await askToLeave()) setStep(passed);
   }
   async function finish(id: string, andPublish: boolean) {
     await publish(id, andPublish);
-    router.push(`${list}/${id}/settings`);
+    if (here.current) router.push(`${list}/${id}/settings`);
   }
 
   return (
@@ -59,20 +57,46 @@ export function WizardShell({ slug, eventId, initialTournamentId, initialStep }:
         eyebrow={t('organizer.tournaments.wizard.eyebrow')}
         title={t('organizer.tournaments.wizard.title')}
       />
-      <StepIndicator step={step} onStep={(passed) => void goTo(passed)} />
+      <StepIndicator {...{ step, busy }} onStep={(passed) => void goTo(passed)} />
       <div className="rounded-lg border border-border bg-surface p-6 shadow-sm">
         <OpenStep
           {...{ step, eventId, tournamentId, readOnly }}
           onStep={(passed) => void goTo(passed)}
           onDirtyChange={setDirty}
+          onBusyChange={setBusy}
           onOpen={open}
           onFinish={finish}
         />
       </div>
-      <CancelWizard {...{ tournamentId, dirty, readOnly, list }} />
+      <CancelWizard {...{ tournamentId, dirty, readOnly, busy, list }} />
       {confirmDialog}
     </main>
   );
+}
+
+/**
+ * The draft and its step. The race handled: an answer that lands after the organiser left by a link
+ * opens nothing, and does not write the step into the address of the page they are on now (`here`).
+ */
+function useWizardStep(initialTournamentId: string | null, initialStep: Step) {
+  const [tournamentId, setTournamentId] = useState(initialTournamentId);
+  const [step, setStep] = useState(initialStep);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  /** Opens `next` of the draft, and puts it in the address: a reload opens the same step. */
+  function open(id: string, next: Step) {
+    if (!here.current) return;
+    window.history.replaceState(null, '', `${window.location.pathname}?id=${id}&step=${next}`);
+    setTournamentId(id);
+    setStep(next);
+  }
+  return { tournamentId, step, setStep, open, here };
 }
 
 /** The step on screen. A later step needs the draft the first one makes. */
@@ -85,6 +109,7 @@ function OpenStep({
   onOpen,
   onFinish,
   onDirtyChange,
+  onBusyChange,
 }: {
   step: Step;
   eventId: string;
@@ -96,8 +121,9 @@ function OpenStep({
   onOpen: (id: string, step: Step) => void;
   onFinish: (id: string, publish: boolean) => Promise<void>;
   onDirtyChange: (dirty: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
-  const shared = { readOnly, onDirtyChange };
+  const shared = { readOnly, onDirtyChange, onBusyChange };
   if (step === 1 || !tournamentId) {
     return (
       <Step1Tournament {...{ eventId, tournamentId, ...shared }} onSaved={(id) => onOpen(id, 2)} />
@@ -148,7 +174,15 @@ function usePublish() {
 }
 
 /** The three steps; one already passed opens again by a click. */
-function StepIndicator({ step, onStep }: { step: Step; onStep: (step: Step) => void }) {
+function StepIndicator({
+  step,
+  busy,
+  onStep,
+}: {
+  step: Step;
+  busy: boolean;
+  onStep: (step: Step) => void;
+}) {
   const { t } = useI18n();
   const steps: Array<[Step, string]> = [
     [1, t('organizer.tournaments.settings.tabs.tournament')],
@@ -168,7 +202,7 @@ function StepIndicator({ step, onStep }: { step: Step; onStep: (step: Step) => v
           <li key={n}>
             <button
               type="button"
-              disabled={!passed}
+              disabled={!passed || busy}
               aria-current={n === step ? 'step' : undefined}
               onClick={() => onStep(n)}
               className={`flex items-center gap-1 rounded-full px-3 py-1.5 ${tone}`}

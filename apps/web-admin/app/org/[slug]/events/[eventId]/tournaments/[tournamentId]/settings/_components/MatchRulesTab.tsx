@@ -36,6 +36,7 @@ export function MatchRulesTab({ tournamentId, readOnly, readOnlyWhy, ...props }:
   // not applied: two reports, one answer.
   const [formDirty, setFormDirty] = useState(false);
   const [pickPending, setPickPending] = useState(false);
+  const [moving, setMoving] = useState(false);
   useDirtyReport(formDirty || pickPending, props.onDirtyChange);
   const rules = useTabRules(tournamentId, MATCH_RULES_FORM, {
     onDirtyChange: setFormDirty,
@@ -53,6 +54,8 @@ export function MatchRulesTab({ tournamentId, readOnly, readOnlyWhy, ...props }:
         rules={rules}
         readOnly={readOnly}
         dirty={formDirty}
+        moving={moving}
+        onMoving={setMoving}
         onPendingChange={setPickPending}
         onMoved={() => {
           rules.reload();
@@ -60,7 +63,7 @@ export function MatchRulesTab({ tournamentId, readOnly, readOnlyWhy, ...props }:
         }}
       />
       {rules.form ? (
-        <FieldsAndSave {...{ tournamentId, rules, readOnly, readOnlyWhy }} />
+        <FieldsAndSave {...{ tournamentId, rules, readOnly, readOnlyWhy, moving }} />
       ) : (
         <RulesFormState
           status={rules.status}
@@ -72,24 +75,31 @@ export function MatchRulesTab({ tournamentId, readOnly, readOnlyWhy, ...props }:
   );
 }
 
-/** The match rules, the tab's one Save, and the audit a locked change asks for. */
+/**
+ * The match rules, the tab's one Save, and the audit a locked change asks for. Closed while a
+ * ruleset move is out: it replaces them.
+ */
 function FieldsAndSave({
   tournamentId,
   rules,
   readOnly,
   readOnlyWhy,
+  moving,
 }: Pick<TabProps, 'tournamentId' | 'readOnly' | 'readOnlyWhy'> & {
+  moving: boolean;
   rules: ReturnType<typeof useTabRules<MatchRulesForm>>;
 }) {
   const { t } = useI18n();
   const part = matchRulesPart(rules);
   return (
     <>
-      <MatchRulesFields rules={part} tournamentId={tournamentId} />
+      <fieldset disabled={moving} className="min-w-0">
+        <MatchRulesFields rules={part} tournamentId={tournamentId} />
+      </fieldset>
       <button
         type="button"
         onClick={() => void rules.saveTab()}
-        disabled={rules.saving || readOnly || matchRulesHeld(part)}
+        disabled={rules.saving || moving || readOnly || matchRulesHeld(part)}
         title={readOnlyWhy}
         className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
       >
@@ -108,24 +118,26 @@ function RulesPins({
   tournamentId,
   rules,
   readOnly,
+  moving,
   ...pick
 }: {
   tournamentId: string;
   rules: RulesForm<MatchRulesForm>;
   readOnly: boolean;
-} & Pick<ComponentProps<typeof RulesetPick>, 'dirty' | 'onPendingChange' | 'onMoved'>) {
+  moving: boolean;
+} & Pick<
+  ComponentProps<typeof RulesetPick>,
+  'dirty' | 'onMoving' | 'onPendingChange' | 'onMoved'
+>) {
   const { slug, eventId } = useParams<{ slug: string; eventId: string }>();
   const { rulesets, penaltyRulesets } = useRulesetChoices(slug, eventId);
   const { form, row, setForm } = rules;
   if (!row) return null;
   return (
-    <>
+    <fieldset disabled={moving} className="min-w-0 space-y-4">
       <RulesetPick
-        tournamentId={tournamentId}
-        row={row}
-        rulesets={rulesets}
-        readOnly={readOnly}
-        {...pick}
+        {...{ tournamentId, row, rulesets, readOnly, ...pick }}
+        busy={moving || rules.saving}
       />
       {form && (
         <PenaltyPickField
@@ -146,7 +158,7 @@ function RulesPins({
           disabled={readOnly}
         />
       )}
-    </>
+    </fieldset>
   );
 }
 

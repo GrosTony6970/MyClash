@@ -3,6 +3,16 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 
+/** What the wizard gives every step, and what each one reports back. */
+export interface StepProps {
+  /** The Event is archived: the server refuses the step's save, so its button is closed. */
+  readOnly: boolean;
+  /** The step holds edits not saved: the wizard asks before they are lost. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /** Its save is out: the wizard closes the ways to another step until it is answered. */
+  onBusyChange?: (busy: boolean) => void;
+}
+
 /** A wizard step's way back and way on. `children` sits between them. */
 export function StepNav({
   onBack,
@@ -30,7 +40,7 @@ export function StepNav({
   const { t } = useI18n();
   return (
     <div className="mt-6 flex items-center justify-between gap-3">
-      {onBack ? <BackButton onClick={onBack} /> : <span />}
+      {onBack ? <BackButton onClick={onBack} disabled={busy} /> : <span />}
       {children}
       <button
         type="button"
@@ -46,13 +56,14 @@ export function StepNav({
   );
 }
 
-function BackButton({ onClick }: { onClick: () => void }) {
+function BackButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
   const { t } = useI18n();
   return (
     <button
       type="button"
       onClick={onClick}
-      className="rounded-md border border-border px-4 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background"
+      disabled={disabled}
+      className="rounded-md border border-border px-4 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50"
     >
       {t('actions.back')}
     </button>

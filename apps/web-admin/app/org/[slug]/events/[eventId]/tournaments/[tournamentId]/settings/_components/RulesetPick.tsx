@@ -25,6 +25,9 @@ interface Props {
   /** The tab holds unsaved edits: a move replaces them, so it asks first. */
   dirty: boolean;
   readOnly: boolean;
+  /** A save of the tab or a move is out: no second one beside it. */
+  busy: boolean;
+  onMoving: (moving: boolean) => void;
   /** A ruleset is picked and not applied: the page asks before it is lost (O15). */
   onPendingChange: (pending: boolean) => void;
   /** The pair moved: the tab reads its rules again, which the move replaced. */
@@ -56,6 +59,7 @@ export function RulesetPick({ tournamentId, row, rulesets, dirty, readOnly, ...p
   const move = useRulesetMove({
     tournamentId,
     dirty,
+    onMoving: props.onMoving,
     onMoved: props.onMoved,
     onNeedsAudit: (to) => void repin.open(to),
   });
@@ -66,10 +70,11 @@ export function RulesetPick({ tournamentId, row, rulesets, dirty, readOnly, ...p
         options={options}
         value={picked}
         onChange={setPicked}
+        disabled={props.busy}
         help={t('organizer.tournaments.settings.rulesetHelp')}
       />
       {pending && (
-        <ChangeButton onClick={() => void move.change(picked)} disabled={readOnly || move.moving} />
+        <ChangeButton onClick={() => void move.change(picked)} disabled={readOnly || props.busy} />
       )}
       {repin.target && (
         <RepinOf
