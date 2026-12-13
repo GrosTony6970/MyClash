@@ -86,7 +86,9 @@ export function teamBoutRefusal(
   const next = withTeamBout(form, to, null, scoring);
   return swapRuleRefusal({
     ...scoring,
-    bestOf: next.bestOf,
+    // A Swiss best-of, which no screen shows (Import or the API), stays in the question: a switch
+    // cannot set it to one round, and survivor plays one round in every phase.
+    bestOf: { ...scoring.bestOf, ...next.bestOf },
     teamSwap: next.teamSwap ?? undefined,
     teamDuels: next.teamDuels ?? undefined,
   });

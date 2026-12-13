@@ -67,6 +67,14 @@ describe('teamBoutRefusal', () => {
     expect(teamBoutRefusal(RELAY, 'survivor', POINTS)).toBeNull();
   });
 
+  // Set by Import or the API: the card wrote one round in the three phases the screen shows, so it
+  // looked open, and the pick then held the Save over a phase no screen offers.
+  it('closes Survivor beside a Swiss best-of above 1, which the switch cannot change', () => {
+    const swiss = { ...POINTS, bestOf: { pool: 1, bracket: 3, finals: 3, swiss: 3 } };
+    expect(teamBoutRefusal(RELAY, 'survivor', swiss)?.code).toBe('survivor_with_best_of');
+    expect(teamBoutRefusal(RELAY, 'duels', swiss)).toBeNull();
+  });
+
   it('never closes Relay or duels, whose switch drops every rule the scoring could refuse', () => {
     const venues = { ...POINTS, scoringUnit: 'venues' as const };
     const survivor = { teamSwap: OWN, teamDuels: null, bestOf: { pool: 1, bracket: 1, finals: 1 } };
