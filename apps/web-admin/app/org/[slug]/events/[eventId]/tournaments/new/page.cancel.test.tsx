@@ -1,7 +1,7 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Link from 'next/link';
-import type * as ApiClient from '@myclash/api-client';
+import * as ApiClient from '@myclash/api-client';
 import {
   type FAILED_READ,
   openEventPage,
@@ -128,11 +128,21 @@ describe('"Cancel" of the wizard', () => {
   it.each([
     ['published meanwhile', { status: 'published' }],
     ['of a reader who may not edit it', { viewer_may_edit: false }],
+    ['whose answer does not say who may edit it', { viewer_may_edit: undefined }],
   ])('offers no delete of a Tournament %s', async (_, row) => {
     await openWizard('id=t-1&step=2', { row });
     await tap('Cancel');
     expect(answers()).toEqual(['Stay', 'Keep it for later']);
     expect(dialog()?.textContent).not.toContain('Deleting it');
+  });
+
+  it('an id that is a path opens a new Tournament: no link deletes something else', async () => {
+    await openWizard('id=../events/ev-2&step=2');
+    expect(document.body.querySelector('[aria-current="step"]')?.textContent).toBe('1/3Tournament');
+    await tap('Cancel');
+    expect(dialog()).toBeNull();
+    const asked = vi.mocked(ApiClient.apiRequest).mock.calls.map(([, path]) => path);
+    expect(asked.filter((path) => path.includes('..'))).toEqual([]);
   });
 
   it('a refused delete says why and stays on the question', async () => {

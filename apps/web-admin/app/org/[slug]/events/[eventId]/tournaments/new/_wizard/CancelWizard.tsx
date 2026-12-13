@@ -74,7 +74,7 @@ async function mayDeleteDraft(tournamentId: string): Promise<boolean> {
     apiUrl,
     `/api/v1/tournaments/${tournamentId}`,
   );
-  return r.ok && r.data.status === 'draft' && r.data.viewer_may_edit !== false;
+  return r.ok && r.data.status === 'draft' && r.data.viewer_may_edit === true;
 }
 
 function CancelQuestion({
