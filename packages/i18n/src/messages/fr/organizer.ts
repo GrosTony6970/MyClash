@@ -964,6 +964,8 @@ export const organizer = {
       cancelUnsaved:
         'Les modifications faites à cette étape ne sont pas enregistrées. Elles seront perdues.',
       cancelDelete: 'Supprimer ce brouillon',
+      cancelDeleteWarning:
+        'La suppression est définitive. Les inscriptions, les équipes et les poules sont supprimées avec lui.',
       cancelKeep: 'Le garder pour plus tard',
       rulesetAtOnce:
         "S'applique tout de suite. Chaque règlement apporte ses propres règles des matchs, affichées ci-dessous.",

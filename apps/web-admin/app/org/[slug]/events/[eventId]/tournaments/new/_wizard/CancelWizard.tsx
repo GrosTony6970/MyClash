@@ -116,6 +116,7 @@ function CancelQuestion({
     >
       <div className="space-y-2 text-sm text-foreground-secondary">
         <p>{t('organizer.tournaments.wizard.cancelBody')}</p>
+        {mayDelete && <p>{t('organizer.tournaments.wizard.cancelDeleteWarning')}</p>}
         {dirty && <p>{t('organizer.tournaments.wizard.cancelUnsaved')}</p>}
       </div>
     </Modal>

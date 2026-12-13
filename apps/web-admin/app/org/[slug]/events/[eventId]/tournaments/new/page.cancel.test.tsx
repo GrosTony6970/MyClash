@@ -84,6 +84,7 @@ describe('"Cancel" of the wizard', () => {
     await openWizard('id=t-1&step=3');
     await tap('Cancel');
     expect(dialog()?.textContent).toContain('This tournament is saved as a draft.');
+    expect(dialog()?.textContent).toContain('Deleting it cannot be undone.');
     await answer('Delete this draft');
     expect(page.writes()).toEqual([DELETE]);
     expect(NAVIGATION.left).toEqual([LIST]);
@@ -131,6 +132,7 @@ describe('"Cancel" of the wizard', () => {
     await openWizard('id=t-1&step=2', { row });
     await tap('Cancel');
     expect(answers()).toEqual(['Stay', 'Keep it for later']);
+    expect(dialog()?.textContent).not.toContain('Deleting it');
   });
 
   it('a refused delete says why and stays on the question', async () => {

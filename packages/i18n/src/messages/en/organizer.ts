@@ -955,6 +955,8 @@ export const organizer = {
       cancelBody: 'This tournament is saved as a draft. You can finish it later from the list.',
       cancelUnsaved: 'The changes you made on this step are not saved. They will be lost.',
       cancelDelete: 'Delete this draft',
+      cancelDeleteWarning:
+        'Deleting it cannot be undone. Its registrations, teams and Pools are deleted with it.',
       cancelKeep: 'Keep it for later',
       rulesetAtOnce: 'Applies at once. Each ruleset brings its own match rules, shown below.',
     },

@@ -433,7 +433,7 @@ export const admin = {
     resetTo: 'Revenir à {value}',
     tfRulesetLegend: 'Valeurs du règlement TF v1',
     tfRulesetHint:
-      'Les valeurs par défaut proviennent du jeu de règles. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez « Réinitialiser » pour rétablir la valeur par défaut du jeu de règles.',
+      'Les valeurs par défaut proviennent du règlement. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez « Réinitialiser » pour rétablir la valeur par défaut du règlement.',
     customiseFormat: 'Personnaliser ce format',
     customiseFormatTitle: 'Personnaliser ce format ?',
     customiseFormatConfirm:
@@ -491,7 +491,7 @@ export const admin = {
     addCleanButton: '+ Ajouter un bouton touche propre',
     addAfterblowButton: '+ Ajouter un bouton afterblow',
     matchFormatHint:
-      'Les valeurs par défaut proviennent du jeu de règles. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez le lien Réinitialiser pour rétablir la valeur par défaut du jeu de règles.',
+      'Les valeurs par défaut proviennent du règlement. Toute valeur modifiée ici est enregistrée comme une surcharge propre au tournoi ; utilisez le lien Réinitialiser pour rétablir la valeur par défaut du règlement.',
     settingsSectionsNav: 'Sections de réglages',
     draftStep: 'Brouillon — étape {step} sur 3',
   },
