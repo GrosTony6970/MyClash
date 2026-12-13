@@ -3,7 +3,13 @@ import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type`: Nest DI metadata.
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
-import { rankByRating, rankRandom, type SeedableEntrant } from '@myclash/rules/results';
+import { PoolStandingsService } from '../pool-standings/pool-standings.service';
+import {
+  buildCrossPoolSnakeRanking,
+  rankByRating,
+  rankRandom,
+  type SeedableEntrant,
+} from '@myclash/rules/results';
 import { SWISS_DEFAULTS, type GenerateSwissDto } from './dto/swiss.dto';
 import type { RankedEntrant } from '@myclash/rules/results';
 import { databaseFailed } from '../../common/database-failed';
@@ -49,6 +55,7 @@ export interface SwissSeeding {
 export class SwissSeedingService {
   constructor(
     private readonly supabase: SupabaseService,
+    private readonly poolStandings: PoolStandingsService,
     @Optional() private readonly hemaRatings?: HemaRatingsService,
   ) {}
 
@@ -63,6 +70,7 @@ export class SwissSeedingService {
       const { order, sourcePhaseId } = await this.rankFromCompletedPools(
         tournamentId,
         dto.sourcePhaseId ?? null,
+        new Set(registrations.map((r) => r.id)),
       );
       return { order, seed: null, coverage: null, sourcePhaseId };
     }
@@ -136,6 +144,11 @@ export class SwissSeedingService {
   /**
    * Cross-pool ranking from a COMPLETED pool phase, refusing anything less.
    *
+   * The places come from the Pool standings and their order from the bracket's own
+   * cross-Pool ranking, so a Swiss and a bracket agree on what "pool rank" means.
+   * Never from `pool_members.seed`: that is the seat a Fighter DREW. A Fighter not
+   * in `stillIn` is left out and the places of her Pool close up.
+   *
    * Returns the phase it read alongside the order: when the request does not
    * name one this is the only place that knows which it was, and the config
    * schema requires it.
@@ -143,14 +156,14 @@ export class SwissSeedingService {
   async rankFromCompletedPools(
     tournamentId: string,
     sourcePhaseId: string | null,
+    stillIn: ReadonlySet<string>,
   ): Promise<{ order: string[]; sourcePhaseId: string }> {
     const query = this.supabase.service
       .from('phases')
       .select('id, type, status')
-      .eq('tournament_id', tournamentId);
-    const { data, error } = sourcePhaseId
-      ? await query.eq('id', sourcePhaseId)
-      : await query.eq('type', 'pool');
+      .eq('tournament_id', tournamentId)
+      .eq('type', 'pool');
+    const { data, error } = sourcePhaseId ? await query.eq('id', sourcePhaseId) : await query;
     if (error) throw databaseFailed('the read of phases', error);
 
     const phase = ((data ?? []) as Array<{ id: string; type: string; status: string }>)[0];
@@ -175,17 +188,15 @@ export class SwissSeedingService {
       });
     }
 
-    const { data: members, error: membersError } = await this.supabase.service
-      .from('pool_members')
-      .select('registration_id, seed, pools!inner(sort_order, phase_id)')
-      .eq('pools.phase_id', phase.id);
-    // A fault is not "nobody": the draw would have no order.
-    if (membersError) throw databaseFailed('the read of pool_members', membersError);
-
-    // Snake across pools: pool A #1, pool B #1, … then the #2s. Reuses the
-    // shape bracket seeding already uses so the two agree on what "pool rank"
-    // means.
-    return { order: snakeAcrossPools(members ?? []), sourcePhaseId: phase.id };
+    const standings = await this.poolStandings.getPoolStandings(tournamentId, 'by-pool');
+    const pools = 'pools' in standings ? standings.pools : [];
+    const ranked = buildCrossPoolSnakeRanking(
+      pools.map((pool) => ({
+        poolId: pool.poolId,
+        rows: pool.rows.filter((row) => stillIn.has(row.entrantId)),
+      })),
+    );
+    return { order: idsOf(ranked), sourcePhaseId: phase.id };
   }
 
   async loadRegistrations(tournamentId: string): Promise<SeedableEntrant[]> {
@@ -212,23 +223,3 @@ export class SwissSeedingService {
 
 const idsOf = (ranked: RankedEntrant[]): string[] =>
   [...ranked].sort((a, b) => a.rank - b.rank).map((r) => r.entrantId);
-
-/**
- * Snake the pool members into one list: every pool's #1, then every pool's #2, …
- *
- * Ties on seed break on the pool's own `sort_order`, so the order is stable
- * across runs rather than dependent on however PostgREST returned the rows.
- */
-function snakeAcrossPools(members: unknown[]): string[] {
-  return (members as Array<Record<string, unknown>>)
-    .map((row) => {
-      const pool = row['pools'] as { sort_order?: number } | null;
-      return {
-        registrationId: row['registration_id'] as string,
-        poolOrder: pool?.sort_order ?? 0,
-        seed: (row['seed'] as number | null) ?? Number.MAX_SAFE_INTEGER,
-      };
-    })
-    .sort((a, b) => a.seed - b.seed || a.poolOrder - b.poolOrder)
-    .map((row) => row.registrationId);
-}

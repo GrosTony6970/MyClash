@@ -269,8 +269,8 @@ describe("Swiss seeding rates a fighter by the roster row's id first", () => {
         error: null,
       },
     });
-
-    const regs = await new SwissSeedingService(supabase as never).loadRegistrations('tournament-1');
+    const seeding = new SwissSeedingService(supabase as never, {} as never);
+    const regs = await seeding.loadRegistrations('tournament-1');
 
     expect(regs.map((r) => r.hemaRatingsId)).toEqual(['hA', 'hB', 'hC']);
     expect(selectsFor(supabase.from, 'registrations')).toEqual([

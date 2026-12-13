@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { HemaRatingsModule } from '../hema-ratings/hema-ratings.module';
 import { MatchesModule } from '../matches/matches.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { SwissCoreModule } from './swiss-core.module';
 import { SwissStandingsController } from './swiss-standings.controller';
@@ -24,7 +25,14 @@ import { SwissService } from './swiss.service';
  */
 @Module({
   // MatchesModule gives the status settle (ruling 127); nothing it reaches imports this module.
-  imports: [SupabaseModule, SwissCoreModule, HemaRatingsModule, OrganizationsModule, MatchesModule],
+  imports: [
+    SupabaseModule,
+    SwissCoreModule,
+    HemaRatingsModule,
+    OrganizationsModule,
+    MatchesModule,
+    PoolStandingsModule,
+  ],
   controllers: [SwissController, SwissStandingsController],
   providers: [
     SwissService,

@@ -12,11 +12,12 @@ import {
 import { SwissAdminViewService } from './swiss-admin-view.service';
 import { SwissPairingService } from './swiss-pairing.service';
 import { SwissSeedingService } from './swiss-seeding.service';
+import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 
 const build = (over: Record<string, unknown> = {}) => {
   const supabase = mockSupabase(state(over));
   const pairing = new SwissPairingService(as(supabase));
-  const seeding = new SwissSeedingService(as(supabase));
+  const seeding = new SwissSeedingService(as(supabase), {} as PoolStandingsService);
   return { supabase, service: new SwissAdminViewService(as(supabase), pairing, seeding) };
 };
 

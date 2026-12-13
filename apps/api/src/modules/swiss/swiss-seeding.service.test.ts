@@ -7,6 +7,7 @@ import type { SupabaseService } from '../supabase/supabase.service';
 import type { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import type { SeedableEntrant } from '@myclash/rules/results';
 import type { GenerateSwissDto } from './dto/swiss.dto';
+import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { SwissSeedingService } from './swiss-seeding.service';
 
 const as = (supabase: { service: unknown }): SupabaseService =>
@@ -18,6 +19,9 @@ const reg = (id: string, hemaRatingsId: string | null = null): SeedableEntrant =
   bibNumber: null,
   hemaRatingsId,
 });
+
+/** Nothing here draws by Pool ranking: a read of the standings would throw. */
+const NO_STANDINGS = {} as PoolStandingsService;
 
 const ratingsStub = (ratings: Map<string, number>) =>
   ({
@@ -33,7 +37,7 @@ const refusalOf = (work: Promise<unknown>) =>
 
 describe('resolveSeeding', () => {
   it('defaults to a random draw and persists the seed for replay', async () => {
-    const service = new SwissSeedingService(as(mockSupabase({})));
+    const service = new SwissSeedingService(as(mockSupabase({})), NO_STANDINGS);
     const result = await service.resolveSeeding('t1', [reg('a'), reg('b'), reg('c')], dto());
 
     expect(result.order).toHaveLength(3);
@@ -45,7 +49,7 @@ describe('resolveSeeding', () => {
   it('replays the same order for the same explicit seed', async () => {
     // The reason the seed is persisted at all — a contested draw has to be
     // reproducible after a regenerate.
-    const service = new SwissSeedingService(as(mockSupabase({})));
+    const service = new SwissSeedingService(as(mockSupabase({})), NO_STANDINGS);
     const regs = [reg('a'), reg('b'), reg('c'), reg('d')];
     const first = await service.resolveSeeding('t1', regs, dto({ seedingRandomSeed: 4242 }));
     const second = await service.resolveSeeding('t1', regs, dto({ seedingRandomSeed: 4242 }));
@@ -67,6 +71,7 @@ describe('resolveSeeding', () => {
     });
     const service = new SwissSeedingService(
       as(supabase),
+      NO_STANDINGS,
       ratingsStub(
         new Map([
           ['h1', 1800],
@@ -89,7 +94,11 @@ describe('resolveSeeding', () => {
     // Falling back to registration order would look like a seeded draw and be
     // defended as one.
     const supabase = mockSupabase({ tournaments: { data: { weapon: 'longsword' }, error: null } });
-    const service = new SwissSeedingService(as(supabase), ratingsStub(new Map([['h1', 1800]])));
+    const service = new SwissSeedingService(
+      as(supabase),
+      NO_STANDINGS,
+      ratingsStub(new Map([['h1', 1800]])),
+    );
     const work = service.resolveSeeding(
       't1',
       [reg('a', 'h1'), reg('b', 'h2'), reg('c')],
@@ -105,7 +114,7 @@ describe('resolveSeeding', () => {
 
   it('accepts any coverage when no threshold was asked for', async () => {
     const supabase = mockSupabase({ tournaments: { data: { weapon: 'longsword' }, error: null } });
-    const service = new SwissSeedingService(as(supabase), ratingsStub(new Map()));
+    const service = new SwissSeedingService(as(supabase), NO_STANDINGS, ratingsStub(new Map()));
     const result = await service.resolveSeeding(
       't1',
       [reg('a', 'h1')],
@@ -121,7 +130,7 @@ describe('ratingsFor', () => {
     // than seeding everyone equal.
     const supabase = mockSupabase({ tournaments: { data: { weapon: null }, error: null } });
     const hema = ratingsStub(new Map([['h1', 1800]]));
-    const service = new SwissSeedingService(as(supabase), hema);
+    const service = new SwissSeedingService(as(supabase), NO_STANDINGS, hema);
     const { ratings, coverage } = await service.ratingsFor('t1', [reg('a', 'h1')]);
 
     expect(ratings.size).toBe(0);
@@ -131,7 +140,7 @@ describe('ratingsFor', () => {
 
   it('yields an empty map when the HemaRatings collaborator is absent', async () => {
     const supabase = mockSupabase({ tournaments: { data: { weapon: 'longsword' }, error: null } });
-    const { ratings } = await new SwissSeedingService(as(supabase)).ratingsFor('t1', [
+    const { ratings } = await new SwissSeedingService(as(supabase), NO_STANDINGS).ratingsFor('t1', [
       reg('a', 'h1'),
     ]);
     expect(ratings.size).toBe(0);
@@ -140,7 +149,7 @@ describe('ratingsFor', () => {
   it('passes only the registrations that carry a HEMA id', async () => {
     const supabase = mockSupabase({ tournaments: { data: { weapon: 'longsword' }, error: null } });
     const hema = ratingsStub(new Map([['h1', 1800]]));
-    await new SwissSeedingService(as(supabase), hema).ratingsFor('t1', [
+    await new SwissSeedingService(as(supabase), NO_STANDINGS, hema).ratingsFor('t1', [
       reg('a', 'h1'),
       reg('b', null),
     ]);
@@ -151,6 +160,7 @@ describe('ratingsFor', () => {
     const supabase = mockSupabase({ tournaments: { data: { weapon: 'longsword' }, error: null } });
     const { coverage } = await new SwissSeedingService(
       as(supabase),
+      NO_STANDINGS,
       ratingsStub(new Map()),
     ).ratingsFor('t1', []);
     expect(coverage).toEqual({ rated: 0, total: 0, percent: 0 });
@@ -160,6 +170,7 @@ describe('ratingsFor', () => {
     const supabase = mockSupabase({ tournaments: { data: null, error: null } });
     const { ratings } = await new SwissSeedingService(
       as(supabase),
+      NO_STANDINGS,
       ratingsStub(new Map([['h1', 1]])),
     ).ratingsFor('t1', [reg('a', 'h1')]);
     expect(ratings.size).toBe(0);
@@ -181,9 +192,9 @@ describe('loadRegistrations', () => {
         error: null,
       },
     });
-    await expect(new SwissSeedingService(as(supabase)).loadRegistrations('t1')).resolves.toEqual([
-      { id: 'r1', seed: 3, bibNumber: 7, hemaRatingsId: 'h1' },
-    ]);
+    await expect(
+      new SwissSeedingService(as(supabase), NO_STANDINGS).loadRegistrations('t1'),
+    ).resolves.toEqual([{ id: 'r1', seed: 3, bibNumber: 7, hemaRatingsId: 'h1' }]);
   });
 
   it('nulls every optional field that is absent', async () => {
@@ -196,7 +207,9 @@ describe('loadRegistrations', () => {
         error: null,
       },
     });
-    await expect(new SwissSeedingService(as(supabase)).loadRegistrations('t1')).resolves.toEqual([
+    await expect(
+      new SwissSeedingService(as(supabase), NO_STANDINGS).loadRegistrations('t1'),
+    ).resolves.toEqual([
       { id: 'r1', seed: null, bibNumber: null, hemaRatingsId: null },
       { id: 'r2', seed: null, bibNumber: null, hemaRatingsId: null },
     ]);
@@ -207,7 +220,7 @@ describe('loadRegistrations', () => {
     const supabase = mockSupabase({
       registrations: { data: null, error: { message: 'registrations read failed' } },
     });
-    const err = await new SwissSeedingService(as(supabase))
+    const err = await new SwissSeedingService(as(supabase), NO_STANDINGS)
       .loadRegistrations('t1')
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(OwnWordsError);
@@ -216,8 +229,8 @@ describe('loadRegistrations', () => {
 
   it('tolerates a null result', async () => {
     const supabase = mockSupabase({ registrations: { data: null, error: null } });
-    await expect(new SwissSeedingService(as(supabase)).loadRegistrations('t1')).resolves.toEqual(
-      [],
-    );
+    await expect(
+      new SwissSeedingService(as(supabase), NO_STANDINGS).loadRegistrations('t1'),
+    ).resolves.toEqual([]);
   });
 });

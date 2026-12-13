@@ -1,9 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
+import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import type { SupabaseService } from '../supabase/supabase.service';
+import type { GenerateSwissDto } from './dto/swiss.dto';
 import { SwissSeedingService } from './swiss-seeding.service';
 
 /** Round-1 order read from a finished pool phase (`by-pool-rank`), and its refusals. */
@@ -14,6 +16,20 @@ const as = (supabase: { service: unknown }): SupabaseService =>
 /** What a refusal sends: its `code`, its English `message`, and any numbers it carries. */
 const refusalOf = (work: Promise<unknown>) =>
   work.catch((error: BadRequestException) => error.getResponse());
+
+/** A Pool as the standings give it: its Fighters in the order they finished. */
+const pool = (poolId: string, finishers: string[]) => ({
+  poolId,
+  rows: finishers.map((entrantId, i) => ({ rank: i + 1, entrantId })),
+});
+
+const build = (supabase: { service: unknown }, pools = [pool('p1', ['a1'])]) => {
+  const getPoolStandings = vi.fn().mockResolvedValue({ pools });
+  const standings = { getPoolStandings } as unknown as PoolStandingsService;
+  return { getPoolStandings, service: new SwissSeedingService(as(supabase), standings) };
+};
+
+const STILL_IN = new Set(['a1', 'a2', 'a3', 'b1', 'b2', 'b3']);
 
 describe('rankFromCompletedPools', () => {
   /**
@@ -39,40 +55,34 @@ describe('rankFromCompletedPools', () => {
     },
   };
 
-  /** A pool member, carrying the dotted key the embedded filter reads. */
-  const member = (
-    registrationId: string,
-    seed: number | null,
-    sortOrder: number,
-    phaseId = 'pool-1',
-  ) => ({
-    registration_id: registrationId,
-    seed,
-    'pools.phase_id': phaseId,
-    pools: { sort_order: sortOrder, phase_id: phaseId },
-  });
-
-  it.each(['phases', 'matches', 'pool_members'])(
+  it.each(['phases', 'matches'])(
     'a failed read of %s is a fault, never a refusal or an empty order (ruling 1162)',
     async (table) => {
       quietFailedCalls();
       const supabase = mockSupabase({
         ...completedPool,
-        pool_members: { rows: [member('reg-1', 1, 0)] },
         [table]: { data: null, error: { code: '', message: 'TypeError: fetch failed' } },
       });
       await expect(
-        new SwissSeedingService(as(supabase)).rankFromCompletedPools('t1', null),
+        build(supabase).service.rankFromCompletedPools('t1', null, STILL_IN),
       ).rejects.toEqual(new OwnWordsError(`the read of ${table}: no code`));
     },
   );
+
+  it('a failed read of the standings is a fault too, never an empty order', async () => {
+    const { service, getPoolStandings } = build(mockSupabase(completedPool));
+    getPoolStandings.mockRejectedValue(new OwnWordsError('the read of exchanges: no code'));
+    await expect(service.rankFromCompletedPools('t1', null, STILL_IN)).rejects.toEqual(
+      new OwnWordsError('the read of exchanges: no code'),
+    );
+  });
 
   it('a failed read of the weapon is a fault, never "0% rated"', async () => {
     quietFailedCalls();
     const supabase = mockSupabase({
       tournaments: { data: null, error: { code: '', message: 'TypeError: fetch failed' } },
     });
-    await expect(new SwissSeedingService(as(supabase)).ratingsFor('t1', [])).rejects.toEqual(
+    await expect(build(supabase).service.ratingsFor('t1', [])).rejects.toEqual(
       new OwnWordsError('the read of tournaments: no code'),
     );
   });
@@ -82,36 +92,42 @@ describe('rankFromCompletedPools', () => {
     const supabase = mockSupabase({
       phases: { rows: [{ id: 'pool-9', tournament_id: 't9', type: 'pool', status: 'completed' }] },
     });
-    const work = new SwissSeedingService(as(supabase)).rankFromCompletedPools('t1', null);
+    const work = build(supabase).service.rankFromCompletedPools('t1', null, STILL_IN);
     expect(await refusalOf(work)).toMatchObject({
       code: 'pool_phase_missing',
       message: expect.stringMatching(/needs a pool phase/),
     });
   });
 
-  it("refuses another tournament's source phase with the answer an unknown one gets", async () => {
+  it('refuses a source phase that is not a pool phase of this tournament, with one answer', async () => {
     // pool-9 is complete: read, it would seed t1's Swiss with another
     // tournament's fighters. The same 400 tells the caller no id exists elsewhere.
+    // bracket-1 is t1's own, but a bracket has no Pool places to read.
     const supabase = mockSupabase({
       phases: completedPool.phases,
-      matches: { rows: [{ id: 'm9', phase_id: 'pool-9', status: 'completed' }] },
-      pool_members: { rows: [member('reg-9', 1, 1, 'pool-9')] },
+      matches: {
+        rows: [
+          { id: 'm9', phase_id: 'pool-9', status: 'completed' },
+          { id: 'mb', phase_id: 'bracket-1', status: 'completed' },
+        ],
+      },
     });
     const answers: unknown[] = [];
-    for (const named of ['pool-9', 'no-such-phase']) {
-      const refusal = await new SwissSeedingService(as(supabase))
-        .rankFromCompletedPools('t1', named)
+    for (const named of ['pool-9', 'no-such-phase', 'bracket-1']) {
+      const refusal = await build(supabase)
+        .service.rankFromCompletedPools('t1', named, STILL_IN)
         .catch((error: unknown) => error);
       expect(refusal).toBeInstanceOf(BadRequestException);
       answers.push((refusal as BadRequestException).getResponse());
     }
     expect(answers[1]).toEqual(answers[0]);
+    expect(answers[2]).toEqual(answers[0]);
   });
 
   it('refuses when the pool phase has no bouts at all', async () => {
     const supabase = mockSupabase({ ...completedPool, matches: { rows: [] } });
     await expect(
-      new SwissSeedingService(as(supabase)).rankFromCompletedPools('t1', null),
+      build(supabase).service.rankFromCompletedPools('t1', null, STILL_IN),
     ).rejects.toThrow(/needs the pool phase to be complete/);
   });
 
@@ -125,107 +141,70 @@ describe('rankFromCompletedPools', () => {
         ],
       },
     });
-    const work = new SwissSeedingService(as(supabase)).rankFromCompletedPools('t1', null);
+    const work = build(supabase).service.rankFromCompletedPools('t1', null, STILL_IN);
     expect(await refusalOf(work)).toMatchObject({
       code: 'pool_phase_open',
       message: expect.stringMatching(/some bouts are still open/),
     });
   });
 
-  it('snakes across pools: every #1, then every #2', async () => {
+  it('follows the places of the Pool standings, never the seats of the draw', async () => {
+    // The fault this replaced: the order came from `pool_members.seed`, the seat a Fighter drew.
+    // Here every seat is the reverse of the place, so reading the seats gives another order.
     const supabase = mockSupabase({
       ...completedPool,
       pool_members: {
-        rows: [
-          member('b2', 2, 1),
-          member('a1', 1, 0),
-          member('b1', 1, 1),
-          member('a2', 2, 0),
-          // Another phase's pool. Seeded first in its own pool, so a wider
-          // read would put a fighter from another phase at the top of the draw.
-          member('foreign', 1, 0, 'pool-9'),
-        ],
+        rows: ['a3', 'a2', 'a1', 'b3', 'b2', 'b1'].map((id, i) => ({
+          registration_id: id,
+          seed: (i % 3) + 1,
+          'pools.phase_id': 'pool-1',
+          pools: { sort_order: i < 3 ? 0 : 1, phase_id: 'pool-1' },
+        })),
       },
     });
-    const { order, sourcePhaseId } = await new SwissSeedingService(
-      as(supabase),
-    ).rankFromCompletedPools('t1', null);
+    const { service, getPoolStandings } = build(supabase, [
+      pool('p1', ['a1', 'a2', 'a3']),
+      pool('p2', ['b1', 'b2', 'b3']),
+    ]);
 
-    expect(order).toEqual(['a1', 'b1', 'a2', 'b2']);
+    const { order, sourcePhaseId } = await service.rankFromCompletedPools('t1', null, STILL_IN);
+
+    // The cross-Pool order of the bracket (`buildCrossPoolSnakeRanking`): every winner, then every
+    // second with the Pools the other way round, then every third.
+    expect(order).toEqual(['a1', 'b1', 'b2', 'a2', 'a3', 'b3']);
+    expect(getPoolStandings).toHaveBeenCalledWith('t1', 'by-pool');
+    expect(queriedTables(supabase.from)).toEqual(['phases', 'matches']);
     // Reported even though the caller did not name it — the config schema
     // requires a sourcePhaseId, and this is the only place that knows it.
     expect(sourcePhaseId).toBe('pool-1');
   });
 
-  it('reads the pool phase the caller named, not the first one it finds', async () => {
-    // A three-stage tournament can hold more than one pool phase. Naming one
-    // has to select it, or the draw is seeded from the wrong results.
-    const supabase = mockSupabase({
-      phases: {
-        rows: [
-          { id: 'pool-1', tournament_id: 't1', type: 'pool', status: 'completed' },
-          { id: 'pool-2', tournament_id: 't1', type: 'pool', status: 'completed' },
-        ],
-      },
-      matches: {
-        rows: [
-          { id: 'm1', phase_id: 'pool-1', status: 'completed' },
-          { id: 'm2', phase_id: 'pool-2', status: 'completed' },
-        ],
-      },
-      pool_members: {
-        rows: [member('from-pool-1', 1, 0, 'pool-1'), member('from-pool-2', 1, 0, 'pool-2')],
-      },
-    });
+  it('leaves out a Fighter who went out in the Pools, and closes her place up', async () => {
+    const { service } = build(mockSupabase(completedPool), [
+      pool('p1', ['gone', 'a1', 'a2']),
+      pool('p2', ['b1', 'b2']),
+    ]);
 
-    const { order, sourcePhaseId } = await new SwissSeedingService(
-      as(supabase),
-    ).rankFromCompletedPools('t1', 'pool-2');
+    const { order } = await service.rankFromCompletedPools('t1', null, STILL_IN);
 
-    expect(sourcePhaseId).toBe('pool-2');
-    expect(order).toEqual(['from-pool-2']);
+    // a1 stands for Pool 1 at place 1: a hole there would put both her and a2 one place late.
+    expect(order).toEqual(['a1', 'b1', 'b2', 'a2']);
   });
 
-  it('sorts unseeded members last and breaks ties on pool order', async () => {
-    const supabase = mockSupabase({
-      ...completedPool,
-      pool_members: {
-        data: [
-          { registration_id: 'unseeded', seed: null, pools: { sort_order: 0 } },
-          { registration_id: 'seeded', seed: 1, pools: { sort_order: 5 } },
-          { registration_id: 'no-pool-embed', seed: 1, pools: null },
-        ],
-        error: null,
-      },
-    });
-    const { order } = await new SwissSeedingService(as(supabase)).rankFromCompletedPools(
-      't1',
-      null,
-    );
-    // seed 1 / poolOrder 0 (null embed) before seed 1 / poolOrder 5, then null seed.
-    expect(order).toEqual(['no-pool-embed', 'seeded', 'unseeded']);
-  });
+  it('the draw gives it the Fighters still in, and no other', async () => {
+    const { service } = build(mockSupabase(completedPool), [pool('p1', ['gone', 'a1', 'a2'])]);
 
-  it('reads the named source phase when one is given', async () => {
-    const supabase = mockSupabase({
-      phases: { data: [{ id: 'named', type: 'pool', status: 'completed' }], error: null },
-      matches: { data: [{ id: 'm1', status: 'completed' }], error: null },
-      pool_members: { data: [], error: null },
-    });
-    const { sourcePhaseId } = await new SwissSeedingService(as(supabase)).rankFromCompletedPools(
+    const seeding = await service.resolveSeeding(
       't1',
-      'named',
+      ['a1', 'a2'].map((id) => ({ id, seed: null, bibNumber: null, hemaRatingsId: null })),
+      { seedingStrategy: 'by-pool-rank' } as GenerateSwissDto,
     );
-    expect(sourcePhaseId).toBe('named');
-    expect(queriedTables(supabase.from)).toEqual(['phases', 'matches', 'pool_members']);
-  });
 
-  it('tolerates a null pool_members result', async () => {
-    const supabase = mockSupabase({ ...completedPool, pool_members: { data: null, error: null } });
-    const { order } = await new SwissSeedingService(as(supabase)).rankFromCompletedPools(
-      't1',
-      null,
-    );
-    expect(order).toEqual([]);
+    expect(seeding).toEqual({
+      order: ['a1', 'a2'],
+      seed: null,
+      coverage: null,
+      sourcePhaseId: 'pool-1',
+    });
   });
 });

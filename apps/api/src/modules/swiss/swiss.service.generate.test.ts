@@ -5,6 +5,7 @@ import { asSupabase as as, registration } from './swiss.fixtures';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from './swiss-pairing.service';
 import { SwissSeedingService } from './swiss-seeding.service';
+import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import type { GenerateSwissDto } from './dto/swiss.dto';
 import { SwissService } from './swiss.service';
 
@@ -45,7 +46,7 @@ const build = (over: Record<string, unknown> = {}) => {
   const service = new SwissService(
     as(supabase),
     pairing as unknown as SwissPairingService,
-    new SwissSeedingService(as(supabase)),
+    new SwissSeedingService(as(supabase), {} as PoolStandingsService),
     {} as FighterStatusService,
   );
   return { supabase, pairing, service };

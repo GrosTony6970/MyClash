@@ -497,11 +497,6 @@
       "hits": 3,
       "why": "Swiss is a non-goal: team Tournaments run Pools and single elimination only"
     },
-    "apps/api/src/modules/swiss/swiss-seeding.service.ts": {
-      "verdict": "individual-only",
-      "hits": 4,
-      "why": "Swiss is a non-goal: team Tournaments run Pools and single elimination only"
-    },
     "apps/api/src/modules/swiss/swiss-snapshot.ts": {
       "verdict": "individual-only",
       "hits": 12,
