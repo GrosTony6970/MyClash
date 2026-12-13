@@ -20,21 +20,24 @@ export interface SelectableRuleset {
 }
 
 /**
- * The choices a picker shows. Both lists offer the latest version of each
- * built-in only, so a Tournament pinned to an earlier one would show a blank
- * choice: its pin is added, named for the earlier end rules it keeps. A pin
- * the list holds, or a club ruleset's, adds nothing.
+ * The choices a picker shows. The list offers the latest version of each ruleset
+ * only, none that is archived, and nothing until it is read: a Tournament's pin
+ * it does not hold would show a blank choice, which reads as data loss. So the
+ * pin is added: an earlier built-in named for the end rules it keeps, an
+ * earlier club ruleset by its version, and one the list says nothing of by its
+ * code.
  */
 export function withPinnedVersion(
   list: SelectableRuleset[],
   pinned: { code: string; version: string },
   earlierLabel: (code: string, version: string) => string,
 ): SelectableRuleset[] {
-  const listed = list.some((r) => r.code === pinned.code && r.version === pinned.version);
-  const builtIn = list.some((r) => r.code === pinned.code && !r.custom);
-  if (listed || !builtIn) return list;
-  const label = earlierLabel(pinned.code, pinned.version);
-  return [...list, { code: pinned.code, version: pinned.version, label, custom: false }];
+  const { code, version } = pinned;
+  if (list.some((r) => r.code === code && r.version === version)) return list;
+  const latest = list.find((r) => r.code === code);
+  if (!latest) return [...list, { code, version, label: code }];
+  const label = latest.custom ? `${latest.label} (${version})` : earlierLabel(code, version);
+  return [...list, { code, version, label, custom: latest.custom }];
 }
 
 /**
@@ -42,9 +45,8 @@ export function withPinnedVersion(
  *
  * The endpoint requires org 'admin' — the same role tournament creation
  * requires — so a lower-privileged viewer gets a 403. They cannot save a
- * ruleset change anyway, and an empty picker would render the current
- * selection as blank, which reads as data loss. The built-ins keep the page
- * truthful.
+ * ruleset change anyway: the built-ins keep the pin named as the list names
+ * it, where an empty list leaves `withPinnedVersion` its code alone.
  */
 export async function fetchSelectableRulesets(
   apiUrl: string,

@@ -25,8 +25,21 @@ describe('withPinnedVersion', () => {
     expect(withPinnedVersion(LIST, { code: 'TF_v1', version: '1.1.0' }, earlier)).toBe(LIST);
   });
 
-  it('adds nothing for a club ruleset, whose versions are not the end rules', () => {
-    expect(withPinnedVersion(LIST, { code: 'custom_house', version: '1.0.1' }, earlier)).toBe(LIST);
-    expect(withPinnedVersion(LIST, { code: 'custom_gone', version: '1.0.0' }, earlier)).toBe(LIST);
+  it('adds an earlier version of a club ruleset, named by its version: it keeps no end rules', () => {
+    const pinned = { code: 'custom_house', version: '1.0.1' };
+    expect(withPinnedVersion(LIST, pinned, earlier)).toEqual([
+      ...LIST,
+      { ...pinned, label: 'House rules (1.0.1)', custom: true },
+    ]);
+  });
+
+  it('adds a pin the list says nothing of, by its code: archived, or the list is not there', () => {
+    const archived = { code: 'custom_gone', version: '1.0.0' };
+    expect(withPinnedVersion(LIST, archived, earlier)).toEqual([
+      ...LIST,
+      { ...archived, label: 'custom_gone' },
+    ]);
+    const pinned = { code: 'TF_v1', version: '1.1.0' };
+    expect(withPinnedVersion([], pinned, earlier)).toEqual([{ ...pinned, label: 'TF_v1' }]);
   });
 });
