@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 
 /**
- * A Tournament's penalty ruleset pick, in Step 1 of the wizard and on the Match rules tab: the ONE
+ * A Tournament's penalty ruleset pick, in the wizard's last step and on the Match rules tab: the ONE
  * owner of its markup. Controlled; `''` is None, which plays the Event's ruleset, else the
  * built-in (`card-rules-pin.ts`, `cardRulesPinOf`). The help line says so whatever is picked:
  * no choice is marked as the recommended one (decision 21).

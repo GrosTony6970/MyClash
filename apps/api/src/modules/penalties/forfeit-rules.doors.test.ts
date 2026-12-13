@@ -3,7 +3,7 @@
  * org-role check and the pin doors' rule, over seeded tables.
  *
  * The story: Club A's Tournament pins Club A's private ruleset and changes two of its rules. Its
- * scorekeeper opens Basics and reads the rules it plays. Mallory, admin of her own club, asks for
+ * scorekeeper opens Match rules and reads the rules it plays. Mallory, admin of her own club, asks for
  * Club B's private ruleset by id, through her own Event and Tournament, to read its rules: she is
  * refused, with no rules in the body. A pick is an admin's, so the scorekeeper asking with one is
  * refused too, and a stranger reads nothing at all.

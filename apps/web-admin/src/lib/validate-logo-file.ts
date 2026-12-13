@@ -2,8 +2,7 @@
  * Centralised validation rules for event / tournament logo uploads.
  *
  * The size cap (10 MB) and the allowed mime set were duplicated inline
- * in three call sites (events list, tournament wizard Step 3,
- * tournament settings display tab). Each copy could drift; this helper
+ * at each call site (events list, tournament settings). Each copy could drift; this helper
  * keeps them in lockstep and exposes the i18n key for the failure
  * message so callers don't repeat the (rule → label) mapping either.
  */

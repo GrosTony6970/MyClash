@@ -4,20 +4,14 @@
  * The level-at-time chain editor — what the referee does when the clock runs
  * out and neither fighter leads.
  *
- * ONE component, used by both organiser surfaces (the creation wizard's Step 2
- * and the per-tournament settings tab), the way `MAX_DOUBLE_HIT_OUTCOME_OPTIONS`
+ * ONE component, used by both organiser surfaces (the creation wizard's last
+ * step and the Match rules settings tab), the way `MAX_DOUBLE_HIT_OUTCOME_OPTIONS`
  * is shared from `_shared/match-format-form`. A second copy would let the two
  * offer different steps for the same setting, and the wizard is where an
  * organiser meets it first while the settings tab is where they fix it.
  *
- * Its own file rather than more lines in either surface: `Step2MatchFormat`'s
- * component function is already on the complexity ledger and `MatchFormatTab` is
- * a ledgered large file, and this is one coherent thing.
- *
- * IT BRINGS ITS OWN MARKUP. Both surfaces keep a PRIVATE copy of `SelectField` /
- * `NumberField`, so there is no shared field primitive to reach for; the classes
- * below mirror those copies rather than introducing a third styling voice. The
- * two copies are pre-existing and not this component's to merge.
+ * It brings its own markup: a chain of steps is not one of the fields of
+ * `rule-fields.tsx`, whose classes it mirrors.
  */
 
 import type { LevelStep } from '@myclash/types';

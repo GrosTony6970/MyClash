@@ -1,5 +1,5 @@
 /**
- * The Match Format form (the settings tab and wizard Step 2): read from the rules in force the API
+ * The match format form, the part of Match rules both screens share: read from the rules in force the API
  * answers (`effectiveRules`), never from a default of its own (operator rulings 43, 46). It held
  * cap 5 / 180 s / soft clock 60 / 3 doubles while the engine played 10 / 90 / 5 / 4, and a Save
  * wrote them. The same projection reads `start` for the badge and Reset (ruling 51).

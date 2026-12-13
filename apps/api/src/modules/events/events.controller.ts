@@ -390,9 +390,8 @@ export class EventsController {
    * GET /api/v1/tournaments/:id
    *
    * Returns the full tournament row. The tournament-creation wizard fetches
-   * this on step 2 to hydrate the match-format form against the row just
-   * created — without it the wizard 404s and shows the "Draft — step 2 of 4"
-   * resume banner instead of letting the operator continue. Beside it, the
+   * it to fill a resumed draft's first step and the match rules of its last
+   * one; every settings tab fetches it too. Beside it, the
    * rules in force (`effectiveRules`), which every settings screen shows, and whether the reader
    * may change them (`viewer_may_edit`: admin or higher in the club, ruling 101).
    */

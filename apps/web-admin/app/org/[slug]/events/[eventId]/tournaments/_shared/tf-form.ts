@@ -1,5 +1,5 @@
 /**
- * The TF_v1 settings form (the Advanced tab and wizard Step 4): win bonus and target values, read
+ * The TF_v1 settings form (the Ruleset values tab): win bonus and target values, read
  * from the rules in force the API answers (`effectiveRules.tf`), never from a default of its own
  * (operator rulings 43, 46). No forfeit rule is here: the penalty ruleset owns them (ruling 68).
  */
@@ -24,7 +24,7 @@ export function tfForm(tf: EffectiveTfRules): RulesetConfigTF {
 }
 
 /**
- * The Advanced form: TF_v1's settings, or null for a ruleset whose engine is not TF_v1's
+ * The tab's form: TF_v1's settings, or null for a ruleset whose engine is not TF_v1's
  * (`effectiveRules.tf` is null): such a Tournament has none to show or send.
  */
 export interface TfFormState {

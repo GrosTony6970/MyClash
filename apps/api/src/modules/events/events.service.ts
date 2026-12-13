@@ -3254,7 +3254,7 @@ export class EventsService {
         // Before the stamp below, which reads it: the organiser's changes (ruling 65).
         forfeit_rules: dto.forfeitRules ? applyForfeitPatch(null, dto.forfeitRules) : null,
         color: dto.color ?? null,
-        // Capacity caps from the wizard's Step 1 Basics. Null
+        // Capacity caps from the wizard's first step. Null
         // (or omitted) = no cap, same semantics as the settings
         // page's UpdateTournamentDto path.
         max_participants: dto.maxParticipants ?? null,
@@ -3293,7 +3293,7 @@ export class EventsService {
   /**
    * Return the full tournament row to a scorekeeper+ of the owning org.
    *
-   * Used by the tournament-creation wizard's step 2 to hydrate the
+   * Used by the tournament-creation wizard's last step to hydrate the
    * match-format form against the row just created. Mirrors the read +
    * org-role assertion that updateTournament does at the top, but with a
    * lower role threshold (scorekeeper, not admin) — read access should be

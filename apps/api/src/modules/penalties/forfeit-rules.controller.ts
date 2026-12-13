@@ -29,7 +29,7 @@ const PICK_QUERY = {
 } as const;
 
 /**
- * The forfeit rules a Tournament plays, for its Step 1 and Basics tab (ruling 70): the penalty
+ * The forfeit rules a Tournament plays, for its Match rules tab (ruling 70): the penalty
  * ruleset's, the Tournament's changes, and the two laid over each other. The two routes keep the
  * same bars: with no pick, anyone who runs the Tournament reads the rules it plays (the bar of
  * `GET /tournaments/:id`); a pick is an admin's, of a ruleset the organisation may pin.

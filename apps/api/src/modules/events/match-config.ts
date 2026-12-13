@@ -168,7 +168,7 @@ async function contained<T>(row: TournamentRow, what: string, read: () => Promis
  * pair seeds a new Tournament with at the pinned version (ruling 51), for the badge and Reset.
  *
  * Contained: a stored config the engine refuses, or a pair that does not resolve, answers
- * `effectiveRules: null` and a log line; the raw row still loads, so Basics can move the pair and
+ * `effectiveRules: null` and a log line; the raw row still loads, so Match rules can move the pair and
  * repair it. A seed that cannot be read or is refused answers `start: null` the same way.
  */
 export async function withEffectiveRules<T extends TournamentRow>(

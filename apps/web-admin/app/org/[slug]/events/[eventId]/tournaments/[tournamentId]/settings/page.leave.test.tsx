@@ -32,7 +32,7 @@ const SAVE = `PATCH /api/v1/tournaments/${TOURNAMENT_ID}`;
 let page: OpenedPage;
 afterEach(() => page.unmount());
 
-// A Tournament on its own copy of a ruleset: the Advanced tab's controls are live there.
+// A Tournament on its own copy of a ruleset: the Ruleset values tab's controls are live there.
 const READS = {
   ...TOURNAMENT_READS,
   [`/api/v1/tournaments/${TOURNAMENT_ID}`]: { ...TOURNAMENT_ROW, ruleset_is_system: false },
@@ -151,8 +151,8 @@ describe('the settings of a Tournament ask before an edit is lost', () => {
     expect(document.body.querySelector('h1')?.textContent).toBe('Longsword');
   });
 
-  // The header kept the old name after Basics saved a new one.
-  it('names it by its new name once Basics saves one', async () => {
+  // The header kept the old name after the Tournament tab saved a new one.
+  it('names it by its new name once the Tournament tab saves one', async () => {
     await openTab('tournament');
     const name = document.body.querySelector<HTMLInputElement>('section input:not([type])')!;
     act(() => type(name, 'Longsword Open'));

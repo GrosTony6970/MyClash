@@ -145,7 +145,7 @@ describe('rulesChangeRefusal', () => {
     );
   });
 
-  // The settings save's 400 and the Basics tab's switch to individual (slice 6, B11b; call 20).
+  // The settings save's 400 and the Tournament tab's switch to individual (slice 6, B11b; call 20).
   it.each([
     [
       'duels_with_best_of',

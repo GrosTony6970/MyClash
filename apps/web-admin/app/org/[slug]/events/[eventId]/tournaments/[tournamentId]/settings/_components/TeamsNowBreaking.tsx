@@ -40,7 +40,7 @@ async function breakingAfterSave(tournamentId: string): Promise<TeamRulesLine> {
 
 /**
  * The one owner of "which teams now break" in the settings (slice 7a T9, Calls 22 and 35): every
- * taken save that can move a verdict bumps `savedAt` (Basics: the weapon and the default size;
+ * taken save that can move a verdict bumps `savedAt` (Tournament: the weapon and the default size;
  * Match format: the duel count; the audited rules write; Team rules), and the line reads the
  * teams again. Nothing before the first save.
  *

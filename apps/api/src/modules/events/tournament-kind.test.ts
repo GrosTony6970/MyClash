@@ -38,7 +38,7 @@ describe('assertFitsKind', () => {
     expect(refusalOf('team', { maxWaitlist: 0 })).toMatchObject({ field: 'maxWaitlist' });
   });
 
-  it("accepts a team Tournament's cleared waitlist cap, as the Basics save sends it", () => {
+  it("accepts a team Tournament's cleared waitlist cap, as the Tournament tab sends it", () => {
     expect(refusalOf('team', { maxWaitlist: null })).toBeNull();
     expect(refusalOf('team', {})).toBeNull();
   });

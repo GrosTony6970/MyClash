@@ -9,7 +9,7 @@ import { DuelSeatsWarning } from './DuelSeatsWarning';
 import { isTeam, swapRefused, type SwapRules } from './TeamSwapFields';
 
 /**
- * A team Tournament's series of duels on its rules screens, the wizard's Step 2 and the settings
+ * A team Tournament's series of duels on its rules screens, the wizard's last step and the settings
  * tab (slice 6 plan, B11b; rulings 1239, 1240, 1245; calls 1, 38): under the "Series of duels"
  * card (`TeamBoutCards`, which turns the series on and off), each phase's count and whether it
  * fights every duel, the length hint, the HEMA Ratings line and the seats warning.

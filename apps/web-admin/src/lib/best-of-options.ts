@@ -14,7 +14,7 @@ const BEST_OF_OPTIONS = [
 ] as const;
 
 /**
- * The options of a best-of select, for the Tournament's Match format tab, the wizard and the
+ * The options of a best-of select, for the Tournament's Match rules tab, the wizard and the
  * ruleset editor. `held` are the values the select must be able to show (the value in force, what
  * the ruleset starts from): the engine takes any odd N, so one stored through the API (a 9) is
  * added as a choice of its own rather than shown as the first option.

@@ -21,7 +21,7 @@ import {
 } from './page.rules-change.fixtures';
 
 /**
- * The rules-change dialog on the Match format, Display and Advanced tabs (the audited settings
+ * The rules-change dialog on the Match rules, Scoring pad and Ruleset values tabs (the audited settings
  * change, commit 5c; revision 13 §6, rulings 162, 165, 169). A locked change is not saved: the
  * coded 403 opens the dialog, which lists every change of the save, the locked ones tagged, and
  * resends the same body with the reason, the typed name and the rules the tab last knew.
@@ -65,7 +65,7 @@ const FINALS_TIME: RulesChange = {
   locked: false,
 };
 
-describe('a locked change on the Match format tab', () => {
+describe('a locked change on the Match rules tab', () => {
   it('opens the dialog: every change listed, the locked one tagged, no Fighters section', async () => {
     opened = await openRules('match-rules');
     opened.patches.push(needsAudit([CAP_CHANGE, FINALS_TIME]));

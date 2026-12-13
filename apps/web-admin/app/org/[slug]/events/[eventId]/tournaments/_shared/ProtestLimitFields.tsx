@@ -6,7 +6,7 @@ import type { PenaltyEntry } from './usePenaltyEntries';
 
 /**
  * A Tournament's protest limit, and the penalty of its list the pad offers past it: the ONE owner
- * of this markup, on the Display tab and in wizard Step 3. The caller's Save (or Next) also checks
+ * of this markup, on the Scoring pad tab. The tab's Save also checks
  * `protestLimitValid`: this block says why a limit is refused, it blocks nothing.
  *
  * A stored penalty the list no longer holds is shown as missing once the list was read, and a

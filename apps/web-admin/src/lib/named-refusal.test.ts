@@ -90,8 +90,8 @@ describe('refusalKey reads the top-level code at any status', () => {
   });
 });
 
-describe("Call 39, the Basics side: Marc's default size 4 against a size rule of 3 to 3", () => {
-  /** The 400 the Basics save gets, with the numbers the server sends and its English line. */
+describe("Call 39, the Tournament tab’s side: Marc's default size 4 against a size rule of 3 to 3", () => {
+  /** The 400 the Tournament tab's save gets, with the numbers the server sends and its English line. */
   const outside = (details: Record<string, unknown>): ApiFailure => ({
     kind: 'http',
     status: 400,

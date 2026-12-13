@@ -72,7 +72,7 @@ export function swapRefusalMessage(failure: ApiFailure, t: (key: string) => stri
 
 /**
  * A series of duels the format or the kind refuses (`duelsRefusal`, slice 6 call 20): the settings
- * save's 400 and the Basics tab's switch to individual while duels are set. Keyed by the code type:
+ * save's 400 and the Tournament tab's switch to individual while duels are set. Keyed by the code type:
  * a code added there without words here does not compile.
  */
 const DUELS_REFUSAL_KEY: Record<DuelsRefusal['code'], string> = {

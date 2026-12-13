@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CreateTournamentDto, UpdateTournamentDto } from './events.dto';
 
 /**
- * Regression guard for the tournament creation wizard. Step 2 PATCHes
+ * Regression guard for the tournament creation wizard. Its last step PATCHes
  * /api/v1/tournaments/:id with rulesetConfig.matchFormat populated; nested
  * `.strict()` keeps the forbidNonWhitelisted hygiene (unknown nested fields
  * rejected), and the numeric bounds are enforced.
@@ -24,7 +24,7 @@ describe('UpdateTournamentDto — rulesetConfig.matchFormat', () => {
     scoringConfig: { afterblowMode: 'full' },
   };
 
-  it('accepts the exact payload the step-2 wizard sends', () => {
+  it("accepts the exact payload the wizard's last step sends", () => {
     expect(schema.safeParse(wizardPayload).success).toBe(true);
   });
 

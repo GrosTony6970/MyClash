@@ -54,7 +54,7 @@ async function nameTheWeapons(page: Page, api: Api, eventId: string, tournamentI
   const open = page.getByRole('button', { name: 'Name a weapon per seat', exact: true });
   await expect(open).toBeVisible();
   await page.waitForLoadState('networkidle');
-  // Basics' own read: the page opens on Basics until the kind is read, then on "Team rules".
+  // The Tournament tab's own read: the page opens on it until the kind is read, then on "Team rules".
   expect(seen.weaponReads, 'the closed block reads no weapon list (Call 71)').toBe(1);
   await open.click();
   await expect.poll(() => seen.weaponReads, { message: 'one read once open' }).toBe(2);

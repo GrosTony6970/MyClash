@@ -184,7 +184,7 @@ describe('the save', () => {
     expect(writesTo(h.db, 'tournaments')).toEqual([]);
   });
 
-  it("accepts the Basics save's cleared waitlist cap on a team Tournament", async () => {
+  it("accepts the Tournament tab's cleared waitlist cap on a team Tournament", async () => {
     const h = harness(TEAM);
 
     await h.svc.updateTournament('t1', { name: 'Team Sabre', maxWaitlist: null } as never, 'u1');

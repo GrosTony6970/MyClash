@@ -263,7 +263,7 @@ export function buildSeededScoringConfig(
       afterblowValuation: grammar.afterblowValuation,
       afterblowFixedValue: grammar.afterblowFixedValue,
     }),
-    // The wizard configures display in Step 3; seed the same shape the
+    // The settings Scoring pad tab edits the display; seed the same shape the
     // normalizer produces, so the first PATCH deep-merges cleanly.
     display: { sideColors: { red: 'red', blue: 'blue' }, quickPenalties: [] },
   };

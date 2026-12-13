@@ -15,7 +15,7 @@ import {
 } from './page.rules.fixtures';
 
 /**
- * The Match format, Display and Advanced tabs show the rules in force the API answers
+ * The Match rules, Scoring pad and Ruleset values tabs show the rules in force the API answers
  * (`effectiveRules`), hold no default of their own, and a Save sends only what the organiser
  * changed (operator rulings 43, 46, 48, 51, 52). Each tab's first case shows a value the rules in
  * force hold and the raw columns (empty) do not, so a tab that read the raw row shows something
@@ -56,7 +56,7 @@ async function reset(text: string) {
 }
 const noChanges = () => document.body.textContent?.includes('No changes to save');
 
-describe('the Match format tab', () => {
+describe('the Match rules tab', () => {
   /** The engine's values with a cap of 7, over a row that stores nothing. */
   const CAP_7 = {
     matchFormat: normalizeMatchFormatConfig({ pointCap: 7 }),
@@ -196,7 +196,7 @@ describe('the Match format tab', () => {
   });
 });
 
-describe('the Display tab', () => {
+describe('the Scoring pad tab', () => {
   /** The scoring in force: green for fighter 1 and a +3, which the empty raw column holds not. */
   const SCORING = {
     ...EFFECTIVE_RULES.scoring,

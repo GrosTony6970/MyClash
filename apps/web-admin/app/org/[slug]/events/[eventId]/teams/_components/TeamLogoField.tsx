@@ -16,7 +16,7 @@ interface TeamLogoFieldProps {
 }
 
 /**
- * A team's logo, set as the Tournament logo is (settings Display tab): a picked file is checked
+ * A team's logo, set as the Tournament logo is (settings Tournament tab): a picked file is checked
  * here (`validateLogoFile`), then uploaded at once; Remove clears it at once. No logo is no image,
  * not a placeholder (design decision 22).
  */

@@ -12,7 +12,7 @@ import type { EntrantKind } from '../../events/tournament-kind';
  * Each value is the one IN FORCE: the body's when it sends one, else the stored one.
  *
  * - The default team size must fit the `size` rule, from either side: a Team rules save, or a
- *   Basics save of the default size. The 400 carries the rule's bounds and the default size, so
+ *   Tournament tab's save of the default size. The 400 carries the rule's bounds and the default size, so
  *   each tab names the way out (Call 39). An absent bound is sent as its `TEAM_RULE_BOUNDS.size`
  *   limit, never as nothing.
  * - A rating rule needs a weapon: a save that SENDS one while the weapon is empty is refused. A
@@ -21,7 +21,7 @@ import type { EntrantKind } from '../../events/tournament-kind';
  * A stored list that cannot be read, with no list sent, holds no rule this check can read: the
  * save is taken, and the Teams list and the Team rules tab say the list cannot be read (Call 10).
  *
- * THE RACE, named: the check reads the row before the write, as `assertFitsKind` does. A Basics
+ * THE RACE, named: the check reads the row before the write, as `assertFitsKind` does. A Tournament tab
  * save and a Team rules save at once can each pass against the other's old value, and leave a
  * default size outside the rule. It stays so until the next save of either side, which is refused
  * with the numbers. Accepted: both are the organiser's own saves, milliseconds apart.

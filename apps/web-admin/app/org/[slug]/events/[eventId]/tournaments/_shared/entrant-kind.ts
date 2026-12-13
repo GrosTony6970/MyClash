@@ -1,6 +1,6 @@
 /**
  * A Tournament's kind of entrant (`tournaments.entrant_kind`, migration 0281): individual Fighters
- * or teams. What the creator's Step 1 and the settings Basics tab read of it, and what their saves
+ * or teams. What the creator's first step and the settings Tournament tab read of it, and what their saves
  * send. The API's rules are `apps/api/src/modules/events/tournament-kind.ts`.
  */
 export type EntrantKind = 'individual' | 'team';

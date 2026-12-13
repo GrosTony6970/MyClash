@@ -17,8 +17,8 @@ export interface PenaltyEntry {
 
 /**
  * The Tournament's penalty list in force, sorted as a person reads it (`comparePenaltyEntries`):
- * the quick-pick pins of the Display tab, and the penalty a protest past the limit offers (the tab
- * and wizard Step 3). `read` is true once the list answered: a stored ref it lacks is then
+ * the quick-pick pins of the Scoring pad tab, and the penalty a protest past the limit offers.
+ * `read` is true once the list answered: a stored ref it lacks is then
  * missing, not merely unknown.
  */
 export function usePenaltyEntries(tournamentId: string): {

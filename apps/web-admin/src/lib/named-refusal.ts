@@ -39,8 +39,8 @@ export function refusalKey(r: ApiFailure, keys: RefusalKeys): string | undefined
  * of a team Tournament, an entrant of the other kind seated in a Pool, a field the kind refuses. A
  * League takes individual Tournaments only (rulings 729, 981): a League link to a team Tournament,
  * and a switch to team under a live League link. A Tournament keeps its kind once it holds an entrant,
- * or once it has Pools or a bracket (ruling 1101). The one list: the creator's Step 1 and the
- * settings Basics tab name a refused change of kind through it.
+ * or once it has Pools or a bracket (ruling 1101). The one list: the creator's first step and the
+ * settings Tournament tab name a refused change of kind through it.
  */
 const DEFAULT_SIZE_BASICS = 'organizer.teams.rules.refusal.defaultSizeOutsideBasics';
 
@@ -55,7 +55,7 @@ const KIND_REFUSALS: RefusalKeys = {
   },
   code: {
     entrant_kind_field: 'organizer.tournaments.kind.fieldRefused',
-    // The default team size against the size rule, said from the Basics side (slice 7a, Call 39).
+    // The default team size against the size rule, said from the Tournament tab's side (slice 7a, Call 39).
     team_default_size_outside_rule: DEFAULT_SIZE_BASICS,
   },
 };
@@ -65,7 +65,7 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 /**
  * The three numbers of a `team_default_size_outside_rule` refusal (Call 39): the size rule's
  * bounds and the default size, each a whole number; null when one is missing. The one reader:
- * the Basics side (`kindRefusal`) and the Team rules tab both read them here.
+ * the Tournament tab's side (`kindRefusal`) and the Team rules tab both read them here.
  */
 export function defaultSizeValues(
   r: ApiFailure,

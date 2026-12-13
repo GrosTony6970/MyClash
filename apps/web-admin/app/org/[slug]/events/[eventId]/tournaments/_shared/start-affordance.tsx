@@ -6,7 +6,7 @@ import { ModifiedBadge, ResetLink } from '@/components/ModifiedBadge';
 /**
  * The "modified" badge and the Reset of a rules field: shown when its value is not the one the
  * ruleset starts a Tournament from at its pinned version (`start`, operator ruling 51), none
- * without a start value. Reset puts the start value back as it is. For the Match format tab and
+ * without a start value. Reset puts the start value back as it is. For the Match rules tab and
  * the TF_v1 controls.
  */
 export function startAffordance<T>(

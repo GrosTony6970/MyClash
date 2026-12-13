@@ -73,7 +73,7 @@ describe('tournament rulesetConfig — DTO/engine agreement', () => {
   });
 
   it('still rejects an unknown key — the schema is strict', () => {
-    // The Advanced tab 400'd on every save for months by writing `forfeitPolicy`
+    // The Advanced tab (Ruleset values now) 400'd on every save for months by writing `forfeitPolicy`
     // instead of `tournamentPolicy`; strictness is what surfaced it. Both are
     // unknown now: every forfeit rule lives in the penalty ruleset (rulings 63-76).
     expect(parseConfig({ forfeitPolicy: { forfeitDrawsCount: true } }).success).toBe(false);

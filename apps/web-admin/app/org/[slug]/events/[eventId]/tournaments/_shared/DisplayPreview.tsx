@@ -1,8 +1,7 @@
 'use client';
 
 /**
- * Live sample of the Scoring pad settings tab and the wizard's "Display" step:
- * a compact mock scoreboard + scoring buttons reflecting the chosen side
+ * Live sample of the settings Scoring pad tab: a compact mock scoreboard + scoring buttons reflecting the chosen side
  * colours, visible buttons and logo, so the operator sees what it'll look
  * like. Pure/presentational — reuses the scoreboard palette via
  * `displayPreviewModel` (sideStyle). The caller places it.

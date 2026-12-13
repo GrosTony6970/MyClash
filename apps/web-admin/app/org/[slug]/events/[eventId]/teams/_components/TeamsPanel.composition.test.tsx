@@ -178,7 +178,7 @@ describe('"Refresh ratings" (Call 7)', () => {
     expect(hasButton('Refresh ratings')).toBe(false);
   });
 
-  // The weapon removed on Basics after the cap was saved (Call 4): the route would refuse.
+  // The weapon removed on the Tournament tab after the cap was saved (Call 4): the route would refuse.
   it('is not offered with a cap rule and no weapon', async () => {
     await open(reads([CAP], null, [LYON_OVER]));
     expect(hasButton('Refresh ratings')).toBe(false);

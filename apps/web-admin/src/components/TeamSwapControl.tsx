@@ -13,7 +13,7 @@ import { swapRefusalKey } from '@/lib/rules-change-refusal';
 
 /**
  * A team Tournament's swap rule (slice 3a, calls 3, 6 and 8; rulings 1231, 1286, 1288): the ONE
- * owner of its fields, for the wizard's Step 2 and the settings tab (through `TeamSwapFields`,
+ * owner of its fields, for the wizard's last step and the settings tab (through `TeamSwapFields`,
  * which shows them on a team Tournament only) and for a club ruleset's box. "Who swaps" first ("No
  * swap rule" is one of its choices), then the counts it allows, then "Every" with its bounds and
  * its unit.

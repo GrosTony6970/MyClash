@@ -1414,7 +1414,7 @@ through every surface that reads it, on a real Match of its own published
 
 | step     | what it proves                                                                                       |
 | -------- | ---------------------------------------------------------------------------------------------------- |
-| settings | the Display tab stores `display.protests = { limit: 2, offerPenaltyRef }` from the admin app         |
+| settings | the Scoring pad tab stores `display.protests = { limit: 2, offerPenaltyRef }` from the admin app     |
 | API      | a bout not started refuses (409 `bout_not_started`); a stranger refuses (400); a void sticks, once   |
 | pad      | the chip reads `2/2`, a voided protest does not count, and the tap past the limit offers the penalty |
 | TV       | the display shows the same `3/2` and `0/2`                                                           |

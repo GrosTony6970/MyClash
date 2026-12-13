@@ -2,7 +2,7 @@
  * A Tournament save's team rules against its default size and its weapon (slice 7a, Calls 4, 39).
  *
  * The story: Marc runs "Team Longsword". His size rule and his default team size sit on two tabs,
- * Team rules and Basics; each save is checked against the other's value in force, and a refused
+ * the Team rules and Tournament tabs; each save is checked against the other's value in force, and a refused
  * one names the numbers so each tab can say the way out.
  */
 import { BadRequestException } from '@nestjs/common';
@@ -51,7 +51,7 @@ describe('the size rule and the default size', () => {
     );
   });
 
-  it('a Basics save of default 5 under a stored rule of 3 to 4: the same refusal', () => {
+  it('a Tournament tab save of default 5 under a stored rule of 3 to 4: the same refusal', () => {
     expect(refusalOf(stored({ team_rules: [size(3, 4)] }), { teamDefaultSize: 5 })).toEqual(
       outside(3, 4, 5),
     );

@@ -91,7 +91,7 @@ function SeatWeaponPickers(props: {
 /**
  * One number's picker, on `FormField` (known-deviations D6) in the `GenderSelect` shape: None, then
  * the active weapons, with the label stored at this number kept first when it left the list (the
- * server keeps an unchanged one, as the Tournament's weapon on Basics).
+ * server keeps an unchanged one, as the Tournament's weapon on its own tab).
  */
 function SeatWeaponPicker(props: {
   n: number;

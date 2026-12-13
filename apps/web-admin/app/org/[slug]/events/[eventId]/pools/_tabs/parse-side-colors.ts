@@ -10,7 +10,7 @@ const DEFAULT_SIDE_COLORS: SideColors = { red: 'red', blue: 'blue' };
 /**
  * The configured fighter-side colours from a tournament row, or the red/blue
  * default. Reads `scoring_config_json` — NOT `scoring_config`: that exact
- * field-name slip made the pool match pills (and once the Display tab) ignore
+ * field-name slip made the pool match pills (and once the Scoring pad tab) ignore
  * the tournament's configured colours and fall back to red/blue.
  */
 export function parseSideColors(row: unknown): SideColors {

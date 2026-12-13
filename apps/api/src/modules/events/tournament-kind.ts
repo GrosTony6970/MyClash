@@ -8,7 +8,7 @@ import { databaseFailed } from '../../common/database-failed';
  * body's when it sends one, else the stored one — and the columns a change of kind clears.
  *
  * - A team Tournament has no waitlist: a non-null `maxWaitlist` is refused (null is accepted, the
- *   settings Basics save sends it).
+ *   settings Tournament tab sends it).
  * - A team Tournament takes no forfeit rules: ruling 972 governs a team's cards, so any
  *   `forfeitRules` is refused. The stored rules stay, unread.
  * - An individual Tournament has no team size: a non-null `teamDefaultSize` is refused.

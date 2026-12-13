@@ -30,7 +30,7 @@ interface EntrantKindFieldProps extends TeamFieldsProps {
 
 /**
  * The first choice of a Tournament: individual Fighters or teams, and a team Tournament's default
- * team size and blind line-up. Shared by the creator's Step 1 and the settings Basics tab. Once the
+ * team size and blind line-up. Shared by the creator's first step and the settings Tournament tab. Once the
  * Tournament holds an entrant the database refuses a change of kind, so the choice is closed here
  * with the reason, and its value is not sent; the team fields stay open, and their values are still
  * sent.

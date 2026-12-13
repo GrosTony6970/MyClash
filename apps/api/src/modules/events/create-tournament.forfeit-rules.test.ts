@@ -1,5 +1,5 @@
 /**
- * A Tournament created with changes of its forfeit rules (ruling 65, Step 1 of the wizard) stores
+ * A Tournament created with changes of its forfeit rules (ruling 65) stores
  * them as it stores a save of them: only the keys changed, and a Reset sent at create stores none.
  * The row is inserted before its hash is stamped, and the stamp reads the row's `forfeit_rules`
  * (`ruleset-hash.service.test.ts`), so the first fingerprint already describes them.

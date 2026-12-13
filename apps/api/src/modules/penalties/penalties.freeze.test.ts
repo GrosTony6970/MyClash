@@ -150,7 +150,7 @@ describe('PenaltiesService.assignTournamentRuleset — re-pin guard + freeze', (
       { penaltyRulesetId: 'pr-new' } as never,
       'user-1',
     );
-    // The code the Basics tab words it by, as the settings save's twin lock answers.
+    // The code the Match rules tab words it by, as the settings save's twin lock answers.
     await expect(assigned).rejects.toMatchObject({
       status: 403,
       response: {

@@ -570,10 +570,8 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     ),
   );
 
-  // Default penalty ruleset = the built-in FFAMHE one, mirroring what the
-  // create-tournament wizard pre-selects (apps/web-admin .../_wizard/wizard-defaults.ts:
-  // prefer built_in, else code 'ffamhe_tf_2026'). null → omit it and let the API
-  // apply the built-in default at runtime.
+  // Penalty ruleset = the built-in FFAMHE one, pinned by name: prefer built_in, else code
+  // 'ffamhe_tf_2026'. null → omit it and let the API apply the Event's or the built-in at runtime.
   const penaltyRulesetId =
     (await step('resolve default penalty ruleset', async () => {
       // The organisation's own list: the platform-wide one is for platform staff.

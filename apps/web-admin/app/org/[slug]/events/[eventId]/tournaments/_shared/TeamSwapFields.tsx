@@ -15,7 +15,7 @@ import { startAffordance } from './start-affordance';
 import type { RulesForm } from './useEffectiveRules';
 
 /**
- * The swap rule on a Tournament's rules screens, the wizard's Step 2 and the settings tab (slice
+ * The swap rule on a Tournament's rules screens, the wizard's last step and the settings tab (slice
  * 3a, calls 6 and 8): its fields (`TeamSwapControl`, the one owner) on a team Tournament only,
  * whether a save must wait for it (`swapRefused`), and whether survivor hides the point cap.
  */

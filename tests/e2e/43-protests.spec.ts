@@ -141,7 +141,7 @@ test.describe('protests', () => {
               scoring_config_json?: { display?: { protests?: unknown } } | null;
             }>(await api.get(`tournaments/${match.tournamentId}`))
           ).scoring_config_json?.display?.protests,
-        { timeout: 20_000, message: 'the Display tab must store the limit and the penalty' },
+        { timeout: 20_000, message: 'the Scoring pad tab must store the limit and the penalty' },
       )
       .toEqual({ limit: LIMIT, offerPenaltyRef: offered!.ref_number });
 

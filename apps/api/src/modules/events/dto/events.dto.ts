@@ -320,10 +320,10 @@ const teamDuelsPatchSchema = z
   .strict();
 
 /**
- * Match-format payload sent by the tournament creation wizard (Step 2)
+ * Match-format payload sent by the tournament creation wizard's last step
  * and the per-tournament settings page. Persisted under
  * `tournaments.ruleset_config.matchFormat`. Field bounds mirror the
- * input clamps in `Step2MatchFormat.tsx`.
+ * input clamps in `MatchRulesFields.tsx`.
  */
 const matchFormatSchema = z
   .object({
@@ -404,8 +404,7 @@ export const createTournamentSchema = z
     // small bubble next to the tournament name across the admin UI.
     color: z.string().max(32).optional(),
     /**
-     * Capacity caps — surfaced in the create wizard alongside the
-     * other Step 1 basics. Null (or omitted) = no cap, matching the
+     * Capacity caps — surfaced on the create wizard's first step. Null (or omitted) = no cap, matching the
      * settings page semantics on UpdateTournamentDto.
      */
     maxParticipants: z.number().min(1).nullish(),

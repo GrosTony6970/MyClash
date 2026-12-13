@@ -91,7 +91,7 @@ describe('the forfeit rules of a Tournament no bout of which has started', () =>
 });
 
 describe('the card pin of a Tournament whose bout has started', () => {
-  it('is refused with the code the Basics tab words', async () => {
+  it('is refused with the code the Match rules tab words', async () => {
     const { saved } = save({ penaltyRulesetId: 'pr-2' }, null);
 
     await expect(saved).rejects.toMatchObject({

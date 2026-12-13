@@ -6,7 +6,7 @@
  * The gap this closes: `GET /rulesets` returns the registry, and the only
  * production `registry.register` calls pass TF_v1 and Generic_PointsCap.
  * Nothing ever registers a DB row. Both tournament ruleset pickers — the
- * creation wizard and the settings Basics tab — read that endpoint, so an
+ * creation wizard and the settings Match rules tab — read that endpoint, so an
  * organization could author a ruleset, publish it, get it approved for
  * sharing, and then never select it anywhere. Self-service dead-ended one step
  * before the thing it exists to do.

@@ -77,7 +77,7 @@ function storedAfterSave(stored: Record<string, unknown>) {
 }
 
 describe('the "Team rules" tab is listed for a team Tournament only', () => {
-  it('an individual Tournament lists no Team rules tab, and #team-rules opens Basics', async () => {
+  it('an individual Tournament lists no Team rules tab, and #team-rules opens Tournament', async () => {
     opened = await openTab('team-rules');
     expect(navLabels()).not.toContain('Team rules');
     expect(heading()).toBe('Tournament');
@@ -89,7 +89,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
     expect(heading()).toBe('Team rules');
   });
 
-  it('Basics switches an empty individual Tournament to team: the tab is listed, no reload', async () => {
+  it('the Tournament tab switches an empty individual Tournament to team: the tab is listed, no reload', async () => {
     opened = await openTab('tournament', { reads: { [TEAMS]: [] } });
     storedAfterSave({ entrant_kind: 'team' });
     expect(navLabels()).not.toContain('Team rules');
@@ -99,7 +99,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
     expect(navLabels()).toContain('Team rules');
   });
 
-  it('Basics switches an empty team Tournament to individual: the tab goes, no reload', async () => {
+  it('the Tournament tab switches an empty team Tournament to individual: the tab goes, no reload', async () => {
     opened = await openTab('tournament', { row: { ...TEAM_ROW, team_rules: [] } });
     storedAfterSave({ entrant_kind: 'individual' });
     expect(navLabels()).toContain('Team rules');
@@ -111,7 +111,7 @@ describe('the "Team rules" tab is listed for a team Tournament only', () => {
 
   // A co-organiser made the Tournament individual in another browser tab; Marc, still on Team
   // rules, clears the list, which an individual Tournament takes. His page follows the kind.
-  it('a taken Team rules save on a Tournament turned individual: Basics opens, the tab goes', async () => {
+  it('a taken Team rules save on a Tournament turned individual: the Tournament tab opens, the tab goes', async () => {
     opened = await openTab('team-rules', { row: TEAM_ROW, reads: { [TEAMS]: [] } });
     storedAfterSave({ entrant_kind: 'individual' });
     const cap = document.body.querySelector<HTMLElement>(
@@ -159,7 +159,7 @@ describe('Calls 22 and 35: the teams a taken save breaks, named once, whichever 
     expect(line()).toBeNull();
   });
 
-  it('a Basics save that removes the weapon: the Teams list read again, Lyon named', async () => {
+  it('a Tournament tab save that removes the weapon: the Teams list read again, Lyon named', async () => {
     // With no weapon, Lyon's cap finding is "missing data" (Call 4): the list says so.
     const reads = { [TEAMS]: [team('Lyon', 'missing'), team('Paris', 'meets')] };
     opened = await openTab('tournament', { row: TEAM_ROW, reads });
