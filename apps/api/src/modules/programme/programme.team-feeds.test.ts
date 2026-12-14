@@ -12,11 +12,10 @@ vi.mock('../schedule/match-lengths', async (importOriginal) => ({
 }));
 
 /**
- * Team Longsword's two Pools run at the same time on two pistes: Lyon Blades v Paris Fers in Pool
- * 1, Nantes Lames v Lille Fers in Pool 2. A team bout's Registration ids are null (0282). The
- * scheduler keeps a side out of two bouts at once by its key, so every feed hands it the team
- * twins: keyed by Registration, both bouts would share the key of a side not known yet, and
- * Pool 2 would wait for Pool 1.
+ * Lyon Blades fight Paris Fers on piste 1 and Lille Fers on piste 2. A team bout's Registration ids
+ * are null (0282). The scheduler keeps a side out of two bouts at once by its key, so every feed
+ * hands it the team twins: keyed by Registration, Lyon would be a side not known yet, which blocks
+ * nobody, and would fight twice at once.
  */
 
 const START = '2026-11-28T09:00:00.000Z';
@@ -55,10 +54,10 @@ function makeService(matches: SupabaseRow[]) {
 }
 
 describe('the scheduler feeds — team bouts', () => {
-  it('re-fans two team bouts of four teams side by side on two pistes', async () => {
+  it('re-fans two bouts of one team one after the other, on two pistes', async () => {
     const { service, supabase } = makeService([
       teamBout('m-1', 'pool-1', 'team-lyon', 'team-paris'),
-      teamBout('m-2', 'pool-2', 'team-nantes', 'team-lille'),
+      teamBout('m-2', 'pool-2', 'team-lyon', 'team-lille'),
     ]);
 
     const result = await service.scheduleGroupUnchecked('event-1', {
@@ -70,14 +69,14 @@ describe('the scheduler feeds — team bouts', () => {
 
     expect(result.scheduled.map((s) => [s.matchId, s.liceId, s.scheduledAt])).toEqual([
       ['m-1', 'l1', START],
-      ['m-2', 'l2', START],
+      ['m-2', 'l2', '2026-11-28T09:05:00.000Z'],
     ]);
     expect(selectsFor(supabase.from, 'matches')).toContain(
       'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id, planned_duration_override_minutes, phases!inner(tournament_id)',
     );
   });
 
-  it('generates the programme of two team Pools side by side on two pistes', async () => {
+  it('generates two bouts of one team one after the other, on two pistes', async () => {
     const placed: Array<Record<string, unknown>> = [];
     const supabase = mockSupabase(
       {
@@ -123,7 +122,7 @@ describe('the scheduler feeds — team bouts', () => {
         matches: {
           rows: [
             teamBout('m-1', 'pool-1', 'team-lyon', 'team-paris'),
-            teamBout('m-2', 'pool-2', 'team-nantes', 'team-lille'),
+            teamBout('m-2', 'pool-2', 'team-lyon', 'team-lille'),
           ],
         },
       },
@@ -144,8 +143,8 @@ describe('the scheduler feeds — team bouts', () => {
     await service.generate('event-1', {}, 'user-1');
 
     const at = (id: string) => placed.find((row) => row['id'] === id);
-    expect(typeof at('m-1')?.['scheduled_at']).toBe('string');
-    expect(at('m-1')?.['scheduled_at']).toBe(at('m-2')?.['scheduled_at']);
+    const startOf = (id: string) => Date.parse(at(id)?.['scheduled_at'] as string);
+    expect(startOf('m-2')).toBeGreaterThan(startOf('m-1'));
     expect([at('m-1')?.['lice_id'], at('m-2')?.['lice_id']]).toEqual(['l1', 'l2']);
   });
 

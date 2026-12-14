@@ -10,6 +10,7 @@
  *   1. Build a timeline per Lice (list of scheduled matches with start times).
  *   2. For each unscheduled match, find the earliest Lice slot where:
  *      - Neither fighter is still in an earlier bout (nobody fights twice at once).
+ *      - Every bout that feeds it (a bracket) has ended.
  *      - The Lice is available (previous match has ended).
  *   3. Assign to the Lice with the earliest available slot (greedy, balances load).
  *   4. Return all matches with scheduled_at timestamps.
@@ -20,24 +21,20 @@ import { groupBracketBranches } from '@myclash/rules/scheduling';
 import { sideKey } from '@myclash/types/side-key';
 
 /**
- * The busy key of a side not known yet: a bracket placeholder (`bracket-placeholder-match.ts`)
- * waits for the winner of a bout still to fight. Every such side shares this one key, so two
- * placeholder bouts never run at once: exactly what the scheduler did when it keyed sides by
- * Registration id and a null id became the object key "null". Not `''`, which a reader takes for
- * a missing value (`quality:side-readers` refuses `?? ''`).
+ * A bout's two sides as the scheduler keys them: its side keys (ADR-022). A side not known yet (a
+ * bracket placeholder waits for the winner of a bout still to fight) has a key of its own, so it
+ * holds back no other bout. What such a bout does wait for is `SchedulerMatch.fedBy`.
  */
-export const UNKNOWN_SIDE = 'unknown-side';
-
-/** A bout's two sides as the scheduler keys them: its side keys (ADR-022), else `UNKNOWN_SIDE`. */
 export function schedulerSides(bout: {
+  id: string;
   red_registration_id: string | null;
   blue_registration_id: string | null;
   red_team_id: string | null;
   blue_team_id: string | null;
 }): { redSideId: string; blueSideId: string } {
   return {
-    redSideId: sideKey(bout.red_registration_id, bout.red_team_id) ?? UNKNOWN_SIDE,
-    blueSideId: sideKey(bout.blue_registration_id, bout.blue_team_id) ?? UNKNOWN_SIDE,
+    redSideId: sideKey(bout.red_registration_id, bout.red_team_id) ?? `unknown:${bout.id}:red`,
+    blueSideId: sideKey(bout.blue_registration_id, bout.blue_team_id) ?? `unknown:${bout.id}:blue`,
   };
 }
 
@@ -80,6 +77,9 @@ export interface SchedulerMatch {
    *  matches so branch grouping spreads only the winners bracket. */
   wbRounds?: number | null;
   lbRounds?: number | null;
+  /** The bouts of this run whose winner or loser takes a side here (`feedersOf`): it starts after
+   *  the last of them ends, on whatever piste. */
+  fedBy?: readonly string[];
 }
 
 export interface SchedulerLice {
@@ -259,18 +259,14 @@ export function scheduleMatches(
     return match ? Number.parseInt(match[1]!, 10) : Number.POSITIVE_INFINITY;
   }
 
+  // Every bout with its piste, in the order they are placed.
+  const queue: Array<{ match: SchedulerMatch; lice: SchedulerLice; restAfter: boolean }> = [];
   for (let unitIdx = 0; unitIdx < units.length; unitIdx++) {
     const unit = units[unitIdx]!;
-    if (liceByIndex.length === 0) {
-      for (const m of unit.matches) unscheduled.push(m.id);
-      continue;
-    }
-
     // Pool index → Lice index. Wrap modulo so surplus pools queue on
     // top of earlier lices (preserves balance rather than piling
     // everything on the last lice).
-    const assignedLice = liceByIndex[unitIdx % liceByIndex.length]!;
-    const liceStart = liceNextFree[assignedLice.id] ?? startTime;
+    const lice = liceByIndex[unitIdx % liceByIndex.length]!;
 
     // Schedule every match in this unit sequentially on the assigned
     // Lice — iterating in numeric label order, which is the order the draw
@@ -283,34 +279,44 @@ export function scheduleMatches(
         : [...unit.matches].sort((a, b) => matchNumericOrder(a) - matchNumericOrder(b));
 
     // Only a Pool breaks, and only in the middle of its own queue.
-    const restAfter = unit.poolId != null ? boutsBeforeRest(orderedMatches.length) : 0;
-    let placedInUnit = 0;
-    let cursor = liceStart;
-    for (const match of orderedMatches) {
-      const duration = match.estimatedDurationMinutes * 60_000;
-      const redFree = fighterNextFree[match.redSideId] ?? startTime;
-      const blueFree = fighterNextFree[match.blueSideId] ?? startTime;
-      // Nobody fights twice at once: a fighter still in an earlier bout holds
-      // this one back, and the Lice sits idle until they are out of it. This
-      // is a floor, not a rest — see `midRestMinutes`.
-      const start = Math.max(cursor, redFree, blueFree);
-      const end = start + duration;
+    const boutsBefore = unit.poolId != null ? boutsBeforeRest(orderedMatches.length) : 0;
+    orderedMatches.forEach((match, i) =>
+      queue.push({ match, lice, restAfter: i + 1 === boutsBefore }),
+    );
+  }
 
-      scheduledMatches.push({
-        matchId: match.id,
-        liceId: assignedLice.id,
-        liceName: assignedLice.name,
-        scheduledAt: new Date(start).toISOString(),
-        estimatedEndAt: new Date(end).toISOString(),
-      });
+  // A bout waits for its feeders, so they are placed first. A bracket is placed round by round: a
+  // play-in can sit on a later piste than the bout it feeds. Each piste keeps its own order.
+  if (poolAffinity === 'bracket-branch') {
+    const roundOf = (m: SchedulerMatch) => m.bracketRound ?? Number.MAX_SAFE_INTEGER;
+    queue.sort((a, b) => roundOf(a.match) - roundOf(b.match));
+  }
 
-      cursor = end + transition;
-      placedInUnit += 1;
-      if (placedInUnit === restAfter) cursor += midRest;
-      fighterNextFree[match.redSideId] = end;
-      fighterNextFree[match.blueSideId] = end;
-    }
-    liceNextFree[assignedLice.id] = cursor;
+  const endOf = new Map<string, number>();
+  for (const { match, lice, restAfter } of queue) {
+    // Nobody fights twice at once: a fighter still in an earlier bout holds
+    // this one back, and the Lice sits idle until they are out of it. This
+    // is a floor, not a rest — see `midRestMinutes`.
+    const start = Math.max(
+      liceNextFree[lice.id] ?? startTime,
+      fighterNextFree[match.redSideId] ?? startTime,
+      fighterNextFree[match.blueSideId] ?? startTime,
+      ...(match.fedBy ?? []).map((id) => endOf.get(id) ?? startTime),
+    );
+    const end = start + match.estimatedDurationMinutes * 60_000;
+
+    scheduledMatches.push({
+      matchId: match.id,
+      liceId: lice.id,
+      liceName: lice.name,
+      scheduledAt: new Date(start).toISOString(),
+      estimatedEndAt: new Date(end).toISOString(),
+    });
+
+    liceNextFree[lice.id] = end + transition + (restAfter ? midRest : 0);
+    fighterNextFree[match.redSideId] = end;
+    fighterNextFree[match.blueSideId] = end;
+    endOf.set(match.id, end);
   }
 
   // Compute load balance

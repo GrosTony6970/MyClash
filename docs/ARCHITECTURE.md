@@ -7401,7 +7401,9 @@ and the batch's own rows — go out 200 ids at a time, and the alert refresh tak
 
 **Generate:** for each competition block, fetches matches ordered `match_number_label ASC` (Berger sequence) and calls `scheduleMatches()` constrained to the block's time window. It does **not** touch `workshop_sessions` — workshops moved to their own board, and `generate` returns a hard-coded `workshopSessionsCreated: 0`. The route's own OpenAPI summary still promises workshop sessions.
 
-**Nobody fights twice at once.** `scheduleMatches()` holds a bout back while one of its sides is still in an earlier bout. It keys each side by its side key (`schedulerSides`, `apps/api/src/modules/schedule/match-scheduler.ts`): the Registration id, or the team id of a team side. A side not known yet (a bracket placeholder that waits for a winner) takes the one shared key `UNKNOWN_SIDE`. So two such bouts never run at once, which is what the old shared `"null"` key did.
+**Nobody fights twice at once.** `scheduleMatches()` holds a bout back while one of its sides is still in an earlier bout. It keys each side by its side key (`schedulerSides`, `apps/api/src/modules/schedule/match-scheduler.ts`): the Registration id, or the team id of a team side. A side not known yet (a bracket placeholder that waits for a winner) has a key of its own, so it holds back no other bout: a bracket or a Pool prepared before its names runs on all its pistes.
+
+**A bout starts after the bouts that feed it.** The scheduler is handed `fedBy`, the bouts of the run whose winner or loser takes a side (`feedersOf`, `apps/api/src/modules/schedule/bracket-feeders.ts`), and starts a bout after the last of them ends, on whatever piste. It places a bracket round by round for that reason. "Generate programme" and the re-fan both hand it, with the double-elimination round split.
 
 ### 24.4 Frontend
 

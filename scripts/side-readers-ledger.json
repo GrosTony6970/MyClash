@@ -380,7 +380,7 @@
     "apps/api/src/modules/programme/programme.service.ts": {
       "verdict": "side-key",
       "hits": 26,
-      "why": "every scheduler feed (Pool, Swiss, bracket, the re-fan) reads the team twins and hands the scheduler `schedulerSides` (`sideKey`, else `UNKNOWN_SIDE`)"
+      "why": "every scheduler feed (Pool, Swiss, bracket, the re-fan) reads the team twins and hands the scheduler `schedulerSides` (`sideKey`, else a key of the bout's own)"
     },
     "apps/api/src/modules/protests/dto/protests.dto.ts": {
       "verdict": "side-key",
@@ -430,7 +430,7 @@
     "apps/api/src/modules/schedule/match-scheduler.ts": {
       "verdict": "side-key",
       "hits": 4,
-      "why": "the scheduler's \"who is busy\" by side key (`schedulerSides`); a side not known yet shares `UNKNOWN_SIDE`, as the null id did"
+      "why": "the scheduler's \"who is busy\" by side key (`schedulerSides`); a side not known yet has a key of the bout's own"
     },
     "apps/api/src/modules/schedule/schedule-grid-match.ts": {
       "verdict": "no-side-read",

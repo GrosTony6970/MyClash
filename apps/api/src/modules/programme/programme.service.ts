@@ -28,6 +28,13 @@ import {
   type PublicReader,
 } from '../../common/auth/competition-visibility';
 import { scheduleMatches, schedulerSides } from '../schedule/match-scheduler';
+import {
+  feedersInBracket,
+  roundSplit,
+  type BracketCoords,
+  type BracketShape,
+} from '../schedule/bracket-feeders';
+import type { PhaseConfig } from '../phases/bracket-refs';
 import type { SideColumns } from '../matches/winner-columns';
 import {
   embeddedOne,
@@ -146,6 +153,10 @@ interface BracketMatchRow {
   phase_type: string | null;
   bracket_round: number | null;
   bracket_position: number | null;
+  /** A bracket bout only: the round split, and the bouts it waits for (`feedersInBracket`). */
+  wb_rounds?: number | null;
+  lb_rounds?: number | null;
+  fed_by?: string[];
 }
 
 /** A Match as `resolveMatchLengths` needs it. */
@@ -1146,6 +1157,9 @@ export class ProgrammeService {
             matchNumberLabel: m.match_number_label,
             bracketRound: m.bracket_round,
             bracketPosition: m.bracket_position,
+            wbRounds: m.wb_rounds,
+            lbRounds: m.lb_rounds,
+            fedBy: m.fed_by,
           })),
           blockLices.map((l) => ({ id: l.id, name: l.name, sortOrder: l.sort_order })),
           {
@@ -1160,12 +1174,12 @@ export class ProgrammeService {
         );
 
         if (result.scheduledMatches.length > 0) {
-          const lastEnd =
-            result.scheduledMatches[result.scheduledMatches.length - 1]?.estimatedEndAt;
-          if (lastEnd && new Date(lastEnd) > blockEndDt) {
-            const overflowMin = Math.ceil(
-              (new Date(lastEnd).getTime() - blockEndDt.getTime()) / 60000,
-            );
+          // The bout that ends last, not the last one placed: the pistes run side by side.
+          const lastEnd = Math.max(
+            ...result.scheduledMatches.map((sm) => new Date(sm.estimatedEndAt).getTime()),
+          );
+          if (lastEnd > blockEndDt.getTime()) {
+            const overflowMin = Math.ceil((lastEnd - blockEndDt.getTime()) / 60000);
             const suggestedEndMin = allocatedEndMin + overflowMin;
             warnings.push({
               blockId: block.id,
@@ -1770,9 +1784,9 @@ export class ProgrammeService {
     const bracketSlotIds = rows.map((r) => r.bracket_slot_id).filter((id): id is string => !!id);
     const coords = await this.loadBracketCoords(bracketSlotIds);
     const shape =
-      dto.mode === 'bracket-branch'
-        ? await this.loadBracketShape(bracketSlotIds)
-        : { wbRounds: null, lbRounds: null };
+      dto.mode === 'bracket-branch' ? await this.loadBracketShape(bracketSlotIds) : undefined;
+    const split = roundSplit(shape);
+    const feeders = feedersInBracket(rows, coords, shape);
 
     const result = scheduleMatches(
       rows.map((r) => {
@@ -1788,8 +1802,9 @@ export class ProgrammeService {
           matchNumberLabel: r.match_number_label,
           bracketRound: c?.round ?? null,
           bracketPosition: c?.position ?? null,
-          wbRounds: shape.wbRounds,
-          lbRounds: shape.lbRounds,
+          wbRounds: split.wbRounds,
+          lbRounds: split.lbRounds,
+          fedBy: feeders.get(r.id) ?? [],
         };
       }),
       lices,
@@ -2011,6 +2026,9 @@ export class ProgrammeService {
       phase_type: string | null;
       bracket_round: number | null;
       bracket_position: number | null;
+      wb_rounds?: number | null;
+      lb_rounds?: number | null;
+      fed_by?: string[];
       kind: MatchKind;
     }>
   > {
@@ -2192,55 +2210,53 @@ export class ProgrammeService {
       }));
   }
 
-  /** Slot id → {round, position} for bracket matches. Empty input = no query. */
-  private async loadBracketCoords(
-    slotIds: string[],
-  ): Promise<Map<string, { round: number; position: number }>> {
-    const map = new Map<string, { round: number; position: number }>();
+  /** Slot id → its place and its sources, for bracket matches. Empty input = no query. */
+  private async loadBracketCoords(slotIds: string[]): Promise<Map<string, BracketCoords>> {
+    const map = new Map<string, BracketCoords>();
     const ids = [...new Set(slotIds)];
     if (ids.length === 0) return map;
     const { data, error } = await this.supabase.service
       .from('bracket_slots')
-      .select('id, round, position')
+      .select('id, round, position, source_a_ref, source_b_ref')
       .in('id', ids);
     // A Match's kind, and so its length, depends on its round: a failed read
     // would silently give every final the elimination length.
     if (error) throw databaseFailed('the read of bracket_slots', error);
-    for (const s of (data ?? []) as Array<{ id: string; round: number; position: number }>) {
-      map.set(s.id, { round: s.round, position: s.position });
+    for (const s of (data ?? []) as Array<{
+      id: string;
+      round: number;
+      position: number;
+      source_a_ref: string | null;
+      source_b_ref: string | null;
+    }>) {
+      map.set(s.id, {
+        round: s.round,
+        position: s.position,
+        sourceARef: s.source_a_ref,
+        sourceBRef: s.source_b_ref,
+      });
     }
     return map;
   }
 
-  /**
-   * The double-elim round split for the phase these slots belong to, so branch
-   * grouping spreads only the winners bracket. Null/null for single-elim (and
-   * for any phase whose config predates the split being recorded), which keeps
-   * the single-elim grouping byte-identical.
-   */
-  private async loadBracketShape(
-    slotIds: string[],
-  ): Promise<{ wbRounds: number | null; lbRounds: number | null }> {
-    const none = { wbRounds: null, lbRounds: null };
+  /** The type and config of the bracket these slots belong to; undefined when there is none. */
+  private async loadBracketShape(slotIds: string[]): Promise<BracketShape | undefined> {
     const ids = [...new Set(slotIds)];
-    if (ids.length === 0) return none;
+    if (ids.length === 0) return undefined;
     const { data: slots } = await this.supabase.service
       .from('bracket_slots')
       .select('phase_id')
       .in('id', ids)
       .limit(1);
     const phaseId = (slots ?? [])[0]?.['phase_id'] as string | undefined;
-    if (!phaseId) return none;
+    if (!phaseId) return undefined;
     const { data: phase } = await this.supabase.service
       .from('phases')
       .select('type, config_json')
       .eq('id', phaseId)
       .maybeSingle();
-    const row = phase as { type?: string; config_json?: Record<string, unknown> } | null;
-    if (row?.type !== 'double_elim') return none;
-    const cfg = row.config_json ?? {};
-    const num = (v: unknown) => (typeof v === 'number' ? v : null);
-    return { wbRounds: num(cfg['wbRounds']), lbRounds: num(cfg['lbRounds']) };
+    const row = phase as { type: string; config_json: PhaseConfig | null } | null;
+    return row ? { type: row.type, config: row.config_json ?? {} } : undefined;
   }
 
   /**
@@ -2264,9 +2280,13 @@ export class ProgrammeService {
   }> {
     const { data: phasesData } = await this.supabase.service
       .from('phases')
-      .select('id, type')
+      .select('id, type, config_json')
       .eq('tournament_id', tournamentId);
-    const phases = (phasesData ?? []) as Array<{ id: string; type: string }>;
+    const phases = (phasesData ?? []) as Array<{
+      id: string;
+      type: string;
+      config_json: PhaseConfig | null;
+    }>;
     // The two ELIM types only. This used to be `type !== 'pool'`, which swept
     // a Swiss phase's matches into the Bracket block: they have no
     // bracket_slot_id, so they never matched finalRound and were re-fetched
@@ -2276,7 +2296,9 @@ export class ProgrammeService {
     );
     const bracketPhaseIds = bracketPhases.map((p) => p.id);
     if (bracketPhaseIds.length === 0) return { rows: [], finalRoundByPhase: new Map() };
-    const phaseTypeById = new Map(bracketPhases.map((p) => [p.id, p.type]));
+    const shapeByPhase = new Map<string, BracketShape>(
+      bracketPhases.map((p) => [p.id, { type: p.type, config: p.config_json ?? {} }]),
+    );
 
     const { data: matchesData } = await this.supabase.service
       .from('matches')
@@ -2301,8 +2323,20 @@ export class ProgrammeService {
     const coords = await this.loadBracketCoords(
       raw.map((r) => r.bracket_slot_id).filter((id): id is string => !!id),
     );
+    // Per phase: a Tournament may hold two brackets, and both have an `R1P1`.
+    const feeders = new Map(
+      bracketPhaseIds.flatMap((phaseId) => [
+        ...feedersInBracket(
+          raw.filter((r) => r.phase_id === phaseId),
+          coords,
+          shapeByPhase.get(phaseId),
+        ),
+      ]),
+    );
     const rows: BracketMatchRow[] = raw.map((r) => {
       const c = r.bracket_slot_id ? coords.get(r.bracket_slot_id) : undefined;
+      const shape = shapeByPhase.get(r.phase_id);
+      const split = roundSplit(shape);
       return {
         id: r.id,
         red_registration_id: r.red_registration_id,
@@ -2313,9 +2347,12 @@ export class ProgrammeService {
         pool_sort_order: null,
         match_number_label: r.match_number_label,
         phase_id: r.phase_id,
-        phase_type: phaseTypeById.get(r.phase_id) ?? null,
+        phase_type: shape?.type ?? null,
         bracket_round: c?.round ?? null,
         bracket_position: c?.position ?? null,
+        wb_rounds: split.wbRounds,
+        lb_rounds: split.lbRounds,
+        fed_by: feeders.get(r.id) ?? [],
       };
     });
     return {

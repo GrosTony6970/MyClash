@@ -675,13 +675,13 @@ describe('scheduleMatches — bracket-branch affinity', () => {
     }
   });
 
-  // Pinned before the side key reached the scheduler (team Tournaments, 1b-1). A bracket
-  // placeholder's sides are not known yet (`bracket-placeholder-match.ts`): its null ids share
-  // one busy key, so two placeholder bouts never run at once, even on two free pistes.
-  it('runs two bracket placeholders one after the other: their unknown sides share one key', () => {
+  // A bracket placeholder's sides are not known yet (`bracket-placeholder-match.ts`): each has a
+  // key of its own, so two placeholder bouts run at once on two free pistes.
+  it('runs two bracket placeholders side by side: an unknown side blocks nobody else', () => {
     const placeholder = (id: string): SchedulerMatch => ({
       id,
       ...schedulerSides({
+        id,
         red_registration_id: null,
         blue_registration_id: null,
         red_team_id: null,
@@ -697,15 +697,16 @@ describe('scheduleMatches — bracket-branch affinity', () => {
     });
     const at = (id: string) => result.scheduledMatches.find((sm) => sm.matchId === id)?.scheduledAt;
     expect(at('qf-1')).toBe(START);
-    expect(at('qf-2')).toBe('2026-04-25T09:05:00.000Z');
+    expect(at('qf-2')).toBe(START);
   });
 
-  // A team bout's Registration ids are null (0282). Keyed by Registration, Lyon v Paris and
-  // Nantes v Lille would share the unknown key and run one after the other on two free pistes.
-  it('runs two team bouts of four teams side by side on two pistes', () => {
+  // A team bout's Registration ids are null (0282). Keyed by Registration, Lyon would be nobody
+  // known and would fight on two pistes at once.
+  it('runs two bouts of one team one after the other, on two free pistes', () => {
     const teamBout = (id: string, red: string, blue: string): SchedulerMatch => ({
       id,
       ...schedulerSides({
+        id,
         red_registration_id: null,
         blue_registration_id: null,
         red_team_id: red,
@@ -714,18 +715,19 @@ describe('scheduleMatches — bracket-branch affinity', () => {
       estimatedDurationMinutes: 5,
     });
     const result = scheduleMatches(
-      [teamBout('m-1', 'team-lyon', 'team-paris'), teamBout('m-2', 'team-nantes', 'team-lille')],
+      [teamBout('m-1', 'team-lyon', 'team-paris'), teamBout('m-2', 'team-lyon', 'team-lille')],
       makeLices(2),
       { startTime: START, poolAffinity: 'off', midRestMinutes: 0, transitionMinutes: 0 },
     );
     expect(result.scheduledMatches.map((sm) => [sm.matchId, sm.liceId, sm.scheduledAt])).toEqual([
       ['m-1', 'lice-1', START],
-      ['m-2', 'lice-2', START],
+      ['m-2', 'lice-2', '2026-04-25T09:05:00.000Z'],
     ]);
   });
 
   it('keys an individual side by its Registration, and refuses a side that names both', () => {
     const sides = {
+      id: 'm-1',
       red_registration_id: 'reg-anna',
       blue_registration_id: 'reg-ben',
       red_team_id: null,
