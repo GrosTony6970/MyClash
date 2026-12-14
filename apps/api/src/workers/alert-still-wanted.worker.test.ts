@@ -114,6 +114,15 @@ describe('the worker asks when the alert fires', () => {
     return { db, sent: sender.send.mock.calls.length, answer };
   }
 
+  it.each(['referee_replaced', 'referee_duty_removed'])(
+    'sends %s although the duty it is about is gone: the swap deleted its row',
+    async (kind) => {
+      const gone = { referee_assignments: { rows: [] } };
+      await fire(gone, { kind, entityId: 'change-1', userId: 'u-lea' });
+      expect(sender.send).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('sends the alert of a follow that is still saved', async () => {
     expect((await fire()).sent).toBe(1);
   });

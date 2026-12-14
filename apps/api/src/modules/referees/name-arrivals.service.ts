@@ -6,6 +6,8 @@
  * Event by Event: it keeps those that are still true (`arrivals-of-notes.ts`), asks the referee board
  * for the first duty they take away and who is free (`nextClash`, the one checker), and swaps it with
  * one database function that also stores what it did (`replace_referee_duty`, 0312). Then it asks again.
+ * At its end a scan tells every change not told yet (`referee-change-notice.ts`), one a stopped worker
+ * left included.
  *
  * Nothing here is in the way of a pad (hard rule 3): the pad's save writes the note and goes on.
  *
@@ -17,16 +19,25 @@
  *   - a door of the app that writes a duty between the function's check and its commit (ADR-016).
  */
 import { BeforeApplicationShutdown, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { databaseFailed } from '../../common/database-failed';
 import { logReason, OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { TimedScan } from '../../common/timed-scan';
+import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
+import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
+import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { arrivalsOfNotes, NAME_NOTE_SELECT, type NameNote } from './arrivals-of-notes';
 import { AssignmentBoardService } from './assignment-board.service';
 import type { Arrival } from './clashing-duties';
 import type { ClashPlan } from './next-clash';
+import {
+  tellArrivalCheckFailed,
+  tellRefereeChanges,
+  type RefereeNoticeDeps,
+} from './referee-change-notice';
 
 const NOTES_PER_SCAN = 500;
 /** How often one duty is judged again when it, or the new referee, moved meanwhile. */
@@ -34,6 +45,9 @@ const TRIES_PER_DUTY = 3;
 /** How long the notes wait after each failed check; after one more they are given up. */
 const RETRY_AFTER_MS = [5_000, 30_000, 120_000, 600_000];
 const LAST_TRY = RETRY_AFTER_MS.length + 1;
+/** A told change goes after a day: until then it keeps a started duty from being told again. */
+const TOLD_KEPT_MS = 24 * 3_600_000;
+const PURGE_EVERY_MS = 3_600_000;
 
 /** 'stopping': the worker stops, between two duties. The notes stay and are read again. */
 type CheckEnd = 'checked' | 'stopping';
@@ -46,10 +60,15 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
     { name: 'Name-arrivals', everyMs: 5_000, logger: this.logger },
     () => this.runOnce(),
   );
+  private purgeAt = 0;
 
   constructor(
     private readonly supabase: SupabaseService,
     private readonly board: AssignmentBoardService,
+    private readonly notifications: NotificationSchedulerService,
+    private readonly followNotifications: FollowNotificationSchedulerService,
+    private readonly notificationEvents: NotificationEventsService,
+    private readonly config: ConfigService,
   ) {}
 
   /** The worker process alone calls it (workers/worker-role.ts, ruling 809). */
@@ -65,8 +84,17 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
     await this.scan.settled();
   }
 
-  /** One scan. A failed Event is tried again later and does not stop the next one. */
+  /** One scan: the notes, then the messages, sent also when the notes could not be read. */
   async runOnce(): Promise<void> {
+    try {
+      await this.checkNotes();
+    } finally {
+      if (!this.scan.stopping()) await this.tellChanges();
+    }
+  }
+
+  /** A failed Event is tried again later and does not stop the next one. */
+  private async checkNotes(): Promise<void> {
     for (const [eventId, notes] of await this.readNotes()) {
       if (this.scan.stopping()) return;
       try {
@@ -76,6 +104,44 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
         await this.tryLater(notes, err);
       }
     }
+  }
+
+  private get noticeDeps(): RefereeNoticeDeps {
+    return {
+      supabase: this.supabase,
+      notifications: this.notifications,
+      followNotifications: this.followNotifications,
+      notificationEvents: this.notificationEvents,
+      logger: this.logger,
+      domain: this.config.get<string>('DOMAIN') ?? 'myclash.localhost',
+    };
+  }
+
+  /** Every change not told yet, this scan's or one a stopped worker left. Never throws. */
+  private async tellChanges(): Promise<void> {
+    try {
+      await this.purgeTold();
+      const { data, error } = await this.supabase.service
+        .from('referee_duty_changes')
+        .select('event_id')
+        .is('told_at', null)
+        .limit(NOTES_PER_SCAN);
+      if (error) throw databaseFailed('the read of referee_duty_changes', error);
+      const eventIds = ((data ?? []) as Array<{ event_id: string }>).map((row) => row.event_id);
+      for (const eventId of new Set(eventIds)) await tellRefereeChanges(this.noticeDeps, eventId);
+    } catch (err) {
+      this.logger.warn(`The referee changes were not told: ${logReason(err)}`);
+    }
+  }
+
+  private async purgeTold(): Promise<void> {
+    if (Date.now() < this.purgeAt) return;
+    this.purgeAt = Date.now() + PURGE_EVERY_MS;
+    const { error } = await this.supabase.service
+      .from('referee_duty_changes')
+      .delete()
+      .lt('told_at', new Date(Date.now() - TOLD_KEPT_MS).toISOString());
+    if (error) throw databaseFailed('the delete of referee_duty_changes', error);
   }
 
   /** The notes whose time has come, oldest first, by Event. */
@@ -186,9 +252,10 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
   }
 
   /**
-   * A failed check: its notes wait, longer each time. After the fifth it is reported and they go: the
-   * clash then shows in red on the referee screens, as after any other change. A failure in here is
-   * logged and leaves the notes as they were, so the next scan tries again.
+   * A failed check: its notes wait, longer each time. After the fifth it is reported, the organisers
+   * are told to look, and they go: the clash then shows in red on the referee screens, as after any
+   * other change. A failure in here is logged and leaves the notes as they were, so the next scan
+   * tries again.
    */
   private async tryLater(notes: readonly NameNote[], cause: unknown): Promise<void> {
     const byAttempts = new Map<number, NameNote[]>();
@@ -223,6 +290,7 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
 
   private async giveUp(notes: readonly NameNote[], cause: unknown): Promise<void> {
     captureApiException(cause, { door: 'referees/name-arrivals' });
+    await tellArrivalCheckFailed(this.noticeDeps, notes[0]!.event_id, notes[0]!.id);
     await this.forget(notes);
   }
 }

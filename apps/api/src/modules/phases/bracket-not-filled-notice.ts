@@ -18,9 +18,8 @@
 import type { Logger } from '@nestjs/common';
 import { OwnWordsError, logReason, unreadable } from '../../common/log-reason';
 import type { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
-import { accountEmails } from '../notifications/account-emails';
+import { tellClubAdmins } from '../notifications/event-admins';
 import { bracketNotFilled } from '../notifications/notice-texts/notice-texts';
-import { rolesAtLeast } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 
 export interface BracketNoticeDeps {
@@ -49,41 +48,14 @@ export async function tellBracketNotFilled(
     const tournament = await readTournament(d, tournamentId);
     const event = tournament.events;
     if (!event?.organizations) throw new OwnWordsError('the Tournament came without its club');
-    const { data, error } = await d.supabase.service
-      .from('organization_members')
-      .select('user_id')
-      .eq('organization_id', event.organization_id)
-      .in('role', rolesAtLeast('admin'));
-    if (error) throw unreadable('the read of organization_members', error);
-    const userIds = ((data ?? []) as Array<{ user_id: string }>).map((row) => row.user_id);
-    if (userIds.length === 0) {
-      d.logger.warn(`The bracket notice of Tournament ${tournamentId} has no recipient`);
-      return;
-    }
-    const emails = await accountEmails(d, userIds, `The bracket notice of ${tournamentId}`);
-    const text = bracketNotFilled(tournament.name);
     const url = `https://admin.${d.domain}/org/${event.organizations.slug}/events/${tournament.event_id}/bracket?tournamentId=${tournamentId}`;
-    // Each organiser apart: one send that fails does not stop the rest.
-    const failures: unknown[] = [];
-    for (const userId of userIds) {
-      try {
-        await d.notifications.sendImmediate({
-          kind: 'bracket_not_filled',
-          entityId: tournamentId,
-          userId,
-          email: emails.get(userId) ?? null,
-          ...text,
-          url,
-        });
-      } catch (cause) {
-        failures.push(cause);
-      }
-    }
-    if (failures.length > 0) {
-      d.logger.error(
-        `The bracket notice of Tournament ${tournamentId} was not sent to ${failures.length} of ${userIds.length} organisers: ${logReason(failures[0])}`,
-      );
-    }
+    const what = `The bracket notice of Tournament ${tournamentId}`;
+    await tellClubAdmins(d, event.organization_id, what, {
+      kind: 'bracket_not_filled',
+      entityId: tournamentId,
+      ...bracketNotFilled(tournament.name),
+      url,
+    });
   } catch (cause) {
     d.logger.error(
       `The bracket notice of Tournament ${tournamentId} was not sent: ${logReason(cause)}`,

@@ -282,6 +282,9 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   organizer_published_event: null,
   swiss_round_published: null,
   bracket_not_filled: null,
+  // The duty's row is gone once its referee is replaced: a check that reads it would drop both.
+  referee_replaced: null,
+  referee_duty_removed: null,
   // FightBook: sent at once, to the one fighter the change concerns.
   spar_request_received: null,
   spar_agreed: null,

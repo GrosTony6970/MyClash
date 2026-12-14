@@ -205,6 +205,15 @@ describe('the main switch turned off', () => {
     expect(log).not.toHaveBeenCalledWith(skipped('bracket_not_filled'));
   });
 
+  it('a replaced referee still reaches the organiser, by email', async () => {
+    const replaced = { ...notice('referee_replaced'), title: 'Referees changed' };
+    expect(await sent(replaced, tables({ enabled: false }))).toEqual({ phone: 0, email: 1 });
+  });
+
+  it('the message to the referee taken off is a notice like another: switched off, it stops', async () => {
+    expect(await sent(notice('referee_duty_removed'), tables({ enabled: false }))).toEqual(NOTHING);
+  });
+
   it('a bout alert queued before she switched off: no phone alert', async () => {
     // A timed alert carries no address: it never had an email to fall back to.
     const alert: ScheduledNotificationJob = {

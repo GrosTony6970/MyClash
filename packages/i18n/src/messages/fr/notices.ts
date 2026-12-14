@@ -36,6 +36,26 @@ export const notices = {
     title: 'Tableau non rempli',
     body: "Le tableau de {tournament} n'a pas pu être rempli. Appuyez sur « Remplir le tableau » pour le terminer.",
   },
+  refereesChanged: {
+    title: 'Arbitres remplacés',
+    inItReplaced: '{old} combat dans {unit} : {new} arbitre à sa place.',
+    inItEmpty: "{old} combat dans {unit}. Personne n'est libre : une place est vide.",
+    inItStarted: "{old} combat dans {unit}, qui a déjà commencé. Changez l'arbitre à la main.",
+    thenReplaced: "{old} combat à l'heure de {unit} : {new} arbitre à sa place.",
+    thenEmpty: "{old} combat à l'heure de {unit}. Personne n'est libre : une place est vide.",
+    thenStarted:
+      "{old} combat à l'heure de {unit}, qui a déjà commencé. Changez l'arbitre à la main.",
+    more: 'Et {count} de plus.',
+    aReferee: 'Un arbitre',
+  },
+  refereeCheckFailed: {
+    title: 'Vérifiez les arbitres',
+    body: "De nouveaux noms sont entrés dans des combats, et MyClash n'a pas pu vérifier les arbitres. Ouvrez les affectations des arbitres : un conflit y est en rouge.",
+  },
+  refereeDutyRemoved: {
+    title: "Affectation d'arbitrage retirée",
+    body: "Vous n'arbitrez plus {unit} : vous combattez à ce moment-là.",
+  },
   swissRound: {
     title: '{tournament} — ronde {round}',
     subject: '{tournament} : appariements de la ronde {round}',

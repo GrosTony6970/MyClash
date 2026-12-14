@@ -30,6 +30,7 @@ const id = (n) => `ca5c0000-0000-4000-8000-0000000072${n}`;
 const PHASE = 'ca5c0000-0000-4000-8000-0000000000b1';
 const COPY = 'ca5c0000-0000-4000-8000-0000000000d1';
 const POOL = 'ca5c0000-0000-4000-8000-0000000000c1';
+const TOURNAMENT = 'ca5c0000-0000-4000-8000-0000000000f1';
 
 const PAUL = id('01');
 const LENA = id('02');
@@ -100,6 +101,7 @@ async function swapCases({ watch, check, event }) {
       mine.auto_assigned === true &&
       mine.stored.length === 0 &&
       change.outcome === 'replaced' &&
+      change.tournament_id === TOURNAMENT &&
       change.leaving_person_id === PAUL &&
       change.taking_person_id === MAYA &&
       change.first_row_id === ON_POOL &&
@@ -112,6 +114,7 @@ async function swapCases({ watch, check, event }) {
     (tx) => after(tx, event, ON_BOUTS, MAYA, []),
     ({ said, paul, maya, stored: [change] }) =>
       said === 'done' &&
+      change.tournament_id === TOURNAMENT &&
       paul.length === 1 &&
       maya.map((row) => row.match_id).join() === BOUTS.join() &&
       maya.map((row) => row.role).join() === 'role-0,role-1,role-2' &&
@@ -142,6 +145,7 @@ async function lockedAndEmptyCases({ watch, check, event }) {
       paul.length === 3 &&
       maya.length === 0 &&
       change.outcome === 'empty' &&
+      change.tournament_id === TOURNAMENT &&
       change.taking_person_id === null &&
       change.new_row_ids.length === 0,
   );

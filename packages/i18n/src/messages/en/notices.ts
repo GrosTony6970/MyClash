@@ -40,6 +40,28 @@ export const notices = {
     title: 'Bracket not filled',
     body: 'The bracket of {tournament} could not be filled. Press “Auto-populate bracket” to finish it.',
   },
+  // To the organisers: a name entered a bout, and its Fighter was to referee at that time.
+  refereesChanged: {
+    title: 'Referees changed',
+    inItReplaced: '{old} fights in {unit}: {new} referees it.',
+    inItEmpty: '{old} fights in {unit}. Nobody is free: a place is empty.',
+    inItStarted: '{old} fights in {unit}, which has started. Change the referee by hand.',
+    thenReplaced: '{old} fights at the time of {unit}: {new} referees it.',
+    thenEmpty: '{old} fights at the time of {unit}. Nobody is free: a place is empty.',
+    thenStarted:
+      '{old} fights at the time of {unit}, which has started. Change the referee by hand.',
+    more: 'And {count} more.',
+    aReferee: 'A referee',
+  },
+  refereeCheckFailed: {
+    title: 'Check the referees',
+    body: 'New names entered bouts, and MyClash could not check the referees. Open the referee assignments: a clash is shown there in red.',
+  },
+  // To the referee taken off.
+  refereeDutyRemoved: {
+    title: 'Referee assignment removed',
+    body: 'You no longer referee {unit}: you fight at that time.',
+  },
   swissRound: {
     title: '{tournament} — round {round}',
     subject: '{tournament}: round {round} pairings',

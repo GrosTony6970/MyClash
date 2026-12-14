@@ -19,6 +19,13 @@ import * as sentry from '../../common/observability/sentry';
 import type { Arrival } from './clashing-duties';
 import type { ClashPlan } from './next-clash';
 import { NameArrivalsService } from './name-arrivals.service';
+import { tellArrivalCheckFailed, tellRefereeChanges } from './referee-change-notice';
+
+// Who is told, and what, has its own test (`referee-change-notice.test.ts`).
+vi.mock('./referee-change-notice', () => ({
+  tellArrivalCheckFailed: vi.fn(async () => undefined),
+  tellRefereeChanges: vi.fn(async () => undefined),
+}));
 
 const NOW = new Date('2026-12-13T10:00:00.000Z');
 const PAST = '2026-12-13T09:59:00.000Z';
@@ -67,6 +74,8 @@ describe('NameArrivalsService', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     nextClash.mockReset();
+    vi.mocked(tellRefereeChanges).mockReset();
+    vi.mocked(tellArrivalCheckFailed).mockReset();
     answers = [];
     warnings = warningsOf('NameArrivalsService');
   });
@@ -95,14 +104,24 @@ describe('NameArrivalsService', () => {
             { id: 'r9', event_id: 'e2', person_id: 'lena' },
           ],
         },
-        referee_duty_changes: { rows: [] },
+        referee_duty_changes: { rows: over['referee_duty_changes'] ?? [] },
       },
       { replace_referee_duty: () => ({ data: answers.shift() ?? 'done', error: null }) },
     );
-    return { db, service: new NameArrivalsService(db as never, { nextClash } as never) };
+    const service = new NameArrivalsService(
+      db as never,
+      { nextClash } as never,
+      { the: 'notifications' } as never,
+      { the: 'followNotifications' } as never,
+      { the: 'notificationEvents' } as never,
+      { get: (name: string) => (name === 'DOMAIN' ? 'myclash.test' : undefined) } as never,
+    );
+    return { db, service };
   }
 
   const swaps = (db: ReturnType<typeof build>['db']) => db.rpc.mock.calls.map(([, args]) => args);
+  const upsertsOf = (db: ReturnType<typeof build>['db']) =>
+    writesTo(db, 'referee_duty_changes').filter((write) => write.op === 'upsert');
   const forgotten = (db: ReturnType<typeof build>['db']) =>
     writesTo(db, 'bout_name_arrivals')
       .filter((write) => write.op === 'delete')
@@ -204,7 +223,7 @@ describe('NameArrivalsService', () => {
     );
     await service.runOnce();
     expect(db.rpc).not.toHaveBeenCalled();
-    expect(writesTo(db, 'referee_duty_changes').map((write) => write.row)).toEqual([
+    expect(upsertsOf(db).map((write) => write.row)).toEqual([
       {
         event_id: 'e1',
         leaving_person_id: 'paul',
@@ -275,6 +294,9 @@ describe('NameArrivalsService', () => {
     nextClash.mockRejectedValue(fault);
     await service.runOnce();
     expect(report).toHaveBeenCalledWith(fault, { door: 'referees/name-arrivals' });
+    const [deps, ...told] = vi.mocked(tellArrivalCheckFailed).mock.calls[0]!;
+    expect(deps).toMatchObject({ domain: 'myclash.test' });
+    expect(told).toEqual(['e1', 'n1']);
     expect(forgotten(db)).toEqual(['n1']);
   });
 
@@ -311,6 +333,59 @@ describe('NameArrivalsService', () => {
     expect(db.rpc).toHaveBeenCalledTimes(1);
     expect(nextClash).toHaveBeenCalledTimes(1);
     expect(writesTo(db, 'bout_name_arrivals')).toEqual([]);
+  });
+
+  describe('tells what was changed', () => {
+    const untold = (id: string, event_id: string) => ({ id, event_id, told_at: null });
+    const toldEvents = () => vi.mocked(tellRefereeChanges).mock.calls.map(([, eventId]) => eventId);
+
+    it('every Event with a change not told yet, after the notes and with no note at all', async () => {
+      const left = [untold('c1', 'e1'), untold('c2', 'e1'), untold('c3', 'e7')];
+      const { db, service } = build([], { referee_duty_changes: left });
+      await service.runOnce();
+      expect(toldEvents()).toEqual(['e1', 'e7']);
+      expect(vi.mocked(tellRefereeChanges).mock.calls[0]![0]).toMatchObject({
+        supabase: db,
+        notifications: { the: 'notifications' },
+        followNotifications: { the: 'followNotifications' },
+        notificationEvents: { the: 'notificationEvents' },
+        domain: 'myclash.test',
+      });
+      expect(filtersFor(db.from, 'referee_duty_changes', 'is')).toContainEqual(['told_at', null]);
+    });
+
+    it('also when the notes could not be read', async () => {
+      const { db, service } = build([], { referee_duty_changes: [untold('c1', 'e1')] });
+      const read = db.from.getMockImplementation()!;
+      db.from.mockImplementation((table) => {
+        if (table === 'bout_name_arrivals') throw new Error('connection reset');
+        return read(table);
+      });
+      await expect(service.runOnce()).rejects.toThrow('connection reset');
+      expect(toldEvents()).toEqual(['e1']);
+    });
+
+    it('nobody once the worker stops: the next start tells', async () => {
+      const { service } = build([], { referee_duty_changes: [untold('c1', 'e1')] });
+      service.onModuleDestroy();
+      await service.runOnce();
+      expect(toldEvents()).toEqual([]);
+    });
+
+    it('removes the changes told more than a day ago, once an hour', async () => {
+      const { db, service } = build([]);
+      const purges = () =>
+        writesTo(db, 'referee_duty_changes').filter((write) => write.op === 'delete');
+      await service.runOnce();
+      await service.runOnce();
+      expect(purges()).toHaveLength(1);
+      expect(purges()[0]!.filters).toEqual([
+        { method: 'lt', args: ['told_at', '2026-12-12T10:00:00.000Z'] },
+      ]);
+      vi.setSystemTime(new Date(NOW.getTime() + 3_600_000));
+      await service.runOnce();
+      expect(purges()).toHaveLength(2);
+    });
   });
 
   it('keeps the count of each try in the update it scopes by id, never by Event', async () => {

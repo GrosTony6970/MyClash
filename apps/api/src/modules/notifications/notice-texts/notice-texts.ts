@@ -14,7 +14,7 @@
 import { createTranslator, messages, type KnownTranslationKey } from '@myclash/i18n';
 
 type KeysOf<Namespace extends string> = Extract<KnownTranslationKey, `${Namespace}.${string}`>;
-type NoticeKey = KeysOf<'notices'>;
+export type NoticeKey = KeysOf<'notices'>;
 /** A stand-in for a missing name, said in each language. */
 interface Word {
   word: NoticeKey;
@@ -38,21 +38,34 @@ export interface NoticeEmailText extends NoticeText {
 }
 
 /** The name, or its stand-in when the read brought none. */
-const or = (name: string | null | undefined, standIn: NoticeKey): string | Word =>
+export const or = (name: string | null | undefined, standIn: NoticeKey): string | Word =>
   name || { word: standIn };
 
-function bilingual(key: NoticeKey, values: Values = {}): string {
-  return LANGUAGES.map(([language, say]) => {
-    const said = Object.entries(values).map(([name, value]) => [
-      name,
-      typeof value !== 'object' ? value : 'word' in value ? say(value.word) : value[language],
-    ]);
-    return say(key, Object.fromEntries(said) as Record<string, string | number>);
-  }).join(' / ');
+export type Line = readonly [key: NoticeKey, values: Values];
+
+/** Several sentences: all of them in French, then all of them in English. */
+export function bilingualLines(lines: readonly Line[]): string {
+  return LANGUAGES.map(([language, say]) =>
+    lines
+      .map(([key, values]) => {
+        const said = Object.entries(values).map(([name, value]) => [
+          name,
+          typeof value !== 'object' ? value : 'word' in value ? say(value.word) : value[language],
+        ]);
+        return say(key, Object.fromEntries(said) as Record<string, string | number>);
+      })
+      .join(' '),
+  ).join(' / ');
 }
 
+export const bilingual = (key: NoticeKey, values: Values = {}): string =>
+  bilingualLines([[key, values]]);
+
 /** A notice whose email subject is its title. */
-const withSubject = (text: NoticeText): NoticeEmailText => ({ ...text, emailSubject: text.title });
+export const withSubject = (text: NoticeText): NoticeEmailText => ({
+  ...text,
+  emailSubject: text.title,
+});
 
 export function lockMessage(role: string | null, bout: string | null | undefined): NoticeEmailText {
   const values = { role: or(role, 'notices.lock.yourDuty') };

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as texts from './notice-texts';
+import { refereesChanged } from './referee-change-texts';
 
 describe('the notices of the Tournament day', () => {
   it('the lock message names the duty and its bout', () => {
@@ -48,6 +49,14 @@ describe('the notices of the Tournament day', () => {
         ' / The bracket of Longsword could not be filled. Press “Auto-populate bracket” to finish it.',
       emailSubject: title,
     });
+  });
+
+  it('a referee change with no known name says "a referee", in each language', () => {
+    const change = { unit: 'Pool 2', fightsInIt: false, outcome: 'replaced' as const };
+    expect(refereesChanged([{ ...change, leaving: '', taking: '' }]).body).toBe(
+      "Un arbitre combat à l'heure de Pool 2 : Un arbitre arbitre à sa place." +
+        ' / A referee fights at the time of Pool 2: A referee referees it.',
+    );
   });
 
   it('the Swiss round message, and its three lines', () => {

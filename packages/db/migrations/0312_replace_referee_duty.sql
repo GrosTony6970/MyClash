@@ -10,8 +10,9 @@
 --   1. `referee_duty_changes`: what a check did to one duty, and whether it was told. Ids only, no
 --      Person's name. `outcome`: `replaced`; `empty`, when nobody was free; `started`, when the duty
 --      was under way and nobody was taken off (the worker writes that row itself). One row per duty
---      and outcome, so a started duty a retry finds again is stored, and told, once. The worker
---      deletes a row a day after it was told.
+--      and outcome, so a started duty a retry finds again is stored, and told, once. The function
+--      stores the duty's Tournament with a swap: its referee is told nothing of a draft's. The
+--      worker deletes a row a day after it was told.
 --   2. `replace_referee_duty`: takes the rows of one duty off and puts the same scopes and roles on
 --      the new person, with the OLD rows' `status`: a duty of a locked plan stays locked. The new
 --      rows are automatic (`auto_assigned`) and carry no confirmed reason. With no person, the rows
@@ -38,6 +39,7 @@
 create table if not exists public.referee_duty_changes (
   id                uuid primary key default gen_random_uuid(),
   event_id          uuid not null references public.events (id) on delete cascade,
+  tournament_id     uuid,
   leaving_person_id uuid not null,
   taking_person_id  uuid,
   outcome           text not null,
@@ -60,6 +62,8 @@ comment on table public.referee_duty_changes is
   'What the check of a new name did to a referee duty, until a day after it was told (0312). Only the API reads and writes it.';
 comment on column public.referee_duty_changes.first_row_id is
   'The first referee_assignments row of the duty when it was judged. It is gone once the duty is replaced.';
+comment on column public.referee_duty_changes.tournament_id is
+  'The Tournament of the duty that was replaced or left empty; null for a started one, whose referee keeps it.';
 comment on column public.referee_duty_changes.was_locked is
   'Whether the duty was confirmed: only then had its referee been told of it.';
 
@@ -83,10 +87,11 @@ security invoker
 set search_path = public, pg_catalog
 as $$
 declare
-  v_leaving uuid;
-  v_found   integer;
-  v_locked  boolean;
-  v_new     uuid[] := '{}';
+  v_leaving    uuid;
+  v_found      integer;
+  v_locked     boolean;
+  v_tournament uuid;
+  v_new        uuid[] := '{}';
 begin
   perform pg_advisory_xact_lock(hashtextextended('referee-duties:' || p_event_id::text, 0));
 
@@ -118,6 +123,13 @@ begin
     return 'stale';
   end if;
 
+  select ph.tournament_id into v_tournament
+    from public.referee_assignments r
+    left join public.pools po on po.id = r.pool_id
+    left join public.matches m on m.id = r.match_id
+    join public.phases ph on ph.id = coalesce(po.phase_id, m.phase_id)
+   where r.id = p_row_ids[1];
+
   if p_person_id is not null then
     with added as (
       insert into public.referee_assignments
@@ -136,10 +148,10 @@ begin
    where r.id = any (p_row_ids);
 
   insert into public.referee_duty_changes
-    (event_id, leaving_person_id, taking_person_id, outcome, cause, unit_name, first_row_id,
-     new_row_ids, was_locked)
+    (event_id, tournament_id, leaving_person_id, taking_person_id, outcome, cause, unit_name,
+     first_row_id, new_row_ids, was_locked)
   values
-    (p_event_id, v_leaving, p_person_id,
+    (p_event_id, v_tournament, v_leaving, p_person_id,
      case when p_person_id is null then 'empty' else 'replaced' end,
      p_cause, p_unit_name, p_row_ids[1], v_new, v_locked);
 

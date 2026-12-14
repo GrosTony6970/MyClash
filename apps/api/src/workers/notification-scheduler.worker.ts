@@ -67,6 +67,11 @@ export type ImmediateNotificationKind =
   // To the Event's organisers, at once: the bracket did not fill itself after the last Pool or
   // Swiss bout (ruling 1176, `phases/bracket-not-filled-notice.ts`). Passes the main switch (1177).
   | 'bracket_not_filled'
+  // A name entered a bout, and its Fighter was to referee at that time: to the Event's organisers
+  // (`referees/referee-change-notice.ts`). Passes the main switch, as the one above.
+  | 'referee_replaced'
+  // To the referee taken off, when he had been told of the duty.
+  | 'referee_duty_removed'
   // FightBook (slice 1): to ONE fighter, at once — a new request, a yes, a cancelled spar. A
   // 'Not this time' sends nothing (ruling 663).
   | 'spar_request_received'
@@ -90,13 +95,15 @@ export type NotificationKind =
 /**
  * The notices the main switch does not stop: with it off they still come, by email. An organiser's
  * announcement ("the venue changed" is not a reminder), a safety flag to the club's admins
- * (ruling 698) and a bracket that could not fill itself, to the club's admins (ruling 1177).
+ * (ruling 698), a bracket that could not fill itself (ruling 1177) and a referee replaced, to the
+ * club's admins.
  * Only `isSwitchedOff` reads this: the email template stays the broadcast's own.
  */
 const PASSES_MAIN_SWITCH: ReadonlySet<NotificationKind> = new Set<NotificationKind>([
   'organizer_broadcast',
   'spar_flag_raised',
   'bracket_not_filled',
+  'referee_replaced',
 ]);
 
 /**
