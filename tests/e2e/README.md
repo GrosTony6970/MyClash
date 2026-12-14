@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`65` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`66` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -141,6 +141,7 @@ the pass/fail record.
 | `63` | bracket fill and size    | `E2E_BRACKET_FILL`                                                                                                                                                                                                       |
 | `64` | pool writers out         | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 | `65` | bracket seating          | `E2E_BRACKET_FILL`, `E2E_CLEANUP`, `E2E_PUBLIC_URL`                                                                                                                                                                      |
+| `66` | referee names arrive     | `E2E_CLEANUP`, `E2E_NAME_ARRIVALS`, `E2E_WORKER_CONTAINER`                                                                                                                                                               |
 
 </div>
 
@@ -1792,6 +1793,24 @@ invented Fighters (Ana to Noé). The spec header names the break that turns each
   publishes it, since the public page reads only a published Tournament; the Event goes back to
   `test` after (deleted with `E2E_CLEANUP=1`).
 
+`E2E_NAME_ARRIVALS=1 pnpm test:e2e:prod tests/e2e/66-referee-names-arrive.spec.ts` checks a bracket
+prepared before anybody knows who fights in it (ADR-016, 2026-12-13): its timetable, and the referee
+who is replaced when his own name enters a bout. Each test makes a `test` Event of its own.
+
+| test | what it proves                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------- |
+| 1    | four quarter-finals without names start together on four pistes, each semi-final after both of its quarter-finals    |
+| 1    | Paul wins his quarter-final: he is off both his roles on the semi-final; Maya has one, locked; the other stays empty |
+| 2    | a Pool of another Tournament at the time of his final goes too; a result corrected at once takes nobody off          |
+| 3-6  | a reserve for a no-show, a seat moved, a bout by hand, a Swiss pairing changed, a member who joins a team            |
+| 7    | the worker stopped: the bout is saved, the winner advances, and the duty is replaced once the worker starts          |
+
+- **It needs the worker.** The worker replaces the referee, and reads a new name ten seconds after it
+  came, so every wait is a poll. `pnpm dev` runs no worker.
+- **Test 7 stops a container** (`E2E_WORKER_CONTAINER`, its name). Set it on an isolated stack only;
+  without it the test skips.
+- The referees are invented people with no account, so only the organisation's admins get a message.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1884,6 +1903,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 63  | The stored fill and the size refusals   | `63-bracket-fill-and-size.spec.ts`  | opt-in (`E2E_BRACKET_FILL=1`); see above              |
 | 64  | A Pool writer and an entrant who is out | `64-pool-writers-out.spec.ts`       | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 65  | Seating, and the "In the bracket" mark  | `65-bracket-seating.spec.ts`        | opt-in (`E2E_BRACKET_FILL=1`); see above              |
+| 66  | A referee whose name enters a bout      | `66-referee-names-arrive.spec.ts`   | opt-in (`E2E_NAME_ARRIVALS=1`); see above             |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
