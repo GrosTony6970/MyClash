@@ -55,8 +55,6 @@ export const EXEMPT = {};
  * seeing rather than silencing wholesale.
  */
 export const TEST_ONLY_ALLOWED = {
-  'apps/api/src/modules/referees/clashing-duties.ts':
-    'which duties a person loses when her name enters a bout (ADR-016). The referee board calls it from the commit that adds `nextClash`, two commits on; remove this line there.',
   'apps/api/src/modules/realtime/channels.ts':
     'the canonical Realtime channel-name contract (ARCHITECTURE.md §9.1). Clients build these names; no API code calls the helpers yet, so only its own test imports it. Production contract, not a test helper — do not exclude it from the build.',
 };

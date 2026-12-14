@@ -38,10 +38,6 @@ export interface JudgedDuty {
 
 export type ClashCause = 'fights-in-it' | 'fights-then';
 
-export interface ClashingDuty extends JudgedDuty {
-  cause: ClashCause;
-}
-
 /** The organiser put her on her own Pool and confirmed it, for this Pool. */
 const ownPoolConfirmed = (duty: JudgedDuty) =>
   duty.stored.some((reason) => reason.code === 'own_pool' && reason.label === duty.label);
@@ -59,10 +55,10 @@ function causeOf(duty: JudgedDuty, entered: ReadonlySet<string>): ClashCause | n
 }
 
 /** The duties to act on, a started one included: the caller leaves it in place and says so. */
-export function clashingDuties(
-  duties: readonly JudgedDuty[],
+export function clashingDuties<Duty extends JudgedDuty>(
+  duties: readonly Duty[],
   arrivals: readonly Arrival[],
-): ClashingDuty[] {
+): Array<Duty & { cause: ClashCause }> {
   return duties.flatMap((duty) => {
     const arrival = arrivals.find((a) => a.personId === duty.personId);
     if (!arrival || duty.progress === 'over') return [];

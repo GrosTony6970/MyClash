@@ -31,6 +31,8 @@ import {
 } from '@myclash/rulesets/scheduling/referee-checker';
 import { DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
+import type { Arrival } from './clashing-duties';
+import { firstClash, type BoardDuty, type ClashPlan } from './next-clash';
 import { priorAssignmentsFromRows } from './prior-assignments';
 import {
   availabilityOf,
@@ -618,6 +620,32 @@ export class AssignmentBoardService {
   }
 
   /**
+   * The first duty of `arrivals` to act on, judged on the Event as it is now, and who takes it; null
+   * when none is left. `handled`: the rows of the duties already refused, or left because they have
+   * started. Nothing is written here (`name-arrivals.service.ts` writes).
+   */
+  async nextClash(
+    eventId: string,
+    arrivals: readonly Arrival[],
+    handled: ReadonlySet<string>,
+  ): Promise<ClashPlan | null> {
+    const context = await this.loadContext(eventId);
+    const board = {
+      units: context.pools,
+      assignments: context.assignments,
+      duties: this.existingDuties(context),
+      candidates: engineCandidates(context.candidates),
+      settings: context.ruleSettings,
+      rules: {
+        commitmentsByPerson: context.commitmentsByPerson,
+        availabilityOf: context.availability,
+        switches: switchesOf(context.ruleSettings),
+      },
+    };
+    return firstClash(board, arrivals, handled);
+  }
+
+  /**
    * Another write door's question (W1.2): may `personId` take `role` here? Roster and
    * skill first (400), then the checker the picker and Assign use, refused as they refuse
    * (`refuseUnlessFine`). Bouts are judged one by one and merged: a crew per bout.
@@ -1096,7 +1124,7 @@ export class AssignmentBoardService {
         seen?.start ? Date.parse(seen.start) : Infinity,
       );
       entries.set(key, {
-        assignmentId: seen?.assignmentId ?? duty.rowId,
+        assignmentId: seen?.assignmentId ?? duty.rowIds[0]!,
         personId: duty.personId,
         personName: nameOf.get(duty.personId) ?? '',
         unitId: duty.unit.id,
@@ -1115,29 +1143,24 @@ export class AssignmentBoardService {
    * row of a real Pool over its bout, and every row of a Swiss or bracket unit over the
    * whole unit (it is written one row per bout, and it is one crew — the picker's target).
    */
-  private existingDuties(context: BoardContext) {
+  private existingDuties(context: BoardContext): BoardDuty[] {
     const unitOf = unitIndex(context.pools);
-    const duties = new Map<
-      string,
-      {
-        id: string;
-        rowId: string;
-        personId: string;
-        unit: AssignmentBoardPool;
-        target: ReturnType<typeof unitTarget>;
-        stored: StoredRefereeReason[];
-      }
-    >();
+    const duties = new Map<string, BoardDuty>();
     for (const row of context.assignments) {
       const unit = unitOf(row);
       if (!unit || !row.role || !row.person_id) continue;
       const wholeUnit = isMatchScopedKind(unit.kind ?? 'pool') || row.match_id === null;
       const id = `${unit.id}:${row.person_id}:${row.role}:${wholeUnit ? '' : row.match_id}`;
-      if (duties.has(id)) continue;
+      const seen = duties.get(id);
+      if (seen) {
+        seen.rowIds.push(row.id);
+        continue;
+      }
       duties.set(id, {
         id,
-        rowId: row.id,
+        rowIds: [row.id],
         personId: row.person_id,
+        label: unitLabel(unit),
         unit,
         target: wholeUnit
           ? unitTarget(unit, row.role, context.clock)
@@ -1954,19 +1977,6 @@ export class AssignmentBoardService {
       };
     });
 
-    // R3: every qualification flows through to the engine — custom skill
-    // IDs are first-class. The engine itself decides which slots a qual matches.
-    const engineCandidates: RefereeCandidate[] = context.candidates.map(
-      (candidate): RefereeCandidate => ({
-        personId: candidate.personId,
-        personName: candidate.displayName,
-        qualifications: candidate.qualifications.map((q) => ({
-          role: q.role as RefereeRole,
-          rating: q.rating,
-        })),
-      }),
-    );
-
     // Manually-assigned referees (auto_assigned=false) are FIXED: the engine won't
     // re-fill their slot, and their duties reach the checker with every other
     // commitment. Auto chips are wiped & regenerated, so they are neither. Both preview
@@ -1975,7 +1985,7 @@ export class AssignmentBoardService {
 
     return assignRefereesWithPools(
       poolSlots,
-      engineCandidates,
+      engineCandidates(context.candidates),
       {
         ratingBasedOrdering: context.ruleSettings.ratingBasedOrdering,
         workloadBalance: context.ruleSettings.workloadBalance,
@@ -2418,6 +2428,21 @@ export class AssignmentBoardService {
 
 /** What `loadContext` hands every board read: loaded once per request. */
 type BoardContext = Awaited<ReturnType<AssignmentBoardService['loadContext']>>;
+
+/**
+ * The candidates as the engine reads them. R3: every qualification flows through, custom skill IDs
+ * included; the engine itself decides which slots one matches.
+ */
+function engineCandidates(candidates: readonly AssignmentBoardCandidate[]): RefereeCandidate[] {
+  return candidates.map((candidate) => ({
+    personId: candidate.personId,
+    personName: candidate.displayName,
+    qualifications: candidate.qualifications.map((q) => ({
+      role: q.role as RefereeRole,
+      rating: q.rating,
+    })),
+  }));
+}
 
 /** One person's list each: the checker is asked about one person at a time. */
 function byPerson(commitments: readonly RefereeCommitment[]): Map<string, RefereeCommitment[]> {
