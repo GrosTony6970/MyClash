@@ -194,6 +194,19 @@ export function buildNotificationJobId(
   return `notification.${kind}.${entityId}.${userId}`;
 }
 
+/** A side of a bout whose name just came: the bout and the Registration. */
+export const newSideKey = (matchId: string, registrationId: string): string =>
+  `${matchId}|${registrationId}`;
+
+/**
+ * Only the names of some bouts changed, not their time or piste: `newSides` holds each side whose
+ * name just came (`newSideKey`). The other side's alert may have rung already, and a sent alert
+ * leaves no trace in the queue: set again, it would ring a second time.
+ */
+export interface NamesOnly {
+  newSides: ReadonlySet<string>;
+}
+
 export function computeNotificationDelayMs(
   startsAt: string,
   leadMinutes: number,
@@ -369,8 +382,14 @@ export class NotificationSchedulerService {
    * A null time still reaches `scheduleReminder`, which removes the existing
    * job before it checks. Unscheduling is a reschedule, and cancelling is what
    * this does for it.
+   *
+   * `names`: only these sides are new, and only their Fighters' alerts are set.
    */
-  async scheduleMatchStartingMany(matchIds: readonly string[], now = new Date()): Promise<void> {
+  async scheduleMatchStartingMany(
+    matchIds: readonly string[],
+    now = new Date(),
+    names?: NamesOnly,
+  ): Promise<void> {
     const ids = Array.from(new Set(matchIds.filter(Boolean)));
     if (ids.length === 0) return;
 
@@ -384,7 +403,7 @@ export class NotificationSchedulerService {
     const rows = (matchRows ?? []) as MatchStartRow[];
     if (rows.length === 0) return;
 
-    const userIdsByMatch = await this.claimedUsersByMatch(rows);
+    const userIdsByMatch = await this.claimedUsersByMatch(rows, names);
     const allUserIds = Array.from(new Set([...userIdsByMatch.values()].flat()));
     if (allUserIds.length === 0) return;
     const preferences = await this.getPreferencesByUser(allUserIds);
@@ -417,14 +436,16 @@ export class NotificationSchedulerService {
    * not alert each other's people, and a single map of every user in the batch
    * would do exactly that.
    */
-  private async claimedUsersByMatch(rows: MatchStartRow[]): Promise<Map<string, string[]>> {
-    const registrationIds = Array.from(
-      new Set(
-        rows
-          .flatMap((row) => [row.red_registration_id, row.blue_registration_id])
-          .filter((id): id is string => Boolean(id)),
-      ),
-    );
+  private async claimedUsersByMatch(
+    rows: MatchStartRow[],
+    names?: NamesOnly,
+  ): Promise<Map<string, string[]>> {
+    const sidesOf = (row: MatchStartRow): string[] =>
+      [row.red_registration_id, row.blue_registration_id].filter(
+        (id): id is string =>
+          Boolean(id) && (!names || names.newSides.has(newSideKey(row.id, id as string))),
+      );
+    const registrationIds = Array.from(new Set(rows.flatMap(sidesOf)));
     if (registrationIds.length === 0) return new Map();
 
     const { data: registrations } = await this.supabase.service
@@ -455,8 +476,8 @@ export class NotificationSchedulerService {
 
     const byMatch = new Map<string, string[]>();
     for (const row of rows) {
-      const userIds = [row.red_registration_id, row.blue_registration_id]
-        .map((registrationId) => (registrationId ? personByRegistration.get(registrationId) : null))
+      const userIds = sidesOf(row)
+        .map((registrationId) => personByRegistration.get(registrationId))
         .map((personId) => (personId ? userByPerson.get(personId) : null))
         .filter((id): id is string => Boolean(id));
       if (userIds.length > 0) byMatch.set(row.id, Array.from(new Set(userIds)));

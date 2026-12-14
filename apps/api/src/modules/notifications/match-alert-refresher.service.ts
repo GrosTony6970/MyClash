@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
-import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
+import {
+  newSideKey,
+  NotificationSchedulerService,
+} from '../../workers/notification-scheduler.worker';
 import { SupabaseService } from '../supabase/supabase.service';
 import { lockedDutiesOfBouts, lockedDutiesOfPools, type LockedDuty } from './duties-of-bouts';
 
@@ -89,6 +92,23 @@ export class MatchAlertRefresherService {
       await this.follows.scheduleMatchStartingMany(chunk);
     }
     await this.refreshDuties(ids, lockedDutiesOfBouts);
+  }
+
+  /**
+   * The one thing to call when only NAMES entered bouts that keep their time and piste (the worker's
+   * check of new names): the alerts of the sides named here, and of nobody else who was told already.
+   * A bout placed before its Fighters were known had nobody to tell. No duty is asked: a name moves no
+   * duty's start.
+   */
+  async refreshNames(
+    names: ReadonlyArray<{ matchId: string; registrationId: string }>,
+  ): Promise<void> {
+    const newSides = new Set(names.map((name) => newSideKey(name.matchId, name.registrationId)));
+    const now = new Date();
+    for (const chunk of inListChunks([...new Set(names.map((name) => name.matchId))])) {
+      await this.personal.scheduleMatchStartingMany(chunk, now, { newSides });
+      await this.follows.scheduleMatchStartingMany(chunk, now, undefined, { newSides });
+    }
   }
 
   /**

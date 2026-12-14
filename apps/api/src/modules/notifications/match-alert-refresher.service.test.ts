@@ -243,3 +243,28 @@ describe('the Pool door: the bouts of a Pool were deleted or made again (ruling 
     expect(follows.scheduleRefereeDutiesStarting).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * Anna entered the semi-final an hour ago and her phone rang. Now Lena's name comes: the bout did not
+ * move, so only Lena's reminder is set. Anna's would ring a second time.
+ */
+describe('MatchAlertRefresherService.refreshNames', () => {
+  it('names the new sides to both bout families, each bout once, and asks no duty', async () => {
+    const { refresher, personal, follows, db } = makeRefresher();
+    await refresher.refreshNames([
+      { matchId: 'final', registrationId: 'reg-lena' },
+      { matchId: 'final', registrationId: 'reg-anna' },
+      { matchId: 'a-1', registrationId: 'reg-lena' },
+    ]);
+    const newSides = new Set(['final|reg-lena', 'final|reg-anna', 'a-1|reg-lena']);
+    expect(personal.scheduleMatchStartingMany.mock.calls).toEqual([
+      [['final', 'a-1'], expect.any(Date), { newSides }],
+    ]);
+    expect(follows.scheduleMatchStartingMany.mock.calls).toEqual([
+      [['final', 'a-1'], expect.any(Date), undefined, { newSides }],
+    ]);
+    expect(personal.scheduleRefereeDutiesStarting).not.toHaveBeenCalled();
+    expect(follows.scheduleRefereeDutiesStarting).not.toHaveBeenCalled();
+    expect(queriedTables(db.from)).toEqual([]);
+  });
+});

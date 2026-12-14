@@ -13,8 +13,10 @@ import { SupabaseService } from '../modules/supabase/supabase.service';
 import { DUTY_ALERT_KEPT, dutyAlertStep, hasFired, namedDuties } from './duty-alert-rings';
 import {
   computeNotificationDelayMs,
+  newSideKey,
   NOTIFICATION_QUEUE,
   NOTIFICATION_SEND_JOB,
+  type NamesOnly,
   type ScheduledNotificationJob,
 } from './notification-scheduler.worker';
 import { refereeAlertFollowers } from './referee-alert-followers';
@@ -173,11 +175,15 @@ export class FollowNotificationSchedulerService {
    *
    * `onlyFollower` keeps it to one follower's alerts: `applyFollow` asks for his alone, and for
    * him a failed read throws (`dataOf`).
+   *
+   * `names`: only these sides are new. The alert about the OTHER Fighter is written again only while
+   * it still waits: it names the opponent, who was not known. One that rang stays rung.
    */
   async scheduleMatchStartingMany(
     matchIds: readonly string[],
     now = new Date(),
     onlyFollower?: string,
+    names?: NamesOnly,
   ): Promise<void> {
     const strict = onlyFollower !== undefined;
     const ids = Array.from(new Set(matchIds.filter(Boolean)));
@@ -211,7 +217,7 @@ export class FollowNotificationSchedulerService {
 
     await Promise.all(
       matches.map((match) =>
-        this.applyMatchFollows(match, byRegistrationId, followsByPerson, preferences, now),
+        this.applyMatchFollows(match, byRegistrationId, followsByPerson, preferences, now, names),
       ),
     );
   }
@@ -223,6 +229,7 @@ export class FollowNotificationSchedulerService {
     followsByPerson: Map<string, FollowRow[]>,
     preferences: Map<string, NotificationPreferenceRow>,
     now: Date,
+    names?: NamesOnly,
   ): Promise<void> {
     const red = byRegistrationId.get(match.red_registration_id ?? '');
     const blue = byRegistrationId.get(match.blue_registration_id ?? '');
@@ -237,13 +244,17 @@ export class FollowNotificationSchedulerService {
     const startsAt = match.scheduled_at;
 
     await Promise.all(
-      follows.map((follow) => {
+      follows.map(async (follow) => {
         if (!follow.follower_user_id || !follow.followed_person_id) return undefined;
         const preference = preferences.get(follow.follower_user_id);
         if (preference?.enabled === false) return undefined;
 
         const leadMinutes = readLeadMinutes(preference);
         const followedRegistration = red?.person_id === follow.followed_person_id ? red : blue;
+        if (names && !names.newSides.has(newSideKey(match.id, followedRegistration?.id ?? ''))) {
+          const jobId = buildFollowNotificationJobId(match.id, follow.follower_user_id);
+          if (!(await this.queue.getJob(jobId))) return undefined;
+        }
         const opponentRegistration = followedRegistration === red ? blue : red;
         const job: ScheduledNotificationJob = {
           kind: 'follow_match_starting',

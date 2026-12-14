@@ -327,6 +327,48 @@ describe('notification scheduler jobs', () => {
     expect(from.mock.calls.filter((call) => call[0] === 'persons')).toHaveLength(1);
   });
 
+  it('sets the reminder of a new side alone, when names are what changed', async () => {
+    const bout = {
+      id: 'semi',
+      match_number_label: 'SF-M1',
+      scheduled_at: '2026-05-02T10:30:00.000Z',
+      red_registration_id: 'reg-anna',
+      blue_registration_id: 'reg-lena',
+    };
+    const queue = makeQueue();
+    const from = makeSupabaseFrom({
+      matches: { data: [bout], error: null },
+      registrations: {
+        data: [
+          { id: 'reg-anna', person_id: 'p-anna' },
+          { id: 'reg-lena', person_id: 'p-lena' },
+        ],
+        error: null,
+      },
+      persons: {
+        data: [
+          { id: 'p-anna', claimed_by_user_id: 'user-anna' },
+          { id: 'p-lena', claimed_by_user_id: 'user-lena' },
+        ],
+        error: null,
+      },
+      notification_preferences: { data: [], error: null },
+    });
+    const service = new NotificationSchedulerService(
+      queue as never,
+      { service: { from } } as never,
+    );
+
+    await service.scheduleMatchStartingMany(['semi'], new Date('2026-05-02T10:25:00.000Z'), {
+      newSides: new Set(['semi|reg-lena']),
+    });
+
+    // Anna's rang at 10:20. Set again, its minute is past: it would ring at once.
+    expect(queue.add.mock.calls.map((call) => (call[1] as { userId: string }).userId)).toEqual([
+      'user-lena',
+    ]);
+  });
+
   describe('a referee duty reminder', () => {
     const tables = (assignment: Record<string, unknown>, claimed: string | null = 'user-1') =>
       makeSupabaseFrom({
