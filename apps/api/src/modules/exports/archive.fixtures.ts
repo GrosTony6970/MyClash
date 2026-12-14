@@ -71,6 +71,8 @@ function makeSupabase(
   storage: unknown = UNTOUCHABLE_STORAGE,
 ) {
   const inserted: Record<string, Record<string, unknown>[]> = {};
+  /** The writes in the order made: each insert, and each delete with what it names. */
+  const steps: Array<{ table: string; verb: string; column?: string; values?: unknown[] }> = [];
   const from = vi.fn((table: string) => {
     const tableRows = rows[table] ?? [];
     const chain = {
@@ -78,9 +80,16 @@ function makeSupabase(
       insert: vi.fn((payload: Record<string, unknown> | Record<string, unknown>[]) => {
         const items = Array.isArray(payload) ? payload : [payload];
         inserted[table] = [...(inserted[table] ?? []), ...items];
+        steps.push({ table, verb: 'insert' });
         chain.current = items;
         return chain;
       }),
+      delete: vi.fn(() => ({
+        in: vi.fn((column: string, values: unknown[]) => {
+          steps.push({ table, verb: 'delete', column, values });
+          return Promise.resolve({ error: null });
+        }),
+      })),
       maybeSingle: vi.fn(() =>
         Promise.resolve({
           data: chain.current[0] ?? null,
@@ -102,7 +111,7 @@ function makeSupabase(
     ? supabaseRpc(byFunction)
     : vi.fn(() => Promise.resolve({ data: null, error: null }));
 
-  return { supabase: { service: { from, rpc, storage } }, inserted, rpc };
+  return { supabase: { service: { from, rpc, storage } }, inserted, steps, rpc };
 }
 
 export function makeService(
@@ -110,7 +119,7 @@ export function makeService(
   byFunction?: Readonly<Record<string, RpcAnswer>>,
   storage?: unknown,
 ) {
-  const { supabase, inserted, rpc } = makeSupabase(rows, byFunction, storage);
+  const { supabase, inserted, steps, rpc } = makeSupabase(rows, byFunction, storage);
   const orgs = { assertOrgRole: vi.fn(() => Promise.resolve()) };
   return {
     // Every club pair in these archives may be kept (`archive-rulesets.test.ts` has the refusal).
@@ -120,6 +129,7 @@ export function makeService(
     } as never),
     orgs,
     inserted,
+    steps,
     rpc,
   };
 }

@@ -911,6 +911,11 @@
       "hits": 5,
       "why": "0284's view again, with each colour's round wins appended: projects each side's Registration and team columns and names whichever is set (COALESCE, `:50`-`:51`); it keys and compares no side, its readers key a side with `sideKey`"
     },
+    "packages/db/migrations/0311_bout_name_arrivals.sql": {
+      "verdict": "side-key",
+      "hits": 8,
+      "why": "the trigger that notes a new name on a bout reads both kinds of each side, before and after: a side counts by its one id, a Registration or a team, and a note keeps which of the two it is"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -1009,6 +1014,11 @@
       "verdict": "no-side-read",
       "hits": 2,
       "why": "writes one forfeit row to probe the draw CHECK; reads no side"
+    },
+    "scripts/lib/name-arrivals-probe.mjs": {
+      "verdict": "no-side-read",
+      "hits": 4,
+      "why": "probes 0311's note of a new name: writes a bout's Registration sides and a team side, then reads the notes, never the sides"
     },
     "scripts/lib/replaced-forfeit-probe.mjs": {
       "verdict": "no-side-read",

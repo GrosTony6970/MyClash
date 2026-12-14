@@ -79,6 +79,10 @@ INSERT INTO registrations (id, tournament_id, person_id) VALUES
    'bbbbbbbb-0000-4000-8000-00000000000a'),
   ('cccccccc-0000-4000-8000-00000000000c', '77777777-0000-4000-8000-00000000000c',
    'bbbbbbbb-0000-4000-8000-00000000000a');
+-- A note that the Fighter entered the published bout (0311): with RLS off, anon would see it.
+INSERT INTO bout_name_arrivals (id, event_id, match_id, registration_id) VALUES
+  ('a4400000-0000-4000-8000-00000000000a', 'eeeeeeee-0000-4000-8000-00000000000a',
+   'dddddddd-0000-4000-8000-00000000000a', 'cccccccc-0000-4000-8000-00000000000a');
 -- What is recorded on the published bout: an Exchange, a Match event, a card and a forfeit. Only
 -- the API writes them (0238), and the probe tries each write as the club's admin. The forfeit is
 -- VOIDED, so the one-active-forfeit index stays free for the forfeit checks. A second Fighter is

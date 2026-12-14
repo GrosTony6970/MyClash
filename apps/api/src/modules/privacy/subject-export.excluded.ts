@@ -67,6 +67,10 @@ export const SUBJECT_EXPORT_EXCLUDED_TABLES = new Set<string>([
   // credential material, it discloses nothing about the person, and the row is gone within the hour.
   'fightbook_qr_codes',
 
+  // A queue the worker empties in seconds (0311): "this Person entered this team". The seat itself
+  // is exported (`team_slots`), and the row is gone before a request could be answered.
+  'bout_name_arrivals',
+
   // renamed away — the name survives only in pre-rename migration text
   'fighters', // renamed to global_persons in 0023, which IS exported
 

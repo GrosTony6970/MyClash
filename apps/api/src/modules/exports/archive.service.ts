@@ -11,6 +11,7 @@ import { createStoredZip } from '../../common/stored-zip';
 import { archivedEventRefusal } from '../../common/event-readonly/event-readonly.guard';
 import { withFighterStatusCauses } from './archive-fighter-status';
 import { withKnownGender } from './archive-gender';
+import { dropRestoredNameArrivals } from './archive-name-arrivals';
 import { withKnownWizardStep } from './archive-wizard-step';
 import { withReplacedForfeits } from './archive-replaced-forfeits';
 import { withSwissWithdrawalKind } from './archive-swiss-entrants';
@@ -812,6 +813,7 @@ export class ArchiveService {
   private async insertRows(table: ArchiveTableName, rows: ArchiveRow[]): Promise<void> {
     const { error } = await this.db().from(table).insert(rows).select('*');
     if (error) throw entrantKindRefusal(error) ?? databaseFailed(`the write of ${table}`, error);
+    await dropRestoredNameArrivals(this.supabase.service, table, rows);
   }
 
   private async uniqueEventSlug(orgId: string, desired: string): Promise<string> {
