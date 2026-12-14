@@ -1,7 +1,7 @@
 # Two or three pool rounds (S2, parts 2 and 3)
 
 Status: approved by the operator on 2026-12-13. Nothing is built. Part 1, the
-referees and the timetable of bouts without names, is in `2026-12-13-referees-without-names-design.md` and ships first.
+referees and the timetable of bouts without names, is in `../archive/specs/2026-12-13-referees-without-names-design.md`, built on 2026-12-14.
 
 ## In plain words
 

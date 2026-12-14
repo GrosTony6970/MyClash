@@ -1,7 +1,8 @@
 # Referees and timetable for bouts without names (S2, part 1)
 
-Status: approved by the operator on 2026-12-13. Nothing is built. Parts 2 and 3 are in
-`2026-12-13-pool-rounds-design.md`.
+Status: built (2026-12-14). `docs/ARCHITECTURE.md` §11quater.2 ("A name that enters a bout replaces
+its referee") and §24.3 say what the code does now; ADR-016 and ADR-019 hold the rule. Parts 2 and 3
+are in `../../specs/2026-12-13-pool-rounds-design.md`, not built.
 
 ## In plain words
 
