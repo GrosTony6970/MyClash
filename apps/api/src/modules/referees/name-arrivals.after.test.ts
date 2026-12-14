@@ -52,7 +52,14 @@ describe('once the new names are checked, the worker', () => {
         referee_assignments: [],
       });
       await service.runOnce();
-      expect(refresh.mock.calls).toEqual([[['semi-1']]]);
+      expect(refresh.mock.calls).toEqual([
+        [
+          [
+            { matchId: 'semi-1', registrationId: 'reg-paul' },
+            { matchId: 'semi-1', registrationId: 'reg-paul' },
+          ],
+        ],
+      ]);
       expect(forgotten(db)).toEqual(['n1', 'n2', 'n3']);
     });
 

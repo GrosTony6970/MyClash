@@ -42,6 +42,11 @@ import {
 } from './referee-change-notice';
 
 const NOTES_PER_SCAN = 500;
+/**
+ * The most duties one check acts on. Far above any draw: it bounds a fault that would make two
+ * referees replace each other for ever. The notes stay, and the next try goes on from there.
+ */
+const DUTIES_PER_CHECK = 200;
 /** How often one duty is judged again when it, or the new referee, moved meanwhile. */
 const TRIES_PER_DUTY = 3;
 /** How long the notes wait after each failed check; after one more they are given up. */
@@ -171,8 +176,11 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
     const handled = new Set<string>();
     const refusals = new Map<string, number>();
     let givenUp = false;
-    for (;;) {
+    for (let acted = 0; ; acted += 1) {
       if (this.scan.stopping()) return 'stopping';
+      if (acted === DUTIES_PER_CHECK) {
+        throw new OwnWordsError(`${DUTIES_PER_CHECK} referee duties changed in one check`);
+      }
       const clash = await this.board.nextClash(eventId, arrivals, handled);
       if (!clash) break;
       if (clash.taking === 'started') {
@@ -251,19 +259,23 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
    * Never throws: a missed reminder must not keep the notes.
    */
   private async remind(notes: readonly NameNote[]): Promise<void> {
-    const entered = new Set(notes.flatMap((note) => note.match_id ?? []));
+    // A team's side reminds nobody: the alert is a Registration's.
+    const names = notes.flatMap(({ match_id, registration_id }) =>
+      match_id && registration_id ? [{ matchId: match_id, registrationId: registration_id }] : [],
+    );
     try {
-      const waiting: string[] = [];
-      for (const ids of inListChunks([...entered])) {
+      const waiting = new Set<string>();
+      for (const ids of inListChunks([...new Set(names.map((name) => name.matchId))])) {
         const { data, error } = await this.supabase.service
           .from('matches')
           .select('id')
           .eq('status', 'scheduled')
           .in('id', ids);
         if (error) throw databaseFailed('the read of matches', error);
-        waiting.push(...((data ?? []) as Array<{ id: string }>).map((row) => row.id));
+        for (const row of (data ?? []) as Array<{ id: string }>) waiting.add(row.id);
       }
-      if (waiting.length > 0) await this.matchAlerts.refresh(waiting);
+      const inWaiting = names.filter((name) => waiting.has(name.matchId));
+      if (inWaiting.length > 0) await this.matchAlerts.refreshNames(inWaiting);
     } catch (err) {
       this.logger.warn(`The reminders of new names were not set: ${logReason(err)}`);
     }

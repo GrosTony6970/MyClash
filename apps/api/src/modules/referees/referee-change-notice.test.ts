@@ -188,13 +188,15 @@ describe('tellRefereeChanges', () => {
     await tellRefereeChanges(d, 'e1');
     const messages = of(sent(), 'referee_replaced');
     expect(messages).toHaveLength(2);
+    // What Marie must act on comes first, and the title asks her to look.
+    expect(messages[0]!.title).toBe('Vérifiez les arbitres / Check the referees');
     expect(messages[0]!.body).toBe(
-      'Paul combat dans Sabre · Semi-final 1 : Maya arbitre à sa place. ' +
-        "Paul combat à l'heure de Pool 2 : Maya arbitre à sa place. " +
-        "Paul combat dans Pool 3. Personne n'est libre : une place est vide. Et 2 de plus." +
-        ' / Paul fights in Sabre · Semi-final 1: Maya referees it. ' +
-        'Paul fights at the time of Pool 2: Maya referees it. ' +
-        'Paul fights in Pool 3. Nobody is free: a place is empty. And 2 more.',
+      "Paul combat dans Pool 4, qui a déjà commencé. Changez l'arbitre à la main. " +
+        "Paul combat dans Pool 3. Personne n'est libre : une place est vide. " +
+        'Paul combat dans Sabre · Semi-final 1 : Maya arbitre à sa place. Et 2 de plus.' +
+        ' / Paul fights in Pool 4, which has started. Change the referee by hand. ' +
+        'Paul fights in Pool 3. Nobody is free: a place is empty. ' +
+        'Paul fights in Sabre · Semi-final 1: Maya referees it. And 2 more.',
     );
     // Named by the NEWEST change: a telling cut short and told again with one more is a new message,
     // and the queue drops a second one with the same subject for a day.
@@ -210,6 +212,9 @@ describe('tellRefereeChanges', () => {
     };
     const { d, sent, lockCalls } = world([change('c1', { ...started, cause: 'fights-then' })]);
     await tellRefereeChanges(d, 'e1');
+    expect(of(sent(), 'referee_replaced')[0]!.title).toBe(
+      'Vérifiez les arbitres / Check the referees',
+    );
     expect(of(sent(), 'referee_replaced')[0]!.body).toBe(
       "Paul combat à l'heure de Sabre · Semi-final 1, qui a déjà commencé. Changez l'arbitre à la main." +
         ' / Paul fights at the time of Sabre · Semi-final 1, which has started. Change the referee by hand.',

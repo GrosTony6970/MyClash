@@ -166,7 +166,11 @@ The lock protects a referee from a duty that changes after he was told. It canno
 where he has to fight (hard rule 8). So when his name enters a Match at that time, the worker replaces
 him on a locked board too (decisions 37 and 43; ADR-016 has the whole rule).
 
-- The new duty is `confirmed`, as the old one was. The board stays locked.
+- The new duty is `confirmed`, as the old one was. The board stays locked, unless the place is left
+  empty and it was the Event's only locked duty: locked means that a confirmed duty exists.
+- Named, not closed: a replacement that commits in the same instant as Confirm. Confirm's one update
+  does not see the new row, which stays `assigned` on the locked board: it shows there, and the next
+  Confirm tells its referee.
 - The new referee gets what Confirm sends for a duty. The one taken off is told that the duty is gone.
   On a board that is not locked neither is told: nobody had been told any duty.
 - Rest, the cap and availability never replace anybody. They still decide who may be put in: only a

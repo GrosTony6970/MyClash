@@ -238,6 +238,13 @@ describe('nextClash', () => {
     expect(await next(paulEnters('p2'))).toBeNull();
   });
 
+  it('leaves his duty on a bout the board no longer shows him in', async () => {
+    board([row('r1', 'paul', { match_id: 'semi' })], {
+      bouts: { semi: { redRegistrationId: 'reg-marc' } },
+    });
+    expect(await next(paulEnters('semi'))).toBeNull();
+  });
+
   it('answers null when his name clashes with no duty', async () => {
     board([row('r1', 'paul', { pool_id: 'pool-1' })]);
     expect(await next(paulEnters('semi'))).toBeNull();

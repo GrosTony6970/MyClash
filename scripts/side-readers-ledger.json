@@ -549,7 +549,7 @@
     },
     "apps/api/src/workers/notification-scheduler.worker.ts": {
       "verdict": "individual-only",
-      "hits": 8,
+      "hits": 6,
       "why": "bout and follow alerts from team Matches are a non-goal (decision 16, non-goals)"
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/bracket/bracket-kind.ts": {

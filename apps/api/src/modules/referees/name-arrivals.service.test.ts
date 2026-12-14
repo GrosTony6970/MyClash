@@ -171,6 +171,16 @@ describe('NameArrivalsService', () => {
     expect(forgotten(db)).toEqual(['n1']);
   });
 
+  it('stops after 200 duties, keeps the notes and goes on at the next try', async () => {
+    const { db, service } = build([note('n1')]);
+    let n = 0;
+    nextClash.mockImplementation(async () => plan(`r${(n += 1)}`));
+    await service.runOnce();
+    expect(db.rpc).toHaveBeenCalledTimes(200);
+    expect(forgotten(db)).toEqual([]);
+    expect(warnings()[0]).toContain('200 referee duties changed in one check');
+  });
+
   it('gives a duty up after three refusals, keeps the note and counts one failure', async () => {
     const { db, service } = build([note('n1')]);
     answers.push('stale', 'gone', 'stale');

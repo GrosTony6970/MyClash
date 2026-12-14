@@ -52,7 +52,8 @@ export type NextClash = (
 ) => Promise<ClashPlan | null>;
 
 export const nextClash = vi.fn<NextClash>();
-export const refresh = vi.fn<(matchIds: readonly string[]) => Promise<void>>();
+export const refresh =
+  vi.fn<(names: ReadonlyArray<{ matchId: string; registrationId: string }>) => Promise<void>>();
 /** What the database function answers, in order; `done` once it is empty. */
 export const answers: string[] = [];
 
@@ -95,7 +96,7 @@ export function build(notes: SupabaseRow[], over: Record<string, SupabaseRow[]> 
     { the: 'notifications' } as never,
     { the: 'followNotifications' } as never,
     { the: 'notificationEvents' } as never,
-    { refresh } as never,
+    { refreshNames: refresh } as never,
     { get: (name: string) => (name === 'DOMAIN' ? 'myclash.test' : undefined) } as never,
   );
   return { db, service };

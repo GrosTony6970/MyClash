@@ -27,8 +27,8 @@ export interface Arrival {
 export interface JudgedDuty {
   rowIds: string[];
   personId: string;
-  /** The unit's data name (`unitLabel`): what a confirm over "own Pool" stores. */
-  label: string;
+  /** The bouts she fights as the board shows them NOW: a name can leave a bout during a check. */
+  fights: ReadonlySet<string>;
   target: RefereeTarget;
   verdict: RefereeVerdict;
   stored: readonly StoredRefereeReason[];
@@ -38,12 +38,15 @@ export interface JudgedDuty {
 
 export type ClashCause = 'fights-in-it' | 'fights-then';
 
-/** The organiser put her on her own Pool and confirmed it, for this Pool. */
+/**
+ * The organiser put her on her own Pool and confirmed it. The reason is stored on the duty's own row,
+ * so it is about this Pool whatever name it holds: a Pool or a Tournament may be renamed since.
+ */
 const ownPoolConfirmed = (duty: JudgedDuty) =>
-  duty.stored.some((reason) => reason.code === 'own_pool' && reason.label === duty.label);
+  duty.stored.some((reason) => reason.code === 'own_pool');
 
 function causeOf(duty: JudgedDuty, entered: ReadonlySet<string>): ClashCause | null {
-  const fightsInIt = duty.target.matchIds.some((id) => entered.has(id));
+  const fightsInIt = duty.target.matchIds.some((id) => entered.has(id) && duty.fights.has(id));
   if (fightsInIt && (duty.target.scope === 'match' || !ownPoolConfirmed(duty))) {
     return 'fights-in-it';
   }

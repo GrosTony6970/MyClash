@@ -46,7 +46,7 @@ const reason = (
 const duty = (over: Partial<JudgedDuty> = {}, reasons: RefereeReason[] = []): JudgedDuty => ({
   rowIds: ['row-1'],
   personId: PAUL,
-  label: 'Sabre · Pool 2',
+  fights: new Set(['semi-1', 'b1', 'b2']),
   target: target(),
   verdict: { level: reasons.length ? 'impossible' : 'fine', reasons },
   stored: [],
@@ -94,9 +94,15 @@ describe('clashingDuties', () => {
     expect(causes([poolCrew({ stored }, [ownPool])], arrival('b1', 'b2'))).toEqual([]);
   });
 
-  it('takes a crew confirmed for another Pool', () => {
-    const stored = [{ code: 'own_pool' as const, label: 'Sabre · Pool 1' }];
-    expect(causes([poolCrew({ stored }, [ownPool])], arrival('b2'))).toEqual(['fights-in-it']);
+  it('leaves it after the Pool or the Tournament was renamed: the confirm is for this row', async () => {
+    const stored = [{ code: 'own_pool' as const, label: 'Sabre · Pool 2, as it was called' }];
+    expect(causes([poolCrew({ stored }, [ownPool])], arrival('b2'))).toEqual([]);
+  });
+
+  it('leaves a duty when the board no longer shows her in the bout: corrected during the check', () => {
+    const at = target({ matchIds: ['semi-1'] });
+    expect(causes([duty({ target: at, fights: new Set() })], arrival('semi-1'))).toEqual([]);
+    expect(causes([poolCrew({ fights: new Set(['b1']) })], arrival('b2'))).toEqual([]);
   });
 
   it('a confirmed own Pool still goes when a bout of it clashes by its own time elsewhere', () => {

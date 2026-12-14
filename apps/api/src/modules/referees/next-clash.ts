@@ -34,8 +34,10 @@ export interface ClashPlan {
 }
 
 /** An existing duty as the board groups its rows (`existingDuties`). */
-export interface BoardDuty extends Omit<JudgedDuty, 'verdict' | 'progress'> {
+export interface BoardDuty extends Omit<JudgedDuty, 'verdict' | 'progress' | 'fights'> {
   id: string;
+  /** The unit's data name (`unitLabel`). */
+  label: string;
   unit: AssignmentBoardPool;
 }
 
@@ -64,6 +66,11 @@ function judged(board: ClashBoard): Array<BoardDuty & JudgedDuty> {
   return board.duties.map((duty) => ({
     ...duty,
     verdict: verdicts.get(duty.id)!,
+    fights: new Set(
+      (commitmentsByPerson.get(duty.personId) ?? []).flatMap((c) =>
+        c.kind === 'fight' ? [c.matchId] : [],
+      ),
+    ),
     progress: progressOf(duty),
   }));
 }

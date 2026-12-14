@@ -41,9 +41,17 @@ const REFEREE_CHANGE_LINE = {
 /** A phone shows a few lines: the rest is on the board the message opens. */
 const REFEREE_CHANGES_SAID = 3;
 
-/** To the Event's organisers: the referees a check replaced, or could not (ADR-016). */
+/** What the organiser must do something about is said first. */
+const BY_NEED: readonly RefereeChange['outcome'][] = ['started', 'empty', 'replaced'];
+
+/**
+ * To the Event's organisers: the referees a check replaced, or could not (ADR-016). The title asks
+ * them to look unless every place has its new referee.
+ */
 export function refereesChanged(changes: readonly RefereeChange[]): NoticeEmailText {
-  const lines = changes.slice(0, REFEREE_CHANGES_SAID).map((change): Line => {
+  const inOrder = BY_NEED.flatMap((outcome) => changes.filter((c) => c.outcome === outcome));
+  const settled = changes.every((change) => change.outcome === 'replaced');
+  const lines = inOrder.slice(0, REFEREE_CHANGES_SAID).map((change): Line => {
     const key = REFEREE_CHANGE_LINE[change.fightsInIt ? 'inIt' : 'then'][change.outcome];
     const old = or(change.leaving, 'notices.refereesChanged.aReferee');
     const taking = or(change.taking, 'notices.refereesChanged.aReferee');
@@ -51,7 +59,9 @@ export function refereesChanged(changes: readonly RefereeChange[]): NoticeEmailT
   });
   const more = changes.length - lines.length;
   return withSubject({
-    title: bilingual('notices.refereesChanged.title'),
+    title: bilingual(
+      settled ? 'notices.refereesChanged.title' : 'notices.refereeCheckFailed.title',
+    ),
     body: bilingualLines(
       more > 0 ? [...lines, ['notices.refereesChanged.more', { count: more }]] : lines,
     ),
