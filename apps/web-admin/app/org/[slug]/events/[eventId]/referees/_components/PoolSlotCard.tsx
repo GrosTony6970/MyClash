@@ -38,6 +38,8 @@ export interface PoolCardRoleSlot {
 
 export interface PoolCardPool<S extends PoolCardRoleSlot> {
   id: string;
+  /** Absent on a real Pool, or 'pool'; a bracket bout and a Swiss round are units of the board too. */
+  kind?: 'pool' | 'swiss' | 'bracket' | 'finals';
   name: string;
   tournamentName: string;
   scheduledStart: string | null;
@@ -86,7 +88,8 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
    *  and renders the reason line. Omitted on the pools tab. */
   conflictFor?: (personId: string) => PoolCardConflict | undefined;
   /** Renders a trash icon in the header that clears every assignment on
-   *  this pool (behind the caller's confirm dialog). */
+   *  this pool (behind the caller's confirm dialog). A real Pool only: the
+   *  route takes a Pool's id, not a bracket bout's or a Swiss round's. */
   onClearPool?: () => void;
   /** The assignments timeslot grid hides the in-card lice line — the
    *  column header already carries it. */
@@ -120,7 +123,7 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
             </p>
           )}
         </div>
-        {onClearPool && (
+        {onClearPool && (pool.kind ?? 'pool') === 'pool' && (
           <button
             type="button"
             onClick={onClearPool}

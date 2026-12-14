@@ -25,26 +25,31 @@ import {
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { AssignmentBoardService, REFEREE_ASSIGNMENT_ROLES } from './assignment-board.service';
+import { AssignmentBoardService } from './assignment-board.service';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 
 const manualAssignmentRequestSchema = z
   .object({
-    poolId: z.uuid(),
-    role: z.enum(REFEREE_ASSIGNMENT_ROLES as [string, ...string[]]),
+    // The board's own name for a unit: a Pool's id, `match-<id>` for a bracket bout,
+    // `swiss-<round>-<piste>` for a Swiss round. One the board does not hold is a 404.
+    poolId: z.string().min(1).max(200),
+    // Any skill, the club's own included: the service checks it against the unit's places.
+    role: z.string().min(1).max(200),
     personId: z.uuid(),
     // ADR-016: go ahead over Discouraged reasons. An Impossible one has no override.
     confirm: z.boolean().optional(),
   })
   .strict();
-class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}
+export class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}
 
 const legacyManualAssignmentRequestSchema = manualAssignmentRequestSchema
   .extend({
     eventId: z.uuid(),
   })
   .strict();
-class LegacyManualAssignmentRequestDto extends createZodDto(legacyManualAssignmentRequestSchema) {}
+export class LegacyManualAssignmentRequestDto extends createZodDto(
+  legacyManualAssignmentRequestSchema,
+) {}
 
 /**
  * The referee assignment board.

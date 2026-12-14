@@ -87,19 +87,6 @@ import { teamRostersOf } from '../teams/team-roster-read';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
- * The three legacy skill IDs. R3 made the engine accept any skill_id, so
- * this constant is no longer used to filter candidates — but it stays
- * exported because other modules (and a future migration path) reference
- * the legacy default. New code should call `StaffingService.getResolvedConfig`
- * for the authoritative slot list.
- */
-export const REFEREE_ASSIGNMENT_ROLES: RefereeRole[] = [
-  'arbitre_declarant',
-  'arbitre_assesseur',
-  'arbitre_table',
-];
-
-/**
  * Empty engine result. Passed to `buildBoard()` whenever we want a
  * persisted-only view — the per-slot merge falls back to `persisted`
  * when `previewAssignment` is missing, so a fully-empty preview

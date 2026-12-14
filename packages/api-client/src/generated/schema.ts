@@ -12204,19 +12204,15 @@ export interface components {
       enableCapacityRule?: boolean;
     };
     ManualAssignmentRequestDto: {
-      /** Format: uuid */
       poolId: string;
-      /** @enum {string} */
-      role: 'arbitre_declarant' | 'arbitre_assesseur' | 'arbitre_table';
+      role: string;
       /** Format: uuid */
       personId: string;
       confirm?: boolean;
     };
     LegacyManualAssignmentRequestDto: {
-      /** Format: uuid */
       poolId: string;
-      /** @enum {string} */
-      role: 'arbitre_declarant' | 'arbitre_assesseur' | 'arbitre_table';
+      role: string;
       /** Format: uuid */
       personId: string;
       confirm?: boolean;

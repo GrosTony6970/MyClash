@@ -60,7 +60,11 @@ afterEach(() => {
 });
 
 /** The card as the referee board renders it (`renderPoolCard` sets no notice prop). */
-async function render(pool: PoolCardPool<PoolCardRoleSlot>, showUncheckedNotice?: boolean) {
+async function render(
+  pool: PoolCardPool<PoolCardRoleSlot>,
+  showUncheckedNotice?: boolean,
+  onClearPool?: () => void,
+) {
   await act(async () => {
     root.render(
       <I18nProvider locale="en">
@@ -73,6 +77,7 @@ async function render(pool: PoolCardPool<PoolCardRoleSlot>, showUncheckedNotice?
           skillColorById={new Map()}
           onAssignClick={() => undefined}
           onUnassign={() => undefined}
+          onClearPool={onClearPool}
           {...(showUncheckedNotice === undefined ? {} : { showUncheckedNotice })}
         />
       </I18nProvider>,
@@ -81,6 +86,7 @@ async function render(pool: PoolCardPool<PoolCardRoleSlot>, showUncheckedNotice?
 }
 
 const note = () => container.querySelector('[role="note"]');
+const clearButton = () => container.querySelector('button[aria-label="Clear assignments"]');
 
 describe('the referee board card of a team Pool', () => {
   it('says MyClash cannot check its Fighters, and lists the teams', async () => {
@@ -99,5 +105,21 @@ describe('the referee board card of a team Pool', () => {
   it('leaves the note to the page that turns it off (the Pools page says it once)', async () => {
     await render(teamPool, false);
     expect(note()).toBeNull();
+  });
+});
+
+/**
+ * "Clear assignments" empties one Pool, by a route that takes a Pool's id. A bracket bout and a Swiss
+ * round are units of the same board with ids of their own: offered there, the button only failed.
+ */
+describe('the "Clear assignments" button of a card', () => {
+  it('is on a Pool', async () => {
+    await render({ ...fighterPool, kind: 'pool' }, undefined, () => undefined);
+    expect(clearButton()).not.toBeNull();
+  });
+
+  it.each(['bracket', 'finals', 'swiss'] as const)('is not on a %s unit', async (kind) => {
+    await render({ ...fighterPool, id: `match-${kind}`, kind }, undefined, () => undefined);
+    expect(clearButton()).toBeNull();
   });
 });
